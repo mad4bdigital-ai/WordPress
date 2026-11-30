@@ -19,3 +19,10 @@ verify( is_wp_error( $admin::input_from_form( array('source_type'=>'branch','bra
 verify( is_wp_error( $admin::input_from_form( array('source_type'=>'unknown','reference'=>'1') ) ), 'unknown type denied' );
 verify( $admin::input_from_form(array('source_type'=>'pull_request','reference'=>'420'))['type']==='pull_request', 'PR supported' );
 echo "PASS: Staging branch/commit admin picker (safe read-only schema)\n";
+
+verify( $admin::source_picker_mode() === 'host_selector_unavailable', 'local route does not expose GitHub picker without host selector' );
+if (true) { class MAD4B_Release_Source_Admission { public static function render_selector() {} } }
+verify( $admin::source_picker_mode() === 'shared_host_selector', 'local route reuses existing source selector' );
+define('MAD4B_SCP_RELEASE_SOURCE_PROVIDER','github');
+verify( $admin::source_picker_mode() === 'github_candidate', 'explicit GitHub mode retains candidate picker' );
+echo "PASS: source picker follows original route policy\n";

@@ -5,9 +5,23 @@ import textwrap
 
 root = Path(__file__).resolve().parents[1]
 transport = (root / "includes" / "class-mad4b-scp-transport-context.php").read_text(encoding="utf-8")
-abilities = (root / "includes" / "class-mad4b-scp-abilities.php").read_text(encoding="utf-8")
+abilities_facade = (root / "includes" / "class-mad4b-scp-abilities.php").read_text(encoding="utf-8")
+abilities_registration = (root / "includes" / "trait-mad4b-scp-abilities-registration.php").read_text(encoding="utf-8")
+# Exact first-party source binding: registration has moved, the governed
+# dispatcher implementation and its permission/target checks have not.
+if ("require_once __DIR__ . '/trait-mad4b-scp-abilities-registration.php';" not in abilities_facade
+        or "use MAD4B_SCP_Abilities_Registration_Trait;" not in abilities_facade
+        or "trait MAD4B_SCP_Abilities_Registration_Trait" not in abilities_registration
+        or "do_action( 'mad4b_scp_abilities_registered', $this );" not in abilities_registration):
+    raise SystemExit("write dispatcher registration source/entrypoint binding unavailable")
+abilities = abilities_facade + abilities_registration
 servers = (root / "includes" / "class-mad4b-scp-servers.php").read_text(encoding="utf-8")
 authorization = (root / "includes" / "class-mad4b-scp-authorization.php").read_text(encoding="utf-8")
+callback_observation = (root / "includes" / "trait-mad4b-scp-authorization-callback-observation.php").read_text(encoding="utf-8")
+if ("require_once __DIR__ . '/trait-mad4b-scp-authorization-callback-observation.php';" not in authorization
+        or "use MAD4B_SCP_Authorization_Callback_Observation_Trait;" not in authorization
+        or "trait MAD4B_SCP_Authorization_Callback_Observation_Trait {" not in callback_observation):
+    raise SystemExit("execution callback observation source/entrypoint binding unavailable")
 decision_graph = (root / "includes" / "class-mad4b-scp-authorization-decision-graph.php").read_text(encoding="utf-8")
 execution_fence = (root / "includes" / "class-mad4b-scp-execution-fence.php").read_text(encoding="utf-8")
 planning_guard = (root / "includes" / "class-mad4b-scp-staging-write-planning-guard.php").read_text(encoding="utf-8")
@@ -23,7 +37,11 @@ required_transport = [
     "MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-write', $ability_name )",
     "hash_equals( hash( 'sha256', $encoded_schema ), $expected_schema_sha256 )",
     "$nested_dispatch = self::write_dispatch_target_matches( $ability_name );",
-    "! $nested_dispatch && ! MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-chatgpt', $ability_name )",
+    # The stricter original mount gate rejects WP_Error and truthy values,
+    # rather than trusting boolean coercion from the provider registry.
+    "! $nested_dispatch && true !== MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-chatgpt', $ability_name )",
+    "if ( ! is_bool( $external_write_candidate ) )",
+    "'mad4b-chatgpt' === $current && true === $external_write_candidate",
     "} finally {",
     "'write_dispatch_target_bound' => '' !== self::$write_dispatch_target",
 ]
@@ -33,8 +51,10 @@ for marker in required_transport:
 
 required_dispatch = [
     "$target_entered = false;",
-    "$execute_target = static function () use ( $ability, $params, $ability_name, $actual_schema_sha256, &$target_entered )",
+    "$execute_target = static function () use ( $ability, $params, $ability_name, $actual_schema_sha256, &$target_entered, &$committed_evidence )",
     "MAD4B_SCP_Authorization::begin_execution_callback_observation( $ability_name );",
+    "$committed_evidence = null;",
+    "MAD4B_SCP_Authorization::take_execution_callback_evidence($ability_name,$result)",
     "MAD4B_SCP_Authorization::execution_callback_started( $ability_name )",
     "MAD4B_SCP_Authorization::clear_execution_callback_observation( $ability_name )",
     "if ( ! $target_entered ) {",
@@ -77,7 +97,7 @@ for marker in required_dispatch:
     if marker not in abilities:
         raise SystemExit("write dispatcher target binding/governance invariant missing: " + marker)
 
-write_schema = abilities.split("$this->add( 'mad4b/write-execute'", 1)[1].split("$this->add( 'mad4b/developer-discover'", 1)[0]
+write_schema = abilities_registration.split("$this->add( 'mad4b/write-execute'", 1)[1].split("$this->add( 'mad4b/developer-discover'", 1)[0]
 for marker in [
     "'_mad4b_approval_ticket_id' => array( 'type' => 'string'",
     "'_mad4b_context_receipt' => array( 'type' => 'object', 'additionalProperties' => true )",
@@ -100,15 +120,20 @@ if "array( 'enrollment', 'developer-dispatch', 'write-dispatch' )" not in stagin
 if "private function schema( array $properties" not in abilities or "'additionalProperties' => false" not in abilities:
     raise SystemExit("write dispatcher must retain the shared top-level additionalProperties=false schema boundary")
 
-required_authorization_boundary = [
+required_callback_observation = [
     "private static $execution_callback_started = array();",
-    "public static function permission_result_from_authorization",
-    "MAD4B_SCP_Authorization_Decision_Graph::permission_result( $result )",
-    "MAD4B_SCP_Authorization::permission_result_from_authorization( $result )",
     "public static function begin_execution_callback_observation",
     "public static function mark_execution_callback_started",
     "public static function execution_callback_started",
     "public static function clear_execution_callback_observation",
+]
+for marker in required_callback_observation:
+    if marker not in callback_observation or marker in authorization:
+        raise SystemExit("execution callback observation ownership invariant missing: " + marker)
+required_authorization_boundary = [
+    "public static function permission_result_from_authorization",
+    "MAD4B_SCP_Authorization_Decision_Graph::permission_result( $result )",
+    "MAD4B_SCP_Authorization::permission_result_from_authorization( $result )",
     "MAD4B_SCP_Authorization::mark_execution_callback_started( $name );",
 ]
 for marker in required_authorization_boundary:

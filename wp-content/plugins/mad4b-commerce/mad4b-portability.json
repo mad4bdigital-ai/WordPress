@@ -1,0 +1,33 @@
+{
+  "contract": "mad4b.plugin-portability-profile.v1",
+  "plugin": "mad4b-commerce",
+  "scope": "tenant-portable",
+  "activation_policy": "preserve_existing_company_runtime_mode",
+  "environment_policy": "any_registered_wordpress_environment",
+  "configuration_source": "per_site_wordpress_settings_api",
+  "features": [
+    "company-runtime-capability",
+    "readonly-price-presentation",
+    "adaptive-policy-projection"
+  ],
+  "release_scope": "explicit_catalogued_runtime_policy_and_readonly_presentation_files_only",
+  "runtime_modes": [
+    "commerce",
+    "presentation",
+    "disabled",
+    "conflict_hold"
+  ],
+  "runtime_mode_activation_changed_by_release": false,
+  "financial_or_customer_data_automatic_write": false,
+  "sensitive_central_authority_not_included": true,
+  "tenant_installation_requires_original_authorized_site_write": true,
+  "company_specific_legacy_mu_replacements": [
+    {
+      "legacy_file": "128-presentation-transport-context.php",
+      "replacement": "legacy-mu-tree/shared-product-core/adapters/presentation-transport-context-v1.php",
+      "reconcile_contract": "mad4b.transport-presentation-owner-transition.v1",
+      "owner_class": "Shared_Product_Presentation_Transport_Context_v1"
+    }
+  ],
+  "reconciliation": "source_file_sha256_and_exact_tenant_site_uuid_readback"
+}

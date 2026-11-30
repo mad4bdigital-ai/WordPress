@@ -1,4 +1,4 @@
-name: ETG DFSB JetEngine Advanced CI
+name: Dynamic Filter SEO Bridge JetEngine Advanced CI
 
 on:
   pull_request:
@@ -125,7 +125,7 @@ jobs:
           test "$(stat -c%s "$JSF")" = '8151596'
           echo 'JetEngine blob: 6d86cdfa0907a013fe7ce4d90c1d830b27660924 / 21765141 bytes'
           echo 'JetSmartFilters blob: 4499133a6acbdfec685178bbf3c54adf65fcccff / 8151596 bytes'
-      - name: Verify bundled JetEngine APIs used by ETG
+      - name: Verify bundled JetEngine APIs used by the bridge
         shell: bash
         run: |
           set -euo pipefail

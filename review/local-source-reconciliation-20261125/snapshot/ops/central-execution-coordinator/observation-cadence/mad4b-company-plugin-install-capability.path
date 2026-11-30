@@ -1,0 +1,11 @@
+[Unit]
+Description=Observe installed plugin and exact install plan changes
+[Path]
+PathChanged=/opt/mad4b-company-transport/native-313-independent/plugin-install-v1/plugin-install-plan.json
+PathChanged=/opt/wayfa-rebuild-20261102/site-copy/wp-content/plugins/mad4b-experience/mad4b-experience.php
+PathChanged=/opt/wayfa-rebuild-20261102/site-copy/wp-content/plugins/mad4b-experience
+Unit=mad4b-company-plugin-install-capability.service
+TriggerLimitIntervalSec=60s
+TriggerLimitBurst=5
+[Install]
+WantedBy=multi-user.target

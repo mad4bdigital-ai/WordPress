@@ -66,7 +66,8 @@ class MAD4B_SCP_Skill_Snapshot_Identity {
 	public static function build() { return array( 'identity_token' => $GLOBALS['mad4b_snapshot_identity'] ); }
 }
 
-class MAD4B_SCP_OAuth_Resource_Bridge {
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-local-oauth-server.php';
+class MAD4B_SCP_OAuth_Resource_Bridge { public static function verified_bearer_client_is($id){return self::verified_bearer_active() && is_string($id) && hash_equals($GLOBALS['fixture_verified_client']??'https://chatgpt.com/oauth/client.json',$id);}
 	public static function verified_bearer_active() { return ! empty( $GLOBALS['mad4b_bearer'] ); }
 }
 
@@ -166,6 +167,12 @@ if ( empty( $status['ready'] ) ) {
 	fwrite( STDERR, "stored external snapshot attestation is not ready\n" ); exit( 1 );
 }
 
+$GLOBALS['fixture_verified_client']='https://chatgpt.com/oauth/fixture_client_A/client.json';
+$GLOBALS['mad4b_external']['client_id']=$GLOBALS['fixture_verified_client'];
+$wrong_client=MAD4B_SCP_External_Snapshot_Finalizer::external_snapshot_status();
+if(!empty($wrong_client['ready'])||!in_array('client_binding_mismatch',$wrong_client['blockers'],true)){fwrite(STDERR,"Different connector accepted stored snapshot\n");exit(1);}
+unset($GLOBALS['fixture_verified_client']);
+$GLOBALS['mad4b_external']['client_id']='https://chatgpt.com/oauth/client.json';
 $GLOBALS['mad4b_external']['finalizer_context_digest'] = str_repeat( '6', 64 );
 $changed_session = MAD4B_SCP_External_Snapshot_Finalizer::external_snapshot_status();
 if ( ! empty( $changed_session['ready'] ) || ! in_array( 'external_session_binding_changed', $changed_session['blockers'], true ) ) {

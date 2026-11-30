@@ -1,0 +1,333 @@
+{
+  "contract": "mad4b.company.pricing-coordinated-release-review.v1",
+  "source_base_commit": "0c8f4a3ddf4a00546646c56c42d4af26d80bea5c",
+  "candidate_changed_consumer_sha256": "0cfa9f188881b6cf7dcc4497e4d42892ef1163c43dc37c5ca710c79296ea94be",
+  "company": "wayfatours",
+  "environment": "production",
+  "pricing_counts": {
+    "MATCH": 18,
+    "DRIFT": 16,
+    "ABSENT": 9
+  },
+  "pricing_rows": [
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/pricing-workspace-unified.css",
+      "source_sha256": "48fba1d8a5937fe26b6dfd242886f416550a095079df6b7c2594e8587092260b",
+      "live_sha256": "48fba1d8a5937fe26b6dfd242886f416550a095079df6b7c2594e8587092260b",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/pricing-workspace-unified.js",
+      "source_sha256": "ad0370ce02afbd539cb018dabb4f8422d2afbc2e6282578b0f7d3b0e2e6d694c",
+      "live_sha256": "ad0370ce02afbd539cb018dabb4f8422d2afbc2e6282578b0f7d3b0e2e6d694c",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-distance-time.css",
+      "source_sha256": "45d68edc1e1b4c925fd0a079bb12ca746df6d6e239993c44b5eff26b92663026",
+      "live_sha256": "45d68edc1e1b4c925fd0a079bb12ca746df6d6e239993c44b5eff26b92663026",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-distance-time.js",
+      "source_sha256": "9c08418699ce6d19db674e694aaa7a550125c4bbb9a2d196aea0b3f3dcc95375",
+      "live_sha256": "f630c8761a10ee6f4ade6f22847a2811bb0419086efb6651f544ec51a458ae65",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-form6-dropoff.js",
+      "source_sha256": "b24e0cf7c37b06052b8332493c8a6ff6beb065bc4dd923134a4df93e56dc3411",
+      "live_sha256": "22b4ecfe03474fccbf98e58bd0951262f1e3419a12beb0ce88afbf7aad891ab4",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-self-controls.css",
+      "source_sha256": "92ca9fc05ef7f86c9da1ec2002c6b3f878e2efc7392bd79f959ffd6e252c9a26",
+      "live_sha256": "92ca9fc05ef7f86c9da1ec2002c6b3f878e2efc7392bd79f959ffd6e252c9a26",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-self-controls.js",
+      "source_sha256": "ea63b0c3623cb2bcb58c470fbd5c3df9116afb5158a88a55b10afb9e740e020f",
+      "live_sha256": "ea63b0c3623cb2bcb58c470fbd5c3df9116afb5158a88a55b10afb9e740e020f",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-tour-rate-routing-admin.css",
+      "source_sha256": "19a804db94a41ee624431086f6e3a7d014775c2286113ea56a3ccd76aa8891fb",
+      "live_sha256": "19a804db94a41ee624431086f6e3a7d014775c2286113ea56a3ccd76aa8891fb",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-tour-rate-routing-admin.js",
+      "source_sha256": "89974e77744e5f12a9999c01dd1aa4856fcf2f1e20b421a8f011f3533124669c",
+      "live_sha256": "716897139bd68f61ec1a3c7f997f82917c5fb7817b69f9b520632c580ad5be0f",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-vehicle-term-editor.css",
+      "source_sha256": "a9edcb8898e2a7f35f1fa87dd51f867625d2ded23363f21c9842988e9b5b7987",
+      "live_sha256": "a9edcb8898e2a7f35f1fa87dd51f867625d2ded23363f21c9842988e9b5b7987",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/assets/transport-vehicle-term-editor.js",
+      "source_sha256": "604e8951a16e88ce07439b6dd8b9b2635d2bd74ad98db5fd8ce2c41b96198833",
+      "live_sha256": "604e8951a16e88ce07439b6dd8b9b2635d2bd74ad98db5fd8ce2c41b96198833",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/data/transport-2026-classification-proposals.php",
+      "source_sha256": "dae7753c2237195656ac8bc6dd6db7b8fd7aed92d4d89d323fea39305ff11ad5",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-localized.php",
+      "source_sha256": "f780d34d4e6db063942d0e5bf2dc70a739a92622d9f879f42fc0f1e88630112b",
+      "live_sha256": "5ec13338a9a04f560a00766c0b5fa02b2fd5f7bf52002a2995f4d6429b42ebb3",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-media-manifest.php",
+      "source_sha256": "5bf4dbd3e155aae1ad9146040a4e3819b131239f6318bec496db3ec2a39b9547",
+      "live_sha256": "5bf4dbd3e155aae1ad9146040a4e3819b131239f6318bec496db3ec2a39b9547",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-route-evidence.php",
+      "source_sha256": "3d4e46911bb434b42721bfa10be148c411619b7a65ef139406c1f89fdf15ff55",
+      "live_sha256": "3d4e46911bb434b42721bfa10be148c411619b7a65ef139406c1f89fdf15ff55",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/data/transportation-2026-source-candidates.php",
+      "source_sha256": "c3b7813c52c73510e1d73857b2da1c1f8aabac9b2dc5219f67f7dc4fc3cfa8d2",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/native-read-abilities.php",
+      "source_sha256": "c3c926a4fe167668070ff86e2a13fd8d7b369949ad6bdd4ee8f1bf8b454efda8",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/package-component-readiness.php",
+      "source_sha256": "b8c56340a87471c97f69de32fdd313639863c948fb6f9076d3f68c3ba15d981b",
+      "live_sha256": "7589f7b32ed707d8e62d01db6b47348092a406816b0ed6df795f949ec241fdae",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/package-seasonal-assignment.php",
+      "source_sha256": "65477f98605fc7ce062d6320704324a37f3e94ccf624bfbf6e977e2a292c95b0",
+      "live_sha256": "65477f98605fc7ce062d6320704324a37f3e94ccf624bfbf6e977e2a292c95b0",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/pricing-admin-context.php",
+      "source_sha256": "5b4f3d6220744b48eff27cdf25b842224cde3c2d8eb4f14dc03290d84113e52d",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/pricing-workspace-unified.php",
+      "source_sha256": "745d9240d04e143632e6aebeaf21c60eca3501d522fef51dd0a9bc2308848f83",
+      "live_sha256": "e3278fe754ca900378bd1b015a3cd3baa711299fb9004c7cbe37bc419393967f",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/source-arbitration.php",
+      "source_sha256": "dda9eb1fc77f2da8c0506d2012385de02654cc0f9da913050050d447afa9baf6",
+      "live_sha256": "dda9eb1fc77f2da8c0506d2012385de02654cc0f9da913050050d447afa9baf6",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/supplier-sheet-reference.php",
+      "source_sha256": "53d7c614fc836d3fc409fa683fdc44ebde559854a28aa3e08c230bbf5e0db0f6",
+      "live_sha256": "53d7c614fc836d3fc409fa683fdc44ebde559854a28aa3e08c230bbf5e0db0f6",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/tour-preview.php",
+      "source_sha256": "cd7cf458fb12ce6f11d8dd0b2764b8f29f0b466858103da3ad2d1880b8557a6f",
+      "live_sha256": "cd7cf458fb12ce6f11d8dd0b2764b8f29f0b466858103da3ad2d1880b8557a6f",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-cost-bridge.php",
+      "source_sha256": "f9b2195af6b48341448a79145928c391f514645d89337ee5d9c68a85f216f77c",
+      "live_sha256": "f16bc5b8fa2ba374e77ce86e8436189f02eca463a6356f8f43ace551a48a1716",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-cpt-readiness.php",
+      "source_sha256": "1861fd8fc010900692c8be0ddacc3f1876bf4ba933475e7c6ad27f2256b61352",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-distance-time-pricing.php",
+      "source_sha256": "5635aaaf3f8f4cb40457acec84384b2369ab909c7cf14de9d50188a2ed6b45b6",
+      "live_sha256": "81c937962c4f48d301ca0112edef31cbfb1f638624738c7ebe76e7c743e1bc99",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-enrichment-audit.php",
+      "source_sha256": "43139ee0115ec92385f69974b2d7d79fc0735096de34357e622246c0570dcc1a",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-form6-dropoff.php",
+      "source_sha256": "8c2586cf17a222d87f0bdc013b185c5eaf97764d1bb88024cdba1131d149d2ef",
+      "live_sha256": "9de70788d81300ce1e5fc65fbb42e7e4bf40c6affce77848377f150533c9bda4",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-market-display.php",
+      "source_sha256": "727b72884c18ece9871f89cdde73937166e226cb645ba5b20ab4e6bde3690b5b",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-media-credits.php",
+      "source_sha256": "fea2f287650c232fe515d2c3ad26678fa724f9e0b26b5cdb40117762fcf8934b",
+      "live_sha256": "fea2f287650c232fe515d2c3ad26678fa724f9e0b26b5cdb40117762fcf8934b",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-native-cost-inheritance.php",
+      "source_sha256": "8817d29b0962e4a51a09bffd573b4208fae08b91dbf90549368a5c9d202ff270",
+      "live_sha256": "89552c9ba0bb4ec9222cc8ac26b08c693f68de1f5345419d0fb6814c29e72d1c",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-package-workflow.php",
+      "source_sha256": "08ac1f9d222c9f55ebc1088be601e2f706cdfe3ebf2e8b044906c2b4263b0cdc",
+      "live_sha256": "606afeeeac74bab395ac831912d1b6a251e8933ff8fe299e2ac3171705a7827a",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-pdf-review.php",
+      "source_sha256": "cf0fdc024fb647d78f467540c63550be38343d1c5e121fa0c766cd20ba253f61",
+      "live_sha256": "b8c9d87a9c80b9b9d08053d50e09752907fc229e245d16c2541666882857fa65",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-readiness.php",
+      "source_sha256": "68b2c857aeebcf3b370267d337e481b23e5ca4aa00a45c23cd2e844c152fb0b6",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-self-pricing-controls.php",
+      "source_sha256": "60253e6aa54b783fa79c162376750de59b5665e3870f4294e5eac1f36fda3ec4",
+      "live_sha256": "4fd63d6da7c2f6e74347c36d786192da5e7df8c2c036ee1668b4e652299d913f",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-source-candidates.php",
+      "source_sha256": "e2753f582944d1675098e9b27e23ff3034c955469e3820f3409453a549af580c",
+      "live_sha256": null,
+      "state": "ABSENT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-source-operations-readiness.php",
+      "source_sha256": "8f5a6d963fba3ee5f16d7f3f3f73d8351acaa701178215a254312702e95e5959",
+      "live_sha256": "8f5a6d963fba3ee5f16d7f3f3f73d8351acaa701178215a254312702e95e5959",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-component-eligibility.php",
+      "source_sha256": "0cfa9f188881b6cf7dcc4497e4d42892ef1163c43dc37c5ca710c79296ea94be",
+      "live_sha256": "e02a4a8410de5f08603cc98497844967df7b145d952b0c2cbd1248f32fb79eb7",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-rate-routing-admin.php",
+      "source_sha256": "e812b7995fadbf271d445419729beac1f6718ca7d4e398931413272e108f4ee2",
+      "live_sha256": "e812b7995fadbf271d445419729beac1f6718ca7d4e398931413272e108f4ee2",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-rate-routing.php",
+      "source_sha256": "eb79ebf78620181823e1a9e58745443a7f11238cc6c1d4bc75b761ca91ab445d",
+      "live_sha256": "9a4908b3d3f34d735c25ed748745e561cecc1a09e096fad19b25dc64866cccc9",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/includes/transport-vehicle-term-profiles.php",
+      "source_sha256": "1daa29bdb6a609e990e05a35bfd2331466b0f307ff9e9aea1c40b7ecfcc49924",
+      "live_sha256": "1daa29bdb6a609e990e05a35bfd2331466b0f307ff9e9aea1c40b7ecfcc49924",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-pricing-registry/mad4b-pricing-registry.php",
+      "source_sha256": "f45d123dfdfcbc83b1b0b140422f13fa71d009c5d3a9df11c252355b08933889",
+      "live_sha256": "d9fad7e4349c17c2be93f835f819b891d0ed7c9fb6ecbb9eb4414de4a1fa70af",
+      "state": "DRIFT"
+    }
+  ],
+  "changed_files_count": 25,
+  "registered_changed_files": [
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-cpt-readiness.php"
+  ],
+  "unregistered_changed_files": [
+    "wp-content/plugins/mad4b-pricing-registry/assets/transport-distance-time.js",
+    "wp-content/plugins/mad4b-pricing-registry/assets/transport-form6-dropoff.js",
+    "wp-content/plugins/mad4b-pricing-registry/assets/transport-tour-rate-routing-admin.js",
+    "wp-content/plugins/mad4b-pricing-registry/data/transport-2026-classification-proposals.php",
+    "wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-localized.php",
+    "wp-content/plugins/mad4b-pricing-registry/data/transportation-2026-source-candidates.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/native-read-abilities.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/package-component-readiness.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/pricing-admin-context.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/pricing-workspace-unified.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-cost-bridge.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-distance-time-pricing.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-enrichment-audit.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-form6-dropoff.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-market-display.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-native-cost-inheritance.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-package-workflow.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-pdf-review.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-readiness.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-self-pricing-controls.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-source-candidates.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-component-eligibility.php",
+    "wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-rate-routing.php",
+    "wp-content/plugins/mad4b-pricing-registry/mad4b-pricing-registry.php"
+  ],
+  "current_plan_file_limit": 24,
+  "can_fit_single_pricing_plan": false,
+  "presentation_owner": {
+    "live_file": "/var/www/html/wp-content/mu-plugins/128-presentation-transport-context.php",
+    "live_sha256": "44b615c8a4c51c36b289cd3c91cfd45faa61ae2acd89da0c7084ed24622f5714",
+    "source_file": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-transport-context-v1.php",
+    "source_sha256": "814317d054aa159cd5551eb305e4a0354a2ab517e69ee1a41016e5c0298f72c9",
+    "source_target_mapping_admitted": false,
+    "live_has_mode_identity": false,
+    "live_has_query_binding": false,
+    "compatible_consumer_tests_passed": 8,
+    "actual_legacy_owner_isolated_tests_passed": 3,
+    "new_owner_isolated_tests_passed": 17
+  },
+  "compatibility_manifest_live_loaded": false,
+  "rollout_order_review": [
+    "reconcile missing prerequisites and commercial provider evidence",
+    "qualify pricing consumer with legacy and new owner before any separate release",
+    "qualify original source-to-runtime owner placement and release grant",
+    "verify combined runtime and browser behavior"
+  ],
+  "no_group_is_a_signed_plan": true,
+  "blockers": [
+    "full pricing release component scope not qualified",
+    "pricing candidate exceeds original plan file count",
+    "active legacy MU owner differs from canonical plugin source path",
+    "native host source selection and release provider require qualification",
+    "commercial source reconciliation pending"
+  ],
+  "execution_authorized": false,
+  "tenant_mutated": false
+}

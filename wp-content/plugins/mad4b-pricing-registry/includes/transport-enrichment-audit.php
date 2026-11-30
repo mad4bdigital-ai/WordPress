@@ -33,6 +33,9 @@ final class MAD4B_Transport_Enrichment_Audit_V1 {
             $type=(int)get_post_meta($id,'trans_type',true);
             $title=get_the_title($id);
             $issues=array();
+            $identity=MAD4B_Transport_Pricing_Readiness_V1::taxonomyIdentity($mode,$type);
+            if ($identity['mode']==='unknown') $issues[]='transport_mode_unknown';
+            if ($type>0 && !$identity['type_parent_verified']) $issues[]='type_parent_mismatch';
             $thumb=(int)get_post_thumbnail_id($id);
             if (!$thumb) {$issues[]='featured_missing_or_quarantined';$out['published_missing_featured']++;}
             if (get_post_meta($id,'_mad4b_transport_media_quarantine_v1',true)==='known_mismatched_media') {
@@ -42,18 +45,18 @@ final class MAD4B_Transport_Enrichment_Audit_V1 {
             if ($gallery!=='') {
                 $out['published_galleries']++;
                 if (preg_match('/(?:vip(?:-\d)?\.webp|2372123_0\.jpg)/i',$gallery)
-                     && ($type===2419 || $type===579)) $issues[]='gallery_rail_class_mismatch';
+                     && ($identity['mode']==='rail' && in_array($identity['type_slug'],['talgo','sleeping'],true))) $issues[]='gallery_rail_class_mismatch';
             }
             if ($thumb && !get_post_meta($thumb,'_mad4b_transport_media_license',true)) {
                 $out['missing_media_provenance']++;
                 $issues[]='featured_license_unverified';
             }
-            if ($mode===568) {
+            if ($identity['mode']==='road') {
                 if (get_post_meta($id,'trans_no_passengers',true)==='')
                     $issues[]='vehicle_capacity_missing';
                 if (!$gallery && !$thumb) $issues[]='vehicle_real_photo_required';
             }
-            if ($mode===578) {
+            if ($identity['mode']==='rail') {
                 $number=(string)get_post_meta($id,'trans_train_number',true);
                 $departure=(string)get_post_meta($id,'trans_departure_time',true);
                 $arrival=(string)get_post_meta($id,'trans_arrival_time',true);

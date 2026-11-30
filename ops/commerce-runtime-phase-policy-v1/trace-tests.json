@@ -1,0 +1,170 @@
+[
+  {
+    "mode": "undefined",
+    "context": "public",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "undefined",
+    "context": "admin",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "undefined",
+    "context": "cli",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "undefined",
+    "context": "cron",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "disabled",
+    "context": "public",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "disabled",
+    "context": "admin",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "disabled",
+    "context": "cli",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "disabled",
+    "context": "cron",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "presentation",
+    "context": "public",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "presentation",
+    "context": "admin",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "presentation",
+    "context": "cli",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "presentation",
+    "context": "cron",
+    "eager": 0,
+    "after_autoload": 0,
+    "result": "PASS"
+  },
+  {
+    "mode": "commerce",
+    "context": "public",
+    "eager": 113,
+    "after_autoload": 115,
+    "result": "PASS"
+  },
+  {
+    "mode": "commerce",
+    "context": "admin",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "commerce",
+    "context": "cli",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "commerce",
+    "context": "cron",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "conflict",
+    "context": "public",
+    "eager": 113,
+    "after_autoload": 115,
+    "result": "PASS"
+  },
+  {
+    "mode": "conflict",
+    "context": "admin",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "conflict",
+    "context": "cli",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "conflict",
+    "context": "cron",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "legacy_truthy",
+    "context": "public",
+    "eager": 113,
+    "after_autoload": 115,
+    "result": "PASS"
+  },
+  {
+    "mode": "legacy_truthy",
+    "context": "admin",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "legacy_truthy",
+    "context": "cli",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  },
+  {
+    "mode": "legacy_truthy",
+    "context": "cron",
+    "eager": 118,
+    "after_autoload": 120,
+    "result": "PASS"
+  }
+]

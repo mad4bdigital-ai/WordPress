@@ -1,0 +1,56 @@
+{
+  "parent": "b132d9080fadd6d5530bfdacdde970c20bcedef0",
+  "status": "source integration only",
+  "records": [
+    {
+      "path": "ops/central-execution-coordinator/diagnostic_execution_contract.py",
+      "snapshot_sha256": "46f37fba2b1e8e1003f214cc666831f4e09a64c80184428c099a76c7e69ae1ba",
+      "integrated_sha256": "46f37fba2b1e8e1003f214cc666831f4e09a64c80184428c099a76c7e69ae1ba",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/release_impact_review.py",
+      "snapshot_sha256": "186a0d944be050af12d8295d45ff62a66280b18805a5ccdea8febc5c3f5505f1",
+      "integrated_sha256": "186a0d944be050af12d8295d45ff62a66280b18805a5ccdea8febc5c3f5505f1",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/original_execution_observations.py",
+      "snapshot_sha256": "021588cfef917c22130366dc99e46b7a865b3788f4cc9c6e1e5731239a7f66ee",
+      "integrated_sha256": "09b5dc6c9707f8b4dc68e5cb898c30014df9840d4cdd5488495554f9528183f6",
+      "adaptation": "Resolve sibling source from selected checkout, not installed legacy copy."
+    },
+    {
+      "path": "ops/central-execution-coordinator/registry_transition_observation.py",
+      "snapshot_sha256": "22748ab6b5a504aac220965912f1d1e40a947dfc04e8d9f25c4e0c86f32b3765",
+      "integrated_sha256": "22748ab6b5a504aac220965912f1d1e40a947dfc04e8d9f25c4e0c86f32b3765",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_diagnostic_execution_contract.py",
+      "snapshot_sha256": "15ce0cfb4d47e2a71b5da08484f318cd8aff018596ee2c1d3a9bba73d98c9137",
+      "integrated_sha256": "9a8beb9e485d3956f71c83c81d917bdecc94822639bc55a9bf76fa4fb24a9514",
+      "adaptation": "Resolve sibling source from selected checkout, not installed legacy copy."
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_release_impact_review.py",
+      "snapshot_sha256": "cd2b7431827d16ff4800baa5988fac4193a1e8bfad3a503332acff3dc21d59ae",
+      "integrated_sha256": "cd2b7431827d16ff4800baa5988fac4193a1e8bfad3a503332acff3dc21d59ae",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_original_execution_observations.py",
+      "snapshot_sha256": "2d40fdfb82979cc16376860188c1cfc962912d39edf6bfbc32da6496089c24a3",
+      "integrated_sha256": "2d40fdfb82979cc16376860188c1cfc962912d39edf6bfbc32da6496089c24a3",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_registry_transition_observation.py",
+      "snapshot_sha256": "fdbd4d38e4f15f5475b1ed0f31f7b4ca5e78662b0614b2be757cf92b102f617c",
+      "integrated_sha256": "fdbd4d38e4f15f5475b1ed0f31f7b4ca5e78662b0614b2be757cf92b102f617c",
+      "adaptation": "none"
+    }
+  ],
+  "live_deployed": false,
+  "authorization_changed": false
+}

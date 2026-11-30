@@ -482,6 +482,6 @@ $overflow = array();
 for ( $n = 0; $n < 33; $n++ ) { $id = 'provider-' . $n; $overflow[ $id ] = browser_safe_provider( $id ); }
 $GLOBALS['mad4b_browser_acceptance_test_providers'] = $overflow;
 browser_expect( 0 === count( $registry->all() ), 'registry overflow rejected' );
-browser_expect( 0 === $registry->inventory()['provider_count'], 'capacity overflow diagnostic' );
+browser_expect( 33 === $registry->inventory()['provider_count'] && $registry->inventory()['selection_capacity_exceeded'], 'full inventory with explicit operational capacity blocker' );
 
 echo "MAD4B Browser Acceptance Core contract smoke passed.\n";

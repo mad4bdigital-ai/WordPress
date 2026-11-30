@@ -1,0 +1,22 @@
+[Unit]
+Description=MAD4B delegated signer candidate initialization (no approval issuance)
+[Service]
+Type=oneshot
+User=mad4b-delegated-signer
+Group=mad4b-delegated-signer
+UMask=0077
+ExecStart=/usr/bin/python3 -B /usr/local/lib/mad4b-delegated-signer/hosted_signer.py initialize-candidate --state-dir /var/lib/mad4b-delegated-signer
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/mad4b-delegated-signer

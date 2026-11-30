@@ -355,18 +355,29 @@ for marker in (
     "'repair_never_evicts_existing_adapter_session' => true",
     "'oauth_client_bound' => true",
     "CHATGPT_CLIENT_ID = 'https://chatgpt.com/oauth/client.json'",
-    "CERTIFIED_STATEFUL_ADAPTER_VERSION = '0.6.1'",
+    # Provider Registry is the only release-certification source. An old
+    # 0.6.1 hardcoded constant would reject valid 0.7.x ABI evidence and
+    # invite version-only changes without exact Transport checks.
+    "self::stateful_runtime_version()",
+    "'certified' === $status['status']",
+    "isset( $status['certified_version'], $status['installed_version'] )",
     "session_repair_supported_runtime()",
     "certified_adapter_runtime_integrity_ok()",
     "MAD4B_SCP_Provider_Contracts::runtime_status( 'mcp_adapter', true )",
-    "'certified_stateful_runtime' => self::session_repair_supported_runtime()",
-    "'exact_adapter_version_required' => true",
+    "'certified_stateful_runtime' => true === self::$runtime_integrity_ok",
+    "'exact_adapter_version_required' => false",
+    "hash_equals( $runtime_version, (string) $status['certified_version'] )",
+    "hash_equals( $runtime_version, (string) $status['installed_version'] )",
     "'certified_runtime_integrity_required' => true",
     "'runtime_integrity_checked_only_on_candidate_repair_paths' => true",
     "'runtime_integrity_transport_file_count' => 4",
     "'version_only_repair_authority_allowed' => false",
     "'runtime_integrity_gate_blocked'",
-    "verified_bearer_client_is( self::CHATGPT_CLIENT_ID )",
+    "self::verified_reconnect_client()",
+    "MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_trusted_chatgpt_client_id()",
+    "if ( '' === $client ) return $result;",
+    "if ( 'DELETE' === $method && ! hash_equals( self::CHATGPT_CLIENT_ID, $client ) ) return $result;",
+    "if ( ! self::readonly_transport_request( $body ) ) return $result;",
     "'canonical_adapter_session_store_used_for_repair' => true",
     "'repair_uses_custom_lock' => false",
     "'empty_only_session_meta_repair_allowed' => false",
@@ -392,6 +403,24 @@ for marker in (
     "'/mcp/mad4b-chatgpt'",
 ):
     require(reconnect, marker, 'mcp-session-continuity')
+
+# Verify the full trust chain: the reconnect helper delegates identity to
+# the original verified OAuth resource bridge, not request-supplied metadata.
+oauth = read('includes/class-mad4b-scp-oauth-resource-bridge.php')
+trusted_client = oauth.split('public static function verified_bearer_trusted_chatgpt_client_id()', 1)[1].split('public static function reset_verified_bearer_context(', 1)[0]
+for marker in (
+    "self::verified_bearer_active()",
+    "self::$verified_context['client_id']",
+    "MAD4B_SCP_Local_OAuth_Server::trusted_chatgpt_client_id( $id )",
+    "return self::verified_bearer_client_is( $id ) ? $id : '';",
+):
+    require(trusted_client, marker, 'mcp-reconnect-verified-client-chain')
+client_helper = reconnect.split('private static function verified_reconnect_client()', 1)[1].split('public static function repair_or_forget_session(', 1)[0]
+require(client_helper, 'verified_bearer_active()', 'mcp-reconnect-verified-client-chain')
+require(client_helper, 'verified_bearer_trusted_chatgpt_client_id()', 'mcp-reconnect-verified-client-chain')
+for marker in ('get_header(', 'get_param(', '$_REQUEST', '$_POST'):
+    forbid(client_helper, marker, 'mcp-reconnect-no-unverified-client-input')
+
 for forbidden in (
     "return PHP_INT_MAX",
     "'blind_mutation_replay_after_transport_reinitialize' => true",

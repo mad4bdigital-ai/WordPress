@@ -18,6 +18,8 @@ ROOT = Path("/opt/mad4b-company-provisioning")
 CORE = ROOT / "bin/company-unified-operation-policy.py"
 REPORT = ROOT / "reports/company-unified-operation-policy-current.json"
 HOST = Path("/opt/mad4b-company-transport/native-operator-v1/host-authority.json")
+BINDINGS = HOST.parent / "target-runtime-bindings.v1.json"
+BINDINGS_CONTRACT = "mad4b.company-native-target-runtime-bindings.v1"
 PROJECT_CONTRACT = "mad4b.unified-operation-policy-projection.v1"
 RESULT_CONTRACT = "mad4b.full-host-authority-live-reconciliation.v1"
 REQUIRED_OPERATIONS = {"plugin.install", "content.write"}
@@ -27,7 +29,49 @@ def _exact_uuid(value):
     return isinstance(value, str) and bool(UUID_RE.fullmatch(value))
 
 
-def reconcile(core: dict, policies: dict) -> dict:
+def identity_observation(key, uuid, origin, policies, bindings):
+    """Compare original identity sources without substituting for host authority."""
+    exact = _exact_uuid(uuid)
+    rows = []
+    for host, policy in sorted(policies.items()):
+        scope = policy["scopes"].get(key)
+        registry = bindings.get(host)
+        binding = registry["targets"].get(key) if registry is not None else None
+        if scope is None and binding is None:
+            continue
+        if binding is not None and not isinstance(binding, dict):
+            raise InvalidAuthoritySource("RUNTIME_BINDING_INVALID")
+        scope_match = bool(exact and isinstance(scope, dict) and
+                           scope.get("site_uuid") == uuid and scope.get("canonical_origin") == origin)
+        binding_match = bool(exact and isinstance(binding, dict) and
+                             binding.get("site_uuid") == uuid and binding.get("canonical_origin") == origin)
+        binding_conflict = bool(isinstance(binding, dict) and not binding_match)
+        rows.append({"host_id": host, "host_scope_identity_exact": scope_match,
+                     "runtime_binding_identity_exact": binding_match,
+                     "runtime_binding_conflict_or_incomplete": binding_conflict,
+                     "scope_present": isinstance(scope, dict),
+                     "raw_sql_policy_flag_observed": bool(isinstance(scope, dict) and
+                        policy.get("allow_raw_sql") is True and scope.get("allow_operator") is True
+                        and scope.get("allow_sql") is True),
+                     "transport_kind": binding.get("transport_kind") if isinstance(binding,dict) else None})
+    matched = [r for r in rows if r["host_scope_identity_exact"] or r["runtime_binding_identity_exact"]]
+    conflict = any(r["runtime_binding_conflict_or_incomplete"] for r in rows) or len(matched)>1
+    if conflict:
+        state = "IDENTITY_SOURCE_CONFLICT_REVIEW"
+    elif not matched:
+        state = "IDENTITY_BINDING_NOT_OBSERVED"
+    elif matched[0]["host_scope_identity_exact"]:
+        state = "EXACT_HOST_SCOPE_IDENTITY_OBSERVED"
+    else:
+        state = "EXACT_RUNTIME_IDENTITY_HOST_SCOPE_INCOMPLETE"
+    return {"contract":"mad4b.company.identity-source-observation.v1",
+            "state":state,"original_core_identity_present":exact,"sources":rows,
+            "runtime_identity_observed":not conflict and any(r["runtime_binding_identity_exact"] for r in rows),
+            "host_scope_rebinding_required":state=="EXACT_RUNTIME_IDENTITY_HOST_SCOPE_INCOMPLETE",
+            "live_runtime_verified":False,"authorizing":False,"policy_mutated":False}
+
+
+def reconcile(core: dict, policies: dict, bindings=None) -> dict:
     """Compute requested capabilities for all discovered sites; never confer authority."""
     if (not isinstance(core, dict) or core.get("contract") != PROJECT_CONTRACT
         or core.get("status") != "ORIGINAL_CORE_AND_LEGACY_TRANSPORT_SEMANTICS_SEPARATED"
@@ -46,6 +90,13 @@ def reconcile(core: dict, policies: dict) -> dict:
             or policy.get("revoked") is not False or policy.get("principal") != "root"
             or not isinstance(policy.get("scopes"), dict)):
             raise InvalidAuthoritySource("HOST_POLICY_CONTRACT_INVALID")
+    bindings = {} if bindings is None else bindings
+    if not isinstance(bindings,dict) or set(bindings)-set(policies):
+        raise InvalidAuthoritySource("RUNTIME_BINDINGS_HOST_UNKNOWN")
+    for host, registry in bindings.items():
+        if (not isinstance(registry,dict) or registry.get("contract") != BINDINGS_CONTRACT
+                or registry.get("host_id") != host or not isinstance(registry.get("targets"),dict)):
+            raise InvalidAuthoritySource("RUNTIME_BINDINGS_CONTRACT_INVALID")
     seen = set()
     result = []
     for site in sites:
@@ -92,6 +143,7 @@ def reconcile(core: dict, policies: dict) -> dict:
             hosts.append((host, policy, scope))
         if len(hosts) > 1:
             raise InvalidAuthoritySource("MULTIPLE_HOSTS_CLAIM_SAME_SITE")
+        identity = identity_observation(key, uuid, origin, policies, bindings)
         exact_site = _exact_uuid(uuid)
         host = hosts[0][0] if hosts else None
         policy = hosts[0][1] if hosts else None
@@ -103,6 +155,30 @@ def reconcile(core: dict, policies: dict) -> dict:
             and scope.get("allow_mutation") is True
             and scope.get("allow_sql") is True
             and scope.get("allow_production_mutation") is (env == "production"))
+        # SQL is a distinct native operator lane. Do not conflate it with
+        # WordPress breakglass, full shell, or an Original 305 transport pair.
+        sql_read_scope = bool(hosts and policy.get("allow_raw_sql") is True
+                              and scope.get("allow_operator") is True
+                              and scope.get("allow_sql") is True)
+        sql_mutation_scope = bool(sql_read_scope and scope.get("allow_mutation") is True
+                                  and (env != "production" or
+                                       scope.get("allow_production_mutation") is True))
+        sql_observation = {
+            "contract": "mad4b.native-sql-scope-observation.v1",
+            "provider": "native_vps_operator",
+            "host_scope_bound": bool(hosts),
+            "read_scope_observed": sql_read_scope,
+            "mutation_scope_observed": sql_mutation_scope,
+            "state": ("NATIVE_SQL_SCOPE_OBSERVED" if sql_read_scope
+                      else "NATIVE_SQL_SCOPE_NOT_OBSERVED"),
+            "runtime_target_verified_by_projection": False,
+            "execution_verified_by_projection": False,
+            "wordpress_breakglass_authorized_by_projection": False,
+            "broker_dispatch_authorized_by_projection": False,
+            "requires_exact_command_and_readback": True,
+            "requires_backup_and_rollback_for_mutation": True,
+            "authorizing": False,
+        }
         original_305 = site.get("original_305_native_ssh_active_pair_present") is True
         admitted = all(operations[op].get("eligible_for_native_wordpress_operation") is True
                        for op in REQUIRED_OPERATIONS)
@@ -128,6 +204,8 @@ def reconcile(core: dict, policies: dict) -> dict:
             "default_capability_preset": "full_host_authority",
             "site_identity_registered": site.get("identity_registered_by_original_305") is True,
             "full_host_scope_observed": host_full,
+            "native_sql": sql_observation,
+            "identity_sources": identity,
             "original_305_active_pair_observed": original_305,
             "native_operations_admitted_by_original_core": admitted,
             "state": "PENDING_SITE_SPECIFIC_AUTHORITY",
@@ -173,7 +251,8 @@ def live_once() -> dict:
     except (ValueError, TypeError):
         raise InvalidAuthoritySource("ORIGINAL_CORE_READBACK_STALE")
     policy = root_json(HOST)
-    return reconcile(core, {policy["host_id"]: policy})
+    registry = root_json(BINDINGS)
+    return reconcile(core, {policy["host_id"]: policy}, {policy["host_id"]: registry})
 
 
 if __name__ == "__main__":

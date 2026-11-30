@@ -1,4 +1,4 @@
-name: MAD4B ARE Staging Operations Acceptance
+name: MAD4B Environment Operations Acceptance
 
 on:
   workflow_dispatch:
@@ -7,6 +7,8 @@ on:
       - "wp-content/plugins/mad4b-site-control-plane/includes/**"
       - "wp-content/plugins/mad4b-site-control-plane/tests/are-staging-operations-http-contract.py"
       - ".github/workflows/mad4b-are-staging-operations.yml"
+      - "tools/staging-public-http-smoke.py"
+      - "tests/staging-public-http-contract.py"
 
 permissions:
   contents: read
@@ -19,7 +21,7 @@ jobs:
   read-only-mcp-operations:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,5 +30,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Public Staging HTTP operations, OAuth challenge, and negative MCP authorization
+      - name: Verify environment observation scope offline
+        run: python3 tests/staging-public-http-contract.py
+      - name: Configured environment HTTP operations and OAuth observations
+        env:
+          MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON: ${{ vars.MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON }}
         run: python3 wp-content/plugins/mad4b-site-control-plane/tests/are-staging-operations-http-contract.py
+      - name: Retain environment observation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: environment-operations-observations-${{ github.sha }}
+          path: environment-operations-observations.json
+          if-no-files-found: warn

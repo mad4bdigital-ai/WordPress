@@ -303,6 +303,7 @@ final class MAD4B_SCP_Ability_Catalog_Transport {
 				}
 				$execution = array_intersect_key( $classification, array_flip( array( 'lane', 'readonly', 'execution_eligible', 'execution_blocker', 'input_schema_sha256', 'classification_sha256' ) ) );
 				if ( class_exists( 'MAD4B_SCP_Unified_Capability_Gateway' ) ) $execution += MAD4B_SCP_Unified_Capability_Gateway::describe_execution( $classification );
+				if ( ! empty( $classification['native_principal_observation'] ) ) $execution['native_principal_observation'] = $classification['native_principal_observation'];
 				$item['execution'] = $execution;
 			} catch ( Throwable $e ) {
 				// Keep this row fail-closed without discarding sibling definitions.

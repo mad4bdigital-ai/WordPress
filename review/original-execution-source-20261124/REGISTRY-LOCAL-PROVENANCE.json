@@ -1,0 +1,140 @@
+{
+  "all_current_provider_hashes_match_index": true,
+  "approval_created": false,
+  "archive_registry_sha256": "2cbc11515c0a2a6c1eed764f3ac90dcc5f9377048936bc89c177e88b53211e3e",
+  "archived_exact_match_count": 2,
+  "contract": "mad4b.original-registry-local-provenance-review.v1",
+  "current_hold_sha256": "c9f60833f1be5bdc8813bf7e21a0f22b672491c9cc4ae2d2f14d2fdd3aa33462",
+  "current_registry_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+  "exact_commit_tree_match_count": 2,
+  "historical_commit_refs": [
+    {
+      "commit": "c8c4e3dac55da8c0c8f7c455dd70a1570e7ac406",
+      "object_type": "commit",
+      "reference": "additional_provider_source_commit",
+      "subject": "feat(original313): first-party additive plugin license registry enrollment with rollback"
+    },
+    {
+      "commit": "e895e4709a49fd694c5ae53c3e76b1d86ff11025",
+      "object_type": "commit",
+      "reference": "host312_enrollment_source_commit",
+      "subject": "feat(original312): safe root-firstparty Host signer enrollment preserving original providers"
+    },
+    {
+      "commit": "b67cc0d7c6721a860ffaac044a3cc93600d31eee",
+      "object_type": "commit",
+      "reference": "host_source_provider_source_commit",
+      "subject": "feat(registry): preserve original providers when enrolling pinned Host source resource"
+    },
+    {
+      "commit": "aae7cb57663a8235912b2978b69453675e1dbc46",
+      "object_type": "commit",
+      "reference": "host_v2_additive_upgrade_commit",
+      "subject": "test(host-v2): assert original files immutable and only four additive V2 files"
+    },
+    {
+      "commit": "b1e60e3bc3b379f11f70e7e50af2238a52a5e1a4",
+      "object_type": "commit",
+      "reference": "host_v6_additive_upgrade_commit",
+      "subject": "feat(original313): first-party CAS enrollment of pinned Original305 Host Provider V6"
+    },
+    {
+      "commit": "fe0c842bb3b0683e7a072630fe66f3d6a08340e9",
+      "object_type": "commit",
+      "reference": "host_v7_additive_upgrade_commit",
+      "subject": "fix(original305): correct V7 postinstall pin and preserve failed-attempt rollback record"
+    },
+    {
+      "commit": "f32983c106d9a713a97bd153c086d269bc8be6f8",
+      "object_type": "commit",
+      "reference": "host_v8_additive_upgrade_commit",
+      "subject": "fix(original305): classify postwrite readback as unknown and retry only independent verification"
+    },
+    {
+      "commit": "87321ae4b047b7921c3c6279355bc4ceaeefda4f",
+      "object_type": "commit",
+      "reference": "installed_source_git_commit",
+      "subject": "feat(broker): install verified dynamic provider and immutable plan via root"
+    },
+    {
+      "commit": "be7394a1db00f4564c49e2d7001cc6dc45af8914",
+      "object_type": "commit",
+      "reference": "updated_source_git_commit",
+      "subject": "fix(release): preserve pre-catalog signed plans during dynamic enrollment"
+    },
+    {
+      "commit": "6c6b1c80e52f210b785915bcc179443e1a6ee5d2",
+      "object_type": "commit",
+      "reference": "upgraded_source_git_commit",
+      "subject": "fix(code-release): accept full Content Readiness hook contract and preserve 306 postmeta v6"
+    }
+  ],
+  "hold_reason": "ISSUER_SIGNED_RESULT_UNCONFIRMED",
+  "incident_closed": false,
+  "offline_only": true,
+  "provider_manifest_provenance": [
+    {
+      "archived_registry_exact_match": false,
+      "historical_tree_matches": [],
+      "live_git_blob": "99e0a340fc4588295b0479e9bc4b42030f5fc323",
+      "live_sha256": "b575579504c7e477970aba24c01925ed742ac1388ef1f324df8c42b7906cf497",
+      "manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.json",
+      "signed_authority_verified": false
+    },
+    {
+      "archived_registry_exact_match": true,
+      "historical_tree_matches": [
+        {
+          "commit": "c8c4e3dac55da8c0c8f7c455dd70a1570e7ac406",
+          "path": "ops/plugin-license-native-operation-v1/manifest.json",
+          "source_reference": "additional_provider_source_commit"
+        }
+      ],
+      "live_git_blob": "d06ec0d5dc5a5c95402fd78313bc52276723c141",
+      "live_sha256": "6875a942b9a516e3c6761dcac7780d39170514bb7e495aff48e8241f6cbbfe4d",
+      "manifest": "dynamic-operation-registry-v1/providers/plugin.license.activate/manifest.json",
+      "signed_authority_verified": false
+    },
+    {
+      "archived_registry_exact_match": true,
+      "historical_tree_matches": [],
+      "live_git_blob": "72cabebcd8ae4deba90bbe032b5cbd411bb647ab",
+      "live_sha256": "23a9ec88e394d258c2f8dba792f5de91e2158fdc81d41db112e40cef7bc44777",
+      "manifest": "dynamic-operation-registry-v1/providers/company.code.release.receipt.reconcile/manifest.json",
+      "signed_authority_verified": false
+    },
+    {
+      "archived_registry_exact_match": false,
+      "historical_tree_matches": [
+        {
+          "commit": "f32983c106d9a713a97bd153c086d269bc8be6f8",
+          "path": "ops/dynamic-operation-registry-v1/providers/host.source.release/manifest.v8.CANDIDATE.json",
+          "source_reference": "host_v8_additive_upgrade_commit"
+        }
+      ],
+      "live_git_blob": "98ea3475d31c6f4a17e91617d912d28948ae04fe",
+      "live_sha256": "be9457e6ea2a93f7b6ccc1083e9c68aa2cc9cd29832a7754ea23503570c248bc",
+      "manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v8.json",
+      "signed_authority_verified": false
+    },
+    {
+      "archived_registry_exact_match": false,
+      "historical_tree_matches": [],
+      "live_git_blob": "7547d3d3dcd7a9667a7ea35cd1cfa0ccb8ec2fc1",
+      "live_sha256": "64f61d2b492b29c65a39e6b63bac0bb667bdbbd3397c8d2cb39dc7f71460e013",
+      "manifest": "dynamic-operation-registry-v1/providers/company.host-authority.anchor.issue/manifest.json",
+      "signed_authority_verified": false
+    },
+    {
+      "archived_registry_exact_match": false,
+      "historical_tree_matches": [],
+      "live_git_blob": "8c8a42ad5fdd5866a256dcee0c499c93f7f50a62",
+      "live_sha256": "bb41f53d825ca0eda457a1ce2dad8199821a3c0ea04be7b5df6900e68d516159",
+      "manifest": "dynamic-operation-registry-v1/providers/company.host-authority.anchor.revoke/manifest.json",
+      "signed_authority_verified": false
+    }
+  ],
+  "registry_modified": false,
+  "release_authorized": false,
+  "source_reference_commit_count": 10
+}

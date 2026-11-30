@@ -1,0 +1,65 @@
+{
+  "loader_origin": {
+    "ref": "integration/full-wordpress-source-reconcile-20261111",
+    "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+    "path": "wp-content/mu-plugins/004-mad4b-rate-authoring.php"
+  },
+  "loader_sha256": "f2fbd310cc91b730bc89ba2f4ac92f7930197ea34b67e777dc1a0db98e33994d",
+  "dependencies": [
+    {
+      "path": "pricing/rate-authoring-policy.php",
+      "git_sha256": "fbde560ca146809bd286c40b1bc0f454be01c6d41a28ef4439157ff48fca7c21",
+      "live_sha256": "fbde560ca146809bd286c40b1bc0f454be01c6d41a28ef4439157ff48fca7c21",
+      "exact": true
+    },
+    {
+      "path": "adapters/tour-program-source-contract-v1.php",
+      "git_sha256": "43c30c0637b3dbdd0cf728f6476591ab3e4c3703c02fb109acc6c950b4b19676",
+      "live_sha256": "43c30c0637b3dbdd0cf728f6476591ab3e4c3703c02fb109acc6c950b4b19676",
+      "exact": true
+    },
+    {
+      "path": "pricing/accommodation-assignment.php",
+      "git_sha256": "edfdfa4b7ca5ad0c3d2b8652a103e05f58d3fffdf84807192f64fa78a71a2bf8",
+      "live_sha256": "6b9128ef3ed9a540537130554a4c9b344c45bcd60fc4b0a3a16531ef66e725b8",
+      "exact": false
+    },
+    {
+      "path": "pricing/rate-generation.php",
+      "git_sha256": "6a415c86cb7be080154bd4dae3aaa25ba6ed4a4e8ce24495687a5030bdd59f8f",
+      "live_sha256": "6a415c86cb7be080154bd4dae3aaa25ba6ed4a4e8ce24495687a5030bdd59f8f",
+      "exact": true
+    },
+    {
+      "path": "pricing/rate-source-batch.php",
+      "git_sha256": "addd27b383e28de72b74c2b667c7831bafd62faab74030abecf302cecd1876b2",
+      "live_sha256": "addd27b383e28de72b74c2b667c7831bafd62faab74030abecf302cecd1876b2",
+      "exact": true
+    },
+    {
+      "path": "adapters/tour-rate-seed-bridge-v1.php",
+      "git_sha256": "15604db0ddcf3b83684ecea8c0f4bbb70d34889f0776bebbc8d5fb6acbd1476b",
+      "live_sha256": "15604db0ddcf3b83684ecea8c0f4bbb70d34889f0776bebbc8d5fb6acbd1476b",
+      "exact": true
+    },
+    {
+      "path": "adapters/presentation-tour-pricing-entry-v1.php",
+      "git_sha256": "f44f93b789a11ebbf669ad83f0145eeb271d92ef5a7a74a79d85e8f85dd3e860",
+      "live_sha256": "f44f93b789a11ebbf669ad83f0145eeb271d92ef5a7a74a79d85e8f85dd3e860",
+      "exact": true
+    },
+    {
+      "path": "admin/rate-generation.php",
+      "git_sha256": "88fd57e9926fc86f261785c3d8e6102de12ad7b2ef299a49bd00c609a2dd5a8a",
+      "live_sha256": "88fd57e9926fc86f261785c3d8e6102de12ad7b2ef299a49bd00c609a2dd5a8a",
+      "exact": true
+    },
+    {
+      "path": "pricing/rate-planner.php",
+      "git_sha256": "9fd3368eb79b969100bf59d5fef98861e62010a991945ab15fa552c66d2ee613",
+      "live_sha256": "9fd3368eb79b969100bf59d5fef98861e62010a991945ab15fa552c66d2ee613",
+      "exact": true
+    }
+  ],
+  "authorizing": false
+}

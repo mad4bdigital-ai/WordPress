@@ -1,0 +1,17 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-sourcing-v1.php",
+    "live_sha256": "c03806b3c96b5e39362f68a5685b6b604d66f0286fdb144918eb3bcaffdaf0ca",
+    "historical_git_object_verified": false
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-conditional-v1.php",
+    "live_sha256": "63706b4c144de78c95f2e7a7e8e2e9821e6a31c1a59a67a1cce9b8323ca8b4ef",
+    "historical_git_object_verified": false
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-pdf-vehicle-capacity-policy-v1.php",
+    "live_sha256": "c688041b4fcc46ee5118f8ffc58b5425a497fe03b0377a46bbc2fa05619b01e1",
+    "historical_git_object_verified": false
+  }
+]

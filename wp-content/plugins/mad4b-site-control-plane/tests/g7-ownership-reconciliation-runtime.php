@@ -8,6 +8,8 @@ class WP_Error {
     public function get_error_data() { return $this->data; }
 }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
+function current_user_can($cap){return $cap==='manage_options';}
+class MAD4B_SCP_Policy { public static function is_sensitive_database_column($key){return $key==='password';} }
 function wp_json_encode( $v, $flags = 0 ) { return json_encode( $v, $flags ); }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
 class MAD4B_SCP_Site_Profile {
@@ -53,8 +55,8 @@ function g7_error( $value, $part ) { g7_assert( is_wp_error( $value ) && false !
 function g7_binding() {
     return array( 'contract' => MAD4B_SCP_Adaptive_Operations_Context::CONTRACT, 'site_uuid' => 'site-test', 'environment' => 'staging', 'profile_digest' => str_repeat( 'a', 64 ), 'origin_sha256' => hash( 'sha256', 'https://unit.test' ), 'runtime_generation' => str_repeat( 'c', 64 ), 'artifact_sha256' => str_repeat( 'd', 64 ), 'restore_epoch' => 1, 'external_record_sha256' => str_repeat( 'e', 64 ) );
 }
-function g7_baseline( $fields, $owners ) {
-    $snapshot = array( 'resource_id' => 'post:7', 'revision' => 1, 'owner_revision' => 1, 'fields' => $fields, 'owners' => $owners, 'target_fingerprint' => str_repeat( 'f', 64 ) );
+function g7_baseline( $fields, $owners, $resource='post:7', $target=null ) {
+    $snapshot = array( 'resource_id' => $resource, 'revision' => 1, 'owner_revision' => 1, 'fields' => $fields, 'owners' => $owners, 'target_fingerprint' => $target ?? str_repeat( 'f', 64 ) );
     $readback = MAD4B_SCP_Ownership_Reconciliation::baseline_readback_material( $snapshot, g7_binding() );
     g7_assert( ! is_wp_error( $readback ), 'normalized snapshot readback payload' );
     $native_order = $readback; ksort( $native_order, SORT_STRING );
@@ -93,6 +95,59 @@ function g7_baseline( $fields, $owners ) {
 $policy = array( 'title' => array( 'owner' => 'managed', 'bounded' => true, 'non_authorizing' => true ) );
 $baseline = g7_baseline( array( 'title' => 'previous' ), array( 'title' => 'managed' ) );
 g7_assert( ! is_wp_error( $baseline ), 'sealed managed baseline' );
+
+$observe = static fn($base,$resource='post:7',$field='title')=>MAD4B_SCP_Ownership_Reconciliation::observe_managed_scalar_baseline($base,g7_binding(),$resource,str_repeat('f',64),$field);
+$observed = $observe($baseline);
+g7_assert($observed['state']==='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED'&&$observed['baseline_state_sha256']===hash('sha256',wp_json_encode(['exists'=>true,'value'=>'previous'],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)),'sealed baseline projects exact scalar state digest');
+g7_assert(!$observed['desired_value_verified']&&!$observed['native_target_mapping_verified']&&!$observed['authorizing']&&false===strpos(serialize($observed),'previous'),'baseline observation remains redacted and nonauthorizing');
+g7_assert($observe($baseline)===$observed,'baseline observation stable');
+g7_assert($observe($baseline,'post:8')['state']==='MANAGED_BASELINE_TARGET_MISMATCH','foreign resource refused');
+$altered=$baseline;$altered['fields']['title']='changed';
+g7_assert($observe($altered)['state']==='MANAGED_BASELINE_UNAVAILABLE','modified sealed material refused');
+$unsigned=$baseline;unset($unsigned['lineage_proof']);
+g7_assert($observe($unsigned)['state']==='MANAGED_BASELINE_UNAVAILABLE','missing proof refused');
+MAD4B_SCP_Site_Profile::$verification_error=true;
+g7_assert($observe($baseline)['state']==='MANAGED_BASELINE_UNAVAILABLE','failed deployment proof refused');
+MAD4B_SCP_Site_Profile::$verification_error=false;
+g7_assert($observe($baseline,'post:7','password')['state']==='MANAGED_BASELINE_UNAVAILABLE','sensitive field refused');
+$humanObserved=g7_baseline(['title'=>'previous'],['title'=>'human']);
+g7_assert($observe($humanObserved)['state']==='MANAGED_SCALAR_FIELD_UNAVAILABLE','human owned baseline not adopted as managed');
+
+
+// A hermetic native observer double; real row fingerprint tests live in the WP fixture.
+class MAD4B_SCP_Resource_Registry {
+    public static array $sample=[];
+    public static function observe_native_field_parity($id,$field){return $id===7&&$field==='title'?self::$sample:['state'=>'READBACK_UNAVAILABLE'];}
+}
+$nativeFp=str_repeat('b',64);
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_MATCH','native_target_fingerprint'=>$nativeFp,'native_state_sha256'=>$observed['baseline_state_sha256']];
+$nativeBase=g7_baseline(['title'=>'previous'],['title'=>'managed'],'wordpress.post:7',$nativeFp);
+$nativeReview=static fn($snap)=>MAD4B_SCP_Ownership_Reconciliation::review_native_managed_scalar($snap,g7_binding(),7,'title');
+$match=$nativeReview($nativeBase);
+g7_assert($match['state']==='NATIVE_MANAGED_BASELINE_COMPARED'&&$match['native_target_mapping_verified']&&$match['baseline_matches_current']&&!$match['desired_value_verified']&&!$match['authorizing'],'exact native baseline mapping and equality');
+MAD4B_SCP_Resource_Registry::$sample['native_state_sha256']=str_repeat('c',64);
+$drift=$nativeReview($nativeBase);
+g7_assert($drift['state']==='NATIVE_MANAGED_BASELINE_COMPARED'&&!$drift['baseline_matches_current']&&!$drift['execution_ready']&&$drift['review_sha256']!==$match['review_sha256'],'different state is evidence only');
+g7_assert($nativeReview($baseline)['state']==='MANAGED_BASELINE_TARGET_MISMATCH','legacy unbound baseline not mapped by field name');
+
+$hist=$observed['baseline_state_sha256'];$cur=str_repeat('c',64);
+$three=static fn($snap,$h,$c,$t=null)=>MAD4B_SCP_Ownership_Reconciliation::review_native_scalar_history($snap,g7_binding(),7,'title',$t??$nativeFp,$h,$c);
+$equalHistory=$three($nativeBase,$hist,$cur);
+g7_assert($equalHistory['relation']==='MANAGED_EQUALS_HISTORY'&&!$equalHistory['desired_value_verified']&&!$equalHistory['historical_digest_authenticated']&&!$equalHistory['authorizing'],'historical baseline match is comparison only');
+g7_assert($three($nativeBase,str_repeat('e',64),$cur)['relation']==='ALL_DISTINCT','third distinct state detected');
+g7_assert($three($nativeBase,$cur,$cur)['relation']==='HISTORY_EQUALS_CURRENT','historical current equality detected');
+g7_assert($three($nativeBase,$hist,$cur,str_repeat('a',64))['state']==='THREE_STATE_TARGET_OR_CURRENT_CHANGED','wrong target rejected');
+g7_assert($three($nativeBase,$hist,str_repeat('e',64))['state']==='THREE_STATE_TARGET_OR_CURRENT_CHANGED','stale current digest rejected');
+MAD4B_SCP_Resource_Registry::$sample['native_state_sha256']=$hist;
+g7_assert($three($nativeBase,$cur,$hist)['relation']==='MANAGED_EQUALS_CURRENT','managed current equality detected');
+g7_assert($three($nativeBase,$hist,$hist)['relation']==='ALL_EQUAL','all equal detected');
+MAD4B_SCP_Resource_Registry::$sample['native_state_sha256']=$cur;
+
+MAD4B_SCP_Resource_Registry::$sample['native_target_fingerprint']=str_repeat('d',64);
+g7_assert($nativeReview($nativeBase)['state']==='MANAGED_BASELINE_TARGET_MISMATCH','replaced physical target rejected');
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_DRIFT'];
+g7_assert($nativeReview($nativeBase)['state']==='NATIVE_MANAGED_BASELINE_UNAVAILABLE','inconsistent native observation refused');
+
 $current = $baseline; unset( $current['lineage_proof'], $current['lineage_sha256'] );
 $desired = $current; $desired['fields']['title'] = 'safe';
 $plan = MAD4B_SCP_Ownership_Reconciliation::plan( $baseline, $current, $desired, $policy, g7_binding() );

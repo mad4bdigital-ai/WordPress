@@ -103,6 +103,11 @@ jobs:
             --admin_password='ci-only-not-a-secret' \
             --admin_email='ci@example.invalid' \
             --skip-email
+          # Set both stored origins in the newly provisioned disposable CI database.
+          php /tmp/wp-cli.phar option update home 'http://mad4b-runtime.test' --path="$WP_PATH" --skip-plugins --skip-themes
+          php /tmp/wp-cli.phar option update siteurl 'http://mad4b-runtime.test' --path="$WP_PATH" --skip-plugins --skip-themes
+          test "$(php /tmp/wp-cli.phar option get home --path="$WP_PATH" --skip-plugins --skip-themes)" = 'http://mad4b-runtime.test'
+          test "$(php /tmp/wp-cli.phar option get siteurl --path="$WP_PATH" --skip-plugins --skip-themes)" = 'http://mad4b-runtime.test'
           php /tmp/wp-cli.phar core version --path="$WP_PATH"
 
       - name: Install exact packaged MCP Adapter and control plane
@@ -117,23 +122,39 @@ jobs:
           php /tmp/wp-cli.phar plugin activate mad4b-site-control-plane --path="$WP_PATH"
           php /tmp/wp-cli.phar plugin status mcp-adapter --path="$WP_PATH"
           php /tmp/wp-cli.phar plugin status mad4b-site-control-plane --path="$WP_PATH"
+          # Verify the actual effective origin after activation; never relax fixture admission.
+          for option in home siteurl; do
+            value="$(php /tmp/wp-cli.phar option get "$option" --path="$WP_PATH" --url='http://mad4b-runtime.test')"
+            printf 'CI fixture %s=%s\n' "$option" "$value"
+            test "$value" = 'http://mad4b-runtime.test'
+          done
 
       - name: Execute baseline runtime acceptance smoke
         shell: bash
+        env:
+          MAD4B_RUNTIME_INTEGRATION_FIXTURE: mad4b-ci-disposable-v1
+          MAD4B_RUNTIME_INTEGRATION_PHASE: baseline
         run: |
           set -euo pipefail
           php /tmp/wp-cli.phar eval-file \
-            "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/runtime-smoke.php" \
+            "/tmp/mad4b-wordpress/wp-content/plugins/mad4b-site-control-plane/tests/runtime-integration-acceptance.php" \
             --path=/tmp/mad4b-wordpress \
+            --url='http://mad4b-runtime.test' \
             --user=mad4b-ci-admin
 
       - name: Execute reversible mutation and drift-safe undo smoke
         shell: bash
+        env:
+          MAD4B_RUNTIME_INTEGRATION_FIXTURE: mad4b-ci-disposable-v1
+          MAD4B_RUNTIME_INTEGRATION_PHASE: reversible
         run: |
           set -euo pipefail
+          php "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/central-release-public-key-runtime.php"
+          php "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/remote-media-rights-environment-runtime.php"
           php /tmp/wp-cli.phar eval-file \
-            "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/runtime-reversible-mutation-smoke.php" \
+            "/tmp/mad4b-wordpress/wp-content/plugins/mad4b-site-control-plane/tests/runtime-integration-acceptance.php" \
             --path=/tmp/mad4b-wordpress \
+            --url='http://mad4b-runtime.test' \
             --user=mad4b-ci-admin
 
       - name: Execute governance visibility and exact approval planning smoke

@@ -1,0 +1,88 @@
+{
+  "contract": "mad4b.faore.detached-runtime-review.v1",
+  "existing_external_dependencies": [
+    "/opt/mad4b-company-transport/wpcli_dynamic_actor.py",
+    "/opt/mad4b-company-transport/stdio_scope.py"
+  ],
+  "files": [
+    {
+      "mode": 384,
+      "sha256": "b2983b51a2bd9dedb6f2157852c32b94f00dd7b22a69735496ad8b2ab754df0a",
+      "source": "ops/mad4b-faore-v1/broker_313_readiness.py",
+      "target": "99608e3781a392b9fdf881d8f9a828590226806b/broker_313_readiness.py"
+    },
+    {
+      "mode": 384,
+      "sha256": "c6e8ec9f5444d17ed8160dd405c94639220873e639191d0e1419b722fa5edd88",
+      "source": "ops/mad4b-faore-v1/stdio_probe_auto.py",
+      "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_probe_auto.py"
+    },
+    {
+      "mode": 384,
+      "sha256": "79f92ceb4250407542cf5e1e23a43569ad54f14d28ebbe832817046c233a2f5b",
+      "source": "ops/mad4b-faore-v1/stdio_read_probe.py",
+      "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_read_probe.py"
+    },
+    {
+      "mode": 384,
+      "sha256": "075355ccad9ec2084db7e9938a7dd6626ee6b0bbb6fea7da0f9a5b584016ef41",
+      "source": "ops/mad4b-faore-v1/stdio_routing.py",
+      "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_routing.py"
+    },
+    {
+      "mode": 384,
+      "sha256": "3357c299cf0ae2b1873a37a0b74c33ccf8836d0bdec78a4ff3e1679281c86ca3",
+      "source": "ops/mad4b-faore-v1/stdio_scope.py",
+      "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_scope.py"
+    }
+  ],
+  "manifest_sha256": "003d1b368f3fc6fa0610852dda38272c8e8d36cc0cd6ef0ba264792a7e172ab9",
+  "owner_candidate": {
+    "file_claims": [
+      {
+        "source": "ops/mad4b-faore-v1/broker_313_readiness.py",
+        "target": "99608e3781a392b9fdf881d8f9a828590226806b/broker_313_readiness.py"
+      },
+      {
+        "source": "ops/mad4b-faore-v1/stdio_probe_auto.py",
+        "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_probe_auto.py"
+      },
+      {
+        "source": "ops/mad4b-faore-v1/stdio_read_probe.py",
+        "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_read_probe.py"
+      },
+      {
+        "source": "ops/mad4b-faore-v1/stdio_routing.py",
+        "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_routing.py"
+      },
+      {
+        "source": "ops/mad4b-faore-v1/stdio_scope.py",
+        "target": "99608e3781a392b9fdf881d8f9a828590226806b/stdio_scope.py"
+      }
+    ],
+    "locks": [
+      "/run/lock/mad4b-central-wpcli-site.lock"
+    ],
+    "scope": "host:srv2030908",
+    "target_root": "/opt/mad4b-company-transport/faore-runtime-v1"
+  },
+  "owner_enrolled": false,
+  "owner_id": "faore-runtime",
+  "publication_authorized": false,
+  "release_root": "/opt/mad4b-company-transport/faore-runtime-v1/99608e3781a392b9fdf881d8f9a828590226806b",
+  "required_admission": [
+    "ORIGINAL_HOST_OWNER_ENROLLMENT",
+    "ORIGINAL_CREATE_AND_DIRECTORY_ADMISSION",
+    "ORIGINAL_SYSTEMD_CONFIG_ADMISSION",
+    "INDEPENDENT_READBACK"
+  ],
+  "service_activated": false,
+  "service_candidate": {
+    "sha256": "6a6a0b92dc0be423f70cfe0c631ed2537fe664128adb362618128a7031a237f3",
+    "source": "ops/mad4b-faore-v1/release/97-shared-wpcli-slot.conf.CANDIDATE",
+    "target": "/etc/systemd/system/mad4b-faore-stdio-observe.service.d/97-shared-wpcli-slot.conf",
+    "unit": "mad4b-faore-stdio-observe.service"
+  },
+  "source_branch": "fix/local-source-mcp-prepare-reconcile-20261124",
+  "source_commit": "99608e3781a392b9fdf881d8f9a828590226806b"
+}

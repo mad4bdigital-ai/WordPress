@@ -33,8 +33,8 @@ final class MAD4B_Age_Aware_Stay {
   if(!is_numeric($units)||!is_finite((float)$units)||(float)$units<0||(float)$units>$children*2)return new WP_Error('stay_age_units_invalid');
   return ($adults+(float)$units)*($basis==='per_person_night'?$nights:1);
  }
- public static function preview($input,$property,$unit,$rate,$adults,$children,$rooms){
-  $policy=self::resolve(['domain'=>'accommodation','product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
+ public static function preview($input,$property,$unit,$rate,$adults,$children,$rooms,string $domain='accommodation'){
+  $policy=self::resolve(['domain'=>$domain,'product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
   if(is_wp_error($policy))return $policy;
   $bands=$policy['policy']['bands'];
   $input_ages=array_key_exists('child_ages',$input);
@@ -52,7 +52,7 @@ final class MAD4B_Age_Aware_Stay {
   }
   if($rooms>1 && !$has_room_ages)return new WP_Error('stay_room_ages_required');
   if($rooms===1){
-   $ages=$input_ages?$input['child_ages']:($alloc[0]['child_ages']??null);
+   $ages=$has_room_ages?($alloc[0]['child_ages']??null):($input_ages?$input['child_ages']:null);
    $lists=[$ages];
   }else{
    $lists=[];
@@ -67,7 +67,7 @@ final class MAD4B_Age_Aware_Stay {
    }
    $capacity=0;
    foreach($ages as $age){
-    if(!is_int($age)||$age<0||$age>120)return new WP_Error('stay_age_value_invalid');
+    $age=MAD4B_Age_Occupancy_Registry::normalize_age($age);if(is_wp_error($age))return new WP_Error('stay_age_value_invalid');
     $band=null;foreach($bands as $candidate)if($age>=$candidate['min_age']&&$age<=$candidate['max_age']){$band=$candidate;break;}
     if(!$band)return new WP_Error('stay_age_band_missing');
     $factor=$band['price_factor']??1;
@@ -82,9 +82,14 @@ final class MAD4B_Age_Aware_Stay {
    $counts[]=$capacity;
   }
   if(count($flat)!==$children)return new WP_Error('stay_age_count_mismatch');
-  if($input_ages && $rooms>1){
+  if($input_ages && $has_room_ages){
    if(!is_array($input['child_ages'])||!array_is_list($input['child_ages']))return new WP_Error('stay_age_assignment_invalid');
-   $global=$input['child_ages'];sort($global);sort($flat);
+   $global=$input['child_ages'];
+   foreach($global as &$item){
+    $item=MAD4B_Age_Occupancy_Registry::normalize_age($item);
+    if(is_wp_error($item))return new WP_Error('stay_age_value_invalid');
+   }
+   unset($item);sort($global);sort($flat);
    if($global!==$flat)return new WP_Error('stay_age_assignment_mismatch');
   }
   if($input_ages&&$rooms===1&&(!is_array($input['child_ages'])||count($input['child_ages'])!==$children))return new WP_Error('stay_age_count_mismatch');

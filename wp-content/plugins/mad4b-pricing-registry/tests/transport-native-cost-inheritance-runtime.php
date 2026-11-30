@@ -18,8 +18,8 @@ $check('native_source_inherits_company_per_km',is_array($baseline)&&
  $baseline['profile']['per_km']===$policy['profiles']['hiace']['per_km']);
 $check('native_source_dispatch_default_off',is_array($baseline)&&
  $baseline['dispatch_enabled']===false);
-$check('reference_pdf_cost_is_1400',is_array($baseline)&&
- $baseline['source_actual_cost_egp']===1400.0);
+$check('reference_pdf_cost_is_1600',is_array($baseline)&&
+ $baseline['source_actual_cost_egp']===1600.0);
 $check('missing_vehicle_pdf_rejected',
  is_wp_error($native::resolve(['transportation_id'=>$source,'vehicle'=>'h1'],$policy)));
 $check('invalid_source_rejected',

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Country Switcher
  * Description: Site-approved country selector over MAD4B Market Profiles, WPML, WooCommerce and MaxMind. No pricing or language duplication.
- * Version: 0.1.0-local
+ * Version: 0.1.4
  * Requires Plugins: woocommerce, mad4b-site-control-plane
  * License: GPL-2.0-or-later
  * Text Domain: mad4b-country-switcher

@@ -1,0 +1,7 @@
+PASS missing panel id assigned
+PASS authored id retained
+PASS new popup initialized
+PASS existing id stable
+PASS open state
+PASS one panel open
+PASS escape closes panel

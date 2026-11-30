@@ -1,0 +1,33 @@
+{
+  "canonical_gate_overwritten": false,
+  "contract": "mad4b.original-worker-recursive-source-review.v1",
+  "dependencies": [
+    {
+      "live_exact_match_observed": true,
+      "original_path": "ops/host-anchor-v89/first_anchor_original312.py",
+      "path": "ops/host-anchor-v89/first_anchor_original312.py",
+      "runtime_activation": false,
+      "sha256": "78d435b833cd91e409d2753a9086064266263eec79e431a3ffacbf7acce299f4",
+      "source_commit": "2a729a22db1971a6ae01f74d3127df300b008a50",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "original_path": "deploy/host-authority/v81/current_revision_gate.py",
+      "path": "review/original-execution-source-20261124/observed/current_revision_gate/current_revision_gate.py",
+      "runtime_activation": false,
+      "sha256": "8d45990df6a1cdc75c2f3399f4490eea2c775466cc5de104f73c97d6903b2dd6",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    }
+  ],
+  "release_authorized": false,
+  "remaining_review": [
+    "current revision gate semantic reconciliation",
+    "registry and adapter parity",
+    "recursive dependency closure",
+    "independent release admission"
+  ],
+  "review_only": true,
+  "runtime_activation": false
+}

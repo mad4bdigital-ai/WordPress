@@ -62,6 +62,88 @@ def reviewed_archival_successor(repo: Path, path: str, recorded_sha: object,
         return False
 
 
+
+def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
+                          historic_bytes: object, current: bytes) -> bool:
+    """Verify immutable archive against an ancestor and exact CI-only source review.
+
+    HEAD is discovered by Git; historic evidence and its ancestor remain fixed.
+    A missing review, modified working tree, missing regression, or synthetic
+    repository always fails closed. No owner or runtime authority is inferred.
+    """
+    if repo.resolve() != REPO.resolve() or not isinstance(historic_sha, str):
+        return False
+    if historic_bytes is not None and (
+            type(historic_bytes) is not int or historic_bytes < 0):
+        return False
+    import subprocess
+    try:
+        blob = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:" + path], cwd=repo,
+            stderr=subprocess.DEVNULL, timeout=8).decode().strip()
+        identity = hashlib.sha1(
+            b"blob " + str(len(current)).encode() + bytes([0]) + current
+        ).hexdigest()
+        if blob != identity:
+            return False
+        # These are immutable archive checkpoints, not moving CI HEAD pins.
+        ancestors = ("12199d0e8588dcc89d9e35fd8bac98ad6a1cc18f",
+                     "68ce3a12bf1bcc476c7ca8ab58c696a7cdadb504")
+        archive_verified = False
+        for ancestor in ancestors:
+            old = subprocess.run(
+                ["git", "show", ancestor + ":" + path], cwd=repo,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                timeout=8, check=False)
+            if (old.returncode == 0
+                    and (historic_bytes is None or len(old.stdout) == historic_bytes)
+                    and hashlib.sha256(old.stdout).hexdigest() == historic_sha):
+                archive_verified = True
+                break
+        if not archive_verified:
+            return False
+        registry_paths = (
+            "governance/production-readiness/capability-coverage.json",
+            "specs/007-content-intelligence-workflow-platform/extensions/"
+            "competitive-experience/historical-delivery-source-reviews.json",
+            "specs/007-content-intelligence-workflow-platform/extensions/"
+            "competitive-experience/ci-successor-source-reviews.json",
+        )
+        for name in registry_paths:
+            document = json.loads((repo / name).read_text(encoding="utf-8"))
+            if name.endswith("ci-successor-source-reviews.json"):
+                if (document.get("contract") != "feature007.ci-successor-source-reviews.v1"
+                        or document.get("authorizing") is not False
+                        or document.get("production_authorized") is not False):
+                    return False
+            rows = document.get("reviewed_changes", document.get(
+                "reviewed_sources", []))
+            for row in rows:
+                if (row.get("path") != path or row.get("source_blob_sha") != blob
+                        or row.get("status") != "reviewed_for_ci_only"
+                        or row.get("production_authorized") is not False
+                        or row.get("live_evidence_required") is not True
+                        or not isinstance(row.get("control_ids"), list)
+                        or len(row["control_ids"]) < 2):
+                    continue
+                tests = row.get("regression_tests")
+                if (not isinstance(tests, list) or not tests
+                        or any(not isinstance(test, str)
+                               or not test.startswith((
+                                   "wp-content/plugins/mad4b-site-control-plane/tests/",
+                                   "tests/",
+                                   "specs/007-content-intelligence-workflow-platform/"
+                                   "extensions/competitive-experience/"))
+                               or not (repo / test).is_file()
+                               or (repo / test).is_symlink()
+                               for test in tests)):
+                    continue
+                return True
+    except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
+        return False
+    return False
+
+
 def refresh(repo: Path = REPO, write: bool = False) -> dict:
     documents = sorted((repo / EXTENSION).glob("*-delivery.json"))
     if not documents:
@@ -92,8 +174,12 @@ def refresh(repo: Path = REPO, write: bool = False) -> dict:
                 digest = hashlib.sha256(raw).hexdigest()
                 byte_match = "bytes" not in entry or entry["bytes"] == len(raw)
                 exact = entry["sha256"] == digest and byte_match
-                if not exact and not reviewed_archival_successor(
-                    repo, path, entry["sha256"], entry.get("bytes"), raw
+                if not exact and not (
+                    reviewed_archival_successor(
+                        repo, path, entry["sha256"], entry.get("bytes"), raw
+                    ) or reviewed_ci_successor(
+                        repo, path, entry["sha256"], entry.get("bytes"), raw
+                    )
                 ):
                     drift.append(path)
                     entry["sha256"] = digest
@@ -125,6 +211,14 @@ def main() -> int:
         print("COMPETITIVE_DELIVERY_FINGERPRINTS: FAIL: " + str(error))
         return 1
     print(json.dumps(report, sort_keys=True))
+    if report["drift_count"] and not args.write:
+        # Surface every unreviewed successor in CI while retaining fail-closed behavior.
+        for result in report["results"]:
+            for path in result["drift_paths"]:
+                print("::error title=Unreviewed historical source drift::"
+                      + path + " is not an exact archived source or explicitly "
+                      + "reviewed successor; verify Git blob, source-review "
+                      + "registry, and regression evidence.")
     return 0 if args.write or report["drift_count"] == 0 else 1
 
 

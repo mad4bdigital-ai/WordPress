@@ -1,0 +1,41 @@
+{
+  "contract": "marketplace.spec-frozen-manifest.v1",
+  "stages": [
+    {
+      "stage": "000-baseline-and-contracts",
+      "spec_sha256": "553ffd55956ce7244ce8de804c19e1c8efda7cf1fe7a490585d9820ee9ffe8ed"
+    },
+    {
+      "stage": "001-identity-membership",
+      "spec_sha256": "0cad74b5a5c6b8d6aa2f9a4e5115da8c9b5bc674339072b79405eaac4ad36a7f"
+    },
+    {
+      "stage": "002-product-partner-rights",
+      "spec_sha256": "520beb8826fba0d3330e02a787cedbf27499b8e51ff09bc0ba0dbf71db932e70"
+    },
+    {
+      "stage": "003-supplier-portal",
+      "spec_sha256": "9255617552f8bb66b7e83e2b4c43e1be2859e8d000b1f9b1ff89bd212faa92d6"
+    },
+    {
+      "stage": "004-inbound-and-import",
+      "spec_sha256": "cda0f116ab5a707c724a8d1dfbcbd1743b0bd00954b29854f21747c7347675c4"
+    },
+    {
+      "stage": "005-outbound-syndication",
+      "spec_sha256": "67442ec5a68db81137295643b21eee3cd4489e5284c8b90c67b081e3a4ba6f49"
+    },
+    {
+      "stage": "006-pricing-source-arbitration",
+      "spec_sha256": "4c6b17254cc29061f25cf8f6246e8e5087dbbe9d016464beb440db6f2655baa6"
+    },
+    {
+      "stage": "007-booking-fulfillment-finance",
+      "spec_sha256": "9a7b002bd4f668debeb28f7222aae109175af0a43044e9f488447a27c3a672f2"
+    },
+    {
+      "stage": "008-governance-release",
+      "spec_sha256": "5819955107aff69c3040b14f02603cef6ca1024a9f6626d48068c87ab184d296"
+    }
+  ]
+}

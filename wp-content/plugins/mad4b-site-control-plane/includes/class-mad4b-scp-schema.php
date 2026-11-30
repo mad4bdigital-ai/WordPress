@@ -3,12 +3,12 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MAD4B_SCP_Schema {
-	const VERSION = 13;
+	const VERSION = 14;
 	const OPTION  = 'mad4b_scp_schema_version';
-	const INTEGRITY_OPTION = 'mad4b_scp_schema_integrity_v13';
+	const INTEGRITY_OPTION = 'mad4b_scp_schema_integrity_v14';
 	const MIGRATION_CONTRACT = 'mad4b.schema-migration.v1';
-	const MIGRATION_ID = '20261003-feature007-capability-fabric-runtime-v13';
-	const MIGRATION_RECEIPT_OPTION = 'mad4b_scp_schema_migration_receipt_v13';
+	const MIGRATION_ID = '20261030-dual-principal-journal-v14';
+	const MIGRATION_RECEIPT_OPTION = 'mad4b_scp_schema_migration_receipt_v14';
 	const LEGACY_BINDINGS_OPTION = 'mad4b_scp_approval_candidate_bindings_v1';
 
 	private static $critical_ready_cache = null;
@@ -120,17 +120,137 @@ final class MAD4B_SCP_Schema {
 		return $status;
 	}
 
+	/**
+	 * Observe only the native WordPress tables required by a typed postmeta
+	 * and option-ledger transaction. These are not governance schema tables:
+	 * no dbDelta, installation, grants or generic table names are accepted.
+	 */
+	public static function wordpress_typed_storage_status(): array {
+		return self::native_wordpress_storage_status( false );
+	}
+
+	/** Fixed native dependency closure, not a generic table or DDL interface. */
+	public static function wordpress_resource_storage_status(): array {
+		return self::native_wordpress_storage_status( true );
+	}
+
+	public static function wordpress_term_resource_storage_status(): array {
+		return self::native_wordpress_storage_status( true, true );
+	}
+	private static function native_wordpress_storage_status( bool $resource, bool $term = false ): array {
+		global $wpdb;
+		$topology = MAD4B_SCP_Database_Topology::status( true );
+		$blockers = array();
+		$tables = array();
+		if ( empty( $topology['ready'] ) || empty( $topology['read_your_writes'] ) ) $blockers[] = 'writer_topology_unready';
+		$contracts = array(
+			'postmeta' => array( 'primary' => 'meta_id', 'lookup' => 'post_id', 'unique' => false,
+				'columns' => array( 'meta_id' => 'bigint', 'post_id' => 'bigint', 'meta_key' => 'varchar', 'meta_value' => 'longtext' ) ),
+			'options' => array( 'primary' => 'option_id', 'lookup' => 'option_name', 'unique' => true,
+				'columns' => array( 'option_id' => 'bigint', 'option_name' => 'varchar', 'option_value' => 'longtext' ) ),
+		);
+		if ( $resource ) $contracts += array(
+			'posts' => array( 'primary' => 'ID', 'lookup' => 'ID', 'unique' => true,
+				'columns' => array( 'ID'=>'bigint', 'post_type'=>'varchar', 'post_status'=>'varchar',
+					'post_name'=>'varchar', 'post_parent'=>'bigint', 'post_title'=>'text',
+					'post_content'=>'longtext', 'post_excerpt'=>'text', 'post_modified_gmt'=>'datetime' ) ),
+			'terms' => array( 'primary' => 'term_id', 'lookup' => 'term_id', 'unique' => true,
+				'columns' => array( 'term_id'=>'bigint' ) ),
+			'term_taxonomy' => array( 'primary'=>'term_taxonomy_id', 'lookup'=>'term_taxonomy_id', 'unique'=>true,
+				'columns'=>array( 'term_taxonomy_id'=>'bigint','term_id'=>'bigint','taxonomy'=>'varchar' ) ),
+			'term_relationships' => array( 'primary'=>array('object_id','term_taxonomy_id'), 'lookup'=>'object_id', 'unique'=>false,
+				'columns'=>array( 'object_id'=>'bigint','term_taxonomy_id'=>'bigint' ) ),
+		);
+		if ( $term ) {
+			$contracts['terms']['columns'] += array('name'=>'varchar','slug'=>'varchar');
+			$contracts['term_taxonomy']['columns'] += array('description'=>'longtext','parent'=>'bigint');
+			$contracts['termmeta'] = array('primary'=>'meta_id','lookup'=>'term_id','unique'=>false,
+				'columns'=>array('meta_id'=>'bigint','term_id'=>'bigint','meta_key'=>'varchar','meta_value'=>'longtext'));
+		}
+		foreach ( $contracts as $key => $spec ) {
+			$primary_columns = (array) $spec['primary'];
+			$table = $wpdb->$key ?? '';
+			if ( ! is_string( $table ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $table ) || $table !== $wpdb->prefix . $key ) {
+				$blockers[] = 'native_table_identity:' . $key; continue;
+			}
+			$status = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS WHERE Name = %s', $table ), ARRAY_A );
+			if ( $wpdb->last_error || ! is_array( $status ) || ( $status['Name'] ?? null ) !== $table ) {
+				$blockers[] = 'native_table_unavailable:' . $key; continue;
+			}
+			if ( strtolower( $status['Engine'] ?? '' ) !== 'innodb' ) $blockers[] = 'native_nontransactional:' . $key;
+			$cols = $wpdb->get_results( "SHOW FULL COLUMNS FROM `{$table}`", ARRAY_A );
+			if ( $wpdb->last_error || ! is_array( $cols ) ) { $blockers[] = 'native_columns_unavailable:' . $key; continue; }
+			$observed = array();
+			foreach ( $cols as $col ) {
+				$name = $col['Field'] ?? '';
+				if ( isset( $spec['columns'][$name] ) ) $observed[$name] = array(
+					'type' => strtolower( $col['Type'] ?? '' ), 'null' => $col['Null'] ?? '',
+					'collation' => $col['Collation'] ?? null, 'extra' => $col['Extra'] ?? '',
+				);
+			}
+			ksort( $observed );
+			foreach ( $spec['columns'] as $name => $type ) {
+				$c = $observed[$name] ?? array();
+				$actual = $c['type'] ?? '';
+				if ( ! preg_match( '/^' . $type . '(?:\([0-9]+\))?(?: unsigned)?$/D', $actual )
+					|| ( $type === 'bigint' && ! str_ends_with( $actual, ' unsigned' ) )
+					|| ( count( $primary_columns ) === 1 && $name === $primary_columns[0] && ( $c['extra'] ?? '' ) !== 'auto_increment' )
+					|| ( in_array( $name, array_merge( $primary_columns, array( $spec['lookup'] ) ), true ) && ( $c['null'] ?? '' ) !== 'NO' )
+					|| ( $name === 'option_name' && ! preg_match( '/^varchar\((?:19[1-9]|[2-9][0-9]{2}|[1-9][0-9]{3,})\)$/D', $actual ) )
+				) $blockers[] = 'native_column_contract:' . $key . ':' . $name;
+			}
+			$indexes = $wpdb->get_results( "SHOW INDEX FROM `{$table}`", ARRAY_A );
+			if ( $wpdb->last_error || ! is_array( $indexes ) ) { $blockers[] = 'native_indexes_unavailable:' . $key; continue; }
+			$by_index = array();
+			foreach ( $indexes as $idx ) {
+				$name = $idx['Key_name'] ?? ''; $seq = (int) ( $idx['Seq_in_index'] ?? 0 );
+				if ( $name === '' || $seq < 1 ) continue;
+				$by_index[$name][$seq] = array(
+					'column' => $idx['Column_name'] ?? '', 'non_unique' => (string) ( $idx['Non_unique'] ?? '' ),
+					'sub_part' => $idx['Sub_part'] ?? null, 'type' => strtoupper( $idx['Index_type'] ?? '' ),
+					'ignored' => strtoupper( $idx['Ignored'] ?? 'NO' ), 'visible' => strtoupper( $idx['Visible'] ?? 'YES' ),
+				);
+			}
+			ksort( $by_index ); foreach ( $by_index as &$idx ) ksort( $idx ); unset( $idx );
+			$usable = static fn( $i, $column ) => is_array( $i ) && ( $i['column'] ?? '' ) === $column
+				&& $i['sub_part'] === null && $i['type'] === 'BTREE' && $i['ignored'] === 'NO' && $i['visible'] === 'YES';
+			$primary = $by_index['PRIMARY'] ?? array();
+			$primary_ok = count( $primary ) === count( $primary_columns );
+			foreach ( $primary_columns as $offset => $column ) {
+				$i = $primary[$offset + 1] ?? null;
+				if ( ! $usable( $i, $column ) || $i['non_unique'] !== '0' ) $primary_ok = false;
+			}
+			if ( ! $primary_ok ) $blockers[] = 'native_primary_contract:' . $key;
+			$lookup = false;
+			foreach ( $by_index as $idx ) {
+				if ( $usable( $idx[1] ?? null, $spec['lookup'] ) &&
+					( ! $spec['unique'] || ( count( $idx ) === 1 && $idx[1]['non_unique'] === '0' ) ) ) $lookup = true;
+			}
+			if ( ! $lookup ) $blockers[] = 'native_lookup_contract:' . $key;
+			$tables[$key] = array( 'table' => $table, 'engine' => strtolower( $status['Engine'] ?? '' ),
+				'collation' => $status['Collation'] ?? '', 'columns' => $observed, 'indexes' => $by_index );
+		}
+		if ( is_wp_error( MAD4B_SCP_Database_Topology::assert_same_writer( $topology ) ) ) $blockers[] = 'writer_changed_during_observation';
+		$out = array( 'contract' => $term ? 'mad4b.wordpress-term-resource-storage-observation.v1' : ($resource ? 'mad4b.wordpress-resource-storage-observation.v1' : 'mad4b.wordpress-typed-storage-observation.v1'),
+			'connection_fingerprint' => $topology['connection_fingerprint'] ?? '',
+			'tables' => $tables, 'blockers' => array_values( array_unique( $blockers ) ),
+			'ready' => count( $tables ) === count( $contracts ) && empty( $blockers ),
+			'authorizing' => false, 'mutation_performed' => false, 'read_only' => true );
+		$out['observation_sha256'] = hash( 'sha256', self::stable_json( $out ) );
+		return $out;
+	}
+
 	public static function migration_contract() {
 		return array(
 			'contract' => self::MIGRATION_CONTRACT,
 			'migration_id' => self::MIGRATION_ID,
 			'target_schema_version' => self::VERSION,
-			'prerequisite_schema_versions' => array( 0, 6, 7, 8, 9, 10, 11, 12, 13 ),
+			'prerequisite_schema_versions' => array( 0, 6, 7, 8, 9, 10, 11, 12, 13, 14 ),
 			'forward_operation' => 'dbdelta_additive_mad4b_tables_columns_and_indexes',
 			'rollback_or_forward_fix' => 'forward_fix_only_preserve_additive_schema_old_code_ignores_new_surfaces',
 			'destructive' => false,
 			'expected_locks_downtime' => 'bounded_metadata_ddl_no_maintenance_mode_expected',
-			'data_volume_assumption' => 'v13_adds_empty_capability_fabric_catalog_and_network_journal_tables_existing_governance_state_is_preserved',
+			'data_volume_assumption' => 'v14_adds_typed_principals_to_existing_mutations_preserving_all_independent_nhi_rows',
 			'preflight_checks' => array(
 				'supported_prerequisite_schema_version',
 				'wordpress_database_handle_available',
@@ -145,7 +265,7 @@ final class MAD4B_SCP_Schema {
 				'integrity_token_written_after_verification_only',
 			),
 			'partial_failure_recovery' => 'target_version_and_integrity_token_not_advanced_until_deep_verification_passes_retry_is_idempotent',
-			'mixed_version_compatibility' => 'additive_v13_schema_preserves_v12 runtime; catalog remains options-authoritative until parity cutover and network journal remains inert until explicitly invoked',
+			'mixed_version_compatibility' => 'v14 migration preserves NHI actor ids, historical rows default to independent_nhi and nullable agent ids are used only for verified WordPress users',
 			'authority_widening' => false,
 		);
 	}
@@ -245,6 +365,58 @@ final class MAD4B_SCP_Schema {
 		return false === $encoded ? '' : (string) $encoded;
 	}
 
+	/** Bind the existing native migration to its actual writer and owned tables.
+	 * This is execution safety, not a new grant, DDL endpoint, or migration version.
+	 * A fresh install cannot require an already-current schema storage receipt.
+	 */
+	private static function migration_execution_binding( array $preflight ) {
+		if ( ! class_exists( 'MAD4B_SCP_Database_Transaction_Guard' )
+			|| ! class_exists( 'MAD4B_SCP_Database_Topology' )
+			|| ! class_exists( 'MAD4B_SCP_Resource_Constraint_Set' ) )
+			return new WP_Error( 'mad4b_schema_execution_binding_unavailable', 'Native database execution prerequisites are unavailable.' );
+		$no_transaction = MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction();
+		if ( is_wp_error( $no_transaction ) ) return $no_transaction;
+		$writer = MAD4B_SCP_Database_Topology::assert_write_ready( true );
+		if ( is_wp_error( $writer ) ) return $writer;
+		foreach ( array( 'server_fingerprint', 'connection_fingerprint' ) as $field ) {
+			if ( ! is_string( $writer[$field] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $writer[$field] ) )
+				return new WP_Error( 'mad4b_schema_execution_writer_invalid', 'Native schema writer identity is unavailable.' );
+		}
+		$tables = array_values( self::tables() );
+		foreach ( $tables as $table ) {
+			if ( ! is_string( $table ) || ! preg_match( '/^[A-Za-z_][A-Za-z0-9_]{0,63}$/D', $table ) )
+				return new WP_Error( 'mad4b_schema_execution_table_invalid', 'Owned schema table name is invalid.' );
+		}
+		if ( count( $tables ) !== count( array_unique( $tables ) ) )
+			return new WP_Error( 'mad4b_schema_execution_table_collision', 'Owned schema table names collide.' );
+		// Bind actual code-owned migration, not a caller-supplied query or digest.
+		$source_sha = hash_file( 'sha256', __FILE__ );
+		if ( ! is_string( $source_sha ) || ! preg_match( '/^[a-f0-9]{64}$/D', $source_sha ) )
+			return new WP_Error( 'mad4b_schema_execution_source_unavailable', 'Migration source identity is unavailable.' );
+		$input = array(
+			'execution_resource' => array(
+				'kind' => 'sql',
+				'target_id' => 'database:' . $writer['server_fingerprint'],
+				'payload_sha256' => hash( 'sha256', self::stable_json( array( $source_sha, $preflight['contract_sha256'], $preflight['installed_version'], $preflight['target_version'] ) ) ),
+				'context_sha256' => $writer['connection_fingerprint'],
+			),
+			// DDL binds tables, not synthetic row keys.
+			'database_table' => $tables[0],
+		);
+		// The existing compiler's legacy database selector is singular. Use a
+		// separate compiled resource per actual table; no row-scope fabrication.
+		$sets = array();
+		foreach ( $tables as $table ) {
+			$input['database_table'] = $table;
+			$set = MAD4B_SCP_Resource_Constraint_Set::compile( 'mad4b/schema-migration', 'core', $input );
+			if ( is_wp_error( $set ) ) return $set;
+			$sets[$table] = $set['resource_set_sha256'];
+		}
+		ksort( $sets, SORT_STRING );
+		return array( 'writer' => $writer, 'resource_set_sha256' => hash( 'sha256', self::stable_json( $sets ) ),
+			'table_count' => count( $sets ), 'authorizing' => false );
+	}
+
 	public static function install_or_upgrade() {
 		global $wpdb;
 		$preflight = self::migration_preflight_status();
@@ -261,6 +433,8 @@ final class MAD4B_SCP_Schema {
 				return true;
 			}
 		}
+		$execution_binding = self::migration_execution_binding( $preflight );
+		if ( is_wp_error( $execution_binding ) ) return $execution_binding;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		$charset = $wpdb->get_charset_collate();
 		$t = self::tables();
@@ -361,7 +535,8 @@ final class MAD4B_SCP_Schema {
 			mutation_id char(36) NOT NULL,
 			request_id varchar(64) NOT NULL,
 			parent_mutation_id char(36) NULL,
-			agent_id bigint(20) unsigned NOT NULL,
+			principal_type varchar(32) NOT NULL DEFAULT 'independent_nhi',
+			agent_id bigint(20) unsigned NULL,
 			subject_type varchar(64) NOT NULL DEFAULT '',
 			subject_fingerprint char(64) NOT NULL DEFAULT '',
 			wp_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -387,6 +562,7 @@ final class MAD4B_SCP_Schema {
 			PRIMARY KEY  (id),
 			UNIQUE KEY mutation_id (mutation_id),
 			KEY agent_created (agent_id,created_at),
+			KEY principal_created (principal_type,wp_user_id,created_at),
 			KEY ability_created (ability_name,created_at),
 			KEY status_created (status,created_at),
 			KEY parent_mutation_id (parent_mutation_id),
@@ -469,7 +645,7 @@ final class MAD4B_SCP_Schema {
 			writer_profile_id varchar(191) NOT NULL DEFAULT '',
 			writer_profile_version varchar(64) NOT NULL DEFAULT '',
 			research_depth varchar(32) NOT NULL DEFAULT 'standard',
-			automation_level varchar(32) NOT NULL DEFAULT 'review_gated',
+			automation_level varchar(32) NOT NULL DEFAULT 'autonomous',
 			state varchar(32) NOT NULL,
 			stage varchar(64) NOT NULL,
 			target_post_type varchar(64) NOT NULL DEFAULT '',
@@ -908,7 +1084,18 @@ final class MAD4B_SCP_Schema {
 		foreach ( $sql as $statement ) {
 			$table_name = '';
 			if ( preg_match( '/^\\s*CREATE\\s+TABLE\\s+([^\\s(]+)/i', $statement, $match ) ) $table_name = trim( (string) $match[1], '`' );
+			// DDL may implicitly commit. Never execute it inside an external
+			// transaction or continue on a replaced/reconnected writer.
+			$writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+			if ( is_wp_error( $writer_check ) ) return $writer_check;
+			$no_transaction = MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction();
+			if ( is_wp_error( $no_transaction ) ) return $no_transaction;
+			$wpdb->last_error = '';
 			$result = dbDelta( $statement );
+			$ddl_error = isset( $wpdb->last_error ) ? trim( (string) $wpdb->last_error ) : '';
+			$writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+			if ( is_wp_error( $writer_check ) ) return $writer_check;
+			if ( '' !== $ddl_error ) return new WP_Error( 'mad4b_schema_ddl_failed', 'Native schema statement reported a database error; forward reconciliation required.', array( 'resource_set_sha256' => $execution_binding['resource_set_sha256'], 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
 			$last_error = isset( $wpdb->last_error ) ? trim( (string) $wpdb->last_error ) : '';
 			$messages = array();
 			foreach ( is_array( $result ) ? array_values( $result ) : array() as $message ) {
@@ -923,8 +1110,33 @@ final class MAD4B_SCP_Schema {
 				'last_error' => substr( $last_error, 0, 1000 ),
 			);
 		}
+        // dbDelta does not reliably alter column nullability. This is an
+        // additive, idempotent migration: historic agent ids are untouched.
+        $mutation_table = $t['mutations'];
+        $agent_column = $wpdb->get_row( "SHOW COLUMNS FROM `{$mutation_table}` LIKE 'agent_id'", ARRAY_A );
+        if ( ! is_array( $agent_column ) )
+            return new WP_Error( 'mad4b_principal_agent_column_missing', 'Mutation Journal agent_id column is unavailable.' );
+        if ( 'YES' !== (string) $agent_column['Null'] ) {
+            $writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+            if ( is_wp_error( $writer_check ) ) return $writer_check;
+            $no_transaction = MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction();
+            if ( is_wp_error( $no_transaction ) ) return $no_transaction;
+            if ( false === $wpdb->query( "ALTER TABLE `{$mutation_table}` MODIFY COLUMN agent_id bigint(20) unsigned NULL" ) )
+                return new WP_Error( 'mad4b_principal_agent_nullable_failed', 'Mutation Journal principal migration failed before readiness was finalized.' );
+            $agent_column = $wpdb->get_row( "SHOW COLUMNS FROM `{$mutation_table}` LIKE 'agent_id'", ARRAY_A );
+            if ( ! is_array( $agent_column ) || 'YES' !== (string) $agent_column['Null'] )
+                return new WP_Error( 'mad4b_principal_agent_nullable_unverified', 'Mutation Journal principal migration could not be verified.' );
+        }
+		$writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+		if ( is_wp_error( $writer_check ) ) return $writer_check;
 		self::migrate_legacy_candidate_bindings();
+		$writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+		if ( is_wp_error( $writer_check ) ) return $writer_check;
+		$no_transaction = MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction();
+		if ( is_wp_error( $no_transaction ) ) return $no_transaction;
 		self::normalize_intent_relation_indexes();
+		$writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+		if ( is_wp_error( $writer_check ) ) return $writer_check;
 		self::$physical_status_cache = null;
 		$physical = self::physical_integrity_status();
 		if ( empty( $physical['ready'] ) ) {
@@ -943,6 +1155,8 @@ final class MAD4B_SCP_Schema {
 				)
 			);
 		}
+		$writer_check = MAD4B_SCP_Database_Topology::assert_same_writer( $execution_binding['writer'] );
+		if ( is_wp_error( $writer_check ) ) return $writer_check;
 		$physical_receipt = self::migration_receipt( $from_version, $physical, false );
 		if ( ! self::persist_and_verify_option( self::MIGRATION_RECEIPT_OPTION, $physical_receipt ) ) {
 			return new WP_Error( 'mad4b_schema_migration_receipt_persist_failed', 'MAD4B schema migration physical-verification receipt could not be persisted exactly.', array( 'migration_id' => self::MIGRATION_ID ) );
@@ -1040,11 +1254,12 @@ final class MAD4B_SCP_Schema {
 		foreach ( self::required_durable_columns() as $table => $columns ) foreach ( $columns as $column ) $durable[] = $table . '.' . $column;
 		$indexes = array();
 		foreach ( self::required_durable_indexes() as $table => $required ) foreach ( $required as $name => $unique ) $indexes[] = $table . '.' . $name . ':' . ( $unique ? 'unique' : 'index' );
-		return hash( 'sha256', 'mad4b-schema-v13|' . implode( '|', array_keys( self::tables() ) ) . '|' . implode( '|', self::required_approval_binding_columns() ) . '|' . implode( '|', $durable ) . '|' . implode( '|', $indexes ) );
+		return hash( 'sha256', 'mad4b-schema-v14|' . implode( '|', array_keys( self::tables() ) ) . '|' . implode( '|', self::required_approval_binding_columns() ) . '|' . implode( '|', $durable ) . '|' . implode( '|', $indexes ) );
 	}
 	private static function required_approval_binding_columns() { return array( 'candidate_binding_contract', 'candidate_sha', 'build_fingerprint', 'binding_environment', 'binding_host', 'site_uuid', 'site_profile_revision', 'site_profile_digest', 'bound_at' ); }
 	private static function required_durable_columns() {
 		return array(
+			'mutations' => array( 'mutation_id', 'principal_type', 'agent_id', 'wp_user_id', 'subject_fingerprint', 'created_at' ),
 			'content_jobs' => array( 'job_id', 'site_uuid', 'state', 'stage', 'current_artifact_id', 'job_revision', 'updated_at' ),
 			'content_job_events' => array( 'event_id', 'job_id', 'sequence', 'event_type', 'plan_sha256', 'artifact_id', 'entry_sha256', 'created_at' ),
 			'artifacts' => array( 'artifact_id', 'site_uuid', 'job_id', 'artifact_type', 'version', 'status', 'content_sha256', 'payload_json', 'producer_stage', 'supersedes_artifact_id', 'created_at' ),
@@ -1070,6 +1285,7 @@ final class MAD4B_SCP_Schema {
 	}
 	private static function required_durable_indexes() {
 		return array(
+			'mutations' => array( 'mutation_id' => true, 'principal_created' => false ),
 			'content_jobs' => array( 'job_id' => true ),
 			'content_job_events' => array( 'event_id' => true, 'job_sequence' => true ),
 			'artifacts' => array( 'artifact_id' => true, 'job_type_version' => true ),

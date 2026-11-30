@@ -10,7 +10,7 @@ class MAD4B_SCP_Capability_Descriptor_Registry {
   $GLOBALS['descriptor_calls'][] = $name;
   if ( $name === ( $GLOBALS['descriptor_failure'] ?? '' ) ) throw new RuntimeException( 'PRIVATE-INSPECTION-DETAIL' );
   $eligible = $GLOBALS['descriptor_eligible'] ?? true;
-  return array( 'lane' => 'read', 'readonly' => true, 'execution_eligible' => $eligible, 'execution_blocker' => $eligible ? '' : 'original_lane_not_mounted', 'input_schema_sha256' => str_repeat( 'a', 64 ), 'classification_sha256' => str_repeat( 'b', 64 ) );
+  return array( 'lane' => 'read', 'readonly' => true, 'execution_eligible' => $eligible, 'execution_blocker' => $eligible ? '' : 'original_lane_not_mounted', 'input_schema_sha256' => str_repeat( 'a', 64 ), 'classification_sha256' => str_repeat( 'b', 64 ), 'native_principal_observation' => $GLOBALS['native_observation'] ?? null );
  }
 }
 function wp_json_encode( $v ) { return json_encode( $v ); }
@@ -232,7 +232,11 @@ $paged_tail = request( array( 'cursor' => $paged['next_cursor'] ) );
 check( $paged_tail['snapshot'] === $paged['snapshot'] && 2 === count( $GLOBALS['descriptor_calls'] ), 'Continuation lost frozen definitions or inspected outside its page' );
 check( false === $paged_tail['items'][0]['execution']['execution_eligible'], 'Frozen page advertised stale execution classification' );
 $GLOBALS['descriptor_calls'] = array();
+$GLOBALS['native_observation'] = array( 'provider' => 'wordpress_native_principal', 'authorizing' => false );
 $refreshed_page = request( array( 'query' => 'page/0000' ) );
+check( $refreshed_page['items'][0]['execution']['native_principal_observation'] === $GLOBALS['native_observation'], 'Current native provider metadata missing' );
+unset( $GLOBALS['native_observation'] );
+
 check( 1 === count( $GLOBALS['descriptor_calls'] ) && false === $refreshed_page['items'][0]['execution']['execution_eligible'], 'Cached manifest reused stale classification or inspected unrelated capabilities' );
 check( $refreshed_page['snapshot'] === $paged['snapshot'] && 0 === $refreshed_page['storage_metrics']['writes'], 'Live classification forced immutable definition rewrites' );
 $GLOBALS['descriptor_calls'] = array();
@@ -244,6 +248,7 @@ $GLOBALS['abilities']['page/0002'] = new FixtureAbility( 'changed contract after
 $drifted_page = request( array( 'cursor' => $paged['next_cursor'] ) );
 check( $drifted_page['snapshot'] === $paged['snapshot'] && false === $drifted_page['items'][0]['execution']['execution_eligible'], 'Frozen schema drift was advertised as executable' );
 check( 'catalog_definition_changed_prepare_current_ability' === $drifted_page['items'][0]['execution']['execution_blocker'], 'Frozen schema drift did not require selected-target preparation' );
+check( ! isset( $drifted_page['items'][0]['execution']['native_principal_observation'] ), 'Stale native provider metadata survived schema drift' );
 $GLOBALS['abilities']['page/0002'] = $original_page_ability;
 // Even an older snapshot carrying a positive execution decision must be
 // reclassified live; keep its schema lease resumable after the upgrade.

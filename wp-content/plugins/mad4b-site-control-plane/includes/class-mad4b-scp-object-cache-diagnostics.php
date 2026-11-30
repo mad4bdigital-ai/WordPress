@@ -43,6 +43,66 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
         );
     }
 
+    /** Internal exact post_meta observation using the reviewed native
+     * LiteSpeed read semantics. No cache key construction, probes, config
+     * reads, connection replacement, deletion or provider authority.
+     */
+    public static function observe_native_post_meta_absence(int $id): array {
+        return self::observe_native_absence($id,'post_meta',$id>0);
+    }
+
+    /** Internal observation of the key produced by the native custom-table owner. */
+    public static function observe_native_custom_post_meta_absence(int $id, object $owner):array {
+        $valid=$id>0&&current_user_can('read_post',$id)&&get_class($owner)==='Jet_Engine\\CPT\\Custom_Tables\\Meta_Storage'&&
+            $owner->object_type==='post'&&$owner->object_slug===get_post_type($id)&&is_callable([$owner,'get_cache_key']);
+        $key=$valid?$owner->get_cache_key($id):'';
+        return self::observe_native_absence($key,'jet_engine_custom_tables',$valid&&is_string($key)&&strlen($key)<=200&&preg_match('/^[A-Za-z0-9_]+$/D',$key));
+    }
+
+    private static function observe_native_absence($key,string $group,bool $valid):array {
+        $out=['contract'=>'mad4b.native-object-cache-absence.v1',
+            'state'=>'UNQUALIFIED_PROVIDER','backend_absence_observed'=>false,
+            'authorizing'=>false,'provider_receipt_verified'=>false];
+        if(!$valid||!function_exists('wp_using_ext_object_cache')||
+           !wp_using_ext_object_cache()||!class_exists('LiteSpeed\Object_Cache',false))return $out;
+        try{
+            $cache=$GLOBALS['wp_object_cache']??null;
+            if(!is_object($cache)||get_class($cache)!=='WP_Object_Cache')return $out;
+            // Exact reviewed implementations, not an assertion based on class names.
+            $pins=[
+                'LiteSpeed\Object_Cache'=>['1ce8de683382a35231194285c48abf7bebb6d0d9e0812937fe005ed279de9da5'],
+                'WP_Object_Cache'=>['f542d01f5845a57fd387747c0aa6451ade65b99fe673818fbf79c302b76c5d26',
+                    'ca76509a1b5f866402d4e1c5c5a7484423092a265eb58d93beb24cb31d0d950a'],
+                'LiteSpeed\Root'=>['7e781a6ce9274245ed86abcf3a404980fda74a4466ee506e68dd5fc9d663eaca'],
+            ];
+            foreach($pins as $class=>$hashes){
+                $file=(new ReflectionClass($class))->getFileName();
+                if(!is_string($file)||!in_array(hash_file('sha256',$file),$hashes,true))return $out;
+            }
+            $file=(new ReflectionFunction('wp_cache_get'))->getFileName();
+            if(!is_string($file)||hash_file('sha256',$file)!=='fba4fa7189d1506eac28fed65cfc2d415a52448dd482b364812f837bcfca6867')return $out;
+            $native=\LiteSpeed\Object_Cache::cls();
+            // Native wrapper exposes these through its compatibility __get.
+            if($cache->_object_cache===$native&&$native->is_non_persistent($group)){
+                $out['state']='REQUEST_LOCAL_GROUP';return $out;
+            }
+            if($cache->_object_cache!==$native||!$native->can_read($group)||!$native->usable()){
+                $out['state']='BACKEND_UNAVAILABLE_OR_BYPASSED';return $out;
+            }
+            $before=$cache->count_miss;$total=$cache->cache_total;
+            $found=null;$value=wp_cache_get($key,$group,true,$found);
+            // The wrapper increments count_miss only on the native read
+            // path. This rejects a stale last_get_missed after a local miss.
+            if($found===false&&$value===false&&is_int($before)&&is_int($total)&&
+               $cache->count_miss===$before+1&&$cache->cache_total===$total+1&&
+               $native->last_get_missed()===true){
+                $out['state']='NATIVE_ABSENCE_OBSERVED';
+                $out['backend_absence_observed']=true;
+            }else $out['state']=$found===true?'KEY_PRESENT':'NATIVE_ABSENCE_UNCONFIRMED';
+        }catch(\Throwable $e){$out['state']='NATIVE_OBSERVATION_FAILED';}
+        return $out;
+    }
+
     /** Ephemeral namespaced key only; never exposed through a governed read ability. */
     public static function cli_probe($phase,$token='') {
         if(!defined('WP_CLI')||true!==WP_CLI||!function_exists('wp_get_environment_type')

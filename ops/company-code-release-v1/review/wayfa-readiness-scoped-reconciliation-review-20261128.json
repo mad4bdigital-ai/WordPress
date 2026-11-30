@@ -1,0 +1,170 @@
+{
+  "contract": "mad4b.readiness-source-reconciliation-review.v1",
+  "source_commit": "736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4",
+  "target": "wayfatours:production",
+  "site_uuid": "a3a7cc36-db7e-4a14-8456-b41857def05c",
+  "canonical_origin": "https://wayfatours.com",
+  "source_scope": "existing content readiness scheduled scan, scoped reconciliation and bounded retry",
+  "observed_files": [
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-experience-quality.php",
+      "source_sha256": "0c72426b00ff470e407cd3dca909d6685b78c1de7bd42016fd649fb4b57408ef",
+      "live_sha256": "cdd6e6b46bd6add0495c109c1c3302d7bacf4cdc92963a63c6ee8b04ab5bd272",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-integrity.php",
+      "source_sha256": "969b1ef0033e01bf2bb0919f5b2d29aa84d10732d87dd4ef906a8523c1f3a933",
+      "live_sha256": "969b1ef0033e01bf2bb0919f5b2d29aa84d10732d87dd4ef906a8523c1f3a933",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-execution-context.php",
+      "source_sha256": "c0bef598085a29a3977e11818b53168ad095501dc5b3fae8ab8b0c619e0995eb",
+      "live_sha256": "c0bef598085a29a3977e11818b53168ad095501dc5b3fae8ab8b0c619e0995eb",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php",
+      "source_sha256": "b8592318184c4d2d31ed0270ccc39c76bb8ec8da2dbac89b60387aa9971e142e",
+      "live_sha256": "90611cfbeb67dee9187af6cc6f9dfa9a6b402ffacb7041199b158d6ce90f590c",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-completeness.php",
+      "source_sha256": "827fbe1340a89c0caa95701f880c2c6ef74e56c119aa57dd2bd1575cf198893a",
+      "live_sha256": "e136b1e86aef38f8b0cc33f1c1fc2183bfe661b1beebbba903d11bfad83ce7cf",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_sha256": "c9357ab4704e8c188f8d3e075c86b63301c6c972f2ab04cb62e17924ef5244be",
+      "live_sha256": "8d91a0c4f9a8f7accd7974f1c72e2999d8f4f28ddd441e24bd3bd7b796d40fb2",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-geo-quality.php",
+      "source_sha256": "bb910f7a6e15b9b0a2a0e59d43c240eac0beb008debfce504e7ed9a9ad804d45",
+      "live_sha256": "79a3f48ee3563338d2f185770df29614b2910d78eb6561499dac078ba2c74098",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php",
+      "source_sha256": "e7055c88c8596465fde0e2e00cebc507bede3482b50ca1c1dcac91336c9fea32",
+      "live_sha256": "ca05fccee813f2b614d9bedbfdf9d51620e24ef2d56338211fc85d280d1362f9",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php",
+      "source_sha256": "4f3c657dc530e13c8313d93ba2af19b4c59bd0932c48ef6592db07598ddcd299",
+      "live_sha256": "20bb927951251ec356e2c6f1a8c135a22d1e7785c51eb9ce4f11ef8e98376159",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_sha256": "80e21a8525431b12db38346b2aba9a3be1a2525de7f479e4c228d55562ff8c63",
+      "live_sha256": "4d22f00e4a1ef2e5ef4cdf9a5ccc7f3e519891586f4982a06ed243e143b7cd6a",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-workflow-options.php",
+      "source_sha256": "74c0c1e782db4ebd35afe2522a40b9ace8fe6008e373bfbc140f1ba56564d4db",
+      "live_sha256": "3ab41e5e0ce2c6832c323fcad7b686f034e62f31b48ce9f54b4259889ec32b25",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php",
+      "source_sha256": "b67962d7ed7223c7484cf9752571488f1dc49c36ea7aa3ed20c0901ad0aa9029",
+      "live_sha256": null,
+      "state": "MISSING"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php",
+      "source_sha256": "f920d98440703acd7e67808aac71a02577848e34986180e4a2fe779f08282d63",
+      "live_sha256": null,
+      "state": "MISSING"
+    }
+  ],
+  "literal_include_graph": {
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": [
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-experience-quality.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-completeness.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-geo-quality.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-workflow-options.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php",
+      "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php"
+    ],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-geo-quality.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-experience-quality.php": [
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-integrity.php"
+    ],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-completeness.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php": [
+      "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php"
+    ],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-workflow-options.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-integrity.php": [],
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php": []
+  },
+  "literal_include_closure_complete": true,
+  "additional_runtime_dependency_observed": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-execution-context.php",
+  "runtime_dependency_closure_complete": false,
+  "source_live_counts": {
+    "MATCH": 2,
+    "DRIFT": 9,
+    "MISSING": 2
+  },
+  "observations": {
+    "content_completeness": {
+      "complete": true,
+      "issues": 0
+    },
+    "brand_experience": {
+      "complete": true,
+      "issues": 21
+    },
+    "presentation_integrity": {
+      "complete": true,
+      "issues": 16
+    },
+    "shared_external_feed": {
+      "rows": 709,
+      "array": true,
+      "nonarray_rows": 0,
+      "admission_complete": null
+    },
+    "old_runtime_scope_retry_supported": false,
+    "tax_alert_source_no_longer_reports_missing_policy": true,
+    "tax_alert_ledger_state": "open"
+  },
+  "isolated_checks": {
+    "provider_scoped_reconciliation": 52,
+    "provider_closure_scope": 9,
+    "original_readiness_ledger": 77,
+    "passed": 138,
+    "total": 138
+  },
+  "disposable_wordpress_boot_and_rollback": "PARTIAL_BOOT_AND_STORAGE_PASS_RELEASE_ROLLBACK_NOT_RUN",
+  "deployment_authorized": false,
+  "live_mutation_performed": false,
+  "review_note": "Literal includes and one explicit CLI runtime dependency are verified. Other dynamically loaded classes, provider contracts, bootstrap order and release admission require independent runtime acceptance. Do not deploy these files individually or declare tax alert resolved on absence from an incomplete shared feed.",
+  "disposable_wordpress_storage_test": {
+    "state": "PASS",
+    "checks": 11,
+    "fixture": "native WordPress and MariaDB, empty isolated database, no tenant data or credentials",
+    "verified": [
+      "canonical traits load",
+      "partial discovery",
+      "native ledger write and independent cache-cleared readback",
+      "failed source exact preimage preserved",
+      "cadence suppression",
+      "site opt-out"
+    ]
+  }
+}

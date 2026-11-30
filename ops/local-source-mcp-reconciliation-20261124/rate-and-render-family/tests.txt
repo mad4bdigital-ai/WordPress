@@ -1,0 +1,11 @@
+PASS mode preference
+PASS saved choice preserved
+PASS explicit policy precedence
+PASS translated tour inherits original
+PASS explicit tour override wins
+PASS non-tour excluded
+PASS other routes untouched
+PASS checkout core dependencies preserved
+PASS inquiry CTA localized
+PASS form6 inquiry semantics
+PASS other form unchanged

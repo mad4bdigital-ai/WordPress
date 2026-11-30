@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pricing Source Registry
  * Description: Read-only dynamic discovery and capability registry for existing pricing providers.
- * Version: 0.1.0
+ * Version: 0.2.4
  */
 if (!defined('ABSPATH')) exit;
 final class MAD4B_Pricing_Source_Registry {
@@ -95,3 +95,10 @@ require_once __DIR__ . '/includes/pricing-workspace-unified.php';
 require_once __DIR__ . '/includes/transport-vehicle-term-profiles.php';
 require_once __DIR__ . '/includes/transport-distance-time-pricing.php';
 require_once __DIR__ . '/includes/transport-native-cost-inheritance.php';
+require_once __DIR__ . '/includes/transport-cost-bridge.php';
+require_once __DIR__ . '/includes/transport-package-workflow.php';
+require_once __DIR__ . '/includes/supplier-sheet-reference.php';
+require_once __DIR__ . '/includes/package-component-readiness.php';
+require_once __DIR__ . '/includes/package-seasonal-assignment.php';
+
+require_once __DIR__.'/includes/native-read-abilities.php';

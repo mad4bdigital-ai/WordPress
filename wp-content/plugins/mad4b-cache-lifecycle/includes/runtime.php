@@ -1,0 +1,866 @@
+<?php
+/** Internal MAD4B Targeted Cache Lifecycle runtime
+ * Uses native LiteSpeed URL invalidation; never flushes Object Cache.
+ */
+if (!defined('ABSPATH')) exit;
+if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
+final class MAD4B_Cache_Lifecycle_V1 {
+ const VERSION='1.0.16';
+ const OPTION='mad4b_cache_lifecycle_routes_v1';
+ private static $posts=[];
+ private static $terms=[];
+ private static $extra=[];
+ private static $removed=[];
+ private static $dirty=false;
+ private static $archive_types=[];
+ private static bool $membership_change=false;
+ private static bool $taxonomy_change=false;
+ public static function boot(){
+  add_action('save_post',[__CLASS__,'post'],40);
+  add_action('before_delete_post',[__CLASS__,'removed'],40);
+  add_action('transition_post_status',static function($new,$old,$p){if($new!==$old&&($new==='publish'||$old==='publish')){self::$membership_change=true;if($old==='publish'&&$new!=='publish')self::removed($p->ID);else self::post($p->ID,true);}},40,3);
+  foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key){
+   if(self::metadata_changes_public_html($key))self::post($id);
+  },40,3);
+  add_action('set_object_terms',[__CLASS__,'post_terms_changed'],40,6);
+  foreach(['update_post_metadata','delete_post_metadata'] as $hook)add_filter($hook,[__CLASS__,'observe_previous_related_tour'],10,3);
+  add_action('pre_delete_term',static function($id,$taxonomy){self::term($id,0,$taxonomy);},40,2);
+  foreach(['created_term','edited_term','delete_term'] as $hook)add_action($hook,[__CLASS__,'term'],40,3);
+  add_action('shutdown',[__CLASS__,'flush'],15);
+  add_action('init',[__CLASS__,'register_cct'],99);
+  foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after'] as $hook)add_action($hook,static function($parent,$child,$unused,$relation){if(!is_object($relation)||!method_exists($relation,'get_args'))return;$a=$relation->get_args();if(str_starts_with((string)($a['parent_object']??''),'posts::'))self::post((int)$parent);if(str_starts_with((string)($a['child_object']??''),'posts::'))self::post((int)$child);},40,4);
+  add_action('template_redirect',[__CLASS__,'headers'],0);
+  add_filter('rest_post_dispatch',[__CLASS__,'rest_headers'],999,3);
+  add_filter('wp_headers',[__CLASS__,'early_headers'],999);
+ }
+ /** Preserve the original old-relation dependency observation. */
+ public static function observe_previous_related_tour($check,$id,$key){
+  if($key==='related_tour_id'){ $old=(int)get_post_meta($id,$key,true);if($old&&get_post_type($old)==='tours-and-activities')self::post($old);}
+  return $check;
+ }
+ /**
+  * Non-rendering, runtime-derived metadata is NOT a content edit.
+  *
+  * Elementor automatically rewrites element/usage cache entries during
+  * frontend rendering and cron, including for shared Elementor templates.
+  * Those writes were rotating the entire homepage generation repeatedly.
+  * The actual Elementor document, widget/settings, post and taxonomy edits
+  * continue through existing post/meta/term hooks and MUST invalidate.
+  *
+  * Unknown metadata is always treated as content-affecting (fail safe).
+  * Future derived metadata must be explicitly classified and tested.
+  * No generic wildcard can suppress public content invalidation.
+  */
+ public static function metadata_changes_public_html($key): bool {
+  if(!is_string($key)||$key==='')return true;
+  $non_rendering=[
+   '_edit_lock','_edit_last','_wp_old_slug',
+   '_elementor_css','_elementor_css_version',
+   '_elementor_controls_usage','_elementor_element_cache'
+  ];
+  return !in_array($key,$non_rendering,true);
+ }
+ // MAD4B_SOURCE_RELATION_DEPENDENCY_BEGIN_V1
+ /**
+  * Read the active, original JetEngine relations for known public dependency
+  * edges. This is positive-only evidence: missing, failed or bounded reads
+  * never certify that a source has no downstream cache dependency.
+  * No writes, price changes, network calls or cache purge are performed here.
+  */
+ public static function source_relation_impact_preview(int $postId):array {
+  $post=$postId>0?get_post($postId):null;
+  $type=is_object($post)?(string)($post->post_type??''):'';
+  $base=['contract'=>'mad4b.cache.source-relation-impact.v1',
+    'source_post_id'=>$postId,'source_type'=>$type,
+    'status'=>'unproven','linked_property_ids'=>[],
+    'linked_tour_ids'=>[],'relations_checked'=>[],
+    'negative_impact_certified'=>false,'mutation_performed'=>false];
+  if(!$post||$postId<1||!in_array($type,['units','properties','transportations'],true))
+   return array_merge($base,['status'=>'unsupported_source_type']);
+  if(!function_exists('jet_engine'))
+   return array_merge($base,['status'=>'jetengine_relations_unavailable']);
+  try {
+   $engine=jet_engine();
+   $manager=is_object($engine)&&isset($engine->relations)?$engine->relations:null;
+   if(!is_object($manager)||!method_exists($manager,'get_active_relations'))
+    return array_merge($base,['status'=>'jetengine_relations_unavailable']);
+   $active=(array)$manager->get_active_relations();
+  } catch(Throwable $e) {
+   return array_merge($base,['status'=>'jetengine_relation_discovery_failed',
+     'relations_checked'=>['discovery'=>'failed']]);
+  }
+  $relations=[];$checks=[];$truncated=count($active)>200;$partial=false;
+  if($truncated)$active=array_slice($active,0,200);
+  foreach($active as $rel){
+   if(!is_object($rel)||!method_exists($rel,'get_args')){
+    $partial=true;$checks['definition_errors']=($checks['definition_errors']??0)+1;continue;
+   }
+   try{$args=(array)$rel->get_args();}
+   catch(Throwable $e){$partial=true;$checks['definition_errors']=($checks['definition_errors']??0)+1;continue;}
+   $parent=(string)($args['parent_object']??'');
+   $child=(string)($args['child_object']??'');
+   $key=$parent.'>'.$child;
+   if(in_array($key,[
+      'posts::properties>posts::units',
+      'posts::properties>posts::tours-and-activities',
+      'posts::tours-and-activities>posts::transportations'],true))
+    $relations[$key][]=$rel;
+  }
+  $read=function(string $key,int $id,string $method,string $expected)use(&$relations,&$checks,&$truncated,&$partial):array {
+   if(empty($relations[$key])){$checks[$key]='missing_or_unavailable';$partial=true;return [];}
+   $out=[];$inspected=0;$readFailed=false;
+   foreach($relations[$key] as $relation){
+    if(!method_exists($relation,$method)){$readFailed=true;continue;}
+    try{$rows=(array)$relation->$method($id,'ids');}
+    catch(Throwable $e){$readFailed=true;continue;}
+    $remaining=max(0,100-$inspected);
+    if(count($rows)>$remaining){$truncated=true;$rows=array_slice($rows,0,$remaining);}
+    $inspected+=count($rows);
+    foreach($rows as $value){
+     $linked=filter_var($value,FILTER_VALIDATE_INT,
+      ['options'=>['min_range'=>1]]);
+     if($linked===false)continue;
+     $linked=(int)$linked;
+     if(get_post_type($linked)===$expected&&get_post_status($linked)==='publish')
+      $out[$linked]=true;
+    }
+    if($inspected>=100)break;
+   }
+   if($readFailed){$checks[$key]='partial_read_failure';$partial=true;}
+   else $checks[$key]='read_partial';
+   return array_keys($out);
+  };
+  $propertyIds=[];$tourIds=[];
+  if($type==='units')
+   $propertyIds=$read('posts::properties>posts::units',$postId,'get_parents','properties');
+  elseif($type==='properties')$propertyIds=[$postId];
+  if($type==='transportations')
+   $tourIds=$read('posts::tours-and-activities>posts::transportations',
+       $postId,'get_parents','tours-and-activities');
+  else {
+   $propertiesToInspect=array_slice($propertyIds,0,40);
+   if(count($propertyIds)>40){$truncated=true;$checks['property_traversal']='bounded_40_properties';}
+   foreach($propertiesToInspect as $property){
+    $found=$read('posts::properties>posts::tours-and-activities',
+         (int)$property,'get_children','tours-and-activities');
+    foreach($found as $id)$tourIds[(int)$id]=(int)$id;
+   }
+  }
+  $tourIds=array_values(array_unique(array_map('intval',array_values($tourIds))));
+  sort($tourIds,SORT_NUMERIC);
+  $propertyIds=array_values(array_unique(array_map('intval',$propertyIds)));
+  sort($propertyIds,SORT_NUMERIC);
+  $status=$truncated?'partial_bounded_overflow':
+   ($partial?'partial_unverified':($tourIds?'known_tour_links_partial':'no_tour_links_observed'));
+  return array_merge($base,['status'=>$status,
+    'linked_property_ids'=>$propertyIds,'linked_tour_ids'=>$tourIds,
+    'relations_checked'=>$checks]);
+ }
+ // MAD4B_SOURCE_RELATION_DEPENDENCY_END_V1
+ public static function post($id,$force=false){
+  if($force)self::$membership_change=true;
+  $p=get_post((int)$id);if(isset(self::$posts[(int)$id]))return;if(!$p||wp_is_post_revision($id)||wp_is_post_autosave($id))return;
+  $type=get_post_type_object($p->post_type);
+  if(!$type||!$type->public||in_array($p->post_type,['attachment','jet-form-builder','tour_orders','tour_bookings','jet-engine-booking'],true))return;
+  // Tour rates are internal pricing records, not independently renderable
+  // public pages. Invalidate their related tour, not /tour-rates/ URLs.
+  if($p->post_type==='tour-rates'){
+   if($p->post_status==='publish'||$force){
+    $tour=(int)get_post_meta($id,'related_tour_id',true);
+    if($tour&&get_post_type($tour)==='tours-and-activities')self::post($tour);
+   }
+   return;
+  }
+  if($p->post_status==='publish'||$force){self::$posts[(int)$id]=true;$link=get_permalink($id);if(self::safe_url($link))self::$extra[]=$link;
+   // MAD4B_SOURCE_RELATION_CASCADE_BEGIN_V1
+   // Add only directly proven public targets; original graph fallback
+   // remains in force for absent or incomplete supplier/rate relationships.
+   if(in_array($p->post_type,['units','properties','transportations'],true)){
+    $impact=self::source_relation_impact_preview((int)$id);
+    foreach((array)$impact['linked_property_ids'] as $parentId)
+     if((int)$parentId!==(int)$id)self::post((int)$parentId);
+    foreach((array)$impact['linked_tour_ids'] as $tourId)
+     self::post((int)$tourId);
+   }
+   // MAD4B_SOURCE_RELATION_CASCADE_END_V1
+  }
+ }
+ public static function post_terms_changed($id,$terms,$tt_ids,$taxonomy,$append=false,$old_tt_ids=[]){
+  // JetEngine can re-save the same membership on every content edit.
+  // Preserve home invalidation only for a real taxonomy membership delta.
+  $newIds=array_values(array_unique(array_map('intval',(array)$tt_ids)));
+  $oldIds=array_values(array_unique(array_map('intval',(array)$old_tt_ids)));
+  sort($newIds,SORT_NUMERIC);sort($oldIds,SORT_NUMERIC);
+  if($newIds!==$oldIds)self::$taxonomy_change=true;
+  self::post($id);
+ }
+ public static function removed($id){self::post($id,true);if(get_post_type((int)$id)==='tour-rates')return;$url=get_permalink($id);if(self::safe_url($url))self::$removed[self::key($url)]=true;}
+ public static function term($id,$tt=0,$taxonomy=''){
+  self::$taxonomy_change=true;
+  $tax=get_taxonomy($taxonomy);if($tax&&$tax->public){self::$terms[(int)$id]=$taxonomy;$link=get_term_link((int)$id,$taxonomy);if(!is_wp_error($link)&&self::safe_url($link))self::$extra[]=$link;}
+ }
+
+ public static function register_cct(){
+  if(!function_exists('jet_engine')||!isset(jet_engine()->relations)||!method_exists(jet_engine()->relations,'get_active_relations'))return;
+  $slugs=[];foreach(jet_engine()->relations->get_active_relations() as $relation){
+   if(!method_exists($relation,'get_args'))continue;$a=$relation->get_args();
+   if(!str_starts_with((string)($a['child_object']??''),'cct::')||!str_starts_with((string)($a['parent_object']??''),'posts::'))continue;
+   $type=substr($a['parent_object'],7);$pt=get_post_type_object($type);if(!$pt||!$pt->public||in_array($type,['tour_orders','tour_bookings','jet-engine-booking'],true))continue;
+   $slug=substr($a['child_object'],5);if(preg_match('/^[a-z0-9_-]+$/D',$slug))$slugs[$slug]=true;
+  }
+  foreach(array_keys($slugs) as $slug){
+   add_action('jet-engine/custom-content-types/updated-item/'.$slug,static function($item,$prev)use($slug){self::cct_changed($slug,$item,$prev);},40,2);
+   add_action('jet-engine/custom-content-types/delete-item/'.$slug,static function($id,$item)use($slug){$item['_ID']=$id;self::cct_changed($slug,$item,[]);},40,2);
+  }
+ }
+ public static function cct_changed($slug,$item,$prev=[]){
+  if(!is_array($item)||!function_exists('jet_engine')||!isset(jet_engine()->relations))return;
+  foreach(jet_engine()->relations->get_active_relations() as $relation){
+   if(!method_exists($relation,'get_args')||!method_exists($relation,'get_parents'))continue;$a=$relation->get_args();
+   if(($a['child_object']??'')!=='cct::'.$slug||!str_starts_with((string)($a['parent_object']??''),'posts::'))continue;
+   $type=substr($a['parent_object'],7);$pt=get_post_type_object($type);if(!$pt||!$pt->public||in_array($type,['tour_orders','tour_bookings','jet-engine-booking'],true))continue;
+   self::$dirty=true;self::$archive_types[$type]=true;
+   foreach(array_unique([(int)($item['_ID']??0),(int)($prev['_ID']??0)]) as $id){if(!$id)continue;foreach(array_slice((array)$relation->get_parents($id,'ids'),0,100) as $parent)self::post((int)$parent);}
+  }
+ }
+ public static function safe_url($url){
+  if(!is_string($url)||!$url)return false;$u=wp_parse_url($url);$home=wp_parse_url(get_option('home'));
+  if(!$u||($u['scheme']??'')!=='https'||($u['host']??'')!==($home['host']??'')||isset($u['query'])||isset($u['fragment'])||isset($u['user'])||isset($u['pass'])||isset($u['port']))return false;
+  return !preg_match('~/(?:wp-admin|wp-json|cart|checkout|account|my-account|booking|reserve|order-pay)(?:/|$)~i',rawurldecode($u['path']??'/'));
+ }
+ public static function key($url){return hash('sha256',rawurldecode((string)(wp_parse_url($url,PHP_URL_PATH)?:'/')));}
+ public static function revision($url){$rows=get_option(self::OPTION,[]);return $rows[self::key($url)]['revision']??substr(hash('sha256',get_option('home').'|'.self::key($url).'|v1'),0,24);}
+ /**
+  * Read-only homepage impact gate. A content-only update to an unrelated
+  * public CPT must not evict the entire mobile/desktop home cache.
+  *
+  * The gate is deliberately conservative: status, term-membership, template,
+  * front-page changes and an incomplete/stale per-locale/device dependency
+  * inventory keep the original all-language home invalidation behavior.
+  * It never trusts a negative result unless the homepage query IDs are
+  * inspectable and all expected home variants have fresh graph snapshots.
+  */
+ public static function home_impact_preview(array $post_ids,bool $membership_or_taxonomy=false):array {
+  if($membership_or_taxonomy)return ['purge'=>true,'reason'=>'membership_or_taxonomy_change'];
+  if(!$post_ids)return ['purge'=>true,'reason'=>'unknown_change'];
+  $changed=[];
+  foreach($post_ids as $id){
+   $id=(int)$id;$type=$id>0?get_post_type($id):false;
+   if(!$type)return ['purge'=>true,'reason'=>'unknown_post'];
+   // Shared templates and WordPress pages may be referenced from any home.
+   if(in_array($type,['page','elementor_library','elementor-hf'],true))
+     return ['purge'=>true,'reason'=>'document_or_template_change'];
+   $changed[$type]=true;
+  }
+  if(!class_exists('MAD4B_Page_Dependency_Cache',false)
+    ||!MAD4B_Page_Dependency_Cache::ready())
+    return ['purge'=>true,'reason'=>'dependency_graph_unavailable'];
+  $languages=apply_filters('wpml_active_languages',null,['skip_missing'=>0]);
+  if(!is_array($languages)||!$languages)return ['purge'=>true,'reason'=>'language_inventory_missing'];
+  $root=home_url('/');
+  $paths=[];
+  foreach(array_keys($languages) as $code){
+   $url=apply_filters('wpml_permalink',$root,(string)$code);
+   $path=is_string($url)?wp_parse_url($url,PHP_URL_PATH):null;
+   if(!is_string($path)||!preg_match('~^/(?:[a-z]{2}/)?$~iD',$path))
+     return ['purge'=>true,'reason'=>'unexpected_home_path'];
+   $paths[$path]=true;
+  }
+  if(!$paths||count($paths)!==count($languages))
+    return ['purge'=>true,'reason'=>'ambiguous_locale_path'];
+  global $wpdb;
+  $pages=$wpdb->prefix.'mad4b_pd_pages';$edges=$wpdb->prefix.'mad4b_pd_edges';
+  $qs=implode(',',array_fill(0,count($paths),'%s'));
+  $sql=$wpdb->prepare("SELECT p.page_path,p.device,p.coverage,p.page_hash,e.dep_key
+      FROM $pages p LEFT JOIN $edges e
+        ON p.page_hash=e.page_hash AND e.expires_at>UTC_TIMESTAMP()
+      WHERE p.node_kind='page' AND p.expires_at>UTC_TIMESTAMP()
+        AND p.page_path IN ($qs) LIMIT 2400",...array_keys($paths));
+  $rows=$wpdb->get_results($sql,ARRAY_A);
+  if(!is_array($rows)||$wpdb->last_error!==''||count($rows)>=2400)
+    return ['purge'=>true,'reason'=>'dependency_inventory_unavailable'];
+  $seen=[];$observed_types=[];$query_ids=[];$direct_posts=[];
+  foreach($rows as $row){
+   if(!in_array($row['device']??'',['desktop','mobile'],true))continue;
+   $seen[($row['page_path']??'').'|'.$row['device']]=true;
+   $key=(string)($row['dep_key']??'');
+   if(preg_match('/^post:([0-9]+)$/D',$key,$m))$direct_posts[(int)$m[1]]=true;
+   if(preg_match('/^query_pt:([a-z0-9_-]+)$/D',$key,$m))$observed_types[$m[1]]=true;
+   if(preg_match('/^query_id:([0-9]+)$/D',$key,$m))$query_ids[(int)$m[1]]=true;
+  }
+  foreach(array_keys($paths) as $path)foreach(['desktop','mobile'] as $device)
+   if(!isset($seen[$path.'|'.$device]))
+     return ['purge'=>true,'reason'=>'incomplete_home_variant_graph'];
+  // Directly observed home cards establish currently relevant source types.
+  foreach(array_keys($direct_posts) as $id){
+   $type=get_post_type($id);
+   if(is_string($type))$observed_types[$type]=true;
+  }
+  // Query Builder may contain future members that are absent from today's
+  // homepage. Inspect its registered source types, not only rendered posts.
+  if($query_ids){
+   if(!class_exists('Jet_Engine\Query_Builder\Manager'))
+      return ['purge'=>true,'reason'=>'query_registry_unavailable'];
+   $manager=\Jet_Engine\Query_Builder\Manager::instance();
+   foreach(array_keys($query_ids) as $qid){
+    $query=$manager->get_query_by_id($qid);
+    if(!$query)return ['purge'=>true,'reason'=>'query_definition_missing'];
+    $kind=(string)($query->query_type??'');
+    if($kind==='terms')continue;
+    if($kind!=='posts')return ['purge'=>true,'reason'=>'unsupported_home_query_type'];
+    $settings=(array)($query->query??[]);
+    $types=$settings['post_type']??[];
+    if(is_string($types))$types=array_filter(preg_split('/[,:\\s]+/',$types));
+    if(!is_array($types)||!$types)return ['purge'=>true,'reason'=>'dynamic_home_post_query'];
+    foreach($types as $type)if(is_string($type))$observed_types[$type]=true;
+   }
+  }
+  if(!$direct_posts && !$query_ids)return ['purge'=>true,'reason'=>'graph_has_no_render_evidence'];
+  foreach($post_ids as $id)if(isset($direct_posts[(int)$id]))
+    return ['purge'=>true,'reason'=>'direct_home_card'];
+  foreach(array_keys($changed) as $type)if(isset($observed_types[$type]))
+    return ['purge'=>true,'reason'=>'homepage_post_type_dependency'];
+  // Negative dependency observations are not certified as complete by the
+  // Elementor/JetEngine graph. A site-owned audited policy must ALSO allow a
+  // content-only skip for this type. New/unknown types stay fail-open (purge).
+  $policy=get_option('mad4b_cache_lifecycle_home_content_only_exclusions_v1',[]);
+  $policy=is_array($policy)?$policy:[];
+  $host=(string)wp_parse_url(home_url('/'),PHP_URL_HOST);
+  foreach(array_keys($changed) as $type){
+   $rule=$policy[$type]??null;
+   if(!is_array($rule)||($rule['mode']??'')!=='content_only'
+      ||($rule['host']??'')!==$host
+      ||(int)($rule['expires_at']??0)<=time())
+     return ['purge'=>true,'reason'=>'unapproved_unrelated_type','type'=>$type];
+  }
+  return ['purge'=>false,'reason'=>'audited_unrelated_content_only',
+    'types'=>array_keys($changed),'observed_types'=>array_keys($observed_types),
+    'home_variants'=>count($seen)];
+ }
+ public static function dependencies(){
+  $homeImpact=self::home_impact_preview(array_keys(self::$posts),self::$membership_change||self::$taxonomy_change||self::$dirty);
+  $urls=self::$extra;$langs=apply_filters('wpml_active_languages',null,['skip_missing'=>0]);if(!is_array($langs)||!$langs)$langs=['default'=>[]];
+  $original=apply_filters('wpml_current_language',null);
+  foreach($langs as $code=>$unused){
+   if($code!=='default')do_action('wpml_switch_language',$code);
+   if($homeImpact['purge'])$urls[]=home_url('/');foreach(array_keys(self::$archive_types) as $type){$archive=get_post_type_archive_link($type);if($archive)$urls[]=$archive;}$blog=(int)get_option('page_for_posts');
+   if($blog&&$code!=='default')$blog=(int)apply_filters('wpml_object_id',$blog,'page',false,$code);
+   if($blog&&get_post_status($blog)==='publish')$urls[]=get_permalink($blog);
+   foreach(array_keys(self::$posts) as $id){
+    $p=get_post($id);if(!$p)continue;$translated=$code==='default'?$id:(int)apply_filters('wpml_object_id',$id,$p->post_type,false,$code);
+    if($translated&&get_post_status($translated)==='publish')$urls[]=get_permalink($translated);
+    $archive=get_post_type_archive_link($p->post_type);if($archive)$urls[]=$archive;
+    foreach(get_object_taxonomies($p->post_type,'objects') as $tax){
+     if(!$tax->public)continue;$terms=wp_get_object_terms($translated?:$id,$tax->name,['fields'=>'ids']);if(is_wp_error($terms))continue;
+     foreach(array_slice($terms,0,30) as $tid){$link=get_term_link((int)$tid,$tax->name);if(!is_wp_error($link))$urls[]=$link;}
+    }
+   }
+   foreach(self::$terms as $id=>$tax){$tid=$code==='default'?$id:(int)apply_filters('wpml_object_id',$id,$tax,false,$code);if($tid){$link=get_term_link($tid,$tax);if(!is_wp_error($link))$urls[]=$link;}}
+  }
+  do_action('wpml_switch_language',$original);
+  return array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));
+ }
+ /** Observe the original connection before taking ownership of a transaction. */
+ public static function ledger_connection(bool $active):?string {
+  global $wpdb;
+  $row=$wpdb->get_row('SELECT CONNECTION_ID() AS cid, @@in_transaction AS tx, @@autocommit AS ac',ARRAY_A);
+  if($wpdb->last_error||!is_array($row)||!ctype_digit((string)($row['cid']??''))||
+     (string)($row['tx']??'')!==($active?'1':'0')||(string)($row['ac']??'')!=='1')return null;
+  return (string)$row['cid'];
+ }
+ /** The existing route option has one transaction owner for enqueue and ack.
+  * The callback is pure: return changed rows, or null to refuse a stale ack.
+  * No provider action runs inside the database transaction.
+  */
+ public static function mutate_route_ledger(callable $change):bool {
+  global $wpdb;
+  $cid=self::ledger_connection(false);if($cid===null)return false;
+  $owned=false;$name=self::OPTION;
+  try{
+   if($wpdb->query('START TRANSACTION')===false)return false;
+   $owned=true;
+   if(self::ledger_connection(true)!==$cid)throw new RuntimeException('CACHE_QUEUE_CONNECTION_CHANGED');
+   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$name));
+   if($wpdb->last_error||!is_string($raw)||!is_array($rows=maybe_unserialize($raw)))throw new RuntimeException('CACHE_QUEUE_READ_FAILED');
+   $next=$change($rows);
+   if($next===null){
+    if(self::ledger_connection(true)!==$cid||$wpdb->query('ROLLBACK')===false)throw new RuntimeException('CACHE_QUEUE_ROLLBACK_UNCERTAIN');
+    $owned=false;return false;
+   }
+   if(!is_array($next)||self::ledger_connection(true)!==$cid)throw new RuntimeException('CACHE_QUEUE_TRANSACTION_LOST');
+   if($wpdb->update($wpdb->options,['option_value'=>maybe_serialize($next)],['option_name'=>$name])!==1)
+    throw new RuntimeException('CACHE_QUEUE_WRITE_FAILED');
+   if(self::ledger_connection(true)!==$cid||$wpdb->query('COMMIT')===false)
+    throw new RuntimeException('CACHE_QUEUE_COMMIT_UNCERTAIN');
+   $owned=false;
+   if(self::ledger_connection(false)!==$cid)throw new RuntimeException('CACHE_QUEUE_COMMIT_UNCERTAIN');
+  }catch(Throwable $e){
+   if($owned&&self::ledger_connection(true)===$cid)$wpdb->query('ROLLBACK');
+   error_log('MAD4B_CACHE_LIFECYCLE_LEDGER_UNCONFIRMED');return false;
+  }
+  wp_cache_delete($name,'options');
+  return true;
+ }
+ /** Construct route intent rows only; no storage, dispatch or authority.
+  * Inputs must be the existing dependency owner's resolved safe URLs.
+  * Consumers still need an admitted mutation and its transaction owner.
+  */
+ public static function build_route_intents(array $urls,string $reason='content_change'):array {
+  $rows=[];$now=time();
+  foreach(array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url']))) as $url){
+   $key=self::key($url);
+   $rows[$key]=['url'=>$url,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),
+    'state'=>'PENDING_INVALIDATION','updated'=>$now,'reason'=>sanitize_key($reason),
+    'expect_absent'=>isset(self::$removed[$key]),'delivery_state'=>'READY'];
+  }
+  return $rows;
+ }
+ /** Resolve existing rate dependencies outside a transaction, without
+  * consuming the request's normal shutdown accumulator. No authority.
+  */
+ public static function preview_rate_title_intents(int $id):array {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'assert_no_external_transaction'])||
+     $guard::assert_no_external_transaction()!==true)return [];
+  $p=get_post($id);
+  if(!$p||$p->post_type!=='tour-rates'||$p->post_status!=='publish')return [];
+  $tour=(int)get_post_meta($id,'related_tour_id',true);
+  if(!$tour||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return [];
+  $saved=[self::$posts,self::$terms,self::$extra,self::$removed,self::$dirty,
+   self::$archive_types,self::$membership_change,self::$taxonomy_change];
+  $language=apply_filters('wpml_current_language',null);
+  try{
+   self::$posts=[];self::$terms=[];self::$extra=[];self::$removed=[];self::$dirty=false;
+   self::$archive_types=[];self::$membership_change=false;self::$taxonomy_change=false;
+   self::post($id);
+   $urls=self::dependencies();
+   if(!self::$posts||!self::safe_url(get_permalink($tour))||!in_array(get_permalink($tour),$urls,true)||count($urls)>200)return [];
+   return self::build_route_intents($urls,'original_rate_title_cas');
+  }finally{
+   [self::$posts,self::$terms,self::$extra,self::$removed,self::$dirty,
+    self::$archive_types,self::$membership_change,self::$taxonomy_change]=$saved;
+   if(apply_filters('wpml_current_language',null)!==$language)do_action('wpml_switch_language',$language);
+  }
+ }
+ /** Indexed, tenant-local head. Never consume through the options cache.
+  * No public operation registration or cache-key binding is provided here.
+  */
+ private static function resource_generation_option(int $id):string {
+  return 'mad4b_cache_resource_generation_v1_post_meta_'.$id;
+ }
+ private static function generation_row(int $id,bool $lock):?array {
+  global $wpdb;
+  if($id<1||!is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||
+     !preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+  $name=self::resource_generation_option($id);
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2".($lock?' FOR UPDATE':''),$name),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)>1)return null;
+  if(!$rows)return ['state'=>'HEAD_ABSENT'];
+  $r=$rows[0];
+  if(($r['option_name']??null)!==$name||($r['autoload']??null)!=='no'||
+     !is_string($r['option_value']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['option_value']))return null;
+  return ['state'=>'HEAD_OBSERVED','generation'=>$r['option_value']];
+ }
+ /** Advisory observation outside a transaction, not a provider key epoch
+  * certification. Absent is not a valid generation, and errors are distinct.
+  */
+ public static function observe_resource_generation(int $id):array {
+  $out=['contract'=>'mad4b.resource-cache-generation-observation.v1','post_id'=>$id,
+   'authorizing'=>false,'mutation_performed'=>false,'cache_binding_qualified'=>false];
+  $cid=self::ledger_connection(false);
+  if($cid===null)return $out+['state'=>'HEAD_UNAVAILABLE'];
+  $row=self::generation_row($id,false);
+  if($row===null||self::ledger_connection(false)!==$cid)return $out+['state'=>'HEAD_UNAVAILABLE'];
+  return $out+$row;
+ }
+ /** Lock the existing generation before the source statement. The
+  * caller must already own the resource row locks and transaction.
+  * The result is a preimage observation, not a write grant.
+  */
+ public static function capture_owned_resource_generation(array $lease,int $id):?array {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return null;
+  $cid=self::ledger_connection(true);if($cid===null)return null;
+  $row=self::generation_row($id,true);
+  if($row===null||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return null;
+  return ['post_id'=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row];
+ }
+ /** Private participant in the same existing CAS/cache transaction.
+  * A fresh opaque generation is used rather than resetting a counter.
+  * Never starts or commits a transaction; false requires caller rollback.
+  */
+ private static function advance_owned_generation(array $lease,int $id,string $cid,array $expected):bool {
+  global $wpdb;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $row=self::generation_row($id,true);
+  if($row===null||$expected!==['post_id'=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row])return false;
+  try{$next=bin2hex(random_bytes(32));}catch(Throwable $e){return false;}
+  $name=self::resource_generation_option($id);
+  if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  if($row['state']==='HEAD_ABSENT'){
+   $n=$wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$name,$next));
+  }else{
+   if($row['generation']===$next)return false;
+   $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s AND autoload='no'",$next,$name,$row['generation']));
+  }
+  if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $observed=self::generation_row($id,true);
+  return $observed===['state'=>'HEAD_OBSERVED','generation'=>$next]&&
+   self::ledger_connection(true)===$cid&&!is_wp_error($guard::observe_owned_transaction($lease));
+ }
+ /** Participate in the existing guard-owned transaction. No begin, commit,
+  * rollback, hooks, cache deletion or provider call. Caller must abort on
+  * false. Only the original route option and READY intents are accepted.
+  */
+ public static function persist_owned_route_intents(array $lease,array $intents,int $postId,?array $generationBefore=null):bool {
+  global $wpdb;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_owned_transaction'])||
+     !$intents||count($intents)>200||$postId<1||$generationBefore===null||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  foreach($intents as $key=>$row){
+   if(!is_array($row)||array_keys($row)!==['url','revision','state','updated','reason','expect_absent','delivery_state']||
+     !self::safe_url($row['url'])||self::key($row['url'])!==$key||
+     !preg_match('/^[a-f0-9]{24}$/D',(string)$row['revision'])||
+     $row['state']!=='PENDING_INVALIDATION'||$row['delivery_state']!=='READY'||
+     !is_int($row['updated'])||$row['reason']!=='original_rate_title_cas'||$row['expect_absent']!==false)return false;
+  }
+  // Resource rows -> head -> route ledger. Reject an intervening
+  // generation owner rather than silently rotate twice.
+  if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
+  return self::persist_owned_ledger_rows($lease,$cid,$postId,$intents);
+ }
+ /** Bind the existing execution context to its exact resource intent.
+  * A binding is local correlation evidence, not an authorization or receipt. */
+ private static function custom_intent_journal_binding(array $context,int $id,string $field,array $preimage):?array {
+  if(($context['contract']??null)!=='mad4b.reversible-execution-context.v1'||($context['ability']??null)!=='jetengine/update-post-meta'||
+     ($context['target_type']??null)!=='jetengine-post-meta'||($context['target_id']??null)!==$id.':'.$field||
+     ($context['storage_preimage']??null)!==$preimage||($preimage['native_state_sha256']??null)!==($context['before_sha256']??null))return null;
+  $mid=$context['mutation_id']??null;$sha=$context['rollback_payload_sha256']??null;
+  if(!is_string($mid)||!preg_match('/^[a-f0-9-]{36}$/D',$mid)||!is_string($sha)||!preg_match('/^[a-f0-9]{64}$/D',$sha))return null;
+  return ['mutation_id'=>$mid,'rollback_payload_sha256'=>$sha,'preimage_sha256'=>$preimage['evidence_sha256']];
+ }
+ /** Internal object-only participant; no source mutation, hooks or delivery.
+  * Keep the original generation and route ledger as the single durable owner.
+  */
+ public static function persist_owned_custom_object_intent(array $lease,int $postId,string $field,string $value,array $preimage,array $generationBefore,?array &$recorded=null):bool {
+  $recorded=null;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';$registry='MAD4B_SCP_Resource_Registry';
+  if($postId<1||!current_user_can('manage_options')||!current_user_can('edit_post',$postId)||
+     !is_callable([$guard,'observe_owned_transaction'])||!is_callable([$registry,'inspect_owned_custom_post_meta'])||
+     is_wp_error($guard::observe_owned_transaction($lease))||strlen($value)>262144||is_serialized($value))return false;
+  if(($preimage['contract']??null)!=='mad4b.scalar-storage-preimage.v1'||($preimage['storage']??null)!=='jetengine_custom_post_meta'||
+     ($preimage['post_id']??null)!==$postId||($preimage['field']??null)!==$field)return false;
+  $digest=$preimage['evidence_sha256']??null;$material=$preimage;unset($material['evidence_sha256']);
+  if(!is_string($digest)||!hash_equals(hash('sha256',serialize($material)),$digest))return false;
+  $type=get_post_type($postId);if(!is_string($type)||!preg_match('/^[a-z0-9_-]{1,20}$/D',$type))return false;
+  $read=$registry::inspect_owned_custom_post_meta($type.':'.$postId,$lease,$field,true,['key'=>$field,'value'=>$value],true);
+  $lock=$read['range_lock_observation']??[];$keySha=$lock['custom_cache_key_sha256']??null;
+  if(($read['scalar_parity']??null)!==true||($lock['state']??null)!=='INDEXED_LOCKING_READ_COMPLETED'||
+     ($lock['storage_row_identity_sha256']??null)!==($preimage['storage_row_identity_sha256']??null)||
+     ($lock['resource_identity_sha256']??null)!==($preimage['resource_identity_sha256']??null)||
+     !is_string($keySha)||!preg_match('/^[a-f0-9]{64}$/D',$keySha))return false;
+  $cid=self::ledger_connection(true);if($cid===null||!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
+  // A distinct custom intent covers both native meta caches; no URL dependency
+  // absence is inferred. The future delivery worker must resolve this owner.
+  $custom=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,'post_type'=>$type,'field'=>$field,
+   'cache_key_sha256'=>$keySha,'storage_row_identity_sha256'=>$lock['storage_row_identity_sha256'],
+   'resource_identity_sha256'=>$lock['resource_identity_sha256'],'route_keys'=>null,
+   'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
+  $journal='MAD4B_SCP_Reversible_Adapter_Mutations';
+  $context=is_callable([$journal,'current_mutation_context'])?$journal::current_mutation_context():[];
+  if($context!==[]){
+   $binding=self::custom_intent_journal_binding($context,$postId,$field,$preimage);
+   if($binding===null)return false;
+   $custom['journal_binding']=$binding;
+  }
+  if(!self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom))return false;
+  $recorded=$custom;return true;
+ }
+ private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null):bool {
+  global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
+  if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
+  $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
+  if(!is_array($rows)||serialize($rows)!==$raw)return false;
+  // Independent reserved key: a later URL revision cannot discard a
+  // pending resource invalidation. A newer mutation of this same resource
+  // supersedes the deletion intent, never a different resource.
+  if($custom!==null){
+   $objectKey='object:jet_engine_custom_tables:'.$postId;
+   if(isset($rows[$objectKey])){
+    $previous=$rows[$objectKey];
+    if(!is_array($previous)||($previous['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+       ($previous['post_id']??null)!==$postId||($previous['cache_key_sha256']??null)!==$custom['cache_key_sha256'])return false;
+   }
+   $intents[$objectKey]=$custom;
+  }else{
+  $objectKey='object:post_meta:'.$postId;
+  $routeKeys=array_keys($intents);
+  if(isset($rows[$objectKey])){
+   $previous=self::object_route_keys($rows[$objectKey]);
+   // A legacy or malformed dependency map cannot be narrowed by a new edit.
+   $routeKeys=$previous===null?null:array_values(array_unique(array_merge($previous,$routeKeys)));
+  }
+  if(is_array($routeKeys)&&count($routeKeys)>400)$routeKeys=null;
+  if(is_array($routeKeys))sort($routeKeys,SORT_STRING);
+  $intents[$objectKey]=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,'route_keys'=>$routeKeys,
+   'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
+  }
+  $next=serialize(array_replace($rows,$intents));
+  if(strlen($next)>4194304||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $n=$wpdb->query($wpdb->prepare(
+    "UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",
+    $next,self::OPTION,$raw));
+  if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
+  if($wpdb->last_error||$observed!==$next||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  return true;
+ }
+ public static function queue_urls($urls,$reason='content_change'){
+  $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];
+  if(self::ledger_connection(false)===null){error_log('MAD4B_CACHE_LIFECYCLE_CALLER_TRANSACTION');return [];}
+  add_option(self::OPTION,[],'','no');
+  $created=self::build_route_intents($safe,$reason);
+  $ok=self::mutate_route_ledger(static function(array $rows)use($created){
+   $now=time();$rows=array_replace($rows,$created);
+   foreach($rows as $key=>$row)if(($row['state']??'')==='VERIFIED'&&($row['updated']??0)<$now-30*DAY_IN_SECONDS)unset($rows[$key]);
+   return $rows;
+  });
+  if(!$ok)return [];
+  self::deliver_ready_rows($created,12);
+  return $safe; // Durable enqueue, not a provider receipt.
+ }
+ /** Read authoritative pending rows even if the options object cache is stale. */
+ public static function read_route_ledger():?array {
+  global $wpdb;
+  $cid=self::ledger_connection(false);if($cid===null)return null;
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
+  if($wpdb->last_error||!is_string($raw)||self::ledger_connection(false)!==$cid)return null;
+  $rows=maybe_unserialize($raw);return is_array($rows)?$rows:null;
+ }
+ /** A missing or malformed scope is unknown, never an empty dependency set. */
+ private static function object_route_keys($row):?array {
+  if(!is_array($row)||($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+     !is_array($keys=$row['route_keys']??null)||!$keys||count($keys)>400)return null;
+  foreach($keys as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return null;
+  return array_values(array_unique($keys));
+ }
+ private static function route_waits_for_object(array $rows,string $key):bool {
+  foreach($rows as $k=>$row){
+   if(!is_string($k)||!str_starts_with($k,'object:'))continue;
+   $scope=self::object_route_keys($row);
+   if($scope===null||in_array($key,$scope,true))return true;
+  }
+  return false;
+ }
+ /** Idempotent targeted deletion, not replay of the source mutation.
+  * A missing cache entry is an observation, not a backend health receipt.
+  * Exact revision removal protects newer pending resource changes.
+  */
+ public static function recover_object_intents(int $limit=3,?array $exactCustom=null):array {
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0,'deferred_operator'=>0];
+  $rows=self::read_route_ledger();
+  if($rows===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
+  if($exactCustom!==null){
+   $id=$exactCustom['post_id']??null;$key=is_int($id)&&$id>0?'object:jet_engine_custom_tables:'.$id:'';
+   // Immediate delivery selects only the exact committed row, never another
+   // pending resource or a newer generation of the same resource.
+   if(!current_user_can('manage_options')||$key===''||($pending[$key]??null)!==$exactCustom)
+    return array_replace($out,['state'=>'EXACT_INTENT_UNAVAILABLE','failed'=>1,'pending'=>count($pending),'provider_receipt_verified'=>false]);
+   $pending=[$key=>$exactCustom];
+  }
+  // An unauthenticated timer must not exhaust the existing core recovery
+  // budget on custom intents requiring an operator. Leave those rows intact.
+  if(!current_user_can('manage_options'))foreach($pending as $key=>$row){
+   if(is_array($row)&&is_int($row['post_id']??null)&&$row['post_id']>0&&
+      $key==='object:jet_engine_custom_tables:'.$row['post_id']&&($row['state']??null)==='OBJECT_INVALIDATION_PENDING'){
+    unset($pending[$key]);++$out['deferred_operator'];
+   }
+  }
+  uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
+  foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
+   $id=$row['post_id']??null;$rev=$row['revision']??null;
+   $custom=is_int($id)&&$key==='object:jet_engine_custom_tables:'.$id;
+   if(!is_int($id)||$id<1||(!$custom&&$key!=='object:post_meta:'.$id)||
+      ($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+      !is_string($rev)||!preg_match('/^[a-f0-9]{24}$/D',$rev)){++$out['failed'];continue;}
+   if(self::ledger_connection(false)===null){++$out['failed'];break;}
+   try{
+    if($custom){
+     // Resolve only a previously committed exact intent. Existing operator
+     // capabilities still apply; no identity is synthesized for a cron request.
+     $registry='MAD4B_SCP_Resource_Registry';$diag='MAD4B_SCP_Object_Cache_Diagnostics';$owner=null;
+     if(!is_callable([$registry,'observe_custom_cache_intent_target'])||
+        ($registry::observe_custom_cache_intent_target($row,$owner)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||!is_object($owner)){
+      ++$out['failed'];continue;
+     }
+     $customKey=$owner->get_cache_key($id);
+     $owner->db->reset_found_items_cache();
+     wp_cache_delete($customKey,'jet_engine_custom_tables');
+     $found=null;wp_cache_get($customKey,'jet_engine_custom_tables',true,$found);
+     $local=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()&&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
+     $absence=is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[];
+     if($found!==false||(!$local&&($absence['backend_absence_observed']??null)!==true)){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    }
+    $deleted=wp_cache_delete($id,'post_meta');
+    $found=null;wp_cache_get($id,'post_meta',true,$found);
+    if($found!==false){++$out['failed'];continue;}
+    // A generic cache miss may be an outage or a fallback. Only accept
+    // a positive delete observation, or core's request-local cache with
+    // no external drop-in. Neither is an independent provider receipt.
+    $coreLocal=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()
+      &&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
+    $native=false;
+    if(class_exists('LiteSpeed\Object_Cache',false)){
+     $diag='MAD4B_SCP_Object_Cache_Diagnostics';
+     $evidence=is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[];
+     $native=($evidence['backend_absence_observed']??false)===true;
+     if(!$native){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    }elseif($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    if($native)++$out['native_absence_observed'];
+    if($custom){
+     $rechecked=null;
+     if(($registry::observe_custom_cache_intent_target($row,$rechecked)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||$rechecked!==$owner){++$out['failed'];continue;}
+    }
+   }catch(Throwable $e){++$out['failed'];continue;}
+   // Keep local evidence of the exact bound intent, not a provider receipt.
+   // Its insertion and pending-row removal share the existing ledger transaction.
+   $observation=null;$observationKey=null;
+   if($custom&&array_key_exists('journal_binding',$row)){
+    $binding=$row['journal_binding'];$mid=$binding['mutation_id']??null;
+    if(!is_array($binding)||!is_string($mid)||!preg_match('/^[a-f0-9-]{36}$/D',$mid)||
+       !is_string($binding['rollback_payload_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$binding['rollback_payload_sha256'])||
+       !is_string($binding['preimage_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$binding['preimage_sha256'])){++$out['failed'];continue;}
+    $observationKey='object-delivery:'.$mid;
+    $observation=['contract'=>'mad4b.local-object-delivery-observation.v1','state'=>'OBJECT_ABSENCE_OBSERVED',
+      'journal_binding'=>$binding,'post_id'=>$id,'field'=>$row['field'],'resource_identity_sha256'=>$row['resource_identity_sha256'],
+      'storage_row_identity_sha256'=>$row['storage_row_identity_sha256'],'cache_key_sha256'=>$row['cache_key_sha256'],
+      'intent_revision'=>$rev,'intent_sha256'=>hash('sha256',serialize($row)),
+      'observation_scope'=>$native?'native_backend_absence':'request_local_absence','updated'=>time(),'provider_receipt_verified'=>false];
+    $observation['observation_sha256']=hash('sha256',serialize($observation));
+   }
+   $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id,$row,$observationKey,$observation){
+    $r=$current[$key]??[];
+    if($r!==$row)return null;
+    if(($r['revision']??null)!==$rev||($r['post_id']??null)!==$id||
+       ($r['state']??null)!=='OBJECT_INVALIDATION_PENDING')return null;
+    if($observationKey!==null){
+     if(array_key_exists($observationKey,$current))return null;
+     $current[$observationKey]=$observation;
+    }
+    unset($current[$key]);
+    return strlen(serialize($current))<=4194304?$current:null;
+   });
+   if($ack&&$observationKey!==null){
+    $observed=self::read_route_ledger();
+    $ack=is_array($observed)&&($observed[$observationKey]??null)===$observation;
+   }
+   if($ack)++$out['observed_absent'];else ++$out['failed'];
+  }
+  $remaining=self::read_route_ledger();
+  if($remaining===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $out['pending']=count(array_filter(array_keys($remaining),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')));
+  return $out+['state'=>'OBJECT_CACHE_OBSERVATION','provider_receipt_verified'=>false];
+ }
+ /** First delivery only: no automatic repeat of an entered provider call.
+  * No synthetic receipt: WordPress action return is not LiteSpeed proof.
+  */
+ private static function deliver_ready_rows(array $rows,int $limit):array {
+  $out=['entered'=>0,'returned'=>0,'uncertain'=>0,'skipped'=>0,'provider_available'=>(bool)has_action('litespeed_purge_url')];
+  if(!$out['provider_available'])return $out;
+  $ledger=self::read_route_ledger();
+  if($ledger===null)return $out;
+  $ready=[];
+  foreach($rows as $key=>$row){
+   if(!is_array($row)||($row['delivery_state']??null)!=='READY'||($row['state']??null)!=='PENDING_INVALIDATION'||
+      !self::safe_url($row['url']??null)||self::key($row['url'])!==$key||
+      !preg_match('/^[a-f0-9]{24}$/D',(string)($row['revision']??'')))continue;
+   if(self::route_waits_for_object($ledger,$key))continue;
+   $ready[$key]=$row;
+  }
+  uasort($ready,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
+  foreach(array_slice($ready,0,$limit,true) as $key=>$row){
+   if(!has_action('litespeed_purge_url'))break;
+   $token=wp_generate_uuid4();$revision=$row['revision'];$url=$row['url'];
+   $claimed=self::mutate_route_ledger(static function(array $current)use($key,$revision,$url,$token){
+    if(self::route_waits_for_object($current,$key))return null;
+    $r=$current[$key]??[];
+    if(($r['revision']??null)!==$revision||($r['delivery_state']??null)!=='READY'||
+       ($r['state']??null)!=='PENDING_INVALIDATION'||($r['url']??null)!==$url)return null;
+    $current[$key]['delivery_state']='ENTERED';
+    $current[$key]['delivery_token']=$token;
+    $current[$key]['delivery_entered']=time();
+    return $current;
+   });
+   if(!$claimed){++$out['skipped'];continue;}
+   ++$out['entered'];$state='HOOK_RETURNED';
+   try{do_action('litespeed_purge_url',$url);}
+   catch(Throwable $e){$state='UNCERTAIN';error_log('MAD4B_CACHE_LIFECYCLE_DELIVERY_UNCERTAIN');}
+   $saved=self::mutate_route_ledger(static function(array $current)use($key,$revision,$token,$state){
+    $r=$current[$key]??[];
+    if(($r['revision']??null)!==$revision||($r['delivery_state']??null)!=='ENTERED'||
+       ($r['delivery_token']??null)!==$token)return null;
+    $current[$key]['delivery_state']=$state;
+    $current[$key]['delivery_observed']=time();
+    return $current;
+   });
+   if($saved&&$state==='HOOK_RETURNED')++$out['returned'];else ++$out['uncertain'];
+  }
+  return $out;
+ }
+ /** Report authoritative pending object intents, without exposing key material. */
+ public static function object_recovery_status():array {
+  $rows=self::read_route_ledger();
+  $out=['state'=>'LEDGER_UNAVAILABLE','core_pending'=>null,'custom_pending'=>null,'unclassified_pending'=>null,
+   'custom_requires_operator_context'=>true,'automatic_custom_recovery_qualified'=>false,'authorizing'=>false];
+  if($rows===null)return $out;
+  $out['state']='LEDGER_OBSERVED';$out['core_pending']=$out['custom_pending']=$out['unclassified_pending']=0;
+  foreach($rows as $key=>$row){
+   if(!is_string($key)||!str_starts_with($key,'object:'))continue;
+   $id=is_array($row)?($row['post_id']??null):null;
+   if(!is_int($id)||$id<1||($row['state']??null)!=='OBJECT_INVALIDATION_PENDING')++$out['unclassified_pending'];
+   elseif($key==='object:post_meta:'.$id)++$out['core_pending'];
+   elseif($key==='object:jet_engine_custom_tables:'.$id)++$out['custom_pending'];
+   else ++$out['unclassified_pending'];
+  }
+  return $out;
+ }
+ public static function recover_ready_delivery():array {
+  $objects=self::recover_object_intents();
+  $rows=self::read_route_ledger();
+  if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
+  return ['state'=>'FIRST_DELIVERY_SCAN','purge_reissued'=>false,'object_cache_observation'=>$objects]+self::deliver_ready_rows($rows,3);
+ }
+ public static function flush(){if(!self::$posts&&!self::$terms&&!self::$dirty)return;$urls=self::dependencies();self::$posts=[];self::$terms=[];self::$extra=[];self::queue_urls($urls);self::$removed=[];self::$dirty=false;self::$archive_types=[];self::$membership_change=false;self::$taxonomy_change=false;}
+ public static function context(){
+  foreach(array_keys($_COOKIE) as $key)if(preg_match('/(?:currency|market|passport|traveller|traveler|mad4b_country_selected_v1|travel_booking_nationality_preference_v1|woocommerce_items_in_cart|wp_woocommerce_session_)/i',(string)$key))return 'personalized_cookie';
+  if(isset($_GET['_mad4b_cache_delivery']))return 'native_purge_delivery';
+  // Unified Date Intent and WCML's URL currency selector are visitor context.
+  // Protect them at WordPress origin even when the edge already bypasses queries.
+  foreach(array_keys($_GET) as $key)if(preg_match('/^(?:currency|market|country|passport|travel_date|start_date|adults|children|infants|wc-ajax|wcmlc|mad4b_date_(?:mode|from|to|clear))$/i',(string)$key))return 'personalized_query';
+  return null;
+ }
+ public static function early_headers($headers){if(self::context()){$headers['Cache-Control']='private, no-store, no-cache, max-age=0, must-revalidate';$headers['X-MAD4B-Cache-Policy']='private-context';}return $headers;}
+ public static function headers(){
+  if(headers_sent())return;
+  $private=self::context()||is_user_logged_in()||is_preview()||is_search()||($_SERVER['REQUEST_METHOD']??'GET')!=='GET';
+  if($private){if(!defined('DONOTCACHEPAGE'))define('DONOTCACHEPAGE',true);do_action('litespeed_control_set_nocache','MAD4B private context');nocache_headers();header('Cache-Control: private, no-store, no-cache, max-age=0, must-revalidate',true);header('X-MAD4B-Cache-Policy: private-context');return;}
+  if(is_404()||is_feed()||is_admin())return;
+  $url='https://'.(wp_parse_url(get_option('home'),PHP_URL_HOST)).(wp_parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/');
+  if(!self::safe_url($url))return;
+  // Native page cache stays enabled; shared edge HTML requires proven context isolation.
+  if(defined('LITESPEED_ON')&&LITESPEED_ON&&get_option('mad4b_cache_lifecycle_edge_isolation_verified_v1',false)!==true){header('Cache-Control: private, max-age=0, must-revalidate',true);header('X-MAD4B-Edge-Policy: origin-page-cache');}
+  header('Vary: Cookie',false);
+  header('X-MAD4B-Content-Revision: '.self::revision($url));header('X-MAD4B-Cache-Lifecycle: '.self::VERSION);
+ }
+ public static function rest_headers($response,$server,$request){
+  $route=$request->get_route();if(preg_match('~(?:quote|booking|checkout|payment|availability|pricing|calculate|cart)~i',$route)||self::context()){$response=rest_ensure_response($response);$response->header('Cache-Control','private, no-store, no-cache, max-age=0, must-revalidate');$response->header('X-MAD4B-Cache-Policy','private-commerce');}return $response;
+ }
+}
+MAD4B_Cache_Lifecycle_V1::boot();
+
+}

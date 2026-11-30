@@ -12,6 +12,11 @@ if(!in_array($site,['https://tours.dev.mad4b.com','https://wayfatours.com'],true
 $apply=defined('MAD4B_CAIRO_COLUMNS_APPLY')&&MAD4B_CAIRO_COLUMNS_APPLY;
 $rollback=defined('MAD4B_CAIRO_COLUMNS_ROLLBACK')&&MAD4B_CAIRO_COLUMNS_ROLLBACK;
 if($apply&&$rollback)WP_CLI::error('conflicting_mode');
+// Historical v1 backup describes the earlier interpretation. Keep the original
+// backup and pinned historical tool intact; the corrected source only supports
+// a non-mutating review until a new exact migration scope is qualified.
+if($apply||$rollback)WP_CLI::error('historical_column_migration_requires_new_scope');
+
 $src=$c::source();
 if(!$src||($src['source_sha256']??'')!==$c::SHA)WP_CLI::error('pdf_fixture_failed');
 $expected=[];$previous=[];
@@ -68,7 +73,7 @@ if(!$apply){
  echo wp_json_encode(['status'=>'dry_run','site'=>$site,
   'Cairo_rows'=>count($expected),'translated_posts'=>count($back),
   'posts_needing_correction'=>$pending,'currency'=>'EGP',
-  'supplier_cost_verified_by_owner'=>true])."\n";return;
+  'original_pdf_columns_verified'=>true,'commercial_approval'=>false])."\n";return;
 }
 if($backed===false){
  if(!add_option($backupKey,['site'=>$site,'created_at'=>gmdate('c'),

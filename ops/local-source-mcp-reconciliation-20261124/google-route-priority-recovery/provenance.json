@@ -1,0 +1,19 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-google-transport-routes-v1.php",
+    "live_sha256": "f3d5a5baf57988908d057ce9c06340d62e31925239875de540cb4b197718d98f",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "c5d9d90e9b4663ca327d5e41e8ad392a55b47b9df635c960dff1ae004a79cab0"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-google-transport-route-preview-v1.js",
+    "live_sha256": "f786431faf010ebbf708f38328ac29fae0289456b195eaaec6f424340a5deb15",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "78f9a24d4837495b74ea1dfef41dbe35736e7fd23a4518916d93d5ee84d2499d"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-transport-pdf-route-fallback-v1.php",
+    "base_sha256": "c1ed3ab0c90ff410f3a4d61fde40862898386b97db1a1e41fe047a1fa3a53eb7",
+    "candidate_sha256": "098d7dfe0637b5c343b7c7397cd434b76d88e30f93311365c9503b9d65666d0a"
+  }
+]

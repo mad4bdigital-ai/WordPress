@@ -17,3 +17,21 @@ foreach($cases as $test) {
     echo $test[3].": PASS\n";
 }
 echo "mad4b.context-classification-title-contract.v1: PASS\n";
+
+$cases=[
+ ['Logo.png','00 Brand Core/Brand Strategy/Logo.png','Brand Strategy and Tone of Voice','uncategorized','reference'],
+ ['Hotel list.csv','Brand Core/Hotel list.csv','Brand Strategy','uncategorized','reference'],
+ ['Keyword Planner.xlsx','Brand Core/Keyword Planner.xlsx','Editorial Guidelines','market_research','task_knowledge'],
+ ['Message Map.docx','Research/Message Map.docx','','messaging','brand_authority'],
+ ['Core Brand Identity.docx','Research/Core Brand Identity.docx','','brand_strategy','brand_authority'],
+ ['Brand Identity.docx','Brand Identity.docx','','brand_strategy','brand_authority'],
+ ['استراتيجية العلامة','folder/asset','other body','brand_strategy','brand_authority'],
+ ['Trip notes.txt','Brand Core/Trip notes.txt','Tone of Voice, glossary, audience persona','uncategorized','reference'],
+];
+foreach($cases as [$name,$path,$content,$category,$authority]){
+ $a=MAD4B_SCP_Context_Authority::classify_asset($name,$path,$content);
+ if($a['category']!==$category||$a['authority_class']!==$authority||($authority==='reference'&&$a['required']!==false)){
+  fwrite(STDERR,"FAIL title-only ".$name.PHP_EOL);exit(1);
+ }
+}
+echo "PASS: 8 additional title-only, folder and body non-authority cases".PHP_EOL;

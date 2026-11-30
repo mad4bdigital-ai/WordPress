@@ -307,7 +307,12 @@ try {
 	$expired_provenance['license_expires_on'] = '2020-01-01';
 	add_post_meta( $remote_rights_attachment, MAD4B_SCP_Remote_Media_Adapter::REMOTE_PROVENANCE_META, $expired_provenance, false );
 	$expired_guard = MAD4B_SCP_Remote_Media_Rights::publish_guard( $remote_rights_attachment, array(), array(), '2026-10-06' );
-	$check( is_wp_error( $expired_guard ) && 'mad4b_remote_media_publish_rights_expired' === $expired_guard->get_error_code(), 'Expired remote-media rights did not block publish.' );
+	// The current site-neutral rights contract never permits expired media.
+	// Advisory/enforced modes may differ for missing *non-expired* evidence,
+	// but an explicitly expired license blocks publication in every market.
+	$check( is_wp_error( $expired_guard )
+		&& 'mad4b_remote_media_publish_rights_expired' === $expired_guard->get_error_code(),
+		'Expired remote-media rights must block publication independently of environment.' );
 	delete_post_meta( $remote_rights_attachment, MAD4B_SCP_Remote_Media_Adapter::REMOTE_PROVENANCE_META );
 	add_post_meta( $remote_rights_attachment, MAD4B_SCP_Remote_Media_Adapter::REMOTE_PROVENANCE_META, array(
 		'contract' => MAD4B_SCP_Remote_Media_Adapter::REMOTE_PROVENANCE_CONTRACT,
@@ -810,6 +815,64 @@ try {
 	$replay = MAD4B_SCP_Content_Experience_Runtime::operation_apply( 'ci-trip', 'create', array_merge( $create_input, array( 'plan_sha256' => $create_plan['plan_sha256'] ) ) );
 	$check( ! is_wp_error( $replay ) && ! empty( $replay['idempotent_replay'] ) && $post_id === (int) $replay['post_id'], 'Create idempotent replay did not resolve exact prior result.' );
 
+	// Existing-post media binding must hand off a partial update to the
+	// original runtime without altering the featured image or unrelated fields.
+	$binding_before = get_post( $post_id );
+	$binding_old_gallery = get_post_meta( $post_id, 'ci_gallery', true );
+	$binding_old_usage = get_post_meta( $post_id, 'ci_gallery_usage', true );
+	$binding_old_csv = get_post_meta( $post_id, 'ci_gallery_csv', true );
+	$binding_old_featured = (int) get_post_thumbnail_id( $post_id );
+	$binding_old_price = get_post_meta( $post_id, 'ci_price', true );
+	$binding_items = array();
+	foreach ( array_reverse( $binding_old_usage ) as $usage_item ) {
+		$binding_items[] = array(
+			'attachment_id' => (int) $usage_item['attachment_id'], 'binding_role' => 'gallery',
+			'target_field' => 'ci_gallery', 'usage_field' => 'ci_gallery_usage', 'usage' => $usage_item,
+		);
+	}
+	$partial_binding = MAD4B_SCP_Content_Experience_Profiles::media_binding_plan( array(
+		'profile_slug' => 'ci-trip', 'post_id' => $post_id,
+		'expected_modified_gmt' => $binding_before->post_modified_gmt, 'items' => $binding_items,
+	) );
+	$check( ! is_wp_error( $partial_binding ) && empty( $partial_binding['mutation_performed'] ), 'Existing-post media binding plan failed.' );
+	$binding_input = $partial_binding['content_input_fragment'];
+	$check( ! isset( $binding_input['featured_media_id'] ) && ! isset( $binding_input['meta']['ci_gallery_csv'] ), 'Partial binding must not change unrelated media fields.' );
+	$binding_update_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $binding_update_plan ), 'Original update planner rejected the exact binding handoff.' );
+	$check( hash_equals( $binding_input['expected_remote_media_state_sha256'], $binding_update_plan['remote_media_state']['remote_state_sha256'] ), 'Binding and original update planner disagree on effective remote media state.' );
+	// A meta-only intervening change can leave post_modified_gmt untouched.
+	// The desired gallery state remains identical, but its actual preimage must differ.
+	$check( ! empty( $binding_update_plan['current_reversible_state_sha256'] ), 'Existing-post plan omitted reversible preimage.' );
+	$binding_modified_before = get_post( $post_id )->post_modified_gmt;
+	update_post_meta( $post_id, 'ci_gallery', array_reverse( $binding_old_gallery ) );
+	update_post_meta( $post_id, 'ci_gallery_usage', array_reverse( $binding_old_usage ) );
+	$check( $binding_modified_before === get_post( $post_id )->post_modified_gmt, 'Meta-only fixture unexpectedly changed core modified time.' );
+	$changed_binding_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $changed_binding_plan ), 'Changed gallery preimage did not produce a fresh plan.' );
+	$check( $binding_update_plan['effective_media_state_sha256'] === $changed_binding_plan['effective_media_state_sha256'], 'Meta-only fixture changed the desired media state.' );
+	$check( $binding_update_plan['current_reversible_state_sha256'] !== $changed_binding_plan['current_reversible_state_sha256'] && $binding_update_plan['plan_sha256'] !== $changed_binding_plan['plan_sha256'], 'Meta-only drift failed to invalidate exact plan digest.' );
+	$stale_input = array_merge( $binding_input, array( 'plan_sha256' => $binding_update_plan['plan_sha256'] ) );
+	$stale_capture = MAD4B_SCP_Content_Experience_Runtime::capture_reversible_state( 'ci-trip', 'update', $stale_input );
+	$check( is_wp_error( $stale_capture ) && 'mad4b_content_experience_operation_plan_drift' === $stale_capture->get_error_code(), 'Meta-only drift did not reject old reversible capture.' );
+	update_post_meta( $post_id, 'ci_gallery', $binding_old_gallery );
+	update_post_meta( $post_id, 'ci_gallery_usage', $binding_old_usage );
+	$restored_binding_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $restored_binding_plan ) && $binding_update_plan['plan_sha256'] === $restored_binding_plan['plan_sha256'], 'Exact gallery preimage restoration did not restore deterministic plan.' );
+	$binding_input['plan_sha256'] = $binding_update_plan['plan_sha256'];
+	$binding_snapshot = MAD4B_SCP_Content_Experience_Runtime::capture_reversible_state( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $binding_snapshot ), 'Media update snapshot capture failed.' );
+	$binding_result = MAD4B_SCP_Content_Experience_Runtime::operation_apply( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $binding_result ) && ! empty( $binding_result['verified'] ), 'Media binding update did not verify.' );
+	$check( array_reverse( $binding_old_gallery ) === get_post_meta( $post_id, 'ci_gallery', true ), 'Partial gallery update lost ordering.' );
+	$check( array_reverse( $binding_old_usage ) === get_post_meta( $post_id, 'ci_gallery_usage', true ), 'Partial gallery update changed complete contextual usage, rights or accessibility metadata.' );
+	$check( $binding_old_featured === (int) get_post_thumbnail_id( $post_id ) && $binding_old_csv === get_post_meta( $post_id, 'ci_gallery_csv', true ) && $binding_old_price === get_post_meta( $post_id, 'ci_price', true ), 'Partial media update changed unrelated state.' );
+	$stale_binding_capture = MAD4B_SCP_Content_Experience_Runtime::capture_reversible_state( 'ci-trip', 'update', $binding_input );
+	$check( is_wp_error( $stale_binding_capture ) && 'mad4b_content_experience_operation_plan_drift' === $stale_binding_capture->get_error_code(), 'Changed gallery state did not invalidate the previous reviewed plan.' );
+	$binding_restore = MAD4B_SCP_Content_Experience_Runtime::restore_reversible_state( $binding_snapshot['target'], $binding_snapshot['state'] );
+	$check( true === $binding_restore && $binding_old_gallery === get_post_meta( $post_id, 'ci_gallery', true ) && $binding_old_usage === get_post_meta( $post_id, 'ci_gallery_usage', true ), 'Partial media rollback did not restore exact gallery and usage.' );
+	$check( $binding_old_featured === (int) get_post_thumbnail_id( $post_id ) && $binding_old_csv === get_post_meta( $post_id, 'ci_gallery_csv', true ) && $binding_old_price === get_post_meta( $post_id, 'ci_price', true ), 'Partial media rollback changed unrelated state.' );
+	echo "mad4b.content-experience.partial-media-binding.runtime: PASS\n";
+
 	// Target-level lock denies concurrent mutation before the second writer can revalidate.
 	$current = get_post( $post_id );
 	$locked_input = array( 'post_id' => $post_id, 'expected_modified_gmt' => $current->post_modified_gmt, 'post_excerpt' => 'locked-change' );
@@ -913,6 +976,18 @@ try {
 	$missing_expiry = $rights_usage;
 	$missing_expiry[0]['license_expires_on'] = '';
 	update_post_meta( $post_id, 'ci_gallery_usage', $missing_expiry );
+	// A site-neutral advisory policy records missing expiry as a warning, not
+	// a licence claim. This test's strict negative assertions must explicitly
+	// select the existing enforced policy instead of assuming Production
+	// implies enforcement (the installed policy is company-configurable).
+	$advisory_missing_expiry = $rights_guard();
+	$check( ! is_wp_error( $advisory_missing_expiry )
+		&& 'advisory' === ( $advisory_missing_expiry['license_mode'] ?? '' )
+		&& in_array( 'required_expiry_missing', array_column( $advisory_missing_expiry['license_warnings'] ?? array(), 'code' ), true )
+		&& 'not_determined_by_system' === ( $advisory_missing_expiry['legal_reuse_permission'] ?? '' ),
+		'Advisory rights must warn about missing expiry without granting reuse permission.' );
+	$strict_rights_mode = static function ( $mode ) { return 'enforced'; };
+	add_filter( 'mad4b_remote_media_rights_mode', $strict_rights_mode, PHP_INT_MAX );
 	$missing_expiry_result = $rights_guard();
 	$check( is_wp_error( $missing_expiry_result ) &&
 		'mad4b_content_experience_media_rights_expiry_required' === $missing_expiry_result->get_error_code(),
@@ -933,6 +1008,7 @@ try {
 		2 === (int) $valid_rights['checked_item_count'] &&
 		'2099-12-31' === $valid_rights['nearest_expiry'],
 		'Valid persisted gallery rights must preserve exact expiry identity.' );
+	remove_filter( 'mad4b_remote_media_rights_mode', $strict_rights_mode, PHP_INT_MAX );
 	$still_blocked = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'publish', $publish_input );
 	$check( is_wp_error( $still_blocked ) &&
 		'mad4b_publication_brand_core_recovery_required' === $still_blocked->get_error_code() &&

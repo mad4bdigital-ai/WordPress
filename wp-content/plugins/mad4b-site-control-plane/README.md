@@ -38,7 +38,14 @@ Companion plugin for the official `WordPress/mcp-adapter`. The upstream adapter 
 
 Read diagnostics use snapshot-aware `mad4b.read-consistency.v1`: one runtime generation, fixed bounded bundles, a compact metadata envelope, safe same-generation resume after reconnect, and fail-closed invalidation when build/provider/profile identity changes. Repeated session termination opens only a request-local read breaker; mutations are never replayed automatically after transport loss.
 
-Current plugin version: **0.4.0-rc.104**.
+Current plugin version: **0.4.130**.
+
+New Control Plane releases use numeric MAJOR.MINOR.PATCH identifiers.
+The first numeric successor to 0.4.0-rc.129 is 0.4.130; subsequent
+compatible releases increment PATCH. Historical RC labels and exact
+artifact/receipt identities remain unchanged. Release eligibility,
+environment, review and promotion status are independent of the version
+string. This source version does not itself authorize deployment.
 
 The administrator workspace includes a shared page/setup directory, direct search API credential links, Arabic/RTL presentation and an Action Center with explicit observed/unknown checks and prerequisite handoffs. These UI views use existing services and do not create new execution authority.
 

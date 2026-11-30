@@ -2,6 +2,18 @@
 /** Full admin surface smoke: real disposable WordPress, never live certification. */
 if ( ! defined( 'ABSPATH' ) || ! current_user_can( 'manage_options' ) ) throw new RuntimeException( 'Disposable administrator WordPress required.' );
 require_once ABSPATH . 'wp-admin/includes/admin.php';
+// This disposable test exercises both administrator and company-operations
+// routes. An administrator role alone need not carry the company capability.
+$fixture_actor = wp_get_current_user();
+$fixture_company_cap = 'mad4b_manage_company_operations';
+$fixture_added_cap = ! current_user_can( $fixture_company_cap );
+$fixture_previous_caps = $fixture_actor->caps;
+if ( $fixture_added_cap ) $fixture_actor->add_cap( $fixture_company_cap );
+register_shutdown_function( static function () use ( $fixture_actor, $fixture_company_cap, $fixture_added_cap, $fixture_previous_caps ) {
+    if ( ! $fixture_added_cap ) return;
+    if ( array_key_exists( $fixture_company_cap, $fixture_previous_caps ) ) $fixture_actor->add_cap( $fixture_company_cap, $fixture_previous_caps[$fixture_company_cap] );
+    else $fixture_actor->remove_cap( $fixture_company_cap );
+} );
 set_current_screen( 'dashboard' );
 $GLOBALS['menu'] = array(); $GLOBALS['submenu'] = array(); $GLOBALS['admin_page_hooks'] = array(); $GLOBALS['_registered_pages'] = array();
 do_action( 'admin_menu' );
@@ -17,13 +29,22 @@ $pages = array(
 	'mad4b-control-plane' => array( 'MAD4B_SCP_Admin_UI', 'render_page', array( 'overview', 'tasks', 'controls', 'agents', 'approvals', 'mutations', 'consent', 'history', 'audit' ) ),
 	'mad4b-control-plane-security' => array( 'MAD4B_SCP_Security_Forensics', 'render', array( 'overview', 'file-integrity', 'activity-audit', 'plugin-guardian', 'threat-scanner', 'incidents', 'evidence-vault', 'policies' ) ),
 	'mad4b-control-plane-context' => array( 'MAD4B_SCP_Context_Admin_UI', 'render_page', array( 'overview', 'google-drive', 'sources', 'assets', 'quality', 'intelligence' ) ),
+	'mad4b-mcp-principal-mode' => array( 'MAD4B_SCP_Delegation_Mode', 'page', array( '' ) ),
 	'mad4b-control-plane-connection' => array( 'MAD4B_SCP_Connection_Admin_UI', 'render_page', array( 'readiness', 'oauth', 'endpoints', 'isolation', 'certification' ) ),
 	'mad4b-control-plane-chatgpt' => array( 'MAD4B_SCP_ChatGPT_Connection_Admin_UI', 'render_page', array( '' ) ),
 	'mad4b-direct-access-profile' => array( 'MAD4B_SCP_Direct_Profile', 'render_page', array( '' ) ),
+	// Source-owned read-only/admin forms introduced after the original page census.
+	// Render real handlers: do not hide newly registered pages from coverage.
+	'mad4b-content-readiness-alerts' => array( 'MAD4B_SCP_Content_Readiness_Alerts', 'render', array( '' ) ),
+	'mad4b-content-readiness-workflow' => array( 'MAD4B_SCP_Readiness_Workflow_Options', 'render', array( '' ) ),
+	'mad4b-content-completeness' => array( 'MAD4B_SCP_Content_Completeness', 'render', array( '' ) ),
+	'mad4b-frontend-impact-priority' => array( 'MAD4B_SCP_Frontend_Impact_Priority', 'admin', array( '' ) ),
 	'mad4b-control-plane-content-pipeline' => array( 'MAD4B_SCP_Dynamic_Content_Pipeline_Admin', 'render', array( '' ) ),
 	'mad4b-control-plane-site-profile' => array( 'MAD4B_SCP_Site_Profile_Admin', 'render_page', array( '' ) ),
 	'mad4b-control-plane-performance' => array( 'MAD4B_SCP_Admin_Query_Performance_UI', 'render_page', array( '' ) ),
 	'mad4b-control-plane-skills' => array( 'MAD4B_SCP_Skills_Admin_UI', 'render_page', array( '' ) ),
+	'mad4b-skills-operations' => array( 'MAD4B_SCP_Skills_Admin_UI', 'render_operations_page', array( '' ) ),
+	'mad4b-readiness-scopes' => array( 'MAD4B_SCP_Readiness_Scopes', 'screen', array( '' ) ),
 	'mad4b-browser-acceptance' => array( 'MAD4B_SCP_Browser_Acceptance_Admin_UI', 'render_page', array( '' ) ),
 	'mad4b-control-plane-oauth-canary' => array( 'MAD4B_SCP_Local_OAuth_Browser_Canary', 'render_page', array( '' ) ),
 	'mad4b-runtime-components' => array( 'MAD4B_SCP_Runtime_Components_Admin_UI', 'render_page', array( 'overview', 'core', 'plugins', 'mu-plugins', 'drop-ins', 'themes', 'astra', 'maintenance' ) ),
@@ -49,7 +70,7 @@ $adapter_manifest_tabs = $nav_definitions['mad4b-adapter-coverage'][4] ?? array(
 $check( $adapter_manifest_tabs === $pages['mad4b-adapter-coverage'][2],
     'Provider Coverage tab manifest and disposable WordPress render cases must match exactly.' );
 $workspaces = MAD4B_SCP_Admin_Workspace::inventory();
-$check( ! array_diff( array_keys( $routes ), array_keys( $workspaces ) ) && ! array_diff( array_keys( $workspaces ), array_keys( $routes ) ), 'Every registered page is discoverable in the workspace directory.' );
+$check( ! array_diff( array_keys( $routes ), array_keys( $workspaces ) ) && ! array_diff( array_keys( $workspaces ), array_keys( $routes ) ), 'Every registered page is discoverable for the authorized disposable actor. Missing: ' . implode( ', ', array_diff( array_keys( $routes ), array_keys( $workspaces ) ) ) );
 foreach ( $workspaces as $slug => $workspace ) {
 	$_GET = array( 'page' => $slug );
 	$check( $slug === MAD4B_SCP_Admin_Workspace::current_page(), 'Workspace exact route and capability: ' . $slug );
@@ -95,6 +116,9 @@ $probe_render = static function ( $slug, array $page, array $query ) use ( $rend
 	catch ( Throwable $error ) { $render_failures[] = $error->getMessage(); fwrite( STDERR, 'Admin page smoke: ' . $error->getMessage() . "\n" ); return ''; }
 };
 foreach ( $pages as $slug => $page ) {
+	// This company page requires exact enrolled origin. Exercise its renderer
+	// after the explicit disposable Site Profile enrollment below.
+	if ( 'mad4b-skills-operations' === $slug ) continue;
 	foreach ( $page[2] as $tab ) {
 		$key = in_array( $slug, array( 'mad4b-search-intelligence', 'mad4b-control-plane-security' ), true ) ? 'section' : ( 'mad4b-approval-decisions' === $slug ? 'view' : 'tab' );
 		$probe_render( $slug, $page, array( $key => $tab ) );
@@ -131,6 +155,11 @@ $old_home = get_option( 'home' ); $old_siteurl = get_option( 'siteurl' );
 update_option( 'home', 'https://asi-disposable.test' ); update_option( 'siteurl', 'https://asi-disposable.test' );
 $enrolled = MAD4B_SCP_Site_Profile::save_current_site( array( 'environment' => 'staging', 'display_name' => 'Disposable admin acceptance', 'oauth_enabled' => false, 'skills_enabled' => false, 'write_enabled' => false ) );
 $check( ! is_wp_error( $enrolled ) && MAD4B_SCP_Search_Runtime::can_configure(), 'Explicit disposable enrollment enables local configuration without remote writes.' );
+$check( MAD4B_SCP_Skill_Registry::catalog_enabled(), 'Disposable enrollment establishes exact Skill catalog scope.' );
+$check( current_user_can( 'mad4b_manage_company_operations' ), 'Company operations smoke requires the existing company capability.' );
+foreach ( array( array(), array( 'skill_offset' => '50' ), array_merge( $malformed, array( 'skill_offset' => array( 'invalid' ) ) ), array( 'tab' => array( 'invalid' ), 'view' => array( 'invalid' ), 'section' => array( 'invalid' ) ) ) as $query ) {
+    $probe_render( 'mad4b-skills-operations', $pages['mad4b-skills-operations'], $query );
+}
 $saved = MAD4B_SCP_Search_Profile_Admin::save( array( 'operation' => 'create', 'profile_id' => 'disposable.admin.profile', 'expected_revision' => '0', 'brand_id' => '', 'market_id' => 'sample-market', 'market_country' => 'GB', 'languages' => 'en,ar', 'engines' => 'google', 'providers' => array() ) );
 $check( ! is_wp_error( $saved ), 'Real WordPress saves and verifies the first paused profile.' );
 $check( ! $saved['profile']['enabled'] && $saved['profile']['provider_policy']['freeze_spend'], 'Real WordPress draft remains paused with spend frozen.' );

@@ -286,7 +286,7 @@ $GLOBALS['mad4b_context_options'][ MAD4B_SCP_Context_Authority::SOURCES_OPTION ]
 	),
 );
 
-function mad4b_review_asset_payload( $file_id, $content, $title = 'Voice Reference Notes', $path = 'Brand Core/Voice Reference Notes.txt' ) {
+function mad4b_review_asset_payload( $file_id, $content, $title = 'Tone of Voice Reference Notes', $path = 'Brand Core/Tone of Voice Reference Notes.txt' ) {
 	return array(
 		'file_id' => $file_id,
 		'parent_folder_id' => 'folder-brand-core',
@@ -392,6 +392,15 @@ mad4b_review_assert( empty( $optional_after_denial['required'] ) && 'unreviewed'
 
 $required_initial = MAD4B_SCP_Context_Authority::asset( $asset_id );
 mad4b_review_assert( ! empty( $required_initial ) && ! empty( $required_initial['required'] ), 'Brand Core fixture must begin as an already-required governed asset.', $required_initial );
+// Simulate a historical automatic classification from folder/body text.
+$stored_before=$GLOBALS['mad4b_context_options'][MAD4B_SCP_Context_Authority::ASSETS_OPTION];
+$GLOBALS['mad4b_context_options'][MAD4B_SCP_Context_Authority::ASSETS_OPTION][$asset_id]['title']='Voice Reference Notes';
+$GLOBALS['mad4b_context_options'][MAD4B_SCP_Context_Authority::ASSETS_OPTION][$asset_id]['classification_source']='automatic_heuristic';
+$before_stale=$GLOBALS['mad4b_context_options'];
+$stale_classification=MAD4B_SCP_Context_Authority::review_asset($asset_id,mad4b_review_exact_input($asset_id,array('decision'=>'approve')));
+mad4b_review_assert(is_wp_error($stale_classification)&&$stale_classification->get_error_code()==='mad4b_context_auto_classification_stale_requires_reindex','Historical folder-derived Brand classification cannot be approved');
+mad4b_review_assert($before_stale===$GLOBALS['mad4b_context_options'],'Stale automatic classification denial does not mutate registry');
+$GLOBALS['mad4b_context_options'][MAD4B_SCP_Context_Authority::ASSETS_OPTION]=$stored_before;
 $required_initial_revision = MAD4B_SCP_Context_Authority::registry_revision();
 $required_initial_category = (string) $required_initial['category'];
 $required_initial_authority = (string) $required_initial['authority_class'];
@@ -977,6 +986,10 @@ mad4b_review_assert( MAD4B_SCP_Context_Authority::ai_review_catalog_eligible(),
     'Site-scope alone permits catalog only when the Agent is configured but does not grant execution.' );
 mad4b_review_assert( !MAD4B_SCP_Context_Authority::ai_review_policy_status()['ready'],
     'Production with Staging-only exact grant must remain blocked.' );
+$production_mismatched_grant = MAD4B_SCP_Context_Authority::ai_review_policy_status();
+mad4b_review_assert( empty( $production_mismatched_grant['exact_grant_ready'] ),
+    'An allow grant for Staging MUST NOT be reported as exact_grant_ready in Production.',
+    $production_mismatched_grant );
 MAD4B_SCP_Agent_Registry::$grant_environment = 'all';
 mad4b_review_assert( MAD4B_SCP_Context_Authority::ai_review_catalog_eligible(), 'Production allows only explicit site-scoped Agent review catalog.' );
 mad4b_review_assert( MAD4B_SCP_Context_Authority::ai_review_policy_status()['ready'] === true,

@@ -9,6 +9,7 @@ $_SERVER['DOCUMENT_ROOT']=$tmp.'/www';
 
 class WP_Error{private $c;private $m;private $d;public function __construct($c='',$m='',$d=null){$this->c=(string)$c;$this->m=(string)$m;$this->d=$d;}public function get_error_code(){return$this->c;}public function get_error_data(){return$this->d;}}
 function is_wp_error($v){return$v instanceof WP_Error;}
+function current_user_can($cap){return $cap==='manage_options';}
 function sanitize_key($v){return strtolower(preg_replace('/[^a-z0-9_\-]/i','',(string)$v));}
 function wp_json_encode($v,$f=0){return json_encode($v,$f);}
 function wp_mkdir_p($d){return is_dir($d)||mkdir($d,0777,true);}
@@ -82,6 +83,13 @@ $p1='execution-receipt-rs256-v1';$p2='execution-receipt-rs512-v2';
 $provision=MAD4B_SCP_Crypto_Profile::provision_for_lifecycle($p1);
 $check(is_array($provision)&&!empty($provision['current_kid'])&&'RS256'===$provision['algorithm'],'RS256 profile provisioning failed',$provision);
 $old_kid=$provision['current_kid'];$digest=hash('sha256','receipt-a');
+$lineage=MAD4B_SCP_Crypto_Profile::observe_receipt_key_lineage($p1,$old_kid);
+$check($lineage['state']==='LOCAL_PUBLIC_KEY_LINEAGE_OBSERVED'&&$lineage['registered_key_state']==='current'&&!$lineage['revocation_recorded'],'current public key lineage observed');
+$check(!$lineage['authorizing']&&!$lineage['historical_signature_verified']&&!$lineage['independent_timestamp_verified']&&!isset($lineage['public_key_pem'],$lineage['private_key_file']),'lineage does not expose key material or verify historic signature');
+$check(MAD4B_SCP_Crypto_Profile::observe_receipt_key_lineage($p1,$old_kid)===$lineage,'stable lineage observation');
+$check(MAD4B_SCP_Crypto_Profile::observe_receipt_key_lineage($p1,str_repeat('0',64))['state']==='KEY_LINEAGE_NOT_FOUND','unknown key lineage not inferred');
+$check(MAD4B_SCP_Crypto_Profile::observe_receipt_key_lineage('context-receipt-rs256-v1',$old_kid)['state']==='KEY_LINEAGE_UNAVAILABLE','other purpose cannot supply receipt lineage');
+
 $sig=MAD4B_SCP_Crypto_Profile::sign_digest_for_purpose('execution_receipt',$digest);
 $check(is_array($sig)&&$old_kid===$sig['kid'],'RS256 purpose-bound signing failed',$sig);
 $verify=MAD4B_SCP_Crypto_Profile::verify_digest_for_purpose($sig,$digest,'execution_receipt');
@@ -97,6 +105,9 @@ $old_verify=MAD4B_SCP_Crypto_Profile::verify_digest_for_purpose($sig,$digest,'ex
 $check(is_array($old_verify)&&!empty($old_verify['valid']),'old signature failed during rotation overlap',$old_verify);
 MAD4B_SCP_Time_Policy::advance_test_clock(86401,86401000);
 $check('mad4b_crypto_signature_overlap_expired'===$code(MAD4B_SCP_Crypto_Profile::verify_digest_for_purpose($sig,$digest,'execution_receipt')),'expired rotation overlap still verified');
+$expiredLineage=MAD4B_SCP_Crypto_Profile::observe_receipt_key_lineage($p1,$old_kid);
+$check($expiredLineage['state']==='LOCAL_PUBLIC_KEY_LINEAGE_OBSERVED'&&$expiredLineage['registered_key_state']==='overlap'&&$expiredLineage['overlap_until']<MAD4B_SCP_Time_Policy::now_epoch()&&$expiredLineage['public_key_sha256']===$lineage['public_key_sha256']&&!$expiredLineage['active_signature_verified'],'expired key metadata retained without accepting expired signature');
+
 $new_digest=hash('sha256','receipt-b');
 $new_sig=MAD4B_SCP_Crypto_Profile::sign_digest_for_purpose('execution_receipt',$new_digest);
 $check(is_array($new_sig)&&$rot['current_kid']===$new_sig['kid'],'rotated current key not used for signing',$new_sig);
@@ -115,6 +126,10 @@ $check(empty($verify_wait['timed_out'])&&0===$verify_wait['exitcode'],'node B co
 $rev=MAD4B_SCP_Crypto_Profile::revoke($p1,$old_kid);
 $check(is_array($rev),'old key revocation failed',$rev);
 $check('mad4b_crypto_signature_key_revoked'===$code(MAD4B_SCP_Crypto_Profile::verify_digest($sig,$digest)),'revoked key still verified');
+$revokedLineage=MAD4B_SCP_Crypto_Profile::observe_receipt_key_lineage($p1,$old_kid);
+$check($revokedLineage['state']==='LOCAL_PUBLIC_KEY_LINEAGE_OBSERVED'&&$revokedLineage['revocation_recorded']&&$revokedLineage['registered_key_state']==='revoked'&&!$revokedLineage['historical_signature_verified'],'revocation remains explicit in historical metadata');
+echo "PUBLIC_KEY_LINEAGE_CASES: 7/7 PASS\n";
+
 
 $provision2=MAD4B_SCP_Crypto_Profile::provision_for_lifecycle($p2);
 $check(is_array($provision2)&&'RS512'===$provision2['algorithm'],'RS512 profile provisioning failed',$provision2);

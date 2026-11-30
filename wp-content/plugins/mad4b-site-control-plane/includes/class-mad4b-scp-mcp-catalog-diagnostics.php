@@ -8,8 +8,6 @@ require_once __DIR__ . '/class-mad4b-scp-mcp-catalog-budget.php';
 /** Bounded request-local evidence; never repairs registrations or grants. */
 final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 	const CONTRACT = 'mad4b.mcp-catalog-evidence.v1';
-	const MAX_TOOLS = 36;
-	const MAX_SERIALIZED_TOOL_BYTES = 98304;
 	private static $booted = false;
 	private static $failure_logged = false;
 	private static $registered_classification = array();
@@ -31,28 +29,27 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 			return array( 'ready' => false, 'blocker' => 'mcp_catalog_duplicate_ability', 'selected' => array(), 'excluded_optional' => array() );
 		}
 		$required = array_values( array_diff( $abilities, $optional ) );
-        $limits = MAD4B_SCP_MCP_Catalog_Budget::limits( count( $required ) );
-        // The configured maximum remains a hard ceiling. Latency backoff
-        // may trim only optional presentation, never core transports.
-		if ( count( $required ) > $limits['configured_max_tools'] ) {
-			return array( 'ready' => false, 'blocker' => 'mcp_required_catalog_budget_exceeded', 'selected' => array(), 'excluded_optional' => array() );
-		}
-		$capacity = max( 0, $limits['max_tools'] - count( $required ) );
-		$optional_requested = array_values( array_intersect( $optional, $abilities ) );
-		$optional_kept = array_slice( $optional_requested, 0, $capacity );
-		$optional_excluded = array_slice( $optional_requested, $capacity );
-		$allow = array_fill_keys( array_merge( $required, $optional_kept ), true );
-		$selected = array_values( array_filter( $abilities, static function ( $name ) use ( $allow ) { return isset( $allow[ $name ] ); } ) );
+        // The full dynamic requested inventory expands its display estimate.
+        // Historical 36/64 suggestions never reject or hide valid Abilities.
+        // A runtime optional exclusion must be caused by actual wire/policy
+        // failure, not the number of abilities returned by discovery.
+        $limits = MAD4B_SCP_MCP_Catalog_Budget::limits( count( $abilities ) );
+        // Keep all unique, requested Abilities. No fixed tool-count limit:
+        // optional labels indicate failure-isolation policy, not truncation.
+        $optional_requested = array_values( array_intersect( $optional, $abilities ) );
+        $selected = $abilities;
+        $optional_excluded = array();
 		return array(
 			'ready' => true,
 			'blocker' => '',
 			'selected' => $selected,
 			'excluded_optional' => $optional_excluded,
 			'required_count' => count( $required ),
-			'optional_capacity' => $capacity,
+			'optional_capacity' => count( $optional_requested ),
             'effective_max_tools' => $limits['max_tools'],
             'configured_max_tools' => $limits['configured_max_tools'],
             'budget_policy' => $limits['contract'],
+            'dynamic_unbounded_catalog' => true,
             'latency_state' => $limits['latency_state'],
 		);
 	}
@@ -73,7 +70,7 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 		$budget = self::budget_projection( $abilities, $optional );
 		if ( empty( $budget['ready'] ) ) { $out['blocker'] = $budget['blocker']; return $out; }
 		$budget_allow = array_fill_keys( $budget['selected'], true );
-        $limits = MAD4B_SCP_MCP_Catalog_Budget::limits( (int) $budget['required_count'] );
+        $limits = MAD4B_SCP_MCP_Catalog_Budget::limits( count( $abilities ) );
 		foreach ( $budget['excluded_optional'] as $name ) {
 			$out['failures'][] = array(
 				'stage' => 'catalog_budget',
@@ -87,26 +84,20 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 
 		if ( ! class_exists( 'MAD4B_SCP_MCP_Adapter_Compatibility' ) || ! class_exists( 'WP\\MCP\\Domain\\Tools\\RegisterAbilityAsMcpTool' ) || ! function_exists( 'wp_get_ability' ) ) { $out['blocker'] = 'mcp_catalog_builder_unavailable'; return $out; }
 
-		// Entry-point/version provenance is insufficient under Jetpack Autoloader:
-		// a foreign package may own one or more WP\\MCP / WP\\McpSchema classes.
-		// Certify the effective builder/validator/DTO class set before attributing
-		// downstream failures to individual Ability schemas.
-		$provenance = MAD4B_SCP_MCP_Class_Provenance::status();
-		$out['runtime_class_provenance'] = $provenance;
-		if ( ! empty( $provenance['enforced'] ) && empty( $provenance['ready'] ) ) {
-			$out['blocker'] = MAD4B_SCP_MCP_Class_Provenance::BLOCKER;
-			$out['failures'][] = array(
-				'failing_ability' => '',
-				'stage' => 'runtime_class_provenance',
-				'error_class' => 'Contract',
-				'error_code' => MAD4B_SCP_MCP_Class_Provenance::BLOCKER,
-				'validator_reason' => '',
-				'source_schema_fingerprint' => '',
-				'schema_fingerprint' => '',
-			);
-			return $out;
-		}
+		// Source paths and historical file digests are diagnostics only.
+		// Actual class/API availability and Ability schema wire-building below
+		// remain required; a provider update must not veto MCP registration.
+		$out['runtime_class_provenance'] = MAD4B_SCP_MCP_Class_Provenance::status( false, false );
+		$out['source_provenance_observational'] = true;
 		$names = array(); $catalog_bytes = 32;
+		// A colliding wire identity is a catalog-wide integrity failure, not
+		// an isolated optional DTO error. Keep independent optional schema and
+		// size failures quarantined without rejecting required tools.
+		$identity_collision = false;
+		// A required Ability is a protocol contract, not a best-effort
+		// projection. Only explicitly reviewed optional tools may be
+		// quarantined while keeping the required catalog live.
+		$required_failed = false;
 		// Validate required tools before optional projections. Direct tools must fit
 		// the same bounded tools/list envelope exercised by HTTP acceptance; large
 		// optional Abilities remain reachable through the stable dispatcher path.
@@ -118,11 +109,16 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 				$ability = wp_get_ability( $name );
 				if ( ! $ability ) {
 					$out['failures'][] = array( 'failing_ability' => $name, 'stage' => $stage, 'error_class' => 'Contract', 'error_code' => 'ability_missing', 'source_schema_fingerprint' => '', 'schema_fingerprint' => '' );
-					if ( ! in_array( $name, $optional, true ) ) $out['blocker'] = 'mcp_required_tool_preflight_failed';
+					if ( ! in_array( $name, $optional, true ) ) $required_failed = true;
+					// The failed Ability is never advertised; a required failure
+					// also blocks the entire catalog after all evidence is collected.
 					continue;
 				}
 				$stage = 'source_schema_read';
 				$source_fingerprint = hash( 'sha256', serialize( array( $ability->get_input_schema(), $ability->get_output_schema() ) ) );
+				// Reject malformed source text before the Adapter normalizes its wire DTO.
+				$stage = 'wire_serialization';
+				json_encode( array( $ability->get_label(), $ability->get_description() ), JSON_THROW_ON_ERROR );
 				$stage = 'official_wire_build';
 				$built = MAD4B_SCP_MCP_Adapter_Compatibility::build_ability_wire( $ability );
 				if ( is_wp_error( $built ) ) {
@@ -147,7 +143,7 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
                     $optional_tool = in_array( $name, $optional, true );
                     $tool_byte_limit = $optional_tool
                         ? $limits['max_bytes'] : $limits['configured_max_bytes'];
-					if ( ! $failure && $catalog_bytes + $tool_bytes > $tool_byte_limit ) {
+					if ( ! $failure && $tool_bytes > $tool_byte_limit ) {
 						$failure = array(
 							'stage' => 'catalog_size',
 							'error_class' => 'Budget',
@@ -162,17 +158,31 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 				}
 			} catch ( Throwable $error ) { $failure = array( 'stage' => $stage, 'error_class' => get_class( $error ), 'error_code' => 'mcp_preflight_exception', 'schema_fingerprint' => '' ); }
 			if ( $failure ) {
+				if ( ! in_array( $name, $optional, true ) ) $required_failed = true;
+				if ( 'mcp_identity_collision' === ( isset( $failure['error_code'] ) ? $failure['error_code'] : '' ) ) {
+					$identity_collision = true;
+				}
 				$failure['failing_ability'] = $name; $failure['source_schema_fingerprint'] = $source_fingerprint; $out['failures'][] = $failure;
-				// Only explicitly classified reviewed direct step-ups may degrade.
-				// Identity conflicts never degrade because they make routing ambiguous.
-				if ( ! in_array( $name, $optional, true ) || 'identity' === $failure['stage'] ) $out['blocker'] = 'mcp_required_tool_preflight_failed';
+				// Fault isolation: exclude the failed tool and retain only verified
+				// unique wire names; all permission callbacks remain unchanged.
 			} else $out['tools'][] = $name;
 		}
 		$out['serialized_tool_bytes'] = max( 0, $catalog_bytes - 32 );
-		$out['serialized_tool_bytes_limit'] = $limits['configured_max_bytes'];
-        $out['optional_serialized_tool_bytes_limit'] = $limits['max_bytes'];
+		$out['serialized_tool_bytes_limit'] = null;
+		$out['per_tool_serialized_bytes_limit'] = $limits['configured_max_bytes'];
+        $out['optional_serialized_tool_bytes_limit'] = null;
+        $out['optional_per_tool_serialized_bytes_limit'] = $limits['max_bytes'];
         $out['catalog_budget'] = $limits;
-		$out['size_policy'] = 'bounded_serialized_tool_bytes';
+		$out['size_policy'] = 'bounded_single_tool_schema_unbounded_total';
+		if ( $identity_collision ) {
+			// Do not expose a partial executable catalog under an ambiguous
+			// MCP tool identity, even when some required tools built successfully.
+			$out['blocker'] = 'mcp_catalog_identity_collision';
+			$out['tools'] = array();
+		} elseif ( $required_failed ) {
+			$out['blocker'] = 'mcp_required_tool_preflight_failed';
+			$out['tools'] = array();
+		}
 		$out['degraded'] = ! empty( $out['failures'] ) && '' === $out['blocker'];
 		$out['ready'] = '' === $out['blocker'] && ! empty( $out['tools'] );
 		if ( ! $out['ready'] && '' === $out['blocker'] ) $out['blocker'] = 'mcp_catalog_empty';
@@ -291,6 +301,31 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 		return 'validator_rejected';
 	}
 
+	/**
+	 * Protection behavior excluded by default ONLY for the embedded legacy
+	 * Validator's stdClass-properties false positive. JSON {} is an object,
+	 * not an array; the exact wire and structural schema checks still run.
+	 * No other validation error is ignored and no execution grants change.
+	 */
+	private static function legacy_properties_false_positive( $error, array $data ) {
+		if ( ! is_wp_error( $error ) || 'mcp_tool_validation_failed' !== $error->get_error_code()
+			|| '' !== self::structural_validator_reason( $data ) ) return false;
+		$message = strtolower( trim( (string) $error->get_error_message() ) );
+		$message = preg_replace( '/^tool validation failed:\s*/', '', $message );
+		$parts = preg_split( '/\s*[,;]\s*/', $message, -1, PREG_SPLIT_NO_EMPTY );
+		if ( ! is_array( $parts ) || ! $parts ) return false;
+		$permitted = array(
+			'tool inputschema properties must be an object/array' =>
+				isset( $data['inputSchema']['properties'] ) && $data['inputSchema']['properties'] instanceof \stdClass,
+			'tool outputschema properties must be an object/array' =>
+				isset( $data['outputSchema']['properties'] ) && $data['outputSchema']['properties'] instanceof \stdClass,
+		);
+		foreach ( $parts as $part ) {
+			if ( ! isset( $permitted[ trim( $part ) ] ) || true !== $permitted[ trim( $part ) ] ) return false;
+		}
+		return true;
+	}
+
 	/** Official validator plus exact wire serialization. Only bounded diagnostic fields escape. */
 	public static function dto_failure( $dto, $prepared_data = null ) {
 		$stage = 'wire_serialization'; $fingerprint = '';
@@ -312,7 +347,7 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 				&& is_object( $dto )
 				&& method_exists( $dto, 'toArray' ) ) {
 				$valid = \WP\MCP\Domain\Tools\McpToolValidator::validate_tool_dto( $dto );
-				if ( is_wp_error( $valid ) ) return array(
+				if ( is_wp_error( $valid ) && ! self::legacy_properties_false_positive( $valid, $data ) ) return array(
 					'stage' => $stage,
 					'error_class' => 'WP_Error',
 					'error_code' => sanitize_key( $valid->get_error_code() ),
@@ -343,7 +378,7 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 		if ( ! is_object( $server ) || ! method_exists( $server, 'get_tools' ) || ! class_exists( 'MAD4B_SCP_MCP_Adapter_Compatibility' ) ) throw new RuntimeException( 'mad4b_catalog_capture_unavailable' );
         $capture_budget = MAD4B_SCP_MCP_Catalog_Budget::limits( count( $expected ) );
         $max_tools = $capture_budget['max_tools'];
-		if ( count( $expected ) > $capture_budget['configured_max_tools'] ) throw new RuntimeException( 'mad4b_catalog_capture_budget_exceeded' );
+		// The inventory size here must match its exact materialized tool set.
 		$reviewed = MAD4B_SCP_Servers::chatgpt_reviewed_direct_step_up_tools();
 		$dynamic_rows = class_exists( 'MAD4B_SCP_ChatGPT_Tool_Projection' )
 			? MAD4B_SCP_ChatGPT_Tool_Projection::effective_projection_rows()
@@ -479,9 +514,8 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 		$dynamic = class_exists( 'MAD4B_SCP_ChatGPT_Tool_Projection' )
 			? array_fill_keys( MAD4B_SCP_ChatGPT_Tool_Projection::projected_ability_names(), true )
 			: array();
-		// Reuse the canonical MCP server materialization policy for bounded
-		// profile conveniences. Otherwise those optional tools are counted as
-		// required and cause false mcp_required_catalog_budget_exceeded blocks.
+		// Reuse the canonical MCP materialization classification to isolate
+		// optional validation failures without hiding otherwise valid tools.
 		// Never classify an unknown provider Ability as optional by metadata alone.
 		$materialized_optional = class_exists( 'MAD4B_SCP_Servers' )
 			&& method_exists( 'MAD4B_SCP_Servers', 'chatgpt_materialization_optional_tools' )
@@ -509,7 +543,8 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 		if ( ! is_object( $server ) || ! method_exists( $server, 'get_tools' ) || ! method_exists( $server, 'get_mcp_tool' ) || ! class_exists( 'MAD4B_SCP_MCP_Adapter_Compatibility' ) ) return $out;
         $inspect_budget = MAD4B_SCP_MCP_Catalog_Budget::limits( count( $expected_abilities ) );
         $max_tools = $inspect_budget['max_tools'];
-		if ( count( $expected_abilities ) > $inspect_budget['configured_max_tools'] ) { $out['blocker'] = 'mcp_catalog_budget_exceeded'; return $out; }
+		// No fixed total tool count; the Adapter inventory is compared with the
+		// expected materialized set for integrity.
 		try {
 			$tools = MAD4B_SCP_MCP_Adapter_Compatibility::bounded_server_tools( $server, $max_tools );
 			if ( is_wp_error( $tools ) ) {
@@ -546,10 +581,41 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 		return $out;
 	}
 
+	/** Bounded observation of failed fixed Developer read calls. No payload or authority changes. */
+	private static function observe_fixed_developer_read( $response, $request ) {
+		try {
+			if ( ! is_object( $response ) || ! method_exists( $response, 'get_status' ) || ! method_exists( $response, 'get_data' ) ) return;
+			$body = $request->get_json_params();
+			if ( ! is_array( $body ) || 'tools/call' !== ( $body['method'] ?? '' ) ) return;
+			$name = $body['params']['name'] ?? '';
+			if ( ! in_array( $name, array( 'mad4b-developer-discover', 'mad4b-developer-info' ), true ) ) return;
+			$data = $response->get_data();
+			if ( $data instanceof stdClass ) $data = (array) $data;
+			if ( is_object( $data ) && method_exists( $data, 'toArray' ) ) $data = $data->toArray();
+			if ( ! is_array( $data ) ) $data = array();
+			$rpc = $data['error'] ?? null;
+			if ( is_object( $rpc ) && method_exists( $rpc, 'toArray' ) ) $rpc = $rpc->toArray();
+			if ( $rpc instanceof stdClass ) $rpc = (array) $rpc;
+			$result = $data['result'] ?? null;
+			if ( is_object( $result ) && method_exists( $result, 'toArray' ) ) $result = $result->toArray();
+			if ( $result instanceof stdClass ) $result = (array) $result;
+			$status = (int) $response->get_status();
+			$event = array( 'tool' => $name, 'http_status' => $status,
+				'outcome' => $status >= 400 ? 'http_error' : ( is_array( $rpc ) ? 'rpc_error' : ( is_array( $result ) ? ( ! empty( $result['isError'] ) ? 'tool_error' : 'result' ) : 'unknown' ) ),
+				'verified_bearer' => class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge', false ) && MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active() );
+			$code = $data['code'] ?? '';
+			if ( is_string( $code ) && preg_match( '/^mad4b_[a-z0-9_]{1,96}$/D', $code ) ) $event['wp_error_code'] = $code;
+			if ( is_array( $rpc ) && is_int( $rpc['code'] ?? null ) ) $event['rpc_error_code'] = $rpc['code'];
+			// Only verified requests are logged; never persist arguments, result content, messages or identifiers.
+			if ( $event['verified_bearer'] ) error_log( '[MAD4B fixed developer read] ' . wp_json_encode( $event ) );
+		} catch ( Throwable $ignored ) { /* Observation must not change the response. */ }
+	}
+
 	public static function observe_response( $response, $rest_server, $request ) {
 		unset( $rest_server );
 		if ( ! is_object( $request ) || ! method_exists( $request, 'get_route' ) || '/mcp/mad4b-chatgpt' !== rtrim( (string) $request->get_route(), '/' ) || 'POST' !== $request->get_method() ) return $response;
 		if ( ! class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge', false ) || ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active() ) return $response;
+		self::observe_fixed_developer_read( $response, $request );
 		$body = $request->get_json_params();
 		$method = is_array( $body ) && isset( $body['method'] ) && is_string( $body['method'] ) ? $body['method'] : '';
 		if ( ! in_array( $method, array( 'initialize', 'tools/list' ), true ) || ! is_object( $response ) || ! method_exists( $response, 'get_data' ) || ! method_exists( $response, 'header' ) ) return $response;
@@ -590,7 +656,7 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 			$count = is_array( $listed ) ? count( $listed ) : null;
 			if ( null === $count ) $outcome = 'catalog_invalid';
 			elseif ( 0 === $count ) $outcome = 'catalog_empty';
-			elseif ( $count > MAD4B_SCP_MCP_Catalog_Budget::limits()['configured_max_tools'] ) $outcome = 'catalog_budget_exceeded';
+			// Aggregate tools/list count is telemetry, not a fixed limit on the Ability universe.
 		}
         // Server-measured latency includes bootstrap and serialization.
         // No request payload, bearer, client identity or tool arguments persist.

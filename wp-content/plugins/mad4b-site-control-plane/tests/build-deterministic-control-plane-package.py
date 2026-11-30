@@ -63,6 +63,8 @@ def logical_files(root: Path) -> list[Path]:
             raise SystemExit(f"unsafe package path: {rel}")
         if rel == PROVENANCE_FILE:
             continue
+        if rel.lower().endswith(".bak"):
+            raise SystemExit(f"backup files are forbidden in canonical package: {rel}")
         if rel in logical_seen:
             raise SystemExit(f"duplicate logical package path: {rel}")
         logical_seen.add(rel)

@@ -22,7 +22,7 @@ ROUTER = ROOT / "includes" / "class-mad4b-scp-package-route-resolver.php"
 router = ROUTER.read_text(encoding="utf-8")
 require_route = [
     "class MAD4B_SCP_Package_Route_Resolver",
-    "control_plane_exact_head",
+    "control_plane_host_local_git",
     "certified_provider_package",
     "staging_required",
     "auto_apply_allowed",
@@ -187,6 +187,7 @@ subprocess.run(
 for fixture_name, success_marker in (
     ("package-route-resolver-runtime.php", "package-route-resolver-runtime: PASS"),
     ("plugin-package-self-update-route-runtime.php", "plugin-package-self-update-route: PASS"),
+    ("control-plane-test-router-source-hermetic.php", "CONTROL_PLANE_SELECTED_HEAD_ROUTE_HERMETIC: PASS"),
 ):
     fixture = ROOT / "tests" / fixture_name
     for args in (["php", "-l", str(fixture)], ["php", str(fixture)]):

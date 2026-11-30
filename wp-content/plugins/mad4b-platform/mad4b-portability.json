@@ -1,0 +1,28 @@
+{
+  "contract": "mad4b.plugin-portability-profile.v1",
+  "plugin": "mad4b-platform",
+  "scope": "tenant-portable",
+  "activation_policy": "preserve_existing_company_runtime_mode",
+  "environment_policy": "any_registered_wordpress_environment",
+  "features": [
+    "company-adaptive-policy-owner",
+    "managed-search-context"
+  ],
+  "release_scope": "explicit_catalogued_components_only",
+  "whole_plugin_portable": false,
+  "sensitive_central_authority_not_included": true,
+  "financial_or_customer_data_automatic_write": false,
+  "tenant_installation_requires_original_authorized_site_write": true,
+  "company_specific_legacy_mu_replacements": [
+    {
+      "legacy_file": "mad4b-company-adaptive-controls.php",
+      "replacement": "modules/operations/company-adaptive-policy-v1.php",
+      "reconcile_contract": "mad4b.company-adaptive-policy.owner-transition.v1",
+      "conflict_policy": "legacy MU remains sole owner until original independent runtime transition proof",
+      "replacement_activation_check": "class reflection and one admin policy owner; existing native Commerce projection remains separate",
+      "original_authorized_target_write_required": true,
+      "target_values_not_overwritten_by_source_demo": true,
+      "preserve_effective_unstored_defaults_before_transition": true
+    }
+  ]
+}

@@ -78,12 +78,13 @@ final class MAD4B_SCP_Artifacts {
 
 	private static function schema_ready() {
 		return class_exists( 'MAD4B_SCP_Schema' )
-			&& MAD4B_SCP_Schema::critical_ready()
+			&& true === MAD4B_SCP_Schema::critical_ready()
 			&& MAD4B_SCP_Schema::VERSION >= 10;
 	}
 
 	private static function site_uuid() {
-		$uuid = class_exists( 'MAD4B_SCP_Site_Profile' ) ? strtolower( trim( (string) MAD4B_SCP_Site_Profile::site_uuid() ) ) : '';
+		$source = class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::site_uuid() : null;
+		$uuid = is_string( $source ) ? strtolower( trim( $source ) ) : '';
 		return preg_match( '/^[a-f0-9-]{36}$/', $uuid ) ? $uuid : '';
 	}
 
@@ -91,20 +92,26 @@ final class MAD4B_SCP_Artifacts {
 		return is_string( $value ) && 1 === preg_match( '/^[a-f0-9-]{36}$/', strtolower( trim( $value ) ) );
 	}
 
-	private static function actor_ref() {
-		if ( class_exists( 'MAD4B_SCP_Identity_Context' ) ) {
-			$identity = MAD4B_SCP_Identity_Context::current();
-			if ( is_array( $identity ) ) {
-				$subject = isset( $identity['subject_fingerprint'] ) ? trim( (string) $identity['subject_fingerprint'] ) : '';
-				if ( '' !== $subject ) return substr( $subject, 0, 191 );
-			}
-		}
-		if ( function_exists( 'get_current_user_id' ) ) {
-			$user_id = (int) get_current_user_id();
-			if ( $user_id > 0 ) return 'wp-user:' . $user_id;
-		}
-		return 'system';
-	}
+    private static function actor_ref() {
+        // Keep the historical OAuth subject reference format. Only an
+        // authenticated, well-formed fingerprint is eligible for attribution.
+        if ( class_exists( 'MAD4B_SCP_Identity_Context' ) ) {
+            $identity = MAD4B_SCP_Identity_Context::current();
+            $subject = is_array($identity) ? ($identity['subject_fingerprint']??null) : null;
+            if ( is_array($identity) && ($identity['authenticated']??null)===true
+                && is_string($subject) && preg_match('/^[a-f0-9]{64}$/D',$subject)
+                && ($identity['wp_user_id']??null)===get_current_user_id() ) return $subject;
+        }
+        if ( class_exists('MAD4B_SCP_Execution_Authority',false) ) {
+            $host = MAD4B_SCP_Execution_Authority::registered_host_actor_for_attribution();
+            if (is_array($host)) return 'host-agent:'.$host['id'];
+        }
+        if ( function_exists( 'get_current_user_id' ) ) {
+            $user_id = (int) get_current_user_id();
+            if ( $user_id > 0 ) return 'wp-user:' . $user_id;
+        }
+        return 'system';
+    }
 
 	public static function append_artifact( $input ) {
 		global $wpdb;
@@ -205,6 +212,10 @@ final class MAD4B_SCP_Artifacts {
 			if ( 'artifact_job_missing' === $code ) return new WP_Error( 'mad4b_artifact_job_missing', 'ContentJob was not found for this site.' );
 			return new WP_Error( 'mad4b_artifact_append_failed', 'Unable to append Content Artifact.', array( 'cause' => $code ) );
 		}
+        // Emit after durable commit; no false signal if the insert was rolled back.
+        do_action( 'mad4b_scp_content_artifact_created', array(
+            'artifact_id' => $artifact_id, 'job_id' => $job_id,
+            'artifact_type' => $type, 'version' => $version ) );
 		return self::get_artifact( array( 'artifact_id' => $artifact_id ) );
 	}
 

@@ -37,3 +37,25 @@ live Central `status` readback. Never commit private site P-256 or root SSH keys
 Operational caution: `owner-review.php` must only be exposed to the enrolled
 owner's authenticated WP Admin session. The page is intentionally not usable
 as unattended WP-CLI owner consent.
+
+## Environment operations observation inventory
+
+The existing admin-only GET `/wp-json/mad4b-central/v1/company-environments`
+is the source of the environment directory. No new endpoint or identity store
+is required. From an independently authorized readback saved as JSON, run:
+
+```sh
+python3 tools/staging-public-http-smoke.py --project-registry-readback registry.json
+```
+
+The projection validates exact company/environment/origin bindings, excludes
+missing identity candidates, omits profile evidence and credentials, and emits
+batches of at most five targets for review. It performs no network requests.
+It does not authenticate the supplied readback, grant approval for a probe,
+or certify any site. After reviewing the selected batch, the original
+Environment Operations Acceptance workflow consumes it through
+`MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON`. Do not automatically substitute
+the registry for the explicit scope of live negative POST probes.
+The converter supports all four environment labels; the original V2
+directory currently emits only registered Staging and Production entries.
+Private endpoints remain on their original native execution paths.

@@ -1,0 +1,7 @@
+Error: JetEngine draft incorrectly unlocked commercial price
+PASS JETENGINE_NATIVE_INNER_FIELD tours-and-activities::itinerary_item injected_once_unmodified_registry
+PASS JETENGINE_NATIVE_INNER_FIELD programs::program_itinerary injected_once_unmodified_registry
+PASS NOGUIDE_55260 approved_no_guide_price_0_independent_of_inner_draft
+PASS DRAFT_CONFLICT cannot_override_approved_no_guide_cost
+PASS CONTRADICTORY_STAGE_DRAFT blocked
+PASS JETENGINE_TEST_NO_REAL_WRITE

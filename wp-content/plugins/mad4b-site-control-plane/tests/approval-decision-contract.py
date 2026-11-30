@@ -228,7 +228,8 @@ required_handoff = [
     "const RECONCILE_CONTRACT = 'mad4b.approval-plan-reconciliation.v1'",
     "'mad4b/approval-decision-handoff'",
     "'mad4b/approval-plan-reconcile'",
-    "'read' => array( 'mad4b/approval-decision-handoff', 'mad4b/approval-plan-reconcile' )",
+    "'read' => array( 'mad4b/approval-decision-handoff', 'mad4b/approval-plan-reconcile', 'mad4b/approval-remote-status', 'mad4b/approval-ai-preflight' )",
+    "'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false,'execution_authorized'=>false,'decision_recorded'=>false", 
     "public function reconcile_plan",
     "MAD4B_SCP_Approval_Repository::reconcile_plan",
     "$result['authorizing'] = false",
@@ -324,7 +325,18 @@ for marker in [
 ]:
     if marker not in servers:
         raise SystemExit('Core AI approval/catalog invariant missing: ' + marker)
-if "'write' =>" in handoff or "MAD4B_SCP_AI_Approval::ABILITY" in handoff:
-    raise SystemExit('Human approval handoff must remain strictly read-only and must not project AI write authority')
+# The exact preflight may name the original decision ability as a next step,
+# but must never register it, invoke it, or convey an authorization receipt.
+for marker in ("'write' =>", "MAD4B_SCP_AI_Approval::decide(", "decide_pending_by_ai(",
+               "wp_get_ability(", "->execute(", "'mad4b/approval-ai-decide', '"):
+    if marker in handoff:
+        raise SystemExit('Human approval handoff must remain strictly read-only: ' + marker)
+for marker in ("MAD4B_SCP_AI_Approval::delegation_status(MAD4B_SCP_AI_Approval::ABILITY,$input)",
+               "'next_ability'=>$eligible ? MAD4B_SCP_AI_Approval::ABILITY : ''",
+               "'read_only'=>true", "'authorizing'=>false", "'mutation_performed'=>false",
+               "'execution_authorized'=>false", "'decision_recorded'=>false",
+               "'requires_original_decision_revalidation'=>true"):
+    if marker not in handoff:
+        raise SystemExit('Non-authorizing AI preflight invariant missing: ' + marker)
 
 print('mad4b.approval-decision.contract.v8: PASS')

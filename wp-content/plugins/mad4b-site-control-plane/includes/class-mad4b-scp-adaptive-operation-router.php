@@ -483,6 +483,7 @@ final class MAD4B_SCP_Adaptive_Operation_Router {
                 'descriptor_sha256' => (string) ( $row['descriptor_sha256'] ?? '' ),
                 'classification_sha256' => (string) ( $row['classification_sha256'] ?? '' ),
                 'input_schema_sha256' => (string) ( $row['input_schema_sha256'] ?? '' ),
+                'native_principal_route' => $row['execution']['native_principal_route'] ?? null,
             );
         }
         $best = $selected[0] ?? null;
@@ -564,6 +565,7 @@ final class MAD4B_SCP_Adaptive_Operation_Router {
                 'dispatch_tool' => $best['dispatch_tool'],
                 'route' => $best['route'],
                 'execution' => $best_row['execution'],
+                'native_principal_route' => $best_row['execution']['native_principal_route'] ?? null,
                 'preparation_receipt' => $with_plan
                     ? (string) ( $best_row['preparation_receipt'] ?? '' ) : '',
                 'authority_scope_sha256' => (string) ( $best_row['authority_scope_sha256'] ?? '' ),
@@ -588,6 +590,11 @@ final class MAD4B_SCP_Adaptive_Operation_Router {
                     'planner' => $sources['operation']['planner'] ?? '',
                     'executor' => $sources['operation']['executor'] ?? '' ) : null,
             'failure_resolution' => $failure,
+            'global_runtime_dispatch' => class_exists('MAD4B_SCP_Global_Runtime_Lifecycle')
+                ? MAD4B_SCP_Global_Runtime_Lifecycle::observe_native_lane('adaptive_dispatcher',
+                    array('route_eligible'=>$ready,'write_uncertain'=>$write_in_doubt,
+                        'dependency_blocker'=>$dependency_blocker,
+                        'failure_state'=>(string)($failure['state']??''))) : null,
             'alternate_recovery_routes' => $recovery,
             'transport_options' => $transport_options,
             'selection_strategy' => 'live_registered_ability_metadata_schema_pinned_canonical_lane',

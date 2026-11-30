@@ -1,0 +1,12 @@
+PASS legacy LEGACY_HOOK_OWNER_OBSERVED
+PASS canonical PLUGIN_HOOK_OWNER_OBSERVED
+PASS both DUAL_HOOK_OWNERS_CONFLICT
+PASS none OWNER_UNPROVEN
+PASS runtime-owner-observer 4/4 observational states
+PASS portable none
+PASS portable portable
+PASS portable canonical
+PASS portable both
+PASS portable root
+PASS source mismatch detected
+PASS invalid path rejected

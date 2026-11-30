@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[4]
 PLUGIN = ROOT / "wp-content/plugins/mad4b-site-control-plane"
@@ -52,7 +53,7 @@ build = (PLUGIN / "MAD4B-RUNTIME-BUILD.txt").read_text(encoding="utf-8")
 release_lines = [line.strip() for line in build.splitlines() if line.strip().startswith("release=")]
 assert len(release_lines) == 1, release_lines
 release = release_lines[0].split("=", 1)[1].strip()
-assert release.startswith("0.4.0-rc."), release
+assert re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', release), release
 assert f"Version: {release}" in main
 assert f"define( 'MAD4B_SCP_VERSION', '{release}' );" in main
 for boot in (

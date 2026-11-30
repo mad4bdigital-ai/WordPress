@@ -42,6 +42,17 @@ $anchor = MAD4B_SCP_Resilience_Anchor::transact( $binding, 0, function ( $curren
 g9_check( ! is_wp_error( $anchor ) && $anchor['revision'] === 1, 'committed anchor' );
 $initial_file = $dir . '/resilience-' . $binding['site_uuid'] . '-1-staging.json';
 $older_valid_file = file_get_contents( $initial_file );
+// A saturated shared anchor must not compromise existing rollout history.
+$capacityMarker = $GLOBALS['g9_options'][MAD4B_SCP_Resilience_Anchor::MIRROR_OPTION];
+g9_error(MAD4B_SCP_Resilience_Anchor::transact($binding,1,static function($record){
+    $record['scopes']['fixture:capacity']=array('payload'=>str_repeat('x',MAD4B_SCP_Resilience_Anchor::MAX_BYTES));
+    return $record;
+}),'capacity');
+g9_check(file_get_contents($initial_file)===$older_valid_file,'capacity failure preserves external file');
+g9_check($GLOBALS['g9_options'][MAD4B_SCP_Resilience_Anchor::MIRROR_OPTION]===$capacityMarker,'capacity failure preserves database mirror');
+g9_check(MAD4B_SCP_Resilience_Anchor::read($binding)===$anchor,'capacity failure preserves original verified anchor');
+echo "ANCHOR_CAPACITY_ISOLATION_CASES: 4/4 PASS\n";
+
 g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 0, function ( $current ) { return $current; } ), 'revision_conflict' );
 g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 1, function ( $current ) { $current['scopes'] = array(); return $current; } ), 'history_truncation' );
 g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 1, function ( $current ) {

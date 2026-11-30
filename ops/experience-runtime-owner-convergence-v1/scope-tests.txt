@@ -1,0 +1,14 @@
+PASS https production
+PASS https staging
+PASS http production rejected
+PASS http staging rejected
+PASS explicit production match
+PASS explicit mismatch rejected
+PASS origin mismatch rejected
+PASS query rejected
+PASS credentials rejected
+PASS uuid exact
+PASS uuid profile mismatch
+PASS uuid native mismatch
+PASS invalid uuid
+PASS separate enrolled origin

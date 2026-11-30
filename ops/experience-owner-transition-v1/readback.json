@@ -1,0 +1,87 @@
+{
+  "contract": "mad4b.experience-transition-review.v1",
+  "observed_source_commit": "f7554eedee6a19731a9d7e18337cd436f6db0e62",
+  "validated_parent": "4b4f3742af4d50b4440f7e81b441fea975b23d68",
+  "site": "wayfa",
+  "rows": [
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/modules/347-mad4b-tour-inquiry-sidebar-sticky.php",
+      "source_before_sha256": "8b123ffa4b282fa6854beb06046f30c0c4f2aacecaf45c1234400db8ffdc4868",
+      "source_candidate_sha256": "ba592afea167da6e381b9f05a5f62477b434b3d765e34bba5ce322d077ec147f",
+      "legacy_observed_sha256": "5d3475be06f77731c7425c8e0856fb8170867b3370e507d6889b9b17e665726d"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/visitor/modules/350-mad4b-visitor-switchers-locale.php",
+      "source_before_sha256": "29da4f16e7d6823f4a4a96e091e352a42a3eb66fc0031a7d9cb3c985ad9a662b",
+      "source_candidate_sha256": "29da4f16e7d6823f4a4a96e091e352a42a3eb66fc0031a7d9cb3c985ad9a662b",
+      "legacy_observed_sha256": "4b4e1e1241953cc579eeba1908b56a694df1e9f77d78f2d5bb921619f322bf43"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/modules/343-mad4b-chatbotx-elementor-kit.php",
+      "source_before_sha256": "101893ce5b3201d426458a8f71bb9e223d853f0b5b9988d729a3abb4c8a8cf4f",
+      "source_candidate_sha256": "a619a0cd5f2c978d580550fae9810ad7d1a132218034eb23fa23b4814a7fc38b",
+      "legacy_observed_sha256": "9d67b5dbe93d0f920957eab6042cdc76c5832a601d0aa4bb720a01a57382afbd"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/modules/344-mad4b-mobile-scroll-action.php",
+      "source_before_sha256": "041b08928ee9b5b834c518313b3676fe98d8d666ee8e9643a49ab8543bc255a2",
+      "source_candidate_sha256": "041b08928ee9b5b834c518313b3676fe98d8d666ee8e9643a49ab8543bc255a2",
+      "legacy_observed_sha256": "9120223473880b19a0a14446ec39e56568e3795a839708099a1d270d6019820e"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/visitor/modules/348-mad4b-fluent-phone-brand-and-dial.php",
+      "source_before_sha256": "04a6933bf0e0fbee958ada08b19b9034c35bc0ac307ff8028cbf211acbbdd346",
+      "source_candidate_sha256": "bb3da1e23d94770ea7c63a1ce64102ae2e1cad86bc1cd94e4e4ef513d25eb3a4",
+      "legacy_observed_sha256": "c3514f3f0642862d3767a03a952c0397dbf54b56aeca6884c2ca6e6ba093ea12"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-chatbotx-elementor-kit.css",
+      "source_before_sha256": "0949b68ab4ff3481afc3ae610878f7dec075a03832e247d7c1762940b6bd5c76",
+      "source_candidate_sha256": "0949b68ab4ff3481afc3ae610878f7dec075a03832e247d7c1762940b6bd5c76",
+      "legacy_observed_sha256": "ee0f13b69edd14f4504e5edd86c76607568d480079704f9f3851e23034321965"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-mobile-scroll-action-viewport-v2.js",
+      "source_before_sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "source_candidate_sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "legacy_observed_sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-mobile-scroll-action.css",
+      "source_before_sha256": "b5efc8756be98acb3b53cdaf3cc11947e6a029ae51232f9e8aef6423541cdff2",
+      "source_candidate_sha256": "b5efc8756be98acb3b53cdaf3cc11947e6a029ae51232f9e8aef6423541cdff2",
+      "legacy_observed_sha256": "b5efc8756be98acb3b53cdaf3cc11947e6a029ae51232f9e8aef6423541cdff2"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-mobile-scroll-action.js",
+      "source_before_sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "source_candidate_sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "legacy_observed_sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-sticky-hover-protection.css",
+      "source_before_sha256": "294aba833d3568b06bb0cf9eb16243ea17089f347c81105c872aee9378299ab6",
+      "source_candidate_sha256": "294aba833d3568b06bb0cf9eb16243ea17089f347c81105c872aee9378299ab6",
+      "legacy_observed_sha256": "294aba833d3568b06bb0cf9eb16243ea17089f347c81105c872aee9378299ab6"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-tour-inquiry-sidebar-sticky.css",
+      "source_before_sha256": "9ca7cf9aff15d14fd58f95f3bfaa2b92c5b34ad780917452e893b7db8c8f69d2",
+      "source_candidate_sha256": "ae53fa102a85ce60dc1b5ba17a7dcef12518d169f38006a4794a2c532f86a76d",
+      "legacy_observed_sha256": "ae53fa102a85ce60dc1b5ba17a7dcef12518d169f38006a4794a2c532f86a76d"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.css",
+      "source_before_sha256": "1d12fdac302727ffb2a236e0a5cabaa489b822132d5b402817e1ff1a715495b9",
+      "source_candidate_sha256": "1d12fdac302727ffb2a236e0a5cabaa489b822132d5b402817e1ff1a715495b9",
+      "legacy_observed_sha256": "1d12fdac302727ffb2a236e0a5cabaa489b822132d5b402817e1ff1a715495b9"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-experience/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.js",
+      "source_before_sha256": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52",
+      "source_candidate_sha256": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52",
+      "legacy_observed_sha256": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52"
+    }
+  ],
+  "activation_authorized": false
+}

@@ -1,0 +1,21 @@
+{
+  "contract": "mad4b.plugin-portability-profile.v1",
+  "plugin": "commerce-composition",
+  "scope": "tenant-portable",
+  "activation_policy": "preserve_existing_company_runtime_mode",
+  "features": [
+    "commerce-onboarding",
+    "company-commerce-policy"
+  ],
+  "release_scope": "explicit_catalogued_company_management_policy_source_only",
+  "financial_or_customer_data_automatic_write": false,
+  "sensitive_central_authority_not_included": true,
+  "tenant_installation_requires_original_authorized_site_write": true,
+  "company_specific_legacy_mu_replacements": [],
+  "release_files": [
+    "mad4b-portability.json",
+    "includes/CompanyManagementRest.php",
+    "includes/CompanyCommercePolicy.php",
+    "includes/CompanyCommercePolicyRest.php"
+  ]
+}

@@ -1,0 +1,13 @@
+test_bridge (__main__.Tests.test_bridge) ... ok
+test_duplicate_hook (__main__.Tests.test_duplicate_hook) ... ok
+test_mcp_preserve (__main__.Tests.test_mcp_preserve) ... ok
+test_no_authority (__main__.Tests.test_no_authority) ... ok
+test_single_engine (__main__.Tests.test_single_engine) ... ok
+test_unreviewed (__main__.Tests.test_unreviewed) ... ok
+test_wrong_bridge (__main__.Tests.test_wrong_bridge) ... ok
+test_wrong_owner (__main__.Tests.test_wrong_owner) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.000s
+
+OK

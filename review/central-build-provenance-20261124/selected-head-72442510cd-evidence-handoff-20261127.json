@@ -1,0 +1,172 @@
+{
+  "authorizing": false,
+  "blocking_requirements": [
+    "independent_exact_g9_source_review",
+    "independent_exact_bootstrap_source_review",
+    "actual_php74_compatibility_gate",
+    "rebuild_and_reverify_exact_selected_head",
+    "original_release_admission"
+  ],
+  "bootstrap_delta": {
+    "current_blob": "c2f6b40718223edfd2673b5d70b62728af641f6b",
+    "current_source_review_record_approved": false,
+    "last_reviewed_blob": "e4ff0bd4f81e2540bb27cc9474ad6df476f22d4b",
+    "last_reviewed_commit": "405132eddaa873e68bbdc0128eaedc60027d0f00",
+    "original305_python_tests_passed": 6,
+    "php_fixtures_passed": [
+      "fluent-native-abilities-lifecycle-runtime.php",
+      "central-bootstrap-request-local-state.php",
+      "original305-read-provider-runtime.php",
+      "numeric-release-version-runtime.php",
+      "native-host-source-legacy-review-runtime.php",
+      "public-document-kernel-live-parity-runtime.php",
+      "authority-mode-review.php"
+    ],
+    "public_document_kernel_source_contract": "PASS",
+    "source_commit_sha": "caa8dab366eed4eaf82f44a5aefcf9350fabc05c"
+  },
+  "contract": "mad4b.central-build-reconciliation-observation.v1",
+  "current_evidence_contract": {
+    "full_exact_head_gate_run_performed": false,
+    "gate_count": 6,
+    "native_evidence_tool_policy_tests_passed": 15,
+    "php74_tree_syntax": "BLOCKED_NO_LOCAL_COMPATIBLE_CLI",
+    "source_commit_sha": "72442510cdbd74be13697abe3f7c6145cc02fe31"
+  },
+  "current_head_delta": [
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php",
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/self-update-archive-version-runtime.php"
+  ],
+  "g9_candidate": {
+    "added_regressions_passed": 3,
+    "additional_regression_commit": "8c9b56326b60c8d48b65ba47b08071a805f038a6",
+    "candidate_applied_to_integration": false,
+    "candidate_checks_passed": 5,
+    "candidate_patch_sha256": "4b08781557cf29c5d878ce53717fa82309976229aa913f47e159be645cae1d6a",
+    "g9_workflow_denials_passed": 15,
+    "historical_evidence_modified": false,
+    "historical_workflow_bytes": 60111,
+    "historical_workflow_commit": "ebd4efaaa583e07533c69c4d88f329556dc64f8d",
+    "historical_workflow_sha256": "c7216a6f73d1cf4c461919e1d1085e69479af75b56474db33df473f90f84ad04",
+    "independent_source_review_required": true,
+    "next_observed_failure": "G9_SOURCE_SHA_DRIFT:wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php"
+  },
+  "installation_performed": false,
+  "observed_integration_head": "72442510cdbd74be13697abe3f7c6145cc02fe31",
+  "package_evidence": {
+    "canonical_package_receipt": "PASS",
+    "exact_source_verification": "PASS",
+    "g9_delivery_contract": "FAIL",
+    "g9_failure": "G9_SOURCE_SHA_DRIFT:.github/workflows/feature-007-spec-ci.yml",
+    "isolated_packaged_runtime_integrity": "PASS",
+    "native_checks": {
+      "checks": [
+        {
+          "complete_lint": true,
+          "execution_environment": {
+            "image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+            "mode": "isolated_readonly_source",
+            "network_disabled": true,
+            "source_mount_readonly": true,
+            "source_path": "wp-content/plugins/mad4b-site-control-plane"
+          },
+          "files_checked": 1690,
+          "gate": "php83_tree_syntax",
+          "php_version": "8.3",
+          "state": "PASS"
+        },
+        {
+          "gate": "admin-surface-coverage-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "admin-operation-profiles-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "manual-workflow-bridge-policy-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "manual-workflow-bridge-apply-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "plugin-update-recovery-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "plugin-update-evidence-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "ci-outage-attestation-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "ci-outage-selected-head-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "local-git-package-route-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "local-git-selected-head-router-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "local-git-native-update-router-runtime.php",
+          "state": "PASS"
+        },
+        {
+          "gate": "gateway-singular-preparation-runtime.php",
+          "state": "PASS"
+        }
+      ],
+      "external_runner_trust_verified": false,
+      "local_tests_passed": true,
+      "release_certified": false,
+      "staging_certified": false,
+      "target_certification_state": "NOT_EVALUATED"
+    },
+    "php83_syntax": {
+      "complete_lint": true,
+      "execution_environment": {
+        "image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+        "mode": "isolated_readonly_source",
+        "network_disabled": true,
+        "source_mount_readonly": true,
+        "source_path": "wp-content/plugins/mad4b-site-control-plane"
+      },
+      "files_checked": 1690,
+      "php_version": "8.3",
+      "state": "PASS"
+    },
+    "source_commit_sha": "3c124cc9dc65bfa64fd0c10ce608429daa449044"
+  },
+  "package_receipt": {
+    "archive_bytes": 19686545,
+    "archive_compression": "stored",
+    "archive_file_count": 1042,
+    "archive_format_contract": "mad4b.deterministic-zip.v1",
+    "archive_sha256": "97d5e8553e5cf1bce23506906428abdafff4befd2827dddf369cb84978d3a84c",
+    "build_fingerprint": "ed660f2bd7711fc6c741ff6c99219996ccf946f7379975a289198b0ac96a81aa",
+    "contract": "mad4b.deterministic-control-plane-package.v1",
+    "control_plane_version": "0.4.130",
+    "deterministic_archive": true,
+    "manifest_excluded_files": [
+      "MAD4B-BUILD-PROVENANCE.json"
+    ],
+    "manifest_file_count": 1041,
+    "package_file_count": 1042,
+    "package_file_count_semantics": "archive_file_count_including_provenance",
+    "package_manifest_digest": "f2051f152d58da9cc08ec62bc605a72c5bbb6f31614f839f1923a735a8a59d11",
+    "producer_metadata_external": true,
+    "source_commit_sha": "3c124cc9dc65bfa64fd0c10ce608429daa449044"
+  },
+  "production_authorized": false,
+  "release_certified": false
+}

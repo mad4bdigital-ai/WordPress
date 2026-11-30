@@ -1,3 +1,5 @@
+> **Historical implementation record (19–20 November 2026).** This document preserves the original source, schema, migration and verification record. Its site IDs, post IDs, term IDs, backup names and completion statements are historical evidence, not current live-state assertions. Before running any command, re-resolve the canonical repository, target company, environment, current JetEngine definitions and current backup state. No command in this document is automatically executed.
+
 # Transportation Pricing — incremental implementation (2026-11-19)
 
 ## Scope

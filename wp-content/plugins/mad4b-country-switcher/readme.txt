@@ -3,7 +3,7 @@ Contributors: MAD4B
 Requires at least: 6.9
 Requires PHP: 8.1
 Requires Plugins: woocommerce, mad4b-site-control-plane
-Stable tag: 0.1.0-local
+Stable tag: 0.1.4
 License: GPLv2 or later
 
 Local Lab prototype — not certified for public release.

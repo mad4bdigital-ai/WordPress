@@ -167,6 +167,45 @@ def main() -> int:
             if embedded != prov:
                 raise AssertionError("sidecar and embedded canonical provenance diverged")
 
+        # Rebuilding the exact same input must preserve every identity and
+        # receipt field. This is reproducibility evidence, not release authority.
+        original_bytes = zip_a.read_bytes()
+        repeated = build(root_a, zip_a, base / "a-receipt.json")
+        if repeated != data_a or zip_a.read_bytes() != original_bytes:
+            raise AssertionError("unchanged package rebuild drifted")
+        # A content change under the same displayed version must not be
+        # mistaken for the previous package merely because labels match.
+        (root_a / "includes" / "class-sample.php").write_text(
+            "<?php echo 'changed';\n", encoding="utf-8"
+        )
+        changed = build(root_a, zip_a, base / "a-receipt.json")
+        for key in ("manifest", "fingerprint"):
+            if changed[key] == data_a[key]:
+                raise AssertionError("changed content reused previous " + key)
+        if changed["receipt"]["archive_sha256"] == data_a["receipt"]["archive_sha256"]:
+            raise AssertionError("changed content reused previous archive digest")
+        # Restore the exact input and verify that its original identities return.
+        (root_a / "includes" / "class-sample.php").write_text(
+            "<?php echo 'sample';\n", encoding="utf-8"
+        )
+        restored = build(root_a, zip_a, base / "a-receipt.json")
+        if restored != data_a or zip_a.read_bytes() != original_bytes:
+            raise AssertionError("restored package failed exact identity comparison")
+        print("PASS repeat, same-version content drift, exact restored identity")
+
+        backup = root_a / "includes" / "class-sample.php.previous.bak"
+        backup.write_text("historical copy", encoding="utf-8")
+        try:
+            build(root_a, zip_a, base / "a-receipt.json")
+        except subprocess.CalledProcessError as error:
+            if "backup files are forbidden" not in error.stderr:
+                raise AssertionError("backup rejection must be explicit") from error
+        else:
+            raise AssertionError("builder accepted a backup file")
+        finally:
+            backup.unlink()
+        print("PASS backup files rejected before package publication")
+
         # Unsafe symlink candidates must fail closed.
         unsafe_root = base / "unsafe"
         unsafe_root.mkdir()

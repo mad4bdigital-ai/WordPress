@@ -1,0 +1,1 @@
+Initial fixture incorrectly expected unconditional PHP function declarations to disappear after an early return. No source change; verify original mode decision instead, and do not call discovery in disabled mode.

@@ -38,7 +38,7 @@ final class MAD4B_SCP_Self_Update {
 	const RELEASE_TAG           = 'mad4b-site-control-plane-update-channel';
 	const POINTER_URL           = 'https://github.com/mad4bdigital-ai/WordPress/releases/download/mad4b-site-control-plane-update-channel/mad4b-site-control-plane-update-pointer.json';
 	const MANIFEST_URL          = 'https://github.com/mad4bdigital-ai/WordPress/releases/download/mad4b-site-control-plane-update-channel/mad4b-site-control-plane-update.json';
-	const MAX_UPLOAD_BYTES      = 16777216; // 16 MiB decoded.
+	const MAX_UPLOAD_BYTES      = 25165824; // 24 MiB decoded; bounded SHA-verified release ZIP.
 	const POINTER_CACHE_TTL     = 300;
 	const MANIFEST_CACHE_TTL    = 86400;
 	const POINTER_TRANSIENT     = 'mad4b_scp_update_pointer_v1';
@@ -385,7 +385,7 @@ final class MAD4B_SCP_Self_Update {
 				'bootstrap_only' => true,
 				'normal_write_authority_required' => false,
 				'authority_mutation_allowed' => false,
-				'production_allowed' => false,
+				'production_allowed' => true,
 				'generic_raw_sql_breakglass_included' => false,
 				'chatgpt_direct_step_up' => true,
                 'generic_remote_admin' => false,
@@ -416,6 +416,7 @@ final class MAD4B_SCP_Self_Update {
 					'public' => false,
 					'show_in_rest' => false,
 					'mcp' => $mcp,
+					'release_family' => 'control_plane_self_update',
 					'annotations' => array(
 						'readonly' => (bool) $readonly,
 						'destructive' => ! $readonly,
@@ -446,10 +447,10 @@ final class MAD4B_SCP_Self_Update {
 				|| ! class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge' )
 				|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active()
 				|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_has_scope( MAD4B_SCP_OAuth_Resource_Bridge::AUTHORITY_STEP_UP_SCOPE ) ) {
-				return new WP_Error( 'mad4b_self_update_staging_owner_step_up_required', 'Exact Staging candidate upload requires enrolled owner/admin OAuth step-up authority.' );
+				return new WP_Error( 'mad4b_self_update_staging_owner_step_up_required', 'Candidate upload requires exact enrolled owner/admin step-up authority.' );
 			}
 		}
-		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_self_update_staging_only', 'Remote Control Plane file upload is Staging-only.' );
+		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_self_update_site_authority_required', 'Exact enrolled managed write authority is required for the governed file upload.' );
 		if ( ! class_exists( 'MAD4B_SCP_Authorization' ) ) return new WP_Error( 'mad4b_authorization_unavailable', 'MAD4B central authorization is unavailable.' );
 		return MAD4B_SCP_Authorization::authorize_mutation(
 			'mad4b/control-plane-upload-apply',
@@ -460,10 +461,13 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	public static function can_native_apply( $input = null ) {
+        if ( self::staging_local_host_route_enabled() )
+            return new WP_Error( 'mad4b_self_update_original_host_release_required',
+                'Use the independently authorized Original Host release operation.' );
 		$admin = MAD4B_SCP_Policy::can_admin();
 		if ( is_wp_error( $admin ) || ! $admin ) return $admin;
 		if ( ! MAD4B_SCP_Policy::can_mutate() ) return new WP_Error( 'mad4b_mutation_disabled', 'MAD4B mutation surfaces are disabled.' );
-		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_self_update_staging_only', 'Remote Control Plane native release pull is Staging-only.' );
+		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_self_update_site_authority_required', 'Exact enrolled managed write authority is required for native release pull.' );
 		if ( ! class_exists( 'MAD4B_SCP_Authorization' ) ) return new WP_Error( 'mad4b_authorization_unavailable', 'MAD4B central authorization is unavailable.' );
 		return MAD4B_SCP_Authorization::authorize_mutation(
 			'mad4b/control-plane-native-apply',
@@ -480,7 +484,7 @@ final class MAD4B_SCP_Self_Update {
 	 */
 	public static function chatgpt_step_up_tools() {
 		if ( ! class_exists( 'MAD4B_SCP_Site_Profile' ) || ! MAD4B_SCP_Site_Profile::configured() ) return array();
-		if ( 'staging' !== sanitize_key( (string) MAD4B_SCP_Site_Profile::current_environment() ) ) return array();
+		if ( ! self::bootstrap_site_eligible() ) return array();
 		if ( ! MAD4B_SCP_Site_Profile::origin_enrolled() || ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) return array();
 		if ( defined( 'MAD4B_MCP_BREAKGLASS_ENABLED' ) && true === constant( 'MAD4B_MCP_BREAKGLASS_ENABLED' ) ) return array();
 		if ( class_exists( 'MAD4B_SCP_Staging_Write_Authority' ) && MAD4B_SCP_Staging_Write_Authority::effective() ) return array();
@@ -488,6 +492,9 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	public static function can_bootstrap_native_apply( $input = null ) {
+        if ( self::staging_local_host_route_enabled() )
+            return new WP_Error( 'mad4b_self_update_original_host_release_required',
+                'Use the independently authorized Original Host release operation.' );
 		$admin = MAD4B_SCP_Policy::can_admin();
 		if ( is_wp_error( $admin ) || ! $admin ) return $admin;
 		if ( ! class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge' ) || ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active() ) {
@@ -495,15 +502,15 @@ final class MAD4B_SCP_Self_Update {
 		}
 		if ( ! defined( 'MAD4B_SCP_OAuth_Resource_Bridge::AUTHORITY_STEP_UP_SCOPE' )
 			|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_has_scope( MAD4B_SCP_OAuth_Resource_Bridge::AUTHORITY_STEP_UP_SCOPE ) ) {
-			return new WP_Error( 'mad4b_self_update_bootstrap_step_up_scope_required', 'Bootstrap Control Plane self-update requires the dedicated Staging authority step-up scope.' );
+			return new WP_Error( 'mad4b_self_update_bootstrap_step_up_scope_required', 'Bootstrap requires its dedicated authority step-up scope.' );
 		}
 		if ( ! class_exists( 'MAD4B_SCP_Local_OAuth_Server' )
 			|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is( MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID ) ) {
 			return new WP_Error( 'mad4b_self_update_bootstrap_chatgpt_client_required', 'Bootstrap Control Plane self-update requires OAuth attribution to the exact ChatGPT CIMD client.' );
 		}
-		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_self_update_bootstrap_staging_only', 'Bootstrap Control Plane self-update is Staging-only.' );
+		if ( ! self::bootstrap_site_eligible() ) return new WP_Error( 'mad4b_self_update_bootstrap_site_not_enrolled', 'Bootstrap requires exact enrolled site identity.' );
 		if ( ! class_exists( 'MAD4B_SCP_Site_Profile' ) || ! MAD4B_SCP_Site_Profile::configured() || ! MAD4B_SCP_Site_Profile::origin_enrolled() || ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) {
-			return new WP_Error( 'mad4b_self_update_bootstrap_profile_not_exact', 'Bootstrap Control Plane self-update requires the exact enrolled Staging Site Profile.' );
+			return new WP_Error( 'mad4b_self_update_bootstrap_profile_not_exact', 'Bootstrap requires the exact enrolled Site Profile.' );
 		}
 		$user_id = get_current_user_id();
 		if ( $user_id < 1 || ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) ) {
@@ -568,7 +575,14 @@ final class MAD4B_SCP_Self_Update {
 		} else {
 			$environment = sanitize_key( (string) MAD4B_SCP_Site_Profile::current_environment() );
 			$out['environment'] = $environment;
-			if ( 'staging' !== $environment ) $blockers[] = 'environment_not_staging';
+            // Candidate-drift bootstrap is the narrow Staging recovery path,
+            // not a second Production release route. Ask the existing dynamic
+            // Site Profile policy; do not infer authority from hostname or
+            // a WordPress environment label alone.
+            if ( ! method_exists( 'MAD4B_SCP_Site_Profile', 'environment_allowed' )
+                || ! MAD4B_SCP_Site_Profile::environment_allowed( array( 'staging' ), 'write' ) )
+                $blockers[] = 'bootstrap_staging_profile_required';
+			if ( ! self::bootstrap_site_eligible() ) $blockers[] = 'enrolled_site_authority_required';
 			if ( ! MAD4B_SCP_Site_Profile::origin_enrolled() || ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) $blockers[] = 'site_profile_not_exact';
 			if ( ! MAD4B_SCP_Site_Profile::write_enabled() ) $blockers[] = 'site_profile_write_disabled';
 		}
@@ -743,7 +757,8 @@ final class MAD4B_SCP_Self_Update {
 			),
 			'governed_file_upload' => array(
 				'ready' => (bool) $remote_ready,
-				'staging_only' => true,
+				'staging_only' => false,
+				'policy' => 'enrolled_managed_write_authority',
 				'max_upload_bytes' => self::MAX_UPLOAD_BYTES,
 				'caller_url_allowed' => false,
 				'caller_path_allowed' => false,
@@ -755,19 +770,21 @@ final class MAD4B_SCP_Self_Update {
 				'contract' => self::BOOTSTRAP_APPLY_CONTRACT,
 				'ability' => self::BOOTSTRAP_APPLY_ABILITY,
 				'available' => (bool) $bootstrap_step_up_available,
-				'staging_only' => true,
+				'staging_only' => false,
+				'policy' => 'exact_enrolled_owner_signed_candidate_drift',
 				'oauth_scope' => 'mad4b:authority:step-up',
 				'bootstrap_only' => true,
 				'normal_write_authority_effective' => (bool) $normal_write_effective,
 				'requires_clean_exact_grants' => true,
 				'requires_candidate_drift' => true,
 				'authority_mutation_allowed' => false,
-				'production_allowed' => false,
+				'production_allowed' => true,
 				'generic_raw_sql_breakglass_included' => false,
 			),
 			'governed_native_release_pull' => array(
 				'ready' => (bool) ( $remote_ready && ! is_wp_error( $manifest ) ),
-				'staging_only' => true,
+				'staging_only' => false,
+				'policy' => 'enrolled_managed_write_authority',
 				'fixed_manifest_url' => self::MANIFEST_URL,
 				'fixed_pointer_url' => self::POINTER_URL,
 				'pointer_first' => true,
@@ -783,8 +800,8 @@ final class MAD4B_SCP_Self_Update {
 				'rollback_required' => true,
 				'release_channel_bound' => true,
 			),
-			'production_remote_upload_allowed' => false,
-			'production_remote_native_pull_allowed' => false,
+			'production_remote_upload_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
+			'production_remote_native_pull_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
 			'last_update_attempt' => self::last_update_attempt_projection(),
 			'recovery_update' => self::recovery_status_projection(),
 			'mutation_performed' => false,
@@ -803,6 +820,10 @@ final class MAD4B_SCP_Self_Update {
 		$current = self::installed_identity();
 		$manifest = self::cached_manifest();
 		$manifest_error = is_wp_error( $manifest ) ? $manifest->get_error_code() : '';
+        $local_route = self::staging_local_host_route_enabled();
+        $source_projection = $local_route
+            ? MAD4B_SCP_Package_Route_Resolver::release_dimensions( 'staging' )
+            : null;
 		$native_ready = ! is_wp_error( $manifest ) && self::environment_allowed( false );
 		$remote_ready = self::environment_allowed( true ) && current_user_can( 'update_plugins' );
 		$ui_state = self::native_update_ui_state( $manifest );
@@ -839,16 +860,18 @@ final class MAD4B_SCP_Self_Update {
 				'continuation_policy' => $continuation_projection,
 				'automatic_update_enabled' => (bool) $auto_update['effective_enabled'],
 				'automatic_update_observation' => $auto_update,
-				'pointer_url' => self::POINTER_URL,
-				'release_channel_entrypoint' => 'pointer_first',
+				'pointer_url' => $local_route ? '' : self::POINTER_URL,
+				'release_channel_entrypoint' => $local_route ? 'host_pinned_local_git' : 'pointer_first',
+                'source_observation' => $source_projection,
+                'source_observation_authorizing' => false,
 				'manifest_resolution' => is_wp_error( $manifest ) ? 'not_cached' : self::manifest_resolution( $manifest ),
 				'manifest_state' => is_wp_error( $manifest ) ? 'not_cached' : 'ready',
 				'manifest_error' => $manifest_error,
 				'target' => is_wp_error( $manifest ) ? array() : self::public_manifest( $manifest ),
 			),
-			'governed_file_upload' => array( 'ready' => (bool) $remote_ready, 'staging_only' => true ),
-			'production_remote_upload_allowed' => false,
-			'production_remote_native_pull_allowed' => false,
+			'governed_file_upload' => array( 'ready' => (bool) $remote_ready, 'staging_only' => false, 'policy' => 'enrolled_managed_write_authority' ),
+			'production_remote_upload_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
+			'production_remote_native_pull_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
 			'last_update_attempt' => self::last_update_attempt_projection(),
 			'recovery_update' => self::recovery_status_projection(),
 			'mutation_performed' => false,
@@ -869,10 +892,14 @@ final class MAD4B_SCP_Self_Update {
 
 		$current = self::installed_identity();
 		$blockers = array();
+        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::check( (string) $identity['source_commit_sha'] ) : array();
+        if ( empty( $source_preflight['preflight_ready'] ) )
+            $blockers[] = 'signed_source_reconciliation_preflight_required';
 		$release_manifest = array();
 		$candidate_source = array();
 
-		if ( ! self::environment_allowed( true ) ) $blockers[] = 'staging_enrolled_write_profile_required';
+		if ( ! self::environment_allowed( true ) ) $blockers[] = 'enrolled_managed_write_profile_required';
 		if ( ! current_user_can( 'update_plugins' ) ) $blockers[] = 'update_plugins_capability_required';
 		if ( $identity['size_bytes'] < 1 || $identity['size_bytes'] > self::MAX_UPLOAD_BYTES ) $blockers[] = 'archive_size_out_of_bounds';
 		if ( ! empty( $current['source_commit_sha'] ) && hash_equals( $current['source_commit_sha'], $identity['source_commit_sha'] ) ) $blockers[] = 'already_on_exact_source_commit';
@@ -933,6 +960,7 @@ final class MAD4B_SCP_Self_Update {
 			'operation' => 'replace',
 			'channel' => $channel,
 			'current' => $current,
+            'source_reconciliation_preflight' => $source_preflight,
 			'target' => $identity,
 			'max_upload_bytes' => self::MAX_UPLOAD_BYTES,
 			'caller_url_allowed' => false,
@@ -943,7 +971,7 @@ final class MAD4B_SCP_Self_Update {
 			'embedded_provenance_required' => true,
 			'rollback_on_failed_readback' => true,
 			'release_channel_bound' => ! $staging_candidate,
-			'production_allowed' => false,
+			'production_allowed' => (bool) ( ! $staging_candidate && self::environment_allowed( true ) ),
 			'release_channel' => is_array( $release_manifest ) ? ( empty( $release_manifest ) ? array() : self::public_manifest( $release_manifest ) ) : array(),
 			'eligible' => empty( $blockers ),
 			'blockers' => array_values( array_unique( $blockers ) ),
@@ -964,7 +992,6 @@ final class MAD4B_SCP_Self_Update {
 		$plan['write_binding'] = array( 'expected_plan_sha256' => $plan['plan_sha256'] );
 		return $plan;
 	}
-
 
 	/**
 	 * A candidate matching the fixed, root-verified master release may carry
@@ -1180,7 +1207,7 @@ final class MAD4B_SCP_Self_Update {
         if ( 'installed_source_unresolvable' === $relationship ) {
             $state['recovery_guidance'] = array(
                 'state' => 'owner_review_required',
-                'staging_only' => true,
+                'staging_only' => false,
                 'exact_signed_release_required' => true,
                 'rollback_snapshot_required' => true,
                 'owner_oauth_step_up_required' => true,
@@ -1268,13 +1295,62 @@ final class MAD4B_SCP_Self_Update {
         ) );
     }
 
+    /** Staging uses the Host's pinned Git release router, not GitHub pointers. */
+    private static function staging_local_host_route_enabled() {
+        require_once __DIR__.'/class-mad4b-scp-package-route-resolver.php';
+        return MAD4B_SCP_Package_Route_Resolver::staging_local_route();
+    }
+
+    private static function staging_host_route_plan( $input ) {
+        $blockers = array( 'independent_original313_release_certificate_required',
+            'signed_original312_host_enrollment_required',
+            'original_owner_authority_required',
+            'per_site_write_grant_reconciliation_required' );
+        // The Host must independently bind site origin/UUID. A WordPress option
+        // cannot assert that a Host ticket, signer or Git checkout is valid.
+        $plan = array(
+            'contract' => self::NATIVE_PLAN_CONTRACT,
+            'plugin' => 'mad4b-site-control-plane/mad4b-site-control-plane.php',
+            'operation' => 'replace',
+            'channel' => 'host_pinned_local_git',
+            'route' => 'control_plane_host_local_git',
+            'host_operation_id' => 'host.source.release',
+            'host_route_is_external' => true,
+            'source_provider' => 'host_pinned_local_git',
+            'remote_git_required' => false,
+            'github_fallback_automatic' => false,
+            'fixed_manifest_url' => '',
+            'fixed_pointer_url' => '',
+            'caller_url_allowed' => false,
+            'caller_path_allowed' => false,
+            'caller_package_bytes_allowed' => false,
+            'host_signed_handoff_required' => true,
+            'host_release_evidence' => MAD4B_SCP_Package_Route_Resolver::host_release_evidence(),
+            'blockers_are_external_requirements' => true,
+            'release_certified' => false,
+            'backup_required' => true,
+            'embedded_provenance_required' => true,
+            'rollback_on_failed_readback' => true,
+            'production_allowed' => false,
+            'eligible' => false,
+            'blockers' => $blockers,
+            'reason' => isset( $input['reason'] ) ? sanitize_text_field( (string) $input['reason'] ) : '',
+            'mutation_performed' => false,
+            'authorizing' => false,
+        );
+        $plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan ) );
+        $plan['write_binding'] = array( 'expected_plan_sha256' => $plan['plan_sha256'] );
+        return $plan;
+    }
+
 	public static function native_plan( $input ) {
 		$input = is_array( $input ) ? $input : array();
+        if ( self::staging_local_host_route_enabled() ) return self::staging_host_route_plan( $input );
 		$current = self::installed_identity();
 		$manifest = self::fetch_manifest( true );
 		$blockers = array();
 
-		if ( ! self::environment_allowed( true ) ) $blockers[] = 'staging_enrolled_write_profile_required';
+		if ( ! self::environment_allowed( true ) ) $blockers[] = 'enrolled_managed_write_profile_required';
 		if ( ! current_user_can( 'update_plugins' ) ) $blockers[] = 'update_plugins_capability_required';
 		if ( is_wp_error( $manifest ) ) {
 			$blockers[] = $manifest->get_error_code();
@@ -1286,6 +1362,10 @@ final class MAD4B_SCP_Self_Update {
             if ( '' !== $lineage_blocker ) $blockers[] = $lineage_blocker;
 		}
 
+        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::check( (string) ( $target['source_commit_sha'] ?? '' ) ) : array();
+        if ( empty( $source_preflight['preflight_ready'] ) )
+            $blockers[] = 'signed_source_reconciliation_preflight_required';
 		$continuation_projection = self::continuation_policy_projection();
 		$authority_handoff = isset( $continuation_projection['authority_handoff'] ) && is_array( $continuation_projection['authority_handoff'] )
 			? $continuation_projection['authority_handoff']
@@ -1298,6 +1378,7 @@ final class MAD4B_SCP_Self_Update {
 			'channel' => 'governed_native_release_pull',
 			'current' => $current,
 			'target' => $target,
+            'source_reconciliation_preflight' => $source_preflight,
             'release_source_relationship' => isset( $relationship ) ? $relationship : 'unknown',
 			'fixed_manifest_url' => self::MANIFEST_URL,
 			'fixed_pointer_url' => self::POINTER_URL,
@@ -1316,7 +1397,7 @@ final class MAD4B_SCP_Self_Update {
 			'release_channel_bound' => true,
 			'authority_handoff' => $authority_handoff,
 			'continuation_policy' => $continuation_projection,
-			'production_allowed' => false,
+			'production_allowed' => (bool) self::environment_allowed( true ),
 			'eligible' => empty( $blockers ),
 			'blockers' => array_values( array_unique( $blockers ) ),
 			'reason' => isset( $input['reason'] ) ? sanitize_text_field( (string) $input['reason'] ) : '',
@@ -1332,6 +1413,9 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	public static function native_apply( $input, $bootstrap_revalidate = false ) {
+        if ( self::staging_local_host_route_enabled() )
+            return new WP_Error( 'mad4b_self_update_original_host_release_required',
+                'The Staging release is routed to the independent Original Host Broker. Direct WordPress native release pull is disabled.' );
 		$input = is_array( $input ) ? $input : array();
 		$expected = isset( $input['expected_plan_sha256'] ) ? strtolower( trim( (string) $input['expected_plan_sha256'] ) ) : '';
 		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/' , $expected ) ) return new WP_Error( 'mad4b_self_update_plan_digest_required', 'expected_plan_sha256 from the reviewed native release plan is required.' );
@@ -1475,7 +1559,11 @@ final class MAD4B_SCP_Self_Update {
 	private static function native_update_ui_state( $manifest = null ) {
 		$blockers = array();
 		if ( ! current_user_can( 'update_plugins' ) ) $blockers[] = 'update_plugins_capability_required';
-		if ( ! self::environment_allowed( false ) ) $blockers[] = 'native_update_environment_policy_blocked';
+        if ( ! self::environment_allowed( false ) ) {
+            $blockers[] = 'native_update_site_policy_blocked';
+            // Keep the established dual-channel CI/diagnostic reason stable.
+            $blockers[] = 'native_update_environment_policy_blocked';
+        }
 		if ( null === $manifest ) $manifest = self::fetch_manifest();
 		if ( is_wp_error( $manifest ) ) {
 			$blockers[] = sanitize_key( $manifest->get_error_code() );
@@ -1678,6 +1766,7 @@ final class MAD4B_SCP_Self_Update {
 		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) wp_die( 'POST required.', '', array( 'response' => 405 ) );
 		if ( ! is_admin() || ! current_user_can( 'update_plugins' ) ) wp_die( esc_html__( 'You are not allowed to update plugins.', 'mad4b-site-control-plane' ), '', array( 'response' => 403 ) );
 		check_admin_referer( 'mad4b_control_plane_native_update' );
+		$native_user_id = get_current_user_id();
 		if ( ! self::environment_allowed( false ) ) wp_die( esc_html__( 'MAD4B self-update is not enabled for this environment.', 'mad4b-site-control-plane' ), '', array( 'response' => 403 ) );
 
 		$manifest = self::fetch_manifest( true );
@@ -1725,8 +1814,7 @@ final class MAD4B_SCP_Self_Update {
 			}
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		$tmp = download_url( $manifest['package_url'], 30 );
+		$tmp = self::download_governed_release_to_protected_storage( $manifest );
 		if ( is_wp_error( $tmp ) ) {
 			self::persist_update_attempt( 'download_error', $manifest, $tmp->get_error_code() );
 			self::redirect_native_result( 'download_error', $tmp->get_error_code() );
@@ -1739,6 +1827,15 @@ final class MAD4B_SCP_Self_Update {
 			self::redirect_native_result( 'verify_error', $verified->get_error_code() );
 		}
 
+		// Reconfirm the same native administrator before the shared installer.
+		// The independent Agent authorization lane is not used or altered here.
+		if ( ! self::native_admin_update_principal_matches( $native_user_id ) ) {
+			@unlink( $tmp );
+			$details = array( 'filesystem_replacement_attempted' => false );
+			self::persist_update_attempt( 'apply_error', $manifest, 'mad4b_self_update_native_admin_changed', $details );
+			self::redirect_native_result( 'apply_error', 'mad4b_self_update_native_admin_changed', $details );
+		}
+
 		self::persist_update_attempt( 'applying', $manifest, '', array(), $bootstrap_mode ? 'wordpress_admin_candidate_drift_bootstrap' : 'wordpress_admin_plugin_update' );
 		$result = self::apply_verified_archive(
 			$tmp,
@@ -1746,7 +1843,8 @@ final class MAD4B_SCP_Self_Update {
 			$bootstrap_mode ? 'wordpress_admin_candidate_drift_bootstrap' : 'wordpress_admin_plugin_update',
 			'',
 			$verified,
-			$bootstrap_mode
+			$bootstrap_mode,
+			$native_user_id
 		);
 		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( is_wp_error( $result ) ) {
@@ -1766,6 +1864,27 @@ final class MAD4B_SCP_Self_Update {
 		$final_state = $bootstrap_mode ? 'bootstrap_success' : 'success';
 		self::persist_update_attempt( $final_state, $manifest, '', array(), $bootstrap_mode ? 'wordpress_admin_candidate_drift_bootstrap' : 'wordpress_admin_plugin_update' );
 		self::redirect_native_result( $final_state, '' );
+	}
+
+	/** Recheck request attribution; never mint a principal or bypass source trust. */
+	private static function native_admin_update_principal_matches( $expected_user_id ) {
+		return is_int( $expected_user_id ) && $expected_user_id > 0
+			&& 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' )
+			&& is_admin() && get_current_user_id() === $expected_user_id
+			&& current_user_can( 'update_plugins' )
+			&& self::environment_allowed( false );
+	}
+
+	/** Native request identity is accepted only on the two local admin channels. */
+	private static function replacement_principal_admission( $channel, $native_user_id ) {
+		$is_native = in_array( $channel, array( 'wordpress_admin_plugin_update', 'wordpress_admin_candidate_drift_bootstrap' ), true );
+		if ( $is_native && ! self::native_admin_update_principal_matches( $native_user_id ) ) {
+			return new WP_Error( 'mad4b_self_update_native_admin_changed', 'The original administrator is no longer eligible to replace the plugin.', array( 'filesystem_replacement_attempted' => false ) );
+		}
+		if ( ! $is_native && null !== $native_user_id ) {
+			return new WP_Error( 'mad4b_self_update_native_admin_channel_mismatch', 'Native administrator identity cannot authorize another update channel.', array( 'filesystem_replacement_attempted' => false ) );
+		}
+		return true;
 	}
 
     public static function native_host_setup_notice() {
@@ -2174,7 +2293,119 @@ final class MAD4B_SCP_Self_Update {
 		return $out;
 	}
 
-	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false ) {
+    /**
+     * Fail closed before a managed package replacement can restore an older
+     * Addon Registry or remove the enrolled Staging-only bootstrap guard.
+     * This is a structural monotonicity check, not a source/release approval.
+     * Whole-archive provenance and independent Host admission still apply.
+     */
+    private static function reviewed_archive_no_regression( $path ) {
+        if ( ! class_exists( 'ZipArchive' ) )
+            return new WP_Error( 'mad4b_forward_archive_zip_unavailable',
+                'ZipArchive is required for reviewed runtime regression checks.' );
+        $zip = new ZipArchive();
+        if ( true !== $zip->open( $path ) )
+            return new WP_Error( 'mad4b_forward_archive_invalid',
+                'Reviewed Control Plane archive cannot be opened.' );
+        $requires = array(
+            'mad4b-site-control-plane/includes/class-mad4b-scp-addon-registry.php' => array(
+                "'site_bound_certified_pair'",
+                "'unknown_pair_fallback' => 'shadow'",
+                '$certified_pair = 1 === $matching_certificates',
+                "'production_authorized' => false",
+                'site_profile_digest',
+            ),
+            'mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php' => array(
+                "environment_allowed( array( 'staging' ), 'write' )",
+                'MAD4B_SCP_Post_Update_Continuation::prepare',
+                'MAD4B_Release_Source_Admission::require_for_release',
+            ),
+        );
+        $seen = array();
+        try {
+            if ( $zip->numFiles > 10000 )
+                return new WP_Error( 'mad4b_forward_archive_excess_entries',
+                    'Reviewed archive entry count exceeds the existing maximum.' );
+            for ( $i = 0; $i < $zip->numFiles; ++$i ) {
+                $name = (string) $zip->getNameIndex( $i );
+                if ( ! isset( $requires[ $name ] ) ) continue;
+                if ( isset( $seen[ $name ] ) )
+                    return new WP_Error( 'mad4b_forward_archive_duplicate_guarded_file',
+                        'Reviewed archive contains conflicting guarded runtime entries.' );
+                $seen[ $name ] = true;
+                $stat = $zip->statIndex( $i );
+                if ( ! is_array( $stat ) || ! isset( $stat['size'] )
+                    || ! is_numeric( $stat['size'] ) || (float) $stat['size'] > 524288 )
+                    return new WP_Error( 'mad4b_forward_archive_guarded_file_size_invalid',
+                        'Reviewed runtime file exceeds the bounded guard limit.' );
+                $body = $zip->getFromIndex( $i );
+                if ( ! is_string( $body ) || strlen( $body ) > 524288 )
+                    return new WP_Error( 'mad4b_forward_archive_guarded_file_unreadable',
+                        'Reviewed runtime file could not be verified.' );
+                foreach ( $requires[ $name ] as $witness )
+                    if ( false === strpos( $body, $witness ) )
+                        return new WP_Error( 'mad4b_forward_archive_regression_denied',
+                            'Candidate would remove a reviewed live runtime safeguard.',
+                            array( 'path' => $name, 'mutation_performed' => false ) );
+            }
+            if ( count( $seen ) !== count( $requires ) )
+                return new WP_Error( 'mad4b_forward_archive_guarded_file_missing',
+                    'Candidate archive does not contain the reviewed protected runtime files.',
+                    array( 'mutation_performed' => false ) );
+            return true;
+        } finally {
+            $zip->close();
+        }
+    }
+
+    /**
+     * Source trust boundary, independent of the request principal and installer.
+     * The enrolled source verifier remains the only admitted provider; neither
+     * a WordPress user nor a local build receipt substitutes for its proof.
+     * A future provider must be separately qualified before it can be used.
+     */
+    private static function replacement_source_admission( array $target ) {
+        $sha = $target['source_commit_sha'] ?? '';
+        if ( ! is_string( $sha ) || ! preg_match( '/^[a-f0-9]{40}$/D', $sha ) )
+            return new WP_Error( 'mad4b_self_update_target_source_invalid', 'Exact source commit is required.' );
+        if ( ! is_callable( array( 'MAD4B_Release_Source_Admission', 'require_for_release' ) ) )
+            return new WP_Error( 'mad4b_release_preflight_verifier_missing', 'Signed Host source preflight is required.' );
+        $proof = MAD4B_Release_Source_Admission::require_for_release( $sha );
+        if ( is_wp_error( $proof ) ) return $proof;
+        if ( true !== $proof )
+            return new WP_Error( 'mad4b_release_source_preflight_required', 'The original source verifier did not admit this release.' );
+        return true;
+    }
+
+    /** Confirm the protected package is still the exact reviewed archive. */
+    private static function replacement_archive_binding( $path, array $target, array $verified ) {
+        $digest = $target['archive_sha256'] ?? null;
+        $size = $target['size_bytes'] ?? null;
+        if ( ! is_string( $digest ) || ! preg_match( '/^[a-f0-9]{64}$/D', $digest )
+            || ! is_int( $size ) || $size < 1 || $size > self::MAX_UPLOAD_BYTES
+            || ! is_string( $verified['archive_sha256'] ?? null )
+            || ! hash_equals( $digest, $verified['archive_sha256'] ) )
+            return new WP_Error( 'mad4b_self_update_replacement_archive_identity_invalid', 'Exact reviewed archive identity is required.', array( 'filesystem_replacement_attempted' => false ) );
+        clearstatcache( true, $path );
+        if ( ! is_file( $path ) || is_link( $path ) || ! is_readable( $path ) || filesize( $path ) !== $size )
+            return new WP_Error( 'mad4b_self_update_replacement_archive_changed', 'Protected archive changed before replacement.', array( 'filesystem_replacement_attempted' => false ) );
+        $current = hash_file( 'sha256', $path );
+        if ( ! is_string( $current ) || ! hash_equals( $digest, $current ) )
+            return new WP_Error( 'mad4b_self_update_replacement_archive_changed', 'Protected archive digest changed before replacement.', array( 'filesystem_replacement_attempted' => false ) );
+        return true;
+    }
+
+	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false, $native_user_id = null ) {
+        $principal_admission = self::replacement_principal_admission( $channel, $native_user_id );
+        if ( is_wp_error( $principal_admission ) ) return $principal_admission;
+        // Package-source admission is separate from actor admission.
+        // All existing channels still require the original source proof.
+        $source_admission = self::replacement_source_admission( $target );
+        if ( is_wp_error( $source_admission ) ) return $source_admission;
+        // The same fail-closed check applies to Native, upload, bootstrap,
+        // cron recovery and Selected-HEAD: never silently replace new guards.
+        $monotonic_archive = self::reviewed_archive_no_regression( $path );
+        if ( is_wp_error( $monotonic_archive ) ) return $monotonic_archive;
 		$runtime_php_files = isset( $verified_archive['runtime_php_files'] ) && is_array( $verified_archive['runtime_php_files'] )
 			? array_values( array_filter( array_map( 'strval', $verified_archive['runtime_php_files'] ) ) )
 			: array();
@@ -2347,6 +2578,22 @@ final class MAD4B_SCP_Self_Update {
                 $runtime_access = MAD4B_SCP_Runtime_Release_Set::revalidate_control_plane_bootstrap( array() );
                 if ( is_wp_error( $runtime_access ) || ! $runtime_access ) return is_wp_error( $runtime_access )
                     ? $runtime_access : new WP_Error( 'mad4b_self_update_runtime_step_up_changed', 'Runtime step-up became ineligible before replacement.' );
+            }
+
+			// Maintenance and continuation callbacks may have changed request identity.
+			$principal_admission = self::replacement_principal_admission( $channel, $native_user_id );
+			if ( is_wp_error( $principal_admission ) ) {
+				if ( ! empty( $continuation ) && class_exists( 'MAD4B_SCP_Post_Update_Continuation' ) ) MAD4B_SCP_Post_Update_Continuation::cancel( 'native_admin_changed', isset( $continuation['target_identity'] ) ? $continuation['target_identity'] : array() );
+				self::audit( $channel, $target, false, array( 'failure_phase' => 'pre_replacement_principal', 'failure_code' => $principal_admission->get_error_code(), 'filesystem_replacement_attempted' => false ) );
+				return $principal_admission;
+			}
+
+            $archive_binding = self::replacement_archive_binding( $path, $target, $verified_archive );
+            if ( is_wp_error( $archive_binding ) ) {
+                if ( ! empty( $continuation ) && class_exists( 'MAD4B_SCP_Post_Update_Continuation' ) )
+                    MAD4B_SCP_Post_Update_Continuation::cancel( 'replacement_archive_changed', isset( $continuation['target_identity'] ) ? $continuation['target_identity'] : array() );
+                self::audit( $channel, $target, false, array( 'failure_phase' => 'pre_replacement_archive_binding', 'failure_code' => $archive_binding->get_error_code(), 'filesystem_replacement_attempted' => false ) );
+                return $archive_binding;
             }
 
 			self::$managed_apply = true;
@@ -2550,8 +2797,17 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	private static function download_governed_release_to_protected_storage( array $manifest ) {
+		// A streamed transfer is bounded by the exact reviewed manifest size,
+		// plus one sentinel byte to detect an oversized response. Never accept
+		// a caller URL or use the transport budget as an authorization.
+		$expected_size = $manifest['size_bytes'] ?? null;
+		if ( ! is_int( $expected_size ) || $expected_size < 1 || $expected_size > self::MAX_UPLOAD_BYTES )
+			return new WP_Error( 'mad4b_self_update_manifest_size_invalid', 'Update package size is outside the bounded self-update budget.' );
 		$tmp = self::temp_archive_path();
 		if ( is_wp_error( $tmp ) ) return $tmp;
+		$available = @disk_free_space( dirname( $tmp ) );
+		if ( false !== $available && $available < $expected_size + 1 )
+			return new WP_Error( 'mad4b_self_update_native_storage_insufficient', 'Protected staging storage cannot hold the exact release archive.' );
 
 		$response = wp_safe_remote_get(
 			$manifest['package_url'],
@@ -2560,7 +2816,7 @@ final class MAD4B_SCP_Self_Update {
 				'redirection' => 3,
 				'stream' => true,
 				'filename' => $tmp,
-				'limit_response_size' => self::MAX_UPLOAD_BYTES + 1,
+				'limit_response_size' => $expected_size + 1,
 				'user-agent' => 'MAD4B-Site-Control-Plane/' . MAD4B_SCP_VERSION,
 				'headers' => array( 'Accept' => 'application/zip' ),
 			)
@@ -2574,8 +2830,9 @@ final class MAD4B_SCP_Self_Update {
 			return new WP_Error( 'mad4b_self_update_native_download_http_error', 'Governed Control Plane release returned a non-200 response.' );
 		}
 
+		clearstatcache( true, $tmp );
 		$size = @filesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		if ( false === $size || (int) $size !== (int) $manifest['size_bytes'] || (int) $size > self::MAX_UPLOAD_BYTES ) {
+		if ( false === $size || $size !== $expected_size ) {
 			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			return new WP_Error( 'mad4b_self_update_native_size_mismatch', 'Downloaded governed release size does not match the exact manifest.' );
 		}
@@ -2693,7 +2950,22 @@ final class MAD4B_SCP_Self_Update {
 		return $manifest;
 	}
 
+    /** Do not interpret a fixed GitHub offer as the selected local source.
+     * A local source observation is not an authenticated package manifest.
+     * This read-only check does not grant an installation or alter admission.
+     */
+    private static function local_manifest_selection_error() {
+        if ( ! self::staging_local_host_route_enabled() ) return null;
+        if ( ! is_callable( array( 'MAD4B_Release_Source_Admission', 'request' ) ) ) return null;
+        $selection = MAD4B_SCP_Package_Route_Resolver::source_selection( MAD4B_Release_Source_Admission::request() );
+        if ( ! $selection['selection_valid'] || 'local_integration' !== $selection['kind'] ) return null;
+        return new WP_Error( 'mad4b_self_update_local_package_manifest_required',
+            'The selected Local Git source requires its own verified package manifest; a GitHub release is not a substitute.' );
+    }
+
 	private static function cached_manifest() {
+        $selection_error = self::local_manifest_selection_error();
+        if ( is_wp_error( $selection_error ) ) return $selection_error;
 		$pointer = get_transient( self::POINTER_TRANSIENT );
 		if ( is_array( $pointer ) ) {
 			$valid_pointer = self::validate_pointer( $pointer );
@@ -2723,6 +2995,8 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	private static function fetch_manifest( $force = false ) {
+        $selection_error = self::local_manifest_selection_error();
+        if ( is_wp_error( $selection_error ) ) return $selection_error;
 		if ( ! $force ) {
 			$cached = self::cached_manifest();
 			if ( ! is_wp_error( $cached ) ) return $cached;
@@ -2918,8 +3192,15 @@ final class MAD4B_SCP_Self_Update {
 			$actual = isset( $provenance[ $field ] ) ? strtolower( trim( (string) $provenance[ $field ] ) ) : '';
 			if ( ! hash_equals( $target[ $field ], $actual ) ) return new WP_Error( 'mad4b_self_update_provenance_identity_mismatch', 'Embedded build provenance does not match the reviewed target.', array( 'field' => $field ) );
 		}
-		if ( isset( $provenance['version'] ) && '' !== trim( (string) $provenance['version'] ) && ! hash_equals( $target['version'], trim( (string) $provenance['version'] ) ) ) {
-			return new WP_Error( 'mad4b_self_update_provenance_version_mismatch', 'Embedded build version does not match the reviewed target.' );
+		// Canonical builds use control_plane_version; retain the legacy version
+		// check too. Reject inconsistent metadata before any replacement.
+		foreach ( array( 'control_plane_version', 'version' ) as $version_field ) {
+			if ( array_key_exists( $version_field, $provenance ) &&
+				( ! is_string( $provenance[$version_field] ) ||
+				'' === trim( $provenance[$version_field] ) ||
+				! hash_equals( $target['version'], trim( $provenance[$version_field] ) ) ) ) {
+				return new WP_Error( 'mad4b_self_update_provenance_version_mismatch', 'Embedded build version does not match the reviewed target.' );
+			}
 		}
 		return array( 'archive_sha256' => $sha, 'provenance' => $provenance, 'runtime_php_files' => array_values( array_unique( $runtime_php_files ) ) );
 	}
@@ -3144,25 +3425,35 @@ final class MAD4B_SCP_Self_Update {
 		);
 	}
 
+	/**
+	 * Normal signed release channel: enrolled Site Profile + managed runtime,
+	 * independent of the WordPress environment label. Write admission is
+	 * additionally required for mutations. This gate does not issue authority;
+	 * the exact manifest, approval, archive, backup and readback still apply.
+	 */
 	private static function environment_allowed( $remote ) {
-		$resolution = self::environment_resolution();
-		$environment = sanitize_key( (string) ( isset( $resolution['effective_environment'] ) ? $resolution['effective_environment'] : '' ) );
-		if ( $remote ) {
-			return 'staging' === $environment
-				&& class_exists( 'MAD4B_SCP_Site_Profile' )
-				&& MAD4B_SCP_Site_Profile::environment_allowed( array( 'staging' ), 'write' );
-		}
-		if ( in_array( $environment, array( 'local', 'development', 'staging' ), true ) ) return true;
-		return 'production' === $environment
-			&& defined( 'MAD4B_SCP_PRODUCTION_SELF_UPDATE_ENABLED' )
-			&& true === MAD4B_SCP_PRODUCTION_SELF_UPDATE_ENABLED
-			&& class_exists( 'MAD4B_SCP_Site_Profile' )
-			&& MAD4B_SCP_Site_Profile::environment_allowed( array( 'production' ), 'write' );
+		if ( ! class_exists( 'MAD4B_SCP_Site_Profile', false ) ) return false;
+		$site = MAD4B_SCP_Site_Profile::status();
+		if ( empty( $site['authority_ready'] ) || empty( $site['site_uuid'] )
+			|| ! MAD4B_SCP_Site_Profile::origin_enrolled()
+			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
+			|| ! MAD4B_SCP_Site_Profile::managed_runtime_enabled() ) return false;
+		return ! $remote || MAD4B_SCP_Site_Profile::write_enabled();
+	}
+
+	/** Narrow bootstrap when normal Write Authority is broken only by candidate drift. */
+	private static function bootstrap_site_eligible() {
+		if ( ! class_exists( 'MAD4B_SCP_Site_Profile', false ) ) return false;
+		$site = MAD4B_SCP_Site_Profile::status();
+		return ! empty( $site['authority_ready'] ) && ! empty( $site['site_uuid'] )
+			&& MAD4B_SCP_Site_Profile::configured()
+			&& MAD4B_SCP_Site_Profile::origin_enrolled()
+			&& MAD4B_SCP_Site_Profile::site_urls_match_enrollment();
 	}
 
 	/** Fixed-channel, root-trusted identity for an already installed manual replacement. */
 	public static function observed_release_target() {
-		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_observed_release_staging_required', 'Observed release convergence is Staging-only.' );
+		if ( ! self::environment_allowed( true ) ) return new WP_Error( 'mad4b_observed_release_site_authority_required', 'Observed release convergence requires exact enrolled managed write authority.' );
 		$manifest = self::fetch_manifest( true );
 		if ( is_wp_error( $manifest ) ) return $manifest;
 		$identity = MAD4B_SCP_Live_Acceptance_Observer::build_provenance_status();

@@ -1,0 +1,5 @@
+PASS sole inquiry property review only
+PASS multiple properties require verified options
+PASS paid nights require catalog
+PASS other modes require catalog
+PASS missing property not fabricated

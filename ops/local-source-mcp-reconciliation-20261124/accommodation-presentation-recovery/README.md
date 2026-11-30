@@ -1,0 +1,1 @@
+Exact historical recovery: MU loader b082a64ba6e9d82462b08d9e5191fd30ea90d806; component and JS 08ebf2a88f657864d802caad90928db42a1b33f2. All three files match both live sites. Two PHP lint and one JS syntax pass. Ten isolated mock-based behavior tests pass; BookingExperience provider is mocked and real integration is pending. No live writes or installation.

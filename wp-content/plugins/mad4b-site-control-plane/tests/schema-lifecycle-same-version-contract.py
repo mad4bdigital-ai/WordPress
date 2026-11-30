@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 ROOT=Path(__file__).resolve().parents[1]
 life=(ROOT/'includes/class-mad4b-scp-schema-lifecycle.php').read_text(encoding='utf-8')
 lease=(ROOT/'includes/class-mad4b-scp-runtime-maintenance-lease.php').read_text(encoding='utf-8')
@@ -12,7 +13,7 @@ build=(ROOT/'MAD4B-RUNTIME-BUILD.txt').read_text(encoding='utf-8')
 release_lines=[line.strip() for line in build.splitlines() if line.strip().startswith('release=')]
 assert len(release_lines)==1, release_lines
 release=release_lines[0].split('=',1)[1].strip()
-assert release.startswith('0.4.0-rc.'), release
+assert re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', release), release
 assert f"Version: {release}" in main
 assert f"define( 'MAD4B_SCP_VERSION', '{release}' );" in main
 assert 'hash_file' not in life

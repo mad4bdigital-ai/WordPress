@@ -1,0 +1,6 @@
+PASS deterministic archive mad4b-commerce
+PASS deterministic archive mad4b-experience
+PASS deterministic archive mad4b-platform
+PASS tampered postimage
+PASS wrong parent
+PASS partial selection

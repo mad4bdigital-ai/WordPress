@@ -1,0 +1,6 @@
+PASS 5 / 5
+PASS source:only_resource_defer
+PASS source:real_release_then_defer
+PASS source:observer-yields-to-existing-original-QA
+PASS wayfa:only_resource_defer
+PASS wayfa:real_release_then_defer

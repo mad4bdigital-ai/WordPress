@@ -1,0 +1,8 @@
+{
+  "original_sha256": "056e9aafb5c648aa37b20a60b9fad72f5c2f76a30fa5d4cd1445636059581efa",
+  "candidate_sha256": "56521a2406d1fe8e1f4aeed8a77f2c77749e777838056ca3976280c407223598",
+  "shared_call_sites": 6,
+  "active_registry_modified": false,
+  "execution_authorized": false,
+  "review_only": true
+}

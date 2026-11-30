@@ -5,6 +5,8 @@ define( 'WP_CLI', true );
 define( 'MAD4B_SCP_MCP_CLI_REQUEST', true );
 
 function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
+class WP_Error { public function __construct(...$args) {} }
+function is_wp_error($value) { return $value instanceof WP_Error; }
 function wp_get_environment_type() { return 'staging'; }
 
 class WP_CLI {
@@ -28,7 +30,7 @@ final class MAD4B_SCP_Live_Acceptance_Observer {
 			'manifest_valid' => true,
 			'runtime_manifest_match' => true,
 			'stale' => false,
-			'provenance_mismatch' => array(),
+			'provenance_mismatch' => false,
 			'source_commit_sha' => str_repeat( 'a', 40 ),
 		);
 	}
@@ -47,7 +49,9 @@ $expected = array(
 	'mad4b status',
 	'mad4b diagnostics schema',
 	'mad4b diagnostics runtime',
+	'mad4b diagnostics write',
 	'mad4b package verify',
+	'mad4b provider reconcile-plan',
 	'mad4b operations',
 );
 $actual = array_keys( WP_CLI::$commands );
@@ -67,7 +71,29 @@ foreach ( WP_CLI::$commands as $name => $callback ) {
 }
 
 $catalog = json_decode( end( WP_CLI::$lines ), true );
-$check( false === $catalog['write_commands_available'], 'CLI exposed write commands' );
+// The original core owns read-only commands; a separately governed scheduler
+// owns one bounded mutation. Validate the declared operation against real registrations.
+$check( true === $catalog['write_commands_available'], 'bounded scheduler declaration missing' );
+$check( false === $catalog['mcp_governed_write_enabled_by_cli'], 'CLI widened remote write authority' );
+$check( 'site-bound_content_readiness_scheduled_scan_only' === $catalog['write_scope'], 'CLI widened local mutation scope' );
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-cli-execution-context.php';
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-cli-readiness.php';
+$registered=array_keys(WP_CLI::$commands);
+$advertised=array();$writes=array();
+foreach($catalog['commands'] as $entry) {
+    $command=explode(' --',$entry['command'],2)[0];
+    $advertised[]=$command;
+    $check(isset(WP_CLI::$commands[$command]), 'advertised command lacks registered owner: '.$command);
+    if($entry['readonly']===false) {
+        $writes[]=$command;
+        $check($entry['operation']==='content_readiness.scheduled_scan' && $entry['host_vps_only']===true
+            && $entry['scope']==='site-bound_approved_local_schedule_only','unexpected mutation scope');
+    }
+}
+$advertised[]='mad4b operations';sort($advertised);sort($registered);
+$check($registered===$advertised,'registered and advertised command inventory differs');
+$check($writes===['mad4b readiness run'],'unexpected CLI mutation inventory');
+$check(WP_CLI::$commands['mad4b readiness run']===[MAD4B_SCP_CLI_Readiness::class,'run_command'],'wrong scheduler owner');
 $check( false === $catalog['generic_shell_available'], 'CLI exposed generic shell' );
 $check( false === $catalog['raw_sql_available'], 'CLI exposed raw SQL' );
 
@@ -90,4 +116,22 @@ foreach ( array(
 	$check( false === strpos( $source, $forbidden ), 'CLI contains forbidden mutation/command primitive: ' . $forbidden );
 }
 
+// CLI must forward only original selectors and preserve original plan truth.
+class MAD4B_SCP_Policy { public static $allowed=false; public static function can_read(){return self::$allowed;} }
+class MAD4B_SCP_Provider_Compatibility_Certification {
+    public static $calls=0; public static $changed=false;
+    public static function recertification_plan($input){
+        self::$calls++;
+        return ['read_only'=>true,'authorizing'=>false,'selector'=>$input,'reused_count'=>self::$changed?0:1,'steps'=>self::$changed?[['action'=>'run_behavioral_and_rollback_probe']]:[]];
+    }
+}
+$invoke=static function($args){call_user_func(WP_CLI::$commands['mad4b provider reconcile-plan'],[],$args);return json_decode(end(WP_CLI::$lines),true);};
+$check($invoke(['provider'=>'fixture'])['blocker']==='read_permission_required'&&MAD4B_SCP_Provider_Compatibility_Certification::$calls===0,'CLI provider plan must respect read policy');
+MAD4B_SCP_Policy::$allowed=true;
+$check($invoke(['provider'=>'fixture','force'=>true])['blocker']==='invalid_selector'&&MAD4B_SCP_Provider_Compatibility_Certification::$calls===0,'CLI provider plan refuses unsupported selectors');
+$plan=$invoke(['provider'=>'fixture','capability'=>'meta.write','ability'=>'fixture/update']);
+$check($plan['plan']['selector']===['provider_id'=>'fixture','capability_id'=>'meta.write','ability'=>'fixture/update']&&$plan['plan']['reused_count']===1&&$plan['plan']['steps']===[]&&!$plan['authorizing'],'CLI preserves eligible reuse without repeat probe');
+MAD4B_SCP_Provider_Compatibility_Certification::$changed=true;
+$plan=$invoke(['provider'=>'fixture']);
+$check($plan['plan']['reused_count']===0&&$plan['plan']['steps'][0]['action']==='run_behavioral_and_rollback_probe'&&!$plan['mutation_performed'],'CLI preserves changed capability probe requirement');
 echo "mad4b.wp-cli.readonly.v1: PASS\n";

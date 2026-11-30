@@ -12,13 +12,36 @@ class WP_Error {
 
 function sanitize_key( $value ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/i', '', (string) $value ) ); }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
-function current_user_can( $capability ) { return 'manage_options' === $capability; }
+$GLOBALS['fixture_admin'] = true;
+$GLOBALS['fixture_user'] = 1;
+function current_user_can( $capability ) { return $GLOBALS['fixture_admin'] && 'manage_options' === $capability; }
+function rest_url( $path ) { return 'https://staging.client.test/wp-json/' . $path; }
+class WP_REST_Server { const CREATABLE = 'POST'; const READABLE = 'GET'; }
+function register_rest_route( $namespace, $route, $definition ) { $GLOBALS['fixture_routes'][$namespace.$route] = $definition; }
 function admin_url( $path = '' ) { return 'https://staging.client.test/wp-admin/' . ltrim( (string) $path, '/' ); }
 function add_action( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {}
+function get_current_user_id() { return $GLOBALS['fixture_user']; }
+class MAD4B_SCP_Site_Profile {
+    public static $enrolled = true;
+    public static function user_is_enrolled($id) { return self::$enrolled && $id === 1; }
+}
+class MAD4B_SCP_AI_Approval {
+    const ABILITY = 'mad4b/approval-ai-decide';
+    public static $allowed = true;
+    public static $calls = 0;
+    public static function dashboard_projection() { return array('read_only'=>true); }
+    public static function delegation_status($ability,$input) {
+        self::$calls++;
+        if ($ability !== self::ABILITY) throw new RuntimeException('Wrong decision ability');
+        return array('allowed'=>self::$allowed,'blockers'=>self::$allowed?array():array('fixture_denied'));
+    }
+}
+
 
 class MAD4B_SCP_Adapter_Base {
     protected function schema( $properties, $required = array() ) { return array( 'type' => 'object', 'properties' => $properties, 'required' => $required ); }
-    protected function add_ability() {}
+    public $registered = array();
+    protected function add_ability($name, $label, $method, $permission, $schema) { $this->registered[$name] = array('method'=>$method,'permission'=>$permission,'schema'=>$schema); }
 }
 
 class MAD4B_SCP_Approval_Tickets {
@@ -46,6 +69,11 @@ class MAD4B_SCP_Servers {
     public static function provider_for_ability( $server, $ability ) {
         return 'mad4b-write' === $server && 'elementor/update-widget-settings' === $ability ? 'elementor' : null;
     }
+}
+
+class MAD4B_SCP_Original305_Incident_Review {
+    public static $projection = array();
+    public static function status() { return self::$projection; }
 }
 
 class MAD4B_SCP_Staging_Write_Authority {
@@ -109,6 +137,9 @@ MAD4B_SCP_Approval_Tickets::$binding = $exact_binding;
 $adapter = new MAD4B_SCP_Approval_Handoff_Adapter();
 $names = $adapter->ability_names();
 mad4b_handoff_assert( in_array( 'mad4b/approval-plan-reconcile', $names['read'], true ), 'Approval plan reconciliation must be exposed only as a read ability.' );
+mad4b_handoff_assert( in_array( 'mad4b/approval-ai-preflight', $names['read'], true ), 'AI preflight must remain a read-only ability.' );
+mad4b_handoff_assert( in_array( 'mad4b/approval-remote-status', $names['read'], true ), 'Remote status must remain a read-only ability.' );
+mad4b_handoff_assert( ! isset( $names['write'] ) || empty( $names['write'] ), 'Handoff adapter exposes no write lane.' );
 MAD4B_SCP_Approval_Repository::$result = array(
     'contract' => 'mad4b.approval-plan-reconciliation.v1',
     'found' => true,
@@ -161,4 +192,57 @@ MAD4B_SCP_Approval_Tickets::$binding = $stale;
 $result = $adapter->handoff( array( 'ticket_id' => $ticket_id ) );
 mad4b_handoff_assert( empty( $result['candidate_binding_exact'] ), 'Stale build fingerprint must fail closed.' );
 
+$preflight_input = array('ticket_id'=>$ticket_id,'decision'=>'approve',
+    'expected_payload_sha256'=>str_repeat('a',64),'expected_classification_sha256'=>str_repeat('b',64),
+    'operation_input'=>array());
+MAD4B_SCP_Approval_Tickets::$ticket = array('ability_name'=>'elementor/update-widget-settings','provider'=>'elementor','status'=>'pending');
+$before_ticket = MAD4B_SCP_Approval_Tickets::$ticket;
+$preflight = MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert(is_array($preflight) && $preflight['eligible_at_observation'] === true
+    && $preflight['next_ability'] === MAD4B_SCP_AI_Approval::ABILITY, 'Eligible preflight must identify original decision ability.');
+foreach (array('authorizing','mutation_performed','execution_authorized','decision_recorded') as $key)
+    mad4b_handoff_assert($preflight[$key] === false, 'Preflight must not authorize or mutate: '.$key);
+mad4b_handoff_assert($preflight['read_only'] === true && $preflight['requires_original_decision_revalidation'] === true, 'Preflight requires independent revalidation.');
+mad4b_handoff_assert(MAD4B_SCP_Approval_Tickets::$ticket === $before_ticket, 'Preflight changed the ticket.');
+MAD4B_SCP_AI_Approval::$allowed=false;
+$denied=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert(!$denied['eligible_at_observation'] && $denied['next_ability']==='', 'Denied preflight must not offer decision ability.');
+MAD4B_SCP_Approval_Tickets::$ticket['ability_name']='mad4b/original305-incident-review';
+$calls=MAD4B_SCP_AI_Approval::$calls;
+$incident=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert(!$incident['eligible_at_observation'] && $incident['independent_incident_review_required'] && MAD4B_SCP_AI_Approval::$calls===$calls,'Incident must not enter AI delegation preflight.');
+MAD4B_SCP_Site_Profile::$enrolled=false;
+mad4b_handoff_assert(is_wp_error(MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input)), 'Unenrolled caller must be denied.');
+
+// Shared REST/MCP route and permission boundary. No real ticket decision.
+MAD4B_SCP_Site_Profile::$enrolled=true;
+$adapter->register_abilities();
+MAD4B_SCP_Approval_Handoff_Adapter::register_remote_routes();
+mad4b_handoff_assert( isset( $GLOBALS['fixture_routes']['mad4b-central/v1/approval-handoff/ai/preflight'] ), 'Exact AI preflight REST route is registered.' );
+mad4b_handoff_assert( isset( $GLOBALS['fixture_routes']['mad4b-central/v1/approval-handoff/status'] ), 'Exact remote status REST route is registered.' );
+foreach (array('mad4b/approval-ai-preflight'=>'/approval-handoff/ai/preflight','mad4b/approval-remote-status'=>'/approval-handoff/status') as $ability=>$route) {
+    $a=$adapter->registered[$ability];
+    $r=$GLOBALS['fixture_routes']['mad4b-central/v1'.$route];
+    mad4b_handoff_assert(in_array($ability,$names['read'],true) && !in_array($ability,$names['admin'],true),'Read-only ability classification changed.');
+    mad4b_handoff_assert($a['permission']===$r['permission_callback'] && $a['method']===$r['callback'][1],'REST/MCP permission or handler drift.');
+    $GLOBALS['fixture_user']=0;
+    mad4b_handoff_assert(!call_user_func($a['permission']),'Anonymous request must be denied.');
+    $GLOBALS['fixture_user']=1;$GLOBALS['fixture_admin']=false;
+    mad4b_handoff_assert(!call_user_func($r['permission_callback']),'Nonadministrator must be denied.');
+    $GLOBALS['fixture_admin']=true;MAD4B_SCP_Site_Profile::$enrolled=false;
+    mad4b_handoff_assert(!call_user_func($a['permission']),'Unenrolled admin must be denied.');
+    MAD4B_SCP_Site_Profile::$enrolled=true;
+    mad4b_handoff_assert(call_user_func($r['permission_callback']),'Enrolled administrator may inspect.');
+}
+mad4b_handoff_assert(!isset($adapter->registered[MAD4B_SCP_AI_Approval::ABILITY]),'Handoff must not register the original mutating decision.');
+// The decision identifier is a reference to the original owner, never a
+ // new ability of this adapter. Check every exported inventory and route.
+$decision_ability = 'mad4b/approval-ai-decide';
+mad4b_handoff_assert(MAD4B_SCP_AI_Approval::ABILITY === $decision_ability,'Original AI decision identity drift.');
+foreach ($names as $surface => $inventory) {
+    mad4b_handoff_assert(!in_array($decision_ability,$inventory,true),'Decision unexpectedly advertised by handoff on '.$surface);
+}
+mad4b_handoff_assert(!array_key_exists($decision_ability,$adapter->registered),'Handoff must not register a decision alias.');
+
+// Success receipt is emitted only after every fail-closed assertion above.
 echo "mad4b.approval-handoff.runtime.v1: PASS\n";

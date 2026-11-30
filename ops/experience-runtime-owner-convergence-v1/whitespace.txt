@@ -1,0 +1,5 @@
+wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-city-geometry-and-intro.css:84: new blank line at EOF.
+wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-featured-listing-banner-parity.css:282: new blank line at EOF.
+wp-content/plugins/mad4b-experience/src/presentation/modules/366-mad4b-city-visible-image.php:47: new blank line at EOF.
+wp-content/plugins/mad4b-experience/src/presentation/modules/performance/jet-city-slider-image-size.php:31: new blank line at EOF.
+wp-content/plugins/mad4b-experience/src/presentation/modules/performance/newsletter-image-options-cache-sync.php:31: new blank line at EOF.

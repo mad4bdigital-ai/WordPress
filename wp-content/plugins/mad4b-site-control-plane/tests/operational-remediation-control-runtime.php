@@ -19,6 +19,8 @@ $ok = static function ( $passed, $message ) use ( &$tests ) {
 	if ( ! $passed ) { fwrite( STDERR, 'FAIL ' . $tests . ': ' . $message . PHP_EOL ); exit( 1 ); }
 };
 MAD4B_SCP_Operational_Remediation::register_abilities();
+$ok( MAD4B_SCP_Operational_Remediation::GUIDANCE_ABILITY === 'mad4b/operational-remediation-guidance', 'exact guidance ability identity' );
+$ok( isset( $registered['mad4b/operational-remediation-guidance'] ), 'guidance ability exists' );
 $ok( isset( $registered['mad4b/operational-remediation-status'] ), 'status ability exists' );
 $ok( isset( $registered['mad4b/operational-remediation-prepare'] ), 'preparation ability exists' );
 foreach ( $registered as $definition ) {
@@ -158,4 +160,28 @@ $ok( $native_not_ready_result['diagnostic_integrity_ready'] === true,
 $ok( $native_not_ready_result['native_staging_ready'] === false
 	&& $native_not_ready_result['staging_release_gates_ready'] === false,
 	'green convergence plan cannot override blocked native staging readiness' );
+// A coverage entry must point back to the same blocked gate.
+$wrong_gate = $plan;
+$wrong_gate['gate_action_coverage']['browser_runtime'] = array('deployment_identity_review');
+$r = MAD4B_SCP_Operational_Remediation::reduce($native,$wrong_gate);
+$ok(!$r['diagnostic_integrity_ready'] && in_array('remediation_action_binding_conflict:browser_runtime:deployment_identity_review',$r['plan_integrity_blockers'],true),'cross-gate coverage cannot invent a remediation path');
+$duplicate_path = $plan;
+$duplicate_path['gate_action_coverage']['browser_runtime'] = array('browser_acceptance','browser_acceptance');
+$r = MAD4B_SCP_Operational_Remediation::reduce($native,$duplicate_path);
+$ok(!$r['diagnostic_integrity_ready'],'duplicate action coverage rejected');
+$overlong_coverage = $plan;
+$overlong_coverage['gate_action_coverage']['browser_runtime'] = array_fill(0,33,'browser_acceptance');
+$r = MAD4B_SCP_Operational_Remediation::reduce($native,$overlong_coverage);
+$ok(in_array('remediation_gate_action_limit_exceeded:browser_runtime',$r['plan_integrity_blockers'],true),'coverage limit reported, not silently truncated');
+$oversized = $plan;
+for($i=count($oversized['actions']);$i<MAD4B_SCP_Operational_Remediation::MAX_ACTIONS;$i++){
+    $row=$plan['actions'][0];$row['action_id']='fixture_action_'.$i;
+    $oversized['actions'][]=$row;
+}
+$oversized['actions'][]=$plan['actions'][0];
+$r=MAD4B_SCP_Operational_Remediation::prepare_from_plan($oversized,'browser_acceptance',$sha,$source);
+$ok($r['state']==='DENIED'&&in_array('remediation_inventory_limit_or_shape_invalid',$r['blockers'],true),'duplicate beyond former slice limit cannot be ignored');
+$oversized_gates=$plan;
+$oversized_gates['blocking_gates']=array_fill(0,MAD4B_SCP_Operational_Remediation::MAX_GATES+1,'browser_runtime');
+$ok(MAD4B_SCP_Operational_Remediation::prepare_from_plan($oversized_gates,'browser_acceptance',$sha,$source)['state']==='DENIED','oversized gate inventory rejected');
 echo 'OPERATIONAL_REMEDIATION_RUNTIME: PASS ' . $tests . PHP_EOL;

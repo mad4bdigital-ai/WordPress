@@ -1,0 +1,22 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-destination-term-save-preflight.php",
+    "commit": "42d7d0d096579e246c517370d32240f665510939",
+    "sha256": "52e1a47bcb7a5bc8fa8fe750cb18c3bfc567799a9c69cf3a88dad822918c9d05"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-destination-permalink-invalidation.php",
+    "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+    "sha256": "6e48ceeb262883e475b6e96434766d76f3956cd7349d7d71c11a3f5aaaef611f"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-destination-parent-redirect.php",
+    "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+    "sha256": "611396253f6a25c02460155c2c184d87428ec4a1f1fdeb654ff858b284c0eeff"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-localized-destination-route.php",
+    "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+    "sha256": "c86a44324bec59be37f6f8b77d00cfbc6637910a982924b8ebcd4f35477c6b63"
+  }
+]

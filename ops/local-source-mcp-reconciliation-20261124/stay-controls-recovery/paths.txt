@@ -1,0 +1,5 @@
+007-mad4b-stay-price-layers-admin.php
+008-mad4b-stay-pricing-controls-panel.php
+mad4b-stay-pricing-admin/ui.js
+mad4b-stay-pricing-admin/ui.css
+mad4b-stay-pricing-admin/panel.html

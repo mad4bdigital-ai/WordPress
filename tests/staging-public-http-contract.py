@@ -124,4 +124,111 @@ with contextlib.redirect_stdout(io.StringIO()):
     bounded = mod.fetch("catalog", "/products/", target=targets[0])
 assert bounded['body_scan_complete'] is False and bounded['body_scan_bytes'] == mod.MAX_BODY
 assert bounded['json_inspection_state'] == 'deferred_body_budget'
+# The fixed REST/OAuth readiness suite has its own explicitly scoped target
+# inventory; it shares the same origin validator but never borrows routes.
+assert mod.readiness_matrix("") == []
+assert mod.readiness_matrix("[]") == []
+identities = [{k: v for k, v in target.items() if k != "routes"} for target in targets]
+assert mod.readiness_matrix(json.dumps(identities)) == [
+    {"id": "retail", "host": "shop.example.org"},
+    {"id": "education", "host": "learn.example.net"},
+    {"id": "services", "host": "practice.example.com"},
+]
+for invalid in (targets, [dict(identities[0], environment="production")],
+                [dict(identities[0], origin="https://user@shop.example.org")],
+                [identities[0], identities[0]], {"id": "not-a-list"}):
+    try:
+        mod.readiness_matrix(json.dumps(invalid))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid readiness inventory was accepted")
+# Test all four environments using the original operations suite offline.
+import runpy
+operations = runpy.run_path(str(root / "wp-content/plugins/mad4b-site-control-plane/tests/are-staging-operations-http-contract.py"))
+env_targets = [{"id": env, "origin": "https://" + env + ".example.org", "environment": env}
+               for env in ("local", "development", "staging", "production")]
+seen = []
+def operation_fixture(target, method, path, headers, body):
+    seen.append((target["environment"], method, path))
+    site = target["origin"]
+    if path == "/wp-json/mcp/mad4b-chatgpt":
+        return 401, b'{"error":"mad4b_oauth_bearer_required"}', {
+            "WWW-Authenticate": 'Bearer resource_metadata="' + site + '/.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt"'}
+    if "oauth-protected-resource" in path:
+        return 200, json.dumps({"resource": site + "/wp-json/mcp/mad4b-chatgpt",
+                                "authorization_servers": [site], "scopes_supported": ["mad4b:read"]}).encode(), {}
+    return 200, b"[]", {}
+with contextlib.redirect_stdout(io.StringIO()):
+    assert operations["main"]("", operation_fixture) == [] and not seen
+    env_records = operations["main"](json.dumps(env_targets), operation_fixture)
+assert len(env_records) == 4
+assert len([row for row in seen if row[1] == "POST"]) == 4
+assert all(row[0] == "staging" for row in seen if row[1] == "POST")
+assert all(not row["site_acceptance_certified"] and not row["authority_granted"] for row in env_records)
+assert len([row for row in seen if row[0] == "production"]) == 7
+before = len(seen)
+try:
+    operations["main"](json.dumps(env_targets + [{"id":"unknown","origin":"https://unknown.example.org","environment":"unknown"}]), operation_fixture)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Unknown environment accepted")
+assert len(seen) == before
+# Original Company Environment Registry V2 shape, independent of company names.
+registry = {"contract": "mad4b.company.environment-registry.v2", "live": True, "companies": {}}
+for index in range(3):
+    company = "fixture-" + str(index)
+    rows = {}
+    for env in ("local", "development", "staging", "production"):
+        rows[env] = {"company_id": company, "environment": env,
+                     "canonical_origin": "https://" + company + "-" + env + ".example.org",
+                     "site_uuid": "12345678-1234-1234-1234-123456789abc",
+                     "identity_evidence": {"source": "fixture", "profile_digest": "never-export-this"},
+                     "capabilities": {"identity.read": {"candidate_available": True, "execute_authorized": False}}}
+    registry["companies"][company] = {"company_id": company, "environments": rows}
+registry["companies"]["fixture-2"]["environments"]["local"]["site_uuid"] = None
+projected = mod.registry_operations_inventory(registry)
+assert projected["candidate_count"] == 11
+assert [len(batch) for batch in projected["target_batches"]] == [5, 5, 1]
+assert len(projected["excluded"]) == 1
+assert projected["review_required"] is True
+assert all(projected[key] is False for key in ("source_authentication_verified", "authorizing",
+                                              "site_acceptance_certified", "network_requests_performed",
+                                              "mutation_performed"))
+assert "never-export-this" not in json.dumps(projected)
+for batch in projected["target_batches"]:
+    assert len(mod.environment_operations_targets(json.dumps(batch))) == len(batch)
+for kind in ("binding", "duplicate", "bad-origin", "snapshot"):
+    bad = copy.deepcopy(registry)
+    row = bad["companies"]["fixture-0"]["environments"]["staging"]
+    if kind == "binding":
+        row["environment"] = "production"
+    elif kind == "duplicate":
+        row["canonical_origin"] = bad["companies"]["fixture-0"]["environments"]["production"]["canonical_origin"]
+    elif kind == "bad-origin":
+        row["canonical_origin"] = "https://user@example.org"
+    else:
+        bad["live"] = False
+    try:
+        mod.registry_operations_inventory(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid original registry projection: " + kind)
+print("ORIGINAL_ENVIRONMENT_REGISTRY_PROJECTION: PASS (bounded batches; no authority or network)")
+# Deployment checks consume one exact identity, not an arbitrary caller URL.
+for target in env_targets:
+    assert mod.deployment_target(json.dumps(env_targets), target["id"]) == target
+for raw, ident in (("", "staging"), (json.dumps(env_targets), ""),
+                   (json.dumps(env_targets), "unknown"),
+                   (json.dumps(env_targets), "https://production.example.org")):
+    try:
+        mod.deployment_target(raw, ident)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid deployment target selection")
+print("ENVIRONMENT_DEPLOYMENT_TARGET: PASS (all four environments; exact configured identity)")
+print("ENVIRONMENT_OPERATIONS_SCOPE: PASS (four environments; negative POST Staging only)")
 print("CONFIGURED_STAGING_HTTP: PASS (three business fixtures; no default targets; scoped public GET)")

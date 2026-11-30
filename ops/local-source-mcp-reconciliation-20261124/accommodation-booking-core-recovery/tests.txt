@@ -1,0 +1,15 @@
+PASS missing option defaults
+PASS invalid option defaults
+PASS display date only
+PASS invalid date rejected
+PASS deduplicate allowed units
+PASS disabled unit removed
+PASS margin preview only
+PASS zero quantity rejected
+PASS draft rejected
+PASS person night preview
+PASS room night
+PASS cabin mismatch
+PASS quantity basis rejected
+PASS per use quantity
+PASS missing FX rejected

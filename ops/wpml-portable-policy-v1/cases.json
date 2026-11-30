@@ -1,0 +1,148 @@
+[
+  {
+    "label": "301 tenant eligible non-six-language locale",
+    "module": "301",
+    "expected": 1
+  },
+  {
+    "label": "301 central eligible",
+    "module": "301",
+    "expected": 1,
+    "site": "central"
+  },
+  {
+    "label": "301 preview",
+    "module": "301",
+    "expected": 0,
+    "apply": false
+  },
+  {
+    "label": "301 policy absent",
+    "module": "301",
+    "expected": 0,
+    "policy": false,
+    "error": true
+  },
+  {
+    "label": "301 master disabled",
+    "module": "301",
+    "expected": 0,
+    "master": false,
+    "error": true
+  },
+  {
+    "label": "301 source excluded",
+    "module": "301",
+    "expected": 0,
+    "excluded": [
+      1
+    ],
+    "error": true
+  },
+  {
+    "label": "301 target excluded",
+    "module": "301",
+    "expected": 0,
+    "excluded": [
+      2
+    ]
+  },
+  {
+    "label": "301 wrong target trid",
+    "module": "301",
+    "expected": 0,
+    "wrong_trid": true
+  },
+  {
+    "label": "301 wrong target language",
+    "module": "301",
+    "expected": 0,
+    "wrong_lang": true
+  },
+  {
+    "label": "301 wrong target type",
+    "module": "301",
+    "expected": 0,
+    "wrong_type": true
+  },
+  {
+    "label": "301 bad backup readback",
+    "module": "301",
+    "expected": 0,
+    "bad_backup": true,
+    "error": true
+  },
+  {
+    "label": "305 tenant eligible non-six-language locale",
+    "module": "305",
+    "expected": 1
+  },
+  {
+    "label": "305 central eligible",
+    "module": "305",
+    "expected": 1,
+    "site": "central"
+  },
+  {
+    "label": "305 preview",
+    "module": "305",
+    "expected": 0,
+    "apply": false
+  },
+  {
+    "label": "305 policy absent",
+    "module": "305",
+    "expected": 0,
+    "policy": false,
+    "error": true
+  },
+  {
+    "label": "305 master disabled",
+    "module": "305",
+    "expected": 0,
+    "master": false,
+    "error": true
+  },
+  {
+    "label": "305 source excluded",
+    "module": "305",
+    "expected": 0,
+    "excluded": [
+      1
+    ],
+    "error": false
+  },
+  {
+    "label": "305 target excluded",
+    "module": "305",
+    "expected": 0,
+    "excluded": [
+      2
+    ]
+  },
+  {
+    "label": "305 wrong target trid",
+    "module": "305",
+    "expected": 0,
+    "wrong_trid": true
+  },
+  {
+    "label": "305 wrong target language",
+    "module": "305",
+    "expected": 0,
+    "wrong_lang": true
+  },
+  {
+    "label": "305 wrong target type",
+    "module": "305",
+    "expected": 0,
+    "wrong_type": true
+  },
+  {
+    "label": "305 bad backup readback",
+    "module": "305",
+    "expected": 0,
+    "bad_backup": true,
+    "error": true
+  }
+]

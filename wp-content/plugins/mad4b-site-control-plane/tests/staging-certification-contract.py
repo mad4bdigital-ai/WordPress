@@ -14,7 +14,7 @@ rest_compat = (ROOT / "includes/class-mad4b-scp-rest-compatibility.php").read_te
 rollback = json.loads((ROOT / "MAD4B-ROLLBACK-CANDIDATE.json").read_text(encoding="utf-8"))
 certified_providers = json.loads((ROOT / "config/certified-providers.json").read_text(encoding="utf-8"))
 runtime_build = (ROOT / "MAD4B-RUNTIME-BUILD.txt").read_text(encoding="utf-8")
-runtime_release_match = re.search(r"^release=(0\.4\.0-rc\.\d+)$", runtime_build, re.M)
+runtime_release_match = re.search(r"^release=((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$", runtime_build, re.M)
 if not runtime_release_match:
     raise SystemExit("runtime build release is missing or malformed")
 runtime_release = runtime_release_match.group(1)
@@ -25,7 +25,7 @@ def require(text, marker, label):
 
 require(main, f"Version: {runtime_release}", "plugin header matches runtime build release")
 require(main, f"define( 'MAD4B_SCP_VERSION', '{runtime_release}' );", "runtime constant matches runtime build release")
-if not re.fullmatch(r"0\.4\.0-rc\.\d+", runtime_release):
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", runtime_release):
     raise SystemExit(f"unexpected release-candidate version format: {runtime_release!r}")
 require(main, "class-mad4b-scp-staging-certification.php", "staging certification include")
 require(main, "MAD4B_SCP_Staging_Certification::boot();", "staging certification boot")

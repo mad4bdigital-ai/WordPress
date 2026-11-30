@@ -29,6 +29,11 @@ final class MAD4B_SCP_Acceptance_Verdict_Reducer {
         }
         $browser_status = ! $needs_browser ? 'NOT_APPLICABLE'
             : ( $browser_verified ? 'PASS' : 'INCOMPLETE_EVIDENCE' );
+        // A provider's PASS is not proof that the requested semantic assertion ran.
+        // Retain the reported verdict, but do not mark its evidence complete.
+        if ('PASS' === $verdict && 'semantic' === $suite && !$semantic_verified) {
+            $incomplete = array_values(array_unique(array_merge($incomplete,array('semantic_parity_not_verified'))));
+        }
         $overall = 'PASS' === $verdict && ( ( $needs_browser && ! $browser_verified ) || ! empty( $incomplete ) )
             ? 'INCOMPLETE_EVIDENCE' : $verdict;
 		$tests = array();

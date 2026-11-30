@@ -270,6 +270,7 @@ final class MAD4B_SCP_AI_Approval {
 				if ( 'mutation' !== ( isset( $ticket['ticket_class'] ) ? (string) $ticket['ticket_class'] : '' ) ) $blockers[] = 'ai_approval_ticket_class_denied';
 				$ability = isset( $ticket['ability_name'] ) ? (string) $ticket['ability_name'] : '';
 				$provider = isset( $ticket['provider'] ) ? sanitize_key( (string) $ticket['provider'] ) : '';
+				if ( 'mad4b/original305-incident-review' === $ability || 'mad4b-original305-incident' === $provider ) $blockers[] = 'independent_original_incident_authority_required';
 				$ticket_server = sanitize_key( isset( $ticket['server_id'] ) ? (string) $ticket['server_id'] : '' );
 				$bounded_developer_ticket = 'mad4b-developer' === $ticket_server && in_array( $ability, array( 'mad4b/developer-workspace-apply', 'mad4b/developer-workspace-promote' ), true ) && 'core' === $provider;
 				if ( 'mad4b-write' !== $ticket_server && ! $bounded_developer_ticket ) $blockers[] = 'ai_approval_server_denied';

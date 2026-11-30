@@ -1,0 +1,25 @@
+{
+  "authorizing": false,
+  "contract": "mad4b.database-router.historical-audit.v1",
+  "current_registry_readback": {
+    "compatibility": "PASS",
+    "historical_index_acceptance": "UNRESOLVED",
+    "index_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+    "indexed_plans_observed": 18,
+    "original305_hold_present": true,
+    "providers_verified": 6,
+    "timer_enabled_observed": true,
+    "worker_boundary": "PASS"
+  },
+  "historical_checks": {
+    "failed": 0,
+    "passed": 3
+  },
+  "historical_commit": "7ec14c359ed6a057391491be5aa9384d9ccb57f6",
+  "historical_evidence_modified": false,
+  "live_mutation_performed": false,
+  "read_only": true,
+  "router_owner_claim": "MISSING",
+  "scope": "Historical tests passed at original revision; current registry compatibility is separate from historical admission and timer HOLD. No acceptance of unknown registry fingerprint.",
+  "source_commit": "ae33e268f76ab56a6a2b717f11b3f8b501bdc412"
+}

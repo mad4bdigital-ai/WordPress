@@ -1,0 +1,135 @@
+# MAD4B Cache Lifecycle — 1.0.6 review candidate
+
+- Recover the original private-context rules from two matching installed sources (SHA-256 32e2c50189b52a66e6a53aafa5026f3e874b8879196d783bdb29e23a459e967a).
+- Preserve live additive JetEngine relation dependency discovery, bounded Cron verification, and targeted rate-parent invalidation.
+- Single release identity across plugin header, provider manifest, status and HTTP header. Existing configuration migration version 1.1.0 and option keys remain unchanged.
+- Refuse to overwrite existing private rules when the bundled policy file is missing or malformed.
+
+No live activation, cache purge, or provider certification is authorized by this candidate.
+
+## 1.0.7 review candidate
+
+Cross-plugin integration identified missing actual Country and Nationality cookie names. Classify those at origin and in the bundled LiteSpeed policy. Align the bundled query rules with origin WCML and travel-date context. Policy migration version 1.1.1; deployment and server-specific cache key verification still required.
+
+
+## Integration source reconciliation — 2026-11-26
+
+- Reconcile the reviewed 1.0.7 candidate while retaining the bounded, read-only Cron verification and purge_reissued=false behavior. The verifier checks at most three routes, uses a three-second request timeout and a twelve-second wall budget; it never schedules a second purge.
+- Keep plugin header, runtime constant, provider manifest, status and response header on one version identity. Private-context policy migration is 1.1.1 and refuses a missing, linked or malformed policy file.
+- Cover the actual Country and Traveller Nationality preference cookies at both origin and LiteSpeed, plus WCML and travel-date query context. Analytics query parameters remain public.
+- JetEngine relation impact is a positive-only preview over known public relation edges. It reads active relations, aggregates duplicate definitions, caps relation discovery at 200, relation rows at 100 and property traversal at 40. Missing providers, invalid definitions, exceptions and overflow remain unproven; no negative dependency is certified.
+- The historical booking-cache fixture calls a superseded Form6 booking_form API not present in the current integration source. It is deliberately not imported. The focused cache-personalization contract tests the current switcher constants and cache policy without downgrading the booking integration.
+
+Qualification is source-only in an isolated PHP 8.5 container. No live activation, .htaccess mutation, cache purge, pricing mutation, booking mutation or provider certification is performed by this reconciliation.
+
+## 1.0.8 route ledger transaction boundary
+
+Enqueue and verification acknowledgement use the same existing option-ledger transaction owner. Both refuse an already active caller transaction, disabled autocommit, unobservable connection state, invalid stored ledger, failed write, failed commit or detected connection replacement. Only the original owned transaction may be rolled back. Object-cache deletion and the original one-time URL purge occur outside a successfully observed commit. Stale acknowledgements do not rotate or purge routes. Cron remains read-only with respect to purge dispatch.
+
+The fault-injection test covers both consumers using the real runtime classes and a database double; it does not certify automatic wpdb reconnect races during a statement, ambiguous commit recovery, actual LiteSpeed delivery, durable retry of a rejected enqueue, or cache availability. A rejected enqueue is not a persisted outbox event. The existing shutdown accumulator is request-local. Durable postcommit delivery and commercial provider admission remain separate. No live setting or cache changed.
+
+## 1.0.9 persistent first-delivery evidence
+
+The existing route ledger now includes delivery_state READY on newly committed
+revisions only. A revision-scoped transaction changes READY to ENTERED before
+the original LiteSpeed action is invoked. The same token and revision guard
+the completion observation. HOOK_RETURNED means the action returned, not a
+provider receipt; UNCERTAIN or ENTERED means the outcome needs observation.
+Neither is automatically redelivered. Legacy pending rows lack entry evidence
+and are not automatically replayed. The existing five-minute hook runs a
+bounded first-delivery scan (three routes) before its unchanged HTTP verification
+budget; the immediate enqueue path attempts up to twelve first deliveries.
+READY rows remain outside verification until entered. Delivery and verification
+read the original stored ledger, not a potentially stale options cache.
+The enqueue return denotes persisted URLs, not completed provider delivery.
+The new states appear in the existing status snapshot (which uses get_option).
+
+Tests cover absent provider, initial delivery recovery, exception, lost completion,
+reentrant claim, superseded revision, bounded backlog and legacy rows. This is
+not exactly-once provider delivery or an atomic outbox for external commercial
+mutations: a crash after ENTERED but before the action is conservatively
+ambiguous, as is provider shutdown or response loss. No automatic retry of an
+ambiguous native effect is claimed. A source mutation and this route enqueue
+are not yet committed atomically. Native provider receipts, outage/concurrent
+repopulation tests, real WordPress/MariaDB transaction qualification for this
+runtime, and wpdb reconnect races remain open. No live installation, cache purge,
+authority change or commercial write performed.
+
+### Real database and persistent-cache acceptance
+
+The original isolated process runner now supports route-delivery mode. Nine
+fresh PHP processes passed 43 assertions against the unchanged 1.0.9 runtime
+with real WordPress, MariaDB and the existing CI Redis options drop-in. A
+missing provider leaves a READY revision persisted. A deliberately stale Redis
+ledger does not hide it from recovery. The test callback observes ENTERED
+outside the database transaction; completed and uncertain attempts are not
+replayed, and a new revision can be delivered independently. Final native
+option reads and raw database bytes agree, and an existing caller transaction
+remains intact. The fixture's initial installation flag and a phase name
+collision with the previous outage test were corrected before the successful
+run. No production runtime changes were needed in this batch.
+
+The callback is synthetic, not LiteSpeed or an independent provider receipt.
+Redis socket outage, simultaneous processes, ambiguous COMMIT, commercial
+atomic enqueue, and actual tenant dependency delivery are not qualified by
+this sequential fixture. No live install, cache purge or commercial write.
+
+## 1.0.10 shared route intent construction and atomic fixture
+
+The existing enqueue path now uses build_route_intents() to construct its
+route rows without persistence or delivery. It is not an authority, mutation
+or generic SQL interface. The existing isolated process runner adds atomic-route
+mode: 44 checks across nine PHP processes, using the original ledger and
+runtime recovery, with a fixed synthetic serialized metadata row and
+fixture-only transaction SQL. Independent connections verify that the typed
+data and READY intent commit together or roll back together. Simulated exit
+before delivery leaves both persisted; the original runtime recovers the
+intent despite a stale Redis view. Inverse exchange creates a distinct
+revision and restores the exact bytes. The existing 43-check real route
+delivery fixture and 93 source/behavior checks also passed.
+
+The production enqueue still owns its separate transaction. The fixture is
+not a production commercial outbox implementation, and no caller-transaction
+write interface or new commercial provider was introduced. The existing
+Control Plane transaction guard must be integrated with an independently
+qualified owner operation, including physical storage topology, exact
+scope and transaction ownership, cache effects, and receipt verification.
+The callback is synthetic, not LiteSpeed. Ambiguous commit, concurrent
+claims and actual tenant dependency coverage remain open. No live data,
+authority, cache configuration or installation changed.
+
+### Original transaction ownership acceptance
+
+The atomic-route fixture now uses the actual Control Plane schema, topology
+and database transaction guard for begin, observation, commit and rollback.
+All 59 real-engine checks passed. The guard retains the original writer
+topology and connection fingerprint internally, rejects altered lease
+topology/fingerprint, and exposes a non-authorizing observation of the active
+owned transaction without returning its token. Existing guard and topology
+hermetic suites also passed. The fixture separately checks that the synthetic
+WordPress postmeta and options tables are InnoDB; the governance guard's
+storage scope remains the existing outbox table, not a new certified
+commercial storage scope. The fixture SQL is not a deployed writer.
+No operation manifest, authority policy, approval, runtime provider admission
+or live data was changed. A production owner operation still needs exact
+commercial scope and physical table qualification, atomic intent persistence
+through its admitted transaction, independent receipts, and actual provider
+delivery. No live release is claimed.
+
+### Native typed storage observation
+
+The original SCP schema now observes the two native WordPress tables needed
+for typed metadata and the route ledger. Names derive from the current
+wpdb properties and prefix; InnoDB, required column types, single primary
+keys, a usable post_id lookup and full unique option_name lookup are
+observed, with a same-writer topology check and deterministic digest.
+No native table is added to the governance DDL registry. The disposable
+schema fixture passed 17 checks, including rejection of MyISAM, missing
+post lookup, nonunique option identity and narrow meta_value storage.
+The existing atomic-route fixture passed 65 checks, binding its original
+guard lease to the observed writer and checking the native storage digest
+again before commit. This observation is not an enrolled write capability,
+a complete physical schema certification or proof of locked metadata against
+all concurrent DDL. The production commercial executor, precise resource
+scope, cache effects and independent signed receipt remain pending. No
+live database, authority, cache or installation was changed.

@@ -7,9 +7,21 @@ ROOT=Path(__file__).resolve().parents[4]
 reg=json.loads((ROOT/"wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json").read_text())
 sources=reg["sources"]
 assert reg["default_execution"]=="deny_until_exact_artifact_certified"
-assert len(sources)==2 and len({s["id"] for s in sources})==2
-legacy=next(s for s in sources if s["id"]=="etg-dynamic-filter-seo-bridge")
-neutral=next(s for s in sources if s["id"]=="dynamic-filter-seo-bridge")
+# The registry now contains multiple provider families. Keep global ID
+# uniqueness, then enforce the exact two DFSB identities independently.
+by_id={s["id"]: s for s in sources}
+assert len(by_id)==len(sources), "Duplicate cross-plugin source identity"
+dfsb_ids={"etg-dynamic-filter-seo-bridge","dynamic-filter-seo-bridge"}
+assert dfsb_ids <= by_id.keys(), "Missing reviewed DFSB source"
+assert {s["id"] for s in sources if s["provider_id"] in dfsb_ids}==dfsb_ids, "Ambiguous DFSB provider identity"
+legacy=by_id["etg-dynamic-filter-seo-bridge"]
+neutral=by_id["dynamic-filter-seo-bridge"]
+assert legacy["review_state"]=="legacy_retirement_pending"
+assert legacy["replacement_source_id"]==neutral["id"]
+assert legacy["candidate_state"]=="REVIEW_ONLY_SOURCE_PINNED"
+assert legacy["package_certification"]=="pending"
+assert all(legacy[x]=="" for x in
+   ("source_commit_sha","artifact_sha256","artifact_version","production_promotion_attestation"))
 assert legacy["candidate_source_commit_sha"]=="76ef918d8485c42e92dd38b3725efd4de5471556"
 assert legacy["candidate_artifact_version"]=="0.4.0-alpha.13"
 assert legacy["provider_id"]=="etg-dynamic-filter-seo-bridge"

@@ -115,7 +115,9 @@ final class MAD4B_SCP_Core_Content_Modeling_Adapter extends MAD4B_SCP_Adapter_Ba
 				'content',
 				false,
 				true,
-				false
+				false,
+				'post_creation',
+				array('type_parameter'=>'post_type','binding_meta_key'=>self::POST_BINDING_META,'target_kind'=>'post-create')
 			);
 		}
 
@@ -138,7 +140,9 @@ final class MAD4B_SCP_Core_Content_Modeling_Adapter extends MAD4B_SCP_Adapter_Ba
 				'content',
 				false,
 				true,
-				false
+				false,
+				'term_creation',
+				array('type_parameter'=>'taxonomy','binding_meta_key'=>self::TERM_BINDING_META,'target_kind'=>'term-create')
 			);
 		}
 
@@ -161,7 +165,9 @@ final class MAD4B_SCP_Core_Content_Modeling_Adapter extends MAD4B_SCP_Adapter_Ba
 				'content',
 				false,
 				true,
-				false
+				false,
+				'taxonomy_membership',
+				array('id_parameter'=>'object_id','taxonomy_parameter'=>'taxonomy','terms_parameter'=>'term_ids','expected_parameter'=>'expected_term_ids','append_parameter'=>'append')
 			);
 		}
 	}

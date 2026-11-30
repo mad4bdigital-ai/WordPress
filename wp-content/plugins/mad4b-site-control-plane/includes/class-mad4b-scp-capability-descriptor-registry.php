@@ -59,6 +59,20 @@ final class MAD4B_SCP_Capability_Descriptor_Registry {
 		catch ( Throwable $error ) { return self::binding_failure( $error, $name ); }
 	}
 
+	/** Live descriptive metadata only; not part of the signed descriptor binding. */
+	public static function native_principal_observation( $name ) {
+		$provider = 'MAD4B_SCP_Delegation_Mode';
+		if ( ! is_callable( array( $provider, 'native_write_abilities' ) ) || ! is_callable( array( $provider, 'selected_mode' ) ) ) return null;
+		if ( ! in_array( $name, $provider::native_write_abilities(), true ) ) return null;
+		return array(
+			'provider' => 'wordpress_native_principal',
+			'principal_mode' => $provider::selected_mode(),
+			'scope' => 'local_wordpress_only',
+			'actor_and_operation_revalidation_required' => true,
+			'authorizing' => false,
+		);
+	}
+
 	private static function describe_impl( $name ) {
 		$canonical_name = MAD4B_SCP_Canonicalization::ability_name( $name );
 		if ( is_wp_error( $canonical_name ) ) return $canonical_name;
@@ -122,6 +136,7 @@ final class MAD4B_SCP_Capability_Descriptor_Registry {
 		// live execution checks. A descriptor is structural evidence, not authority.
 		$row['authority_snapshot_is_grant'] = false;
 		$row['authority_revalidation_required'] = true;
+		$row['native_principal_observation'] = self::native_principal_observation( $name );
 		return $row;
 	}
 }

@@ -1,0 +1,18 @@
+PASS default request only
+PASS unknown field
+PASS boolean id
+PASS negative id
+PASS inherit
+PASS native form id
+PASS foreign shortcode
+PASS compound shortcode
+PASS request only
+PASS deposit_25 preview only
+PASS deposit_50 preview only
+PASS full_100 preview only
+PASS mixed currency
+PASS unverified source
+PASS negative amount
+PASS infinite amount
+PASS JPY minor units
+PASS KWD minor units

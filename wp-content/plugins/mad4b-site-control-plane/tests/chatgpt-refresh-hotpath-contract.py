@@ -224,7 +224,7 @@ assert "MAD4B_SCP_MCP_Request_Scope::current_request_requires_mcp_runtime() ) re
 assert "defined( 'WP_CLI' )" in reconcile
 assert "0 === strpos( $page, 'mad4b-control-plane' )" in reconcile
 
-runtime_release_match = re.search(r"^release=(0\.4\.0-rc\.\d+)$", runtime_build, re.M)
+runtime_release_match = re.search(r"^release=(0\.4\.(?:0-rc\.\d+|(?:0|[1-9]\d*)))$", runtime_build, re.M)
 assert runtime_release_match, "runtime release marker missing"
 runtime_release = runtime_release_match.group(1)
 assert f"Version: {runtime_release}" in entry
@@ -563,11 +563,15 @@ for marker in (
 assert "MAD4B_REQUIRE_RUNTIME_IDENTITY" not in external_diagnostic_workflow
 
 for marker in (
-    "name: MAD4B ETG Deployment Readiness",
+    "name: MAD4B Environment Deployment Readiness",
     "workflow_dispatch:",
     "workflow_call:",
     "if: github.event_name != 'pull_request'",
-    "ETG exact runtime deployment gate",
+    "Environment exact runtime deployment gate",
+        "MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON",
+        "deployment_target",
+        "target_environment",
+        "production_mutation_authorized",
     "build-provenance:source_commit_sha_mismatch",
     "wpml_contract_compatible",
 ):

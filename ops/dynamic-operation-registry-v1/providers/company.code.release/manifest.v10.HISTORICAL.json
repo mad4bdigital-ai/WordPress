@@ -1,0 +1,65 @@
+{
+  "contract": "mad4b.dynamic-operation-provider.v1",
+  "operation_id": "company.code.release",
+  "provider": "mad4b-company-release",
+  "version": 10,
+  "plan_contract": "mad4b.company-code-release.plan.v1",
+  "handler": {
+    "path": "company-code-release-v1/original_313_host_handler.py",
+    "sha256": "b1c758b61a68205d839ac4e3fcdaab0aafd84686b49639912eec3e8510899f7f"
+  },
+  "verifier": {
+    "path": "company-code-release-v1/original_313_independent_readback.py",
+    "sha256": "ccdd0aa3fabe7a1096a85c46bc1d3214e6e9658599a4cb41345c2fd182751c02"
+  },
+  "evidence_schema": "code_release.v2",
+  "evidence": {
+    "path": "dynamic-operation-registry-v1/providers/company.code.release/evidence-schema.json",
+    "sha256": "f6f2d74ad17b9364ddc4137c61013eb85ed3d0b4eb9f9ef87a5c3a97b76041df"
+  },
+  "command": {
+    "format": "wpcli.argv.json.v1",
+    "mode": "plan_sha256",
+    "bound_operation_id": "company.code.release",
+    "prefix": [
+      "mad4b",
+      "company-code-release",
+      "apply"
+    ],
+    "flag": "--plan_sha256="
+  },
+  "dependencies": [
+    {
+      "path": "company-code-release-v1/capability_acceptance.py",
+      "sha256": "f22bb14fdfb7ae57f39e86f7154d80d4727bbcf1f950a4a70edd92fe3594b994"
+    },
+    {
+      "path": "company-code-release-v1/company_code_release.py",
+      "sha256": "a3963c32a0d10bb46bb975574dadcaeec6334406d604c55531510367ce6b2ff6"
+    },
+    {
+      "path": "company-code-release-v1/company_lifecycle_broker.py",
+      "sha256": "1fb09ba2e8b9ecdd74124087bdb0f14a98d00684e3ccf54e851f12d7f8821ecf"
+    },
+    {
+      "path": "company-code-release-v1/original_313_code_release_contract.py",
+      "sha256": "28174f5f93c04873f12fc52e4b8245d16f57bb932a2fcb472c352c5dcb3d7725"
+    },
+    {
+      "path": "release-source-host-v1/canonical_source_read.py",
+      "sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24"
+    },
+    {
+      "path": "release-source-host-v1/source_preflight.py",
+      "sha256": "9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d"
+    },
+    {
+      "path": "release-source-host-v1/host_worker.py",
+      "sha256": "4a38a8e7ca35518f2abf2dbe5f035b59400702728244486c89f527a372d97478"
+    },
+    {
+      "path": "release-source-host-v1/central_source_identity.py",
+      "sha256": "7d240da6270f86f530208c5b8bac9b8a3712265bef9c7c862e712c48ed96ae7f"
+    }
+  ]
+}

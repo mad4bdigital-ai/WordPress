@@ -1,0 +1,56 @@
+{
+  "parent": "89841a1a26741a895aa8cf242af64a00a00b70b5",
+  "files": [
+    {
+      "path": "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+      "sha256": "fa5ee1c2d80371ab00404abb2ca0bd712590ca422fb82df27844d855de6840bd"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+      "sha256": "680b881a6dfdc29cb8135d77998c9ab66c68c49fe59eccec51e49ae869924dea"
+    }
+  ],
+  "group": [
+    [
+      "audience-resolver.php",
+      [
+        "pricing_audience_quote",
+        "pricing_audience_display"
+      ]
+    ],
+    [
+      "strategy-registry.php",
+      [
+        "shared_product_tour_context",
+        "shared_product_strategy_types",
+        "shared_product_strategy_policy",
+        "shared_product_resolve_strategy",
+        "shared_product_strategy_quote"
+      ]
+    ],
+    [
+      "quote-snapshot-readonly-v1.php",
+      [
+        "shared_product_quote_snapshot"
+      ]
+    ],
+    [
+      "rate-date-eligibility-readonly-v1.php",
+      [
+        "shared_product_booking_v2_rate_iso",
+        "shared_product_booking_v2_rate_effective_window",
+        "shared_product_booking_v2_rate_covers_date",
+        "shared_product_booking_v2_rate_covers_window"
+      ]
+    ],
+    [
+      "extra-source-quote.php",
+      [
+        "shared_product_extra_source_visible",
+        "shared_product_extra_source_quote"
+      ]
+    ]
+  ],
+  "release_authorized": false,
+  "live_mutation": false
+}

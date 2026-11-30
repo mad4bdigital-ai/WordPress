@@ -94,3 +94,76 @@ python3 -m py_compile tools/mad4b-local-ci-parity.py
 ```
 
 The feature cannot claim end-to-end certification until these tests, actual matrix fixture execution and Hostinger Staging acceptance succeed on one immutable SHA. Do not update `master` or Production based only on this offline evidence.
+
+## Shared database-backed runtime acceptance (separate from offline parity)
+
+The original Runtime Integration workflow uses the installed plugin's
+`tests/runtime-integration-acceptance.php` for its two separate WP-CLI
+requests (baseline, then reversible). The same entrypoint is available to an
+independently provisioned local disposable WordPress fixture. It delegates
+to the original smoke tests, including Content Experience partial media
+binding, verification and rollback. It does not provision WordPress or
+supply any test-site enrollment authority outside that fixture.
+
+The fixture must be isolated from company databases, secrets, volumes and
+public routes by its provisioning owner. The suite additionally checks the
+explicit disposable marker, phase, CLI/staging environment, original CI
+origin, database name, fixture user, absence of an existing Site Profile,
+and that the tests and loaded plugin share the installed source tree.
+These checks are not proof of container isolation by themselves.
+
+The offline runner cannot substitute for this database-backed suite. A
+successful syntax or hermetic test does not prove the runtime acceptance
+marker. The baseline and reversible requests must both complete, including
+the partial-media-binding marker, on the same exact source and disposable
+database. If a fixture is unavailable, preserve the runtime gate as
+not executed; never direct these mutation fixtures at a hosted company.
+
+### Provisioning incidents and durable resume policy
+
+The local database fixture is a provisioning dependency, not another release
+engine. A registered but stopped service, verified input archives, a successful
+PHP lint, and a shared acceptance entrypoint are all distinct from a provisioned
+fixture. In particular, a management platform can add a network to a service
+regardless of the internal network in its submitted Compose definition. Check
+actual network membership, connectivity, mounts and isolation before accepting
+the fixture; a draft Compose alone is insufficient.
+
+Record the observed failure at its actual boundary, with the exact source SHA,
+phase, tool result or process exit status, and whether the action actually ran:
+
+| Observation | Durable state | Resume condition |
+| --- | --- | --- |
+| Request rejected by execution-tool policy before execution | `PROVISIONING_BLOCKED` | Provisioning owner resolves the policy or provides an independently qualified fixture; do not repackage or reroute a rejected operation. |
+| API validation error with a specific field violation, no policy denial | `PROVISIONING_INVALID_INPUT` | Correct the identified field according to the documented API contract. |
+| Provisioning command executed and returned an error | `PROVISIONING_FAILED` | Diagnose the actual exit status and sanitized logs; fix the evidenced runtime or configuration fault. |
+| Service registered but not started, or fixture isolation unverified | `FIXTURE_NOT_READY` | Provisioning owner attests the disposable environment and verifies actual isolation, source identity and readiness. |
+| Fixture qualified, but either original test request not completed | `RUNTIME_NOT_RUN` | Run the remaining original acceptance sequence on the pinned source, restarting with a clean fixture if its state is uncertain. |
+| Original test request actually failed | `RUNTIME_FAIL` | Reproduce and fix the concrete test failure on a fresh disposable fixture. |
+| Both original requests and required markers actually passed | `RUNTIME_PASS_LOCAL` | Preserve the exact source and results; this is local evidence, not release authority. |
+
+These names are operator incident classifications, not new machine gate IDs or
+runtime capabilities. Preserve `wordpress_database_integration_run=false`
+until the database-backed suite has actually executed; record PASS only after
+both original requests complete successfully. Do not represent a policy refusal
+as a shell syntax error or a WordPress failure. If the tool does not expose the
+specific reason for denial, record it as unknown, rather than infer the cause.
+
+**Stop repeating blocked provisioning.** Record the blocker once, retain the
+last verified source inputs and reuse them for their exact pinned commit. Do
+not keep creating service drafts, refreshing archives for a moving HEAD or
+adding substitute tests solely because the fixture is unavailable. Refresh
+source inputs when a different commit is explicitly selected for an actual
+acceptance run. Never use a company site/database, copy live configuration,
+weaken authorization, or treat an alternate tool as permission to execute the
+same denied request. A later successful unrelated shell or API operation does
+not establish that provisioning is allowed.
+
+**Incident example (2026-11-28):** a local WordPress fixture provisioning request
+was rejected before execution; no WordPress setup exit status or database-backed
+acceptance result exists. The separately registered Coolify service
+`MAD4B Runtime Integration Lab` was a stopped draft, not an alternative
+qualified fixture. The immediate failure boundary was execution-tool admission;
+the precise rejection rule was not established. Preserve `PROVISIONING_BLOCKED`
+until the provisioning owner resolves that dependency. This incident does not
+establish a fault in the WordPress runtime, PHP image, or the original tests.

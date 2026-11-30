@@ -1,0 +1,14 @@
+{
+  "status": "pending_review",
+  "operation": "company.code.release",
+  "scope": "tours-central:staging",
+  "site_uuid": "e5e64bca-ed62-48d2-b2b3-dff693cd702a",
+  "origin": "https://tours.dev.mad4b.com",
+  "policy_path": "/etc/mad4b/company-code-release-policy.json",
+  "expected_policy_sha256": "ec8131021fb9442d1855439bc4f5217d5fb63fe879b882cccc7643737684e55a",
+  "requested_addition": "wp-content/mu-plugins/431-mad4b-remote-operations-admin.php",
+  "requested_scope_duration": "standing",
+  "initial_release_commit": "295a1a88e3d8d2c7781d7c53d6967e2a400327db",
+  "expected_live_sha256": "4814ebd32a8b864043680c16a290e809cd081a7cce7697542f66700a02c437f2",
+  "candidate_sha256": "e63c2f8ec3a876376967cda4f686d79e3131b224ab8710c457d87793007fb9a5"
+}

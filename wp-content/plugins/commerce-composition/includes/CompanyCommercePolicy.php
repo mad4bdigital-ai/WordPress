@@ -23,7 +23,7 @@ final class CompanyCommercePolicy
         'traveler_acceptance'=>['required','channel_verified'],
         'order_timing'=>['after_acceptance','after_payment','manual'],
         'supplier_booking_timing'=>['after_order','after_payment','manual'],
-        'deposit_mode'=>['full','percent','manual_review'],
+        'deposit_mode'=>['full','percent','fixed','manual_review'],
         'currency_source'=>['woocommerce','rate','manual_review'],
         'rate_sale_mode'=>['parent_with_rate','independent_rate','both','disabled']
     ];
@@ -75,7 +75,7 @@ final class CompanyCommercePolicy
         if($settings===[]||count($settings)>25)return false;
         foreach($settings as $k=>$v) {
             if(!is_string($k))return false;
-            if($k==='margin_value'||$k==='deposit_percent'){
+            if($k==='margin_value'||$k==='deposit_percent'||$k==='deposit_amount'){
                 if(!is_int($v)&&!is_float($v))return false;
                 if(!is_finite((float)$v)||(float)$v<0||(float)$v>($k==='deposit_percent'?100:1000000))
                     return false;
@@ -84,6 +84,8 @@ final class CompanyCommercePolicy
         }
         if(array_key_exists('margin_value',$settings) &&
             !isset($settings['margin_mode']))return false;
+        if(array_key_exists('deposit_amount',$settings) &&
+            ($settings['deposit_mode']??null)!=='fixed')return false;
         if(array_key_exists('deposit_percent',$settings) &&
             ($settings['deposit_mode']??null)!=='percent')return false;
         return true;
@@ -197,10 +199,43 @@ final class CompanyCommercePolicy
            !is_string($payload['status'])||
            !is_array($payload['rules']))
             return self::problem('policy_command_invalid');
-        $old=self::registry();
-        if(is_wp_error($old))return $old;
         $intentHash=hash('sha256',$intent);
         $payloadHash=hash('sha256',wp_json_encode($payload,JSON_UNESCAPED_SLASHES));
+        $old=self::registry();
+        if(is_wp_error($old)){
+            // Initial policy is not a rebinding or activation. Only a truly
+            // absent option can be created, under the existing site authority.
+            if($old->get_error_code()!=='policy_registry_unconfigured'
+                ||$payload['expected_revision']!==0||$payload['status']!=='draft'
+                ||get_option(self::OPTION,null)!==null)return $old;
+            $new=['contract'=>self::CONTRACT,'site_uuid'=>$ctx['site_uuid'],
+                'profile_digest'=>$ctx['profile_digest'],'profile_revision'=>$ctx['profile_revision'],
+                'environment'=>$ctx['environment'],'revision'=>1,'status'=>'draft',
+                'rules'=>$payload['rules'],'intents'=>[[
+                    'intent_sha256'=>$intentHash,'payload_sha256'=>$payloadHash,
+                    'revision'=>1,'actor_id'=>get_current_user_id(),'created_utc'=>gmdate('c')]]];
+            $valid=self::validateDocument($new,$ctx);
+            if(is_wp_error($valid))return $valid;
+            $fresh=self::context();
+            if(is_wp_error($fresh)||$fresh!==$ctx||!$fresh['site_write_ready'])
+                return self::problem('policy_site_binding_changed');
+            // Match native option CAS: add_option uses an upsert on recent WP.
+            // A racing creator must not replace another company's draft intent.
+            $changed=$wpdb->query($wpdb->prepare(
+                "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, %s)",
+                self::OPTION,maybe_serialize($new),'no'
+            ));
+            wp_cache_delete(self::OPTION,'options');
+            wp_cache_delete('notoptions','options');
+            wp_cache_delete('alloptions','options');
+            if($changed!==1||!empty($wpdb->last_error))
+                return self::problem('policy_concurrent_update_conflict');
+            $after=self::context();
+            if(is_wp_error($after)||$after!==$ctx||get_option(self::OPTION,null)!==$new)
+                return self::problem('policy_commit_readback_unconfirmed');
+            return ['state'=>'initialized_draft','revision'=>1,'status'=>'draft',
+                'policy_intent_only'=>true,'no_financial_execution'=>true];
+        }
         foreach(($old['intents']??[]) as $receipt){
             if(($receipt['intent_sha256']??null)!==$intentHash)continue;
             if(($receipt['payload_sha256']??null)===$payloadHash)
@@ -367,6 +402,7 @@ final class CompanyCommercePolicy
             return self::problem('policy_required_default_'.$key);
         if($effective['margin_mode']==='manual_review')unset($effective['margin_value']);
         if($effective['deposit_mode']!=='percent')unset($effective['deposit_percent']);
+        if($effective['deposit_mode']!=='fixed')unset($effective['deposit_amount']);
         // Sell mode is a company option, never an unconditional purchasability
         // override: parent/rate Woo identity and native checkout gates remain.
         $sellMode=$effective['rate_sale_mode'];

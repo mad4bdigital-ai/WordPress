@@ -1,0 +1,112 @@
+{
+  "contract": "mad4b.source-lineage-observation.v1",
+  "observed_head": "b444e2e14199f8631cb85636e018005e496ebd2f",
+  "method": "Fetched exact GitHub source at each commit; reversed each diff hunk only when its context occurred once; compared full restored text to the previous commit. Git blob identities confirmed against observed HEAD.",
+  "classification": "source_lineage_observation_only",
+  "authorizing": false,
+  "production_authorized": false,
+  "owner_attestation_provided": false,
+  "live_evidence_required": true,
+  "live_deployment_performed": false,
+  "historical_reviews_modified": false,
+  "chains": [
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "base_commit": "405132eddaa873e68bbdc0128eaedc60027d0f00",
+      "base_blob": "e4ff0bd4f81e2540bb27cc9474ad6df476f22d4b",
+      "base_bytes": 68280,
+      "observed_bytes": 69699,
+      "steps": [
+        {
+          "commit": "267f60940f6ebb3168a73938486c8a8050fc5784",
+          "blob": "e30959c80713d15987e0d5d354ca7e2f900dc4ed",
+          "delta_bytes": 298,
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "43cebdb4ecd57b4c7fc46883afa90dfd57e36218",
+          "blob": "3234d1a071353b451cc9345ac556ccc299be5593",
+          "delta_bytes": 136,
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "b13a221da52848f2bf938471ba8481be5ed77176",
+          "blob": "126c571dd78718216d3610f143abbd4b76d6f324",
+          "delta_bytes": 87,
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "052573fbd13a9deafb537c6b00eba3722fd1d52b",
+          "blob": "901b32a601567dd5f74e8c900d82e5b9556c184e",
+          "delta_bytes": -10,
+          "hunks": 2,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "84a5af038a9dbc96a7c3803c451123c95aebe89e",
+          "blob": "b017b91ba31c8f577bd16a83383aa21022065754",
+          "delta_bytes": 151,
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "05e9f4aabdc80a4485d1f5f7450f869c5524abac",
+          "blob": "c2f6b40718223edfd2673b5d70b62728af641f6b",
+          "delta_bytes": 242,
+          "hunks": 2,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "814d60e59233f60177e180f69678dca8ae34d952",
+          "blob": "a0fbaee95e9efdfe2e81fcf1a398dee897b86174",
+          "delta_bytes": 340,
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4",
+          "blob": "28395025ebca1cbf121aba60ac716023c06b786b",
+          "delta_bytes": 175,
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        }
+      ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-platform/modules/authority/318-mad4b-native-host-exact-grant.php",
+      "base_commit": "8024d65f9d481bd2ef5a47499fa37d479646b5d2",
+      "base_blob": "0301c0149f051bb451147d337d6f49530e9c7627",
+      "historical_candidate_path": "ops/original318-signed-anchor-candidate-v82/318-mad4b-native-host-exact-grant.php",
+      "historical_candidate_exact_match": true,
+      "steps": [
+        {
+          "commit": "23a11c0ffd0e9cf92f91d27c0755dc370a613abc",
+          "blob": "c3151ba9e982e5ad81d1f5eb94103bd11eb92043",
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "7d6e232081461e0e0eb491f5c89aa538c169303e",
+          "blob": "3a9755799b975d390e9d4d09b9ea1e4d7e0262d4",
+          "hunks": 2,
+          "exact_reverse_reconstruction": true
+        },
+        {
+          "commit": "97174bf8ed2c2ba2219ffdd0c56c2fe3a8ac5e0b",
+          "blob": "e439c3ef1edf70b4fc993fee0b5eaa023784dbde",
+          "hunks": 1,
+          "exact_reverse_reconstruction": true
+        }
+      ]
+    }
+  ],
+  "remaining": [
+    "Independent source review and applicable exact-source acceptance records",
+    "Original318 V83 runtime CI result",
+    "Runtime Release Set and Release Verdict",
+    "Live deployment and independent operational readback"
+  ]
+}

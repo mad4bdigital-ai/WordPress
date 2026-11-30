@@ -1,0 +1,10 @@
+PASS valid linked rate
+PASS invalid tour rejected
+PASS invalid rate rejected
+PASS foreign rate rejected
+PASS hidden rate rejected
+PASS draft rate rejected
+PASS private cost excluded and no checkout
+PASS unknown input rejected
+PASS escaped property title
+PASS included cost label

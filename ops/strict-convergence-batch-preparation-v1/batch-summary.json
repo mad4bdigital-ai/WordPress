@@ -1,0 +1,92 @@
+{
+  "contract": "mad4b.strict-convergence-batch-preparation.v1",
+  "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+  "plan_sha256": "fe6bb59caf38f2cc51810384ddcb2e5be48848890ffd58d806fc23e685f0baa9",
+  "batches": [
+    {
+      "component": "commerce-composition",
+      "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+      "archive": "commerce-composition.tar",
+      "archive_sha256": "4b6dcacc70042b1a5a4f90b79d9024dd88135a117eac3955a0191d22b6c82340",
+      "tracked_files": 123,
+      "missing_paths": 9,
+      "site_missing_instances": 18,
+      "other_open_paths": 29,
+      "state": "PREPARED_FOR_REVIEW_ONLY",
+      "deploy_ready": false,
+      "release_authorized": false
+    },
+    {
+      "component": "mad4b-commerce",
+      "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+      "archive": "mad4b-commerce.tar",
+      "archive_sha256": "f2e878990ff7e0d9807e87f938b458ff3429c32abda5f4acf5204461ca25a965",
+      "tracked_files": 324,
+      "missing_paths": 32,
+      "site_missing_instances": 32,
+      "other_open_paths": 26,
+      "state": "PREPARED_FOR_REVIEW_ONLY",
+      "deploy_ready": false,
+      "release_authorized": false
+    },
+    {
+      "component": "mad4b-commerce-suite",
+      "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+      "archive": "mad4b-commerce-suite.tar",
+      "archive_sha256": "6c716f4998aa059f1852f5350f79d6b1b11a17bc80fecfb066507c11c8ef35cc",
+      "tracked_files": 7,
+      "missing_paths": 3,
+      "site_missing_instances": 6,
+      "other_open_paths": 0,
+      "state": "PREPARED_FOR_REVIEW_ONLY",
+      "deploy_ready": false,
+      "release_authorized": false
+    },
+    {
+      "component": "mad4b-jetengine",
+      "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+      "archive": "mad4b-jetengine.tar",
+      "archive_sha256": "26b700ab3ff40e9227d222b0c1bb2c9b1cb09243eabe0c099a2b23ab4b009ed6",
+      "tracked_files": 94,
+      "missing_paths": 28,
+      "site_missing_instances": 28,
+      "other_open_paths": 15,
+      "state": "PREPARED_FOR_REVIEW_ONLY",
+      "deploy_ready": false,
+      "release_authorized": false
+    },
+    {
+      "component": "mad4b-platform",
+      "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+      "archive": "mad4b-platform.tar",
+      "archive_sha256": "5a2d39988751faad8631c4db2bee3b726aa17fa8f47c530762d126e48c368d1f",
+      "tracked_files": 501,
+      "missing_paths": 345,
+      "site_missing_instances": 346,
+      "other_open_paths": 7,
+      "state": "PREPARED_FOR_REVIEW_ONLY",
+      "deploy_ready": false,
+      "release_authorized": false
+    },
+    {
+      "component": "mad4b-pricing-registry",
+      "source_commit": "0a6e663ed518e127a108a3092d7abee42724ffa2",
+      "archive": "mad4b-pricing-registry.tar",
+      "archive_sha256": "425af82136256dd8849c4583bf101da64de617a3fecccfa891bae5cd8c0ba585",
+      "tracked_files": 67,
+      "missing_paths": 7,
+      "site_missing_instances": 7,
+      "other_open_paths": 1,
+      "state": "PREPARED_FOR_REVIEW_ONLY",
+      "deploy_ready": false,
+      "release_authorized": false
+    }
+  ],
+  "prepared_paths": 424,
+  "prepared_site_instances": 437,
+  "open_site_differences": 1872,
+  "mutation_performed_on_sites": false,
+  "release_authorized": false,
+  "selection_changed": false,
+  "deploy_ready": false
+}

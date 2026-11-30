@@ -1,0 +1,132 @@
+{
+  "contract": "mad4b.platform-behavioral-qualification.v1",
+  "source_parent": "c8020ff562166960c864e2dfc7be83bdee7824b7",
+  "checks": {
+    "wpml": 22,
+    "front": 25,
+    "archive": 27,
+    "remaining": 34
+  },
+  "passed_checks": 108,
+  "platform_modules": [
+    {
+      "module": "frontend-first-paint-styles.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/frontend-first-paint-styles.php",
+      "candidate_sha256": "5f5d1477e80effca284a0b067c47cd602d80a3740aec846ac5b50e89aa458099",
+      "observed_legacy_sha256": "72089304536df64109eeec99ff99b3af098f97db6adfc496d9c70ac452c68b0f",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "je-fix-missing-deps.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/services/je-fix-missing-deps.php",
+      "candidate_sha256": "a19eb1017e817587b7b41f5984a2cc924e28d440b66e1c214218f7341d350570",
+      "observed_legacy_sha256": "a19eb1017e817587b7b41f5984a2cc924e28d440b66e1c214218f7341d350570",
+      "status": "EXACT_BYTE_FIXTURE_PREVIOUSLY_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "astra-elementor-action-compatibility.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/astra-elementor-action-compatibility.php",
+      "candidate_sha256": "c1971156c5eaac54b5a6f0b94dae95971cb9e9d5f8896efa331223f451225efa",
+      "observed_legacy_sha256": "117983829f71b730c33784db046417c939025d8520084c044a8f84cf8a559aaa",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "portable-elementor-font-assets.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/portable-elementor-font-assets.php",
+      "candidate_sha256": "6ec9dc48c43145a2a5b55ef1c4b3b5153520c14beaab757f102c3113a94db8f4",
+      "observed_legacy_sha256": "6ec9dc48c43145a2a5b55ef1c4b3b5153520c14beaab757f102c3113a94db8f4",
+      "status": "EXACT_BYTE_FIXTURE_PREVIOUSLY_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "301-mad4b-elementor-localization.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/301-mad4b-elementor-localization.php",
+      "candidate_sha256": "bab2fe5284052c897de561f5d404ea88caa76485edb65fc3340d950f7c801e10",
+      "observed_legacy_sha256": "8bfdc8d322e186184477243e27d49255011f1719751e875124fdb41136406d12",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "305-mad4b-elementor-style-parity.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/305-mad4b-elementor-style-parity.php",
+      "candidate_sha256": "7f1123c31e447ff48b98df2cb4e6da5eda729e6c435d6a3d7c033d766928d3c8",
+      "observed_legacy_sha256": "68c96672449bed3f50dabe9847eceb98e1bc585d8381e3f6c7c1a7d804fcf5cd",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "311-mad4b-explore-global-contrast.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/services/311-mad4b-explore-global-contrast.php",
+      "candidate_sha256": "264071be60877e6cc0235756e7d419ef548465f54490d2b130a2daec0cb6c930",
+      "observed_legacy_sha256": "270f89bb5adbf130a8faad73451965b5199962d29a02986c76f8414391b1bebf",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "327-mad4b-fluent-passport-locale.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/327-mad4b-fluent-passport-locale.php",
+      "candidate_sha256": "7e316b11dfe5214c382721950a39210955cedf0707fcf8c8b369c54037a872eb",
+      "observed_legacy_sha256": "70392a537fe01db4ebdec64d9b94595369ec5d538210cfa9ce246455bd19ee76",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "336-mad4b-litespeed-local-provider.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/integrations/336-mad4b-litespeed-local-provider.php",
+      "candidate_sha256": "afff96d873f3446c2467a4b63b62c1f4c5dc88b1a2c2be1663b03eebe69dace1",
+      "observed_legacy_sha256": "afff96d873f3446c2467a4b63b62c1f4c5dc88b1a2c2be1663b03eebe69dace1",
+      "status": "EXACT_BYTE_FIXTURE_PREVIOUSLY_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "341-mad4b-tour-query-mega-tree.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/341-mad4b-tour-query-mega-tree.php",
+      "candidate_sha256": "469bc9a1fdcaf74c6ba1d5f5af80ba8135ba896ed5eee103aad1ec9955519a4f",
+      "observed_legacy_sha256": "db4d3bcf2cda2172ca10014b6708531f77bfe8ceb37b56ce05f9395cb517b952",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "338-mad4b-js-cpu-intelligence.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/338-mad4b-js-cpu-intelligence.php",
+      "candidate_sha256": "34bc82fb55738ae058ebb4310aed89d4be32d3ef1a2c9d11ea8645d3756d074c",
+      "observed_legacy_sha256": "ad2fd2da68839db1a5ce1c5639f442b9c913e1886790f6e53abdf7a9f3116fc8",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "340-mad4b-critical-front-scripts.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/340-mad4b-critical-front-scripts.php",
+      "candidate_sha256": "12b7856ae0b8fa2804ab14a60635c1437632a41444d65e23ec04b2ae5c481500",
+      "observed_legacy_sha256": "5268967ad22ae7021e459f1a9d61718c3243bc39b65b6bfcb7f4cd27c8c101b6",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    },
+    {
+      "module": "342-mad4b-archive-compact-hero-price.php",
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/342-mad4b-archive-compact-hero-price.php",
+      "candidate_sha256": "30fd70feb0c4b513c277c3bf266f687087e22e8898eb5757bd80de019b07d0bf",
+      "observed_legacy_sha256": "bc6e3ff50ed1d02e104392cc66a69868ffe45f02d1dabfae218e5a5e14265874",
+      "status": "CANDIDATE_REGRESSION_PASSED",
+      "live_acceptance": false,
+      "activation_authorized": false
+    }
+  ],
+  "scope": "isolated PHP fixtures, not complete behavioral parity",
+  "release_authorized": false
+}

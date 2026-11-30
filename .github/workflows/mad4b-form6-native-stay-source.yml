@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify source SHA and behavior guardrails
-        run: python3 ops/site-runtime/form6-native-rate-stay-20261118/verify-source-contract.py
+        run: python3 ops/site-runtime/form6-native-rate-stay-20261118/verify-source-contract.py --candidate
       - name: Lint actual MU-plugin JavaScript
         run: |
           node --check wp-content/mu-plugins/listing-option-selection-assets/options.js

@@ -5,11 +5,29 @@ import hashlib
 import json
 
 root = Path(__file__).resolve().parents[3]
-manifest = json.loads((Path(__file__).parent / "manifest.json").read_text())
-assert manifest["contract"] == "mad4b.site-runtime.form6-native-rate-stay-parity.v1"
+import argparse
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--candidate", action="store_true", help="Verify source-only integration candidate, not historical live parity")
+args = parser.parse_args()
+historical_bytes = (Path(__file__).parent / "manifest.json").read_bytes()
+historical = json.loads(historical_bytes)
+assert historical["contract"] == "mad4b.site-runtime.form6-native-rate-stay-parity.v1"
+assert historical["deployment_allowed_by_this_manifest"] is False
+manifest = historical
+if args.candidate:
+    manifest = json.loads((Path(__file__).parent / "integration-candidate.json").read_text())
+    assert manifest["contract"] == "mad4b.site-runtime.form6-native-rate-stay-candidate.v1"
+    assert manifest["historical_manifest_sha256"] == hashlib.sha256(historical_bytes).hexdigest()
+    assert manifest["state"] == "source-only-candidate"
+    assert manifest["runtime_installed"] is False and manifest["live_parity_verified"] is False
+    assert manifest["github_merge_is_release"] is False
+    assert manifest["runtime_acceptance"] == "pending"
+    assert set(manifest["files"]) == set(historical["files"])
+    assert sorted(manifest["changed_paths"]) == sorted(p for p in manifest["files"] if manifest["files"][p] != historical["files"][p])
 assert manifest["deployment_allowed_by_this_manifest"] is False
 expected = manifest["files"]
-assert len(expected) == 3, "Only three reviewed live assets may be shipped"
+assert len(expected) == 3, "Only the three scoped presentation assets are eligible for this check"
 assert set(manifest["canonical_runtime_relative_paths"]) == set(expected)
 for rel, digest in expected.items():
     assert rel.startswith("wp-content/mu-plugins/") and ".." not in Path(rel).parts
@@ -44,4 +62,9 @@ for part in (
 ):
     assert part in css, f"FORM_OPTION_VISIBILITY_REGRESSION: {part}"
 assert all(Path(p).suffix in {".js", ".css"} for p in expected)
-print("FORM6_NATIVE_STAY_SOURCE_CONTRACT_PASS", len(expected), "sha256-pinned assets")
+if args.candidate:
+    for part in ("shared.form6.stay-ui.v1", "verified_catalog_only", "const visibleStages=stages.filter(needsStayDetail);", "for(const stage of visibleStages)", "if(!units.length)", "state.stayCatalog.delete(token);"):
+        assert part in quote, f"FORM_RATE_VERIFIED_CATALOG_REGRESSION: {part}"
+    print("FORM6_NATIVE_STAY_CANDIDATE_SOURCE_CONTRACT_PASS", len(expected), "sha256-pinned assets; live parity pending")
+else:
+    print("FORM6_NATIVE_STAY_SOURCE_CONTRACT_PASS", len(expected), "historical sha256-pinned assets")

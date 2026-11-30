@@ -100,8 +100,43 @@ final class MAD4B_SCP_AI_Review_Lifecycle {
         if(!is_array($asset) || empty($asset) || ($asset['source_mode']??'')!=='governed')
             return new WP_Error('mad4b_ai_evidence_asset_missing','Governed Context asset not found.',array('status'=>404));
         $source=MAD4B_SCP_Context_Authority::source((string)($asset['source_id']??''));
-        if(!is_array($source) || ($source['provider']??'')!=='wordpress_media')
+        if(!is_array($source)||!in_array($source['provider']??'',array('wordpress_media','google_drive'),true))
             return new WP_Error('mad4b_ai_evidence_provider_delegation_required','Use the original source provider to inspect this asset.',array('status'=>409));
+        $before=MAD4B_SCP_Context_Authority::review_queue();
+        if(!is_array($before)||!is_int($before['registry_revision']??null)
+            ||!is_string($before['authority_manifest_fingerprint']??null)
+            ||!preg_match('/^[a-f0-9]{64}$/D',$before['authority_manifest_fingerprint']))
+            return new WP_Error('mad4b_ai_evidence_registry_unverified','Exact review registry snapshot is unavailable.',array('status'=>409));
+        if($source['provider']==='google_drive'){
+            if(!class_exists('MAD4B_SCP_Google_Drive_Context',false)||!method_exists('MAD4B_SCP_Google_Drive_Context','exact_review_text_evidence'))
+                return new WP_Error('mad4b_ai_evidence_provider_capability_missing','Original Drive evidence provider is not registered.',array('status'=>409));
+            $evidence=MAD4B_SCP_Google_Drive_Context::exact_review_text_evidence($asset,$source);
+            if(is_wp_error($evidence))return $evidence;
+            $queue=MAD4B_SCP_Context_Authority::review_queue();
+            if(!is_array($queue)||($queue['registry_revision']??null)!==$before['registry_revision']
+                ||($queue['authority_manifest_fingerprint']??null)!==$before['authority_manifest_fingerprint']
+                ||MAD4B_SCP_Context_Authority::asset($asset_id)!==$asset
+                ||MAD4B_SCP_Context_Authority::source((string)($asset['source_id']??''))!==$source)
+                return new WP_Error('mad4b_ai_evidence_registry_changed','Review evidence changed during extraction.',array('status'=>409));
+            if(!is_array($evidence)||($evidence['contract']??'')!=='mad4b.google-drive-exact-review-evidence.v1'
+                ||($evidence['asset_id']??null)!==$asset_id||($evidence['source_id']??null)!==($asset['source_id']??null)
+                ||!is_string($evidence['normalized_text']??null)||trim($evidence['normalized_text'])===''||strlen($evidence['normalized_text'])>262144
+                ||!is_string($evidence['content_hash']??null)||!is_string($asset['content_hash']??null)
+                ||!hash_equals($asset['content_hash'],$evidence['content_hash'])
+                ||!hash_equals($evidence['content_hash'],hash('sha256',$evidence['normalized_text']))
+                ||!is_string($evidence['source_generation']??null)||$evidence['source_generation']===''
+                ||$evidence['source_generation']!==($source['last_scan_generation']??null)
+                ||($evidence['read_only']??null)!==true||($evidence['mutation_performed']??null)!==false
+                ||($evidence['publication_authorized']??null)!==false)
+                return new WP_Error('mad4b_ai_evidence_provider_binding_invalid','Exact non-authorizing provider evidence required.',array('status'=>409));
+            return array('contract'=>'mad4b.ai-review-evidence.v1','asset_id'=>$asset_id,
+                'title'=>(string)($asset['title']??''),'category'=>(string)($asset['category']??''),
+                'mime_type'=>(string)($evidence['mime_type']??''),'normalized_text'=>$evidence['normalized_text'],
+                'content_hash'=>$evidence['content_hash'],'source_generation'=>$evidence['source_generation'],
+                'expected_registry_revision'=>$queue['registry_revision'],
+                'expected_authority_manifest_fingerprint'=>$queue['authority_manifest_fingerprint'],
+                'read_only'=>true,'mutation_performed'=>false,'publication_authorized'=>false);
+        }
         $id=(int)($asset['file_id']??0);
         $path=$id>0 && get_post_type($id)==='attachment'?get_attached_file($id):false;
         $real=is_string($path)?realpath($path):false;
@@ -110,8 +145,8 @@ final class MAD4B_SCP_AI_Review_Lifecycle {
         if(!$real || !$base || strpos($real,$base.DIRECTORY_SEPARATOR)!==0 || is_link($path)
             || !is_file($real) || !is_readable($real) || filesize($real)>10485760)
             return new WP_Error('mad4b_ai_evidence_file_denied','Only bounded registered uploads may be inspected.',array('status'=>409));
-        $bytes=file_get_contents($real);
-        if(!is_string($bytes) || !hash_equals((string)($asset['content_hash']??''),hash('sha256',$bytes)))
+        $bytes=file_get_contents($real,false,null,0,10485761);
+        if(!is_string($bytes) || strlen($bytes)>10485760 || !hash_equals((string)($asset['content_hash']??''),hash('sha256',$bytes)))
             return new WP_Error('mad4b_ai_evidence_hash_drift','Source has changed. Rescan before review.',array('status'=>409));
         $mime=(string)get_post_mime_type($id);
         $normal=MAD4B_SCP_WordPress_Media_Context::normalize_bytes($mime,$bytes);
@@ -120,6 +155,12 @@ final class MAD4B_SCP_AI_Review_Lifecycle {
         if(empty($normal['content_complete']) || strlen($content)>262144 || trim($content)==='')
             return new WP_Error('mad4b_ai_evidence_incomplete','Normalized content is incomplete.',array('status'=>409));
         $queue=MAD4B_SCP_Context_Authority::review_queue();
+        $current=MAD4B_SCP_Context_Authority::asset($asset_id);
+        $current_source=MAD4B_SCP_Context_Authority::source((string)($asset['source_id']??''));
+        if(!is_array($queue)||($queue['registry_revision']??null)!==$before['registry_revision']
+            ||($queue['authority_manifest_fingerprint']??null)!==$before['authority_manifest_fingerprint']
+            ||$current!==$asset||$current_source!==$source)
+            return new WP_Error('mad4b_ai_evidence_registry_changed','Review evidence changed during extraction. Inspect the current registry again.',array('status'=>409));
         return array('contract'=>'mad4b.ai-review-evidence.v1','asset_id'=>$asset_id,
             'title'=>(string)($asset['title']??''),'category'=>(string)($asset['category']??''),
             'mime_type'=>$mime,'normalized_text'=>$content,'content_hash'=>$asset['content_hash'],

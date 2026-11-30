@@ -1,0 +1,44 @@
+PASS disabled plan
+PASS disabled currency result
+PASS disabled price result
+PASS disabled currency hook once
+PASS disabled price hook once
+PASS disabled no grant
+PASS conflict plan
+PASS conflict currency result
+PASS conflict price result
+PASS conflict currency hook once
+PASS conflict price hook once
+PASS conflict no grant
+PASS commerce plan
+PASS commerce currency result
+PASS commerce price result
+PASS commerce currency hook once
+PASS commerce price hook once
+PASS commerce no grant
+PASS existing plan
+PASS existing currency result
+PASS existing price result
+PASS existing currency hook once
+PASS existing price hook once
+PASS existing invalid tour rejected
+PASS existing no grant
+PASS partial plan
+PASS partial currency result
+PASS partial price result
+PASS partial currency hook once
+PASS partial price hook once
+PASS partial no grant
+PASS presentation plan
+PASS presentation currency result
+PASS presentation price result
+PASS presentation currency hook once
+PASS presentation price hook once
+PASS presentation invalid tour rejected
+PASS presentation no grant
+PASS missing plan
+PASS missing currency result
+PASS missing price result
+PASS missing currency hook once
+PASS missing price hook once
+PASS missing no grant

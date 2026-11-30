@@ -1,0 +1,8 @@
+{
+  "loader_sha256": "05ce1f5b05193641492b789b6181820f0c05fdacd6e2d60dbb2a6e646be553c1",
+  "asset": "navigation.c9315f96239b.js",
+  "asset_sha256": "c9315f96239be574299cc8cae7c2457c4524bc7d6709fa62d44139a8671e113c",
+  "source_and_wayfa_bytes_identical": true,
+  "host_inventory_covers_nested_assets": false,
+  "fresh_browser_qa": false
+}

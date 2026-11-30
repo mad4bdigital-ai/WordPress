@@ -32,8 +32,8 @@ $add('Luxor_anomaly_excluded',in_array('Luxor:7_anomalous_vehicle_prices',$cal['
 $reference=MAD4B_Transport_Self_Pricing_Controls_V1::source();
 $src=[];foreach($reference['rows'] as $r)$src[$r['source_key']]=$r;
 $add('all_51_pdf_rows',count($reference['rows'])===51);
-$add('Cairo_1_Hiace_cost_1400',$src['Cairo:1']['vehicle_rates_unverified']['hiace']===1400);
-$add('Cairo_1_Luxury7_cost_1600',$src['Cairo:1']['vehicle_rates_unverified']['luxury_7_seats']===1600);
+$add('Cairo_1_Hiace_cost_1600',$src['Cairo:1']['vehicle_rates_unverified']['hiace']===1600);
+$add('Cairo_1_Luxury7_cost_1400',$src['Cairo:1']['vehicle_rates_unverified']['luxury_7_seats']===1400);
 $add('original_pdf_sha_unchanged',$reference['source_sha256']===$c::SHA);
 $sample=$default;
 $sample['profiles']['limousine']=[

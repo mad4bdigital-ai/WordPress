@@ -65,7 +65,9 @@ class MAD4B_SCP_Skill_Snapshot_Identity {
 	public static function build() { return array( 'identity_token' => $GLOBALS['mad4b_live_token'] ); }
 }
 
-class MAD4B_SCP_OAuth_Resource_Bridge {
+function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-local-oauth-server.php';
+class MAD4B_SCP_OAuth_Resource_Bridge { public static function verified_bearer_client_is($id){return self::verified_bearer_active() && is_string($id) && hash_equals($GLOBALS['fixture_verified_client']??'https://chatgpt.com/oauth/client.json',$id);}
 	public static function verified_bearer_active() { return ! empty( $GLOBALS['mad4b_bearer'] ); }
 }
 

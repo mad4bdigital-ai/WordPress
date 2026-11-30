@@ -15,6 +15,36 @@ final class MAD4B_SCP_Capability_Search_Index {
     const TTL = 60;
     const MAX_STORED_BYTES = 1048576;
     private static $request_cache = array();
+    const LIFECYCLE_EPOCH_OPTION = 'mad4b_scp_capability_index_epoch_v1';
+
+    // Cache-only lifecycle signal. Never registers capabilities or changes authorization.
+    public static function boot() {
+        if ( ! function_exists( 'add_action' ) ) return;
+        add_action( 'activated_plugin', array( __CLASS__, 'invalidate_lifecycle' ), 100, 0 );
+        add_action( 'deactivated_plugin', array( __CLASS__, 'invalidate_lifecycle' ), 100, 0 );
+        add_action( 'upgrader_process_complete', array( __CLASS__, 'after_upgrade' ), 100, 2 );
+        add_action( 'deleted_plugin', array( __CLASS__, 'after_delete' ), 100, 2 );
+    }
+
+    public static function after_upgrade( $upgrader, $extra ) {
+        if ( is_array( $extra ) && 'plugin' === ( $extra['type'] ?? '' ) )
+            self::invalidate_lifecycle();
+    }
+
+    public static function after_delete( $plugin, $deleted ) {
+        if ( true === $deleted ) self::invalidate_lifecycle();
+    }
+
+    public static function invalidate_lifecycle() {
+        self::reset_request_cache();
+        if ( function_exists( 'update_option' ) && function_exists( 'wp_generate_uuid4' ) )
+            update_option( self::LIFECYCLE_EPOCH_OPTION, wp_generate_uuid4(), false );
+    }
+
+    private static function lifecycle_epoch() {
+        return function_exists( 'get_option' ) ? (string) get_option( self::LIFECYCLE_EPOCH_OPTION, '' ) : '';
+    }
+
 
     public static function reset_request_cache() { self::$request_cache = array(); }
 
@@ -59,11 +89,11 @@ final class MAD4B_SCP_Capability_Search_Index {
             return new WP_Error( 'mad4b_capability_index_scope_invalid', 'Canonical catalog scope is required.' );
         $names = array_values( array_unique( array_map( 'strval', $names ) ) );
         sort( $names, SORT_STRING );
-        $membership = hash( 'sha256', wp_json_encode( $names ) );
+        $membership = hash( 'sha256', wp_json_encode( array( self::lifecycle_epoch(), $names ) ) );
         $key = self::key( 'catalog', $scope, $membership );
         $cached = self::get( $key, $scope, $membership );
         if ( null !== $cached && isset( $cached['rows'], $cached['snapshot_sha256'] )
-            && is_array( $cached['rows'] ) && count( $cached['rows'] ) + (int) ( $cached['skipped_count'] ?? -1 ) === count( $names ) ) {
+            && is_array( $cached['rows'] ) && 0 === (int) ( $cached['skipped_count'] ?? -1 ) && count( $cached['rows'] ) === count( $names ) ) {
             $cached['cache_hit'] = true;
             $cached['cache_persisted'] = true;
             return $cached;
@@ -100,7 +130,8 @@ final class MAD4B_SCP_Capability_Search_Index {
             'snapshot_sha256' => hash( 'sha256', wp_json_encode( array( $membership, $rows, $skipped ) ) ),
             'cache_hit' => false, 'cache_persisted' => false,
         );
-        $payload['cache_persisted'] = self::put( $key, $scope, $membership, $payload );
+        // A transient provider exception must not turn into a cached discovery gap.
+        if ( 0 === $skipped ) $payload['cache_persisted'] = self::put( $key, $scope, $membership, $payload );
         return $payload;
     }
 
@@ -124,7 +155,8 @@ final class MAD4B_SCP_Capability_Search_Index {
         // Only cache wide result sets. Narrow, one-page searches must not
         // create a new transient for each arbitrary query string.
         if ( count( $matches ) > 25 )
-            $payload['cache_persisted'] = self::put( $key, $scope, $identity, $payload );
+            if ( 0 === (int) ( $catalog['skipped_count'] ?? -1 ) ) $payload['cache_persisted'] = self::put( $key, $scope, $identity, $payload );
         return $payload;
     }
 }
+MAD4B_SCP_Capability_Search_Index::boot();

@@ -1,0 +1,2960 @@
+{
+  "commit": "073b9e55ce6c8521577de7c11ab6f14acf9b7ed6",
+  "rows": [
+    {
+      "path": "mu/00-0-mad4b-runtime-router.php",
+      "sha256": "1c856c0391eb940cf89ee166b262a191477390abb66e89428e33a2920e9bad34",
+      "symlink": false,
+      "resolved": "mu-plugins/00-0-mad4b-runtime-router.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-cache-warm-proof.php",
+      "sha256": "3b0c24fb94b1ec3d5c91d13edcafc972e24f4bcca092058c37f7e0b9323b8328",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-cache-warm-proof.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-chatgpt-root-oauth-compat.php",
+      "sha256": "21eb7c9b3ce686f315eb9662b71105f45cf7b6ef248a4f3ae93764e86e2a2b02",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-chatgpt-root-oauth-compat.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-dfsb-edge-attested.php",
+      "sha256": "cb58220d4150e2b7cd209aa9bfba83c3519cccf559c68eab616b35617c2ffb89",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-dfsb-edge-attested.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-elementor-device-mode-cache.php",
+      "sha256": "bb7d486c56c68b91b6765848265192be88a90f2afdf8702f0c0a198419d759f0",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-elementor-device-mode-cache.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-host-v3-root-trust.php",
+      "sha256": "325b954c9c1059ad37371b170c2cc82c1f64f3bce4bf851c45e5d9bea610a538",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-host-v3-root-trust.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-mcp-adapter-bootstrap.php",
+      "sha256": "766e5bef911cdc50f76b7aef3721a96e2488c5429a9afdc3abf16eb8e823eda0",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-mcp-adapter-bootstrap.php",
+      "candidates": [
+        {
+          "path": "wp-content/plugins/mad4b-platform/modules/compat/000-mad4b-mcp-adapter-bootstrap.php",
+          "sha256": "8b035f34706981d7d1591cd013d6f992a7ad6a26d26dbd48000df75e7e1a74d2",
+          "exact": false
+        }
+      ],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-native-mail.php",
+      "sha256": "c0e8cd85edb9c701f9858605d6948babd4275a624896595f35ed1958334ea5b5",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-native-mail.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-redis-flush-provenance.php",
+      "sha256": "91bed2eb68ec74ed0780a41237d8219dd5884d2eff5912729234e1f4a02cb6a3",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-redis-flush-provenance.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/000-mad4b-visitor-state-fast-bootstrap.php",
+      "sha256": "c5896df477099c98d9d64039b063eaee83c0dc92a5b887323f09062bb293b7fd",
+      "symlink": false,
+      "resolved": "mu-plugins/000-mad4b-visitor-state-fast-bootstrap.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/001-mad4b-service-tenant-boundary-v1.php",
+      "sha256": "96cfaeb8f90447ad7c56cd76d1db01c8f728f778b281c7405ff0371187f75d90",
+      "symlink": false,
+      "resolved": "mu-plugins/001-mad4b-service-tenant-boundary-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/002-mad4b-accommodation-policy.php",
+      "sha256": "f33893dc296830315a9fb0d2126a42412440863c02e4e13786f7d68c8907e385",
+      "symlink": false,
+      "resolved": "mu-plugins/002-mad4b-accommodation-policy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/003-mad4b-lifecycle-access.php",
+      "sha256": "ed376edada01ea44534943313b485c2c9e500ab776e37ef000cbf0caac1af34f",
+      "symlink": false,
+      "resolved": "mu-plugins/003-mad4b-lifecycle-access.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/004-mad4b-rate-authoring.php",
+      "sha256": "f2fbd310cc91b730bc89ba2f4ac92f7930197ea34b67e777dc1a0db98e33994d",
+      "symlink": false,
+      "resolved": "mu-plugins/004-mad4b-rate-authoring.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/005-mad4b-hotel-meal-base-policy.php",
+      "sha256": "f1437a8b87d82600a43c0905a44e77826b57df70bf41683ee1a0384a96e03d0d",
+      "symlink": false,
+      "resolved": "mu-plugins/005-mad4b-hotel-meal-base-policy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/006-mad4b-accommodation-layered-pricing.php",
+      "sha256": "7ea27659b4b2d5897596422f130fba2ca31873c14ff6e2bad332a9dd32a140fc",
+      "symlink": false,
+      "resolved": "mu-plugins/006-mad4b-accommodation-layered-pricing.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/007-mad4b-stay-price-layers-admin.php",
+      "sha256": "d6aafa308721fbb8740bc703d9c0af91d2f468a031e94b6929624eb9bad69075",
+      "symlink": false,
+      "resolved": "mu-plugins/007-mad4b-stay-price-layers-admin.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/008-mad4b-stay-pricing-controls-panel.php",
+      "sha256": "991e986408584a84451e63ef0b1bd85014341013998beaf51027d0d88914c7de",
+      "symlink": false,
+      "resolved": "mu-plugins/008-mad4b-stay-pricing-controls-panel.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/009-mad4b-company-workspaces-v1.php",
+      "sha256": "09a78df3c74eba86cdf7983d28c190c8e1e511cf213d2ae4ba1061367a27877a",
+      "symlink": false,
+      "resolved": "mu-plugins/009-mad4b-company-workspaces-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/009-mad4b-stay-secondary-supplier.php",
+      "sha256": "1bc738fafb95c8eb49e19aa7fca5d3f895e975ddb0f1d4e60603389836421fc3",
+      "symlink": false,
+      "resolved": "mu-plugins/009-mad4b-stay-secondary-supplier.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/010-mad4b-company-scoped-staff-v1.php",
+      "sha256": "53ab6df1bd1b7c6a887b8a153f71ecfe2977c6e69438c8d90b9bf618a1593c12",
+      "symlink": false,
+      "resolved": "mu-plugins/010-mad4b-company-scoped-staff-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/012-mad4b-admin-surface-registry-v1.php",
+      "sha256": "2c167b2b4cf00844d61db6162db5a4cb2ff102658848ccdebc294e6999465235",
+      "symlink": false,
+      "resolved": "mu-plugins/012-mad4b-admin-surface-registry-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/014-mad4b-fluent-forms-scoped-menus-v1.php",
+      "sha256": "188449d39fccd44f66eb932cedecdb689a63f568f6d0a11e26e46c18bcaccfaa",
+      "symlink": false,
+      "resolved": "mu-plugins/014-mad4b-fluent-forms-scoped-menus-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/014-mad4b-property-standard-base-v1.php",
+      "sha256": "dc5ff1b001c66524e5c4d3cba6fd0501154d13c38bf31b5858cbca363e7a6557",
+      "symlink": false,
+      "resolved": "mu-plugins/014-mad4b-property-standard-base-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/015-mad4b-company-content-hub-overview-v1.php",
+      "sha256": "04a7e011c5c35d2f9b7b12c22a98e78fe59a2a71229a5eb3e84688f860544195",
+      "symlink": false,
+      "resolved": "mu-plugins/015-mad4b-company-content-hub-overview-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/016-mad4b-company-content-job-draft-v1.php",
+      "sha256": "5ed44b7df1203f766c44dfd877a172dac4b13b16411b4fc1e19c41c87e071a84",
+      "symlink": false,
+      "resolved": "mu-plugins/016-mad4b-company-content-job-draft-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/020-mad4b-stay-commercial-readiness.php",
+      "sha256": "bde3c5da94c4c05c240c10f52b05e549c0417a719c3465bcb9755b4edec29bb8",
+      "symlink": false,
+      "resolved": "mu-plugins/020-mad4b-stay-commercial-readiness.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/021-mad4b-stay-unmanaged-stock.php",
+      "sha256": "375652d170b18e8f3173e7d723740a2f20b7bbcada82c19d436c44b32d05f524",
+      "symlink": false,
+      "resolved": "mu-plugins/021-mad4b-stay-unmanaged-stock.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/141-mad4b-tour-rate-view-inheritance.php",
+      "sha256": "f20059d84db0f357caf694c9f4f1bcc25277b5c3c008b0faf301f2d816b701b0",
+      "symlink": false,
+      "resolved": "mu-plugins/141-mad4b-tour-rate-view-inheritance.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/146-mad4b-settings-alignment.php",
+      "sha256": "25650de6dbd7440f1837c8647e3558a78e84725f602cfce25afe5ffd4a603a0c",
+      "symlink": false,
+      "resolved": "mu-plugins/146-mad4b-settings-alignment.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/147-mad4b-tour-rate-cache-lifecycle.php",
+      "sha256": "e994a0a80810a02761b49fda3de24e4cb8a891cf15ae067a5d6609b728ab1b52",
+      "symlink": false,
+      "resolved": "mu-plugins/147-mad4b-tour-rate-cache-lifecycle.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/275-mad4b-native-scheduling-runtime.php",
+      "sha256": "65bcb93d09f30c9c73590fe69e5c4e4f86cbf34c0065d805b5a7f1ac01284fee",
+      "symlink": false,
+      "resolved": "mu-plugins/275-mad4b-native-scheduling-runtime.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/276-mad4b-native-signed-schedule-bridge.php",
+      "sha256": "3869a937f5f0a83b51f1945b25d215a9b5a11572012b5e3d7a66e8446381f22d",
+      "symlink": false,
+      "resolved": "mu-plugins/276-mad4b-native-signed-schedule-bridge.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/277-mad4b-pricing-booking-date-policy.php",
+      "sha256": "dd4e400d55191cbcaf4ca675e72f918944532bc3cfaec99687697b1c251386ce",
+      "symlink": false,
+      "resolved": "mu-plugins/277-mad4b-pricing-booking-date-policy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/278-mad4b-trip-order-amendments-v1.php",
+      "sha256": "25639111eab37edefb81744547872713c9ebb85ce1e543d5a9da003ef3e70984",
+      "symlink": false,
+      "resolved": "mu-plugins/278-mad4b-trip-order-amendments-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/279-mad4b-trip-order-ui-v1.php",
+      "sha256": "d9ddd3cb08db45f54efd87acb320c3804bc6fb9cbdc708c6fee02940e24061cc",
+      "symlink": false,
+      "resolved": "mu-plugins/279-mad4b-trip-order-ui-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/316-mad4b-company-hostinger-cdn-operations.php",
+      "sha256": "d61cff1e30a2055b216f2d38f74edbba7998f174e6edc8240e5e00cc99005108",
+      "symlink": false,
+      "resolved": "mu-plugins/316-mad4b-company-hostinger-cdn-operations.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/318-mad4b-central-remote-adaptive-intake.php",
+      "sha256": "292e329edbeae6d253da49656906c08be95ad0872f1d01f89e1e571517d640ba",
+      "symlink": false,
+      "resolved": "mu-plugins/318-mad4b-central-remote-adaptive-intake.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/319-mad4b-fleet-adaptive-intake.php",
+      "sha256": "953fc6356e687426155735e5ca0518315fb7f34b2694593a9578566095fd7ce1",
+      "symlink": false,
+      "resolved": "mu-plugins/319-mad4b-fleet-adaptive-intake.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/321-mad4b-central-preferred-route.php",
+      "sha256": "a199aeecf9bdb54501bd8f64fe89fd74468913c6ec0808a3e1a6457c141e46fa",
+      "symlink": false,
+      "resolved": "mu-plugins/321-mad4b-central-preferred-route.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/322-mad4b-optional-company-authorization-center.php",
+      "sha256": "ca329e57f4dc35f1301a2d9fbd897a05568313256896b5061e53cfca4c4bc511",
+      "symlink": false,
+      "resolved": "mu-plugins/322-mad4b-optional-company-authorization-center.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/385-mad4b-scrolltop-hero-parity.php",
+      "sha256": "630625a51ea4b5be04e9c3c86a1362069bfab9a52a89d0973d794010db97c2ed",
+      "symlink": false,
+      "resolved": "mu-plugins/385-mad4b-scrolltop-hero-parity.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/386-mad4b-archive-runtime-profile.php",
+      "sha256": "5594b7d6431e77c2e8a6265a87bce746995fa7558709f4b5f8aa8d77b41d3776",
+      "symlink": false,
+      "resolved": "mu-plugins/386-mad4b-archive-runtime-profile.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/387-mad4b-archive-filter-reconciler.php",
+      "sha256": "d92a8fa7cd8a056b9acae83b85b8c3c830df5da6522f82dddeb0724ec11874e6",
+      "symlink": false,
+      "resolved": "mu-plugins/387-mad4b-archive-filter-reconciler.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/388-mad4b-live-semantic-discovery.php",
+      "sha256": "b762e7035416a760cc7654bd7d4a3fc25269b0573df1cc9eed8167c87a209337",
+      "symlink": false,
+      "resolved": "mu-plugins/388-mad4b-live-semantic-discovery.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/389-mad4b-archive-async-asset-epoch.php",
+      "sha256": "83a9304a34efa6689ff3f19ad773a913038e91260b23c673dc643692727ea265",
+      "symlink": false,
+      "resolved": "mu-plugins/389-mad4b-archive-async-asset-epoch.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/393-mad4b-host-authority-owner-console.php",
+      "sha256": "92751271a1910b508e785940f2642af84d714e0f2d7bf9e5c2812db0441a440f",
+      "symlink": false,
+      "resolved": "mu-plugins/393-mad4b-host-authority-owner-console.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/395-mad4b-static-delivery.php",
+      "sha256": "45129675b7abeb771c7b43715534284d64f0714328b1f9f8c0d1453c7371b1e5",
+      "symlink": false,
+      "resolved": "mu-plugins/395-mad4b-static-delivery.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/407-mad4b-elementor-sticky-lifecycle-guard.php",
+      "sha256": "88a05c8b9399c1634921ca46276b05dc1bfc05091992a46c810996b2f133b6df",
+      "symlink": false,
+      "resolved": "mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/407-mad4b-lsc-asset-coherence.php",
+      "sha256": "695272a739c97d2c5a39e990df148a049bcff864b0b5f85cfb0b88e5d58663a5",
+      "symlink": false,
+      "resolved": "mu-plugins/407-mad4b-lsc-asset-coherence.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/409-mad4b-tour-visibility-recovery.php",
+      "sha256": "c24ce564be49e4f002cd1556353df655d19d341f07e2cd1b84b2efd8eeefffb9",
+      "symlink": false,
+      "resolved": "mu-plugins/409-mad4b-tour-visibility-recovery.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/410-mad4b-original318-v3-readback.php",
+      "sha256": "3698c03ec6f6ec45b2849cc9a59377f0edc70f2f3a9b8303d19e2cf7d56ac339",
+      "symlink": false,
+      "resolved": "mu-plugins/410-mad4b-original318-v3-readback.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/410-mad4b-recovery-brand-export.php",
+      "sha256": "e730b06bff8ee4e662084c4b2e6ca0eaf7565450422bbdf7b7c0af69df16cf84",
+      "symlink": false,
+      "resolved": "mu-plugins/410-mad4b-recovery-brand-export.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/410-mad4b-tour-rate-lazy-footprint.php",
+      "sha256": "71c5dea784611f0ffad9b46f153e4eb46db0cd9483702b175552f6bc6478c361",
+      "symlink": false,
+      "resolved": "mu-plugins/410-mad4b-tour-rate-lazy-footprint.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/411-mad4b-direct-menu-link-contract.php",
+      "sha256": "bb35fb03576583de4e5c37c19118a0b70ca872eced98d52ccd6af169d8e1e501",
+      "symlink": false,
+      "resolved": "mu-plugins/411-mad4b-direct-menu-link-contract.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/412-mad4b-lazy-jet-backgrounds.php",
+      "sha256": "10cc7b4b88572070e74f2b939254387bb1571915760549a39f75bf98e3ee1174",
+      "symlink": false,
+      "resolved": "mu-plugins/412-mad4b-lazy-jet-backgrounds.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/416-mad4b-responsive-viewport-integrity.php",
+      "sha256": "7dc49ac354f992ca9e55f2b178dcede6ecbb0bfd27b2d8c17e637ae96b5a844e",
+      "symlink": false,
+      "resolved": "mu-plugins/416-mad4b-responsive-viewport-integrity.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/416-mad4b-tour-css-delivery.php",
+      "sha256": "a4f42156f766d69971a6b621e277e62e9f42e9fdde664591535283e06d33fa34",
+      "symlink": false,
+      "resolved": "mu-plugins/416-mad4b-tour-css-delivery.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/417-mad4b-destination-empty-guards.php",
+      "sha256": "a9441e8cff4831d68b0af193ccb07b5270ddc1ff3ba09045a8ab162721a396e7",
+      "symlink": false,
+      "resolved": "mu-plugins/417-mad4b-destination-empty-guards.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/417-mad4b-native-navigation-compat.php",
+      "sha256": "90e3e917303471e021eeda1b1f36675fcd83cfc7ab4ec01c7f702859c70014f3",
+      "symlink": false,
+      "resolved": "mu-plugins/417-mad4b-native-navigation-compat.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/417-mad4b-public-cookie-contract.php",
+      "sha256": "adc7c270971c7065b0c4e20c756c8ec9bfe0f93aedc0752d018cfb65c467aad5",
+      "symlink": false,
+      "resolved": "mu-plugins/417-mad4b-public-cookie-contract.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/418-mad4b-backup-option-autoload.php",
+      "sha256": "1393570fd15684e2da8f229be6737a35be09cf993dc2c26036269e20fccd16b2",
+      "symlink": false,
+      "resolved": "mu-plugins/418-mad4b-backup-option-autoload.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/418-mad4b-destination-card-interaction.php",
+      "sha256": "586e17c26c727ab85ab1e48022ad0b167bcad356d904eba7767911b13f79c991",
+      "symlink": false,
+      "resolved": "mu-plugins/418-mad4b-destination-card-interaction.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/419-mad4b-city-card-shape-policy.php",
+      "sha256": "8b75f514fbb94285d5ad90e4f7f292c1205ede6dc8bfac0d8d8e5655fbf55efb",
+      "symlink": false,
+      "resolved": "mu-plugins/419-mad4b-city-card-shape-policy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/420-mad4b-favourites-no-autoadd.php",
+      "sha256": "dc3ca24ae040dacaec22fa40243763ea90373bb70281eb72dedf67fce91bdc2b",
+      "symlink": false,
+      "resolved": "mu-plugins/420-mad4b-favourites-no-autoadd.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/420-mad4b-host-v3-owner-console.php",
+      "sha256": "9fef838b0cc67e553b73099106256e9019919e14a7659880810ead3d1e451db6",
+      "symlink": false,
+      "resolved": "mu-plugins/420-mad4b-host-v3-owner-console.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/421-mad4b-favourites-element-cache-isolation.php",
+      "sha256": "f048573cb649f4382af01d727fae1d4d7747c2f8cef4718df97fc52b885c08bc",
+      "symlink": false,
+      "resolved": "mu-plugins/421-mad4b-favourites-element-cache-isolation.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/422-mad4b-destination-card-integrity.php",
+      "sha256": "505029790a33cc82a32bc26fefed774886bed0cdb02a9969abe8104b37f695db",
+      "symlink": false,
+      "resolved": "mu-plugins/422-mad4b-destination-card-integrity.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/423-mad4b-translation-execution-governance.php",
+      "sha256": "0f37c4da3b609332da88c969084a4a39f114f80e109075383939859403789283",
+      "symlink": false,
+      "resolved": "mu-plugins/423-mad4b-translation-execution-governance.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/424-mad4b-mobile-header-locale-flow.php",
+      "sha256": "6cb1f879310b2a7bdbe441db2e726f6f715beed664afce7daba0c0e732b771e6",
+      "symlink": false,
+      "resolved": "mu-plugins/424-mad4b-mobile-header-locale-flow.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/424-mad4b-private-html-css-bundler-v1.php",
+      "sha256": "253a9ac12278ab77ac9d3dbce6e43fc42d90007df4da3b8eb540d5cc4e1cef5e",
+      "symlink": false,
+      "resolved": "mu-plugins/424-mad4b-private-html-css-bundler-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/424-mad4b-translation-campaign-hold.php",
+      "sha256": "d47f58098a904df6eb767925f3c43dc25c090c1b8da7e5bc5a6c70e8ea8a29e4",
+      "symlink": false,
+      "resolved": "mu-plugins/424-mad4b-translation-campaign-hold.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/425-mad4b-contact-page-dynamic.php",
+      "sha256": "68e1953a579aa11f712906d3baefb205570898ee01b49b761bcc188764887f2e",
+      "symlink": false,
+      "resolved": "mu-plugins/425-mad4b-contact-page-dynamic.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/425-mad4b-original305-remote-handoff.php",
+      "sha256": "3da64f2318354d7626ae33aef5a084eb7c732eb4caecd3f98b239dc5fb890cbd",
+      "symlink": false,
+      "resolved": "mu-plugins/425-mad4b-original305-remote-handoff.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/425-mad4b-uael-gallery-viewport-init.php",
+      "sha256": "da7fe4a97a3b66915a2bc7a6e532612f4328f12bdc6f23843e9b932f340be3be",
+      "symlink": false,
+      "resolved": "mu-plugins/425-mad4b-uael-gallery-viewport-init.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/426-mad4b-contact-form-delivery.php",
+      "sha256": "d7240ec0c22a695b0d02f007325b2dffe02327387de204a2d7d26b84ffa6ed61",
+      "symlink": false,
+      "resolved": "mu-plugins/426-mad4b-contact-form-delivery.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/428-mad4b-mobile-bottom-action-nav-visibility.php",
+      "sha256": "c52cc71b411b9159dd59be6fbc55db18d8bffe20453fef88e55d4f27e32be1e7",
+      "symlink": false,
+      "resolved": "mu-plugins/428-mad4b-mobile-bottom-action-nav-visibility.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/429-mad4b-company-mail-readiness.php",
+      "sha256": "fe1ed9ad128bcaf363c19acfa51204fa8dfa32ea3f45c56ff27990f8b576d02e",
+      "symlink": false,
+      "resolved": "mu-plugins/429-mad4b-company-mail-readiness.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/429-mad4b-css-wpcron-dispatch-v1.php",
+      "sha256": "8d13c3fb0439ba621cd8ecc7a7001fca30de1eb108be9b67bd939317ff0f0a32",
+      "symlink": false,
+      "resolved": "mu-plugins/429-mad4b-css-wpcron-dispatch-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/430-mad4b-host-authority-human-ui.php",
+      "sha256": "be235fda4eeebb3a30d20b6fcc4db6cadc5204b7e3a2dbc01e3d9fa7611a5433",
+      "symlink": false,
+      "resolved": "mu-plugins/430-mad4b-host-authority-human-ui.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/431-mad4b-contact-premium-fields.php",
+      "sha256": "2dc712e444409b8e2598dea3efa1b0ac96fdbb80c079bfcd7d47246ae486df55",
+      "symlink": false,
+      "resolved": "mu-plugins/431-mad4b-contact-premium-fields.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/431-mad4b-remote-operations-admin.php",
+      "sha256": "4814ebd32a8b864043680c16a290e809cd081a7cce7697542f66700a02c437f2",
+      "symlink": false,
+      "resolved": "mu-plugins/431-mad4b-remote-operations-admin.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/435-mad4b-source-verified-home-term-cards-v1.php",
+      "sha256": "3e8f51c0e633b8b91eeea213cd57115ab04427ae81d58c69b874ada4a05621ac",
+      "symlink": false,
+      "resolved": "mu-plugins/435-mad4b-source-verified-home-term-cards-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/436-mad4b-private-session-critical-css-v1.php",
+      "sha256": "cc435d44fbd22046b8fe32558662f838760b5922e336b43d0b023dfa76c5a123",
+      "symlink": false,
+      "resolved": "mu-plugins/436-mad4b-private-session-critical-css-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/436-mad4b-scoped-layout-epoch-renewal-v1.php",
+      "sha256": "4f7cea7fff8c29d15389630f9f852a5aa8c60b778e55dd8379b9d6e684e713db",
+      "symlink": false,
+      "resolved": "mu-plugins/436-mad4b-scoped-layout-epoch-renewal-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/438-mad4b-adaptive-css-rum-v1.php",
+      "sha256": "294edc43f250d2fcd130dfabb093895165e76ebe0904a1a606a01b094f06adf3",
+      "symlink": false,
+      "resolved": "mu-plugins/438-mad4b-adaptive-css-rum-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/439-mad4b-elementor-anchor-observer-coalesce.php",
+      "sha256": "0928b51f6286ba943c197450d312b21a976e28623f8f04b04ea162ddc21d8fe6",
+      "symlink": false,
+      "resolved": "mu-plugins/439-mad4b-elementor-anchor-observer-coalesce.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/440-mad4b-tour-woo-gallery-js-admission.php",
+      "sha256": "08ec666559be5b0c2137a98e9412cc7fce745030e289ecab37bba2a2a0e92f46",
+      "symlink": false,
+      "resolved": "mu-plugins/440-mad4b-tour-woo-gallery-js-admission.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/445-mad4b-header-select-lazy.php",
+      "sha256": "8741b45b562605b4c7221cd1e7e8803640a953d7abbc2ad1c6231337cc69e111",
+      "symlink": false,
+      "resolved": "mu-plugins/445-mad4b-header-select-lazy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/447-mad4b-navigation-native-ssr-guard.php",
+      "sha256": "817994f78e9cc33484447ec1e8f54f7dd6f7a1e56effae8e7138051f705f3de9",
+      "symlink": false,
+      "resolved": "mu-plugins/447-mad4b-navigation-native-ssr-guard.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/449-mad4b-native-nav-fragment-cache.php",
+      "sha256": "18bb022a7d5b8a2330b5a046efc3d36c08ea788af0c94d88abcc14ba16f1bfce",
+      "symlink": false,
+      "resolved": "mu-plugins/449-mad4b-native-nav-fragment-cache.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/451-mad4b-offscreen-uael-gallery-admission.php",
+      "sha256": "ee3cd737c854523387d646a800b6639f03bf8612ccbd78cb1a77a4ec7b9a6ee0",
+      "symlink": false,
+      "resolved": "mu-plugins/451-mad4b-offscreen-uael-gallery-admission.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/480-mad4b-shared-last-minute.php",
+      "sha256": "d65fdabd44b681a8e20a620511ed5a1c21873844bb819576fd2f0fa2497866e0",
+      "symlink": false,
+      "resolved": "mu-plugins/480-mad4b-shared-last-minute.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/481-mad4b-travel-date-presentation.php",
+      "sha256": "f922fb9c2cbb7bf0992dae038244d79adac9df0479d0fbf3682d3cc73d717fe7",
+      "symlink": false,
+      "resolved": "mu-plugins/481-mad4b-travel-date-presentation.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/484-mad4b-component-shadow.php",
+      "sha256": "87726af91935a6a2251730fd560c043ef2442f4d60c87f56ed3f6149a6666ee5",
+      "symlink": false,
+      "resolved": "mu-plugins/484-mad4b-component-shadow.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/485-mad4b-ota-provider-source-profiles-v1.php",
+      "sha256": "2dbac7295683e6191db50d3070502229662045f923cea5c37c65bc1ab2d84d69",
+      "symlink": false,
+      "resolved": "mu-plugins/485-mad4b-ota-provider-source-profiles-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/486-mad4b-property-source-intake-v1.php",
+      "sha256": "5a43a3ee8a91412417df7a756f22bbd3bb159e7330ca2e80512ad24d4f31beef",
+      "symlink": false,
+      "resolved": "mu-plugins/486-mad4b-property-source-intake-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/487-mad4b-property-intake-admin-v1.php",
+      "sha256": "321b64a83c3f45574954d2c69e29534c3dc53af554003b82503722e7b6289cc5",
+      "symlink": false,
+      "resolved": "mu-plugins/487-mad4b-property-intake-admin-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/488-mad4b-property-intake-review-bridge-v1.php",
+      "sha256": "72608d1758ca0e6a28a36ddbefb5e11263e592fc9a5d14286b8fb76661c32302",
+      "symlink": false,
+      "resolved": "mu-plugins/488-mad4b-property-intake-review-bridge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/489-mad4b-booking-fulfillment-policy-v1.php",
+      "sha256": "da905b60cbb1cb890267999509593de9ad12d59e05cc51018b7d52359d9ff770",
+      "symlink": false,
+      "resolved": "mu-plugins/489-mad4b-booking-fulfillment-policy-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/490-mad4b-unified-booking-fulfillment-v2.php",
+      "sha256": "a613342b110fd6912932be0399d4c15726bd9b8a428461ab31b7521d18eb84f3",
+      "symlink": false,
+      "resolved": "mu-plugins/490-mad4b-unified-booking-fulfillment-v2.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/505-mad4b-central-native-host-identity.php",
+      "sha256": "2e29d80260f82f9d9112a453c1ef30e5e93967b4e4cd1d02c03fd255e5f26c5e",
+      "symlink": false,
+      "resolved": "mu-plugins/505-mad4b-central-native-host-identity.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/529-mad4b-unified-execution-plan.php",
+      "sha256": "94a788b7f906c05945b8a2d143b7a4acc9c37073ff222649a91dad2d4a091bf5",
+      "symlink": false,
+      "resolved": "mu-plugins/529-mad4b-unified-execution-plan.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/530-mad4b-scoped-build-verification.php",
+      "sha256": "4932733639465b994ad4bfc786d087bd8aa2e5c5267160b1740b97985fe81ef4",
+      "symlink": false,
+      "resolved": "mu-plugins/530-mad4b-scoped-build-verification.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/532-mad4b-release-source-admission.php",
+      "sha256": "e5ade99fb989c84b51c67ae485802300b2f11809e4c3b64169f58fac9c1eca75",
+      "symlink": false,
+      "resolved": "mu-plugins/532-mad4b-release-source-admission.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/991-mad4b-source-content-loop-v1.php",
+      "sha256": "baad38754333515bc5a413a749e1339ef31a2f2da4f241d1c6d084a0caf9b03c",
+      "symlink": false,
+      "resolved": "mu-plugins/991-mad4b-source-content-loop-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/992-mad4b-source-tour-materialize-v1.php",
+      "sha256": "8a592598256efea3a766b098b19617e452b06e99fd5fd5614efc5cb57f97aa5b",
+      "symlink": false,
+      "resolved": "mu-plugins/992-mad4b-source-tour-materialize-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/993-mad4b-scraping-source-profiles-v1.php",
+      "sha256": "55efceb2800ad7d70ca7c73dad3dde78f137292ac0ad4758d8a8dcc7372ab2d7",
+      "symlink": false,
+      "resolved": "mu-plugins/993-mad4b-scraping-source-profiles-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/994-mad4b-tour-archetype-property-v1.php",
+      "sha256": "61d9126b5f822f728f802d39ba0c39f3e62cdd30880b3ffc0ff13647316a7e57",
+      "symlink": false,
+      "resolved": "mu-plugins/994-mad4b-tour-archetype-property-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/995-mad4b-tour-archetype-registry-v1.php",
+      "sha256": "2266bd5322582d66e7e5a5acb77f0babfaaf2a0b3a8926a313083d50e0f683ff",
+      "symlink": false,
+      "resolved": "mu-plugins/995-mad4b-tour-archetype-registry-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/996-mad4b-source-components-v1.php",
+      "sha256": "5463851c3bb1045b05515ca7f11cdf8673c69bf154a8fe7f41828465ec02619a",
+      "symlink": false,
+      "resolved": "mu-plugins/996-mad4b-source-components-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/997-mad4b-source-component-options-v1.php",
+      "sha256": "3b3dddf4a802f05ccfb87b1452a819e52919a4b3ea924df25042e1ba81854f9e",
+      "symlink": false,
+      "resolved": "mu-plugins/997-mad4b-source-component-options-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/998-mad4b-company-tour-publishing-seo-v1.php",
+      "sha256": "e1c63502638a2534cb9f48ed7ec45a07b00bf35e1964f45eaed0867257d4e34c",
+      "symlink": false,
+      "resolved": "mu-plugins/998-mad4b-company-tour-publishing-seo-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/class-mad4b-original318-host-v3-reader.php",
+      "sha256": "fc865e27306cf5c40a184e847b7bd863fd93beb25a5602c41cb721f64bc024e6",
+      "symlink": false,
+      "resolved": "mu-plugins/class-mad4b-original318-host-v3-reader.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-accommodation-weight-policies-v1.php",
+      "sha256": "747cbc08a2f6009d41a2a63eb9406ba2be44ae3f5cb3f7138d56fb517f29efb6",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-accommodation-weight-policies-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-adaptive-media.php",
+      "sha256": "3ece94a9860db5c486175fae3a272625296a2ad5de657443f3bde270c20b8421",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-adaptive-media.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-advance-checkout-ux.php",
+      "sha256": "d323108bab5d62fa2e3da4d07216b28a13db35eb51bdbbb9f681f98a0a0f2ef7",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-advance-checkout-ux.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-age-policy-integrity-v1.php",
+      "sha256": "53114e13646f81d4fe63887618af98783a03b77ae11e1100ffb95b6c4b567adc",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-age-policy-integrity-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-ai-grant-rest-review.php",
+      "sha256": "ff7044e821d73f702e3695af247ee9301466937c9425b111e3e2093e66bbf464",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-ai-grant-rest-review.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-autonomous-rate-plan-watchdog-v1.php",
+      "sha256": "6ba69f97cf710627411f08850751df315205ac154f0d453cb1d5722e2635d7c5",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-autonomous-rate-plan-watchdog-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-booking-operations-order-v1.php",
+      "sha256": "4d92aa94c18a80e5c8bdb77454cfe019307266644e327a0dc200d80ba58e1634",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-booking-operations-order-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-booking-operations-source-families-v1.php",
+      "sha256": "1b4f81e27ad10c395851cb5f92d450c12b8896c310f7c6bdf68a712b8f6bdc42",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-booking-operations-source-families-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-browser-journey-v1.php",
+      "sha256": "c159b440f664b6b0038ab879bfb20049d3fed7b9eaa8ba9611345982a7dfcf6b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-browser-journey-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-checkout-wp-deps-exclusions.php",
+      "sha256": "53d9d16b4315cff3179628312dbb67b1ff04eb0e8ae15d5a37bd397a7489c47e",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-checkout-wp-deps-exclusions.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-adaptive-controls.php",
+      "sha256": "ec364bf5a210df709ed085bafdd159993f268df8118f80318c7ad2ace3015e19",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-adaptive-controls.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-astra-assets-policy.php",
+      "sha256": "4c070e0a59f02d2e89c5280d6beb4088997afcbe180f2c04ba491128e4083c88",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-astra-assets-policy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-cost-source-admission-v1.php",
+      "sha256": "cbc6620b39cca512f7577df102096b54619b7402ee3bc0a6ea55998c8b0ac6a9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-cost-source-admission-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-credential-manager.php",
+      "sha256": "1fcf0ba0e560cd61de3ad794c31a15f80e7a9f96c0ee9a1d074e839e3e49eb86",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-credential-manager.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-email-experience-bridge-v1.php",
+      "sha256": "5d5ab191df48859ffb0f5e2d1a1fe17e828c4c7e727fb8fa823757cf103d4f86",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-email-experience-bridge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-exact-resource-evidence-v1.php",
+      "sha256": "69185b5696bd675ca5809246145bf8871a9e42c52fa22afc2ec44a32e4b8b245",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-exact-resource-evidence-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-executor-time-cas-v1.php",
+      "sha256": "2e64006f25168775b17856c1e9f084df05e30a743cdc10cf2805375e636896a7",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-executor-time-cas-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-global-profit-v1.php",
+      "sha256": "18cf0a7b5f6904ac821fcabae1d90db0767792144b1b0ed7a9070def765fac9c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-global-profit-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-hotel-source-offer-v1.php",
+      "sha256": "a2c117b413d0eb5fd372c44c7b540628d11039907ca15dbd96621890fbd1c4bf",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-hotel-source-offer-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-legal-documents.php",
+      "sha256": "3c3a29d714ff6fa22f8461aff94cbe968a55a43de97b0428139d75342435ac86",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-legal-documents.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-neutral-admin-links.php",
+      "sha256": "1e05d51c47278e3628a96a7c85b52b4bfae395a28e91f66da219bd6e22806a63",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-neutral-admin-links.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-package-levels-v1.php",
+      "sha256": "e6f40ce577935dde9f57a2205895fb1c6ef21d083e5490bc36fab6135c6bcdf0",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-package-levels-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-policy-broker-bridge.php",
+      "sha256": "99652b36cb473426c1e788d8dc5719db80943054b9e31bc52a8157d8b9141a3b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-policy-broker-bridge.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-policy-intelligence-v2.php",
+      "sha256": "3092c5708c593921baf1971f3db861ac23382fad6bf0c8ed5d0abb5168871881",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-policy-intelligence-v2.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-policy-registry-v2.php",
+      "sha256": "ea49b80d3f1f46055d18919f76874a422a4f37d770c67cea61cfb98ff908ebc9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-policy-registry-v2.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-policy-rest-v2.php",
+      "sha256": "8e63676238bafa5842d75920d069f2e251bb12282e9eaafa76c9e02bbdfbe222",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-policy-rest-v2.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-pricing-native-selection-v2.php",
+      "sha256": "e6e9627e5c52bc2fd91454c8495415f49227c1b88afd1ce44ce2fb6be98f51f3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-pricing-native-selection-v2.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-company-reconcile-target-evidence-v1.php",
+      "sha256": "013886ecea427eead56e526f4ef8c67359a279f5cceb4291f615132152d554bf",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-company-reconcile-target-evidence-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-component-cost-contract-v1.php",
+      "sha256": "fa1db866cad5631688bc7695156ed58e3915ed51c3babd2732871ca9568e55eb",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-component-cost-contract-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-configuration-fleet.php",
+      "sha256": "ac1e0088198b1e76fcf22ed48b3e938dc7dac63e0665f08a453557370738239f",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-configuration-fleet.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-configuration-jobs.php",
+      "sha256": "7c133ce5c0a209a52c22b66b11ca4a04f13e71fbb2a41a960dfe57670aa1cfaa",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-configuration-jobs.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-consent-gateway.php",
+      "sha256": "9374d71b7a80968c6a6ac1749ad68751c73ba7bb5dd4b21dbd42d0c6f61cc1c9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-consent-gateway.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-consent-receipts.php",
+      "sha256": "3b3f276d1a3a515113986544dcad305033f1baa0dc2cbf9b4fe17669a7803c64",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-consent-receipts.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-consent-settings.php",
+      "sha256": "ac15e24ad959266505c3225775b612993daebb176f76272e0462b1bc4d9a144a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-consent-settings.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cost-component-rules-v1.php",
+      "sha256": "867c26de180592316c3ebe6d302a80cc4bd0c1f8e8dc79b6b5be0f3e06977050",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cost-component-rules-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cost-source-registry-v1.php",
+      "sha256": "a2a62fad2b091c85753bdf6714017231d2a9cb4bb1e246fcbb5fac4e2857d8ef",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cost-source-registry-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cp4-cost-readiness-alerts-v1.php",
+      "sha256": "a47e4ab4f846489c108a57cdd3ae3e1fd8c6a44039f4ae99f9ca7b646968ea14",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cp4-cost-readiness-alerts-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-credential-provider-adapters.php",
+      "sha256": "03c3941d59d4f43064f885915326297ebe96f3259fe3ce2264d019cf0f4d5d60",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-credential-provider-adapters.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cruise-operations-workspace-v1.php",
+      "sha256": "65c8eef6b8d252811e51bd0a7677fbe22801ece653fa87ea33dd6edebb331b35",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cruise-operations-workspace-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cruise-price-source-fallback-v1.php",
+      "sha256": "15c17e88fb5f846054fe45aa87c3c52e948c6dc95624ec0d9d0fda0461b2cc0d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cruise-price-source-fallback-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cruise-program-composer-v1.php",
+      "sha256": "1350aab80d7d48404b9d0118f26e89cbfde38bcb52b03a13c4916a4280062f40",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cruise-program-composer-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-cruise-program-resolver-v1.php",
+      "sha256": "03151ee3b962fd715975ac7485c8abbe51ac105fd0b70303794b6e918ae7c9b0",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-cruise-program-resolver-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-daily-cost-components-v1.php",
+      "sha256": "f641ec14cf04fd41f9165f9140da45be8e8487e952bf67e74102ec345804692b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-daily-cost-components-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-card-readiness.php",
+      "sha256": "091dc9e72a29a01023353919c0115d0e7161a0c257e284532982de707bd78e7a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-card-readiness.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-contents-widget.php",
+      "sha256": "5a8a576cd51a09acc34710aa0e81903ce8aaea272f2986d198639345069be64e",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-contents-widget.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-context-cache-isolation.php",
+      "sha256": "e8308398bbd8fea56674d51f4a056b88a126a5bdc89736ca48779de5ce98d0b2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-context-cache-isolation.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-first-root-expanded.php",
+      "sha256": "90edb6d7676ee8f981e1f7d524d807af85b3cae8475cc2f80b7f051d738c9d53",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-first-root-expanded.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-locale-fallback.php",
+      "sha256": "335c86ea2a52873277ce20f4a0526c3ab00b404d8243ac5f78c80f4cbd35a79d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-locale-fallback.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-parent-redirect.php",
+      "sha256": "611396253f6a25c02460155c2c184d87428ec4a1f1fdeb654ff858b284c0eeff",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-parent-redirect.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-permalink-invalidation.php",
+      "sha256": "6e48ceeb262883e475b6e96434766d76f3956cd7349d7d71c11a3f5aaaef611f",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-permalink-invalidation.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-term-alerts.php",
+      "sha256": "4e143cafec889009948eb795b434df4380f6757ea17e2214a9d77c9d1b301b7c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-term-alerts.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-destination-term-save-preflight.php",
+      "sha256": "52e1a47bcb7a5bc8fa8fe750cb18c3bfc567799a9c69cf3a88dad822918c9d05",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-destination-term-save-preflight.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-dfsb-qa-panel-visibility-v1.php",
+      "sha256": "332f4cf9de0c3ae1529399e85d40854c429d36bb9102ba9268d06560cc43fe2c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-dfsb-qa-panel-visibility-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-dynamic-cost-alerts-v1.php",
+      "sha256": "08a459e72f04bef011cf6db3a2b4219057e758c7e851696cf0407e0a640c2ccd",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-dynamic-cost-alerts-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-dynamic-dimensions-preview-v1.php",
+      "sha256": "4f050e05bd24e8c5b2a349298d3b3afb1b2b24a72474e8c397725aaa1e668b7d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-dynamic-dimensions-preview-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-dynamic-empty-sections.php",
+      "sha256": "1108235a972b3a5dcb483635baa9c5e5c9089b743c7f36fd168f64f0f19fe862",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-dynamic-empty-sections.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-early-payment-benefits-v1.php",
+      "sha256": "6b506a2e26f2efc42faf8e9abb0fdd83ba106d9b8d4ae9d0920d1da8cb92a900",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-early-payment-benefits-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-elementor-copy-readiness-producer.php",
+      "sha256": "33547d6ae4e78ee95a3502cf6998b75ae0b15d1bbd5d89f3b4b43563da78a8d2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-elementor-copy-readiness-producer.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-elementor-display-conditions-gate.php",
+      "sha256": "2ae2053756264708d1a1721b1042777cbf4eb51c75ad216cabaeaf52f5e9345d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-elementor-display-conditions-gate.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-entrance-source-rates-v1.php",
+      "sha256": "a207b20fba5125748e5ad85a9e9dee0791160df23a3a196d4d06fe591461de91",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-entrance-source-rates-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-entrance-tariff-catalog-v1.php",
+      "sha256": "0d12310fbf668da24aa24f849faab9a11e9f7f79ab6de1ed9e564eddd0fc2b18",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-entrance-tariff-catalog-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-extra-cards-carousel-support-v1.php",
+      "sha256": "116a1f35ffc55c7c2b6a3b27798eb18e36cd0a3b7abc7c7909fd49ef6e934a0a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-extra-cards-carousel-support-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-extra-feature-carousel-contract-v1.php",
+      "sha256": "a2bc4fd24b737ddca012c94804e6aabe966a9b44c87c8dfcd020becffc05e5b9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-extra-feature-carousel-contract-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-extra-form6-preferences-v1.php",
+      "sha256": "41e0d6bc4121f6e19ba7edc050dfbd897ad227f27a5bdb44e6472609b7d73b0d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-extra-form6-preferences-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-faq-brand-kit-style.php",
+      "sha256": "40d2088458d2861d48d0bae3566df94a50da5598b1a1e393a95c873f4723df40",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-faq-brand-kit-style.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-feature009-mobile-filters.php",
+      "sha256": "b44e6506a7aa05d5d678401f48e1b5c31a6330984bd3156d29fcf221fe883106",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-feature009-mobile-filters.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-fluent-smtp-sandbox-validator.php",
+      "sha256": "fad83d96c923757abbd4b0f6206ac7b34a70b55a054e924881f7e30fc324f9ed",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-fluent-smtp-sandbox-validator.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-fluent-woo-age-context-v1.php",
+      "sha256": "0a3c170c86da055e93ac816441b40efc3de1350ae86bae072ef959b2b969c5cf",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-fluent-woo-age-context-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-form6-guide-locale-default-v1.php",
+      "sha256": "44e26c385f79a20bfee8d5bb24a787e14812b27f9fe4702eda8931b4bb2151d0",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-form6-guide-locale-default-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-frontend-contract-monitor.php",
+      "sha256": "3a32dd87bcfec8ea1e0135527b9efb69684eca1e491b5694fdf1b91ad298dc74",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-frontend-contract-monitor.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-generic-cost-composition-v1.php",
+      "sha256": "3f34da1b070d09c7b00bc787b7dadf2b06a43d8360ae5ab626ae1dd7be6c6cf8",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-generic-cost-composition-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-google-things-to-do-readiness.php",
+      "sha256": "a8fb2f7cd268f110906195958013270d1a18d939191226233e20e154b6f5fdb2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-google-things-to-do-readiness.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-google-transport-routes-v1.php",
+      "sha256": "f3d5a5baf57988908d057ce9c06340d62e31925239875de540cb4b197718d98f",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-google-transport-routes-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-guide-bulk-classification-v1.php",
+      "sha256": "5367ba65297f2a4ebf709590f6172f7f90ffaacd3a6482430f82bfe1da6d752f",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-guide-bulk-classification-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-guide-daily-base-cost-v1.php",
+      "sha256": "5e64817eef178f660e47168936efb23732bc224474319cbc77e5f9aefdb12b12",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-guide-daily-base-cost-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-guide-governed-automation-v1.php",
+      "sha256": "961c22a210cb39bff33f56479b360f81bc8e5c8091395225b8e91f9cfbe84180",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-guide-governed-automation-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-guide-jetengine-inner-v1.php",
+      "sha256": "b876ebce321bfdc116456a0136479519b91c5334e940e1a6e697fdbc0d9cd1cc",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-guide-jetengine-inner-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-guide-service-composition-v1.php",
+      "sha256": "21d78ffed4ec42a0e423a04c01dc38e79a48e998e88f50a1971490b6eb0376f7",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-guide-service-composition-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-guide-taxonomy-pricing-v1.php",
+      "sha256": "b83dd5cd286f112326f98f05ec2549374429570ad94e53064ba97c370b989411",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-guide-taxonomy-pricing-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-header-css-cache-contract.php",
+      "sha256": "923cab076c26d04833f4aef8388d16edfc039b65167d93a20ba0cf5ac186a471",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-header-css-cache-contract.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-home-first-screen.php",
+      "sha256": "dcb8427a64707be9c3131df023d83ed51519218e6ab718c0b76dedc685b708b1",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-home-first-screen.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-home-hero-font-preload.php",
+      "sha256": "6a80227d60260532f01285e5e872e09c8313c9fca74688ce7737c44c4b1fe96c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-home-hero-font-preload.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-home-seo-translation-priority.php",
+      "sha256": "fb8e8e6f00352a53ba6e30e3ea3604b8a37fc97300bbe659df787e2967e7b437",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-home-seo-translation-priority.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-host-performance-readback.php",
+      "sha256": "bc15b6fec769d8a00a11d048137ffa77a955f6d90fa13ec55e0f7ae56dd237f3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-host-performance-readback.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-hotel-nightly-cost-basis-v1.php",
+      "sha256": "0bc532c715cb792d88ff61a6e47bad4cf1344eadc23d4264248709e5dddba35d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-hotel-nightly-cost-basis-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-indirect-route-relations-fallback-v1.php",
+      "sha256": "9725f882d816643a78973ae9dee1f8ea42de73fbca25375c7721e627d3a47c06",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-indirect-route-relations-fallback-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-overnight-source-v1.php",
+      "sha256": "617f4ddb119d417a9e4e3e7538a2f41d001936f0e5ed11e2ee63f9e8df6a2466",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-overnight-source-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-route-elementor-widget-v1.php",
+      "sha256": "0dad3c3a28bb4dc02551faf74096ef2be7f8e384728e85652fb54326abec54db",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-route-elementor-widget-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-route-navigator-v1.php",
+      "sha256": "a5316131eef835e778aee9c311f2e22d387febfb8777768071d9dc0ef13c260c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-route-navigator-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-conditional-v1.php",
+      "sha256": "63706b4c144de78c95f2e7a7e8e2e9821e6a31c1a59a67a1cce9b8323ca8b4ef",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-transport-conditional-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-day-live-v1.php",
+      "sha256": "250da0a0302cf5afc24113a119714916d0945ec032cb4b466146827e51a3c4be",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-transport-day-live-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-pricing-inspector-v1.php",
+      "sha256": "7ca69162c2ab311c8ee51dbf0b8b34eca72eed4f80f163fe8723f163844f2129",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-transport-pricing-inspector-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-shared-query-v1.php",
+      "sha256": "5dcfdd4a419608652b2207565840c0bba788e0630aad0bc9b9f4e5bc55a47450",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-transport-shared-query-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-sourcing-v1.php",
+      "sha256": "c03806b3c96b5e39362f68a5685b6b604d66f0286fdb144918eb3bcaffdaf0ca",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-itinerary-transport-sourcing-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-jet-editor-draft-selector-v1.php",
+      "sha256": "183d02151e8899a2dff53b1b905fbaff642747d03829c4ca924df8fb4e6295d8",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-jet-editor-draft-selector-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-jet-static-dynamic-css-bypass.php",
+      "sha256": "61173593a8db3423aa7fcdfe1116db3887476bba831ab6436a16109afcf6598d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-jet-static-dynamic-css-bypass.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-jetblog-mobile-lazy-canary.php",
+      "sha256": "262740515ff4cbb708fd63f2a36377ce64ff06ae6790eb46a068e5be6849ba2e",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-jetblog-mobile-lazy-canary.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-jetengine-native-pricing-cas-v1.php",
+      "sha256": "02553dc86ee26ce3b1b7b77229f1c0b50d3ac64734528f04afa175b304f2690c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-jetengine-native-pricing-cas-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-jetengine-workspace-shell-v1.php",
+      "sha256": "54666a63421972849aab7b081ceea84926c663e1dd17e6805cadbd43a89885d3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-jetengine-workspace-shell-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-listing-content-context.php",
+      "sha256": "6c9e61a6bcd087f955de9facd99d70491ebc6cdf322f369a770c9d45a7b78544",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-listing-content-context.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-litespeed-fastcgi-coherence-v1.php",
+      "sha256": "a01594cea9264c2f57b40eabd48f72a8ab9682c0fc6cb57a178023f57cd77845",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-litespeed-fastcgi-coherence-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-localized-commerce-pages.php",
+      "sha256": "dfe336ae792025b40dd2af00b7110265b20afc66128dee241c6af9eda5c89d33",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-localized-commerce-pages.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-localized-destination-route.php",
+      "sha256": "c86a44324bec59be37f6f8b77d00cfbc6637910a982924b8ebcd4f35477c6b63",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-localized-destination-route.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-mcp-entity-labels-v1.php",
+      "sha256": "7b627e8c6b008f0d0bcee23d36110c3a4b4e7ffd3324257a6c495818472eb1e1",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-mcp-entity-labels-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-media-incident-bridge.php",
+      "sha256": "213dcac36149c03a082565e155050d820cba6d4a671127809cb97214d665a065",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-media-incident-bridge.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-meta-catalog-adapter.php",
+      "sha256": "f7ece0714c43f8ee6b9d4a35386b96b975b61d65fcbfe8c83a14488e282e476a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-meta-catalog-adapter.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-mobile-css-async-inline.php",
+      "sha256": "f1e1d3389a65159948f93217d3c65dfb1b493c8cf1bbfe649f290824783a3ff6",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-mobile-css-async-inline.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-mobile-css-combine-canary.php",
+      "sha256": "60daa8ce8f1c38d9035eac47a8014c81466fe88c23bfdb5f182d866f3df123bb",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-mobile-css-combine-canary.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-mobile-destination-toc.php",
+      "sha256": "74e20e2896ee6e0e10636b69e22e5561d546ba673938f847e5aa52f13c545089",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-mobile-destination-toc.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-mobile-external-css-async.php",
+      "sha256": "d6902f3bfabf3543357a8f69eaebf339857a5d169be940b37e59cdd84257523c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-mobile-external-css-async.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-native-page-modes.php",
+      "sha256": "4c6ebe18fdfa0d7a5c2929db15270432d2ace7994813ca9546f64e68e5bcd5e2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-native-page-modes.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-native-pricing-save-proof-v1.php",
+      "sha256": "8481882e879f899d3ba8f3f537b88e01a8f8de41412a00d113df20f588916220",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-native-pricing-save-proof-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-navigation-cache-consistency.php",
+      "sha256": "85725a3e231a0b3175fa00f7608087c2507ce31e526e89b5584ca0f278da38f7",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-navigation-cache-consistency.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-network-dependency-policy.php",
+      "sha256": "ea77b59ac8008a9e06f8b14a9f9bd4f14d3401559e894852de8c77a117e903d2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-network-dependency-policy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-board-property-inheritance-v1.php",
+      "sha256": "2a547f4e1a41153faf3eb314569119c591dfca5c7283f2434a04582f9c0b879b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-board-property-inheritance-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-cruise-hero-and-preview-bridge-v1.php",
+      "sha256": "0b4f23984bb7870e69ce2056d1573bed8e4494512321d94015508077bfd8de27",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-cruise-hero-and-preview-bridge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-cruise-readiness-native-v1.php",
+      "sha256": "5890e8e07d3fb98aa40ddda1f5a92c8c606328d439387629eb4e7904ffa98954",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-cruise-readiness-native-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-intelligent-inheritance-v1.php",
+      "sha256": "ecb4c2ef45fe8bf65f45abcfe9cd1fc71678bed1f8a3de6044d3bfdf8ae8c6da",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-intelligent-inheritance-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-jet-schema-reconciler-v1.php",
+      "sha256": "5b1af5e7b9e3772e3df9dbbf879bb1f42e82132ac1f2bfd52de139be621bfa61",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-jet-schema-reconciler-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-cache-guard.php",
+      "sha256": "3299af3ea66832e880720d6624c84bcebac3b8e8be54457e7011952fe8930ac3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-program-cache-guard.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-first-editor-v1.php",
+      "sha256": "c1a096792416ccedc60b2bf0edb3f361d1098d5f66823aa8e81cac54c7303757",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-program-first-editor-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-itinerary-bridge-v1.php",
+      "sha256": "ac07780d4d96c0d87fc18ef673501f31fbb995ea1583c5291308d4faf37dc037",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-program-itinerary-bridge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-nile-tour-facts-minimum-v1.php",
+      "sha256": "4c256c55b6b950bd422dea5200192b84877fe29a5a2a644c54033d5e4270480c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-nile-tour-facts-minimum-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-operational-services-v1.php",
+      "sha256": "206a15532f4972d7ab8a1ba6e8b7cf9f6fed0bdfbde59eb09084c08de1c26b54",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-operational-services-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-optional-excursion-schedule-v1.php",
+      "sha256": "c3526d0098a742f7df6758d6a11032121aa7e6452f4faf0b3285f810dacd17a4",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-optional-excursion-schedule-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-options-live-readback-v1.php",
+      "sha256": "c3dc8431d9d23c5318f4eb5598a89b580d2d9b77ca943d8054c9d65b7a9c5024",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-options-live-readback-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-commercial-cost-preflight-v1.php",
+      "sha256": "953248cfcd864cbfdca18637a4cf9cf5b948dbb4f15a81b79d922aad70e746c2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-commercial-cost-preflight-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-company-self-supplier-v1.php",
+      "sha256": "44580c82767d8375120ca8843923680550a87a7b072936a3ee9bf1b677ff53dd",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-company-self-supplier-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-components-editor-context-v1.php",
+      "sha256": "f337e2007c68cfd911a3fe81e4de06248efd6960e77b305b78511a69b58cd5d7",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-components-editor-context-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-cost-receipt-gate-v1.php",
+      "sha256": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-cost-receipt-gate-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-cruise-run-preview-v1.php",
+      "sha256": "13996cc57ca257f47117b61a6a018714dda48819802934d0bc941e0ee47ed237",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-cruise-run-preview-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-hotel-stage-cost-preview-v1.php",
+      "sha256": "429324fa1cd43c9c9b99f5b5ec49a32d89257a56d8d6734294a639fe69d0715b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-hotel-stage-cost-preview-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-indicative-offer-v1.php",
+      "sha256": "5819adfb69240dbe3c39c32be2d4713e75c7f8eaa2a7479e119340eb2055a2e2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-indicative-offer-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-pricing-lab-readiness-v1.php",
+      "sha256": "4472904166f8d533f4bea983ead57e9ceea9b727be0aa7d0a12e3a48e41334c5",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-pricing-lab-readiness-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-stage-sourcing-v1.php",
+      "sha256": "fe3258a09d81e3a7b3062d108fd0db2d9cc852f5858e707ecf2f480896fa338b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-stage-sourcing-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-supplier-admission-v1.php",
+      "sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-supplier-admission-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-transport-needs-v2.php",
+      "sha256": "1ff346ae466360c8bd44fb73865d9b25d499d4134ae3bc205a8b98f38ad2b6ca",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-transport-needs-v2.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-package-transport-signal-audit-v1.php",
+      "sha256": "2fb3484e5c9c6b24595e88f6861734719d3994d726b9d98ec567063d051173ad",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-package-transport-signal-audit-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-pdf-vehicle-capacity-policy-v1.php",
+      "sha256": "c688041b4fcc46ee5118f8ffc58b5425a497fe03b0377a46bbc2fa05619b01e1",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-pdf-vehicle-capacity-policy-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-plugin-license-provider-adapters.php",
+      "sha256": "a17107615970534cdeaca8d89b65bf025a9c565387386fe064fb3f6efe5307c0",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-plugin-license-provider-adapters.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-plugin-native-license-activation.php",
+      "sha256": "71bfc645cfda108718652bc66601bf3139062d3ea9240be5c2e376ff63f7263d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-plugin-native-license-activation.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-policy-registry-admin-bridge-v1.php",
+      "sha256": "b65cecb9c12c168145a22dfb4e69e27894087edab8b91df73976d4f8eb81033a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-policy-registry-admin-bridge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-price-evaluator-shadow-v1.php",
+      "sha256": "41e61f8f4ce786087d54ecc0298310054f8b16f0378d4180ded865036144e3ed",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-price-evaluator-shadow-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-pricing-cache-inheritance.php",
+      "sha256": "590a06a5021bcb25a3572e3a0e5564380686152cc9a090e2deedd12ad22a2dd5",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-pricing-cache-inheritance.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-pricing-entity-picker-v1.php",
+      "sha256": "c6d6849c4688e2b05ebcda65bcb78f6f4bb3ba75ffff52aa0e82b0596b763ad0",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-pricing-entity-picker-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-pricing-policy-write-preflight-v1.php",
+      "sha256": "b98aba12714aac1e6b5edcbe550fa0b4836919fc060dc8b2415e92866503d220",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-pricing-policy-write-preflight-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-pricing-rules-visibility-v1.php",
+      "sha256": "01ca1be55461b8e0e3ba4550eddb45de328b992d8d9e56ea454c320f008bb533",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-pricing-rules-visibility-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-product-cost-review-ledger-v1.php",
+      "sha256": "a4f7f285ca44d0ef3ebc21579b93fafd823227a7ed79cfd53e17e1663d74e0ce",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-product-cost-review-ledger-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-property-cruise-runs-v1.php",
+      "sha256": "741859327aa003a76be70efc887dfccabec5e673ba78924a8825ca7f6e5d1de0",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-property-cruise-runs-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-property-rate-scope-ui-v1.php",
+      "sha256": "9a3983690f8307c2edcd75c0b98c3f8f059b602a0420c71cf187f03107061b15",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-property-rate-scope-ui-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-property-unit-quickview-bridge-v1.php",
+      "sha256": "929c696daf415d33f214c1da12968edc652791bba3d416231c6b73c0bc442612",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-property-unit-quickview-bridge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-property-units-preview.php",
+      "sha256": "158d219ec175ccb9cb33313492a00c7dd13a5c7959ebff34d8220d9a4269b6bd",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-property-units-preview.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-public-legal-pages.php",
+      "sha256": "c15b2549c1a1a9838fe97254ff042a1adc82ab904f706c7a8d864f98d38dcfee",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-public-legal-pages.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-published-content-scope-cache.php",
+      "sha256": "6b70544d1542bc6cfb2c95e65b2292aa23f614390a7f60b5da7deda7ffd4d576",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-published-content-scope-cache.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rate-departure-module-loader-v1.php",
+      "sha256": "575083fecfcd82d6953a4391a0f87d36ff5728010aa078a0360df7ff4ce6966c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rate-departure-module-loader-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rate-filter-provider-binding-v1.php",
+      "sha256": "6172c4c6569153fd75153fdfc78fcb445fcf4af7bd2a02985cd46a9075d48900",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rate-filter-provider-binding-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rate-naming-and-note-v1.php",
+      "sha256": "c57bb35f4718cf34c84d4fcb40166fe8712d6e15790fc98b0444d919346fcafc",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rate-naming-and-note-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rate-plan-company-policy-recheck-v1.php",
+      "sha256": "8f157cf30f46aa06496b6f5a094e8cccf414157b90ad933359f3bddc6a44928d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rate-plan-company-policy-recheck-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rate-program-policy-v1.php",
+      "sha256": "8069dacd1220e1295e0ef33d7b627885d7b9f998724bed71bc51da6519e89914",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rate-program-policy-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rate-season-calendar-integrity-v1.php",
+      "sha256": "1f1ab64fd8f6a873129a95181747d997b222d30461564972a01857f6f4ca4d78",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rate-season-calendar-integrity-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-rates-elementor-dynamic-cache.php",
+      "sha256": "c4451ebc0b206c194d31280112a474f133e115adfe206e79162971f34df73ba9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-rates-elementor-dynamic-cache.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-request-pay-token-visibility-v1.php",
+      "sha256": "1c8d350149144c70f796a4bef9c9f3f618cc1c3bb7730f896a02d320dcbc3f55",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-request-pay-token-visibility-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-request-woocommerce-email-v1.php",
+      "sha256": "2c9c1b42e435dd2c810b909b0d33f2e7fa171dab762f053b83ae8e2f8dde97d2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-request-woocommerce-email-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-safe-public-html-purge-v1.php",
+      "sha256": "2de6fba11df52cf4040a683914a555581b2122cc598f4c045f5cd300ab0d04e5",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-safe-public-html-purge-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-safe-tour-context.php",
+      "sha256": "5cf8af5915081b46ce1e4503fcc26e2ea6886c6007bf0daaef7a9e350897cd26",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-safe-tour-context.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-secure-credential-envelope.php",
+      "sha256": "53b5ef48cc3ac0c152cdfa82c4136b47a10975affeab90d8b8dbb883634e2838",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-secure-credential-envelope.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-self-rate-supersession-v1.php",
+      "sha256": "ef9a45e86015485ecb6cc9c12989baa40929faad24c0db57201b615ad5f84f8a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-self-rate-supersession-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-service-activation-live-readback-v1.php",
+      "sha256": "ab2b2dea105d982abb2765d46cc996ffc2252c94cc89781aa51abecf20f0a17b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-service-activation-live-readback-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-service-inquiry-cta-v1.php",
+      "sha256": "fd9a32bfc5a9af340f9a467afdf3846b9a625a211ee18b97a6492f4da4dfbb45",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-service-inquiry-cta-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-service-public-entry-guard-v1.php",
+      "sha256": "116db4a53f01119613bd451aa7ebcdad3390fac3417d06b5aaf5c762642221a6",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-service-public-entry-guard-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-smart-itinerary-choices-v1.php",
+      "sha256": "ac1e152e47299037c099b5eb30816a1e95f911414d8a20f4c44c767f702d6b75",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-smart-itinerary-choices-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-structural-first-paint.php",
+      "sha256": "927da03f733235b93a1651051e0d96d1190e17734edf11458dc00448b2262542",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-structural-first-paint.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-readiness.php",
+      "sha256": "a1b191da4a1e171da7c71768bf4459eeea0320058f19117b26b888dc392717e6",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-taxonomy-faq-readiness.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-runtime.php",
+      "sha256": "b6aeb178209d0a7869d3f9d6d10fc03d248c9d98b52e3208d0a94b1c956c142f",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-taxonomy-faq-runtime.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-settings.php",
+      "sha256": "8d41f0cbfb1b8107c387269cedbfa15832e8c7adc8381a6ad167285190809f31",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-taxonomy-faq-settings.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-source.php",
+      "sha256": "8583da7e850753bdfce9698ce79ae9fa03eaddfaffdd04decf6298190bbebd5e",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-taxonomy-faq-source.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tenant-presentation-adapter-loader-v1.php",
+      "sha256": "97280eaa4609f925948ee1a45af73dd36679aec9f510369d3f1520b55b26f5d9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tenant-presentation-adapter-loader-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tenant-pricing-options-parity-v1.php",
+      "sha256": "6ce9a9753417b3a22f96570ba101783f3ff02e427088cec4033ac71dd19d5d19",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tenant-pricing-options-parity-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-card-dynamic-css.php",
+      "sha256": "f458fb747166a33fc3647a959cc1c1d207166f9f2f3245abdca3cd2a272fd44d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-card-dynamic-css.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-card-wpml-conversion.php",
+      "sha256": "a41e0e284df937c4d50b47eb11eaa6fcdc8131602335d5d0c9dcc20a48bcbf7c",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-card-wpml-conversion.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-contents-widget.php",
+      "sha256": "80010c3db0f97ebe22e699dda9dc6130a943f589a9f64de1f7eaa31a48e5dea9",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-contents-widget.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-cruise-property-field-v1.php",
+      "sha256": "cde075191c086095feae4dc35a1abcd66d6c1876237c624ab16cf65bcbf065f2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-cruise-property-field-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-destination-structured-data.php",
+      "sha256": "9559b9bdb12912baf92bfe4bc43549af0c29108ecbccf752ef2e3057dde453b3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-destination-structured-data.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-hero-critical-css.php",
+      "sha256": "a3017776a6ea43c4e489f03c55f23910fd76d57a7a3e353239cce356a31fc66e",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-hero-critical-css.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-leader-itinerary-audit-v1.php",
+      "sha256": "edeb16140a23684d7899cf7f219012bb154742159fe5e699cf54a412c3261297",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-leader-itinerary-audit-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-mobile-popup-native.php",
+      "sha256": "b265e19225086849d53abd7dcb8488f4e116d84709ce05e07e8737f1033e3ad6",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-mobile-popup-native.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-multilingual-interface-v1.php",
+      "sha256": "d024ac66e82b3641e08d63de44ef2664b2fa146a90a11614424a6b262f88f56f",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-multilingual-interface-v1.php",
+      "candidates": [
+        {
+          "path": "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-tour-multilingual-interface-v1.php",
+          "sha256": "d024ac66e82b3641e08d63de44ef2664b2fa146a90a11614424a6b262f88f56f",
+          "exact": true
+        }
+      ],
+      "exact_count": 1,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-optional-authoring-preview-v1.php",
+      "sha256": "0f6ef350bee29933d95752e57da93ca8a58e02dcad68679cf1ab784bad1d63b8",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-optional-authoring-preview-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-optional-sections-lazy.php",
+      "sha256": "15c2702ff07e05ab475d569c18f48819f535a3caf985fc0a5b727ae8d2172769",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-optional-sections-lazy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-price-distribution-v1.php",
+      "sha256": "e71830715fefe0e911cc712e7e40bc7aea1fc50457d711bb1ecb4614f84c3f80",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-price-distribution-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-private-optional-preview-cache.php",
+      "sha256": "6a395f2c9dd96cd2564849f5c0d52d45e16f926139f54fa1a8bf052fe2bfa737",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-private-optional-preview-cache.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-rates-native-lazy.php",
+      "sha256": "9083be2eb6ebd69595b1c5c15f38efa959cd67a483c63484ecc1f8d6f330daff",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-rates-native-lazy.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-secondary-paint.php",
+      "sha256": "1d27ff43a15c3db60e921cd592ed07134aa806c686e493ce2affd884b2d73b57",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-secondary-paint.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-share-dropbar-first-paint.php",
+      "sha256": "640e0c01453c4197f006d34464c601faba8487a63a3edfacea671104019711ce",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-share-dropbar-first-paint.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-shared-icon-styles.php",
+      "sha256": "4e2dd0283ef3d35b0e26f36d25aa377de2ecc31c820a15d047e84384eef87712",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-shared-icon-styles.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-ui-source-parity-20261106.php",
+      "sha256": "aad40971a8878c343ff2d5dde7d566dae0b7a45f083bb9c04b20504d0ff88fa8",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-ui-source-parity-20261106.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-watermark-catalog.php",
+      "sha256": "326667a83ec19c486ddca862b6f5efbf3266cca9b1d0afeb970770493aaf98b6",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-watermark-catalog.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour-watermark-guard.php",
+      "sha256": "d2000993d564336577435cbe9993f7e854192312fcee8749aff6fac9ce9045c1",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour-watermark-guard.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-tour60623-operations-board-v1.php",
+      "sha256": "610e62e47a1fb22fb3c98d95bb78c78dc34f557d2f0d9f640dee60cbcefbbaf3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-tour60623-operations-board-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-transport-facts-visibility-v1.php",
+      "sha256": "86632fd619e607cc3fc8ea8486a01994ce7e333616481bd8c7a78669d18b1331",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-transport-facts-visibility-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-transport-gallery-integrity-v1.php",
+      "sha256": "ea5a81b93be3f3b4ec3da5eb6ab55a209f4e1270769c4af38cc7df9fb6ae5799",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-transport-gallery-integrity-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-transport-pdf-central-alerts-v1.php",
+      "sha256": "11ea9b9bb3fd2f2ad4f5a506325619ea764e4c55d94a0ba0d346ba78430b1b8a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-transport-pdf-central-alerts-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-transport-pdf-route-fallback-v1.php",
+      "sha256": "c1ed3ab0c90ff410f3a4d61fde40862898386b97db1a1e41fe047a1fa3a53eb7",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-transport-pdf-route-fallback-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-transport-request-party-context-v1.php",
+      "sha256": "02fa49b94c493264dc15ededccefbf80906f508fd2a481e9ecb65aef5c0ba70b",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-transport-request-party-context-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-transport-start-price-roles-v1.php",
+      "sha256": "c0c32fe48d6f4511d474e7368643c83d47bca0824c74f9f9b17ba05e3a910584",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-transport-start-price-roles-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-unified-pricing-policy-registry-v1.php",
+      "sha256": "02c2be78ff8e5577259529112561fcd1694a2ec451fcdc75091c1e72ff930b0d",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-unified-pricing-policy-registry-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-visitor-state-batch.php",
+      "sha256": "9472402b52a59bc2b53b4826c786f0b2fcfa68fbfb39f3554be9ba5fd51e9fe4",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-visitor-state-batch.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-watermark-visual-fingerprint-v1.php",
+      "sha256": "b9fe773bdee52921040c640967685254687b7a8c64bf406b81e158cf535ed284",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-watermark-visual-fingerprint-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-woocommerce-shop-visibility.php",
+      "sha256": "0b89465d2a6a0766c4039d4b889b7b4e9044f669f9f9045d78d54bf95de5b4d5",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-woocommerce-shop-visibility.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-wp-all-data-exchange-addon-v1.php",
+      "sha256": "05897f3bc37468661a427c367b003c2d065f0b00635b8ac3cdfdf0db63498ac3",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-wp-all-data-exchange-addon-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-wp-cron-callback-observer-v1.php",
+      "sha256": "5b5cafc71f050f15a8f2619ad471e38a57a1ba81bf41cef554d06b393319b5d2",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-wp-cron-callback-observer-v1.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-wpml-attachment-family-readback.php",
+      "sha256": "378023caf793c5db7147e4d8abb1027c45e2cb9e22d8684ea8fb4702106b087a",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-wpml-attachment-family-readback.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    },
+    {
+      "path": "mu/mad4b-wpml-translation-batch.php",
+      "sha256": "ba75f33c915837a7270f03e86469866b1ac7b640ca26b971c6c980339df8bead",
+      "symlink": false,
+      "resolved": "mu-plugins/mad4b-wpml-translation-batch.php",
+      "candidates": [],
+      "exact_count": 0,
+      "overlay_candidates": []
+    }
+  ]
+}

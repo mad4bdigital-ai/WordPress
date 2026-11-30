@@ -65,7 +65,7 @@ required_self_update = [
     "'ui_state' =>",
     "'ui_blockers' =>",
     "handle_native_update",
-    "download_url",
+    "download_governed_release_to_protected_storage",
     "wp_safe_redirect",
     "mad4b-site-control-plane-update-channel",
     "mad4b.control-plane-update-pointer.v1",
@@ -75,7 +75,7 @@ required_self_update = [
     "legacy_stable_fallback",
     "mad4b_self_update_manifest_digest_mismatch",
     "release_verdict_success",
-    "MAD4B_SCP_PRODUCTION_SELF_UPDATE_ENABLED",
+    "MAD4B_SCP_Site_Profile::managed_runtime_enabled()",
     "package_base64",
     "expected_plan_sha256",
     "MAD4B_SCP_Authorization::authorize_mutation",
@@ -89,7 +89,7 @@ required_self_update = [
     "rollback_on_failed_readback",
     "release_channel_bound",
     "target_not_current_governed_release",
-    "MAD4B_SCP_Site_Profile::environment_allowed( array( 'production' ), 'write' )",
+    "MAD4B_SCP_Site_Profile::site_urls_match_enrollment()",
     "caller_url_allowed",
     "caller_path_allowed",
     "installed_plugin_version_from_disk",
@@ -111,20 +111,67 @@ for marker in required_self_update:
     if marker not in self_update:
         raise SystemExit(f"missing dual-channel self-update invariant: {marker}")
 
+# RC129 uses the existing first-party Site Profile dynamic authority rather
+# than a global Production ON/OFF constant. Verify the actual guard function,
+# not just a marker somewhere in the source or a comment-only compatibility
+# alias. This must fail closed for unregistered origins and runtimes.
+release_guard = re.search(
+    r"private static function environment_allowed\(\s*\$remote\s*\)\s*\{(?P<body>.*?)\n\s*\}",
+    self_update,
+    flags=re.S,
+)
+if release_guard is None:
+    raise SystemExit("missing dynamic Control Plane release admission function")
+guard = release_guard.group('body')
+for marker in (
+    "if ( ! class_exists( 'MAD4B_SCP_Site_Profile', false ) ) return false;",
+    "MAD4B_SCP_Site_Profile::status()",
+    "empty( $site['authority_ready'] )",
+    "empty( $site['site_uuid'] )",
+    "MAD4B_SCP_Site_Profile::origin_enrolled()",
+    "MAD4B_SCP_Site_Profile::site_urls_match_enrollment()",
+    "MAD4B_SCP_Site_Profile::managed_runtime_enabled()",
+    "return ! $remote || MAD4B_SCP_Site_Profile::write_enabled();",
+):
+    if marker not in guard:
+        raise SystemExit(f"missing scoped dynamic update admission: {marker}")
+if 'MAD4B_SCP_PRODUCTION_SELF_UPDATE_ENABLED' in guard:
+    raise SystemExit("deprecated static Production update toggle in scoped admission")
+
 # Plugin row remains navigation-only, while the nonce-protected refresh form
 # lives on the fully bootstrapped Runtime Update page. Insist on BOTH surfaces:
 # do not restore nested forms inside WordPress's Plugins bulk-action form.
 runtime_update_admin = (root / "includes" / "class-mad4b-scp-runtime-components-admin-ui.php").read_text(encoding="utf-8")
 native_popup = (root / "includes" / "class-mad4b-scp-plugin-update-popup.php").read_text(encoding="utf-8")
-for marker in ("Check for updates", "mad4b_control_plane_refresh_update",
-               "wp_nonce_field( 'mad4b_control_plane_refresh_update' )"):
-    if marker not in runtime_update_admin:
-        raise SystemExit(f"missing runtime maintenance refresh UI invariant: {marker}")
-for marker in ("admin_footer-plugins.php", "plugin_action_links",
-               "mad4b_control_plane_refresh_update",
-               "wp_nonce_field( 'mad4b_control_plane_refresh_update' )"):
+# The Stable-channel wording is intentional: selected local/candidate source
+# review is separate. Check the bounded POST form, not an obsolete caption.
+for surface, start_marker, end_marker, caption in (
+    (runtime_update_admin, 'id="mad4b-self-update-check"', '</form></section>', 'Check Stable updates'),
+    (native_popup, 'Check official MAD4B release', '</button></form>', 'Check certified updates'),
+):
+    if start_marker not in surface or end_marker not in surface.split(start_marker, 1)[1]:
+        raise SystemExit("missing isolated certified refresh form")
+    refresh_form = surface.split(start_marker, 1)[1].split(end_marker, 1)[0]
+    for marker in ('<form', 'method="post"', "admin_url( 'admin-post.php' )",
+                   'name="action" value="mad4b_control_plane_refresh_update"',
+                   "wp_nonce_field( 'mad4b_control_plane_refresh_update' )",
+                   'type="submit"', caption):
+        if marker not in refresh_form:
+            raise SystemExit(f"missing certified refresh form invariant: {marker}")
+for marker in ("admin_footer-plugins.php", "plugin_action_links"):
     if marker not in native_popup:
         raise SystemExit(f"missing native Plugins popup refresh invariant: {marker}")
+refresh_handler = self_update.split("public static function handle_refresh_update()", 1)[1].split(
+    "public static function handle_native_update()", 1)[0]
+for marker in ("'POST' !==", "current_user_can( 'manage_options' )",
+               "current_user_can( 'update_plugins' )",
+               "check_admin_referer( 'mad4b_control_plane_refresh_update' )",
+               "self::fetch_manifest( true )", "self::native_release_state( $manifest, true )"):
+    if marker not in refresh_handler:
+        raise SystemExit(f"missing refresh handler invariant: {marker}")
+if ("apply_verified_archive" in refresh_handler or "upload_apply(" in refresh_handler
+        or "native_apply(" in refresh_handler):
+    raise SystemExit("refresh handler must not install a release")
 if "<form" in self_update.split("private static function native_update_action_link", 1)[1].split(
         "private static function native_update_ui_state", 1)[0]:
     raise SystemExit("nested form reintroduced in native Plugins action link")
@@ -245,9 +292,12 @@ for marker in (
 # downloading the release, then persist a bounded outcome for every terminal
 # state so a rolled-back build can still explain the previous attempt.
 preflight_index = local_handler.find("self::maintenance_preflight( 'wordpress_admin_plugin_update_preflight' )")
-download_index = local_handler.find("download_url( $manifest['package_url'], 30 )")
+download_index = local_handler.find("self::download_governed_release_to_protected_storage( $manifest )")
 if min(preflight_index, download_index) < 0 or preflight_index >= download_index:
     raise SystemExit("native wp-admin update must run read-only maintenance preflight before package download")
+principal_index = local_handler.find("self::native_admin_update_principal_matches( $native_user_id )")
+if not download_index < principal_index < local_handler.find("self::apply_verified_archive("):
+    raise SystemExit("native admin must be rechecked after download and before shared installer")
 for marker in (
     "self::persist_update_attempt( 'manifest_error'",
     "self::persist_update_attempt( $lineage['state'], $manifest, $reason )",
@@ -447,7 +497,9 @@ for marker in (
     "self::download_governed_release_to_protected_storage( $manifest )",
     "private static function download_governed_release_to_protected_storage",
     "'stream' => true",
-    "'limit_response_size' => self::MAX_UPLOAD_BYTES + 1",
+    "'limit_response_size' => $expected_size + 1",
+    "$expected_size > self::MAX_UPLOAD_BYTES",
+    "$size !== $expected_size",
     "self::temp_archive_path()",
     "self::verify_archive( $tmp, $manifest )",
     "'governed_native_release_pull_bootstrap'",
@@ -478,11 +530,37 @@ apply_schema = self_update.split("private static function apply_schema()", 1)[1]
 if "package_base64" not in apply_schema or "expected_plan_sha256" not in apply_schema:
     raise SystemExit("upload apply schema is not exact-plan plus bounded-file based")
 
-# Remote upload is Staging-only and Production native updates require an explicit constant.
-if "return 'staging' === $environment" not in self_update:
-    raise SystemExit("governed upload is not explicitly Staging-bound")
-if "defined( 'MAD4B_SCP_PRODUCTION_SELF_UPDATE_ENABLED' )" not in self_update:
-    raise SystemExit("Production native self-update opt-in gate missing")
+# Enrolled profiles and managed runtimes dynamically control permitted
+# Staging and Production release flows. For staged candidate uploads, a
+# separate exact owner opt-in and WordPress Staging identity remain mandatory.
+# Do not reintroduce hardcoded environment labels as global write authority.
+upload_plan_body = self_update.split("public static function upload_plan( $input )", 1)[1].split(
+    "public static function upload_apply( $input )", 1
+)[0]
+upload_apply_body = self_update.split("public static function upload_apply( $input )", 1)[1].split(
+    "public static function native_source_relationship(", 1
+)[0]
+for marker in (
+    "self::environment_allowed( true )",
+    "current_user_can( 'update_plugins' )",
+    "'enrolled_managed_write_profile_required'",
+    "'target_version_older_than_runtime'",
+    "'staging_candidate_host_opt_in_required'",
+    "'explicit_wordpress_staging_environment_required'",
+    "'exact_site_deployment_binding_required'",
+):
+    if marker not in upload_plan_body:
+        raise SystemExit(f"governed dynamic upload plan missing: {marker}")
+for marker in (
+    "self::upload_plan( $plan_input )",
+    "if ( empty( $plan['eligible'] ) )",
+    "hash_equals( $plan['plan_sha256'], $expected )",
+    "MAD4B_SCP_OAuth_Resource_Bridge::AUTHORITY_STEP_UP_SCOPE",
+    "MAD4B_SCP_Staging_Source_Selector::resolve(",
+    "hash_equals( $plan['target']['archive_sha256'], $actual_sha )",
+):
+    if marker not in upload_apply_body:
+        raise SystemExit(f"governed dynamic upload apply missing: {marker}")
 for marker in (
     "private static function environment_resolution()",
     "MAD4B_SCP_Site_Profile::environment_resolution()",
@@ -805,16 +883,33 @@ for key, expected in {
     "caller_supplied_path_allowed": False,
     "caller_package_bytes_allowed": False,
     "target_derived_from_release_manifest": True,
-    "staging_only": True,
+    "staging_only": False,
     "exact_plan_required": True,
     "exact_one_time_approval_required": True,
+    "exact_archive_sha256_required": True,
+    "embedded_build_provenance_required": True,
+    "backup_before_replace": True,
+    "readback_required": True,
+    "rollback_on_failed_readback": True,
     "release_verdict_required": True,
-    "production_allowed": False,
+    "production_allowed": True,
+    "authority_policy": "exact_enrolled_managed_write_site_plus_original_signed_release_approval",
 }.items():
     if native_handoff.get(key) != expected:
         raise SystemExit(f"deployment handoff governed native pull invariant mismatch: {key}")
-if handoff.get("self_update", {}).get("forbidden", {}).get("production_remote_native_pull") is not True:
-    raise SystemExit("deployment handoff does not explicitly forbid Production remote native pull")
+# Production may use the very same root-trusted signed native Release channel,
+# never a second unreviewed path. Unsigned/caller-supplied and ungated writes
+# remain forbidden on both environments, including for generic uploads.
+for blocker in (
+    "production_without_signed_release_and_original_write_authority",
+    "production_unpromoted_candidate_from_generic_upload",
+    "arbitrary_remote_url",
+    "arbitrary_filesystem_path",
+    "automatic_background_self_update",
+    "bypass_exact_approval",
+):
+    if handoff.get("self_update", {}).get("forbidden", {}).get(blocker) is not True:
+        raise SystemExit(f"deployment handoff must forbid unsafe native release: {blocker}")
 
 # Repository-root publishing is deliberately governed in a separate root-governance PR.
 # This plugin contract only trusts the fixed repository-owned Release manifest.
@@ -984,3 +1079,15 @@ if write_candidates_start < 0 or write_candidates_end < 0 or "'mad4b/runtime-rel
     raise SystemExit("runtime release-set normal apply is missing from governed write candidates")
 if "current_execution_readiness()" not in self_update or "current governed write authority is ready" not in self_update:
     raise SystemExit("wp-admin update notice does not re-check current write-authority truth before stale remediation guidance")
+
+# Native admin identity follows the request to the actual replacement boundary.
+assert "$bootstrap_mode,\n\t\t\t$native_user_id" in local_handler
+assert managed_apply.count("self::replacement_principal_admission( $channel, $native_user_id )") == 2
+assert managed_apply.rfind("self::replacement_principal_admission( $channel, $native_user_id )") < managed_apply.index("$upgrader->install(")
+assert "self::replacement_source_admission( $target )" in managed_apply
+assert managed_apply.index("self::replacement_source_admission( $target )") < managed_apply.index("$upgrader->install(")
+source_gate_start = self_update.index("private static function replacement_source_admission(")
+source_gate_end = self_update.index("private static function apply_verified_archive(", source_gate_start)
+assert "MAD4B_Release_Source_Admission::require_for_release" in self_update[source_gate_start:source_gate_end]
+assert "true !== $proof" in self_update[source_gate_start:source_gate_end]
+assert managed_apply.index("self::replacement_archive_binding( $path, $target, $verified_archive )") < managed_apply.index("$upgrader->install(")

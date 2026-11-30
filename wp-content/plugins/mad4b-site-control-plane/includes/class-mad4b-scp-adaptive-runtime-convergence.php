@@ -55,6 +55,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			'input_schema' => array( 'type' => 'object', 'properties' => array(
 				'provider_id' => array( 'type' => 'string', 'maxLength' => 80 ),
 				'include_capabilities' => array( 'type' => 'boolean' ),
+                'include_admission' => array('type'=>'boolean'),
 				'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 20 ),
 				'after_provider' => array( 'type' => 'string', 'maxLength' => 80 ),
 				'expected_receipt_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
@@ -381,6 +382,110 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			'surface_exposed' => ! empty( $row['surface_exposed'] ), 'grant_created' => false );
 	}
 
+    /** Compare current native assessment with the prior sealed observation.
+     * A delta is a work hint, never permission or a substitute for fresh assessment. */
+    public static function qualification_delta(array $prior,array $current,$artifact,$same_profile) {
+        $out=array();$old_artifact=$prior['artifact_fingerprint']??'';
+        $old=is_array($prior['capabilities']??null)?$prior['capabilities']:array();
+        $valid_artifact=is_string($artifact)&&preg_match('/^[a-f0-9]{64}$/D',$artifact)===1;
+        foreach($current as $id=>$row){
+            $before=$old[$id]??null;
+            $digest=$row['contract_digest']??'';
+            $valid=$valid_artifact&&is_string($digest)&&preg_match('/^[a-f0-9]{64}$/D',$digest)===1;
+            $same=$valid&&$same_profile&&$artifact===$old_artifact&&is_array($before)&&$before===$row;
+            $eligible=($row['surface_exposed']??null)===true&&in_array($row['state']??'',array('ACTIVE','READ_COMPATIBLE'),true)&&($row['next_action']??null)==='';
+            $state=!$valid?'EVIDENCE_IDENTITY_UNVERIFIED':($eligible?($same?'UNCHANGED_CURRENT_EVIDENCE':'CURRENT_EVIDENCE_NO_ACTION'):($same?'UNCHANGED_PENDING':'REVIEW_CHANGED_CAPABILITY'));
+            $out[$id]=array('state'=>$state,'artifact_changed'=>$artifact!==$old_artifact,'assessment_changed'=>!is_array($before)||$before!==$row,
+                'current_native_assessment_reused'=>$valid&&$eligible,'authorizing'=>false);
+        }
+        foreach($old as $id=>$row)if(!array_key_exists($id,$current))$out[$id]=array('state'=>'REMOVED','authorizing'=>false);
+        return $out;
+    }
+
+    /** Read-side work projection from the current sealed native observation only.
+     * Selectors are for the existing planner, never execution tickets. */
+    private static function qualification_work($provider,array $observation) {
+        $rows=array();$counts=array();$current=($observation['observation_current']??false)===true;
+        foreach($observation['capabilities'] as $id=>$capability) {
+            $delta=$observation['qualification_diff'][$id]??array();$selector=null;
+            if(!$current) $state='AWAIT_CURRENT_OBSERVATION';
+            elseif(!is_array($delta)||!isset($delta['state'])) $state='QUALIFICATION_DELTA_UNAVAILABLE';
+            elseif(($delta['current_native_assessment_reused']??false)===true&&in_array($delta['state'],array('UNCHANGED_CURRENT_EVIDENCE','CURRENT_EVIDENCE_NO_ACTION'),true)) $state='CURRENT_NATIVE_EVIDENCE_NO_ACTION';
+            elseif($delta['state']==='EVIDENCE_IDENTITY_UNVERIFIED') $state='EVIDENCE_IDENTITY_UNVERIFIED';
+            elseif(in_array($delta['state'],array('REVIEW_CHANGED_CAPABILITY','UNCHANGED_PENDING'),true)&&is_string($id)&&preg_match('/^[a-z0-9._-]{1,100}$/D',$id)&&is_string($provider)&&preg_match('/^[a-z0-9_-]{1,64}$/D',$provider)) {
+                $state=$delta['state'];$selector=array('provider_id'=>$provider,'capability_id'=>$id);
+            } else $state='REVIEW_MAPPING_REQUIRED';
+            $counts[$state]=($counts[$state]??0)+1;
+            $rows[]=array('capability_id'=>$id,'state'=>$state,'planner_selector'=>$selector,'next_action'=>$capability['next_action']??'', 'authorizing'=>false);
+        }
+        ksort($counts,SORT_STRING);
+        return array('scope'=>'observed_provider_capabilities','state_counts'=>$counts,'count'=>count($rows),'items'=>$rows,'planner_invoked'=>false,'probe_scheduled'=>false,'authorizing'=>false);
+    }
+
+    private static function admission_ability_map(array $row) {
+        $declared=array();$mounted=array();
+        foreach($row['abilities'] as $name)if(is_string($name)&&preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name))$declared[$name]=true;
+        foreach($row['mounted_abilities'] as $name)if(is_string($name)&&isset($declared[$name]))$mounted[$name]=true;
+        ksort($declared);ksort($mounted);
+        return array('declared'=>array_keys($declared),'mounted'=>array_keys($mounted));
+    }
+
+    /** Descriptive native evidence, not proof of an external MCP call. */
+    private static function behavioral_observation($provider,$id,$artifact,array $row) {
+        $e=$row['behavioral_evidence']??null;
+        $out=array('state'=>'EVIDENCE_UNOBSERVED','scope'=>'native_capability_only','authorizing'=>false,'tools_call_proven'=>false);
+        if(!is_array($e)||($e['contract']??null)!=='mad4b.provider-behavioral-evidence.v1')return $out;
+        $state=$e['state']??'';
+        $out['source_state']=is_string($state)&&preg_match('/^[a-z_]{1,64}$/D',$state)?$state:'unknown';
+        if($state!=='verified'||($e['behavioral_verified']??null)!==true){$out['state']='NATIVE_EVIDENCE_NOT_VERIFIED';return $out;}
+        $receipt=$e['accepted_receipt']??null;$digest=$row['capability_contract_digest']??null;
+        if(($e['provider_id']??null)!==$provider||($e['capability_id']??null)!==$id||($e['artifact_fingerprint']??null)!==$artifact||($e['capability_contract_digest']??null)!==$digest||!is_string($artifact)||!preg_match('/^[a-f0-9]{64}$/D',$artifact)||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest)||!is_array($receipt)||($receipt['behavioral_verified']??null)!==true||!is_string($receipt['evidence_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$receipt['evidence_digest'])||!is_int($receipt['expires_at']??null)){$out['state']='NATIVE_EVIDENCE_BINDING_UNVERIFIED';return $out;}
+        return array_merge($out,array('state'=>'NATIVE_EVIDENCE_OBSERVED','evidence_digest'=>$receipt['evidence_digest'],'artifact_fingerprint'=>$artifact,'capability_contract_digest'=>$digest,'expires_at'=>$receipt['expires_at'],'rollback_observed'=>($e['rollback_verified']??null)===true&&($receipt['rollback_verified']??null)===true));
+    }
+
+    /** Joins sealed provider mapping to already observed request-local registration.
+     * Does not construct a server, invoke an ability or assert protocol acceptance. */
+    private static function qualification_admission(array $observation,$registrations,$details) {
+        $out=array('state'=>'AWAIT_CURRENT_OBSERVATION','scope'=>'current_request_registration_only','items'=>array(),'state_counts'=>array(),'authorizing'=>false,'tools_list_proven'=>false,'tools_call_proven'=>false);
+        if(!empty($observation['observation_current'])) {
+            $out['state']=is_array($registrations)?'OBSERVED':'REGISTRATION_OBSERVATION_UNAVAILABLE';
+            foreach($observation['capabilities'] as $id=>$capability) {
+                $mapping=$observation['admission_ability_map'][$id]??null;$rows=array();
+                if(!is_array($mapping))$state='ABILITY_MAPPING_UNOBSERVED';
+                elseif(!is_array($registrations))$state='REGISTRATION_OBSERVATION_UNAVAILABLE';
+                else {
+                    $state='EXACT_ABILITY_MAPPING_OBSERVED';
+                    foreach($mapping['declared'] as $name) {
+                        $rows[$name]=array('native_mounted'=>in_array($name,$mapping['mounted'],true),'registration'=>MAD4B_SCP_Server_Registration_Evidence::observe_ability_admission($name,$registrations));
+                    }
+                }
+                $out['state_counts'][$state]=($out['state_counts'][$state]??0)+1;
+                $behavior=$observation['behavioral_observation_map'][$id]??array('state'=>'EVIDENCE_UNOBSERVED','authorizing'=>false,'tools_call_proven'=>false);
+                if(($behavior['state']??null)==='NATIVE_EVIDENCE_OBSERVED'&&($behavior['expires_at']??0)<=time())$behavior['state']='NATIVE_EVIDENCE_EXPIRED_SINCE_OBSERVATION';
+                if($details)$out['items'][$id]=array('state'=>$state,'abilities'=>$rows,'native_behavioral_observation'=>$behavior,'authorizing'=>false);
+            }
+        }
+        if(!$details)unset($out['items']);
+        return $out;
+    }
+
+    /** Report the original session-level verifier, not per-ability execution evidence. */
+    private static function protocol_evidence_view() {
+        $out=array('state'=>'OBSERVATION_UNAVAILABLE','scope'=>'session_inventory_only','server_id'=>'mad4b-chatgpt',
+            'session_inventory_verified'=>false,'per_ability_tools_list_proven'=>false,'tools_call_proven'=>false,'authorizing'=>false);
+        if(!class_exists('MAD4B_SCP_External_Handshake_Evidence',false))return $out;
+        try{$source=MAD4B_SCP_External_Handshake_Evidence::status();}catch(Throwable $e){return $out;}
+        if(!is_array($source)||($source['contract']??null)!==MAD4B_SCP_External_Handshake_Evidence::CONTRACT)return $out;
+        $out['state']='SOURCE_NOT_VERIFIED';
+        $reason=$source['status']??'';
+        $out['source_status']=is_string($reason)&&preg_match('/^[a-z0-9_]{1,100}$/D',$reason)?$reason:'unknown';
+        foreach(array('package_identity_match','runtime_surface_fingerprint_match','tool_inventory_match') as $key)$out[$key]=($source[$key]??null)===true;
+        if(($source['verified']??null)!==true||($source['server_id']??null)!=='mad4b-chatgpt'||!$out['package_identity_match']||!$out['runtime_surface_fingerprint_match']||!$out['tool_inventory_match'])return $out;
+        $out['state']='ORIGINAL_SESSION_INVENTORY_VERIFIED';$out['session_inventory_verified']=true;
+        $out['observed_tool_count']=is_int($source['tool_count']??null)?$source['tool_count']:null;
+        return $out;
+    }
+
 	public static function observe() {
 		if ( ! self::eligible() || ! class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease', false ) ) return;
 		$lock = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'adaptive_runtime_observation' );
@@ -517,16 +622,20 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 						'state' => 'ISOLATED', 'error_code' => 'provider_observation_failed', 'capabilities' => array(), 'authorizing' => false, 'observed_at' => gmdate( 'c' ) );
 					continue;
 				}
-				$capabilities = array(); $diff = array();
+				$capabilities = array(); $diff = array(); $ability_map=array(); $behavioral_map=array();
 				foreach ( $assessment['capabilities'] ?? array() as $id => $row ) {
 					$capabilities[ $id ] = self::reduce_capability( is_array( $row ) ? $row : array() );
+                    if(is_array($row)&&is_array($row['abilities']??null)&&is_array($row['mounted_abilities']??null)) $ability_map[$id]=self::admission_ability_map($row);
+                    if(is_array($row))$behavioral_map[$id]=self::behavioral_observation($provider,$id,$assessment['artifact']['runtime_artifact_fingerprint']??'', $row);
 					$old = $registry['providers'][ $provider ]['capabilities'][ $id ] ?? array();
 					$diff[ $id ] = empty( $old ) ? 'new_capability' : ( ( $old['contract_digest'] ?? '' ) === $capabilities[ $id ]['contract_digest'] ? 'contract_unchanged' : 'contract_changed' );
 				}
 				foreach ( $registry['providers'][ $provider ]['capabilities'] ?? array() as $id => $old ) if ( ! isset( $capabilities[ $id ] ) ) $diff[ $id ] = 'removed_capability';
+                $qualification_diff=self::qualification_delta($registry['providers'][$provider]??array(),$capabilities,
+                    $assessment['artifact']['runtime_artifact_fingerprint']??'',($previous['profile_digest']??null)===$profile_digest);
 				$registry['providers'][ $provider ] = array( 'contract' => self::RECEIPT_CONTRACT, 'provider_id' => $provider, 'generation' => $generation, 'observation_epoch' => $epoch,
 					'artifact_fingerprint' => $assessment['artifact']['runtime_artifact_fingerprint'] ?? '', 'installed_version' => $assessment['artifact']['installed_version'] ?? '',
-					'capabilities' => $capabilities, 'capability_diff' => $diff, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
+					'capabilities' => $capabilities, 'capability_diff' => $diff, 'qualification_diff' => $qualification_diff, 'admission_ability_map'=>$ability_map, 'behavioral_observation_map'=>$behavioral_map, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
 			}
 			$cursor += self::SLICE_SIZE; $pending = $cursor < count( $providers );
 			if ( ! $pending ) {
@@ -636,7 +745,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 	private static function valid_registry( $registry ) { return is_array( $registry ) && self::CONTRACT === ( $registry['contract'] ?? '' ) && is_array( $registry['providers'] ?? null ) && is_string( $registry['seal'] ?? null ) && hash_equals( self::seal( $registry ), $registry['seal'] ); }
 
 	public static function status( $input = array() ) {
-		if ( ! is_array( $input ) || array_diff( array_keys( $input ), array( 'provider_id', 'include_capabilities', 'limit', 'after_provider', 'expected_receipt_sha256' ) ) ) {
+		if ( ! is_array( $input ) || array_diff( array_keys( $input ), array( 'provider_id', 'include_capabilities', 'limit', 'after_provider', 'expected_receipt_sha256', 'include_admission' ) ) ) {
 			return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Unsupported adaptive runtime selector.' );
 		}
 		foreach ( array( 'provider_id', 'after_provider' ) as $selector ) {
@@ -648,6 +757,9 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 		if ( isset( $input['limit'] ) && ( ! is_int( $input['limit'] ) || $input['limit'] < 1 || $input['limit'] > 20 ) ) return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Invalid page limit.' );
 		if ( isset( $input['include_capabilities'] ) && ! is_bool( $input['include_capabilities'] ) ) return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Invalid capability selection.' );
 		if ( isset( $input['expected_receipt_sha256'] ) && ( ! is_string( $input['expected_receipt_sha256'] ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $input['expected_receipt_sha256'] ) ) ) return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Invalid observation digest.' );
+        if(array_key_exists('include_admission',$input)&&!is_bool($input['include_admission']))return new WP_Error('mad4b_adaptive_runtime_input_invalid','Invalid admission selection.');
+        $include_admission=($input['include_admission']??false)===true;
+        if($include_admission&&(!class_exists('MAD4B_SCP_Policy',false)||MAD4B_SCP_Policy::can_admin()!==true))return new WP_Error('mad4b_adaptive_runtime_admission_admin_required','Admission observation requires the existing administrator policy.');
 		$registry = get_option( self::OPTION, array() );
 		$valid = self::valid_registry( $registry );
 		if ( ! $valid ) $registry = array( 'state' => 'NOT_OBSERVED', 'providers' => array() );
@@ -677,7 +789,10 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			&& ( $registry['build_stamp'] ?? '' ) === self::stamp()
 			&& class_exists( 'MAD4B_SCP_Site_Profile', false ) && ( $registry['profile_digest'] ?? '' ) === MAD4B_SCP_Site_Profile::profile_digest();
 		if ( $valid && ! $current ) $registry['state'] = 'STALE_OBSERVATION';
-		foreach ( $registry['providers'] as &$observation ) {
+        $registrations=null;
+        if($include_admission)$registry['protocol_evidence_view']=self::protocol_evidence_view();
+        if($include_admission&&$current&&class_exists('MAD4B_SCP_Servers',false)&&class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){try{$registrations=MAD4B_SCP_Servers::registration_status();}catch(Throwable $e){}}
+		foreach ( $registry['providers'] as $provider_id=>&$observation ) {
 			if ( ! is_array( $observation ) || ! is_array( $observation['capabilities'] ?? null ) ) { $observation = array( 'state' => 'ISOLATED', 'error_code' => 'malformed_provider_observation', 'capabilities' => array() ); }
 			$observation['observation_current'] = $current && ! empty( $registry['observation_epoch'] ) && ( $observation['observation_epoch'] ?? '' ) === $registry['observation_epoch'];
 			if ( ! $observation['observation_current'] && 'malformed_provider_observation' !== ( $observation['error_code'] ?? '' ) ) $observation['state'] = 'STALE_OBSERVATION';
@@ -695,7 +810,13 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			$observation['capability_count'] = count( $observation['capabilities'] );
 			$observation['capability_state_counts'] = $counts;
 			$observation['remediation_lane_counts'] = $lane_counts;
-			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'] );
+            if (!$observation['observation_current']) unset($observation['qualification_diff']);
+            $observation['qualification_work']=self::qualification_work($provider_id,$observation);
+            if(!$details)unset($observation['qualification_work']['items']);
+            if($include_admission)$observation['admission_observation']=self::qualification_admission($observation,is_array($registrations)?$registrations:null,$details);
+            unset($observation['admission_ability_map'],$observation['behavioral_observation_map']);
+            if (isset($observation['qualification_diff'])) $observation['qualification_diff_counts']=array_count_values(array_column($observation['qualification_diff'],'state'));
+			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'], $observation['qualification_diff'] );
 		}
 		unset( $observation );
 		$registry['last_worker_failure'] = array_key_exists( 'failure_code', $event ) ? array(

@@ -1,0 +1,13 @@
+PASS default unchanged
+PASS explicit staging
+PASS explicit production
+PASS unknown explicit environment rejected
+PASS configured default preserved
+PASS explicit unverified rejected without fallback
+PASS implicit verified fallback preserved
+PASS invalid UUID rejected
+PASS cross company rejected
+PASS unknown company rejected
+PASS no verified environment rejected
+PASS controller site gate unchanged
+PASS original hook count

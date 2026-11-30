@@ -1,0 +1,5 @@
+PASS published form no checkout authority
+PASS unpublished inquiry excluded
+PASS template only
+PASS standalone presentation no sale authority
+PASS other errors preserved

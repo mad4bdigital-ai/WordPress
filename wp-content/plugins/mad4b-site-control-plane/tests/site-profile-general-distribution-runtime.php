@@ -108,8 +108,13 @@ $GLOBALS['mad4b_test_explicit_environment_filter']=null;
 // Fresh arbitrary install is unconfigured and zero-authority.
 reset_state();
 $GLOBALS['mad4b_test_environment']='staging';$GLOBALS['mad4b_test_home']='https://client.test/site/';
+$unloaded=MAD4B_SCP_Site_Profile::observe_cached_record();
+ok('PROFILE_CACHE_UNAVAILABLE'===$unloaded['state']&&!$unloaded['authorizing'],'unloaded profile observation does not bootstrap');
 $s=MAD4B_SCP_Site_Profile::status();
 ok(empty($s['configured']),'fresh arbitrary site is not auto-enrolled');
+$absent=MAD4B_SCP_Site_Profile::observe_cached_record();
+ok('PROFILE_RECORD_ABSENT'===$absent['state']&&!$absent['authorizing'],'absent profile remains unconfigured');
+echo "PASS profile cache absent and uninitialized observations\n";
 ok(!MAD4B_SCP_Site_Profile::write_enabled(),'fresh arbitrary site has zero write authority');
 ok(!MAD4B_SCP_Site_Profile::oauth_enabled(),'fresh arbitrary site has zero OAuth authority');
 
@@ -144,6 +149,16 @@ ok('staging'===($dynamic['environment']??'')&&'production'===($dynamic['wordpres
 ok('exact_site_profile_default_override'===($dynamic['effective_environment_source']??''),'implicit WordPress Production default is replaced only by exact Site Profile enrollment');
 ok(!empty($dynamic['wordpress_profile_mismatch']),'raw WordPress/default mismatch is explicit diagnostics');
 ok(empty($dynamic['hostname_hint_used_for_authority']),'hostname hint never becomes authority by itself');
+$observed=MAD4B_SCP_Site_Profile::observe_cached_record();
+ok('PROFILE_CACHE_MATCHED_OBSERVED'===$observed['state']&&!$observed['authorizing']&&!$observed['physical_storage_bound'],'existing fixture profile matched without new authority');
+$original=$GLOBALS['mad4b_test_options'][MAD4B_SCP_Site_Profile::OPTION];
+$GLOBALS['mad4b_test_options'][MAD4B_SCP_Site_Profile::OPTION]['display_name']='Changed display only';
+$changed=MAD4B_SCP_Site_Profile::observe_cached_record();
+ok('PROFILE_CACHE_MISMATCH_HOLD'===$changed['state']&&!$changed['cached_profile_matches_option'],'stale in-process profile detected after non-authority display change');
+ok(MAD4B_SCP_Site_Profile::profile()['display_name']===$original['display_name'],'observation did not refresh process cache');
+$GLOBALS['mad4b_test_options'][MAD4B_SCP_Site_Profile::OPTION]=$original;
+echo "PASS profile cache match and stale display observation\n";
+
 $GLOBALS['mad4b_test_home']='https://dynamic-client.test/';
 MAD4B_SCP_Site_Profile::reset_cache();
 ok('production'===MAD4B_SCP_Site_Profile::current_environment(),'foreign copied profile cannot override environment on another origin');

@@ -1,0 +1,2449 @@
+{
+  "source_commit": "6112ae72adf3d0231b18814653329f8cee900dc4",
+  "target_parent": "656aa0545dfe7d91bd140c000eb57a4af11b8a99",
+  "local_baseline": "4736e0e8c3735d5e77029118add6e9a5fd425ec3",
+  "scope": "committed changes only; no active source replacements or authorization changes",
+  "excluded_uncommitted": [
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php"
+  ],
+  "counts": {
+    "snapshot_for_reconciliation": 168,
+    "already_identical": 2,
+    "review_source_transferred": 101
+  },
+  "files": [
+    {
+      "path": "ops/central-execution-coordinator/98-dependency-review.conf",
+      "source_blob": "5bfdb723d46b8e20e9ba8ce765674ecd64e56978",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/98-dependency-review.conf",
+      "sha256": "380f1670f866fc7765a4b8b69f9158f9cc105159d0b2481cfaf0328d7dc84df4",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/DEMO-CHECKPOINT-SCHEDULING.md",
+      "source_blob": "51a0f7e0ad6e93119969c2de42e32d517cfdc7aa",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/DEMO-CHECKPOINT-SCHEDULING.md",
+      "sha256": "248b27394ef385047d25900ec53ceb263effd8e0b917ef569139dcfdb3ab93ca",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/README.md",
+      "source_blob": "befc10ddecbcb8d386c28deb5b04b63d5cd29982",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/README.md",
+      "sha256": "c3e433995e46521c90ce95937b9419110060f97bfceedd67399135f0ffaa3c59",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/SHELL-EXECUTION-RUNBOOK.md",
+      "source_blob": "eda47bf7349863af659ee30cb8e3ec6be911e0d1",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/SHELL-EXECUTION-RUNBOOK.md",
+      "sha256": "d63231c83be7dbbc43b1253efe7fca75413e10672bcc23499629778a0eae30f5",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/SOURCE-MANIFEST.json",
+      "source_blob": "20121bb998804477dc88db50d796ef1eb62061bc",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/SOURCE-MANIFEST.json",
+      "sha256": "3f6c6074fe43581fd1259849e56dab502cdf508782fab321da6ac0040b799dff",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/README.md",
+      "source_blob": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/README.md",
+      "sha256": "b394558d718d1cfd1251096f7deed7d6fe65c6766ff66395a92bc68c9313bd85",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py",
+      "source_blob": "ed5a65d074e19036671ecb643af48490b67011fd",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py",
+      "sha256": "24c62eee00973dbe11a73de70d0bc74d9a69b1d08d219860373300bd5bf8b2a4",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf",
+      "source_blob": "406f765883371d4eaef9c1901f568b9547662e23",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf",
+      "sha256": "11827f3e7d4257403d370e88e760ac3fc7d80cf228cb663c2d4e3de2a8ec2305",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py",
+      "source_blob": "ff61d8d5783da1e7e386738f8da442e270652a86",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py",
+      "sha256": "b93743ee62801c99c494f9818806ee549982a113f5057d9265a2ed764d970f20",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py",
+      "source_blob": "c92a79537cee91197577c49d71b1ae5c2c4a2435",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py",
+      "sha256": "921965785934700c5588e80c7f6cdda85cec084ea5a44dd82254997dd08457a8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py",
+      "source_blob": "d5a6c1599427ef167424b4c025304f7595803b1a",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py",
+      "sha256": "026313c4ed8b09c46171855f760a4bd45ee02bc9ce90f5acdb5df9f8dd90c916",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py",
+      "source_blob": "fce8e4d9e4be5aa72982e414da089641aede577c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py",
+      "sha256": "2d8a567777c12f97869efbc34b7cb570b3258f7fe8c5b9e05b22cf46ae576ed9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py",
+      "source_blob": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py",
+      "sha256": "d32b3a7c58dbb0574ff1b9110fca90acc87b5072dea166e6d4284a8c221bb226",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/checkpoint-renewal-acceptance/README.md",
+      "source_blob": "fb253e57feb62c7e9d62f87da8f30fcad1e8d867",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/checkpoint-renewal-acceptance/README.md",
+      "sha256": "3549556cc05fecbf385e0ef7c8a8e96e47b398d08579d51b4e37a23011c5007c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/checkpoint-renewal-acceptance/test_checkpoint_renewal.py",
+      "source_blob": "36a9ab8834fc82f71b87d6f66e0bb8a10b9f0206",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/checkpoint-renewal-acceptance/test_checkpoint_renewal.py",
+      "sha256": "f742401cc9a1e1130d1b54c7c0f11b4c109b87ca3f7c9e848ec23b8aed8619f7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/company-reconcile/company-reconcile-original312-313-overlay.py",
+      "source_blob": "406d2a142dea38a24b431b296aff7175dba3cca8",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/company-reconcile/company-reconcile-original312-313-overlay.py",
+      "sha256": "b1295ffb4b4fdbaac1dc70d4e6933121cdeca545a908007fb5dafdbb57a39cd5",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/diagnostic_execution_contract.py",
+      "source_blob": "c5cf8003c971db93d50c224b8da713e86c21941b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/diagnostic_execution_contract.py",
+      "sha256": "46f37fba2b1e8e1003f214cc666831f4e09a64c80184428c099a76c7e69ae1ba",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/execution_dependency_review.py",
+      "source_blob": "6585d0d0c5f5916dead09925b283123dcfe1193f",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/execution_dependency_review.py",
+      "sha256": "298011f8c1477b44f7f6f37085bcd4f4eb1d0ca8b960459f2044870a32b2ae58",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/guard_baseline_review.py",
+      "source_blob": "50119713f76dbeb3068643c8f6129f1fdf753508",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/guard_baseline_review.py",
+      "sha256": "d12c8983ac725a6973ca662af8a4a04a9f91aca2216f309765113fe8a950c878",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/host-principal-v2-recovery/README.md",
+      "source_blob": "0961da8bcaab84c1d876eec97da190f174dfd57c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/host-principal-v2-recovery/README.md",
+      "sha256": "c4aa2ef1cf2b5150e758991f5361299d39eace3fd9933c80c03dffaf614407f8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/host-principal-v2-recovery/company-original-authority-auto-recovery.py",
+      "source_blob": "bd0c2616c0d65ed86d8ea35448e691182e49dbe0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/host-principal-v2-recovery/company-original-authority-auto-recovery.py",
+      "sha256": "70b853318f47fd09480a6594338354411d8cf7a83a87781d1d9ca90d9f9c6731",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/host-principal-v2-recovery/test_hold_isolation.py",
+      "source_blob": "450981c461e15ba5808df2265cbbafb2953ba29e",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/host-principal-v2-recovery/test_hold_isolation.py",
+      "sha256": "93817fb4d53641c3da6e0abd7091c5efe7060d969f86c2093201c9941c2e9407",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/host-principal-v2-recovery/test_routing.py",
+      "source_blob": "7600be329aee2c0dc82efd103758090fca4b9bf6",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/host-principal-v2-recovery/test_routing.py",
+      "sha256": "c0d3d1c06c52e273066c9856054c25c21eaa5efa96d43eef562f6314e36d5e55",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.path",
+      "source_blob": "809d243d71fba0944afae5af1ff7725056d0ab47",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.path",
+      "sha256": "2d964f24c019241ad99500e8d091dc22a0efb0d07dd985498f6836421f2173ef",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.service",
+      "source_blob": "21264b2b9e8af3bf475baa557f76db666413b35f",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.service",
+      "sha256": "d20bc32dc64b3468ff95b914885a28d21937d230764c521c7f6f4cacd8db840e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.timer",
+      "source_blob": "e97c2e7b13631d2b3c3d39673bfbe2ce654cc024",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.timer",
+      "sha256": "0f30263a126ca954e8165fb4598c998219400ce15c50bed0b8df30f9cf8908c8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/README.md",
+      "source_blob": "321aecb538b1f12202342d1847a2b8819f492209",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/README.md",
+      "sha256": "7ecba2d152fdc5123462a21835b2524e5b7c0560e2d3fb10171bb13447b3a8d6",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/SOURCE-MANIFEST.json",
+      "source_blob": "5ad8805a7494caaf02106355ba86687087477cf6",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/SOURCE-MANIFEST.json",
+      "sha256": "f27e01c9f40bce92361091e45ec6948d2383279caab28eb9ab29b54c5023b205",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/scripts/check_company_native_write_bridge.py",
+      "source_blob": "aeab64dbb82cb65044d17d73e957af2f7825247c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/scripts/check_company_native_write_bridge.py",
+      "sha256": "a7fd7d84d442fd4bc0c0afd474eb7ca90186cebeca8f0e552e8dc0e6017507b1",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/scripts/company_native_auto_certify.py",
+      "source_blob": "3d9011799be96838f173f5b4b5c896461142438a",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/scripts/company_native_auto_certify.py",
+      "sha256": "a57f27a5bb152a791a3d61b8be8ecd73badbd09eaee7645b16dcf642d18b2489",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/systemd/60-observation-lock-scope.conf",
+      "source_blob": "e7fe55014c068de89b93041bef78b478bcb017b0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/systemd/60-observation-lock-scope.conf",
+      "sha256": "067a1b0b6409c9bd83bea4c8e4a12488691e94a60a13a7effe35eb2aaa98cd54",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py",
+      "source_blob": "5cd29de9a767a94ec5cc81581c2de2e912e83daf",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py",
+      "sha256": "78759e0a1a825d3a1002be8ff937242cd824dd14ff839cef7722dabfc4f8fadd",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py",
+      "source_blob": "2ad989b993bb2cd59c59eb340d5c9bd6e506d5c9",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py",
+      "sha256": "cea3ef9ebbd3c991d5a572c10cf0d9fb83933d87bb7e2b1bbb34afed6e8cdf93",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/60-negative-observation-cadence.conf",
+      "source_blob": "7b438acf7f7842d006f9fbc96d7348fd77905534",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/60-negative-observation-cadence.conf",
+      "sha256": "3e5a90e3435f99cc030ac606f21f77fc31df29f5a45a300d1dd1aaca334e296b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/60-receipt-events.conf",
+      "source_blob": "46b989eb7e2db2a16bc291e44c08055570cdf9b0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/60-receipt-events.conf",
+      "sha256": "fb4e626fa7e55b63c1b75abc0f2eae64b344775deed49ec220d42dcfe01bcc17",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/README.md",
+      "source_blob": "1d3e15bc59c1132cac7c2eb82a3c88b4723a62cf",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/README.md",
+      "sha256": "a0a894dfcd32d33a554a5b69c84be0abde0b325c12677238c505f187c660ffde",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/SOURCE-MANIFEST.json",
+      "source_blob": "9a4cf4cc61d349e666f11d23d98c9f1a11bb455d",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/SOURCE-MANIFEST.json",
+      "sha256": "707453d6b27730cb902772ca48cba9ef8cc0317d6e384a0c5e2272faab2f7248",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/mad4b-company-plugin-install-capability.path",
+      "source_blob": "496643465854b3e9f84c16d0aa3ec4caa462084c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/mad4b-company-plugin-install-capability.path",
+      "sha256": "08771d5bb4f8ba53a235f5e01522a392f1fcc75e9b8c3489f54259e4eb26a7ac",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/mad4b-native-late-reconcile.path",
+      "source_blob": "9f72089282e0cca95812c44a02a0d1a2ef480657",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/mad4b-native-late-reconcile.path",
+      "sha256": "db4e63f752d5414cbd2e0cbee57bb35a33f2f08d9a7212122c0a9b9f2e0cd479",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/observation-cadence/plugin_install_observation_cadence.py",
+      "source_blob": "a63acd76ce6bd3a6d4fc28e57d4ae6e3e7244de2",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/observation-cadence/plugin_install_observation_cadence.py",
+      "sha256": "4eb4cd43cd43487608666a10bfdb72048aa7dd40664436deb862367a2e630d15",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/optional_wpcli_scheduler.py",
+      "source_blob": "7deb1e1e5b2fb1fb103697b4d7a66922b8fac03e",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/optional_wpcli_scheduler.py",
+      "sha256": "7b81aeb48b05e0683c80b9712acccdab977664f44b182afc36038e37c774bb63",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/original_execution_observations.py",
+      "source_blob": "13601246d4a2cb26f3fb649eed52b50a74eefe0c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/original_execution_observations.py",
+      "sha256": "021588cfef917c22130366dc99e46b7a865b3788f4cc9c6e1e5731239a7f66ee",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/protected_configuration_resource.py",
+      "source_blob": "1ad1f659746cd188f7de457a4a9abdf08ab9e617",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/protected_configuration_resource.py",
+      "sha256": "8abd4dd03f4d3cd798bdab5dd424d0de20216ebf73b7e270e878eab5e27da114",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/publish_execution_dependency_review.py",
+      "source_blob": "ba8bb9f113cc6883c970329ecb8543b311b0e5b0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/publish_execution_dependency_review.py",
+      "sha256": "69a5083203e20fa0d6c475818359aa7b94779562d644b397301315cbe4f319ee",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/registry_transition_observation.py",
+      "source_blob": "02e1e3724aa1729f835efa3f8251ea8f4991ec46",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/registry_transition_observation.py",
+      "sha256": "22748ab6b5a504aac220965912f1d1e40a947dfc04e8d9f25c4e0c86f32b3765",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/release_impact_review.py",
+      "source_blob": "df529005df1ff14acafb7b200a1450bc2b6f6957",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/release_impact_review.py",
+      "sha256": "186a0d944be050af12d8295d45ff62a66280b18805a5ccdea8febc5c3f5505f1",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/release_review_plan.py",
+      "source_blob": "6a6903e430e0e371b5da1cbe96a85389e6637997",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/release_review_plan.py",
+      "sha256": "be88461c93ca7b3ed24c491bc01c5cec73599d75531b016830f35162f284f583",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/release_snapshot_review.py",
+      "source_blob": "6ba0781ade7707b40e63d6a1980d70bf25aa87e0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/release_snapshot_review.py",
+      "sha256": "182bc6554ffd4193b97c6e5a42ceb54dfdb46e850ae7077bd54ea6686d70ea03",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_diagnostic_execution_contract.py",
+      "source_blob": "d80458640d06063b28c4a7128d88a743fcb2d9f6",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_diagnostic_execution_contract.py",
+      "sha256": "15ce0cfb4d47e2a71b5da08484f318cd8aff018596ee2c1d3a9bba73d98c9137",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_execution_dependency_review.py",
+      "source_blob": "c7590a91de4f6b43bf59625b9a756bd7a52bec92",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_execution_dependency_review.py",
+      "sha256": "5f0af3e0041b0acb07eb7d6b64d8ee1f2cc7a96feff90a4c91db6399c99a025f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_guard_baseline_review.py",
+      "source_blob": "48eb2185d302180a317eaf81b84a07aa9f3c4989",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_guard_baseline_review.py",
+      "sha256": "166d49ee6e1d7834e1d0bfbe656df67ba1b89de81fb74cbc66252612cb32f2a7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_optional_wpcli_scheduler.py",
+      "source_blob": "63250d93d451f406e24659ad34a7bf1921c61c28",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_optional_wpcli_scheduler.py",
+      "sha256": "f4389d54b66a89b0c817c41cf1627ae2d3fb41c7aec11f1b12116f4d62354809",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_original_execution_observations.py",
+      "source_blob": "49c16b6f48320f38dd144eef9d1d46d2b48ef157",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_original_execution_observations.py",
+      "sha256": "2d40fdfb82979cc16376860188c1cfc962912d39edf6bfbc32da6496089c24a3",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_protected_configuration_resource.py",
+      "source_blob": "61a20d3084f467b24298b6874850a880ed53100a",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_protected_configuration_resource.py",
+      "sha256": "201a0cbfd8c60ef0db62ff9d943edf325da9b9dc7ba846fddd27c14ca073374b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_publish_execution_dependency_review.py",
+      "source_blob": "69e586c39fb2ddf413eddb25e6f4bd849633f49b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_publish_execution_dependency_review.py",
+      "sha256": "926005baab59e218e200ca33e5eac3edc797dee33dfcd969c95cd1bd6c339f36",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_registry_transition_observation.py",
+      "source_blob": "57a385635dc19bad04459ae626ecf4ae8f52cdee",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_registry_transition_observation.py",
+      "sha256": "fdbd4d38e4f15f5475b1ed0f31f7b4ca5e78662b0614b2be757cf92b102f617c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_release_impact_review.py",
+      "source_blob": "206880f6f06accc7ea37f0ea24d97c6f7ae5bb2f",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_release_impact_review.py",
+      "sha256": "cd2b7431827d16ff4800baa5988fac4193a1e8bfad3a503332acff3dc21d59ae",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_release_review_plan.py",
+      "source_blob": "b1bc86878d2ac36c738fefb612f0f23ac69e01b1",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_release_review_plan.py",
+      "sha256": "9afc43db7bcc031b0042d81534c1bed25c83e7ba7d63a1c5f9e0877f1c8fa7f7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_unified_source_inventory.py",
+      "source_blob": "49300ba4bc442bcce2856ba664270fc9c0f3f490",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_unified_source_inventory.py",
+      "sha256": "b7199a181be6dd54de1a66c15ea8aa9e0866ceb67ce99e2cf403b99365d43e7b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/central-execution-coordinator/unified_source_inventory.py",
+      "source_blob": "247e52f7412831564046c60fb67592c8ab12cfc4",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/unified_source_inventory.py",
+      "sha256": "643a077073ccbc2be74988255ac079de687253b7c808526fededf3cc09105a9d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/RESOURCE-QUALIFICATION.md",
+      "source_blob": "270241e5119fefa0ba03fd0d133b878e00f62868",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-operation-registry-v1/RESOURCE-QUALIFICATION.md",
+      "sha256": "106127edf17e2ce1375955ce4dd580205d42fac144edb2d91597149d46390f8e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/SOURCE-RECONCILIATION.json",
+      "source_blob": "cc1b3137438ba2f460859ffbd3a7ba56aa9a9c6b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-operation-registry-v1/SOURCE-RECONCILIATION.json",
+      "sha256": "3490743d8027c49f010cb831727816786661197ccd1495b2ccd0a06c3d75edc5",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/admission.py",
+      "source_blob": "2fbd32611289a92cab8117644e9c83654e640410",
+      "target_blob": "2fbd32611289a92cab8117644e9c83654e640410",
+      "disposition": "already_identical"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/evidence.py",
+      "source_blob": "91d769d7787f11c2a5d40817a39f09bdec0fd2d1",
+      "target_blob": "91d769d7787f11c2a5d40817a39f09bdec0fd2d1",
+      "disposition": "already_identical"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/registry.py",
+      "source_blob": "d77230e3fc127bb814a0add092bc13e0509ee242",
+      "target_blob": "ef0be4cdbdf75edd10b0c22d188c9c8c4381ab7c",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-operation-registry-v1/registry.py",
+      "sha256": "43893faf84584b2f7c657cc7a51f4b2cce4f45e25656916d2f0c10232a146f9d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/test_resource_qualification.py",
+      "source_blob": "737a3d182dfb33ec1d92313e954438c550245bd5",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-operation-registry-v1/test_resource_qualification.py",
+      "sha256": "4de62661008b978da0a3157fbdfdf86a3126eb8464184e86c5ed041f568f5130",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-operation-registry-v1/worker_adapter.py",
+      "source_blob": "aded3f3b07187e787bbec8e5b888d63bdfa73ced",
+      "target_blob": "4b4c85449c48d1b9016a893750990fb7e36e352c",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-operation-registry-v1/worker_adapter.py",
+      "sha256": "34c838b57840755b199fa11547023cab5c4ba3e908820add498fb297ffdb3a5d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/host_cli_candidate.py",
+      "source_blob": "55b814f898b5e48044923c8100ace88d6d4a6377",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/host_cli_candidate.py",
+      "sha256": "e2733a00a1020bf939fb0ce463cf856ea4abe64a60b2247f32471e4cf0530b39",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/host_cli_identity.py",
+      "source_blob": "a3f51f736a44b3f9f5b9573ca426a302d90902a4",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/host_cli_identity.py",
+      "sha256": "921270043849ca1178be6f756dbe03567d20f5028d6a8b76a42422e952c00e5b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/read_timing.py",
+      "source_blob": "55e1d5e769b1fd704560169e0f30fdf7337697b0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/read_timing.py",
+      "sha256": "e79a879f1c1b19711e445a1a30a2b6880968d3bb080e67bae80fb211bb464ac0",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/resolver.py",
+      "source_blob": "3273af80255a7f0f414d3064a56c1c7afe9f912f",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/resolver.py",
+      "sha256": "9d89f85edfdedb93d3f8ab9b26ac339c49b3b8f225ed30a3e41a034786336bae",
+      "source_mode": "100755"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_execution_targets.py",
+      "source_blob": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/test_execution_targets.py",
+      "sha256": "394e0684e6ec1faa4f00fb9de24a02657c396ecb2cf75d5f649b4d263646a0c9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_host_cli_identity.py",
+      "source_blob": "988c146cc387b34e3649c18acbc57aac496827a3",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/test_host_cli_identity.py",
+      "sha256": "d8c491fe42b68bda8d73b659bf5f5e0527aba0dea8d2a8997c7f5b2ca85499a5",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_read_timing.py",
+      "source_blob": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/test_read_timing.py",
+      "sha256": "8cf581e1d11bc7d8e0e7f03a80e71b5c2f462751f67c2f400a2d70a89c4ac151",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_targeted_reconcile.py",
+      "source_blob": "0a9df3da23cbdd0227186feb670ad5edf8f560e8",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/dynamic-site-binding-v1/test_targeted_reconcile.py",
+      "sha256": "1ce3768e77519986897edc386b65849ba776abf1c7df96317eda6bfa0539c352",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/host-service-runtime/SHA256SUMS",
+      "source_blob": "76b48d9d3e0a510a204d47712a16a75b3b72e92e",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/SHA256SUMS",
+      "sha256": "e23d3168ad9ac5d682f80957e3346afd38c871adb774663b42ca5fdf676ccc42",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/host-service-runtime/bin/company-cache-control-readiness-v1.py",
+      "source_blob": "61d2204b15c8ffb5614c2c417afb733fc1c926ef",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/bin/company-cache-control-readiness-v1.py",
+      "sha256": "977dd2b55b1d45cbacfc936778935119ee672117aa97a86dac1fcb3db73b3348",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/host-service-runtime/bin/company-form6-asset-cache-reconciler-v1.py",
+      "source_blob": "c9c75982483428d4c6acf829e865a43b87731c5c",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/bin/company-form6-asset-cache-reconciler-v1.py",
+      "sha256": "d95fe745d04b661dad5a64ba65d7845bea3ca7b075b640a66cd0ce9ac81cdacb",
+      "source_mode": "100755"
+    },
+    {
+      "path": "ops/host-service-runtime/bin/company-optional-authorization-worker.py",
+      "source_blob": "a9372866cc88c95ea4a8d51155cffb6a3525e95d",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/bin/company-optional-authorization-worker.py",
+      "sha256": "72f22126b82b0756c59c678cb80b79edeb6495466c88feab1e884df8ab56eb3a",
+      "source_mode": "100755"
+    },
+    {
+      "path": "ops/host-service-runtime/bin/host-visitor-stability-slo.py",
+      "source_blob": "64172ef26ab6b49c83d43bd72521864dae016e87",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/bin/host-visitor-stability-slo.py",
+      "sha256": "39cb708affd3b6fd10f40fcef38ee2aba9756be27d7cd95d1b93a21f84feea5b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/host-service-runtime/diagnostics/run-native-lazy-renew.sh",
+      "source_blob": "3c3cbfb3620872256e0401f4e727277b54c35734",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/diagnostics/run-native-lazy-renew.sh",
+      "sha256": "b994b3c00812ee6ebc5f9a31d9c46dbee3d3c74a14a39010464bdd8ab6bc010a",
+      "source_mode": "100755"
+    },
+    {
+      "path": "ops/host-service-runtime/retirement-20261124.md",
+      "source_blob": "9dc76458252adb13cfe53f726e87bca0644c7c69",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/retirement-20261124.md",
+      "sha256": "179c65be7f6d72edb9b8f72ead154bf9aee6183b29df0a51b389a454816d63c2",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/host-service-runtime/systemd/mad4b-host-visitor-stability.service.d/50-stable-runtime-path.conf",
+      "source_blob": "a9729745602433eb724b94c0782660c44e062630",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/host-service-runtime/systemd/mad4b-host-visitor-stability.service.d/50-stable-runtime-path.conf",
+      "sha256": "f8337fc2fd4a5421843fa58a1e02e23b82c09bb9eace25367a89439d5c677f84",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-atomic-package-v1/package_admission.py",
+      "source_blob": "e8470ff48bd7e59f99dcfff0640eb0943342edac",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-atomic-package-v1/package_admission.py",
+      "sha256": "4811bf9bbce3a8236cf5aafc825634ccb28d554583f5464159b72573cfbe1459",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-atomic-package-v1/package_transaction.py",
+      "source_blob": "bbe7eee441d31dcdb7248980af20618abe4916cf",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-atomic-package-v1/package_transaction.py",
+      "sha256": "da08ac340f65452bf193f5a4711584d80afc9931febc64893babc96bd7c99afa",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/HOSTED-SIGNER.md",
+      "source_blob": "d0edee54627a44c9ecca9e58ccfad675526e109a",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/HOSTED-SIGNER.md",
+      "sha256": "03dfd744ec2b187ebddebae5d780bbdfefeeb21b24f5b34adc67883b3c871b70",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md",
+      "source_blob": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md",
+      "sha256": "0ab1ddb52f099077ed5c80ef2eba842af40fc7a763e9a8286e7d1f9d8ea35c6d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/global_owner.py",
+      "source_blob": "35797e3aefc9d0db4b10377135ac16dface1347a",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/global_owner.py",
+      "sha256": "16caa77aacb5de3e1141836b3b56c9a0c0cfec7400a1f78884fc7af9efa0fd04",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/hosted_certificate_store.py",
+      "source_blob": "1675138080e4fbe20af9daf966f7326701da76a4",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/hosted_certificate_store.py",
+      "sha256": "bf53d4290401ba94b54b67aef37f9b4426262c6f51cef599167455814592b49c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/hosted_signer.py",
+      "source_blob": "b36641b218534c030eb748a96b3d026b46792ed4",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/hosted_signer.py",
+      "sha256": "7321f782d063f7965767b374d89abaeba63cf1a85bd4081e8cd93cb904482ac6",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/hosted_signer_status.py",
+      "source_blob": "41324b07a7640028d73763d5c78a363dd01267b2",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/hosted_signer_status.py",
+      "sha256": "a69efbd1fc43f1b68bd7ff86e2f6527028e2f7dd261b353a43e5ccc8951e8d93",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/mad4b-delegated-signer-init.service",
+      "source_blob": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/mad4b-delegated-signer-init.service",
+      "sha256": "738531363adf37dc9186589a7d74afc7d1eb02d53a57d0dcb36d1c8ba901372b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/native_intent.py",
+      "source_blob": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/native_intent.py",
+      "sha256": "3280094afb16e4d21ae1efee7f8c9452e2d79627d1f05f48a57c533ee4d01d89",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/owner_public_intake.py",
+      "source_blob": "d2720f71a40e698ac02901c46b802c79d53daffa",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/owner_public_intake.py",
+      "sha256": "1971d64e659ff9597be37ab1c7a38ec12509aa0837d0253ebf0576993bcd54e4",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/owner_signer_enrollment.py",
+      "source_blob": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/owner_signer_enrollment.py",
+      "sha256": "ac27f4c210c0fe4cde7402de1b72cc1509ab03274872a95d42ad6f6f9f5e9bdb",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/owner_site_runtime.py",
+      "source_blob": "3086c9f616246d63d8dd211375b0259a8459483b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/owner_site_runtime.py",
+      "sha256": "c4dde32949195f6211befd05f7ba1473c605c012fb642f73e7c10c2582412ec4",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/registrar.py",
+      "source_blob": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/registrar.py",
+      "sha256": "06594e07c3b7d908dac713af6a5517ea9cbfcc3e25e368b1b4532df51f43f51b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/registry_provenance.py",
+      "source_blob": "3fd5d295f190e868debe3cd4f888a50fa0edc319",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/registry_provenance.py",
+      "sha256": "d4e1c362185772b2b8a5384a60f0287709f27f8010143d85e9b427afe10bf412",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/remote_intent.py",
+      "source_blob": "055a77ee618334406f0c05589d065637264f1433",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/remote_intent.py",
+      "sha256": "786aaea33ae9eca8373f54642e14fb7f95c141d5a121ea50d7ff028a4e586761",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/root_intake.py",
+      "source_blob": "79a20da17241c05d0cc56c81d14599da28dd6782",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/root_intake.py",
+      "sha256": "ea3f729cc6349fee11e0a7daef8ad0748a7b4bc9e2c941462afb0be8db8451cd",
+      "source_mode": "100644"
+    },
+    {
+      "path": "ops/native-v3-registrar/site_binding_store.py",
+      "source_blob": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/site_binding_store.py",
+      "sha256": "5cabd9cb130479b3581c2a76c93c083844006f5d2299768dcfa348709b3b54e3",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/authority-enrollment-wp-interface-20261124/README.md",
+      "source_blob": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/authority-enrollment-wp-interface-20261124/README.md",
+      "sha256": "ff61f3238667fb5254bf5884368dd930869d8ee593a43de9b08555d75d7d9120",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php",
+      "source_blob": "a3413eeb8d7f0042cd820d967cf26de68970cbb8",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php",
+      "sha256": "7b4b83457505d75aa35dd0af69635dc6a251c8da5a5a5a506302e2aceec4fa53",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh",
+      "source_blob": "13d12317121f76d26cf7662b181547a663d53187",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh",
+      "sha256": "b1c10cd1b0a5ab140ad8b58274961e0b964ccd264a3b39240f4ec03c8f7315ed",
+      "source_mode": "100755"
+    },
+    {
+      "path": "review/authority-enrollment-wp-interface-20261124/test_interface.php",
+      "source_blob": "66f0b95fea1f3f1be404e8f93494fa7f0af52744",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/authority-enrollment-wp-interface-20261124/test_interface.php",
+      "sha256": "ecc36ee9cec9a5ebff8dc00ef05e2c1ab85bce181451a267ee9e89fc3ac9c144",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php",
+      "source_blob": "98ec9912654f829107b31b79f4e6a0a7514065a0",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php",
+      "sha256": "577e7fc4f232ad119927b5790a2e1f3b65f50d40c06462bc8a1f8c73a02a94e9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/central-build-provenance-20261124/README.md",
+      "source_blob": "7e6e42923d65b11f21e909adc91862c47008de07",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/central-build-provenance-20261124/README.md",
+      "sha256": "c8e3584ad7ebaef53bdb50bd6f8feddd4ebf214769e85a154ef84f6466646703",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/central-build-provenance-20261124/comparison.json",
+      "source_blob": "c19213d1deb27c2480df84b7bcbfb1c23e06afe8",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/central-build-provenance-20261124/comparison.json",
+      "sha256": "86c0987b3d04d81896ba76f4e679d622f8c4377339b796910444ae8f11c6838f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/company-manager-native-readiness/README.md",
+      "source_blob": "998d1fcbc35357e34280b7598c9dd4a9207f7e76",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/company-manager-native-readiness/README.md",
+      "sha256": "87f03aacc7a4348b53123a2b82d469788f7adb90f0afc34457501931ba076b32",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/company-manager-native-readiness/class-mad4b-company-original-lifecycle-router.php",
+      "source_blob": "3f5bb433814b81f45b72c2914d236287fc6c65c7",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/company-manager-native-readiness/class-mad4b-company-original-lifecycle-router.php",
+      "sha256": "96cab635ee40cdb20ed463d63be984bef1d1f257acc80cdf05de2582df80905c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/company-manager-native-readiness/company-manager-readiness.patch",
+      "source_blob": "f44d867746cfca53e1a9633e6e8e6f888b41969c",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/company-manager-native-readiness/company-manager-readiness.patch",
+      "sha256": "73e88e9233290e4199a888692ed719e6aa3fc27ed769f10b5ffddc0ed7c4b440",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/company-manager-native-readiness/original.sha256",
+      "source_blob": "cbfdb16c62e7815ab47ae459c6395ba08c75de98",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/company-manager-native-readiness/original.sha256",
+      "sha256": "680879a9b46152444216889d7eeece124133910629c61662232de683b3e9b05c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/company-manager-native-readiness/test-readiness.php",
+      "source_blob": "b21f1661fbba5d2f9c23d1b6497b4989076f80de",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/company-manager-native-readiness/test-readiness.php",
+      "sha256": "f873c3382b107c1c2fd50edaa9e0cf910d4dedc5f7dd4514a96faadde566b169",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/functional-preflight.md",
+      "source_blob": "e5032778b306f48a6e61c4fa32b77b8e19885051",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/functional-preflight.md",
+      "sha256": "2563a6d9ebb47a132e0ca3f0a7d56e36235337ddee2261b3d60369c13f7838d0",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/observation.json",
+      "source_blob": "62403d5474cfb1f55ec6f63274c879337ac6ccac",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/observation.json",
+      "sha256": "ae9560536d0fdc809ce22d319533030095551ac4dadccf9c5de667cf2e93fe1d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/reconciliation-preflight.md",
+      "source_blob": "a7682fd36e35f6a7332c10302925cbc9220e6547",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/reconciliation-preflight.md",
+      "sha256": "4f957c9d9224449a245a671dd4f29530d0d64a8742b095f06c98c9579624c4f1",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/site-scope-reconciled-candidate.php",
+      "source_blob": "09525bd9ccc4410bfacdd96c8bb34a7a08a7de97",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/site-scope-reconciled-candidate.php",
+      "sha256": "3fc8fc627ee1a8ce7ed13b066802dbe752ae30ec688ad2ebc6c772de136d2b3f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/mad4b-experience.php",
+      "source_blob": "92f8d9d36a92a60c2142409e963387ae32ecefbf",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/mad4b-experience.php",
+      "sha256": "fdf91f474e3cee5de64dca056faaa111530c47e2f632e91b5897b131edb47e8f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/mad4b-portability.json",
+      "source_blob": "e7a83b167010ebcc0505cd280e0326ac4ffecff0",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/mad4b-portability.json",
+      "sha256": "e7ac585c8cd655683e09d57d589017e76070e38216818baa26e547aa49c71a5c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-chatbotx-elementor-kit.css",
+      "source_blob": "e2b483f3984e8aee5a381356c289b139b6d96f4e",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-chatbotx-elementor-kit.css",
+      "sha256": "0949b68ab4ff3481afc3ae610878f7dec075a03832e247d7c1762940b6bd5c76",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-city-geometry-and-intro.css",
+      "source_blob": "31ec8f9fd362c614f51f4e56a13c9f2d1f9e8476",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-city-geometry-and-intro.css",
+      "sha256": "a1a1c267b6aeda1a60b3ce34ef8cc0fc971554397af61f367ed9a475fc73cca3",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-city-visible-image.339807974258.js",
+      "source_blob": "bb6acea71711a18029dff96329993ba6d3a84d2d",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-city-visible-image.339807974258.js",
+      "sha256": "339807974258b258c6bdfce6ae36d43d1b3526db46a63544628782eb86850de3",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-city-visible-image.js",
+      "source_blob": "efe2728b5e17abeedd174b7a3503973008946cf6",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-city-visible-image.js",
+      "sha256": "e13274a815bd967f5b497305a934a78a95c6fe5bcea17bf3ef6cf54244202c02",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-featured-listing-banner-parity.css",
+      "source_blob": "91d72202b27a5ae3550793c053b459e900863a67",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-featured-listing-banner-parity.css",
+      "sha256": "9f014bc6da051a0244a97cf49bcf97762db78f249a502902f36a11961a7c21fb",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-footer-interactions.js",
+      "source_blob": "d6a406fb06b2acafef32924d000afa940bdfe142",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-footer-interactions.js",
+      "sha256": "ff72d1fce2d33938603993c465207de42ed8cf2039e7a7fb027e26dadebe208c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-footer.css",
+      "source_blob": "030c7de7b87538b105773bf8fc7a6ea5e754a53a",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-footer.css",
+      "sha256": "3dee2b2ba563b19c6ef33c8853931c03a85ca98b91847808aa0763b13cd0ff57",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-layout-interaction.css",
+      "source_blob": "ea57cd9a39b8287c147244b32a9e1fba8ff9ffd6",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-layout-interaction.css",
+      "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-layout-switcher.js",
+      "source_blob": "519ec10dfcd71dadd4626b469c8ec5fe69acba17",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-layout-switcher.js",
+      "sha256": "efc4d8578ee57ed5b44597f69abc34414441b8b8363d4aa67e8d406c3d8ef662",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-mobile-scroll-action-viewport-v2.js",
+      "source_blob": "dcd4a320e154432474fa00111a4cc7c42cc41f19",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-mobile-scroll-action-viewport-v2.js",
+      "sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-mobile-scroll-action.css",
+      "source_blob": "3e7cd7bf99c9690409807044f9ee1933c746e009",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-mobile-scroll-action.css",
+      "sha256": "b5efc8756be98acb3b53cdaf3cc11947e6a029ae51232f9e8aef6423541cdff2",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-mobile-scroll-action.js",
+      "source_blob": "dcd4a320e154432474fa00111a4cc7c42cc41f19",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-mobile-scroll-action.js",
+      "sha256": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-sticky-hover-protection.css",
+      "source_blob": "851221483d65ed23963e85d3b7f8fb33bf39bc3d",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-sticky-hover-protection.css",
+      "sha256": "294aba833d3568b06bb0cf9eb16243ea17089f347c81105c872aee9378299ab6",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-support-action.js",
+      "source_blob": "934d38b3c83b8e6b281f76211385c93821adf9f9",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-support-action.js",
+      "sha256": "52439432c253693622a93e5ce56e61b03767223618595e6ceee489a18283e122",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-tour-consult-card.css",
+      "source_blob": "6f03a95802df79cdb08c5bc990c2ec9b31938fff",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-tour-consult-card.css",
+      "sha256": "017abfbe1f8f26c4049b20cb92a6a9ec80e38d05a04b5d47f54cea628df8cf93",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-tour-inquiry-sidebar-sticky.css",
+      "source_blob": "9f57b1d7746a4df1afaf31e9a76d816a8dea2506",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-tour-inquiry-sidebar-sticky.css",
+      "sha256": "9ca7cf9aff15d14fd58f95f3bfaa2b92c5b34ad780917452e893b7db8c8f69d2",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/bootstrap.php",
+      "source_blob": "970dac5bbe9cb58103a7f56c93ec18f53d27656c",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/bootstrap.php",
+      "sha256": "9e84a876add7e321eceeaafc803a0964396d7f085481d981472086ad212ce7cb",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/343-mad4b-chatbotx-elementor-kit.php",
+      "source_blob": "1406c76d45b6a1659d1da26f76267195744c1529",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/343-mad4b-chatbotx-elementor-kit.php",
+      "sha256": "101893ce5b3201d426458a8f71bb9e223d853f0b5b9988d729a3abb4c8a8cf4f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/344-mad4b-mobile-scroll-action.php",
+      "source_blob": "15e2a5ac762c0a675cb3717008ef9fc86fff0617",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/344-mad4b-mobile-scroll-action.php",
+      "sha256": "041b08928ee9b5b834c518313b3676fe98d8d666ee8e9643a49ab8543bc255a2",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/347-mad4b-tour-inquiry-sidebar-sticky.php",
+      "source_blob": "3916cc89a99f6e5a130b1c9852f796237f94ff70",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/347-mad4b-tour-inquiry-sidebar-sticky.php",
+      "sha256": "8b123ffa4b282fa6854beb06046f30c0c4f2aacecaf45c1234400db8ffdc4868",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/356-mad4b-jetengine-count-locale.php",
+      "source_blob": "8ecc5b0f00ee2fd17078d37d59a36f0b27e8cdb1",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/356-mad4b-jetengine-count-locale.php",
+      "sha256": "6833ec47ba77950cdaacd4e6f5d020ace7258784bf34ce8c5261ffd4ead6779a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/363-mad4b-archive-single-mobile-dock.php",
+      "source_blob": "495961d4aa02b81344a0cc39c2d6eb1a3e9a23e6",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/363-mad4b-archive-single-mobile-dock.php",
+      "sha256": "d71d0a6642a64a16195ed37551253f87c3f3295befe39d84f751e9ede29bf43e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/364-mad4b-featured-listing-banner-parity.php",
+      "source_blob": "58654fe3bf5b3c1a6931be7bc3c23825a511da79",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/364-mad4b-featured-listing-banner-parity.php",
+      "sha256": "b5d8b1a2e540287256879c27cfc900ff61b5b4f9ea57f306c242125ef4005dd9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/366-mad4b-city-visible-image.php",
+      "source_blob": "ad94e86ca02c47e0c408a0591593f9209aad794d",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/366-mad4b-city-visible-image.php",
+      "sha256": "188da0445da4314f9ab49b1301eecbeb1e8675b55b5b26f700f08970bee6fc0f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/369-layout-switcher-compatibility.php",
+      "source_blob": "bfc6aca3c903461b317e22ed09513a34ba42c252",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/369-layout-switcher-compatibility.php",
+      "sha256": "ef5eb339db823202cf80dd32f6e2aef8c3a766274d598a87c4809e02f557e7c1",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/371-mad4b-sticky-hover-protection.php",
+      "source_blob": "2a553e862ccf4fce72e9a8bd80b1242e559aa477",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/371-mad4b-sticky-hover-protection.php",
+      "sha256": "5193c813378db583f944cac15d43e37a96d348a735d55f77dc77f1873c7a715d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/372-mad4b-footer-heading-tag.php",
+      "source_blob": "8366ceaac4d88dffb4937fd40d6ab1b543e3f8ae",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/372-mad4b-footer-heading-tag.php",
+      "sha256": "3141319b4e33c78883f4a3990b11e851db9370d695fa32e2b0b0c3b966f7289b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/372-mad4b-footer-look-feel.php",
+      "source_blob": "97fcac1d5dcca15cbeed477d6d02478b4cc0531d",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/372-mad4b-footer-look-feel.php",
+      "sha256": "61e63beb424730ee11369285836c9dd48b1b7121caa0ceff5f41ca2a560c72a9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/373-mad4b-trust-support-dynamic.php",
+      "source_blob": "5e38275faa5f24d9fb4914e1e014624bf6cbe7ce",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/373-mad4b-trust-support-dynamic.php",
+      "sha256": "ca300b3c78f713dc456731869b18c9dd66f187242fc2256e3c5b0669611af019",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/373-mad4b-trust-support-tag.php",
+      "source_blob": "a698c63848764de3002830e68f5d213f099e175a",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/373-mad4b-trust-support-tag.php",
+      "sha256": "e6b4ffbe65018ed9c08d6c7d4bd7fb1a1c2631bc1e3b4051fb0bd6744a9f88cc",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/374-mad4b-tenant-option-canonical-bridge.php",
+      "source_blob": "54be865d001142c109e77052fd923571c8e55aac",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/374-mad4b-tenant-option-canonical-bridge.php",
+      "sha256": "64ccae200f4f8582d6f538421e81e554f674d7a71a4c19348a76bf470a617bb9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/375-mad4b-native-company-brand-context.php",
+      "source_blob": "c3bf6a8918995f1ab2afb3188f7aa9dfa468b328",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/375-mad4b-native-company-brand-context.php",
+      "sha256": "2f93c8a73da47fc308a4981b9685e13407d295433a535aa295eb4606f3fdf596",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/307-mad4b-uael-critical-css-policy.php",
+      "source_blob": "aef585a497c5e7e909a6cd731f4efaad86e89b72",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/307-mad4b-uael-critical-css-policy.php",
+      "sha256": "4338e12f6ec30f21eefdbec25b8b377bf78e08142cdfc50d3da9356c1cadc3f3",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/310-mad4b-city-slider-lcp-preload.php",
+      "source_blob": "9c2d7bfe441b6b1c6ec8b29efe3c1b9b56819ced",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/310-mad4b-city-slider-lcp-preload.php",
+      "sha256": "af317146730c7a8db169f629cad9252f1e41fc32ff8518db4b43417afd34959f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/329-mad4b-home-wpml-flag-preload-trim.php",
+      "source_blob": "298156141c77df8c48029ddb3f8757a4b148d723",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/329-mad4b-home-wpml-flag-preload-trim.php",
+      "sha256": "da63b3819891e469a06895c891b70101b15dd1b7ffa5db18dd162f2aaf743682",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/jet-city-slider-image-size.php",
+      "source_blob": "44d69ccaaa55da439e80f08e0c682d7399e1cccf",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/jet-city-slider-image-size.php",
+      "sha256": "4c4ec665de0aaa633e44efea36f8dd78fcaa7242756042c76f98b1a2e21b8585",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/newsletter-image-options-cache-sync.php",
+      "source_blob": "422f09b697be4c44c6cf991d5e9f23e6e40b88e7",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/presentation/modules/performance/newsletter-image-options-cache-sync.php",
+      "sha256": "6b07c2d09286bd556d213d07a53035d1f4c2c378dd51c0b88699f91c7b9db25f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/shared/class-mad4b-experience-site-scope.php",
+      "source_blob": "4f6d3737092e7496258b9be89f4af37362976d19",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/shared/class-mad4b-experience-site-scope.php",
+      "sha256": "1e98bb410d5dad65e6f85626b0e1665b43c47ff0322e25d6ee81dfe396df8753",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.css",
+      "source_blob": "cd15488c3ca312ffb03853e77743fa4a833bf37e",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.css",
+      "sha256": "1d12fdac302727ffb2a236e0a5cabaa489b822132d5b402817e1ff1a715495b9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.js",
+      "source_blob": "3a9d60b7d8c1316af183f91edd0c233f81d6911c",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.js",
+      "sha256": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/visitor/bootstrap.php",
+      "source_blob": "73942fb1bfdfd1fe06582b4fc2fb1362e2d83e6e",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/visitor/bootstrap.php",
+      "sha256": "8559d629110962d9ac7462db0401ee0489ae738cfa756310dcc318b04c72b151",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/visitor/modules/348-mad4b-fluent-phone-brand-and-dial.php",
+      "source_blob": "4fd773e069cc95baceeb8846c9a95a5e4367cefc",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/visitor/modules/348-mad4b-fluent-phone-brand-and-dial.php",
+      "sha256": "04a6933bf0e0fbee958ada08b19b9034c35bc0ac307ff8028cbf211acbbdd346",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/experience-1.2.7-source-candidate/source/src/visitor/modules/350-mad4b-visitor-switchers-locale.php",
+      "source_blob": "a0133dd835923e4c275a63eb7081fb83a23bc1d1",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/experience-1.2.7-source-candidate/source/src/visitor/modules/350-mad4b-visitor-switchers-locale.php",
+      "sha256": "29da4f16e7d6823f4a4a96e091e352a42a3eb66fc0031a7d9cb3c985ad9a662b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/README.md",
+      "source_blob": "7b91bb1a00d68c1df13ccc79c0ce8b934d51ba32",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/README.md",
+      "sha256": "5889db62de4a4df586eae7bd66dd7587096393b14ca77fa212ae1eb2f2c938b4",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/artifact_readback_review.py",
+      "source_blob": "61444bfc3f3f6044ce6ae1c65928d2ad6129432e",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/artifact_readback_review.py",
+      "sha256": "58ac86ddf840b0f347231fb46ad3191e60b453223f02874674e1a4f26b2e5569",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/generic_package_inspector.py",
+      "source_blob": "06489eea2e9d970b1381c0dc943d9431ea661126",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/generic_package_inspector.py",
+      "sha256": "e365e4464aa9e4922ebba252deed6e15696329e228efceeb4dd36387cf662dbc",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/observe-plugin.php",
+      "source_blob": "e27b5f0a4f914a9ef9cbca3cfc6d7dd2be808ce6",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/observe-plugin.php",
+      "sha256": "934ce916eb010fd617ae797cf42578223f9517800f53179197928af8ef363e75",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/original-source.sha256",
+      "source_blob": "21ee322199b3c641ff6d603a8ed878b0380d0d5b",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/original-source.sha256",
+      "sha256": "0703e67b95422a4615b41363a4ca145b1f36e62262f3f1f0ab838d3d25afedec",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/original-v1-archive-adapter.py",
+      "source_blob": "41b6142686994335bdd0dbc5ec07beb0bbded9fe",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/original-v1-archive-adapter.py",
+      "sha256": "980b1d981341fd1b689200b2b72691d210f8b3c6b5c56c5913ed05fe3d474484",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/generic-plugin-contract-migration/test_artifact_readback_review.py",
+      "source_blob": "824df54c54f2d153c93be5707e5fd8ec91856bad",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/generic-plugin-contract-migration/test_artifact_readback_review.py",
+      "sha256": "f7da370bbb8de47e959ccdf07699e2b700280be5d9d9df38051f3f6f12964e85",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/MANIFEST.json",
+      "source_blob": "37ad5262a52aaa3c71e4da8a3902364bbd3b0386",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/MANIFEST.json",
+      "sha256": "1047f68fd5140c14514c0d15656cf2053cd22e6fbc6653e584953030c36449c8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/README.md",
+      "source_blob": "8aa73e46a304a50e6d9b7f85650acf2dcc3d7df0",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/README.md",
+      "sha256": "742db22a9a236e1a1b018a6268d22100741300c6baf70d72fce0337ae743b0e8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/REGISTRY-LOCAL-PROVENANCE.json",
+      "source_blob": "55c5221427f3ee2bb4a3c4513d27b8f8807953bb",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/REGISTRY-LOCAL-PROVENANCE.json",
+      "sha256": "b716afc9b26d165128886547d45e4b0c26b48727cd6c4b765a0cdff1b144548c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/observed/305_intake/305-mad4b-central-ssh-command-intake.php",
+      "source_blob": "9ad1f00f2a1f12ad2dc46cb3d83ff8908d6516af",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/observed/305_intake/305-mad4b-central-ssh-command-intake.php",
+      "sha256": "24f78c1a6837b72e362574b8ceabd4307642a57eb4afe634db12fa970147dfb2",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/observed/306_broker/306-mad4b-central-vps-broker.php",
+      "source_blob": "b2d705bef1b3a0c913fba989abc06c96e9345a91",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/observed/306_broker/306-mad4b-central-vps-broker.php",
+      "sha256": "ac9c89d13e31541234af8d5e072eb3bbc2b1b7f64d634f29cdd0400a74e08f4b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/observed/313_v4/313b-mad4b-native-independent-verifier.php",
+      "source_blob": "3f278195c29473a8ff45ece224ef9f6349beffb9",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/observed/313_v4/313b-mad4b-native-independent-verifier.php",
+      "sha256": "0b15f17c578a5e4ca706cfe3c81203019f03d452312f5b176e572902ec82a685",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/observed/313_worker_preclaim/claimed-job-worker.py",
+      "source_blob": "53efb2a5721baabbc28811664404f1ae5ca16119",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/observed/313_worker_preclaim/claimed-job-worker.py",
+      "sha256": "fff6357ccff200b405fd60e403f2bac0dc6b868de0df79df00b37126a47f1787",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/pinned/305_intake/305-mad4b-central-ssh-command-intake.php",
+      "source_blob": "9e157f6c39351d9ed26941f4f452dbe4dd2abec9",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/pinned/305_intake/305-mad4b-central-ssh-command-intake.php",
+      "sha256": "824dabcb50a2ae7ed3a19b377be59417dfafec88890ac1ab2321b60eea6eb3f3",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/pinned/306_broker/306-mad4b-central-vps-broker.php",
+      "source_blob": "032ca309ae817ce616db1d1925f6fd9ee92dc8f5",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/pinned/306_broker/306-mad4b-central-vps-broker.php",
+      "sha256": "d52bf4234540419c092238d17673dcce819c4f566d847eb02b878a0fa4ced4f9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/pinned/313_v4/313b-mad4b-native-independent-verifier.php",
+      "source_blob": "794fb14066a0ef57d1d8d0e7bc67d2dbaf60bf5b",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/pinned/313_v4/313b-mad4b-native-independent-verifier.php",
+      "sha256": "84e6e367d440d2a2a930cb07433bc53b439f07074eef2f70aa87fcec2bebf091",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/original-execution-source-20261124/pinned/313_worker_preclaim/claimed-job-worker.py",
+      "source_blob": "b609ff246d1f9c0b17c1a6c4f05cff54168cb88b",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/original-execution-source-20261124/pinned/313_worker_preclaim/claimed-job-worker.py",
+      "sha256": "c98aa36ee312dc96589474540216cefee6831b0df4c2acd522be6083579811b8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/README.md",
+      "source_blob": "c1238d7de147f4d9323182e2ae2280d4a1780339",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/README.md",
+      "sha256": "9bd2576ca5d83d250776320f0ac79b35df41e67033d0dd7ca9dcbc7fc0fef8db",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/bound-transition-evidence.json",
+      "source_blob": "19849df94b623f49927d788a55e78c21f521a50f",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/bound-transition-evidence.json",
+      "sha256": "4bb0e66d3cdda00ac1e108a797cfcfe72afb76486074389865e5c13aa6bb742b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/mad4b-accommodation-weight-policies-v1.php",
+      "source_blob": "3c3c0703ba746b4e72596f7a444850f3ea0bbc3a",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/mad4b-accommodation-weight-policies-v1.php",
+      "sha256": "747cbc08a2f6009d41a2a63eb9406ba2be44ae3f5cb3f7138d56fb517f29efb6",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/mad4b-package-company-self-supplier-v1.php",
+      "source_blob": "8bb82296f9ff47a1ffe7789d2008c5bcd230a4e8",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/mad4b-package-company-self-supplier-v1.php",
+      "sha256": "44580c82767d8375120ca8843923680550a87a7b072936a3ee9bf1b677ff53dd",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/mad4b-package-cost-receipt-gate-v1.php",
+      "source_blob": "ea39bf8a1c84257e6afaf20921e2f791556a1925",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/mad4b-package-cost-receipt-gate-v1.php",
+      "sha256": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/mad4b-package-stage-sourcing-v1.php",
+      "source_blob": "d0d966fc2038af155bacbcae6db3e559398addaf",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/mad4b-package-stage-sourcing-v1.php",
+      "sha256": "fe3258a09d81e3a7b3062d108fd0db2d9cc852f5858e707ecf2f480896fa338b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/mad4b-package-supplier-admission-v1.php",
+      "source_blob": "651a6492549ccc51c3d4ea918f4857be85ef88a2",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/mad4b-package-supplier-admission-v1.php",
+      "sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/observation.json",
+      "source_blob": "eee8d9c5942669a7f3572d8e998ef614cb5702b8",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/observation.json",
+      "sha256": "864535468902d99afdcae783f2ad99286ba59f0c5bdc04d9865e9c3f487eb323",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/package-supplier-admission-20261124/test-offline.php",
+      "source_blob": "eeb0bc3b70c0fede4c5619e91bb3e64f24d81b20",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/package-supplier-admission-20261124/test-offline.php",
+      "sha256": "6a9c17b6599c4490a5e1f834c4da3f27347cf1938fdcac859264f653971a1382",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/pricing-cache-live-reconciliation-20261124/README.md",
+      "source_blob": "de577a3eccb3071381fcd963705b475b37f54f2b",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/pricing-cache-live-reconciliation-20261124/README.md",
+      "sha256": "384ea9b43206c9ea879145aa3cf84c9ab6aa502d7e338764fa5a4c23d9e17635",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/pricing-cache-live-reconciliation-20261124/mad4b-pricing-cache-inheritance.php",
+      "source_blob": "f417e124c3ef0ee915e4a128797b367b8de329bd",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/pricing-cache-live-reconciliation-20261124/mad4b-pricing-cache-inheritance.php",
+      "sha256": "590a06a5021bcb25a3572e3a0e5564380686152cc9a090e2deedd12ad22a2dd5",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/shared-provider-verification/README.md",
+      "source_blob": "7263181640ca62a8b7d04395855ef4c6e5994413",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/shared-provider-verification/README.md",
+      "sha256": "133de1afd466d91ed92d54d4c358397a4f2e4af70d8b7b4a78b77b6540391bf8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/shared-provider-verification/SOURCE.json",
+      "source_blob": "53b8824b9047d975d4e12ab2c2e72124759647c6",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/shared-provider-verification/SOURCE.json",
+      "sha256": "5095025c4b682823616503cf03055ee327e499364aa38ad7ab32adb5ab0da448",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/shared-provider-verification/registry.original.py",
+      "source_blob": "ef0be4cdbdf75edd10b0c22d188c9c8c4381ab7c",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/shared-provider-verification/registry.original.py",
+      "sha256": "056e9aafb5c648aa37b20a60b9fad72f5c2f76a30fa5d4cd1445636059581efa",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/shared-provider-verification/registry.py",
+      "source_blob": "dbef9d12a9432f75b046f9ee9b322ce17bab4c90",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/shared-provider-verification/registry.py",
+      "sha256": "56521a2406d1fe8e1f4aeed8a77f2c77749e777838056ca3976280c407223598",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/shared-provider-verification/test_registry_equivalence.py",
+      "source_blob": "3bde3905273210c9fa8f3dfe690ef8aadaf4e3d3",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/shared-provider-verification/test_registry_equivalence.py",
+      "sha256": "45e4729fb77f75aeb607150886f42afc9e1fd0e0c4f9f716c590114391ebd354",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/trust-lifecycle-transition-model/README.md",
+      "source_blob": "63d1ba6aad4481da7d12fdda133920397e527de0",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/trust-lifecycle-transition-model/README.md",
+      "sha256": "369e403f0f7190912517609869cc340152720fb34558fc41d8f2077ab3e27bfe",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/trust-lifecycle-transition-model/lifecycle_model.py",
+      "source_blob": "b39e1727b9e257eb64b6605024804bc467bbbdea",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/trust-lifecycle-transition-model/lifecycle_model.py",
+      "sha256": "1eb55d67ea71ebed0a897e03b905105504ba6c1e8a92aaa686b08527f2442065",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/trust-lifecycle-transition-model/test_lifecycle_model.py",
+      "source_blob": "7c258caed56739d944f07eb96655b31056089aaf",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/trust-lifecycle-transition-model/test_lifecycle_model.py",
+      "sha256": "c77edf30c128514e330fc9b49985e6ca916e30abeffbd3aa2bcb31cdacf344cd",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/v3-remote-handoff-status-20261124/425-mad4b-original305-remote-handoff.php",
+      "source_blob": "88f984d9668ce5f296516beba04b9543333debfa",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/v3-remote-handoff-status-20261124/425-mad4b-original305-remote-handoff.php",
+      "sha256": "d7b0e56658ab49f01ef6074dd3780842111d5475d3fbdf0cce4b814891ab9efb",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/v3-remote-handoff-status-20261124/README.md",
+      "source_blob": "629b7dd6e565b550fa3e12814553018599786b91",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/v3-remote-handoff-status-20261124/README.md",
+      "sha256": "ea10a3ffe991e737e7a0f7d78c9ec11cb568ba869d994a404649b440a4b8eb62",
+      "source_mode": "100644"
+    },
+    {
+      "path": "review/v3-remote-handoff-status-20261124/test_status.php",
+      "source_blob": "90e0eca4861b458261a4a88cc6d8712d51101428",
+      "target_blob": null,
+      "disposition": "review_source_transferred",
+      "destination": "review/v3-remote-handoff-status-20261124/test_status.php",
+      "sha256": "f92a0dcef7491612f16654ffd13cf4cbe17474c7c9c0534a2b7dcdab85668095",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/approval-ux/incident-ticket-preflight.php",
+      "source_blob": "8c8ec3a7253c4caef90a6176c249e1607271f5da",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/approval-ux/incident-ticket-preflight.php",
+      "sha256": "6b4d3a4e7772ef6f8874d92e1686db5ec2efcf139419b55dec661a1b8d24a2bc",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/approval-ux/operational-guidance.php",
+      "source_blob": "d9e8e1436fac3314a2a59f636a2e6666640d5611",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/approval-ux/operational-guidance.php",
+      "sha256": "2f78f241cf98c262c417015f2d6f58aa4d46dbba77c90305150989368f357937",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/approval-ux/original305-guidance.cjs",
+      "source_blob": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/approval-ux/original305-guidance.cjs",
+      "sha256": "898e68e7cc35563d19057473ed5de5d9b17943c55ed9b940e547dd43f4d04777",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/approval-ux/remote-approval-status.php",
+      "source_blob": "55f864f7229c4a862237d288e1f7a5ee3d497a24",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/approval-ux/remote-approval-status.php",
+      "sha256": "7c4650e4abbf501630e44d68af2f7b7e8706846d20652e84deb9ea301049c9de",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/approval-ux/write-handshake-recovery.php",
+      "source_blob": "038bfedab487aed3cf01a7e069ee3c160618bf6e",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/approval-ux/write-handshake-recovery.php",
+      "sha256": "9a4f5d9c9fd3ce49027bbefce33d5515531fa4784a6744f0c1fe06110ae23a0c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/gateway-singular-preparation-runtime.php",
+      "source_blob": "2ac6d260e7c47cbbcecd71ac19b185b6bfbf9d65",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/gateway-singular-preparation-runtime.php",
+      "sha256": "6938cdaebdd9d5e96fff9ffe79752bdaa1f10831727a28890faf65d2105d4eb7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/provider-original-manifest-comparison.php",
+      "source_blob": "d06ef81c8f9505f54a10c213a94c444a6ab7288d",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/provider-original-manifest-comparison.php",
+      "sha256": "32717cb833fc15472fcf2c6097c678533f5c2fcb02df2f52c98bd65a0717f01a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/provider-release-tree-observation.php",
+      "source_blob": "134b7bb69409e94f373cdc7bc8042bb0e98c06a1",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/provider-release-tree-observation.php",
+      "sha256": "f7c15c1f28c230ed3a4cadef23969033cfd27bc0089b5b0d6b791417ec4fc61a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/remote-owner-intent/README.md",
+      "source_blob": "18e6e1bf183310185909bf5ef9cb1ab2e29e067b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/remote-owner-intent/README.md",
+      "sha256": "d1080583c0f49a50bc0c99a10f273cf4cf8a94a01ac6be1a33ee16e619b4776e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/remote-owner-intent/remote_actor_context_test.php",
+      "source_blob": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/remote-owner-intent/remote_actor_context_test.php",
+      "sha256": "cdc557a33ef4b8eac6da158b832d60050db29dd77d237c973876404b0ea80631",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_generic_plugin_contract_preflight.py",
+      "source_blob": "0c0c44c4c074cccecc2cbd620a69f50890865d72",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_generic_plugin_contract_preflight.py",
+      "sha256": "1ed98437cc927b81bc63e06f08f13754fb82c906158ae042f535103445072353",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_generic_plugin_source_review.py",
+      "source_blob": "e869e7d665b1d281999593190268d8a91a40320a",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_generic_plugin_source_review.py",
+      "sha256": "34c4a27eed9d9472e9e139659923116871e29f1b9abc80bfec67cf29615dc5c8",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_local_release_router.py",
+      "source_blob": "fb1985e008ee13cddcdec750664de74985622b28",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_local_release_router.py",
+      "sha256": "4c430601ab781aa5f30c4cf9c9cd9bcc7f795a8e812c3a5c13a5aba0f6ec67c7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_atomic_package_admission.py",
+      "source_blob": "2a94fa2d8cea92f03a03465504238944f1159db9",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_atomic_package_admission.py",
+      "sha256": "dac0fda8f78e8d8d49c292bd7a25e34e195677b286ab035ddec8824fb132de1c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_atomic_package_transaction.py",
+      "source_blob": "570263f77ff51567c6a8a2b0fce0a4a2da52a72d",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_atomic_package_transaction.py",
+      "sha256": "fa78d6275035f81446ab775a6b8c1c747739ca37a9f94d534381d5c194ac8054",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_global_owner.py",
+      "source_blob": "83b34c753de0ae6270a9c06b17b6aedd515d84be",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_global_owner.py",
+      "sha256": "49f93791e4d346942eb65ac9ef0968334bb09a4eb069f0462fce0329b2a31832",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_hosted_certificate_store.py",
+      "source_blob": "a1d5d7a864b22807a7427568ef8a518830dff93e",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_hosted_certificate_store.py",
+      "sha256": "04e9a81333f6242e7336eda4234f4fc539d08c69046299b4ac55d4ca0010ef3a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_hosted_signer.py",
+      "source_blob": "988a54c54f8e90efa209cb1c682376539c56dab6",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_hosted_signer.py",
+      "sha256": "a1cbea493accf71c15df2785103c8bdf54c0bd5314c8bc10ea6e768f63088159",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_lifecycle_integration.py",
+      "source_blob": "b4948904c676877e118520747681daf596642705",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_lifecycle_integration.py",
+      "sha256": "6b2e0cbcb1c086c16c1507f1c512a00ebc223afd188d49e773a5ac40fb86a1bd",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_native_intent.py",
+      "source_blob": "f4f0dfb62c950d4a209c9d0e47878047d9284aba",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_native_intent.py",
+      "sha256": "61c4793030a77bde310e7f992030a5e0b08c98f210cbdedc3ca3c47136ad6d2a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_owner_public_intake.py",
+      "source_blob": "854c50bc8f6050132a3a39f46608cb3842c0e07b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_owner_public_intake.py",
+      "sha256": "fbe628e1b351b2bb51126deb2dd6a621378fefb2c7bcd6a6f185b3b061508abe",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_registrar.py",
+      "source_blob": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_registrar.py",
+      "sha256": "40199165e104e240db9e04ededc26490d1446da656dd86c8a054855628cff30f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_registry_provenance.py",
+      "source_blob": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_registry_provenance.py",
+      "sha256": "eb42103769dce3bf0bcc368d72ee645f1ff2d835c5b9b832f90442d0e7266628",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_native_v3_remote_intent.py",
+      "source_blob": "46acc61a397650811066db9bae834233103ab441",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_native_v3_remote_intent.py",
+      "sha256": "ccc2c9e1b9c67fcc56553e10ea7348540a0fd7491491e8a79871fe84f230e667",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_standalone_php_environment.py",
+      "source_blob": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_standalone_php_environment.py",
+      "sha256": "cb1864c619af16d72bca6df5910c773663d525b05e96f6a5d67d4a97b0e69543",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tests/test_standing_refresh.py",
+      "source_blob": "4aeaac87b6cce35fe9d83131aa81d1319be8c759",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tests/test_standing_refresh.py",
+      "sha256": "d99642c9803e3596b1f66eddc41f2414c54709ce1cff79fc906f81556d99b297",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/GENERIC-PLUGIN-SOURCE-REVIEW.md",
+      "source_blob": "51e8e51341c60b2925243b583c47ba1140deb5bb",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/GENERIC-PLUGIN-SOURCE-REVIEW.md",
+      "sha256": "232e0952044f49e92d82cf43c83bec8def33fa4ffd8cf48df2c89eab58380807",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/generic_plugin_contract_preflight.py",
+      "source_blob": "39c588edb8f3b42dd7d4e42520e066d875f14ad0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/generic_plugin_contract_preflight.py",
+      "sha256": "5599440af844419828dfb47a2730265854d6d4baf941ab47a5bcf52160273182",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/generic_plugin_source_review.py",
+      "source_blob": "4b85e227d2a87a5601f5856a73b653574fcb8075",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/generic_plugin_source_review.py",
+      "sha256": "697ed4787484a6bff6c8918e18aca6639bfb9c530267e560b4f985cb70fac7c1",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/mad4b_local_release_router.py",
+      "source_blob": "2f62fb77554561bacb22019e01d0784337168014",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/mad4b_local_release_router.py",
+      "sha256": "4f6a7f5a03eba1af4cf7e11b425075fd0ca0391f9ab6de2e0b2fe55381cbda3a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/mad4b_standalone_build.py",
+      "source_blob": "c870a2e1cfa33ae60c467656d9d6c5e2602a98a6",
+      "target_blob": "debb4186cae2b2c1f1c3359a232963091483949e",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/mad4b_standalone_build.py",
+      "sha256": "9973a4fc8b539cb0f1b326d7c361346d2ac13aab0127394876173a64a090b211",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/mad4b_standing_refresh.py",
+      "source_blob": "e01992e2bc92bcd8615dfe3c568250db83c7fa67",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/mad4b_standing_refresh.py",
+      "sha256": "1971b08342b1c0abb4d42253b49d423185b5e70fe79bc3c1f828f1496ef106c7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "tools/plugin_release_comparison.py",
+      "source_blob": "8bfeacb7f8b5c181549f8b3e4a8b1f8749aa16ef",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/tools/plugin_release_comparison.py",
+      "sha256": "6c972671f4353b915ff56ff30a0a37d78ef6c2b6517a0fc01dcd25e01a305913",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/mu-plugins/mad4b-ai-grant-rest-review.php",
+      "source_blob": "45e6b646fc390ad023924ac20bca193ab3c77bf0",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/mu-plugins/mad4b-ai-grant-rest-review.php",
+      "sha256": "ff7044e821d73f702e3695af247ee9301466937c9425b111e3e2093e66bbf464",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-provider-qualification-bridge/includes/class-mad4b-scp-provider-auto-qualification.php",
+      "source_blob": "292568cd2a078e87974855827562bbf1cd376dc3",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-provider-qualification-bridge/includes/class-mad4b-scp-provider-auto-qualification.php",
+      "sha256": "0ba89e32973d5e7bb410f2a667c51a06fd7d1b656b7a8bd6fdf2f3c23d8a743b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/docs/MUTATION-ACCEPTANCE-SEQUENCE.md",
+      "source_blob": "e9d5a0b5eeb7eaa911879b460a5ef4812d65a37f",
+      "target_blob": "1c9882bc3f725a9fdd549e279f9d3977085c40bd",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/docs/MUTATION-ACCEPTANCE-SEQUENCE.md",
+      "sha256": "fa33b411c6499ccd8f574d49a2105a394049b208f0caa4dda0d82dfbe5d90d4b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md",
+      "source_blob": "8b117d21e68118b2c7f5d4f764852f2638fdcaff",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md",
+      "sha256": "e2d95bc6e25319508d49a6fdde1e86dcceae005369809241e6761d2ed56d481c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php",
+      "source_blob": "0a4a6eddc650fcab8fd7be0a264126d6f81007fe",
+      "target_blob": "19d6d88f9104b85986f25b0cc8a11e0e898abcfb",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php",
+      "sha256": "39c601a56190047bdb9a0bb1bf718aeffb804ca03473126e82b49f0ec5afcad7",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php",
+      "source_blob": "84e9650d077fe071a74eee47148f3f2aa61e4947",
+      "target_blob": "f930646024402f5331e277f26d51a542443e9099",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php",
+      "sha256": "8b92c46756d40eeef0696463dbb8ac81f79814008bba9aad67b242274eaafa9d",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "source_blob": "898a227288b5380e3d8fbd2f04ef2fd540cdec47",
+      "target_blob": "ce96cf8b4e0186816a44903da75f8fec066a23b6",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "sha256": "5e1b9b3c4b32e1cea8f66bcdffe06247d2bb93a209394cac315a3c837545960f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php",
+      "source_blob": "a22b918896cc33b8ee3eeef1929dd6879197a4a7",
+      "target_blob": "00ef192982f747e2e25fb538f7b389b9e71efbe8",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php",
+      "sha256": "b8592318184c4d2d31ed0270ccc39c76bb8ec8da2dbac89b60387aa9971e142e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php",
+      "source_blob": "659b8cda7c75b1ce5abc6803b8ae007827d16610",
+      "target_blob": "5fbf1f17377975d71e59e51b7b81cd036fb023ae",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php",
+      "sha256": "7294501617d9c2da14bbfc4cac56e9c5180307c3f090303879bf3d5f03aeeb01",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob": "8d630b74f2359e4dba5c07b324a9e4a172829cb7",
+      "target_blob": "7df661262c7b6592a86557babfdffab6e44cf64e",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "sha256": "6133ee94748577e52180efa3898cdc1f88dbeeeb30bbd0bbefa7567b9ff9c2f9",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-execution-authority.php",
+      "source_blob": "8bbe0c85ee2c19f0f6ed6d3846ddc1230069293e",
+      "target_blob": "46a974fd23d939b2a7f1fe88e72063d00d047e5b",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-execution-authority.php",
+      "sha256": "5effbdda1dd432b4490d4106a5506de26879eaa1822e20d3514acd57f7048389",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-truth.php",
+      "source_blob": "f4e8e572bb84348e3c8b3f51fc9784725331bae8",
+      "target_blob": "0b9725cb5e55e910475e763ea190bb80eb5f3055",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-truth.php",
+      "sha256": "ed6b83c7d36f92da38a607d868222d0d57011c740f3daf4e1929c030e3d152bb",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php",
+      "source_blob": "edeb5017fc6e9b2b5f5c0e1e5a980a784e9162d4",
+      "target_blob": "4277e0a5af4e26818858b3e6a8c0bb14b221774e",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php",
+      "sha256": "df5bc7142e05e782242aba00a2f12032c6d19f9fff442175a0aa72e90d2d449a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php",
+      "source_blob": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94",
+      "target_blob": "310632c8740337d6f9e65ea25ba33fd95f67c14f",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php",
+      "sha256": "664b9fc209491d69ec75f29a31aa3cd68cd008e966c24c066ba49d3708a9c73f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php",
+      "source_blob": "58ffe8a41d689a1a9bd33833340baa1af46bdaea",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php",
+      "sha256": "adc2560414a0f07da5fd83bcbc1d8abd2fe7b12cd0ed04a739bc8ae8ec49b75b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php",
+      "source_blob": "2fa0f5c7fd2722d1ea869ba5a04f867755f006da",
+      "target_blob": "f98fd2e968224cde7dd191c377e040105905c703",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php",
+      "sha256": "c7a89c07e37fc9034139aca8bd3d1b42d4ae2c4d99db43ee6aad5079dde36244",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php",
+      "source_blob": "93ac43d2cc9a3e800be5080319f464b96e698726",
+      "target_blob": "29ec342ed3a58d41eb57b67eeb9ea24f3fe6c26c",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php",
+      "sha256": "2f8d2a043badf04a09375bc5dc17eea64adb46dd28cce1c0add7eca528a6f40a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php",
+      "source_blob": "67aa82c62f02715e23866a6909c85dee411f7971",
+      "target_blob": "78a1a01d4ba140b3de3501b6463b69e7ede2be5d",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php",
+      "sha256": "4117d8e19e41b9fd45bf4cca3acd1828d6b8d38db111d908cebd28126d9b812e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php",
+      "source_blob": "e9cfc6066ec9842981165b775fdfea01d8b964c6",
+      "target_blob": "b312ff3d2c4c2482da3236e66e57b7c66295fda1",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php",
+      "sha256": "83eb202eff1fc6f1e79655d47b261c2c8ec97d03f7c8bded1c9ab299e884ba88",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-selected-head-update.php",
+      "source_blob": "e05028f3c705f1bd9201331ca790fa2596a54e81",
+      "target_blob": "89b81abdc439cbe8b1f1e729ea681438272af219",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-selected-head-update.php",
+      "sha256": "86f0551431af0dcba952a624499f8c4630d7ddfa2b2e363e61f469095db485fe",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob": "79e4f2e1633876ab63e3c8bfee478bca381ab6d6",
+      "target_blob": "b3261a3cd5718619a87b5395a9544213a3d3c00b",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "sha256": "eb5f4990a36fcfde8e2f1ff9fcd1183353ed71259c90c4c698720171a7e58cbd",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php",
+      "source_blob": "fae895cd665f23e915499a532eb4771331b47c60",
+      "target_blob": "015180f657097cb717d48b1639d3b47a51401d59",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php",
+      "sha256": "59c75f78cbe190fc71f4be79fa61c641857e10bc8bf37e6dcb8e982b0abadc84",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "source_blob": "c8c539af47c40a3609dc5165129c73dff6af6cdb",
+      "target_blob": "79051feca7af5e169dbd58440fd69fb6130012d9",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "sha256": "71272a701470be9a94852b7ae4547c53797f5312c1252e3645477c6087129e3b",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
+      "source_blob": "a70741f480cb247014687d27e0deec06a9c2c3d9",
+      "target_blob": "32bd775902a9b458ad065af69b6579c00318de11",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
+      "sha256": "b6374000da2de7c45145afb813ed402f63dbf94887a4521203712ae03eba187a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php",
+      "source_blob": "c373c40c2e62b0d6babf6f4a01a9b155849fc071",
+      "target_blob": "adf75f8faf7676f1202b06f96e8ccd163cfe63ba",
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php",
+      "sha256": "63fc75773ffcb8f9015e47d1ce81bd1f1b81ce50b06e00035a49db53e8365c23",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php",
+      "source_blob": "3f0c82ef0e225af42a2990999533466b7900ae5f",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php",
+      "sha256": "4c033c43d67beb616d91cff729d8e558c4e98077366737304950094af9f18b22",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php",
+      "source_blob": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php",
+      "sha256": "5090a26ddff6bbf22134b0c9f925c015b2a43e987357068545136fdd522dcc2e",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php",
+      "source_blob": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php",
+      "sha256": "81cf415e4a5356f82f4b6096b0081d802d7fc7e61dfa2de52421c41b925d15d0",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php",
+      "source_blob": "890859aa7b39df6d1f9bafe323d101c2868913c7",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php",
+      "sha256": "5b266a592065f906a63f6d3496cb294c509d3b3d33b0888dc12fda9d41036996",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php",
+      "source_blob": "2265de84936bb2a3fa61e54f79126fce9a238b43",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php",
+      "sha256": "20c6651400fd0f89092f014ee34f42bf504607d1a5e778bddfe9f2bce72adbab",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php",
+      "source_blob": "57bc421953bf4af7f5d4dcf54aa63a54c141f0ec",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php",
+      "sha256": "b912a8a5902ea41a4998c49c941ee3f364df9cb9bd584745245a3ab9854cae3f",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php",
+      "source_blob": "8c96ab33bad20d49794ade05be3733c193344c00",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php",
+      "sha256": "372935516eb272e6a0c4d4d6cc8488af39394f778daa13db8d5b45e61e613b3c",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh",
+      "source_blob": "552386322b7297ea8429770b5631e6e82f09693b",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh",
+      "sha256": "6977bc1439ab67189b4f2d36393fe55924fae12975f036e7cebf862524e6caee",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php",
+      "source_blob": "7e19f73257c25cb51baea7f917d2583198656255",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php",
+      "sha256": "7597d5abbe10011270d7791038d869ef4a06efa439bdb4da2dc39ea12d726092",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php",
+      "source_blob": "ad6f9fd087eba3af7f807fc860b149dd91675391",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php",
+      "sha256": "8ba89d4925deb8dc60713468b2e9d869ada9cc5ce48a39ed032e1d365c3b154a",
+      "source_mode": "100644"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php",
+      "source_blob": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2",
+      "target_blob": null,
+      "disposition": "snapshot_for_reconciliation",
+      "destination": "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php",
+      "sha256": "ffb0f0e159fbda8277379d8055550ee9ac8f14e0dc5d079060073be453d1a282",
+      "source_mode": "100644"
+    }
+  ]
+}

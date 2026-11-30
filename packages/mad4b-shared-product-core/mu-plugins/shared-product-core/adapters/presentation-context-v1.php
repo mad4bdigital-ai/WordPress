@@ -73,7 +73,7 @@ function shared_tour_presentation_scenario_v2(int $tour):array {
  if(get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')
   return ['scenario'=>'invalid','source'=>'unavailable'];
  $quote=function_exists('shared_lab_tour_price_resolve')?shared_lab_tour_price_resolve($tour):
-  (class_exists('ETG_Tour_Rate_Display')?ETG_Tour_Rate_Display::resolve($tour):
+  ((class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::resolve($tour):
   new WP_Error('retail_source_unavailable'));
  $source=is_wp_error($quote)?'unavailable':(($quote['status']??'available')==='unavailable'?'unavailable':($quote['source']??'unavailable'));
  $scenario=$source==='simple'?'direct':($source==='tour-rates'?'rates':'inquiry');
@@ -148,11 +148,12 @@ add_shortcode('shared_tour_inquiry_price',static function(){
 add_shortcode('shared_tour_included_bundle_label',static function(){
  $tour=(int)get_queried_object_id();
  if(!function_exists('BookingExperience\tour_stay_rate_plan'))return '';
- $quote=ETG_Tour_Rate_Display::resolve($tour);
+ if(!class_exists('Travel_Tour_Rate_Display')&&!class_exists('ETG_Tour_Rate_Display'))return '';
+ $quote=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::resolve($tour);
  if(is_wp_error($quote)||($quote['source']??'')!=='tour-rates')return '';
  // Page-wide included labels must not assert entitlements from one cheaper
  // Rate when the Elementor grid offers other package/Rate alternatives.
- $translations=ETG_Tour_Rate_Display::language_ids($tour);
+ $translations=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour);
  $related=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
   'posts_per_page'=>151,'fields'=>'ids','suppress_filters'=>true,
   'meta_query'=>[['key'=>'related_tour_id','value'=>array_map('strval',$translations),

@@ -1,0 +1,13 @@
+PASS company selling policy not checkout authority
+PASS Woo base fallback
+PASS explicit selling currency wins
+PASS rate inherits parent currency
+PASS supplier cost never inferred
+PASS transport unit never invented
+PASS invalid explicit currency rejected
+PASS unit rate linked exact unit
+PASS wrong unit cost rejected
+PASS property standard rate requires independent proof
+PASS unclassified property rate rejected
+PASS unscheduled extra excluded from numeric quote
+PASS approved extra is not price authority

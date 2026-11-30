@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import stat
 import sys
 import zipfile
@@ -234,6 +235,101 @@ def build_ledger(root: Path = ROOT) -> dict:
             "tasks": rows}
 
 
+def matches_reviewed_g6_workflow_successor(repo: Path, path: str, raw: bytes,
+                                         historic_sha: str, historic_bytes: object) -> bool:
+    """Verify G6's exact historical Git blob and the later immutable G9 snapshot.
+
+    Neither snapshot is rewritten. A future workflow edit is rejected until a
+    separate reviewed successor contract is provided.
+    """
+    workflow = ".github/workflows/feature-007-spec-ci.yml"
+    if path != workflow or repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
+        return False
+    try:
+        g6 = json.loads((ROOT / "g6-delivery.json").read_text())
+        g9 = json.loads((ROOT / "g9-delivery.json").read_text())
+        old = next(r for r in g6["workflow_paths"] if r["path"] == workflow)
+        newer = next(r for r in g9["evidence_integrity"] if r["path"] == workflow)
+        if (old["sha256"] != historic_sha or old["bytes"] != historic_bytes
+                or hashlib.sha256(raw).hexdigest() != newer["sha256"]
+                or len(raw) != newer["bytes"]):
+            return False
+        current_blob = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:" + workflow], cwd=repo, text=True,
+            stderr=subprocess.DEVNULL, timeout=8).strip()
+        actual_blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        if actual_blob != current_blob:
+            return False
+        # Search the actual Git file history, not arbitrary matching loose objects.
+        revisions = subprocess.check_output(
+            ["git", "log", "--format=%H", "--all", "--", workflow],
+            cwd=repo, text=True, stderr=subprocess.DEVNULL, timeout=12).splitlines()
+        for revision in revisions:
+            candidate = subprocess.check_output(
+                ["git", "show", revision + ":" + workflow], cwd=repo,
+                stderr=subprocess.DEVNULL, timeout=8)
+            if len(candidate) == historic_bytes and hashlib.sha256(candidate).hexdigest() == historic_sha:
+                return True
+    except (OSError, ValueError, KeyError, TypeError, StopIteration,
+            subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+    return False
+
+
+def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
+                                         historic_sha: str, historic_bytes: object) -> bool:
+    """G8 archive remains immutable; only an exact reviewed current Git blob qualifies."""
+    # Membership comes from immutable delivery inventories, not a growing
+    # per-source allowlist. A matching exact Git review is still mandatory.
+    if repo.resolve() != REPO.resolve() or (historic_bytes is not None and type(historic_bytes) is not int):
+        return False
+    subject = path
+    try:
+        manifests = sorted(ROOT.glob("*-delivery.json"))
+        matching = [
+            r for manifest in manifests
+            for group in ("code_paths", "test_paths", "spec_paths", "workflow_paths", "evidence_integrity")
+            for r in load(ROOT, manifest.name).get(group, [])
+            if isinstance(r, dict) and r.get("path") == subject
+            and r.get("sha256") == historic_sha and r.get("bytes") == historic_bytes
+        ]
+        if not matching:
+            return False
+        current_blob = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:" + subject], cwd=repo,
+            text=True, stderr=subprocess.DEVNULL, timeout=8).strip()
+        actual_blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        if current_blob != actual_blob:
+            return False
+        reviews = json.loads((repo / "governance/production-readiness/capability-coverage.json").read_text())
+        archival_reviews = load(ROOT, "historical-delivery-source-reviews.json")
+        # Runtime capability reviews and immutable-delivery fixture reviews have
+        # distinct scopes. Neither ledger can authorize a production release.
+        candidates = reviews["reviewed_changes"] + archival_reviews["reviewed_sources"]
+        match = next((r for r in candidates
+                      if r.get("path") == subject and r.get("source_blob_sha") == actual_blob
+                      and r.get("status") == "reviewed_for_ci_only"
+                      and r.get("production_authorized") is False
+                      and r.get("live_evidence_required") is True
+                      and len(r.get("control_ids", [])) >= 2
+                      and r.get("regression_tests")
+                      and all((repo / t).is_file() for t in r["regression_tests"])), None)
+        if not match:
+            return False
+        for revision in subprocess.check_output(
+            ["git", "log", "--format=%H", "--all", "--", subject],
+            cwd=repo, text=True, stderr=subprocess.DEVNULL, timeout=12).splitlines():
+            original = subprocess.check_output(
+                ["git", "show", revision + ":" + subject], cwd=repo,
+                stderr=subprocess.DEVNULL, timeout=8)
+            if (historic_bytes is None or len(original) == historic_bytes) and hashlib.sha256(original).hexdigest() == historic_sha:
+                return original != raw
+    except (OSError, ValueError, KeyError, TypeError, StopIteration,
+            subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+    return False
+
+
 def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
                                       recorded_bytes: object = None) -> bool:
     """Accept exact bytes or a *closed-path*, historical+reviewed successor.
@@ -259,6 +355,10 @@ def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
         return True
     if repo.resolve() != REPO.resolve():
         return False
+    if matches_reviewed_g8_runtime_successor(repo, path, raw, digest_sha, recorded_bytes):
+        return True
+    if matches_reviewed_g6_workflow_successor(repo, path, raw, digest_sha, recorded_bytes):
+        return True
     if is_exact_historical_delivery_successor(repo, path, raw, digest_sha, recorded_bytes):
         return True
     admin = "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php"

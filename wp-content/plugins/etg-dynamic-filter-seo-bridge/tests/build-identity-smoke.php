@@ -211,7 +211,27 @@ $sourceRoot = dirname( __DIR__ );
 $stagedRoot = sys_get_temp_dir() . '/etg-dfsb-installable-manifest-' . str_replace( '.', '', uniqid( '', true ) );
 etg_build_identity_stage_installable( $sourceRoot, $stagedRoot );
 $sourceManifest = BuildIdentity::inspectInstalledContentManifest( $stagedRoot );
-etg_build_identity_expect( ! empty( $sourceManifest['installed_content_valid'] ), 'committed manifest exactly covers the CI installable source surface' );
+if ( ($argv[1] ?? '') === '--candidate' ) {
+    // The historical manifest must reject changed bytes, even in CI.
+    etg_build_identity_expect( empty( $sourceManifest['installed_content_valid'] ), 'historical manifest rejects source-only successor' );
+    // Independently verify the exact source-only transition and all source
+    // hashes, then materialize only the manifest in this disposable fixture.
+    $verifyCommand = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/php85-explicit-nullable-smoke.php') . ' --candidate';
+    passthru($verifyCommand, $verifyExit);
+    etg_build_identity_expect( 0 === $verifyExit, 'source candidate closure and provenance verified' );
+    $candidate = json_decode((string)file_get_contents(dirname($sourceRoot, 3) . '/ops/etg-dfsb-source-candidate/semantic-acceptance-v1.json'), true);
+    $fixtureManifest = array('contract'=>'etg.dfsb.installed-content-manifest.v1','algorithm'=>'sha256','files'=>$candidate['files']);
+    file_put_contents($stagedRoot . '/' . BuildIdentity::INSTALLED_CONTENT_MANIFEST, json_encode($fixtureManifest, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)."\n");
+    $sourceManifest = BuildIdentity::inspectInstalledContentManifest($stagedRoot);
+    etg_build_identity_expect( ! empty($sourceManifest['installed_content_valid']), 'disposable candidate package exactly covers the installable source surface' );
+    // Negative control: altered staged content must still fail integrity.
+    file_put_contents($stagedRoot . '/includes/Acceptance/VerdictReducer.php', "\n", FILE_APPEND);
+    $tampered = BuildIdentity::inspectInstalledContentManifest($stagedRoot);
+    etg_build_identity_expect( empty($tampered['installed_content_valid']), 'candidate package rejects changed bytes' );
+} else {
+    etg_build_identity_expect( ! isset($argv[1]), 'unknown build identity verification mode' );
+    etg_build_identity_expect( ! empty( $sourceManifest['installed_content_valid'] ), 'committed manifest exactly covers the CI installable source surface' );
+}
 etg_build_identity_remove_tree( $stagedRoot );
 
 etg_build_identity_remove_tree( $contentRoot );

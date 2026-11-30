@@ -1,0 +1,204 @@
+{
+  "contract": "mad4b.expanded-commercial-inventory.v1",
+  "source_commit": "bfb5ccfaf52c7e42a7c25078b2281533b697e97e",
+  "report_sha256": "38db38aeb26cc85961bd9d1c1b4171d8061e0f5b9cbcb2ba6c4e8a9c6fc5908c",
+  "source_files": 710,
+  "targets": {
+    "toursdev": {
+      "counts": {
+        "exact": 636,
+        "changed": 60,
+        "source_only": 14,
+        "live_only": 140
+      },
+      "by_component": {
+        "mad4b-pricing-registry": {
+          "exact": 44,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 0
+        },
+        "accommodation-booking-core": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 26
+        },
+        "commerce-composition": {
+          "exact": 34,
+          "changed": 29,
+          "source_only": 9,
+          "live_only": 8
+        },
+        "booking-experience": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 38
+        },
+        "commerce-event-bridge": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 1
+        },
+        "commerce-operations-bridge": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 3
+        },
+        "cpt-woo-integration": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 46
+        },
+        "woocommerce-travel-bridge": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 6
+        },
+        "mad4b-commerce": {
+          "exact": 134,
+          "changed": 6,
+          "source_only": 1,
+          "live_only": 1
+        },
+        "mad4b-commerce-suite": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 3,
+          "live_only": 0
+        },
+        "mad4b-age-occupancy-registry": {
+          "exact": 0,
+          "changed": 6,
+          "source_only": 0,
+          "live_only": 2
+        },
+        "mad4b-jetengine": {
+          "exact": 80,
+          "changed": 12,
+          "source_only": 0,
+          "live_only": 0
+        },
+        "mad4b-jetengine-hub-addon": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 9
+        },
+        "mad4b-platform": {
+          "exact": 344,
+          "changed": 7,
+          "source_only": 1,
+          "live_only": 0
+        }
+      },
+      "difference_count": 214,
+      "original_difference_count": 559,
+      "combined_difference_count": 773
+    },
+    "wayfa": {
+      "counts": {
+        "exact": 213,
+        "changed": 67,
+        "source_only": 430,
+        "live_only": 145
+      },
+      "by_component": {
+        "mad4b-pricing-registry": {
+          "exact": 36,
+          "changed": 1,
+          "source_only": 7,
+          "live_only": 0
+        },
+        "accommodation-booking-core": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 26
+        },
+        "commerce-composition": {
+          "exact": 34,
+          "changed": 29,
+          "source_only": 9,
+          "live_only": 8
+        },
+        "booking-experience": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 38
+        },
+        "commerce-event-bridge": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 1
+        },
+        "commerce-operations-bridge": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 3
+        },
+        "cpt-woo-integration": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 46
+        },
+        "woocommerce-travel-bridge": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 6
+        },
+        "mad4b-commerce": {
+          "exact": 94,
+          "changed": 16,
+          "source_only": 31,
+          "live_only": 7
+        },
+        "mad4b-commerce-suite": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 3,
+          "live_only": 0
+        },
+        "mad4b-age-occupancy-registry": {
+          "exact": 0,
+          "changed": 6,
+          "source_only": 0,
+          "live_only": 2
+        },
+        "mad4b-jetengine": {
+          "exact": 49,
+          "changed": 15,
+          "source_only": 28,
+          "live_only": 0
+        },
+        "mad4b-jetengine-hub-addon": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 0,
+          "live_only": 8
+        },
+        "mad4b-platform": {
+          "exact": 0,
+          "changed": 0,
+          "source_only": 352,
+          "live_only": 0
+        }
+      },
+      "difference_count": 642,
+      "original_difference_count": 652,
+      "combined_difference_count": 1294
+    }
+  },
+  "release_authorized": false,
+  "authorization_gate_modified": false
+}

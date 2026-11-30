@@ -1,0 +1,12 @@
+test_canonical (__main__.Test.test_canonical) ... ok
+test_conflicting_mirror (__main__.Test.test_conflicting_mirror) ... ok
+test_live_alias_parity (__main__.Test.test_live_alias_parity) ... ok
+test_no_unknown_roots (__main__.Test.test_no_unknown_roots) ... ok
+test_path_escape (__main__.Test.test_path_escape) ... ok
+test_physical_budget (__main__.Test.test_physical_budget) ... ok
+test_same_mirror (__main__.Test.test_same_mirror) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.086s
+
+OK

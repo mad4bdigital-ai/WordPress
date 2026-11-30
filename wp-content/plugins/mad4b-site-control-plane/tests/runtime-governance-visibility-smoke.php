@@ -194,16 +194,25 @@ $low_agent = MAD4B_SCP_Agent_Registry::create_agent(
 $check( is_array( $low_agent ), 'Unable to create low-impact planning agent.' );
 $low_grant = MAD4B_SCP_Agent_Registry::grant_ability( $low_agent['public_id'], 'mad4b-content', 'mad4b/content-update-post', 'core', array(), 'allow', 'all' );
 $check( true === $low_grant, 'Unable to create low-impact content grant.' );
+$low_post_id = wp_insert_post( array( 'post_type' => 'post', 'post_status' => 'draft', 'post_title' => 'CI low impact draft' ), true );
+$check( ! is_wp_error( $low_post_id ) && $low_post_id > 0, 'Unable to create real draft fixture.' );
+$low_post = get_post( $low_post_id );
+$check( 'draft' === $low_post->post_status, 'Low-impact fixture is not a draft.' );
+$low_input = array( 'post_id' => (int) $low_post_id, 'expected_modified_gmt' => $low_post->post_modified_gmt, 'post_title' => 'planning only' );
+$check( 'low' === MAD4B_SCP_Impact_Policy::impact_for( 'mad4b/content-update-post', 'core', $low_input ), 'Real draft update did not classify as low impact.' );
+$check( 'high' === MAD4B_SCP_Impact_Policy::impact_for( 'mad4b/content-update-post', 'core', array( 'post_id' => 0, 'post_title' => 'unresolved target' ) ), 'Unknown target must not classify as low impact.' );
 $low_plan = $plan_ability->execute(
 	array(
 		'agent_public_id' => $low_agent['public_id'],
 		'server_id' => 'mad4b-content',
 		'ability' => 'mad4b/content-update-post',
 		'provider' => 'core',
-		'input' => array( 'post_id' => 999999, 'expected_modified_gmt' => '2026-01-01 00:00:00', 'post_title' => 'planning only' ),
+		'input' => $low_input,
 		'reason' => 'CI low impact should not create approval',
 	)
 );
 $check( is_wp_error( $low_plan ) && 'mad4b_approval_not_required' === $low_plan->get_error_code(), 'approval-plan created unnecessary authority for a low-impact operation.' );
+
+wp_delete_post( $low_post_id, true );
 
 echo "mad4b.site-control-plane.runtime-governance-visibility.v1: PASS\n";

@@ -19,6 +19,14 @@ function current_user_can( $c ) { return $GLOBALS['admin'] && 'manage_options' =
 function is_admin() { return ! empty( $GLOBALS['is_admin_request'] ); }
 function is_user_logged_in() { return true; }
 function get_current_user_id() { return $GLOBALS['user']; }
+final class MAD4B_Fixture_Current_WP_User {
+    public function exists() { return get_current_user_id() > 0; }
+}
+function wp_get_current_user() { return new MAD4B_Fixture_Current_WP_User(); }
+function user_can( $user, $capability ) {
+    return $user instanceof MAD4B_Fixture_Current_WP_User && $user->exists()
+        && current_user_can( $capability );
+}
 function get_option( $k, $default = false ) { return isset( $GLOBALS['options'][$k] ) ? $GLOBALS['options'][$k] : $default; }
 function delete_option( $k ) {
     if ( ! array_key_exists( $k, $GLOBALS['options'] ) ) return false;
@@ -44,6 +52,7 @@ class MAD4B_SCP_Site_Profile {
     static function origin_enrolled() { return true; }
     static function site_urls_match_enrollment() { return true; }
     static function oauth_user_ids() { return array( 7 ); }
+    static function site_uuid() { return 'staging-site-a'; }
 }
 class MAD4B_SCP_Policy { static function can_breakglass() { return $GLOBALS['breakglass']; } }
 class MAD4B_SCP_Audit {
@@ -103,7 +112,7 @@ class MAD4B_SCP_OAuth_Resource_Bridge {
  static function verified_bearer_client_is($s){return $GLOBALS['client'] && MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID===$s;}
 }
 class MAD4B_SCP_Identity_Context {
- static function current(){return array('authenticated'=>$GLOBALS['identity'],'subject_type'=>'oauth','auth_method'=>'oauth2_bearer');}
+ static function current(){return array('authenticated'=>$GLOBALS['identity'],'subject_type'=>'oauth','auth_method'=>'oauth2_bearer','subject_fingerprint'=>str_repeat('a',64),'issuer_fingerprint'=>str_repeat('b',64),'client_fingerprint'=>str_repeat('c',64));}
 }
 $GLOBALS['bearer']=true;$GLOBALS['scope']=true;$GLOBALS['client']=true;$GLOBALS['identity']=true;
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-staging-write-owner-intent.php';

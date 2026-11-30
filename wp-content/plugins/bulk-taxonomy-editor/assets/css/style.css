@@ -1,0 +1,255 @@
+/**
+ * أنماط CSS لمحرر التصنيفات الجماعي
+ */
+
+/* الحاوية الرئيسية */
+.bulk-taxonomy-editor-wrap {
+    max-width: 1200px;
+    margin: 20px auto;
+}
+
+.bulk-taxonomy-editor-wrap .bte-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-form-container {
+    flex: 2;
+    min-width: 600px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-help-container {
+    flex: 1;
+    min-width: 300px;
+    background: #f9f9f9;
+    padding: 20px;
+    border-radius: 5px;
+    border: 1px solid #ddd;
+}
+
+/* الأقسام */
+.bulk-taxonomy-editor-wrap .bte-section {
+    background: #fff;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.bulk-taxonomy-editor-wrap .bte-section h2 {
+    margin-top: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 1.2em;
+    color: #23282d;
+}
+
+/* الحقول */
+.bulk-taxonomy-editor-wrap .bte-field {
+    margin-bottom: 15px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-field label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.bulk-taxonomy-editor-wrap .bte-field select,
+.bulk-taxonomy-editor-wrap .bte-field input[type="text"] {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+/* مربعات الاختيار */
+.bulk-taxonomy-editor-wrap .bte-checkbox-container {
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid #eee;
+    background: #fafafa;
+    border-radius: 3px;
+}
+
+/* كتل التصنيفات داخل اختيار المصطلحات */
+.bulk-taxonomy-editor-wrap .bte-taxonomy-block {
+    padding: 10px;
+    margin-bottom: 12px;
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 4px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-taxonomy-title {
+    margin: 0 0 8px 0;
+    font-size: 1em;
+    color: #23282d;
+}
+
+.bulk-taxonomy-editor-wrap .bte-terms {
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 6px 8px;
+    background: #fafafa;
+    border: 1px solid #f0f0f0;
+    border-radius: 3px;
+}
+
+/* حقول الريبيتر */
+.bulk-taxonomy-editor-wrap .bte-repeater-block {
+    padding: 10px;
+    margin-bottom: 12px;
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 4px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-label {
+    font-weight: 600;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-key {
+    font-weight: 400;
+    color: #666;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-input {
+    width: 100%;
+    min-height: 120px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    background: #fbfbfb;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-table-wrap {
+    overflow-x: auto;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-table th,
+.bulk-taxonomy-editor-wrap .bte-repeater-table td {
+    border: 1px solid #eee;
+    padding: 6px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-table th {
+    background: #fafafa;
+    font-weight: 600;
+}
+
+.bulk-taxonomy-editor-wrap .bte-repeater-table .bte-repeater-field {
+    width: 100%;
+    min-width: 120px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-remove-row {
+    color: #b32d2e;
+}
+
+.bulk-taxonomy-editor-wrap .bte-checkbox-label {
+    display: block;
+    padding: 5px 0;
+    margin-bottom: 5px;
+    cursor: pointer;
+}
+
+.bulk-taxonomy-editor-wrap .bte-checkbox-label:hover {
+    background: #f0f0f0;
+    padding-left: 5px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-checkbox-label input[type="checkbox"] {
+    margin-right: 8px;
+}
+
+/* أزرار الراديو */
+.bulk-taxonomy-editor-wrap .bte-radio-group {
+    margin-top: 10px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-radio-group label {
+    display: block;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.bulk-taxonomy-editor-wrap .bte-radio-group input[type="radio"] {
+    margin-right: 8px;
+}
+
+/* الترقيم */
+.bulk-taxonomy-editor-wrap .bte-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #eee;
+}
+
+.bulk-taxonomy-editor-wrap .bte-pagination button {
+    flex: 0 0 auto;
+}
+
+.bulk-taxonomy-editor-wrap .bte-pagination #page-info {
+    flex: 1;
+    text-align: center;
+}
+
+/* الأزرار */
+.bulk-taxonomy-editor-wrap .bte-actions {
+    text-align: center;
+    margin-top: 20px;
+}
+
+.bulk-taxonomy-editor-wrap .bte-actions .button {
+    padding: 10px 30px;
+    font-size: 16px;
+}
+
+/* رسائل المساعدة */
+.bulk-taxonomy-editor-wrap .bte-help-container h2 {
+    margin-top: 0;
+    font-size: 1.2em;
+    color: #23282d;
+}
+
+.bulk-taxonomy-editor-wrap .bte-help-container ol {
+    padding-left: 20px;
+    line-height: 1.6;
+}
+
+/* الاستجابة للشاشات الصغيرة */
+@media (max-width: 768px) {
+    .bulk-taxonomy-editor-wrap .bte-form-container {
+        min-width: 100%;
+    }
+
+    .bulk-taxonomy-editor-wrap .bte-help-container {
+        min-width: 100%;
+    }
+}

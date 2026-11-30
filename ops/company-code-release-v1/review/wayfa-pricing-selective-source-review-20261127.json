@@ -1,0 +1,261 @@
+{
+  "blockers": [
+    "company_definition_and_initial_policy_not_configured",
+    "legacy_active_owner_source_target_mapping_review_required",
+    "original_release_catalog_scope_review_required",
+    "canonical_source_binding_requires_review",
+    "dependency_closure_not_yet_verified"
+  ],
+  "commerce_policy_option_present": false,
+  "company": "wayfatours",
+  "company_definition_option_present": false,
+  "comparison_baseline": "190bdb1168",
+  "comparison_scope": "changed package-cost and shared product pricing source paths; not a complete dependency closure",
+  "contract": "mad4b.company-code-release.pricing-source-review.v1",
+  "counts": {
+    "ABSENT": 0,
+    "DRIFT": 19,
+    "MATCH": 6
+  },
+  "environment": "production",
+  "explicit_allowed_pricing_target_count": 0,
+  "mutation_performed_on_tenant": false,
+  "native_tour_rate_relation": {
+    "parent_meta": "related_tour_id",
+    "parent_post_type": "tours-and-activities",
+    "rate_post_type": "tour-rates"
+  },
+  "observed_at_utc": "2026-11-27T20:34:23.566417+00:00",
+  "observed_runtime_owner": "legacy shared-product-core MU pricing tree",
+  "pinned_source_head": "453c92049948e30a9e422bd99dde119c971b5562",
+  "release_authorized": false,
+  "release_policy_source_is_review_checkout": false,
+  "rows": [
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/006-mad4b-accommodation-layered-pricing.php",
+      "source_path": "wp-content/mu-plugins/006-mad4b-accommodation-layered-pricing.php",
+      "source_sha256": "e77e272d6856840ef567932119f8584ace892e69ad69b9b7bc7d11292fe604dc",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "7ea27659b4b2d5897596422f130fba2ca31873c14ff6e2bad332a9dd32a140fc"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-cost-source-registry-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-cost-source-registry-v1.php",
+      "source_sha256": "f56542617f3b0b06bdcb6e80ee8160c2b58a751b388fe10fc7001ec04890eb5c",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "a2a62fad2b091c85753bdf6714017231d2a9cb4bb1e246fcbb5fac4e2857d8ef"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-daily-cost-components-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-daily-cost-components-v1.php",
+      "source_sha256": "d3913229de03ab49b21ea62b5204c92f6b1d6052ad5361d92b4316a63ac8af58",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "f641ec14cf04fd41f9165f9140da45be8e8487e952bf67e74102ec345804692b"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-entrance-source-rates-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-entrance-source-rates-v1.php",
+      "source_sha256": "a207b20fba5125748e5ad85a9e9dee0791160df23a3a196d4d06fe591461de91",
+      "source_target_mapping_requires_review": false,
+      "state": "MATCH",
+      "target_preimage_sha256": "a207b20fba5125748e5ad85a9e9dee0791160df23a3a196d4d06fe591461de91"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-generic-cost-composition-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-generic-cost-composition-v1.php",
+      "source_sha256": "60ee97ece9041da31d5152f7a065efd40aaf1f3f416dbe4d9b649244f26421c9",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "3f34da1b070d09c7b00bc787b7dadf2b06a43d8360ae5ab626ae1dd7be6c6cf8"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-guide-service-composition-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-guide-service-composition-v1.php",
+      "source_sha256": "21d78ffed4ec42a0e423a04c01dc38e79a48e998e88f50a1971490b6eb0376f7",
+      "source_target_mapping_requires_review": false,
+      "state": "MATCH",
+      "target_preimage_sha256": "21d78ffed4ec42a0e423a04c01dc38e79a48e998e88f50a1971490b6eb0376f7"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-commercial-cost-preflight-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-commercial-cost-preflight-v1.php",
+      "source_sha256": "0f48311daa1d409a71de11a6feca7707a53e8ef0efb4c15a9ab09f629ede5356",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "953248cfcd864cbfdca18637a4cf9cf5b948dbb4f15a81b79d922aad70e746c2"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-company-self-supplier-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-company-self-supplier-v1.php",
+      "source_sha256": "0d1286f55ea12fb29047cf3b6763ccabbdc4f43a7230eef08ce0c38742fcc4b0",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "44580c82767d8375120ca8843923680550a87a7b072936a3ee9bf1b677ff53dd"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-components-editor-context-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-components-editor-context-v1.php",
+      "source_sha256": "f337e2007c68cfd911a3fe81e4de06248efd6960e77b305b78511a69b58cd5d7",
+      "source_target_mapping_requires_review": false,
+      "state": "MATCH",
+      "target_preimage_sha256": "f337e2007c68cfd911a3fe81e4de06248efd6960e77b305b78511a69b58cd5d7"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-cost-receipt-gate-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-cost-receipt-gate-v1.php",
+      "source_sha256": "33d786c112883632ce4e368482325444abe9bfcd0cd862575eaa78e63949f483",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-hotel-stage-cost-preview-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-hotel-stage-cost-preview-v1.php",
+      "source_sha256": "b846a80b316a20fb36a00f2ab4aa3a2babe8e8a30b303692e9d9a38e4913a75b",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "429324fa1cd43c9c9b99f5b5ec49a32d89257a56d8d6734294a639fe69d0715b"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-pricing-lab-readiness-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-pricing-lab-readiness-v1.php",
+      "source_sha256": "bdf21e3c15196ce7d2a80ea6d898c790ab632168bede2802cffe8b5266fd5333",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "4472904166f8d533f4bea983ead57e9ceea9b727be0aa7d0a12e3a48e41334c5"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-stage-sourcing-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-stage-sourcing-v1.php",
+      "source_sha256": "fe3258a09d81e3a7b3062d108fd0db2d9cc852f5858e707ecf2f480896fa338b",
+      "source_target_mapping_requires_review": false,
+      "state": "MATCH",
+      "target_preimage_sha256": "fe3258a09d81e3a7b3062d108fd0db2d9cc852f5858e707ecf2f480896fa338b"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-supplier-admission-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-supplier-admission-v1.php",
+      "source_sha256": "3090d62ceb76ed305178ed26c382dd671a10df0ae9f338e12c7dd07703229347",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-package-transport-needs-v2.php",
+      "source_path": "wp-content/mu-plugins/mad4b-package-transport-needs-v2.php",
+      "source_sha256": "135d38eff8298429ab9b7fdaab98e39796c3aee12bc75d9fc433bb966c9076f0",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "1ff346ae466360c8bd44fb73865d9b25d499d4134ae3bc205a8b98f38ad2b6ca"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/mad4b-product-cost-review-ledger-v1.php",
+      "source_path": "wp-content/mu-plugins/mad4b-product-cost-review-ledger-v1.php",
+      "source_sha256": "159188bf473297ceec04eccd14c96c77a3fab0980e2f705f4161fc8715615d99",
+      "source_target_mapping_requires_review": false,
+      "state": "DRIFT",
+      "target_preimage_sha256": "a4f7f285ca44d0ef3ebc21579b93fafd823227a7ed79cfd53e17e1663d74e0ce"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/accommodation-assignment.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/accommodation-assignment.php",
+      "source_sha256": "edfdfa4b7ca5ad0c3d2b8652a103e05f58d3fffdf84807192f64fa78a71a2bf8",
+      "source_target_mapping_requires_review": false,
+      "state": "MATCH",
+      "target_preimage_sha256": "edfdfa4b7ca5ad0c3d2b8652a103e05f58d3fffdf84807192f64fa78a71a2bf8"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/audience-resolver.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/audience-resolver.php",
+      "source_sha256": "2340afcd5d82f41c36650ab27bdb583bfa81ed780d6bcae84761f4aa5bcbdc23",
+      "source_target_mapping_requires_review": false,
+      "state": "MATCH",
+      "target_preimage_sha256": "2340afcd5d82f41c36650ab27bdb583bfa81ed780d6bcae84761f4aa5bcbdc23"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/booking-configuration-v2.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-configuration-v2.php",
+      "source_sha256": "c33b773245598c27f171208ec2f6d9ddbb263a7d34cbaf7af6670ce5db461362",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "ba32ba36f4ccd020583f0bd2f0ed641d972bf31da593cf3647ea146f71a1a9b5"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/jetengine-policy-provider.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/jetengine-policy-provider.php",
+      "source_sha256": "d3e5a1998d6e194ff492166fe2c0eb23466e975de0b16100e7fc4b473ed47435",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "cc64ce31eb5ba4080fcf24955895bf9875c5d623c94cf87e808c1e430b863549"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/market-price-policy.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/market-price-policy.php",
+      "source_sha256": "c4f3e0ac8355de35fd2e3eefdff470ac2414e4d103bedcc3a4cb08ad28d41043",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "d0a10e7a135b000e02f2a837e8a2dadc2480ddd8cef65eacebab8fdec6ada07b"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/package-stage-rate-guard-v1.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
+      "source_sha256": "0d7926e748758d2efd822588e3b79b53c34287d65d507a49a7e1210740807c5d",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "67cd58415e90c8feecc0a33922075d8af81a182dd76bb152051ad3cba2b7a3dd"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/page-options-provider.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/page-options-provider.php",
+      "source_sha256": "5d8a2486f247f6a90692da4ce4ea321ba7c05ccc33f42a85dbec3b321b70a87d",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "a8d7ab14c0dee191858cb98a0c3688694c3bf46e2d1f159c2698f93ebf755c04"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/rate-generation.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-generation.php",
+      "source_sha256": "a48b35abf06a2f857a92415f8fb6716231f477740a35fac4df2e6ad394bada88",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "6a415c86cb7be080154bd4dae3aaa25ba6ed4a4e8ce24495687a5030bdd59f8f"
+    },
+    {
+      "explicit_target_admitted": false,
+      "observed_legacy_target_path": "wp-content/mu-plugins/shared-product-core/pricing/rate-planner.php",
+      "source_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-planner.php",
+      "source_sha256": "413d6c3801e316b520ccfc22c494f2289c5646925b1a65e5a4b684455f42ed2a",
+      "source_target_mapping_requires_review": true,
+      "state": "DRIFT",
+      "target_preimage_sha256": "9fd3368eb79b969100bf59d5fef98861e62010a991945ab15fa552c66d2ee613"
+    }
+  ],
+  "site_profile_revision": 4
+}

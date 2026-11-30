@@ -15,3 +15,7 @@ Known issue outside this source change: LiteSpeed compiled JavaScript can remain
 
 ## Source ownership
 These three files are stored under their actual site MU-plugin paths and are not changes to the historically frozen packages/mad4b-shared-product-core Local Lab snapshot. The code is site-runtime presentation logic, not a replacement for the signed BookingExperience/Woo financial source. When converging the MAD4B platform's newer legacy-mu-tree and shared-core packages, reconcile these hashes against their latest upstream branch rather than blindly overwriting newer work.
+
+
+## 2026-11-28 integration candidate
+The historical manifest remains unchanged. The new integration-candidate.json pins the current three presentation assets, including the verified-catalog-only room detail change from commit 2e49932e3bb1f72ee93c2228b02ab540956d1ee0. CI now checks the candidate using `--candidate`, retaining the original guardrails and adding checks for the verified catalog contract. The default checker still checks the historical live source exactly. Neither the candidate nor CI demonstrates current live parity or authorizes deployment.

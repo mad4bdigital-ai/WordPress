@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -81,6 +82,26 @@ class PackageTests(unittest.TestCase):
             zip.writestr('mad4b-content-hub/includes/rogue.php',"bad")
         with self.assertRaises(ValueError):
             h.verify(self.tmp, a, r, HEAD)
+
+    def test_git_binding_rejects_wrong_head_and_untracked_or_changed_bytes(self):
+        def git(*args):
+            return subprocess.check_output(["git","-C",str(self.tmp),*args],stderr=subprocess.DEVNULL).decode().strip()
+        git("init")
+        git("add",h.SOURCE.as_posix())
+        git("-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-m","fixture")
+        sha=git("rev-parse","HEAD")
+        h.verify_exact_git_source(self.tmp,sha)
+        with self.assertRaisesRegex(ValueError,"checkout_head_mismatch"):
+            h.verify_exact_git_source(self.tmp,"0"*40)
+        extra=self.root/"extra.php"
+        extra.write_text("<?php")
+        with self.assertRaisesRegex(ValueError,"source_bytes_mismatch"):
+            h.verify_exact_git_source(self.tmp,sha)
+        extra.unlink()
+        f=self.root/"includes/file-03.php"
+        f.write_text("<?php // changed")
+        with self.assertRaisesRegex(ValueError,"source_bytes_mismatch"):
+            h.verify_exact_git_source(self.tmp,sha)
 
     def test_path_traversal_guard(self):
         self.assertFalse(h.valid_relative("mad4b-content-hub/../escape.php"))

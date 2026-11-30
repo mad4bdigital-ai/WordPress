@@ -1,0 +1,3344 @@
+{
+  "source_commit": "3fd52c14f0a5d9a37b4db317520c28c0c3377ab3",
+  "rows": [
+    {
+      "path": "mu/assets/accessibility-archive.js",
+      "canonical": "4bfd468597a77e1e9f0dd35c23c909ef1c82fe7d92c8b3ab97fa0c9a072a0e3e",
+      "mu_git": null,
+      "toursdev": "4bfd468597a77e1e9f0dd35c23c909ef1c82fe7d92c8b3ab97fa0c9a072a0e3e",
+      "wayfa": "4bfd468597a77e1e9f0dd35c23c909ef1c82fe7d92c8b3ab97fa0c9a072a0e3e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/accessibility-archive.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/accessibility-contract.css",
+      "canonical": "551ceaf24cf3630f83597f9791fda652e75cdf49dcafa4014dec043bca7e63eb",
+      "mu_git": null,
+      "toursdev": "551ceaf24cf3630f83597f9791fda652e75cdf49dcafa4014dec043bca7e63eb",
+      "wayfa": "310ac16258dfda974feaa2a3bfd58236c820ccb156bac22cc552cecbcb9562db",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/accessibility-contract.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/accessibility-gallery.js",
+      "canonical": "0ce47f3f26a9a98916633e53aca14d5371bfab1be98ab7958522acb25aac2a1d",
+      "mu_git": null,
+      "toursdev": "0ce47f3f26a9a98916633e53aca14d5371bfab1be98ab7958522acb25aac2a1d",
+      "wayfa": "0ce47f3f26a9a98916633e53aca14d5371bfab1be98ab7958522acb25aac2a1d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/accessibility-gallery.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/accessibility-listing.js",
+      "canonical": "920b0a0820055a955e91045f0745324120c2b3707bbb7cdbaab89e3d48bd83b6",
+      "mu_git": null,
+      "toursdev": "920b0a0820055a955e91045f0745324120c2b3707bbb7cdbaab89e3d48bd83b6",
+      "wayfa": "920b0a0820055a955e91045f0745324120c2b3707bbb7cdbaab89e3d48bd83b6",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/accessibility-listing.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/accessibility-swiper.js",
+      "canonical": "c93d7a704d7e94ae681d3382818f17bd79670685083b91b970f4251bbaab0d5e",
+      "mu_git": null,
+      "toursdev": "c93d7a704d7e94ae681d3382818f17bd79670685083b91b970f4251bbaab0d5e",
+      "wayfa": "c93d7a704d7e94ae681d3382818f17bd79670685083b91b970f4251bbaab0d5e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/accessibility-swiper.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/catalog-native-filter-state.js",
+      "canonical": "b3d7a8b6550c11b5a84e5f502234550c357958b8858dfd7bfe44bde63e741595",
+      "mu_git": null,
+      "toursdev": "b3d7a8b6550c11b5a84e5f502234550c357958b8858dfd7bfe44bde63e741595",
+      "wayfa": "b3d7a8b6550c11b5a84e5f502234550c357958b8858dfd7bfe44bde63e741595",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/catalog-native-filter-state.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/catalog-pagination-url-v1.js",
+      "canonical": "fe6bc18faae0fde00bc1905dca1620991c963f7d73a15f5cfaa6b40e9731c031",
+      "mu_git": null,
+      "toursdev": "fe6bc18faae0fde00bc1905dca1620991c963f7d73a15f5cfaa6b40e9731c031",
+      "wayfa": "fe6bc18faae0fde00bc1905dca1620991c963f7d73a15f5cfaa6b40e9731c031",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/catalog-pagination-url-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/class-mad4b-destination-contents-widget.php",
+      "canonical": "638c81b90de5ead9ed4ecc016c82df9eb97aac9da17dec4705a739de1f00b2de",
+      "mu_git": null,
+      "toursdev": "638c81b90de5ead9ed4ecc016c82df9eb97aac9da17dec4705a739de1f00b2de",
+      "wayfa": "638c81b90de5ead9ed4ecc016c82df9eb97aac9da17dec4705a739de1f00b2de",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/class-mad4b-destination-contents-widget.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/class-mad4b-tour-contents-widget.php",
+      "canonical": "b59af2983438a5768a86bf8660fc16b991e5dcd100e09d862de897bf4175f100",
+      "mu_git": null,
+      "toursdev": "b59af2983438a5768a86bf8660fc16b991e5dcd100e09d862de897bf4175f100",
+      "wayfa": "b59af2983438a5768a86bf8660fc16b991e5dcd100e09d862de897bf4175f100",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/class-mad4b-tour-contents-widget.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/company-brand-presentation.css",
+      "canonical": "bdabc0aff74aeb733c4f24e7900456fe4433eb1894825c6c5492ec7f133d3f72",
+      "mu_git": null,
+      "toursdev": "bdabc0aff74aeb733c4f24e7900456fe4433eb1894825c6c5492ec7f133d3f72",
+      "wayfa": "bdabc0aff74aeb733c4f24e7900456fe4433eb1894825c6c5492ec7f133d3f72",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/company-brand-presentation.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/destination-carousel-first-paint.css",
+      "canonical": "27255ccefb7cb39f36f84b7b9d95c08bbbe65ef24265daeb57cedfa9a800b0c9",
+      "mu_git": null,
+      "toursdev": "27255ccefb7cb39f36f84b7b9d95c08bbbe65ef24265daeb57cedfa9a800b0c9",
+      "wayfa": "27255ccefb7cb39f36f84b7b9d95c08bbbe65ef24265daeb57cedfa9a800b0c9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/destination-carousel-first-paint.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/feature009-mobile-filters/mad4b-feature009-mobile-filters.css",
+      "canonical": "811cf84f51713f76838411813eba7321aedf09b7daf54cc76c18c30c0c0c9a81",
+      "mu_git": null,
+      "toursdev": "811cf84f51713f76838411813eba7321aedf09b7daf54cc76c18c30c0c0c9a81",
+      "wayfa": "811cf84f51713f76838411813eba7321aedf09b7daf54cc76c18c30c0c0c9a81",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/feature009-mobile-filters/mad4b-feature009-mobile-filters.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/feature009-mobile-filters/mad4b-feature009-mobile-filters.js",
+      "canonical": "ac33a645c5528abc293ed2b8b5cc7cd7b81f4a8bd34283b95f4aa3f93040e266",
+      "mu_git": null,
+      "toursdev": "ac33a645c5528abc293ed2b8b5cc7cd7b81f4a8bd34283b95f4aa3f93040e266",
+      "wayfa": "ac33a645c5528abc293ed2b8b5cc7cd7b81f4a8bd34283b95f4aa3f93040e266",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/feature009-mobile-filters/mad4b-feature009-mobile-filters.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/header-context-controls.css",
+      "canonical": "e5f5615a9a14fc3a50d3506b05e9253fdb1cabf9971df253d7e061be586389b9",
+      "mu_git": null,
+      "toursdev": "31ee6575cdeb15a500597c69fc9afd90b2b520aecf974e294c232d643211eea9",
+      "wayfa": "31ee6575cdeb15a500597c69fc9afd90b2b520aecf974e294c232d643211eea9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/header-context-controls.css",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/header-context-controls.js",
+      "canonical": "3f4ba09a734b5e989f68ea3eddfc3ee36f3e3b3c6cc2d1f77ede76220f2bfdbd",
+      "mu_git": null,
+      "toursdev": "c8cc871857f3c58331cae956ab76400691f73dc208285abcc055203ef7f9063a",
+      "wayfa": "3f4ba09a734b5e989f68ea3eddfc3ee36f3e3b3c6cc2d1f77ede76220f2bfdbd",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/header-context-controls.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/header-context-mobile-layer.20261106.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "2f1cd988a16b06bea5f67063c5176413b4aeeab42bbd438451eaab30672d899d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/header-context-mobile-layer.20261106.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/header-market-country-search.js",
+      "canonical": "4f17fcbd8707d25d0c31465dfb5ec5221aa752a06c208cbea143700847b31a27",
+      "mu_git": null,
+      "toursdev": "46cbc239f9a040b881b8005ee19409bc8cc53f0871db3ff69a5e973ef80eb3f2",
+      "wayfa": "46cbc239f9a040b881b8005ee19409bc8cc53f0871db3ff69a5e973ef80eb3f2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/header-market-country-search.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/jet-listing-slider-layout.js",
+      "canonical": "89b649de920bdca9f78c6f0540896dacf413180d2abe67a5838c88b458adf334",
+      "mu_git": null,
+      "toursdev": "89b649de920bdca9f78c6f0540896dacf413180d2abe67a5838c88b458adf334",
+      "wayfa": "89b649de920bdca9f78c6f0540896dacf413180d2abe67a5838c88b458adf334",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/jet-listing-slider-layout.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-stay-margin-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "d074b4fbe3a5529aa1920ea7626bc151cf86493537f93b09a5c4781b352943bd",
+      "wayfa": "d074b4fbe3a5529aa1920ea7626bc151cf86493537f93b09a5c4781b352943bd",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-accommodation-stay-margin-v1.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-stay-margin-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "bc0a261cb26ea2abb2842a98542e68340fadaf73f7a0f9916a042cac8319fc13",
+      "wayfa": "bc0a261cb26ea2abb2842a98542e68340fadaf73f7a0f9916a042cac8319fc13",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-accommodation-stay-margin-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-weights-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "18a99dfad690612886506d2b0952f014e98d92d8890a6d22fbde3a50c4b9c284",
+      "wayfa": "18a99dfad690612886506d2b0952f014e98d92d8890a6d22fbde3a50c4b9c284",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-accommodation-weights-v1.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-weights-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "8540fbadcc536390c0d5d8b3c7c5996456318e10f3d8c7e02f6c5ec6f2409452",
+      "wayfa": "8540fbadcc536390c0d5d8b3c7c5996456318e10f3d8c7e02f6c5ec6f2409452",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-accommodation-weights-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-advance-checkout-ux.css",
+      "canonical": "150a88c521303ef520eee9b11b7445eb3365c8287b38db31fc9d0d3f5fc64664",
+      "mu_git": null,
+      "toursdev": "150a88c521303ef520eee9b11b7445eb3365c8287b38db31fc9d0d3f5fc64664",
+      "wayfa": "db6fecba7ab32297409cf3c8e0c715435a3dc8d013ce67518488648368ed1f2d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-advance-checkout-ux.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-archive-compact-price-context-v2.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "15362651d6e33fcf8545ef669763035dbac2b9de16e3bb4b988c98f026879695",
+      "wayfa": "15362651d6e33fcf8545ef669763035dbac2b9de16e3bb4b988c98f026879695",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-archive-compact-price-context-v2.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-archive-compact-price.css",
+      "canonical": "79b8d2ace56e23cc7d7be0fcab515b07f3eabe066639176327f7a821b3ac6901",
+      "mu_git": null,
+      "toursdev": "79b8d2ace56e23cc7d7be0fcab515b07f3eabe066639176327f7a821b3ac6901",
+      "wayfa": "79b8d2ace56e23cc7d7be0fcab515b07f3eabe066639176327f7a821b3ac6901",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-archive-compact-price.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-archive-compact-price.js",
+      "canonical": "98c7ad4417153902ba3cea89913de36f29fa826b02202952f792a59e3e6d7365",
+      "mu_git": null,
+      "toursdev": "98c7ad4417153902ba3cea89913de36f29fa826b02202952f792a59e3e6d7365",
+      "wayfa": "98c7ad4417153902ba3cea89913de36f29fa826b02202952f792a59e3e6d7365",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-archive-compact-price.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-browser-journey-v1.js",
+      "canonical": "1b3458fece9089ce6b56ea3779ce056e88db19b80e6fee953ab9fad7ed531791",
+      "mu_git": null,
+      "toursdev": "1b3458fece9089ce6b56ea3779ce056e88db19b80e6fee953ab9fad7ed531791",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-browser-journey-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-cart-island-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "214ef89c98dd1f44a812ca801d1d48b14a315709f095f45bea8faea4b8018869",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-cart-island-v1.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-cart-island-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "96c78ea7e0fa62807bffc774db40d19550b68695f0c0e42d47d4096a27cf679f",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-cart-island-v1.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-central-about-page.css",
+      "canonical": "6874e64078607b0ed1861b7cec711bb0a3bbb6f00eb7e2252f67b54e9f4c2106",
+      "mu_git": null,
+      "toursdev": "6874e64078607b0ed1861b7cec711bb0a3bbb6f00eb7e2252f67b54e9f4c2106",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-central-about-page.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-chatbotx-delay.js",
+      "canonical": "864f5081c783404d3c8148f7ab7c9dc1f32acc410b2fb4e61e80cd13ba2620ea",
+      "mu_git": null,
+      "toursdev": "864f5081c783404d3c8148f7ab7c9dc1f32acc410b2fb4e61e80cd13ba2620ea",
+      "wayfa": "2d022fc29066471e634cf29dcd5b119ebf85f0b286ee5621de5577cde18760ba",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-chatbotx-delay.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-chatbotx-elementor-kit.css",
+      "canonical": "0949b68ab4ff3481afc3ae610878f7dec075a03832e247d7c1762940b6bd5c76",
+      "mu_git": null,
+      "toursdev": "0949b68ab4ff3481afc3ae610878f7dec075a03832e247d7c1762940b6bd5c76",
+      "wayfa": "ee0f13b69edd14f4504e5edd86c76607568d480079704f9f3851e23034321965",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-chatbotx-elementor-kit.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-chosen-crawlable.js",
+      "canonical": "e97bab9864ae58d258cfb67f47db85ff39273a316b7da33149b3868e3c094de8",
+      "mu_git": null,
+      "toursdev": "e97bab9864ae58d258cfb67f47db85ff39273a316b7da33149b3868e3c094de8",
+      "wayfa": "e97bab9864ae58d258cfb67f47db85ff39273a316b7da33149b3868e3c094de8",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-chosen-crawlable.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-city-geometry-and-intro.css",
+      "canonical": "a1a1c267b6aeda1a60b3ce34ef8cc0fc971554397af61f367ed9a475fc73cca3",
+      "mu_git": null,
+      "toursdev": "a1a1c267b6aeda1a60b3ce34ef8cc0fc971554397af61f367ed9a475fc73cca3",
+      "wayfa": "a1a1c267b6aeda1a60b3ce34ef8cc0fc971554397af61f367ed9a475fc73cca3",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-city-geometry-and-intro.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-city-visible-image.js",
+      "canonical": "e5a073090a13520af5fa8fe2319f98e704be2787eebb52b7a13bcf1a972bb9b6",
+      "mu_git": null,
+      "toursdev": "e13274a815bd967f5b497305a934a78a95c6fe5bcea17bf3ef6cf54244202c02",
+      "wayfa": "e13274a815bd967f5b497305a934a78a95c6fe5bcea17bf3ef6cf54244202c02",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-city-visible-image.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-company-legal-copy.json",
+      "canonical": "0e01e45cb24727fe1f8a35be5e62baef33a9b0801b2068f2c69dfa4ad932bb28",
+      "mu_git": null,
+      "toursdev": "0e01e45cb24727fe1f8a35be5e62baef33a9b0801b2068f2c69dfa4ad932bb28",
+      "wayfa": "0e01e45cb24727fe1f8a35be5e62baef33a9b0801b2068f2c69dfa4ad932bb28",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-company-legal-copy.json",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-company-legal.css",
+      "canonical": "0817a9b3117fcec2a4cdc2e69655e7653c77bf71326b22706e4ee2d4de86ebeb",
+      "mu_git": null,
+      "toursdev": "0817a9b3117fcec2a4cdc2e69655e7653c77bf71326b22706e4ee2d4de86ebeb",
+      "wayfa": "0817a9b3117fcec2a4cdc2e69655e7653c77bf71326b22706e4ee2d4de86ebeb",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-company-legal.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-company-media-control.css",
+      "canonical": "dec77b345848c6d85a2317b7f1ac5d815ae09a5ce815b609cc4130c82ecf4ade",
+      "mu_git": null,
+      "toursdev": "dec77b345848c6d85a2317b7f1ac5d815ae09a5ce815b609cc4130c82ecf4ade",
+      "wayfa": "dec77b345848c6d85a2317b7f1ac5d815ae09a5ce815b609cc4130c82ecf4ade",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-company-media-control.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-company-media-control.js",
+      "canonical": "d913c3e1f068444cdb0e32e2510e6012806247d84ef266d3a2268f9651fbfc7c",
+      "mu_git": null,
+      "toursdev": "d913c3e1f068444cdb0e32e2510e6012806247d84ef266d3a2268f9651fbfc7c",
+      "wayfa": "d913c3e1f068444cdb0e32e2510e6012806247d84ef266d3a2268f9651fbfc7c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-company-media-control.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-configuration-notice-bridge.js",
+      "canonical": "2e427ede8520109f4cbe9b5d07dab0a8e69c31fd1b361bffe6017d893d68d9cd",
+      "mu_git": null,
+      "toursdev": "2e427ede8520109f4cbe9b5d07dab0a8e69c31fd1b361bffe6017d893d68d9cd",
+      "wayfa": "2e427ede8520109f4cbe9b5d07dab0a8e69c31fd1b361bffe6017d893d68d9cd",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-configuration-notice-bridge.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-consent-gateway-head.js",
+      "canonical": "da7555ca1891c33025771a949c4356efd6a3a2f0099ad4039e2e3a4cf6213424",
+      "mu_git": null,
+      "toursdev": "da7555ca1891c33025771a949c4356efd6a3a2f0099ad4039e2e3a4cf6213424",
+      "wayfa": "da7555ca1891c33025771a949c4356efd6a3a2f0099ad4039e2e3a4cf6213424",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-consent-gateway-head.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-consent-gateway.css",
+      "canonical": "3beb3606c7900e2017bf67fefb1edd2caf6260c17f176222d7ed28c465f8a5d7",
+      "mu_git": null,
+      "toursdev": "3beb3606c7900e2017bf67fefb1edd2caf6260c17f176222d7ed28c465f8a5d7",
+      "wayfa": "3beb3606c7900e2017bf67fefb1edd2caf6260c17f176222d7ed28c465f8a5d7",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-consent-gateway.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-consent-gateway.js",
+      "canonical": "2f4020f97dbd31a985d5de9c42133a7f8f2c86fc7835078547f7a607a7f28ada",
+      "mu_git": null,
+      "toursdev": "2f4020f97dbd31a985d5de9c42133a7f8f2c86fc7835078547f7a607a7f28ada",
+      "wayfa": "2f4020f97dbd31a985d5de9c42133a7f8f2c86fc7835078547f7a607a7f28ada",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-consent-gateway.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-destination-contents-native.css",
+      "canonical": "f180d8139cef812bd2afee8155d9edfc3a27cae9f556ef081491a3b321a85aa1",
+      "mu_git": null,
+      "toursdev": "f180d8139cef812bd2afee8155d9edfc3a27cae9f556ef081491a3b321a85aa1",
+      "wayfa": "f180d8139cef812bd2afee8155d9edfc3a27cae9f556ef081491a3b321a85aa1",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-destination-contents-native.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-destination-contents-native.js",
+      "canonical": "f217125c0f69e1842058b5da1700b4a62137711fc1f999365632817fd9bc8f7d",
+      "mu_git": null,
+      "toursdev": "f217125c0f69e1842058b5da1700b4a62137711fc1f999365632817fd9bc8f7d",
+      "wayfa": "f217125c0f69e1842058b5da1700b4a62137711fc1f999365632817fd9bc8f7d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-destination-contents-native.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-destination-first-root-expanded.js",
+      "canonical": "e9524d7463aec874233122e4dc29014d236e7729d424a4357e8407c366c7c54c",
+      "mu_git": null,
+      "toursdev": "e9524d7463aec874233122e4dc29014d236e7729d424a4357e8407c366c7c54c",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-destination-first-root-expanded.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-dynamic-empty-sections.css",
+      "canonical": "a5bbf9f53f82fb69b3e432de2be6a87afacc1d697ddbbbe3d2dc84f592db81d3",
+      "mu_git": null,
+      "toursdev": "a5bbf9f53f82fb69b3e432de2be6a87afacc1d697ddbbbe3d2dc84f592db81d3",
+      "wayfa": "a5bbf9f53f82fb69b3e432de2be6a87afacc1d697ddbbbe3d2dc84f592db81d3",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-dynamic-empty-sections.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-dynamic-empty-sections.js",
+      "canonical": "2662fc40f0cd7d3e1002f7de2a8d49431305e0ec2c416e89d48a96d4a8e409ce",
+      "mu_git": null,
+      "toursdev": "2662fc40f0cd7d3e1002f7de2a8d49431305e0ec2c416e89d48a96d4a8e409ce",
+      "wayfa": "2662fc40f0cd7d3e1002f7de2a8d49431305e0ec2c416e89d48a96d4a8e409ce",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-dynamic-empty-sections.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-early-payment-benefits-v1.css",
+      "canonical": "e6bebc58100c7248ecffb43a584eaed9caa89ec59da004a93998525c6200e91c",
+      "mu_git": null,
+      "toursdev": "e6bebc58100c7248ecffb43a584eaed9caa89ec59da004a93998525c6200e91c",
+      "wayfa": "e6bebc58100c7248ecffb43a584eaed9caa89ec59da004a93998525c6200e91c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-early-payment-benefits-v1.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-elementor-anchor-coalesced-bbfe6403.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "a2ff13fb4b2d624179d1304fe7fc02771e512c157f624351d5f2d4dbed7a578c",
+      "wayfa": "a2ff13fb4b2d624179d1304fe7fc02771e512c157f624351d5f2d4dbed7a578c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-elementor-anchor-coalesced-bbfe6403.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-elementor-device-mode-frame-cache-v1.js",
+      "canonical": "336e797e1327d5f55fec91f1d8e8b33401b1968544daf5e1b20ceebf29e4e4a3",
+      "mu_git": null,
+      "toursdev": "336e797e1327d5f55fec91f1d8e8b33401b1968544daf5e1b20ceebf29e4e4a3",
+      "wayfa": "336e797e1327d5f55fec91f1d8e8b33401b1968544daf5e1b20ceebf29e4e4a3",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-elementor-device-mode-frame-cache-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-elementor-sticky-lifecycle-f4c5da1f8939002f.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "f4c5da1f8939002f3df3b6ec4754dc57c41bea141281d038132bd59cbd3ca532",
+      "wayfa": "f4c5da1f8939002f3df3b6ec4754dc57c41bea141281d038132bd59cbd3ca532",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-elementor-sticky-lifecycle-f4c5da1f8939002f.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-faq-brand-kit.css",
+      "canonical": "c01f283bd158592f3a06d27f0a8344c994c6168bd47e942b54f827eaba0372ff",
+      "mu_git": null,
+      "toursdev": "c01f283bd158592f3a06d27f0a8344c994c6168bd47e942b54f827eaba0372ff",
+      "wayfa": "c01f283bd158592f3a06d27f0a8344c994c6168bd47e942b54f827eaba0372ff",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-faq-brand-kit.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-featured-listing-banner-parity.css",
+      "canonical": "9f014bc6da051a0244a97cf49bcf97762db78f249a502902f36a11961a7c21fb",
+      "mu_git": null,
+      "toursdev": "9f014bc6da051a0244a97cf49bcf97762db78f249a502902f36a11961a7c21fb",
+      "wayfa": "9f014bc6da051a0244a97cf49bcf97762db78f249a502902f36a11961a7c21fb",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-featured-listing-banner-parity.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-fluent-phone-brand-and-dial.css",
+      "canonical": "046032f1995926b1879298af0135ebb337f2e24a400a0a8d0e52e2957781a754",
+      "mu_git": null,
+      "toursdev": "1d12fdac302727ffb2a236e0a5cabaa489b822132d5b402817e1ff1a715495b9",
+      "wayfa": "1d12fdac302727ffb2a236e0a5cabaa489b822132d5b402817e1ff1a715495b9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-fluent-phone-brand-and-dial.css",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-fluent-phone-brand-and-dial.js",
+      "canonical": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52",
+      "mu_git": null,
+      "toursdev": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52",
+      "wayfa": "b37e41b05bde04aec2c13e165c3757e78039a28fefe5917cbfb538782f6e7a52",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-fluent-phone-brand-and-dial.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-guide-bulk-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "e191659e5d17e8e8d4f17b27be4d08d9d5813b23c61eaf4ca653be9b8e771ea0",
+      "wayfa": "e191659e5d17e8e8d4f17b27be4d08d9d5813b23c61eaf4ca653be9b8e771ea0",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-guide-bulk-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-guide-taxonomy-pricing-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "8435099a4028a092a257db84f2d836a77275a715c4dd87224f756989e84dec83",
+      "wayfa": "8435099a4028a092a257db84f2d836a77275a715c4dd87224f756989e84dec83",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-guide-taxonomy-pricing-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-header-tour-ux.css",
+      "canonical": "decf772f65f8638802a7e27b054b8102a7df419ed3a8debf16a84ade2e74b792",
+      "mu_git": null,
+      "toursdev": "decf772f65f8638802a7e27b054b8102a7df419ed3a8debf16a84ade2e74b792",
+      "wayfa": "decf772f65f8638802a7e27b054b8102a7df419ed3a8debf16a84ade2e74b792",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-header-tour-ux.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-itinerary-route-v1-1-20261112.css",
+      "canonical": "744db6ae93281fd0fd408449a1ca0ea30f6af230d9d9db0ed7a23ad66336bf2d",
+      "mu_git": null,
+      "toursdev": "744db6ae93281fd0fd408449a1ca0ea30f6af230d9d9db0ed7a23ad66336bf2d",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-1-20261112.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-itinerary-route-v1-1-20261112.js",
+      "canonical": "8e498a4840783fe432a1413c01125d85b1cb1b9a78bf5316ad9b0512135088c8",
+      "mu_git": null,
+      "toursdev": "8e498a4840783fe432a1413c01125d85b1cb1b9a78bf5316ad9b0512135088c8",
+      "wayfa": "8e498a4840783fe432a1413c01125d85b1cb1b9a78bf5316ad9b0512135088c8",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-1-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-itinerary-route-v1-2-20261112.css",
+      "canonical": "9f584199d6827101c6fe50d2a9f88a4c26fe22c2d974c2490c119441b9c043dd",
+      "mu_git": null,
+      "toursdev": "9f584199d6827101c6fe50d2a9f88a4c26fe22c2d974c2490c119441b9c043dd",
+      "wayfa": "9f584199d6827101c6fe50d2a9f88a4c26fe22c2d974c2490c119441b9c043dd",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-2-20261112.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-itinerary-route-v1-20261112.css",
+      "canonical": "2043d713a7be59023cc45b7b890100fefd7a45cdda2b750294c825bf1d08ebb4",
+      "mu_git": null,
+      "toursdev": "2043d713a7be59023cc45b7b890100fefd7a45cdda2b750294c825bf1d08ebb4",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-20261112.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-itinerary-route-v1-20261112.js",
+      "canonical": "ba1b67aaa70dd346983a796f009ad478b34cb14c6404f262bff328e1afb39017",
+      "mu_git": null,
+      "toursdev": "ba1b67aaa70dd346983a796f009ad478b34cb14c6404f262bff328e1afb39017",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-itinerary-route-v1-3-20261112.js",
+      "canonical": "86161f7d480d9e619918bc39c69c8a7d9324a4ed5d7c2b1314ac1c17c4ea9518",
+      "mu_git": null,
+      "toursdev": "86161f7d480d9e619918bc39c69c8a7d9324a4ed5d7c2b1314ac1c17c4ea9518",
+      "wayfa": "86161f7d480d9e619918bc39c69c8a7d9324a4ed5d7c2b1314ac1c17c4ea9518",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-3-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-jetblog-lazy-mobile.js",
+      "canonical": "b91aed8a63acd42fdd7cc289c30583a3a19f2092c17901b7ef6bbe046d127013",
+      "mu_git": null,
+      "toursdev": "b91aed8a63acd42fdd7cc289c30583a3a19f2092c17901b7ef6bbe046d127013",
+      "wayfa": "b91aed8a63acd42fdd7cc289c30583a3a19f2092c17901b7ef6bbe046d127013",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-jetblog-lazy-mobile.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-jetengine-native-pricing-cas-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "276352763e046ee58f0b1e8dc0a830cc9a22b2239be21cabd7c4ac999c4cb0a9",
+      "wayfa": "276352763e046ee58f0b1e8dc0a830cc9a22b2239be21cabd7c4ac999c4cb0a9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-jetengine-native-pricing-cas-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-jetengine-workspace-shell-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "16079c55d4404cd105abe7ff2ec19ecb351a00e73b19197694694cb4f0ad8f51",
+      "wayfa": "16079c55d4404cd105abe7ff2ec19ecb351a00e73b19197694694cb4f0ad8f51",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-jetengine-workspace-shell-v1.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-jetengine-workspace-shell-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "7f8bdc51ca15d74894bb10d9493ec1f7a4d44695958e4cbb16c79e26755d4bc2",
+      "wayfa": "7f8bdc51ca15d74894bb10d9493ec1f7a4d44695958e4cbb16c79e26755d4bc2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-jetengine-workspace-shell-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-mobile-destination-toc.css",
+      "canonical": "28cf791c9fec06531c8598c8c22f9c7de79361929688087385e070276652db6a",
+      "mu_git": null,
+      "toursdev": "28cf791c9fec06531c8598c8c22f9c7de79361929688087385e070276652db6a",
+      "wayfa": "28cf791c9fec06531c8598c8c22f9c7de79361929688087385e070276652db6a",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-mobile-destination-toc.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-mobile-destination-toc.js",
+      "canonical": "9e4d75e89efce4b2a0d2bcccb5dfb5745f4e08a8bbf4b455fac63aee38735fc5",
+      "mu_git": null,
+      "toursdev": "9e4d75e89efce4b2a0d2bcccb5dfb5745f4e08a8bbf4b455fac63aee38735fc5",
+      "wayfa": "9e4d75e89efce4b2a0d2bcccb5dfb5745f4e08a8bbf4b455fac63aee38735fc5",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-mobile-destination-toc.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-mobile-scroll-action-viewport-v2.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-mobile-scroll-action-viewport-v2.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-mobile-scroll-action.css",
+      "canonical": "e193693ef4910b5760634b148b1ca6f2c620361e4a3e96f3c5e899f2219fde80",
+      "mu_git": null,
+      "toursdev": "b5efc8756be98acb3b53cdaf3cc11947e6a029ae51232f9e8aef6423541cdff2",
+      "wayfa": "b5efc8756be98acb3b53cdaf3cc11947e6a029ae51232f9e8aef6423541cdff2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-mobile-scroll-action.css",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-mobile-scroll-action.js",
+      "canonical": "f3e49919f439a34bafa23b83e55538df8211fc744135bf62c0bd82d7999598ee",
+      "mu_git": null,
+      "toursdev": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "wayfa": "6aaf906869448200b06f9ea5c9e48668a27e63b8a51213d9465cbd7346122b38",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-mobile-scroll-action.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-mobile-tour-toc.js",
+      "canonical": "15aa8b8f8ec942019a74ef6666f76cda1e96cf7634c737a5624dc54d2203809d",
+      "mu_git": null,
+      "toursdev": "15aa8b8f8ec942019a74ef6666f76cda1e96cf7634c737a5624dc54d2203809d",
+      "wayfa": "15aa8b8f8ec942019a74ef6666f76cda1e96cf7634c737a5624dc54d2203809d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-mobile-tour-toc.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-native-pricing-stale-probe-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "09962a66be491753e8f87bcdbf5f35694ff8aff20c53a1402691266ed4764539",
+      "wayfa": "09962a66be491753e8f87bcdbf5f35694ff8aff20c53a1402691266ed4764539",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-native-pricing-stale-probe-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-navigation-context-layer.20261106.css",
+      "canonical": "099ad69784040d89c5fca59a819962948285f2dd5f1c8948d69b6ecbb37eda4b",
+      "mu_git": null,
+      "toursdev": "099ad69784040d89c5fca59a819962948285f2dd5f1c8948d69b6ecbb37eda4b",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-context-layer.20261106.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-navigation-lazy-listings.js",
+      "canonical": "ea09566dff9a2a5bf9dbf2449cfdafd5023548f70ce6e4d0b4b8ee0736946654",
+      "mu_git": null,
+      "toursdev": "ea09566dff9a2a5bf9dbf2449cfdafd5023548f70ce6e4d0b4b8ee0736946654",
+      "wayfa": "ea09566dff9a2a5bf9dbf2449cfdafd5023548f70ce6e4d0b4b8ee0736946654",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-navigation-signed-lazy-listings.20261106.js",
+      "canonical": "6044723ba78d6edae4a074777bdee4ad2426fdc2c00f7988c9ac33d9b99070be",
+      "mu_git": null,
+      "toursdev": "6044723ba78d6edae4a074777bdee4ad2426fdc2c00f7988c9ac33d9b99070be",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-signed-lazy-listings.20261106.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-package-components-editor-context-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "d604eb1ca2e0972782a9d818eaebd6c66c301e5f0da2bc1a354dd91da47766fa",
+      "wayfa": "d604eb1ca2e0972782a9d818eaebd6c66c301e5f0da2bc1a354dd91da47766fa",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-package-components-editor-context-v1.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-package-pricing-lab-readiness-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "9eefb94eda625730780709c254bc4907ae12a8fb317c12b84ad7665d0d5dea15",
+      "wayfa": "9eefb94eda625730780709c254bc4907ae12a8fb317c12b84ad7665d0d5dea15",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-package-pricing-lab-readiness-v1.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-package-pricing-lab-readiness-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "1f5cc6b17064c8a31d89973f89725a38245508e677e456155972b38a04a663ed",
+      "wayfa": "1f5cc6b17064c8a31d89973f89725a38245508e677e456155972b38a04a663ed",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-package-pricing-lab-readiness-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-package-supplier-admission-review-v1.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "57e1e260f25b2125d312ad9bc5b81630552d1ce5ebd44c7a299933d5063c3204",
+      "wayfa": "57e1e260f25b2125d312ad9bc5b81630552d1ce5ebd44c7a299933d5063c3204",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-package-supplier-admission-review-v1.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-package-supplier-admission-review-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "a6d9f9481b4d0a21986c429e4cfa5afe04d762edd5ffb2dafb1215b6efe1d57e",
+      "wayfa": "a6d9f9481b4d0a21986c429e4cfa5afe04d762edd5ffb2dafb1215b6efe1d57e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-package-supplier-admission-review-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-passport-country-ajax-v1.css",
+      "canonical": "67a4ac1db73196c4451c38609339cffae0907f044105d5aa543f5eef6243a530",
+      "mu_git": null,
+      "toursdev": "67a4ac1db73196c4451c38609339cffae0907f044105d5aa543f5eef6243a530",
+      "wayfa": "67a4ac1db73196c4451c38609339cffae0907f044105d5aa543f5eef6243a530",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-passport-country-ajax-v1.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-passport-country-ajax-v1.js",
+      "canonical": "5e386a12eb9e6de2e8494e559d304decfcdeba39b073456ef9ac8e7f882ff8db",
+      "mu_git": null,
+      "toursdev": "5e386a12eb9e6de2e8494e559d304decfcdeba39b073456ef9ac8e7f882ff8db",
+      "wayfa": "5e386a12eb9e6de2e8494e559d304decfcdeba39b073456ef9ac8e7f882ff8db",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-passport-country-ajax-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-cache-public-paths.php",
+      "canonical": "872a616a47cbb5076a29d0047fc15c41dfc92629560c9368312db49f2c6aed95",
+      "mu_git": null,
+      "toursdev": "872a616a47cbb5076a29d0047fc15c41dfc92629560c9368312db49f2c6aed95",
+      "wayfa": "872a616a47cbb5076a29d0047fc15c41dfc92629560c9368312db49f2c6aed95",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-pricing-cache-public-paths.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-entity-picker-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "c20a76f692f93961784f70af9a5d35fea2bb0601b251dc53c4ca0d46db68bdc7",
+      "wayfa": "c20a76f692f93961784f70af9a5d35fea2bb0601b251dc53c4ca0d46db68bdc7",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-pricing-entity-picker-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-interface-v2.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "da77eb4e983d56d2e6b00f1899524f28941607249134c22b3351210b223c87b2",
+      "wayfa": "da77eb4e983d56d2e6b00f1899524f28941607249134c22b3351210b223c87b2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-pricing-interface-v2.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-mode-conditional-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "fc7694b21d0e8d9bd9e201b03a68910e905953465acad4525e8a266ef651c51e",
+      "wayfa": "fc7694b21d0e8d9bd9e201b03a68910e905953465acad4525e8a266ef651c51e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-pricing-mode-conditional-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-rules-visibility-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "4f5ac187ed232b0709e9e330e6cc9723f72cfac82aeca5bc123f03e4e1aa1cc1",
+      "wayfa": "4f5ac187ed232b0709e9e330e6cc9723f72cfac82aeca5bc123f03e4e1aa1cc1",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-pricing-rules-visibility-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-public-route-registry-v1.php",
+      "canonical": "a389bfcbdeb70c892af9aab74604971d1c39ce5483cf7cd07e4567b18e9aebbd",
+      "mu_git": null,
+      "toursdev": "e5080e91b1fc4aea766fa0a13674a587cab33dd8d89dcbeaed69a5d97e260dd3",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-public-route-registry-v1.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-public-route-source-v1.php",
+      "canonical": "1c6019a14a97c25b802478a04aad015ba6f725144ee1f2f906f347858f9fa298",
+      "mu_git": null,
+      "toursdev": "1c6019a14a97c25b802478a04aad015ba6f725144ee1f2f906f347858f9fa298",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-public-route-source-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-rate-widget-lifecycle-2.1.0-20261111.js",
+      "canonical": "f873784a1b798e684bbd0226cfe86d14f8a2e02a8077c1e8487996efe1de0e3e",
+      "mu_git": null,
+      "toursdev": "f873784a1b798e684bbd0226cfe86d14f8a2e02a8077c1e8487996efe1de0e3e",
+      "wayfa": "f873784a1b798e684bbd0226cfe86d14f8a2e02a8077c1e8487996efe1de0e3e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-rate-widget-lifecycle-2.1.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-rate-widget-lifecycle-2.2.0-20261111.js",
+      "canonical": "13281cb629084d8bee25335d248d2d5ed8c4257110194ad95265fb4590a9e102",
+      "mu_git": null,
+      "toursdev": "13281cb629084d8bee25335d248d2d5ed8c4257110194ad95265fb4590a9e102",
+      "wayfa": "13281cb629084d8bee25335d248d2d5ed8c4257110194ad95265fb4590a9e102",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-rate-widget-lifecycle-2.2.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-rate-widget-lifecycle-2.3.0-20261111.js",
+      "canonical": "f582c395597df1c8c5b5e4276cf0ec12fb740e5403a0a88b83404d09e8b926f6",
+      "mu_git": null,
+      "toursdev": "f582c395597df1c8c5b5e4276cf0ec12fb740e5403a0a88b83404d09e8b926f6",
+      "wayfa": "f582c395597df1c8c5b5e4276cf0ec12fb740e5403a0a88b83404d09e8b926f6",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-rate-widget-lifecycle-2.3.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-rate-widget-lifecycle-2.4.0-20261111.js",
+      "canonical": "ab93afe8f65db760631efc9364d83cefc03988dd8381251c18fee2e7385b1765",
+      "mu_git": null,
+      "toursdev": "ab93afe8f65db760631efc9364d83cefc03988dd8381251c18fee2e7385b1765",
+      "wayfa": "ab93afe8f65db760631efc9364d83cefc03988dd8381251c18fee2e7385b1765",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-rate-widget-lifecycle-2.4.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-responsive-media-demand-v1.js",
+      "canonical": null,
+      "mu_git": "714094203b6db99cf5af114081a0168ccc2b7c3a0960f45c1d2074efeff7210c",
+      "toursdev": "714094203b6db99cf5af114081a0168ccc2b7c3a0960f45c1d2074efeff7210c",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-responsive-media-demand-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-scrolltop-hero-parity.css",
+      "canonical": "5c60bfbafcfd87331f752b7dd7fd2c7150311e097ebbcdc8c4f9398ef755d2fd",
+      "mu_git": null,
+      "toursdev": "5c60bfbafcfd87331f752b7dd7fd2c7150311e097ebbcdc8c4f9398ef755d2fd",
+      "wayfa": "5c60bfbafcfd87331f752b7dd7fd2c7150311e097ebbcdc8c4f9398ef755d2fd",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-scrolltop-hero-parity.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-secondary-inner-native-v1.js",
+      "canonical": "87dd43d7ce03211149ea28740cb3b906997f28042c8214f8b565a296a73dde25",
+      "mu_git": null,
+      "toursdev": "87dd43d7ce03211149ea28740cb3b906997f28042c8214f8b565a296a73dde25",
+      "wayfa": "87dd43d7ce03211149ea28740cb3b906997f28042c8214f8b565a296a73dde25",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-secondary-inner-native-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-shared-social-rail.css",
+      "canonical": "42aa780f53c94170fad1ed2122ad46dd19dbaefe3dd24efe95525bd28476e0c0",
+      "mu_git": null,
+      "toursdev": "42aa780f53c94170fad1ed2122ad46dd19dbaefe3dd24efe95525bd28476e0c0",
+      "wayfa": "8a69faabbd76120dfff4dab0bd7108baf2ca09b19928a568acb69e6dfe65fb8e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-shared-social-rail.js",
+      "canonical": "1d3373007bbf8ec3bce6e86136c930ae565b3e68f4cfb721d3400e6383257b8a",
+      "mu_git": null,
+      "toursdev": "1d3373007bbf8ec3bce6e86136c930ae565b3e68f4cfb721d3400e6383257b8a",
+      "wayfa": "df369c4567c95d591113ab34c95f62e5b07b4b7a3083ca66efb2f1a2ba25e2e1",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-shared-travel-date-v1.css",
+      "canonical": "d950f088d05e40ad3942050ee7b3b2ba737b34f1af09830c2a49d1e71b6f7f8d",
+      "mu_git": null,
+      "toursdev": "d950f088d05e40ad3942050ee7b3b2ba737b34f1af09830c2a49d1e71b6f7f8d",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-travel-date-v1.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-shared-travel-date-v1.js",
+      "canonical": "501689183d16f7229cc5215ef8bcf981915fc75c55c6f2ac4aa9edf1f33f910e",
+      "mu_git": null,
+      "toursdev": "501689183d16f7229cc5215ef8bcf981915fc75c55c6f2ac4aa9edf1f33f910e",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-travel-date-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-smart-itinerary-overnight-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "88f081168c3bbe09714d0b09277291d27d86eda527d0b52ae541764b863da338",
+      "wayfa": "88f081168c3bbe09714d0b09277291d27d86eda527d0b52ae541764b863da338",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-smart-itinerary-overnight-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-source-rate-actions-20261106.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "cf0d60cd6f0265f39d537e6fa9badccacf53231c5ec6e55c72c13fdffea1cdef",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-source-rate-actions-20261106.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-source-rate-actions-20261106.js",
+      "canonical": "f873784a1b798e684bbd0226cfe86d14f8a2e02a8077c1e8487996efe1de0e3e",
+      "mu_git": null,
+      "toursdev": "f873784a1b798e684bbd0226cfe86d14f8a2e02a8077c1e8487996efe1de0e3e",
+      "wayfa": "f873784a1b798e684bbd0226cfe86d14f8a2e02a8077c1e8487996efe1de0e3e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-source-rate-actions-20261106.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/archive-state.219796d27130.a11f40eea2ac.min.js",
+      "canonical": "a11f40eea2ac7184372d546db896c4749e07905639b4413a931579f11564f62c",
+      "mu_git": null,
+      "toursdev": "a11f40eea2ac7184372d546db896c4749e07905639b4413a931579f11564f62c",
+      "wayfa": "a11f40eea2ac7184372d546db896c4749e07905639b4413a931579f11564f62c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/archive-state.219796d27130.a11f40eea2ac.min.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/archive-state.219796d27130.min.js",
+      "canonical": "a11f40eea2ac7184372d546db896c4749e07905639b4413a931579f11564f62c",
+      "mu_git": null,
+      "toursdev": "a11f40eea2ac7184372d546db896c4749e07905639b4413a931579f11564f62c",
+      "wayfa": "a11f40eea2ac7184372d546db896c4749e07905639b4413a931579f11564f62c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/archive-state.219796d27130.min.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/manifest.json",
+      "canonical": "cd5c534b96acdf52eb7e8024e25835f8205a25cde80e03fa0ef20f84126fcedf",
+      "mu_git": null,
+      "toursdev": "cd5c534b96acdf52eb7e8024e25835f8205a25cde80e03fa0ef20f84126fcedf",
+      "wayfa": "c4d9b3b45643835156b9612b7af280cdf42db9dab5ddc9ffc4422c1d70d23529",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/manifest.json",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/navigation-listings.b3445f2b621d.ffe682b93e87.min.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "ffe682b93e87c7b17d0fa01704e9ef217f8fe3fdf77cd1a59963af1a7c68a8de",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/navigation-listings.b3445f2b621d.ffe682b93e87.min.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/site-shell.2e0688e7d281.d58031680caf.min.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "d58031680cafd108fd5f4879d06dec4e59b4a4002f2de5c59d3aa0e36694af32",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/site-shell.2e0688e7d281.d58031680caf.min.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/site-shell.2e0688e7d281.min.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "d58031680cafd108fd5f4879d06dec4e59b4a4002f2de5c59d3aa0e36694af32",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/site-shell.2e0688e7d281.min.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/site-shell.ebd96fe7f8d6.d58031680caf.min.js",
+      "canonical": "d58031680cafd108fd5f4879d06dec4e59b4a4002f2de5c59d3aa0e36694af32",
+      "mu_git": null,
+      "toursdev": "d58031680cafd108fd5f4879d06dec4e59b4a4002f2de5c59d3aa0e36694af32",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/site-shell.ebd96fe7f8d6.d58031680caf.min.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-static-js/site-shell.ebd96fe7f8d6.min.js",
+      "canonical": "d58031680cafd108fd5f4879d06dec4e59b4a4002f2de5c59d3aa0e36694af32",
+      "mu_git": null,
+      "toursdev": "d58031680cafd108fd5f4879d06dec4e59b4a4002f2de5c59d3aa0e36694af32",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/site-shell.ebd96fe7f8d6.min.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-sticky-hover-protection.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "294aba833d3568b06bb0cf9eb16243ea17089f347c81105c872aee9378299ab6",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-sticky-hover-protection.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/mad4b-taxonomy-faq-runtime.js",
+      "canonical": "5af7ef3f0572845d067d17a8b1c904189604ab04ead9da964fa39ff0d8d3d250",
+      "mu_git": null,
+      "toursdev": "5af7ef3f0572845d067d17a8b1c904189604ab04ead9da964fa39ff0d8d3d250",
+      "wayfa": "5af7ef3f0572845d067d17a8b1c904189604ab04ead9da964fa39ff0d8d3d250",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-taxonomy-faq-runtime.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-estimate-caption-20261106.js",
+      "canonical": "1bdebca68ebf0b92d8fa634b67885f614fc8dd31668bcd0a34b93bf7dbcf2e33",
+      "mu_git": null,
+      "toursdev": "1bdebca68ebf0b92d8fa634b67885f614fc8dd31668bcd0a34b93bf7dbcf2e33",
+      "wayfa": "1bdebca68ebf0b92d8fa634b67885f614fc8dd31668bcd0a34b93bf7dbcf2e33",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-estimate-caption-20261106.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-form6-submission-mode-v1.css",
+      "canonical": "39e2c9741b306647418a6500ef0b73774f9f08960fdc1b876684ec78365937ab",
+      "mu_git": null,
+      "toursdev": "59abb7f039ddb7551992c84586f6910a07f0275db380f0537fec63d30c74d691",
+      "wayfa": "59abb7f039ddb7551992c84586f6910a07f0275db380f0537fec63d30c74d691",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-form6-submission-mode-v1.css",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-form6-submission-mode-v1.js",
+      "canonical": "88e3f58caa54c6a2c59df1e92478406e2c3d4ff01252b8ffdcfeb28436fb8503",
+      "mu_git": null,
+      "toursdev": "e827386520338ebccb118bf940edae4ac5f008f97182002a121162315f2349fc",
+      "wayfa": "e827386520338ebccb118bf940edae4ac5f008f97182002a121162315f2349fc",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-form6-submission-mode-v1.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-inquiry-sidebar-sticky.css",
+      "canonical": "9ca7cf9aff15d14fd58f95f3bfaa2b92c5b34ad780917452e893b7db8c8f69d2",
+      "mu_git": null,
+      "toursdev": "9ca7cf9aff15d14fd58f95f3bfaa2b92c5b34ad780917452e893b7db8c8f69d2",
+      "wayfa": "ae53fa102a85ce60dc1b5ba17a7dcef12518d169f38006a4794a2c532f86a76d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-inquiry-sidebar-sticky.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-query-tree.css",
+      "canonical": "483b1a368d5a5e2f8fbb1ec88b4678a705c956a58027a98055516e59598c8909",
+      "mu_git": null,
+      "toursdev": "483b1a368d5a5e2f8fbb1ec88b4678a705c956a58027a98055516e59598c8909",
+      "wayfa": "483b1a368d5a5e2f8fbb1ec88b4678a705c956a58027a98055516e59598c8909",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-query-tree.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-query-tree.js",
+      "canonical": "0e3d001126bbf69b29dea5cedc484ec38c84ecdeb68649eea2d2bec883a41639",
+      "mu_git": null,
+      "toursdev": "0e3d001126bbf69b29dea5cedc484ec38c84ecdeb68649eea2d2bec883a41639",
+      "wayfa": "0e3d001126bbf69b29dea5cedc484ec38c84ecdeb68649eea2d2bec883a41639",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-query-tree.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-story-gallery.1.1.0-20261111.js",
+      "canonical": "a02524d4d91df69b221275189c09586bd808e928d2888500a4231046911a2b26",
+      "mu_git": null,
+      "toursdev": "a02524d4d91df69b221275189c09586bd808e928d2888500a4231046911a2b26",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-story-gallery.1.1.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-story-gallery.1.2.0-20261111.js",
+      "canonical": "a6b3356dfdf2a0f866341447918b7278c682aa03d9e5b98d4cd34567d42133e2",
+      "mu_git": null,
+      "toursdev": "a6b3356dfdf2a0f866341447918b7278c682aa03d9e5b98d4cd34567d42133e2",
+      "wayfa": "a6b3356dfdf2a0f866341447918b7278c682aa03d9e5b98d4cd34567d42133e2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-story-gallery.1.2.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-story-gallery.css",
+      "canonical": "042ad5643b7df4ded9cec484e44e3681152d7cbd8f39347921cb811ef903f302",
+      "mu_git": null,
+      "toursdev": "042ad5643b7df4ded9cec484e44e3681152d7cbd8f39347921cb811ef903f302",
+      "wayfa": "042ad5643b7df4ded9cec484e44e3681152d7cbd8f39347921cb811ef903f302",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-story-gallery.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-story-gallery.js",
+      "canonical": "802b8328eda5629a616c84ffb57af689b7291b4d3bc1759031be4790db0cd33e",
+      "mu_git": null,
+      "toursdev": "802b8328eda5629a616c84ffb57af689b7291b4d3bc1759031be4790db0cd33e",
+      "wayfa": "802b8328eda5629a616c84ffb57af689b7291b4d3bc1759031be4790db0cd33e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-story-gallery.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "d0bffb600d3b6a7ac919760136e015bcda5f72e22c73e4bfbb7ba69a65fd8e82",
+      "wayfa": "d0bffb600d3b6a7ac919760136e015bcda5f72e22c73e4bfbb7ba69a65fd8e82",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-toc-native-20261118-mobile-layout.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "c65d83cc2e551a817a1277b34a8aebe76b458a01eb883d5631b8160dbb025051",
+      "wayfa": "c65d83cc2e551a817a1277b34a8aebe76b458a01eb883d5631b8160dbb025051",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-toc-native.css",
+      "canonical": "1b2c266b40c08095ddb7991b7727e61e51685856230099cf2275724708588a45",
+      "mu_git": null,
+      "toursdev": "d0bffb600d3b6a7ac919760136e015bcda5f72e22c73e4bfbb7ba69a65fd8e82",
+      "wayfa": "d0bffb600d3b6a7ac919760136e015bcda5f72e22c73e4bfbb7ba69a65fd8e82",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native.css",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-toc-native.js",
+      "canonical": "b9c9a7e30ce764eb9aef6894a13d564beb246e703f7c1743dd06cf903991ed30",
+      "mu_git": null,
+      "toursdev": "f43647026463a9826aa77b752cdcaedba4a5fe7a2b8a853cf96c7117476ce248",
+      "wayfa": "f43647026463a9826aa77b752cdcaedba4a5fe7a2b8a853cf96c7117476ce248",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-ui-source-parity-20261106.css",
+      "canonical": "fcde68e405f13a7ef4669a3883dc9a2e608abbbb54fea47894031c8dd585fd49",
+      "mu_git": null,
+      "toursdev": "fcde68e405f13a7ef4669a3883dc9a2e608abbbb54fea47894031c8dd585fd49",
+      "wayfa": "fcde68e405f13a7ef4669a3883dc9a2e608abbbb54fea47894031c8dd585fd49",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-ui-source-parity-20261106.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-tour-visibility-recovery.js",
+      "canonical": "edff2ab05d6c1689c7171e741bc3b8a8911b26058917adba3155f52c1094e331",
+      "mu_git": null,
+      "toursdev": "edff2ab05d6c1689c7171e741bc3b8a8911b26058917adba3155f52c1094e331",
+      "wayfa": "edff2ab05d6c1689c7171e741bc3b8a8911b26058917adba3155f52c1094e331",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-visibility-recovery.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-transport-start-price-roles-v1.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "6245da864fc46f34e063b89b7cba66965a5afafd6c7730b8c6e307510c689c76",
+      "wayfa": "6245da864fc46f34e063b89b7cba66965a5afafd6c7730b8c6e307510c689c76",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-transport-start-price-roles-v1.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-server-defer-v1-20261111.js",
+      "canonical": "0e7bf00a02e14657153e41fb45e59dc6de8662c58cfef3cf41e32b7272ccd9a3",
+      "mu_git": null,
+      "toursdev": "0e7bf00a02e14657153e41fb45e59dc6de8662c58cfef3cf41e32b7272ccd9a3",
+      "wayfa": "0e7bf00a02e14657153e41fb45e59dc6de8662c58cfef3cf41e32b7272ccd9a3",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-server-defer-v1-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-server-defer-v2-20261111.js",
+      "canonical": "e18ed3f90b1016358ca3f633bdd35ffdaa8017c2815cd01078cef6906ce866bc",
+      "mu_git": null,
+      "toursdev": "e18ed3f90b1016358ca3f633bdd35ffdaa8017c2815cd01078cef6906ce866bc",
+      "wayfa": "e18ed3f90b1016358ca3f633bdd35ffdaa8017c2815cd01078cef6906ce866bc",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-server-defer-v2-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-server-defer-v3-20261112.js",
+      "canonical": "1f8e9ad247daf28b00c48fb6d6819b405f0abda40051a410c68d9c0910c192b0",
+      "mu_git": null,
+      "toursdev": "1f8e9ad247daf28b00c48fb6d6819b405f0abda40051a410c68d9c0910c192b0",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-server-defer-v3-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-server-defer-v4-20261112.js",
+      "canonical": "da632c712229d197c36cbc0aa2dc4e514c37509a41a61995d366e813412529f6",
+      "mu_git": null,
+      "toursdev": "da632c712229d197c36cbc0aa2dc4e514c37509a41a61995d366e813412529f6",
+      "wayfa": "da632c712229d197c36cbc0aa2dc4e514c37509a41a61995d366e813412529f6",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-server-defer-v4-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v1.css",
+      "canonical": "ca3a77c35061ec38c08269f9477b424482ceb594f9c3044339b21959a40fe4dc",
+      "mu_git": null,
+      "toursdev": "ca3a77c35061ec38c08269f9477b424482ceb594f9c3044339b21959a40fe4dc",
+      "wayfa": "ca3a77c35061ec38c08269f9477b424482ceb594f9c3044339b21959a40fe4dc",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v1.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v1.js",
+      "canonical": "d259e5d9d946a8a45a2f74f66cb4508358335b0d917f7211d3cbf2cf4854f4ed",
+      "mu_git": null,
+      "toursdev": "d259e5d9d946a8a45a2f74f66cb4508358335b0d917f7211d3cbf2cf4854f4ed",
+      "wayfa": "d259e5d9d946a8a45a2f74f66cb4508358335b0d917f7211d3cbf2cf4854f4ed",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-1.css",
+      "canonical": "7c6acc78e7641b2e48bdbe70b9e392459ef70867482005b83cfd30686f8d4ca9",
+      "mu_git": null,
+      "toursdev": "7c6acc78e7641b2e48bdbe70b9e392459ef70867482005b83cfd30686f8d4ca9",
+      "wayfa": "7c6acc78e7641b2e48bdbe70b9e392459ef70867482005b83cfd30686f8d4ca9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-1.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-1.js",
+      "canonical": "10c849ae2f99d48d293d9b443afb9dc46dbed5868f4b2f243196baed2f53741d",
+      "mu_git": null,
+      "toursdev": "10c849ae2f99d48d293d9b443afb9dc46dbed5868f4b2f243196baed2f53741d",
+      "wayfa": "10c849ae2f99d48d293d9b443afb9dc46dbed5868f4b2f243196baed2f53741d",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-2-20261111.css",
+      "canonical": "ec6ac61d8bc434c39bc7411697203a9e84716073d607f4a9686e4de400f91170",
+      "mu_git": null,
+      "toursdev": "ec6ac61d8bc434c39bc7411697203a9e84716073d607f4a9686e4de400f91170",
+      "wayfa": "ec6ac61d8bc434c39bc7411697203a9e84716073d607f4a9686e4de400f91170",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-2-20261111.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-2-20261111.js",
+      "canonical": "691e6ae68a67442283f3c208082c83b73c2dcf97cdb9279e385db1596362ad4f",
+      "mu_git": null,
+      "toursdev": "691e6ae68a67442283f3c208082c83b73c2dcf97cdb9279e385db1596362ad4f",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-2-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-2.js",
+      "canonical": "d2dbb64a3e791c437cf1af1a621a5c4662e256128424ff8bc7f34604c8ec1ea8",
+      "mu_git": null,
+      "toursdev": "d2dbb64a3e791c437cf1af1a621a5c4662e256128424ff8bc7f34604c8ec1ea8",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-2.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-3-20261111.css",
+      "canonical": "b0214eaeaad3a05ebbec9a72876fb99aece67aca22ae3422c55997f480c0c74f",
+      "mu_git": null,
+      "toursdev": "b0214eaeaad3a05ebbec9a72876fb99aece67aca22ae3422c55997f480c0c74f",
+      "wayfa": "b0214eaeaad3a05ebbec9a72876fb99aece67aca22ae3422c55997f480c0c74f",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-3-20261111.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-3.js",
+      "canonical": "6aa84aa4b3cffec2a4cf2c6bcadd1ea40b0058832e43ce5173e8de59393008eb",
+      "mu_git": null,
+      "toursdev": "6aa84aa4b3cffec2a4cf2c6bcadd1ea40b0058832e43ce5173e8de59393008eb",
+      "wayfa": "6aa84aa4b3cffec2a4cf2c6bcadd1ea40b0058832e43ce5173e8de59393008eb",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-3.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-4-20261112.css",
+      "canonical": "7870a4af4eb674703ed79e9b9b02725df304b5e517897fce614e88db4eb46231",
+      "mu_git": null,
+      "toursdev": "7870a4af4eb674703ed79e9b9b02725df304b5e517897fce614e88db4eb46231",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-4-20261112.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-4.js",
+      "canonical": "08d8f270310496eda70b3637a7281315d5ecd1903f131523d959548b06f83476",
+      "mu_git": null,
+      "toursdev": "08d8f270310496eda70b3637a7281315d5ecd1903f131523d959548b06f83476",
+      "wayfa": "08d8f270310496eda70b3637a7281315d5ecd1903f131523d959548b06f83476",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-4.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-5-20261111.js",
+      "canonical": "8b24a7c2180e50adf2af33d6aacb6a21dca93741a0dec44333d76aad5e0fd5d2",
+      "mu_git": null,
+      "toursdev": "8b24a7c2180e50adf2af33d6aacb6a21dca93741a0dec44333d76aad5e0fd5d2",
+      "wayfa": "8b24a7c2180e50adf2af33d6aacb6a21dca93741a0dec44333d76aad5e0fd5d2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-5-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-5-20261112.css",
+      "canonical": "e195e4c61bfec92224979187aaf87720524b15eb9932baf5e806a877c0cef7f2",
+      "mu_git": null,
+      "toursdev": "e195e4c61bfec92224979187aaf87720524b15eb9932baf5e806a877c0cef7f2",
+      "wayfa": "e195e4c61bfec92224979187aaf87720524b15eb9932baf5e806a877c0cef7f2",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-5-20261112.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-6-20261111.js",
+      "canonical": "83b92b94e605177499a7ce41d7db7cfc1cdfd89e22134b80652cee50771d5fd0",
+      "mu_git": null,
+      "toursdev": "83b92b94e605177499a7ce41d7db7cfc1cdfd89e22134b80652cee50771d5fd0",
+      "wayfa": "83b92b94e605177499a7ce41d7db7cfc1cdfd89e22134b80652cee50771d5fd0",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-6-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-6-20261112.css",
+      "canonical": "063e8c6b447897c43eadc3d66a3d3af3010c790a1a76346f34068a61f96fda11",
+      "mu_git": null,
+      "toursdev": "063e8c6b447897c43eadc3d66a3d3af3010c790a1a76346f34068a61f96fda11",
+      "wayfa": "063e8c6b447897c43eadc3d66a3d3af3010c790a1a76346f34068a61f96fda11",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-6-20261112.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-7-20261112.js",
+      "canonical": "50eb965fe29914299d20662fc5df95b797918e7d53d480e5af5e683673e7ec4d",
+      "mu_git": null,
+      "toursdev": "50eb965fe29914299d20662fc5df95b797918e7d53d480e5af5e683673e7ec4d",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-7-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2-8-20261112.js",
+      "canonical": "20adef2ddc399388c45c268067825659375e80527cc8670a431f6788011005c3",
+      "mu_git": null,
+      "toursdev": "20adef2ddc399388c45c268067825659375e80527cc8670a431f6788011005c3",
+      "wayfa": "20adef2ddc399388c45c268067825659375e80527cc8670a431f6788011005c3",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2-8-20261112.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2.css",
+      "canonical": "e7aab7df05d3e37277596478992a4c07ec6d405f7ce42c12a446cb8880c27faf",
+      "mu_git": null,
+      "toursdev": "e7aab7df05d3e37277596478992a4c07ec6d405f7ce42c12a446cb8880c27faf",
+      "wayfa": "e7aab7df05d3e37277596478992a4c07ec6d405f7ce42c12a446cb8880c27faf",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mad4b-uael-tour-addon-v2.js",
+      "canonical": "96c2eded1eb8b498af76030cb1709815caf596240cd13dbda78bee37c509ba67",
+      "mu_git": null,
+      "toursdev": "96c2eded1eb8b498af76030cb1709815caf596240cd13dbda78bee37c509ba67",
+      "wayfa": "96c2eded1eb8b498af76030cb1709815caf596240cd13dbda78bee37c509ba67",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-uael-tour-addon-v2.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/mobile-native-navigation.css",
+      "canonical": "7709cf20846f279feaebd44a7b16d9b24a98232028c5dbe873d43f1efbba5b4b",
+      "mu_git": null,
+      "toursdev": "7709cf20846f279feaebd44a7b16d9b24a98232028c5dbe873d43f1efbba5b4b",
+      "wayfa": "7709cf20846f279feaebd44a7b16d9b24a98232028c5dbe873d43f1efbba5b4b",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mobile-native-navigation.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/property-import-workspace.css",
+      "canonical": "67c39875cdab6ac0a581b7391cf2d19e38b16346863df27fdc5bf22205e27bde",
+      "mu_git": null,
+      "toursdev": "67c39875cdab6ac0a581b7391cf2d19e38b16346863df27fdc5bf22205e27bde",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/property-import-workspace.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/property-import-workspace.js",
+      "canonical": "c9fb02a49aed696322887ef9e344352117037b67d85b2cc5252939374bd47918",
+      "mu_git": null,
+      "toursdev": "c9fb02a49aed696322887ef9e344352117037b67d85b2cc5252939374bd47918",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/property-import-workspace.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/tour-rate-centered-popover.js",
+      "canonical": "3f728db76f71abf791a7dd8a00d679f1b89e1d03329d404cf116f800f58d746c",
+      "mu_git": null,
+      "toursdev": "3f728db76f71abf791a7dd8a00d679f1b89e1d03329d404cf116f800f58d746c",
+      "wayfa": "3f728db76f71abf791a7dd8a00d679f1b89e1d03329d404cf116f800f58d746c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-centered-popover.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/tour-rate-native-display.css",
+      "canonical": "ac406e012bd2f168c69cd999d7b2bb5cefe2e034a93a97f7a8b9d15112df4552",
+      "mu_git": null,
+      "toursdev": "ac406e012bd2f168c69cd999d7b2bb5cefe2e034a93a97f7a8b9d15112df4552",
+      "wayfa": "ac406e012bd2f168c69cd999d7b2bb5cefe2e034a93a97f7a8b9d15112df4552",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-native-display.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/tour-rate-occupancy-label.inc.php",
+      "canonical": "50b1a65669a0446c155cf37ae24a74609bb0147e880480fc9f84cfea65217c06",
+      "mu_git": null,
+      "toursdev": "50b1a65669a0446c155cf37ae24a74609bb0147e880480fc9f84cfea65217c06",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-occupancy-label.inc.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/tour-rate-original-price-svg.inc.php",
+      "canonical": "55ffcdf899651515e3210fefacb97a4ab73a46202bcf75c499d520fa2004aff8",
+      "mu_git": null,
+      "toursdev": "55ffcdf899651515e3210fefacb97a4ab73a46202bcf75c499d520fa2004aff8",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-original-price-svg.inc.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/tour-rate-package-disclosure.inc.php",
+      "canonical": "ddfbd2aa1f3c7653356f543f4b1d3ab5c46a23dbfafe0bbc20903aedf4b92d7d",
+      "mu_git": null,
+      "toursdev": "ddfbd2aa1f3c7653356f543f4b1d3ab5c46a23dbfafe0bbc20903aedf4b92d7d",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-package-disclosure.inc.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/tour-rate-structured-tags.inc.php",
+      "canonical": "76219fce5c3a7f04d0c9fd3b75a11bfaaa37bbb95b98a1876099a58f9d1bfa3b",
+      "mu_git": null,
+      "toursdev": "76219fce5c3a7f04d0c9fd3b75a11bfaaa37bbb95b98a1876099a58f9d1bfa3b",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-structured-tags.inc.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/assets/wayfa-about-v2.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "72385d0df830292bfb70c08c3ff86f25c4a8e41ad13accf0272b9a63bf7f02a1",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-about-v2.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-icons/destination.svg",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "e9415307d64069d9b0fbdb97cdacff8f049d55a89d52fe29cae5b4bdc277047e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-icons/destination.svg",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-icons/inclusions.svg",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "be18237b66f2feeaa05ca6130021f69c25d320945d134219efd1d90b8d6ff602",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-icons/inclusions.svg",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-icons/landmark.svg",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "f9b6aa61f0490963072bf8e2f5bd7d614b70de84d4b7f7ef8222408306da2668",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-icons/landmark.svg",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-icons/next-step.svg",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "2fa2995cc3615c5276ce8a9c6beb0c64200a6fd200983486491a42ee6a3efe6a",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-icons/next-step.svg",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-icons/pace.svg",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "10c97433231d919cb84f7c31fda6a10057ed35794505cf395c42b4618d55b3b9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-icons/pace.svg",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-icons/route.svg",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "bb9f2bab8109fdbf6b1fab0d1dabbc44afd81c5e6dce01ae28c64a5959fcf8db",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-icons/route.svg",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-brand-why-us-svg.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "127be28d4728973da1fdd3821fc5dc6d20b176f10f9dc95d490f404376e26b47",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-brand-why-us-svg.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-destination-card-links.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "f0efe39288cb7896f8f147d63c4806705e277159460acde132cae47242c6d76a",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-destination-card-links.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-elementor-layout.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "0bf8167e210e1a536cb3d974fbd91edfc02566b4bf15731b89827c9c56683fb9",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-elementor-layout.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-featured-listing-parity.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "9f014bc6da051a0244a97cf49bcf97762db78f249a502902f36a11961a7c21fb",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-featured-listing-parity.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-header-controls.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "a602496b8e64d169382e0c5982edc65358acab03a373aa01c0f446dba59abfe3",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-header-controls.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-header-controls.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "0dae81f68ee99d9097c80d5978f4d2c8b37cfb957741e5b356f38dc1e136cd84",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-header-controls.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-hero-background.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "0bc3a9fe056356b20d7acf0bfcdea6629a6fcd33bcfbe63c5be9bd58a811915b",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-hero-background.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-home-hub-nav.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "1a0d0f634b572da6ecd8450a5cae514278a5467e46ea6404bc8473cbe5310458",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-home-hub-nav.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-mobile-lang-destinations.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "30cd3ed6fa3d67f50c63b73249ede82831d61dd3455db4e61646911ebdf8a5c0",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-mobile-lang-destinations.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-mobile-lang-destinations.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "1740e37e2e38bb106988771e353bc4cebd8ba8727d41d4ab7a98925f2594118e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-mobile-lang-destinations.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-navigation-signed-lazy-listings.20261106.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "5fd9091b5c74a394078fac980b8ca6256ea02550d7466983728ad30605ba3a3f",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-navigation-signed-lazy-listings.20261106.js",
+      "status": "other"
+    },
+    {
+      "path": "mu/assets/wayfa-seo-hubs.css",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": null,
+      "wayfa": "b3b2a140264075895da177cde03e00b51c917375ad8b237b4125ca81406420b6",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/wayfa-seo-hubs.css",
+      "status": "other"
+    },
+    {
+      "path": "mu/company-start-reconcile/policy.json",
+      "canonical": "7108762fa323f49b161c31b7fb5c5b0177a89eccf2581be5a7b175b167006d37",
+      "mu_git": null,
+      "toursdev": "7108762fa323f49b161c31b7fb5c5b0177a89eccf2581be5a7b175b167006d37",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/header-market-preferences/assets/preferences.css",
+      "canonical": "9e971835afaada73d26f59bd8e5202d4aff59f584e2b6364cd7378997f9c4fa5",
+      "mu_git": null,
+      "toursdev": "9e971835afaada73d26f59bd8e5202d4aff59f584e2b6364cd7378997f9c4fa5",
+      "wayfa": "9e971835afaada73d26f59bd8e5202d4aff59f584e2b6364cd7378997f9c4fa5",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/header-market-preferences/assets/preferences.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/header-market-preferences/assets/preferences.js",
+      "canonical": "2ef42262ed440768ecedb1e98d51441413512c39a9e1119cd94b5cba51d2f308",
+      "mu_git": null,
+      "toursdev": "2ef42262ed440768ecedb1e98d51441413512c39a9e1119cd94b5cba51d2f308",
+      "wayfa": "4e4fd2f69acc793faaaca230346f6ecd9ebb3c5b51b91a482b59b1d354d0a49e",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/header-market-preferences/assets/preferences.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/brand-options-tags/elementor-tags.php",
+      "canonical": "86bfd237fc9391106b9308598f134fd67fe800ed6b531403b21e3a988eadb307",
+      "mu_git": null,
+      "toursdev": "86bfd237fc9391106b9308598f134fd67fe800ed6b531403b21e3a988eadb307",
+      "wayfa": "86bfd237fc9391106b9308598f134fd67fe800ed6b531403b21e3a988eadb307",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/mad4b-company-task-origin-assets/task-origin.css",
+      "canonical": "a89e0d5bfed1e80e3b9c689ab7001a924a4701d9102c4b3e6a4d06b88d1abe38",
+      "mu_git": null,
+      "toursdev": "a89e0d5bfed1e80e3b9c689ab7001a924a4701d9102c4b3e6a4d06b88d1abe38",
+      "wayfa": "a89e0d5bfed1e80e3b9c689ab7001a924a4701d9102c4b3e6a4d06b88d1abe38",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-company-task-origin-assets/task-origin.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/mad4b-unified-operation-authority/class-mad4b-scp-central-operator-handoff.php",
+      "canonical": "6aea1ffb06a013cc2dfaf25b46d003d15396d30b3f78dc5f6b48a62d33d7173c",
+      "mu_git": null,
+      "toursdev": "6aea1ffb06a013cc2dfaf25b46d003d15396d30b3f78dc5f6b48a62d33d7173c",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-unified-operation-authority/class-mad4b-scp-central-operator-handoff.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/mad4b-unified-operation-authority/class-mad4b-scp-unified-operation-authority.php",
+      "canonical": "db8ed8edceb7c6cde6f10365756bb3119c48bdb1f0b94d0eb31d7937a4b0743e",
+      "mu_git": null,
+      "toursdev": "db8ed8edceb7c6cde6f10365756bb3119c48bdb1f0b94d0eb31d7937a4b0743e",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-unified-operation-authority/class-mad4b-scp-unified-operation-authority.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/mad4b-admin-design-assets/admin-design.css",
+      "canonical": "7dd8e01f58deab2155c3b9a1aff772bf7031a62f465bc519b41e6c54fa953ffd",
+      "mu_git": null,
+      "toursdev": "7dd8e01f58deab2155c3b9a1aff772bf7031a62f465bc519b41e6c54fa953ffd",
+      "wayfa": "7dd8e01f58deab2155c3b9a1aff772bf7031a62f465bc519b41e6c54fa953ffd",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-admin-design-assets/admin-design.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/mad4b-admin-design-assets/admin-design.js",
+      "canonical": "417345327db4c817adb254ec301fc8a37904d686baa4e48aaa642ed4855a273c",
+      "mu_git": null,
+      "toursdev": "417345327db4c817adb254ec301fc8a37904d686baa4e48aaa642ed4855a273c",
+      "wayfa": "417345327db4c817adb254ec301fc8a37904d686baa4e48aaa642ed4855a273c",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-admin-design-assets/admin-design.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/mad4b-support-assets/place-id-finder.js",
+      "canonical": "1162714bb5a3e970c3477bb7919f6c8b45ac2cdfcdf56b4229e88daaf73118a7",
+      "mu_git": null,
+      "toursdev": "1162714bb5a3e970c3477bb7919f6c8b45ac2cdfcdf56b4229e88daaf73118a7",
+      "wayfa": "1162714bb5a3e970c3477bb7919f6c8b45ac2cdfcdf56b4229e88daaf73118a7",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-support-assets/place-id-finder.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/woo-lab-assets/program-calendar-clients.js",
+      "canonical": "ebef9ffc2bf359aba4aa5f42d33dfaa34bbac263b84c184c0a105b7ab4532f24",
+      "mu_git": null,
+      "toursdev": "ebef9ffc2bf359aba4aa5f42d33dfaa34bbac263b84c184c0a105b7ab4532f24",
+      "wayfa": "ebef9ffc2bf359aba4aa5f42d33dfaa34bbac263b84c184c0a105b7ab4532f24",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/woo-lab-assets/program-calendar-clients.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/woo-lab-assets/rate-dates-adapter.js",
+      "canonical": "56cdd14236d1cee1249e8e9dc3d8b68aafac332ff376b41121b05881392ffcc1",
+      "mu_git": null,
+      "toursdev": "56cdd14236d1cee1249e8e9dc3d8b68aafac332ff376b41121b05881392ffcc1",
+      "wayfa": "56cdd14236d1cee1249e8e9dc3d8b68aafac332ff376b41121b05881392ffcc1",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/woo-lab-assets/rate-dates-adapter.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/hybrid-native-selection-assets/native-hybrid.css",
+      "canonical": "18e1e9b0e722d0e66e2ac2293767a1387a81321ba31d9c21c12ca3a4ef7f08ea",
+      "mu_git": null,
+      "toursdev": "18e1e9b0e722d0e66e2ac2293767a1387a81321ba31d9c21c12ca3a4ef7f08ea",
+      "wayfa": "18e1e9b0e722d0e66e2ac2293767a1387a81321ba31d9c21c12ca3a4ef7f08ea",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/hybrid-native-selection-assets/native-hybrid.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/hybrid-native-selection-assets/native-hybrid.js",
+      "canonical": "11886a54bbf1e489b624a91f5e9924fd4a185bb5f72b976560d85ad0ac47098f",
+      "mu_git": null,
+      "toursdev": "11886a54bbf1e489b624a91f5e9924fd4a185bb5f72b976560d85ad0ac47098f",
+      "wayfa": "11886a54bbf1e489b624a91f5e9924fd4a185bb5f72b976560d85ad0ac47098f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/hybrid-native-selection-assets/native-hybrid.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/cart-variations-lab-assets/cart-lab.css",
+      "canonical": "6dbcb7fb6c99b0a99f70e48d22c5034ad59bf79270a02a09f29e9b233e7fd9b2",
+      "mu_git": null,
+      "toursdev": "6dbcb7fb6c99b0a99f70e48d22c5034ad59bf79270a02a09f29e9b233e7fd9b2",
+      "wayfa": "6dbcb7fb6c99b0a99f70e48d22c5034ad59bf79270a02a09f29e9b233e7fd9b2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/cart-variations-lab-assets/cart-lab.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/cart-variations-lab-assets/cart-lab.js",
+      "canonical": "782e57132503f535d6430f8c95066e171eeea0b8ea2f1dc97c70877436352752",
+      "mu_git": null,
+      "toursdev": "782e57132503f535d6430f8c95066e171eeea0b8ea2f1dc97c70877436352752",
+      "wayfa": "782e57132503f535d6430f8c95066e171eeea0b8ea2f1dc97c70877436352752",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/cart-variations-lab-assets/cart-lab.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/cart-variations-lab-assets/hybrid-native-selection.inc.php",
+      "canonical": "6bbede99de972f2b7e7c08f1fb3bc2540ede4ac499d4a7385967cd85bf56a583",
+      "mu_git": null,
+      "toursdev": "6bbede99de972f2b7e7c08f1fb3bc2540ede4ac499d4a7385967cd85bf56a583",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/cart-variations-lab-assets/hybrid-native-selection.inc.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/booking-config-validation-guard.php",
+      "canonical": "be7cfc2f887337f385b279d4e7ad0f96983298a7e915418f975f8c33ff00cbbb",
+      "mu_git": null,
+      "toursdev": "be7cfc2f887337f385b279d4e7ad0f96983298a7e915418f975f8c33ff00cbbb",
+      "wayfa": "be7cfc2f887337f385b279d4e7ad0f96983298a7e915418f975f8c33ff00cbbb",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/booking-config-validation-guard.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/booking-preview-bridge.php",
+      "canonical": "29bdb6c71fe5d4ec160b7e03f141eb6c73217ff1f64361e1d1c54aeeb498c373",
+      "mu_git": null,
+      "toursdev": "29bdb6c71fe5d4ec160b7e03f141eb6c73217ff1f64361e1d1c54aeeb498c373",
+      "wayfa": "29bdb6c71fe5d4ec160b7e03f141eb6c73217ff1f64361e1d1c54aeeb498c373",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/booking-preview-bridge.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/commerce-suite-release-certification-v1.php",
+      "canonical": "9044da7fe808402d3db460f01a351bc9da45f316b13f2a26032eb6077c8e841c",
+      "mu_git": null,
+      "toursdev": "9044da7fe808402d3db460f01a351bc9da45f316b13f2a26032eb6077c8e841c",
+      "wayfa": "9044da7fe808402d3db460f01a351bc9da45f316b13f2a26032eb6077c8e841c",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/commerce-suite-release-certification-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/company-term-eligibility-v1.php",
+      "canonical": "5c704ff0895718182e28b17f8d9e682849715f1307264bba8d3a249173d0e2de",
+      "mu_git": null,
+      "toursdev": "5c704ff0895718182e28b17f8d9e682849715f1307264bba8d3a249173d0e2de",
+      "wayfa": "5c704ff0895718182e28b17f8d9e682849715f1307264bba8d3a249173d0e2de",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/company-term-eligibility-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/cpt-product-price-compat.php",
+      "canonical": "5ae937f5e87a559c6c28532ef46200a55bf126e904a07b073352c3f6e2315ee6",
+      "mu_git": null,
+      "toursdev": "729a363b1a3552b339716b4118452d9ba8c7c8970e2887683df2cf735cdb7b5e",
+      "wayfa": "729a363b1a3552b339716b4118452d9ba8c7c8970e2887683df2cf735cdb7b5e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/cpt-product-price-compat.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/cpt-woo-rate-guard.php",
+      "canonical": "2078860c561303b073ae4bb18098e3ac907e0e6327d708567c8e02e640aa865a",
+      "mu_git": null,
+      "toursdev": "2078860c561303b073ae4bb18098e3ac907e0e6327d708567c8e02e640aa865a",
+      "wayfa": "2078860c561303b073ae4bb18098e3ac907e0e6327d708567c8e02e640aa865a",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/cpt-woo-rate-guard.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/elementor-pricing.php",
+      "canonical": "2e41d757d8fb752c67a2aece20ef4d0ba79c5cbefa57811a50dc91b77cff0720",
+      "mu_git": null,
+      "toursdev": "2e41d757d8fb752c67a2aece20ef4d0ba79c5cbefa57811a50dc91b77cff0720",
+      "wayfa": "2e41d757d8fb752c67a2aece20ef4d0ba79c5cbefa57811a50dc91b77cff0720",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/elementor-pricing.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/elementor-visual-pickers.php",
+      "canonical": "02cab32831e611b4db7137510001863a302e5d2bd3d269fe2cfc00534eb31c94",
+      "mu_git": null,
+      "toursdev": "02cab32831e611b4db7137510001863a302e5d2bd3d269fe2cfc00534eb31c94",
+      "wayfa": "02cab32831e611b4db7137510001863a302e5d2bd3d269fe2cfc00534eb31c94",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/elementor-visual-pickers.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/extra-selection-actions.php",
+      "canonical": "f46cbd22a8d5fcfb16d7ae71aaa54e9bc47a9076c470f60e3acda74f24b45a36",
+      "mu_git": null,
+      "toursdev": "8b159b94fa1f1eb895fae0d17865641a90f733ce03f7793bf918c89abfeae8b9",
+      "wayfa": "8b159b94fa1f1eb895fae0d17865641a90f733ce03f7793bf918c89abfeae8b9",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/extra-selection-actions.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/form-booking-intent.php",
+      "canonical": "6ab81994000467f5fe499fc38cd5157f44fda7acdffb6ef26238cde588a84573",
+      "mu_git": null,
+      "toursdev": "6ab81994000467f5fe499fc38cd5157f44fda7acdffb6ef26238cde588a84573",
+      "wayfa": "6ab81994000467f5fe499fc38cd5157f44fda7acdffb6ef26238cde588a84573",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/form-booking-intent.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/form-pricing.php",
+      "canonical": "3acfb2ef8505484e090656b57db5587cddfaa87dd9890528cd1117243d4411dc",
+      "mu_git": null,
+      "toursdev": "3acfb2ef8505484e090656b57db5587cddfaa87dd9890528cd1117243d4411dc",
+      "wayfa": "3acfb2ef8505484e090656b57db5587cddfaa87dd9890528cd1117243d4411dc",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/form-pricing.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/jetengine-pricing.php",
+      "canonical": "0ca89dc9c95951387448a14cf311f85e6941cff5ec7e49c38576ddfb87410053",
+      "mu_git": null,
+      "toursdev": "0ca89dc9c95951387448a14cf311f85e6941cff5ec7e49c38576ddfb87410053",
+      "wayfa": "0ca89dc9c95951387448a14cf311f85e6941cff5ec7e49c38576ddfb87410053",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/jetengine-pricing.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/nationality-source.php",
+      "canonical": "4158f132906efa175aa5dad19f2a759513a6428994fa43286789ca864ab4f736",
+      "mu_git": null,
+      "toursdev": "4158f132906efa175aa5dad19f2a759513a6428994fa43286789ca864ab4f736",
+      "wayfa": "4158f132906efa175aa5dad19f2a759513a6428994fa43286789ca864ab4f736",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/nationality-source.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/package-tier-index.php",
+      "canonical": "a20f80c4d45fe7bfc6436416821e787fa51c8005b7f794b83f5891bd630bfece",
+      "mu_git": null,
+      "toursdev": "a20f80c4d45fe7bfc6436416821e787fa51c8005b7f794b83f5891bd630bfece",
+      "wayfa": "a20f80c4d45fe7bfc6436416821e787fa51c8005b7f794b83f5891bd630bfece",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/package-tier-index.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-adapter-registry-v1.php",
+      "canonical": "2282b4b77f707eb5a74a98cc9f1f2f9a9c381d8d7d99a029ec220fe0f857b0ca",
+      "mu_git": null,
+      "toursdev": "2282b4b77f707eb5a74a98cc9f1f2f9a9c381d8d7d99a029ec220fe0f857b0ca",
+      "wayfa": "2282b4b77f707eb5a74a98cc9f1f2f9a9c381d8d7d99a029ec220fe0f857b0ca",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-adapter-registry-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-blog-native-facets-v1.php",
+      "canonical": "57a7d5d8989846a5cd4da21ae638fb36619e77b9b2fadcc9088481d5ebb0c7ce",
+      "mu_git": null,
+      "toursdev": "57a7d5d8989846a5cd4da21ae638fb36619e77b9b2fadcc9088481d5ebb0c7ce",
+      "wayfa": "57a7d5d8989846a5cd4da21ae638fb36619e77b9b2fadcc9088481d5ebb0c7ce",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-blog-native-facets-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-catalog-context-v1.php",
+      "canonical": "93cebc2377eccc1c496967173075f12d1cd8782979041803428d4ff52ee2148b",
+      "mu_git": null,
+      "toursdev": "93cebc2377eccc1c496967173075f12d1cd8782979041803428d4ff52ee2148b",
+      "wayfa": "93cebc2377eccc1c496967173075f12d1cd8782979041803428d4ff52ee2148b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-catalog-context-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-catalog-price-facet-v1.php",
+      "canonical": "8ad1d09c26c62f7e49fd9bfdb5b98a5cbd5264b6179c9bf645de1714b87b1b20",
+      "mu_git": null,
+      "toursdev": "8ad1d09c26c62f7e49fd9bfdb5b98a5cbd5264b6179c9bf645de1714b87b1b20",
+      "wayfa": "8ad1d09c26c62f7e49fd9bfdb5b98a5cbd5264b6179c9bf645de1714b87b1b20",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-catalog-price-facet-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-company-destination-facet-v1.php",
+      "canonical": "8df1582242ba63603796c2398bd10fe31ef67ba099c39d7701ffe2dad67a0fee",
+      "mu_git": null,
+      "toursdev": "8df1582242ba63603796c2398bd10fe31ef67ba099c39d7701ffe2dad67a0fee",
+      "wayfa": "8df1582242ba63603796c2398bd10fe31ef67ba099c39d7701ffe2dad67a0fee",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-company-destination-facet-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-compatibility-manifest-v1.php",
+      "canonical": "6e8bdd56fecac7e689f7656caf8023a1e81c07dd60a9c1210935c84be2f7783a",
+      "mu_git": null,
+      "toursdev": "6e8bdd56fecac7e689f7656caf8023a1e81c07dd60a9c1210935c84be2f7783a",
+      "wayfa": "6e8bdd56fecac7e689f7656caf8023a1e81c07dd60a9c1210935c84be2f7783a",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-compatibility-manifest-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-context-registry-v2.php",
+      "canonical": "846d85248d999ce540fc7ba475c33bb2e452c86794dcd0e252101e35e8d4ebae",
+      "mu_git": null,
+      "toursdev": "846d85248d999ce540fc7ba475c33bb2e452c86794dcd0e252101e35e8d4ebae",
+      "wayfa": "846d85248d999ce540fc7ba475c33bb2e452c86794dcd0e252101e35e8d4ebae",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-context-registry-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-context-v1.php",
+      "canonical": "fb649ab27d29c38aa82542e2daca1886f94236df1abaa36c092d37d85b0c1f8b",
+      "mu_git": null,
+      "toursdev": "fb649ab27d29c38aa82542e2daca1886f94236df1abaa36c092d37d85b0c1f8b",
+      "wayfa": "fb649ab27d29c38aa82542e2daca1886f94236df1abaa36c092d37d85b0c1f8b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-context-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-destination-commercial-listing-guard-v1.php",
+      "canonical": "6c176de52a09c5a8b482263c35309277b606eddca8b0a23318550c94f60b56e4",
+      "mu_git": null,
+      "toursdev": "6c176de52a09c5a8b482263c35309277b606eddca8b0a23318550c94f60b56e4",
+      "wayfa": "6c176de52a09c5a8b482263c35309277b606eddca8b0a23318550c94f60b56e4",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-destination-commercial-listing-guard-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-destination-term-v1.php",
+      "canonical": "c8613aa6697bd45e0466abd6ad31423e8a498a20f7922f821795f4c7777ca761",
+      "mu_git": null,
+      "toursdev": "c8613aa6697bd45e0466abd6ad31423e8a498a20f7922f821795f4c7777ca761",
+      "wayfa": "c8613aa6697bd45e0466abd6ad31423e8a498a20f7922f821795f4c7777ca761",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-destination-term-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-discovery-search-v1.php",
+      "canonical": "3eb08b4461e100f4f86e22cd7ca321d5cd4c77c4be6fb85850a305f3f8451fbf",
+      "mu_git": null,
+      "toursdev": "3eb08b4461e100f4f86e22cd7ca321d5cd4c77c4be6fb85850a305f3f8451fbf",
+      "wayfa": "3eb08b4461e100f4f86e22cd7ca321d5cd4c77c4be6fb85850a305f3f8451fbf",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-discovery-search-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-form6-candidate-v1.php",
+      "canonical": "a731ae37f1b695faee3fea88a1a9adf71acaf666574b22038ce0b077148f8260",
+      "mu_git": null,
+      "toursdev": "a731ae37f1b695faee3fea88a1a9adf71acaf666574b22038ce0b077148f8260",
+      "wayfa": "a731ae37f1b695faee3fea88a1a9adf71acaf666574b22038ce0b077148f8260",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-candidate-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-form6-date-normalization-v1.php",
+      "canonical": "d28616e05f0d8a718af43e7295ab11877e7f01fcc9bcb058a2a25ee32b64033f",
+      "mu_git": null,
+      "toursdev": "d28616e05f0d8a718af43e7295ab11877e7f01fcc9bcb058a2a25ee32b64033f",
+      "wayfa": "d28616e05f0d8a718af43e7295ab11877e7f01fcc9bcb058a2a25ee32b64033f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-date-normalization-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php",
+      "canonical": "75670945a49d4b2cb8defe194656d58b2649118fc9abba8f36ad5cb67a76a471",
+      "mu_git": null,
+      "toursdev": "1432eea5c39630d7c754514f6592f11cd70759875cd1406bba589ccae67ee6f0",
+      "wayfa": "1432eea5c39630d7c754514f6592f11cd70759875cd1406bba589ccae67ee6f0",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-form6-price-quote-v1.php",
+      "canonical": "13855d53712347a136e8d61bc29da5f980eb2c8ba3e766c2f21c0b9b1aa4d0d9",
+      "mu_git": null,
+      "toursdev": "0804e72518b07587552f00f4ae6666fb92da9e3b52cf45f34e718f5916c62aa0",
+      "wayfa": "0804e72518b07587552f00f4ae6666fb92da9e3b52cf45f34e718f5916c62aa0",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-price-quote-v1.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-form6-source-context-v1.php",
+      "canonical": "96d994d348dffaf1d998a2802e7198950ebe4a829a72fa2de1342f70e62be8bd",
+      "mu_git": null,
+      "toursdev": "b639535c317b676319d7afc9dcf59b0da98ea8be483ddd52a4985bf8fde6180b",
+      "wayfa": "b639535c317b676319d7afc9dcf59b0da98ea8be483ddd52a4985bf8fde6180b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-source-context-v1.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-form6-stay-options-v1.php",
+      "canonical": "6d641c9762ec886aca2770421c31e62ca17d69a115775ca9dd5aac8986f65f41",
+      "mu_git": null,
+      "toursdev": "6d641c9762ec886aca2770421c31e62ca17d69a115775ca9dd5aac8986f65f41",
+      "wayfa": "6d641c9762ec886aca2770421c31e62ca17d69a115775ca9dd5aac8986f65f41",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-stay-options-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-jsf-pagination-v2.php",
+      "canonical": "d8b02fd875f8a6058fe317fd43d009369c68d13d0ec4f619cd4d8fe5ac13d1e6",
+      "mu_git": null,
+      "toursdev": "d8b02fd875f8a6058fe317fd43d009369c68d13d0ec4f619cd4d8fe5ac13d1e6",
+      "wayfa": "d8b02fd875f8a6058fe317fd43d009369c68d13d0ec4f619cd4d8fe5ac13d1e6",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-jsf-pagination-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-commercial-source-registry-v2.php",
+      "canonical": "ddc7317b7fc21bc0fca95eb74c0083f70b025b1b1984472a4f41293bd23ec380",
+      "mu_git": null,
+      "toursdev": "ddc7317b7fc21bc0fca95eb74c0083f70b025b1b1984472a4f41293bd23ec380",
+      "wayfa": "ddc7317b7fc21bc0fca95eb74c0083f70b025b1b1984472a4f41293bd23ec380",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-commercial-source-registry-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-consumer-policy-v1.php",
+      "canonical": "3721a88cf0f33862cd121a8885074fba3869086959cdfebde55ec26968b1dbd7",
+      "mu_git": null,
+      "toursdev": "3721a88cf0f33862cd121a8885074fba3869086959cdfebde55ec26968b1dbd7",
+      "wayfa": "3721a88cf0f33862cd121a8885074fba3869086959cdfebde55ec26968b1dbd7",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-consumer-policy-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-destination-query-guard-v1.php",
+      "canonical": "fb5ed62fe5248f54054b954851ace01c312c46f8bf06a0bd20e069e72c36a92f",
+      "mu_git": null,
+      "toursdev": "fb5ed62fe5248f54054b954851ace01c312c46f8bf06a0bd20e069e72c36a92f",
+      "wayfa": "fb5ed62fe5248f54054b954851ace01c312c46f8bf06a0bd20e069e72c36a92f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-destination-query-guard-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-facet-discovery-v1.php",
+      "canonical": "c28f39b63ae39eae28eaca11c61f6fee7155ceac8f414fb8bfcd77049989b4d3",
+      "mu_git": null,
+      "toursdev": "c28f39b63ae39eae28eaca11c61f6fee7155ceac8f414fb8bfcd77049989b4d3",
+      "wayfa": "c28f39b63ae39eae28eaca11c61f6fee7155ceac8f414fb8bfcd77049989b4d3",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-facet-discovery-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-filter-diagnostics-v1.php",
+      "canonical": "7e90a01826cdc76ac7a0a1b50c5c4e7fb1748c813d942c170c4ace4d789b3ea8",
+      "mu_git": null,
+      "toursdev": "7e90a01826cdc76ac7a0a1b50c5c4e7fb1748c813d942c170c4ace4d789b3ea8",
+      "wayfa": "7e90a01826cdc76ac7a0a1b50c5c4e7fb1748c813d942c170c4ace4d789b3ea8",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-filter-diagnostics-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-filter-policy-v1.php",
+      "canonical": "87e03ab87390f05ddb4870f8bd97597d4a0ecc9812f57873dff2a2afe68c8e78",
+      "mu_git": null,
+      "toursdev": "87e03ab87390f05ddb4870f8bd97597d4a0ecc9812f57873dff2a2afe68c8e78",
+      "wayfa": "87e03ab87390f05ddb4870f8bd97597d4a0ecc9812f57873dff2a2afe68c8e78",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-filter-policy-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-fluent-form-sources-v1.php",
+      "canonical": "d281db598f4a1bf7be6877ee94075b2d49bfeb7b849c520a8e3085c2fc2afa20",
+      "mu_git": null,
+      "toursdev": "d281db598f4a1bf7be6877ee94075b2d49bfeb7b849c520a8e3085c2fc2afa20",
+      "wayfa": "d281db598f4a1bf7be6877ee94075b2d49bfeb7b849c520a8e3085c2fc2afa20",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-fluent-form-sources-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-jetengine-price-v1.php",
+      "canonical": "c69aa54846cf7ee28866fa10c7c3885fbaf4715e6e8a24f5fe33b93006883bd0",
+      "mu_git": null,
+      "toursdev": "c69aa54846cf7ee28866fa10c7c3885fbaf4715e6e8a24f5fe33b93006883bd0",
+      "wayfa": "c69aa54846cf7ee28866fa10c7c3885fbaf4715e6e8a24f5fe33b93006883bd0",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-jetengine-price-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-rate-eligibility-preview-v1.php",
+      "canonical": "b33067985b704d82a24e19e3d7bb344bb8193b6d6706ca49b26e794e051fd5e7",
+      "mu_git": null,
+      "toursdev": "b33067985b704d82a24e19e3d7bb344bb8193b6d6706ca49b26e794e051fd5e7",
+      "wayfa": "b33067985b704d82a24e19e3d7bb344bb8193b6d6706ca49b26e794e051fd5e7",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-rate-eligibility-preview-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-native-typed-source-registry-v1.php",
+      "canonical": "6692338067c84e728f04feecc17563c4acf6ed8ae5fa44c7cda9b85650f0ed8e",
+      "mu_git": null,
+      "toursdev": "6692338067c84e728f04feecc17563c4acf6ed8ae5fa44c7cda9b85650f0ed8e",
+      "wayfa": "6692338067c84e728f04feecc17563c4acf6ed8ae5fa44c7cda9b85650f0ed8e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-native-typed-source-registry-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
+      "canonical": "0857093b54e3aaeab18e706334d3ba061cf38aff4cb70a6c2dff95fa622da17e",
+      "mu_git": null,
+      "toursdev": "0857093b54e3aaeab18e706334d3ba061cf38aff4cb70a6c2dff95fa622da17e",
+      "wayfa": "0857093b54e3aaeab18e706334d3ba061cf38aff4cb70a6c2dff95fa622da17e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-source-field-guard-v1.php",
+      "canonical": "57eb789cfa1695ab0a7565c2962b4ed3c47612e06de1b3a695ca529c742afd48",
+      "mu_git": null,
+      "toursdev": "57eb789cfa1695ab0a7565c2962b4ed3c47612e06de1b3a695ca529c742afd48",
+      "wayfa": "57eb789cfa1695ab0a7565c2962b4ed3c47612e06de1b3a695ca529c742afd48",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-source-field-guard-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-stay-selection-v1.php",
+      "canonical": "392ec4cf151388103ff17935889da616c58cbdf18125e813e5544d7043e4e561",
+      "mu_git": null,
+      "toursdev": "392ec4cf151388103ff17935889da616c58cbdf18125e813e5544d7043e4e561",
+      "wayfa": "392ec4cf151388103ff17935889da616c58cbdf18125e813e5544d7043e4e561",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-stay-selection-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-taxonomy-archive-v1.php",
+      "canonical": "1146ada07c377d8e6057977b1fff6f1b5397513e81fbd4a910679ba8ad35e86e",
+      "mu_git": null,
+      "toursdev": "1146ada07c377d8e6057977b1fff6f1b5397513e81fbd4a910679ba8ad35e86e",
+      "wayfa": "1146ada07c377d8e6057977b1fff6f1b5397513e81fbd4a910679ba8ad35e86e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-taxonomy-archive-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-tour-pricing-entry-v1.php",
+      "canonical": "77a9d85da7932974edbb24e6d607a6def2f06ff60ef9435e3e4312391331b282",
+      "mu_git": null,
+      "toursdev": "f44f93b789a11ebbf669ad83f0145eeb271d92ef5a7a74a79d85e8f85dd3e860",
+      "wayfa": "f44f93b789a11ebbf669ad83f0145eeb271d92ef5a7a74a79d85e8f85dd3e860",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-tour-pricing-entry-v1.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php",
+      "canonical": "ce5730139df6b94ef950ac3372a499732e6210916a8b7501f84a898d975d392f",
+      "mu_git": null,
+      "toursdev": "ce5730139df6b94ef950ac3372a499732e6210916a8b7501f84a898d975d392f",
+      "wayfa": "ce5730139df6b94ef950ac3372a499732e6210916a8b7501f84a898d975d392f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/presentation-transport-context-v1.php",
+      "canonical": "5fee42ff22752addb65a05593a67c94c7f6918562f7910b533789fe88c241808",
+      "mu_git": null,
+      "toursdev": "5fee42ff22752addb65a05593a67c94c7f6918562f7910b533789fe88c241808",
+      "wayfa": "5fee42ff22752addb65a05593a67c94c7f6918562f7910b533789fe88c241808",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-transport-context-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/pricing-legacy-template-tags.php",
+      "canonical": "d0da457b8f8120bf27e456b357d7f4bf1e12895c486a752bd12452e77619f752",
+      "mu_git": null,
+      "toursdev": "d0da457b8f8120bf27e456b357d7f4bf1e12895c486a752bd12452e77619f752",
+      "wayfa": "d0da457b8f8120bf27e456b357d7f4bf1e12895c486a752bd12452e77619f752",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/pricing-legacy-template-tags.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/rate-actions-styles.php",
+      "canonical": "bd5e7a5e08ea7f2586a4c911f9548add56009081a3cc8300377d65c36c170e1f",
+      "mu_git": null,
+      "toursdev": "bd5e7a5e08ea7f2586a4c911f9548add56009081a3cc8300377d65c36c170e1f",
+      "wayfa": "bd5e7a5e08ea7f2586a4c911f9548add56009081a3cc8300377d65c36c170e1f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/rate-actions-styles.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/rate-selection-actions.php",
+      "canonical": "8af40e2a681ddbc6935e20f4b77698822b4228f4d7f194c087e4ae3ba6d3bf10",
+      "mu_git": null,
+      "toursdev": "8af40e2a681ddbc6935e20f4b77698822b4228f4d7f194c087e4ae3ba6d3bf10",
+      "wayfa": "8af40e2a681ddbc6935e20f4b77698822b4228f4d7f194c087e4ae3ba6d3bf10",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/rate-selection-actions.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-program-source-contract-v1.php",
+      "canonical": "43c30c0637b3dbdd0cf728f6476591ab3e4c3703c02fb109acc6c950b4b19676",
+      "mu_git": null,
+      "toursdev": "43c30c0637b3dbdd0cf728f6476591ab3e4c3703c02fb109acc6c950b4b19676",
+      "wayfa": "43c30c0637b3dbdd0cf728f6476591ab3e4c3703c02fb109acc6c950b4b19676",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-program-source-contract-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-ajax-context.php",
+      "canonical": "0a4270240ae6e743add93a0cc6fdaaf44181a378012cb0639e6fb1291e0fa2d9",
+      "mu_git": null,
+      "toursdev": "0a4270240ae6e743add93a0cc6fdaaf44181a378012cb0639e6fb1291e0fa2d9",
+      "wayfa": "0a4270240ae6e743add93a0cc6fdaaf44181a378012cb0639e6fb1291e0fa2d9",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-ajax-context.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-availability-query-isolation.php",
+      "canonical": "1a9cb69a4e56b3865e208886fed4c1bd8e13b2dd64688811b7fdf7e236b39d8f",
+      "mu_git": null,
+      "toursdev": "1a9cb69a4e56b3865e208886fed4c1bd8e13b2dd64688811b7fdf7e236b39d8f",
+      "wayfa": "1a9cb69a4e56b3865e208886fed4c1bd8e13b2dd64688811b7fdf7e236b39d8f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-availability-query-isolation.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-dynamic-search.php",
+      "canonical": "332a589e67168cd17a52676c6fe1f801410f6b2fe1720f5afd3103b8f5356864",
+      "mu_git": null,
+      "toursdev": "332a589e67168cd17a52676c6fe1f801410f6b2fe1720f5afd3103b8f5356864",
+      "wayfa": "332a589e67168cd17a52676c6fe1f801410f6b2fe1720f5afd3103b8f5356864",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-dynamic-search.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-eligible-query.php",
+      "canonical": "be353104a78bbe6324b7af976989441673bb65e8985693bc03607a2624e05ccb",
+      "mu_git": null,
+      "toursdev": "78a9fce1d191972caa8f0373b98ef920019177102fca391099009c99ee1b4fd3",
+      "wayfa": "78a9fce1d191972caa8f0373b98ef920019177102fca391099009c99ee1b4fd3",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-eligible-query.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-facets-from-query.php",
+      "canonical": "b9b1a426f8615fec324b5684566268bec690955e457f75796bc804b82b9e190b",
+      "mu_git": null,
+      "toursdev": "b9b1a426f8615fec324b5684566268bec690955e457f75796bc804b82b9e190b",
+      "wayfa": "b9b1a426f8615fec324b5684566268bec690955e457f75796bc804b82b9e190b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-facets-from-query.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-filter-url-context.php",
+      "canonical": "7e8b6ff49b2162a16ba2687ecda8ef5feebb8cc03309ff6eb8c57d3e67c513be",
+      "mu_git": null,
+      "toursdev": "7e8b6ff49b2162a16ba2687ecda8ef5feebb8cc03309ff6eb8c57d3e67c513be",
+      "wayfa": "7e8b6ff49b2162a16ba2687ecda8ef5feebb8cc03309ff6eb8c57d3e67c513be",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-filter-url-context.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-package-filter-options.php",
+      "canonical": "2fb00f0b1d16d213f47739b7c71a2450b987da65510c9dd7e16e4a9e60b10649",
+      "mu_git": null,
+      "toursdev": "2fb00f0b1d16d213f47739b7c71a2450b987da65510c9dd7e16e4a9e60b10649",
+      "wayfa": "2fb00f0b1d16d213f47739b7c71a2450b987da65510c9dd7e16e4a9e60b10649",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-package-filter-options.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-related-options.php",
+      "canonical": "9efa1aeb536e7dac6b85241cf2bc50b19c08b041e26cd76cff31e7d367affe85",
+      "mu_git": null,
+      "toursdev": "9efa1aeb536e7dac6b85241cf2bc50b19c08b041e26cd76cff31e7d367affe85",
+      "wayfa": "9efa1aeb536e7dac6b85241cf2bc50b19c08b041e26cd76cff31e7d367affe85",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-related-options.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-season-filter-options.php",
+      "canonical": "3a7071aade6fc1086bdb0b62798e6e6281e41f77095458f3511302170f97950c",
+      "mu_git": null,
+      "toursdev": "3a7071aade6fc1086bdb0b62798e6e6281e41f77095458f3511302170f97950c",
+      "wayfa": "3a7071aade6fc1086bdb0b62798e6e6281e41f77095458f3511302170f97950c",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-season-filter-options.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-season-url-context.php",
+      "canonical": "f8abacf7822614ce676b696a642b49c9f7bfb0332db3595420d91059d7743a82",
+      "mu_git": null,
+      "toursdev": "f8abacf7822614ce676b696a642b49c9f7bfb0332db3595420d91059d7743a82",
+      "wayfa": "f8abacf7822614ce676b696a642b49c9f7bfb0332db3595420d91059d7743a82",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-season-url-context.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-seed-bridge-v1.php",
+      "canonical": "15604db0ddcf3b83684ecea8c0f4bbb70d34889f0776bebbc8d5fb6acbd1476b",
+      "mu_git": null,
+      "toursdev": "15604db0ddcf3b83684ecea8c0f4bbb70d34889f0776bebbc8d5fb6acbd1476b",
+      "wayfa": "15604db0ddcf3b83684ecea8c0f4bbb70d34889f0776bebbc8d5fb6acbd1476b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-seed-bridge-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/tour-rate-semantic-reference-v1.php",
+      "canonical": "15fa3d4537ca668d160b8b81f475e7a64097b592fb611ccc2cfeea39894834be",
+      "mu_git": null,
+      "toursdev": "15fa3d4537ca668d160b8b81f475e7a64097b592fb611ccc2cfeea39894834be",
+      "wayfa": "15fa3d4537ca668d160b8b81f475e7a64097b592fb611ccc2cfeea39894834be",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/tour-rate-semantic-reference-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/woocommerce-booking-configuration.php",
+      "canonical": "565b581f1fd276566b91026e70d96e0e04a4e02f59750c1cfc22629a64593223",
+      "mu_git": null,
+      "toursdev": "565b581f1fd276566b91026e70d96e0e04a4e02f59750c1cfc22629a64593223",
+      "wayfa": "565b581f1fd276566b91026e70d96e0e04a4e02f59750c1cfc22629a64593223",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/woocommerce-booking-configuration.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/adapters/woocommerce-pricing.php",
+      "canonical": "e757d17af23aec313d7340b730fec13d2971d412c307baad86995319d95e40b2",
+      "mu_git": null,
+      "toursdev": "e757d17af23aec313d7340b730fec13d2971d412c307baad86995319d95e40b2",
+      "wayfa": "e757d17af23aec313d7340b730fec13d2971d412c307baad86995319d95e40b2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/woocommerce-pricing.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/admin/cpt-woo-rate-link.php",
+      "canonical": "0f7e7271acb3ce8bcf857700d742395f8abd84e3d453f6b83af538b32e23ee7e",
+      "mu_git": null,
+      "toursdev": "0f7e7271acb3ce8bcf857700d742395f8abd84e3d453f6b83af538b32e23ee7e",
+      "wayfa": "0f7e7271acb3ce8bcf857700d742395f8abd84e3d453f6b83af538b32e23ee7e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/cpt-woo-rate-link.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/admin/pricing-policy-readiness.php",
+      "canonical": "3a9995a2c9d89387d3f82d262444f2211b9f72df2b60eb0b34ca1fe2ba233f62",
+      "mu_git": null,
+      "toursdev": "3a9995a2c9d89387d3f82d262444f2211b9f72df2b60eb0b34ca1fe2ba233f62",
+      "wayfa": "3a9995a2c9d89387d3f82d262444f2211b9f72df2b60eb0b34ca1fe2ba233f62",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/pricing-policy-readiness.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/admin/rate-generation.php",
+      "canonical": "88fd57e9926fc86f261785c3d8e6102de12ad7b2ef299a49bd00c609a2dd5a8a",
+      "mu_git": null,
+      "toursdev": "88fd57e9926fc86f261785c3d8e6102de12ad7b2ef299a49bd00c609a2dd5a8a",
+      "wayfa": "88fd57e9926fc86f261785c3d8e6102de12ad7b2ef299a49bd00c609a2dd5a8a",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/rate-generation.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/admin/woocommerce-financial-panel.php",
+      "canonical": "09c196801aa37242c820187167967ff5de5468380b8c22e39db639fe1d27ebdb",
+      "mu_git": null,
+      "toursdev": "09c196801aa37242c820187167967ff5de5468380b8c22e39db639fe1d27ebdb",
+      "wayfa": "09c196801aa37242c820187167967ff5de5468380b8c22e39db639fe1d27ebdb",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/woocommerce-financial-panel.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/admin/woocommerce-refund-recheck.php",
+      "canonical": "8600a1b382093b007ac03fb0d2d587f616015ff3f84b55552cdad0fd2bdc9095",
+      "mu_git": null,
+      "toursdev": "8600a1b382093b007ac03fb0d2d587f616015ff3f84b55552cdad0fd2bdc9095",
+      "wayfa": "8600a1b382093b007ac03fb0d2d587f616015ff3f84b55552cdad0fd2bdc9095",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/woocommerce-refund-recheck.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-fluent-projection-v1.js",
+      "canonical": "95b34dcb823f100b9f571052f4bd94beb9c74e3941f7c29d04b0b400c9bb95d8",
+      "mu_git": null,
+      "toursdev": "50b69facf68c01982b1a476f510ce533d3e1c46ab6cd52276b4675c57acc96dc",
+      "wayfa": "50b69facf68c01982b1a476f510ce533d3e1c46ab6cd52276b4675c57acc96dc",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-projection-v1.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-fluent-quote-20261118-sole-stay-review-v2.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "bb72b60233a88ca0834401d826048dd2ecaad27cd7e013aeafa04fe33346bf2e",
+      "wayfa": "bb72b60233a88ca0834401d826048dd2ecaad27cd7e013aeafa04fe33346bf2e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-20261118-sole-stay-review-v2.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-fluent-quote-v1-1076cadc4a383fb0.js",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "1076cadc4a383fb0216d3feaa8588302cff0908fa3172bd7be9d4b640cad214e",
+      "wayfa": "1076cadc4a383fb0216d3feaa8588302cff0908fa3172bd7be9d4b640cad214e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1-1076cadc4a383fb0.js",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-fluent-quote-v1.js",
+      "canonical": "f3c29926bfd38de74e39d469a4fcaab3f76f5d17fd3344c37298b9d6cd31795d",
+      "mu_git": "d4dd0b72092156b4cc248ae63da20bb22ab1ada6df3352a8a700950b9da0785f",
+      "toursdev": "1076cadc4a383fb0216d3feaa8588302cff0908fa3172bd7be9d4b640cad214e",
+      "wayfa": "1076cadc4a383fb0216d3feaa8588302cff0908fa3172bd7be9d4b640cad214e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js",
+      "status": "duplicate_conflict"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-jsf-pagination-v2.js",
+      "canonical": "018dc429aa613bfc33d9911ec06bfde78b10a155ff723efb4ba01a73a7b2bc8d",
+      "mu_git": null,
+      "toursdev": "018dc429aa613bfc33d9911ec06bfde78b10a155ff723efb4ba01a73a7b2bc8d",
+      "wayfa": "018dc429aa613bfc33d9911ec06bfde78b10a155ff723efb4ba01a73a7b2bc8d",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-jsf-pagination-v2.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-media-visibility-v1.js",
+      "canonical": "4526db050a9cefc2edd8b960079c03fb470c37ab98f06cf0b44970e5f303d53b",
+      "mu_git": null,
+      "toursdev": "4526db050a9cefc2edd8b960079c03fb470c37ab98f06cf0b44970e5f303d53b",
+      "wayfa": "4526db050a9cefc2edd8b960079c03fb470c37ab98f06cf0b44970e5f303d53b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-media-visibility-v1.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-media-visibility.css",
+      "canonical": "ae50283bbca28eb712445ac758af61b26c936fa14e7b37f9df73b0b8c8b4da41",
+      "mu_git": null,
+      "toursdev": "ae50283bbca28eb712445ac758af61b26c936fa14e7b37f9df73b0b8c8b4da41",
+      "wayfa": "ae50283bbca28eb712445ac758af61b26c936fa14e7b37f9df73b0b8c8b4da41",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-media-visibility.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-pricing-basis-v1.css",
+      "canonical": "142a493d62c7d93038ab46f1005a1111b4ac5c9b1d3b5c745b984909928ea7c9",
+      "mu_git": "de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804",
+      "toursdev": "de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804",
+      "wayfa": "de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-pricing-basis-v1.css",
+      "status": "duplicate_conflict"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-selection-state-v1.js",
+      "canonical": "8d71f052fb8d5929d1b3a4906c8a123806d6b16aac49ae851ed4da153ad39154",
+      "mu_git": null,
+      "toursdev": "3f8e518f098bd461813d4e4ed223f990847a630154fa7cda9e31448c6918c49d",
+      "wayfa": "5f0dfc3a62e0e8bfca2c21a7af8a9eb2c343eb8f58aae18bbe8072af5e486508",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-selection-state-v1.js",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-tour-price-first-qa.css",
+      "canonical": "c6206a8f471e44d4e42dbdcc07ea9cbd88d3bcfd50c9ff51dbc35ba49fa4e02c",
+      "mu_git": null,
+      "toursdev": "c6206a8f471e44d4e42dbdcc07ea9cbd88d3bcfd50c9ff51dbc35ba49fa4e02c",
+      "wayfa": null,
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-tour-price-first-qa.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/accommodation-component-quote-v1.php",
+      "canonical": "2ee496ac374a1b3bfc2d19203aa2b2214bb3b72d2e27bfe4bc3e8ce74c505ee6",
+      "mu_git": null,
+      "toursdev": "2ee496ac374a1b3bfc2d19203aa2b2214bb3b72d2e27bfe4bc3e8ce74c505ee6",
+      "wayfa": "2ee496ac374a1b3bfc2d19203aa2b2214bb3b72d2e27bfe4bc3e8ce74c505ee6",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/accommodation-component-quote-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/booking-v2-component-shadow-v1.php",
+      "canonical": "3bb701a521ebe1aef4fde113fe099cc967e9108c6ddc650f75262186524d59a4",
+      "mu_git": null,
+      "toursdev": "3bb701a521ebe1aef4fde113fe099cc967e9108c6ddc650f75262186524d59a4",
+      "wayfa": "3bb701a521ebe1aef4fde113fe099cc967e9108c6ddc650f75262186524d59a4",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/booking-v2-component-shadow-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/commercial-component-shadow-v1.php",
+      "canonical": "10d642a629dd61825a002ecc87bf7ff17f282f06a785ae5b900a9f7a0aafc3f7",
+      "mu_git": null,
+      "toursdev": "10d642a629dd61825a002ecc87bf7ff17f282f06a785ae5b900a9f7a0aafc3f7",
+      "wayfa": "10d642a629dd61825a002ecc87bf7ff17f282f06a785ae5b900a9f7a0aafc3f7",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/commercial-component-shadow-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/field-shape-contract-v1.php",
+      "canonical": "e1054643d0b9df489ccda86ab39ae0e617dc2679f60d822e2686a21970ed5940",
+      "mu_git": null,
+      "toursdev": "e1054643d0b9df489ccda86ab39ae0e617dc2679f60d822e2686a21970ed5940",
+      "wayfa": "e1054643d0b9df489ccda86ab39ae0e617dc2679f60d822e2686a21970ed5940",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/field-shape-contract-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/intake-rate-handoff-v1.php",
+      "canonical": "c2c87d901fb63c9641c3b6848afcf5a15b46dbd254d80c4f9697c1093577dc0d",
+      "mu_git": null,
+      "toursdev": "c2c87d901fb63c9641c3b6848afcf5a15b46dbd254d80c4f9697c1093577dc0d",
+      "wayfa": "c2c87d901fb63c9641c3b6848afcf5a15b46dbd254d80c4f9697c1093577dc0d",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/intake-rate-handoff-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/native-package-quote-shadow-v1.php",
+      "canonical": "44f75ed6c01936fb152614789e09a8258d0cfb72036bcb47653f99aba5c0d40f",
+      "mu_git": null,
+      "toursdev": "44f75ed6c01936fb152614789e09a8258d0cfb72036bcb47653f99aba5c0d40f",
+      "wayfa": "44f75ed6c01936fb152614789e09a8258d0cfb72036bcb47653f99aba5c0d40f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/native-package-quote-shadow-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/package-readiness-shadow-v1.php",
+      "canonical": "29772459805a904d03cf7f5ffb34f429801363f0b17e089abac9b3c02d79731c",
+      "mu_git": null,
+      "toursdev": "29772459805a904d03cf7f5ffb34f429801363f0b17e089abac9b3c02d79731c",
+      "wayfa": "29772459805a904d03cf7f5ffb34f429801363f0b17e089abac9b3c02d79731c",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/package-readiness-shadow-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/primary-tour-query-context-v1.php",
+      "canonical": "aff0104efe7630707d8314597b7be551dcf91e5b701b977649a397bf14c1a3ab",
+      "mu_git": null,
+      "toursdev": "aff0104efe7630707d8314597b7be551dcf91e5b701b977649a397bf14c1a3ab",
+      "wayfa": "aff0104efe7630707d8314597b7be551dcf91e5b701b977649a397bf14c1a3ab",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/primary-tour-query-context-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/property-rate-source-audit-v1.php",
+      "canonical": "91ccc7db384fecd89bb88e9b3449abd5fd2dde06a2b23782c28c6d49bc40de25",
+      "mu_git": null,
+      "toursdev": "91ccc7db384fecd89bb88e9b3449abd5fd2dde06a2b23782c28c6d49bc40de25",
+      "wayfa": "91ccc7db384fecd89bb88e9b3449abd5fd2dde06a2b23782c28c6d49bc40de25",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/property-rate-source-audit-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/property-relation-shadow-v1.php",
+      "canonical": "e1fc5fcaf8316ab4e6bb1f4d66ecbfa3d091b038e1c15b41e52c39c756d83207",
+      "mu_git": null,
+      "toursdev": "e1fc5fcaf8316ab4e6bb1f4d66ecbfa3d091b038e1c15b41e52c39c756d83207",
+      "wayfa": "e1fc5fcaf8316ab4e6bb1f4d66ecbfa3d091b038e1c15b41e52c39c756d83207",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/property-relation-shadow-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/tour-stay-commercial-readiness-v1.php",
+      "canonical": "68acea9428c6a783a337f8f7b47ffdf65b2eb2b79e018c7889685a4cbf0b9906",
+      "mu_git": null,
+      "toursdev": "68acea9428c6a783a337f8f7b47ffdf65b2eb2b79e018c7889685a4cbf0b9906",
+      "wayfa": "68acea9428c6a783a337f8f7b47ffdf65b2eb2b79e018c7889685a4cbf0b9906",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/tour-stay-commercial-readiness-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/contracts/unit-rate-contract-v1.php",
+      "canonical": "78f3cf9a5bdebc0c85f8049a2158eaba36c70ef8ccd243a148b376f736dc6f00",
+      "mu_git": null,
+      "toursdev": "78f3cf9a5bdebc0c85f8049a2158eaba36c70ef8ccd243a148b376f736dc6f00",
+      "wayfa": "78f3cf9a5bdebc0c85f8049a2158eaba36c70ef8ccd243a148b376f736dc6f00",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/unit-rate-contract-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/core.php",
+      "canonical": "73e2b2afbdc2723bd461fa9b91ab3e62b1565ba28f50d25df76095c53336e4e6",
+      "mu_git": null,
+      "toursdev": "73e2b2afbdc2723bd461fa9b91ab3e62b1565ba28f50d25df76095c53336e4e6",
+      "wayfa": "73e2b2afbdc2723bd461fa9b91ab3e62b1565ba28f50d25df76095c53336e4e6",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/core.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/accommodation-assignment.php",
+      "canonical": "6b9128ef3ed9a540537130554a4c9b344c45bcd60fc4b0a3a16531ef66e725b8",
+      "mu_git": null,
+      "toursdev": "6b9128ef3ed9a540537130554a4c9b344c45bcd60fc4b0a3a16531ef66e725b8",
+      "wayfa": "edfdfa4b7ca5ad0c3d2b8652a103e05f58d3fffdf84807192f64fa78a71a2bf8",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/accommodation-assignment.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/audience-resolver.php",
+      "canonical": "d9d8346bd455ae7321a7f77223075b1b0eadbcbb48bd0bbf666da6ff19dd9a7f",
+      "mu_git": null,
+      "toursdev": "2340afcd5d82f41c36650ab27bdb583bfa81ed780d6bcae84761f4aa5bcbdc23",
+      "wayfa": "2340afcd5d82f41c36650ab27bdb583bfa81ed780d6bcae84761f4aa5bcbdc23",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/audience-resolver.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/booking-addons.php",
+      "canonical": "41240a14778ea7deeaa5e0b1e15c6c134c519ae789dfffe86a82b141a8897d0e",
+      "mu_git": null,
+      "toursdev": "241fd6b5e416c77574beca7f75604d97746dca04143215c2fcc93f1fbc6f1d57",
+      "wayfa": "241fd6b5e416c77574beca7f75604d97746dca04143215c2fcc93f1fbc6f1d57",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-addons.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/booking-cart-v2.php",
+      "canonical": "37d5f5c8eaa39a39b0b55f5a57a719f91c9699c2e5b25df16208d9fbc68b40e3",
+      "mu_git": null,
+      "toursdev": "37d5f5c8eaa39a39b0b55f5a57a719f91c9699c2e5b25df16208d9fbc68b40e3",
+      "wayfa": "37d5f5c8eaa39a39b0b55f5a57a719f91c9699c2e5b25df16208d9fbc68b40e3",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-cart-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/booking-configuration-quote-readonly-v2.php",
+      "canonical": "91b334212ace0f0ec1ca4ab09354930c08cdc1db0e677089b3bdeac048d84cb2",
+      "mu_git": null,
+      "toursdev": "91b334212ace0f0ec1ca4ab09354930c08cdc1db0e677089b3bdeac048d84cb2",
+      "wayfa": "91b334212ace0f0ec1ca4ab09354930c08cdc1db0e677089b3bdeac048d84cb2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-configuration-quote-readonly-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/booking-configuration-v2.php",
+      "canonical": "d1cfdb26a334e0f1d81ed685f3885f150e050354bd54d5865bd7e49117c9af48",
+      "mu_git": null,
+      "toursdev": "ba32ba36f4ccd020583f0bd2f0ed641d972bf31da593cf3647ea146f71a1a9b5",
+      "wayfa": "ba32ba36f4ccd020583f0bd2f0ed641d972bf31da593cf3647ea146f71a1a9b5",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-configuration-v2.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/booking-modifiers.php",
+      "canonical": "0608abb4a48d7617b67d65ed1c66655d983076a9636ae4f91cf8e98e01cb0dc2",
+      "mu_git": null,
+      "toursdev": "0608abb4a48d7617b67d65ed1c66655d983076a9636ae4f91cf8e98e01cb0dc2",
+      "wayfa": "0608abb4a48d7617b67d65ed1c66655d983076a9636ae4f91cf8e98e01cb0dc2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-modifiers.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/campaign-event-v1.php",
+      "canonical": "29e08898439eaaee8d9c931a6970136bd4b2a058f103923935b836d7e390f8de",
+      "mu_git": null,
+      "toursdev": "29e08898439eaaee8d9c931a6970136bd4b2a058f103923935b836d7e390f8de",
+      "wayfa": "29e08898439eaaee8d9c931a6970136bd4b2a058f103923935b836d7e390f8de",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/campaign-event-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/composite-quote.php",
+      "canonical": "67bb006ff55ba5328e20ca7db60cf705561fa61ecff2107d3afdc72366bcaab2",
+      "mu_git": null,
+      "toursdev": "67bb006ff55ba5328e20ca7db60cf705561fa61ecff2107d3afdc72366bcaab2",
+      "wayfa": "67bb006ff55ba5328e20ca7db60cf705561fa61ecff2107d3afdc72366bcaab2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/composite-quote.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/currency-provider.php",
+      "canonical": "c43eb6a18c66a3b4999431193dfcee7684fef7b7d303bf92a48a59b24ffa9491",
+      "mu_git": null,
+      "toursdev": "c43eb6a18c66a3b4999431193dfcee7684fef7b7d303bf92a48a59b24ffa9491",
+      "wayfa": "c43eb6a18c66a3b4999431193dfcee7684fef7b7d303bf92a48a59b24ffa9491",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/currency-provider.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/dynamic-option-sources.php",
+      "canonical": "65ea09d4b9ffe4c1ba61c62398afcb8931a55079666a05a56f389e4d4f7fa9c4",
+      "mu_git": null,
+      "toursdev": "65ea09d4b9ffe4c1ba61c62398afcb8931a55079666a05a56f389e4d4f7fa9c4",
+      "wayfa": "65ea09d4b9ffe4c1ba61c62398afcb8931a55079666a05a56f389e4d4f7fa9c4",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/dynamic-option-sources.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/extra-source-quote.php",
+      "canonical": "8736e69492876487a2de5a96c7ea26e2951641b5a866dbc9b173be6da2d5cf78",
+      "mu_git": null,
+      "toursdev": "92555f19c45bf9fc96e0ca0df2bf57f5356f101c4ad2505914e4460402c71913",
+      "wayfa": "92555f19c45bf9fc96e0ca0df2bf57f5356f101c4ad2505914e4460402c71913",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/extra-source-quote.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-field-choices-readonly.php",
+      "canonical": "82bb7d29ea0dfe15031388c47839b9cadc82409613d7ee871536a66582312407",
+      "mu_git": null,
+      "toursdev": "82bb7d29ea0dfe15031388c47839b9cadc82409613d7ee871536a66582312407",
+      "wayfa": "82bb7d29ea0dfe15031388c47839b9cadc82409613d7ee871536a66582312407",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-field-choices-readonly.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-inheritance.php",
+      "canonical": "e6724fa35c4a495e755ad98bb9d103619fa44075916db6fb0ee22dbe16157fab",
+      "mu_git": null,
+      "toursdev": "e6724fa35c4a495e755ad98bb9d103619fa44075916db6fb0ee22dbe16157fab",
+      "wayfa": "e6724fa35c4a495e755ad98bb9d103619fa44075916db6fb0ee22dbe16157fab",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-inheritance.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-ledger.php",
+      "canonical": "01c10dbf6f382bbf68a39b6b7e012141bcd4aba72e0f30800f50fdd611389446",
+      "mu_git": null,
+      "toursdev": "01c10dbf6f382bbf68a39b6b7e012141bcd4aba72e0f30800f50fdd611389446",
+      "wayfa": "01c10dbf6f382bbf68a39b6b7e012141bcd4aba72e0f30800f50fdd611389446",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-ledger.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-order-adapter.php",
+      "canonical": "3c49ce0dd17dddcad0f45fcdf83700aa83a186d28ec221b6b27f8d8fae980a11",
+      "mu_git": null,
+      "toursdev": "3c49ce0dd17dddcad0f45fcdf83700aa83a186d28ec221b6b27f8d8fae980a11",
+      "wayfa": "3c49ce0dd17dddcad0f45fcdf83700aa83a186d28ec221b6b27f8d8fae980a11",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-order-adapter.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-order-snapshot.php",
+      "canonical": "b631fee675da79ede8c5080cd6c8e78ed200add2649829a6e7991607f0163c16",
+      "mu_git": null,
+      "toursdev": "b631fee675da79ede8c5080cd6c8e78ed200add2649829a6e7991607f0163c16",
+      "wayfa": "b631fee675da79ede8c5080cd6c8e78ed200add2649829a6e7991607f0163c16",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-order-snapshot.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-policy-admin.php",
+      "canonical": "f38823d9814c09771d10855feb471878fd5c52b4e7ecf5bc22f76ec74096f6c2",
+      "mu_git": null,
+      "toursdev": "f38823d9814c09771d10855feb471878fd5c52b4e7ecf5bc22f76ec74096f6c2",
+      "wayfa": "f38823d9814c09771d10855feb471878fd5c52b4e7ecf5bc22f76ec74096f6c2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-policy-admin.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-readiness-v2.php",
+      "canonical": "d6deacefb1ef2d81f0b1dd46af435225e4601b6238d8bca60c61af5f0701843a",
+      "mu_git": null,
+      "toursdev": "d6deacefb1ef2d81f0b1dd46af435225e4601b6238d8bca60c61af5f0701843a",
+      "wayfa": "d6deacefb1ef2d81f0b1dd46af435225e4601b6238d8bca60c61af5f0701843a",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-readiness-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/financial-refund-lock.php",
+      "canonical": "0496c5f634b301bb3083025fcce281638a7eb8db2d4b62649a77abb3456e5d8b",
+      "mu_git": null,
+      "toursdev": "0496c5f634b301bb3083025fcce281638a7eb8db2d4b62649a77abb3456e5d8b",
+      "wayfa": "0496c5f634b301bb3083025fcce281638a7eb8db2d4b62649a77abb3456e5d8b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-refund-lock.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/gateway-availability.php",
+      "canonical": "8f308c160b1643bbd50dea8338e62e41029c549b9dec59f0b79e43b88eb0a788",
+      "mu_git": null,
+      "toursdev": "8f308c160b1643bbd50dea8338e62e41029c549b9dec59f0b79e43b88eb0a788",
+      "wayfa": "8f308c160b1643bbd50dea8338e62e41029c549b9dec59f0b79e43b88eb0a788",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/gateway-availability.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/global-offer-checkout.php",
+      "canonical": "59a7927270ee1df9e7b39c1a1e5cf22cad3619161562e5d286378596d04a8459",
+      "mu_git": null,
+      "toursdev": "59a7927270ee1df9e7b39c1a1e5cf22cad3619161562e5d286378596d04a8459",
+      "wayfa": "59a7927270ee1df9e7b39c1a1e5cf22cad3619161562e5d286378596d04a8459",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/global-offer-checkout.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/global-offer-coupon.php",
+      "canonical": "5883a461caba3652b5cddcca4ce68e204faaa0b65cb3da1d53e5d40fe4b5c65d",
+      "mu_git": null,
+      "toursdev": "5883a461caba3652b5cddcca4ce68e204faaa0b65cb3da1d53e5d40fe4b5c65d",
+      "wayfa": "5883a461caba3652b5cddcca4ce68e204faaa0b65cb3da1d53e5d40fe4b5c65d",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/global-offer-coupon.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/global-offer-price-evidence.php",
+      "canonical": "cb8f087bcc06da452a35f78ffe87b944e3e129930b9c2093c56abfb0d851e34e",
+      "mu_git": null,
+      "toursdev": "cb8f087bcc06da452a35f78ffe87b944e3e129930b9c2093c56abfb0d851e34e",
+      "wayfa": "cb8f087bcc06da452a35f78ffe87b944e3e129930b9c2093c56abfb0d851e34e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/global-offer-price-evidence.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/global-offer-verifier.php",
+      "canonical": "321a0ed4089f98c41a16a5691a5d74e96a0010ffe338ae7aff6006adb82c65b4",
+      "mu_git": null,
+      "toursdev": "321a0ed4089f98c41a16a5691a5d74e96a0010ffe338ae7aff6006adb82c65b4",
+      "wayfa": "321a0ed4089f98c41a16a5691a5d74e96a0010ffe338ae7aff6006adb82c65b4",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/global-offer-verifier.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/group-tier-policy.php",
+      "canonical": "0f4b85711d0a130759e43b32002bc6a55ee7e443552d56d187262000c0522fdb",
+      "mu_git": null,
+      "toursdev": "0f4b85711d0a130759e43b32002bc6a55ee7e443552d56d187262000c0522fdb",
+      "wayfa": "0f4b85711d0a130759e43b32002bc6a55ee7e443552d56d187262000c0522fdb",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/group-tier-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/inventory-signal-v1.php",
+      "canonical": "4cb341db3838303595212a6e31b92c931f9daee0827cd2214a285fe6fd09ec4d",
+      "mu_git": null,
+      "toursdev": "4cb341db3838303595212a6e31b92c931f9daee0827cd2214a285fe6fd09ec4d",
+      "wayfa": "4cb341db3838303595212a6e31b92c931f9daee0827cd2214a285fe6fd09ec4d",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/inventory-signal-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/jetengine-policy-provider.php",
+      "canonical": "cc64ce31eb5ba4080fcf24955895bf9875c5d623c94cf87e808c1e430b863549",
+      "mu_git": null,
+      "toursdev": "cc64ce31eb5ba4080fcf24955895bf9875c5d623c94cf87e808c1e430b863549",
+      "wayfa": "cc64ce31eb5ba4080fcf24955895bf9875c5d623c94cf87e808c1e430b863549",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/jetengine-policy-provider.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/last-minute-policy-v1.php",
+      "canonical": "a942ec6b5582573d1968f32418bcd19eaa2bfcbdbf45adf0fc5faf2650a08cd2",
+      "mu_git": null,
+      "toursdev": "a942ec6b5582573d1968f32418bcd19eaa2bfcbdbf45adf0fc5faf2650a08cd2",
+      "wayfa": "a942ec6b5582573d1968f32418bcd19eaa2bfcbdbf45adf0fc5faf2650a08cd2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/last-minute-policy-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/market-price-policy.php",
+      "canonical": "d0a10e7a135b000e02f2a837e8a2dadc2480ddd8cef65eacebab8fdec6ada07b",
+      "mu_git": null,
+      "toursdev": "d0a10e7a135b000e02f2a837e8a2dadc2480ddd8cef65eacebab8fdec6ada07b",
+      "wayfa": "d0a10e7a135b000e02f2a837e8a2dadc2480ddd8cef65eacebab8fdec6ada07b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/market-price-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/occupancy-policy-v1.php",
+      "canonical": "102c3b75bf7896f14850ca7645e6fd498fa1fcf4ee91a2eafde731694fe35713",
+      "mu_git": null,
+      "toursdev": "102c3b75bf7896f14850ca7645e6fd498fa1fcf4ee91a2eafde731694fe35713",
+      "wayfa": "102c3b75bf7896f14850ca7645e6fd498fa1fcf4ee91a2eafde731694fe35713",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/occupancy-policy-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/occupancy-presenter.php",
+      "canonical": "8b0c1a1ba749c95f3b1ebda499d7d0ae06e593fb4c6b874a827402a497cdd037",
+      "mu_git": null,
+      "toursdev": "8b0c1a1ba749c95f3b1ebda499d7d0ae06e593fb4c6b874a827402a497cdd037",
+      "wayfa": "8b0c1a1ba749c95f3b1ebda499d7d0ae06e593fb4c6b874a827402a497cdd037",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/occupancy-presenter.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/optional-tour-relations-readonly.php",
+      "canonical": "764076c070bd10337b33085ead7f9713693b3f0d102e4932732ae833c24e67e8",
+      "mu_git": null,
+      "toursdev": "764076c070bd10337b33085ead7f9713693b3f0d102e4932732ae833c24e67e8",
+      "wayfa": "764076c070bd10337b33085ead7f9713693b3f0d102e4932732ae833c24e67e8",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/optional-tour-relations-readonly.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/package-level-policy.php",
+      "canonical": "baba5619e8a972edee6ae63ecfc330e20e99dff8cac0628baf185cba5aadb8e8",
+      "mu_git": null,
+      "toursdev": "baba5619e8a972edee6ae63ecfc330e20e99dff8cac0628baf185cba5aadb8e8",
+      "wayfa": "baba5619e8a972edee6ae63ecfc330e20e99dff8cac0628baf185cba5aadb8e8",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-level-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/package-stage-rate-guard-v1.php",
+      "canonical": null,
+      "mu_git": null,
+      "toursdev": "67cd58415e90c8feecc0a33922075d8af81a182dd76bb152051ad3cba2b7a3dd",
+      "wayfa": "67cd58415e90c8feecc0a33922075d8af81a182dd76bb152051ad3cba2b7a3dd",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
+      "status": "live_only"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/package-stars-tier-admin.php",
+      "canonical": "e1ed079aaad90f19be707e0faa0be7189ead7071757d39da6624c39449a00861",
+      "mu_git": null,
+      "toursdev": "e1ed079aaad90f19be707e0faa0be7189ead7071757d39da6624c39449a00861",
+      "wayfa": "e1ed079aaad90f19be707e0faa0be7189ead7071757d39da6624c39449a00861",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stars-tier-admin.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/page-options-provider.php",
+      "canonical": "a8d7ab14c0dee191858cb98a0c3688694c3bf46e2d1f159c2698f93ebf755c04",
+      "mu_git": null,
+      "toursdev": "a8d7ab14c0dee191858cb98a0c3688694c3bf46e2d1f159c2698f93ebf755c04",
+      "wayfa": "a8d7ab14c0dee191858cb98a0c3688694c3bf46e2d1f159c2698f93ebf755c04",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/page-options-provider.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/payment-offers-visa.php",
+      "canonical": "b45f6c9d16ff81b087161a17b38db2e905ca872fb72904eb850819f21ae23736",
+      "mu_git": null,
+      "toursdev": "b45f6c9d16ff81b087161a17b38db2e905ca872fb72904eb850819f21ae23736",
+      "wayfa": "b45f6c9d16ff81b087161a17b38db2e905ca872fb72904eb850819f21ae23736",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/payment-offers-visa.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/price-presenter.php",
+      "canonical": "74156cbc7dccb8090f5cea90edb104e63a922fb92fdfe14cc6b96fe74ce970c8",
+      "mu_git": null,
+      "toursdev": "74156cbc7dccb8090f5cea90edb104e63a922fb92fdfe14cc6b96fe74ce970c8",
+      "wayfa": "74156cbc7dccb8090f5cea90edb104e63a922fb92fdfe14cc6b96fe74ce970c8",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/price-presenter.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/price-resolver.php",
+      "canonical": "304f111a87681989649d50af66b0da5ce7d2d2b73fdc1e409b02cc708b93aea9",
+      "mu_git": null,
+      "toursdev": "8d13e248f3660e10edfd052c9d84df3bc9813f19989ca8cc8ca63c09c31f6583",
+      "wayfa": "8d13e248f3660e10edfd052c9d84df3bc9813f19989ca8cc8ca63c09c31f6583",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/price-resolver.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/property-layer-policy.php",
+      "canonical": "56f399e9e5b388ee4cb4b16de0d2d03c930a7e5a289f198e596673e8bfdf5dec",
+      "mu_git": null,
+      "toursdev": "56f399e9e5b388ee4cb4b16de0d2d03c930a7e5a289f198e596673e8bfdf5dec",
+      "wayfa": "56f399e9e5b388ee4cb4b16de0d2d03c930a7e5a289f198e596673e8bfdf5dec",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/property-layer-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/quote-snapshot-readonly-v1.php",
+      "canonical": "c58bf2be6f892300bdac5dbcd2ca63ca6709a9abe47aef990b957d055de02c0a",
+      "mu_git": null,
+      "toursdev": "c58bf2be6f892300bdac5dbcd2ca63ca6709a9abe47aef990b957d055de02c0a",
+      "wayfa": "c58bf2be6f892300bdac5dbcd2ca63ca6709a9abe47aef990b957d055de02c0a",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/quote-snapshot-readonly-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-authoring-policy.php",
+      "canonical": "fbde560ca146809bd286c40b1bc0f454be01c6d41a28ef4439157ff48fca7c21",
+      "mu_git": null,
+      "toursdev": "fbde560ca146809bd286c40b1bc0f454be01c6d41a28ef4439157ff48fca7c21",
+      "wayfa": "fbde560ca146809bd286c40b1bc0f454be01c6d41a28ef4439157ff48fca7c21",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-authoring-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-date-eligibility-readonly-v1.php",
+      "canonical": "21428ebc5f7cf83afc00c00c55ce942b7656c9ec8964a98603730a79f4fa643f",
+      "mu_git": null,
+      "toursdev": "5c2b860ff764ea9f34db8fd2f9df39c8b77b7f5eeb700736c5c4af6e32a26973",
+      "wayfa": "5c2b860ff764ea9f34db8fd2f9df39c8b77b7f5eeb700736c5c4af6e32a26973",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-date-eligibility-readonly-v1.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-field-presenter.php",
+      "canonical": "fb25f1048c6bc4cf82852e121a42ed75d381dc84b37f3daaa797d22454389e7b",
+      "mu_git": null,
+      "toursdev": "fb25f1048c6bc4cf82852e121a42ed75d381dc84b37f3daaa797d22454389e7b",
+      "wayfa": "fb25f1048c6bc4cf82852e121a42ed75d381dc84b37f3daaa797d22454389e7b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-field-presenter.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-generation.php",
+      "canonical": "93dddee1cd6891d8d86a198dfd1e5e2d24adff4b97f645e3e4282d56764c6842",
+      "mu_git": null,
+      "toursdev": "6a415c86cb7be080154bd4dae3aaa25ba6ed4a4e8ce24495687a5030bdd59f8f",
+      "wayfa": "6a415c86cb7be080154bd4dae3aaa25ba6ed4a4e8ce24495687a5030bdd59f8f",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-generation.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-locale-policy.php",
+      "canonical": "70dbdf8f5a9d3e410858a298e697a5b6224585357da3cdc6cf6755ea537dead5",
+      "mu_git": null,
+      "toursdev": "70dbdf8f5a9d3e410858a298e697a5b6224585357da3cdc6cf6755ea537dead5",
+      "wayfa": "70dbdf8f5a9d3e410858a298e697a5b6224585357da3cdc6cf6755ea537dead5",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-locale-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-planner.php",
+      "canonical": "ee19e381a71ed114cf3147538528b3152fc1994ceb58f3dcd1774804db55aedf",
+      "mu_git": null,
+      "toursdev": "9fd3368eb79b969100bf59d5fef98861e62010a991945ab15fa552c66d2ee613",
+      "wayfa": "9fd3368eb79b969100bf59d5fef98861e62010a991945ab15fa552c66d2ee613",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-planner.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rate-source-batch.php",
+      "canonical": "addd27b383e28de72b74c2b667c7831bafd62faab74030abecf302cecd1876b2",
+      "mu_git": null,
+      "toursdev": "addd27b383e28de72b74c2b667c7831bafd62faab74030abecf302cecd1876b2",
+      "wayfa": "addd27b383e28de72b74c2b667c7831bafd62faab74030abecf302cecd1876b2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-source-batch.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/refund-provider-adapter.php",
+      "canonical": "dbc353cf10f6003c2470c665c94943a280e7f64ac89b763b14c7462899e28c9e",
+      "mu_git": null,
+      "toursdev": "dbc353cf10f6003c2470c665c94943a280e7f64ac89b763b14c7462899e28c9e",
+      "wayfa": "dbc353cf10f6003c2470c665c94943a280e7f64ac89b763b14c7462899e28c9e",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/refund-provider-adapter.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/refund-provider-recheck.php",
+      "canonical": "41a070ffa6b1140bff21cc54a164826fd461d6b3775fbe86708db580fc3025a6",
+      "mu_git": null,
+      "toursdev": "41a070ffa6b1140bff21cc54a164826fd461d6b3775fbe86708db580fc3025a6",
+      "wayfa": "41a070ffa6b1140bff21cc54a164826fd461d6b3775fbe86708db580fc3025a6",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/refund-provider-recheck.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rules-evaluators-v2.php",
+      "canonical": "f0a9340ad191faecac8bd15ab5c0826fed2b30a060f075e4cf22c7b4735b03a2",
+      "mu_git": null,
+      "toursdev": "f0a9340ad191faecac8bd15ab5c0826fed2b30a060f075e4cf22c7b4735b03a2",
+      "wayfa": "f0a9340ad191faecac8bd15ab5c0826fed2b30a060f075e4cf22c7b4735b03a2",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rules-evaluators-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/rules-registry-v2.php",
+      "canonical": "7071984b39e19976a42b6392d3f28e1ba816655f8eb7b9d6b15f52d4b62e1e07",
+      "mu_git": null,
+      "toursdev": "7071984b39e19976a42b6392d3f28e1ba816655f8eb7b9d6b15f52d4b62e1e07",
+      "wayfa": "7071984b39e19976a42b6392d3f28e1ba816655f8eb7b9d6b15f52d4b62e1e07",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rules-registry-v2.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/shared-extra-unit-v1.php",
+      "canonical": "cc7d6e8b3d685fefa6527852abd20c8e0b91983391ebe3c9ed3c8aae37c38ed4",
+      "mu_git": null,
+      "toursdev": "cc7d6e8b3d685fefa6527852abd20c8e0b91983391ebe3c9ed3c8aae37c38ed4",
+      "wayfa": "cc7d6e8b3d685fefa6527852abd20c8e0b91983391ebe3c9ed3c8aae37c38ed4",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/shared-extra-unit-v1.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/source-resolution-policy.php",
+      "canonical": "eb303fc386294dd3bc99c9f183ac22dc0e442a2139cc0682763afba31f6a84ab",
+      "mu_git": null,
+      "toursdev": "eb303fc386294dd3bc99c9f183ac22dc0e442a2139cc0682763afba31f6a84ab",
+      "wayfa": "eb303fc386294dd3bc99c9f183ac22dc0e442a2139cc0682763afba31f6a84ab",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/source-resolution-policy.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/strategy-evaluators.php",
+      "canonical": "290f41858f2c8d8dbf116233d6023615d987abfd9573d265c66166dd1b788d19",
+      "mu_git": null,
+      "toursdev": "290f41858f2c8d8dbf116233d6023615d987abfd9573d265c66166dd1b788d19",
+      "wayfa": "290f41858f2c8d8dbf116233d6023615d987abfd9573d265c66166dd1b788d19",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/strategy-evaluators.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/strategy-registry.php",
+      "canonical": "06dc9dbadc6d6d55162c60b03945db17170d71fc84cf28119fb7e8a2007af4b3",
+      "mu_git": null,
+      "toursdev": "06dc9dbadc6d6d55162c60b03945db17170d71fc84cf28119fb7e8a2007af4b3",
+      "wayfa": "06dc9dbadc6d6d55162c60b03945db17170d71fc84cf28119fb7e8a2007af4b3",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/strategy-registry.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/taxonomy-pricing-context.php",
+      "canonical": "981342b34092a2698e8fbe0cdd1913c60b2719efd4defd130940fd5bf09f00a0",
+      "mu_git": null,
+      "toursdev": "981342b34092a2698e8fbe0cdd1913c60b2719efd4defd130940fd5bf09f00a0",
+      "wayfa": "981342b34092a2698e8fbe0cdd1913c60b2719efd4defd130940fd5bf09f00a0",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/taxonomy-pricing-context.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/tour-origin-options.php",
+      "canonical": "a0b48a11c6c57affa03764a257bda0b3b7c9cac3d013521ceee55f3ae3eb247a",
+      "mu_git": null,
+      "toursdev": "a0b48a11c6c57affa03764a257bda0b3b7c9cac3d013521ceee55f3ae3eb247a",
+      "wayfa": "a0b48a11c6c57affa03764a257bda0b3b7c9cac3d013521ceee55f3ae3eb247a",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/tour-origin-options.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/travel-scope.php",
+      "canonical": "44ecede4ffef97d42c73bdfacd9526996a478d04a50ed6238dbba3f1a7aa64b7",
+      "mu_git": null,
+      "toursdev": "44ecede4ffef97d42c73bdfacd9526996a478d04a50ed6238dbba3f1a7aa64b7",
+      "wayfa": "44ecede4ffef97d42c73bdfacd9526996a478d04a50ed6238dbba3f1a7aa64b7",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/travel-scope.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/unit-resolver.php",
+      "canonical": "38b223034b91d241b6f46a8c3d33b42379ddee8f87ae7c2ea9a24ba08a122078",
+      "mu_git": null,
+      "toursdev": "38b223034b91d241b6f46a8c3d33b42379ddee8f87ae7c2ea9a24ba08a122078",
+      "wayfa": "38b223034b91d241b6f46a8c3d33b42379ddee8f87ae7c2ea9a24ba08a122078",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/unit-resolver.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/pricing/visa-matrix.php",
+      "canonical": "192e723458b49d99bf479bad9e020836803a85ad7b2b5eead35e8965590a1ade",
+      "mu_git": null,
+      "toursdev": "192e723458b49d99bf479bad9e020836803a85ad7b2b5eead35e8965590a1ade",
+      "wayfa": "192e723458b49d99bf479bad9e020836803a85ad7b2b5eead35e8965590a1ade",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/visa-matrix.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/scheduling/advance-notice.php",
+      "canonical": "bd25d774dde64afd4f709e6c00e6f86a647149122146540d9cc2bd884170723d",
+      "mu_git": null,
+      "toursdev": "bd25d774dde64afd4f709e6c00e6f86a647149122146540d9cc2bd884170723d",
+      "wayfa": "bd25d774dde64afd4f709e6c00e6f86a647149122146540d9cc2bd884170723d",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/scheduling/advance-notice.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/scheduling/eligibility.php",
+      "canonical": "2a6da796b28d33ad2adbf07f5ffd2cbd386166dd644bbf524bbafb40189bbdc5",
+      "mu_git": null,
+      "toursdev": "1744a0340510363d9b8c48c85c7736db39edf5772cd7024ffc9f4b77fa6c5ffd",
+      "wayfa": "1744a0340510363d9b8c48c85c7736db39edf5772cd7024ffc9f4b77fa6c5ffd",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/scheduling/eligibility.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/scheduling/policy-settings.php",
+      "canonical": "3a2a871bed5bd438cc647c034ab6311cfed4ce1fcb165867552bcf9da40317b6",
+      "mu_git": null,
+      "toursdev": "32c89e363a26f09449b5f8b8a9c5392241e6acaa6df78d52f795f05de1716bcb",
+      "wayfa": "32c89e363a26f09449b5f8b8a9c5392241e6acaa6df78d52f795f05de1716bcb",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/scheduling/policy-settings.php",
+      "status": "canonical_diff"
+    },
+    {
+      "path": "mu/shared-product-core/scheduling/program-calendar.php",
+      "canonical": "a14de7b94c3e98c03b4abf6470e40ff6df9f92e7d25ab0a23124f96e49e5eb14",
+      "mu_git": null,
+      "toursdev": "a14de7b94c3e98c03b4abf6470e40ff6df9f92e7d25ab0a23124f96e49e5eb14",
+      "wayfa": "a14de7b94c3e98c03b4abf6470e40ff6df9f92e7d25ab0a23124f96e49e5eb14",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/scheduling/program-calendar.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/tests/field-contract-release-gate.php",
+      "canonical": "7b81c45efb9832e370b656de9274748f21f494847f8e0e6e678c4a1b47d71eb5",
+      "mu_git": null,
+      "toursdev": "7b81c45efb9832e370b656de9274748f21f494847f8e0e6e678c4a1b47d71eb5",
+      "wayfa": "7b81c45efb9832e370b656de9274748f21f494847f8e0e6e678c4a1b47d71eb5",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/tests/field-contract-release-gate.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/shared-product-core/tests/primary-tour-query-context-regression-cli.php",
+      "canonical": "2d7d1de2a72f7a03f7b3d67be851c4bfdde6a4d4ee31ee6aa7ad2fbe9e69c1b9",
+      "mu_git": null,
+      "toursdev": "2d7d1de2a72f7a03f7b3d67be851c4bfdde6a4d4ee31ee6aa7ad2fbe9e69c1b9",
+      "wayfa": "2d7d1de2a72f7a03f7b3d67be851c4bfdde6a4d4ee31ee6aa7ad2fbe9e69c1b9",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/tests/primary-tour-query-context-regression-cli.php",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/listing-option-selection-assets/components.css",
+      "canonical": "9888e0bd894614324d1644ea0acd9f45d81c7c8a3205c3cba4de6a499b481e9e",
+      "mu_git": null,
+      "toursdev": "9888e0bd894614324d1644ea0acd9f45d81c7c8a3205c3cba4de6a499b481e9e",
+      "wayfa": "7cd7983ef92e1eeea1419d7bde1a1cf4d2a9717eac19688e9a42cc1c0e0ae485",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/components.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/listing-option-selection-assets/components.js",
+      "canonical": "357fd33ba24851d132b36f2bd549e6d8e7e941d196682a13889872e34ab1912d",
+      "mu_git": null,
+      "toursdev": "357fd33ba24851d132b36f2bd549e6d8e7e941d196682a13889872e34ab1912d",
+      "wayfa": "bcc82aff3aebbd1eddcf20257888bf182052c5719b4e614a43a16355147f1ebf",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/components.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/listing-option-selection-assets/components.lifecycle-2.0.0-20261111.js",
+      "canonical": "d4cfbfab32b277c3de9541d248cbc4d700a17a308cc16aa65d48128c215fb4cf",
+      "mu_git": null,
+      "toursdev": "d4cfbfab32b277c3de9541d248cbc4d700a17a308cc16aa65d48128c215fb4cf",
+      "wayfa": "bf6914fd88ad893c6151220c34d879b345f7886f0705bd7b0311b7df00213d5c",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/components.lifecycle-2.0.0-20261111.js",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/listing-option-selection-assets/options.css",
+      "canonical": "99596add79e3a894016c352aff18ab050c9420dd92b09730f034a508f4168c5b",
+      "mu_git": null,
+      "toursdev": "99596add79e3a894016c352aff18ab050c9420dd92b09730f034a508f4168c5b",
+      "wayfa": "99596add79e3a894016c352aff18ab050c9420dd92b09730f034a508f4168c5b",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/options.css",
+      "status": "canonical_exact"
+    },
+    {
+      "path": "mu/listing-option-selection-assets/options.js",
+      "canonical": "1a1a2b233fd0e0c3a1a95d2548fe4b9482f92e9a19c77c6f3e29a89cd70536bc",
+      "mu_git": "afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7",
+      "toursdev": "afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7",
+      "wayfa": "afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7",
+      "canonical_git_path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/options.js",
+      "status": "duplicate_conflict"
+    },
+    {
+      "path": "mu/company-patterns/patterns.css",
+      "canonical": "2eaf9055b98993421896ecbbf1c2c6ca97cf6bb0a0e70bb726f99acc5f4827c7",
+      "mu_git": null,
+      "toursdev": "2eaf9055b98993421896ecbbf1c2c6ca97cf6bb0a0e70bb726f99acc5f4827c7",
+      "wayfa": "2eaf9055b98993421896ecbbf1c2c6ca97cf6bb0a0e70bb726f99acc5f4827c7",
+      "canonical_git_path": "wp-content/plugins/mad4b-platform/legacy-mu-assets/company-patterns/patterns.css",
+      "status": "canonical_exact"
+    }
+  ]
+}

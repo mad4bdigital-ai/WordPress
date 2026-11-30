@@ -12,10 +12,11 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import subprocess
 import sys
 import zipfile
 
-SOURCE = Path("ops/mad4b-governed-task-context-v1/plugin")
+SOURCE = Path("wp-content/plugins/mad4b-content-hub")
 COMPONENT = "mad4b-content-hub"
 CONTRACT = "mad4b.content-hub.exact-head-package.v1"
 SHA40 = re.compile(r"[a-f0-9]{40}\Z")
@@ -154,6 +155,30 @@ def verify(repo: Path, archive: Path, receipt_file: Path, sha: str) -> dict:
             "deployment_authorized": False}
 
 
+def verify_exact_git_source(repo: Path, sha: str) -> None:
+    """Bind the CLI package to the checked-out immutable canonical Git tree."""
+    if not SHA40.fullmatch(sha):
+        raise ValueError("invalid_exact_head_sha")
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args], timeout=30)
+    if git("rev-parse", "HEAD").decode().strip() != sha:
+        raise ValueError("content_hub_checkout_head_mismatch")
+    files = source_files(repo)
+    expected = {}
+    for row in git("ls-tree", "-r", "-z", sha, "--", SOURCE.as_posix()+"/").split(b"\0"):
+        if not row:
+            continue
+        meta, path = row.split(b"\t", 1)
+        mode, kind, blob = meta.decode("ascii").split()
+        rel = path.decode("utf-8")[len(SOURCE.as_posix())+1:]
+        if mode not in ("100644", "100755") or kind != "blob":
+            raise ValueError("content_hub_git_source_entry_invalid")
+        if PurePosixPath(rel).name in SKIP:
+            continue
+        expected[COMPONENT+"/"+rel] = git("cat-file", "blob", blob)
+    if files != expected:
+        raise ValueError("content_hub_git_source_bytes_mismatch")
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["build", "verify"])
@@ -163,6 +188,7 @@ def main() -> int:
     ap.add_argument("--archive", type=Path)
     ap.add_argument("--receipt", type=Path)
     args = ap.parse_args()
+    verify_exact_git_source(args.repo, args.source_sha)
     if args.mode == "build":
         result = build(args.repo, args.out, args.source_sha)
     else:
@@ -176,6 +202,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as e:
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError, subprocess.SubprocessError) as e:
         print("CONTENT_HUB_EXACT_HEAD_PACKAGE: FAIL:", e, file=sys.stderr)
         sys.exit(1)

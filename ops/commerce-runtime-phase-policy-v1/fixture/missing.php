@@ -1,0 +1,2 @@
+<?php
+ define('ABSPATH',__DIR__);define('WPMU_PLUGIN_DIR',__DIR__.'/mu');define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);function is_admin(){return false;}function wp_doing_cron(){return false;}$GLOBALS['trace']=[];try{require __DIR__.'/modules/compat/shared-product-core-loader.php';throw new LogicException('expected phase rejection');}catch(RuntimeException $e){if($e->getMessage()!=='MAD4B_COMMERCE_PHASE_MISSING:40-booking-and-filters.php'||$GLOBALS['trace']!==[])throw $e;echo "PASS missing final phase rejected before first dependency\n";}

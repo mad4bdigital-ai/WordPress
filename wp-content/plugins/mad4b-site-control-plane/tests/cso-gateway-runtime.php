@@ -46,7 +46,10 @@ foreach($GLOBALS['registered']as$name=>$args){
     ok(true===$args['meta']['annotations']['readonly'],'read annotation');
 }
 ok(true===MAD4B_SCP_CSO_Gateway::can_read(),'complete set permission');
-foreach(array('monitor_plan','promotion_plan')as$unsupported){
+// These routes reference optional provider classes that are intentionally not
+// part of the installed CSO runtime. Their absence must never become callable.
+foreach(array('monitor_plan','promotion_plan','trigger_plan','content_plan',
+              'object_contract','multisite_plan')as$unsupported){
  $denied=MAD4B_SCP_CSO_Gateway::dispatch(array('action'=>$unsupported,'arguments'=>array()));
  ok(is_wp_error($denied)&&'IMPLEMENTATION_NOT_CERTIFIED'===reason($denied),
     'unsupported operational action may not run or be advertised: '.$unsupported);

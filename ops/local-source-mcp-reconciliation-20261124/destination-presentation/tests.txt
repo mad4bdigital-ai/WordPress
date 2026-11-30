@@ -1,0 +1,13 @@
+PASS default card shape
+PASS bounded radius
+PASS invalid shape fallback
+PASS Arabic dual
+PASS German plural
+PASS editor text preserved
+PASS localized native count
+PASS exact link replacement
+PASS destination cache isolated
+PASS other pages unchanged
+PASS admin unchanged
+PASS empty field suppressed
+PASS nonempty field preserved

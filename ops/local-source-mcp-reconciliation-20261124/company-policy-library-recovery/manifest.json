@@ -1,0 +1,34 @@
+[
+  {
+    "path": "wp-content/plugins/commerce-composition/includes/CompanyLegalRules.php",
+    "difference": "live_only",
+    "source_sha256": null,
+    "live_sha256": "1e3f27f75e1625ff8e879554b72027f839329420aa07a29c9be7045fc9fbf0ce",
+    "action": "PRESERVE_TARGET_AND_REVIEW",
+    "automatically_reconciled": false,
+    "site": "toursdev",
+    "blob": "79189a4f9c0f0c8f42327f26f2442543b4961a41",
+    "match_count": 8,
+    "example": {
+      "commit": "6c48632f5c2fb34ce1f533e8ff3fa0bf5a451b71",
+      "path": "short-notice-full/tours-dev/plugins/commerce-composition/includes/CompanyLegalRules.php",
+      "repo": "/opt/mad4b-company-provisioning/source-owned/commerce-advance-live-parity-20261116"
+    }
+  },
+  {
+    "path": "wp-content/plugins/commerce-composition/includes/CompanyPolicyLibrary.php",
+    "difference": "live_only",
+    "source_sha256": null,
+    "live_sha256": "a065d9468409bc5aab13a0294e99a8a58c66c3faf23c6dbb303d11d1369c7c06",
+    "action": "PRESERVE_TARGET_AND_REVIEW",
+    "automatically_reconciled": false,
+    "site": "toursdev",
+    "blob": "329ed7e9faae1f1d2c069a0f09952908af8c301b",
+    "match_count": 71,
+    "example": {
+      "commit": "08ebf2a88f657864d802caad90928db42a1b33f2",
+      "path": "wp-content/plugins/commerce-composition/includes/CompanyPolicyLibrary.php",
+      "repo": "/tmp/mad4b-pr1024-verification-20261121"
+    }
+  }
+]

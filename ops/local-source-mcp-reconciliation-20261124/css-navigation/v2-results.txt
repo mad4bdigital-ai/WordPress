@@ -1,0 +1,7 @@
+PASS contiguous property-only events deduplicated
+PASS missing generation denied
+PASS mixed scope denied
+PASS stale journal denied
+PASS reordered events denied
+PASS invalid object denied
+PASS missing evidence denied

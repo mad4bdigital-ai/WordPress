@@ -1,0 +1,5 @@
+[Service]
+WorkingDirectory=/opt/mad4b-company-transport/faore-runtime-v1/99608e3781a392b9fdf881d8f9a828590226806b
+ExecStart=
+ExecStart=/usr/bin/flock -n -E 75 /run/lock/mad4b-central-wpcli-site.lock /usr/bin/python3 -B /opt/mad4b-company-transport/faore-runtime-v1/99608e3781a392b9fdf881d8f9a828590226806b/stdio_probe_auto.py
+SuccessExitStatus=75

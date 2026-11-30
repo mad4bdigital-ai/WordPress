@@ -1,5 +1,7 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/class-mad4b-scp-capability-transport-routing.php';
+require_once __DIR__ . '/class-mad4b-scp-central-write-acceptance.php';
 
 /**
  * Client-adaptive capability gateway.
@@ -79,6 +81,8 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			'dynamic_projection_scope' => 'site_enrollment_explicit',
 			'per_client_projection_isolation' => false,
 			'authority_effect' => 'none',
+			'central_transport_routing' => MAD4B_SCP_Capability_Transport_Routing::manifest(),
+			'central_write_acceptance' => MAD4B_SCP_Central_Write_Acceptance::descriptor(),
 			'mcp_fallback' => array(
 				'resource' => class_exists( 'MAD4B_SCP_MCP_Client_Compatibility' ) ? MAD4B_SCP_MCP_Client_Compatibility::resource_identifier() : '',
 				'discovery_tool' => class_exists( 'MAD4B_SCP_ChatGPT_Tool_Projection' ) ? MAD4B_SCP_ChatGPT_Tool_Projection::DISCOVER_ABILITY : 'mad4b/chatgpt-tool-projection-discover',
@@ -103,12 +107,18 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 	public static function can_read_rest( $request = null ) {
 		if ( ! self::runtime_blog_matches() ) return new WP_Error( 'mad4b_capability_gateway_blog_switch_denied', 'Use a fresh request to the target site.', array( 'status' => 409 ) );
 		if ( is_object( $request ) && method_exists( $request, 'get_header' ) ) {
-			return MAD4B_SCP_Ability_Catalog_Transport::rest_permission( $request );
+			$decision = MAD4B_SCP_Ability_Catalog_Transport::rest_permission( $request );
+			if ( is_wp_error( $decision ) ) return $decision;
+			return true === $decision ? true : new WP_Error(
+				'mad4b_capability_gateway_transport_unverified',
+				'Original REST catalog transport has not authorized read discovery.',
+				array( 'status' => 403 )
+			);
 		}
 		if ( ! class_exists( 'MAD4B_SCP_Policy' ) ) return new WP_Error( 'mad4b_capability_gateway_policy_unavailable', 'Capability gateway policy is unavailable.', array( 'status' => 503 ) );
 		$allowed = MAD4B_SCP_Policy::can_read();
 		if ( is_wp_error( $allowed ) ) return $allowed;
-		return $allowed ? true : new WP_Error( 'mad4b_capability_gateway_forbidden', 'Read authority is required for capability discovery.', array( 'status' => 403 ) );
+		return true === $allowed ? true : new WP_Error( 'mad4b_capability_gateway_forbidden', 'Read authority is required for capability discovery.', array( 'status' => 403 ) );
 	}
 
 	public static function rest_callback( $request ) {
@@ -130,6 +140,14 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 		if ( class_exists( 'MAD4B_SCP_Request_Generation' ) ) {
 			$request_scope = MAD4B_SCP_Request_Generation::admit( 'capability_gateway' );
 			if ( is_wp_error( $request_scope ) ) return $request_scope;
+			if ( ! is_array( $request_scope )
+				|| ( $request_scope['contract'] ?? null ) !== MAD4B_SCP_Request_Generation::CONTRACT
+				|| ! is_int( $request_scope['generation'] ?? null )
+				|| $request_scope['generation'] < 1
+				|| ( $request_scope['authorizing'] ?? null ) !== false
+				|| ( $request_scope['mutation_performed'] ?? null ) !== false )
+				return new WP_Error( 'mad4b_capability_gateway_scope_unverified',
+					'Original WordPress request generation proof is unavailable.' );
 		}
 		$valid = self::validate_input( $input );
 		if ( is_wp_error( $valid ) ) return $valid;
@@ -283,6 +301,9 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 		return array(
 			'contract' => self::CONTRACT,
 			'client_capabilities' => $caps,
+			'central_transport_routing' => MAD4B_SCP_Capability_Transport_Routing::manifest(),
+			'central_write_acceptance' => MAD4B_SCP_Central_Write_Acceptance::descriptor(),
+			'central_current_request' => MAD4B_SCP_Capability_Transport_Routing::current_request(),
 			'client_claims_authoritative' => false,
 			'host_refresh_confirmation_required' => true,
 			'detected_profile' => isset( $detected['profile'] ) ? $detected['profile'] : array(),
@@ -559,6 +580,52 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 	}
 
 	private static function execution_descriptor( array $row ) {
+		$execution = self::canonical_execution_descriptor( $row );
+		$name = (string) ( $row['ability_name'] ?? '' );
+		$registry = 'MAD4B_SCP_Capability_Descriptor_Registry';
+		$profile = 'MAD4B_SCP_Site_Profile';
+		if ( ! is_callable( array( $registry, 'native_principal_observation' ) )
+			|| ! is_callable( array( $profile, 'origin_enrolled' ) )
+			|| true !== $profile::origin_enrolled()
+			|| ! function_exists( 'wp_get_ability' ) || ! is_object( wp_get_ability( $name ) ) ) return $execution;
+		$native = $registry::native_principal_observation( $name );
+		if ( ! is_array( $native ) || ( $native['authorizing'] ?? null ) !== false
+			|| ( $native['scope'] ?? null ) !== 'local_wordpress_only'
+			|| ! in_array( $row['classification'] ?? '', array( 'write', 'content', 'admin' ), true )
+			|| ( $row['readonly_declared'] ?? null ) !== true
+			|| ( $row['readonly'] ?? null ) !== false
+			|| ! in_array( $row['execution_lane'] ?? '', array( 'write', 'content', 'admin', 'none' ), true ) ) return $execution;
+		$site = MAD4B_SCP_Ability_Contract_Inspector::site_binding();
+		if ( empty( $site['site_uuid'] ) || empty( $site['origin'] ) || empty( $site['environment'] ) ) return $execution;
+		$candidate = ( $native['principal_mode'] ?? '' ) === 'delegated_user'
+			&& ( $execution['state'] ?? '' ) === 'governed_dispatch'
+			&& ( $execution['dispatch_tool'] ?? '' ) === 'mad4b/write-execute';
+		$blocker = $candidate ? '' : (string) ( $execution['blocker'] ?? 'native_principal_mode_not_active' );
+		if ( ! $candidate && is_callable( array( 'MAD4B_SCP_Servers', 'blocked_write_tools' ) ) ) {
+			foreach ( MAD4B_SCP_Servers::blocked_write_tools() as $blocked ) {
+				if ( ( $blocked['ability'] ?? null ) === $name && is_string( $blocked['reason'] ?? null ) ) {
+					$blocker = $blocked['reason'];
+					break;
+				}
+			}
+		}
+		$execution['native_principal_route'] = array(
+			'provider' => 'wordpress_native_principal',
+			'ability_name' => $name,
+			'site_binding' => $site,
+			'principal_mode' => $native['principal_mode'] ?? null,
+			'state' => $candidate ? 'TARGET_NATIVE_PROVIDER_CANDIDATE' : 'TARGET_NATIVE_PROVIDER_NOT_ELIGIBLE',
+			'dispatch_tool' => $candidate ? $execution['dispatch_tool'] : null,
+			'blocker' => $blocker,
+			'target_actor_and_operation_revalidation_required' => true,
+			'original_dispatch_and_preparation_required' => true,
+			'execution_authorized' => false,
+			'automatic_fallback_after_denial' => false,
+		);
+		return $execution;
+	}
+
+	private static function canonical_execution_descriptor( array $row ) {
 		$lane = isset( $row['execution_lane'] ) ? (string) $row['execution_lane'] : '';
 		$ability_name = isset( $row['ability_name'] ) ? (string) $row['ability_name'] : '';
 		$input_schema_sha256 = isset( $row['input_schema_sha256'] ) ? (string) $row['input_schema_sha256'] : '';
@@ -637,6 +704,11 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 
 	public static function prepare( array $input, $transport = 'internal' ) {
 		$names = isset( $input['ability_names'] ) && is_array( $input['ability_names'] ) ? array_values( array_unique( array_map( 'strval', $input['ability_names'] ) ) ) : array();
+		// Compatibility: the public gateway also advertises a singular Ability name.
+		// Do not merge a singular target into an explicit batch.
+		if ( ! array_key_exists( 'ability_names', $input ) && isset( $input['ability_name'] ) && is_string( $input['ability_name'] ) && strlen( $input['ability_name'] ) <= 180 ) {
+			$names = array( $input['ability_name'] );
+		}
 		$names = array_values( array_filter( $names, static function ( $name ) { return '' !== trim( (string) $name ); } ) );
 		if ( empty( $names ) ) return new WP_Error( 'mad4b_capability_gateway_abilities_required', 'At least one Ability name is required for preparation.' );
 		if ( count( $names ) > self::MAX_PREPARE ) return new WP_Error( 'mad4b_capability_gateway_prepare_too_large', 'Too many Abilities requested for one preparation batch.' );

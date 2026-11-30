@@ -96,6 +96,9 @@ if ( ! is_string( $schema ) || '' === $schema || ! is_file( $schema ) ) {
     exit( 20 );
 }
 require $schema;
+// Use the actual current native execution prerequisites, not stubs or grants.
+require_once dirname($schema) . '/class-mad4b-scp-database-transaction-guard.php';
+require_once dirname($schema) . '/class-mad4b-scp-resource-constraint-set.php';
 $before = MAD4B_SCP_Schema::status( true );
 $result = MAD4B_SCP_Schema::install_or_upgrade();
 if ( is_wp_error( $result ) ) {
@@ -190,6 +193,9 @@ if ( ! is_string( $schema ) || '' === $schema || ! is_file( $schema ) ) {
     exit( 30 );
 }
 require $schema;
+// Use the actual current native execution prerequisites, not stubs or grants.
+require_once dirname($schema) . '/class-mad4b-scp-database-transaction-guard.php';
+require_once dirname($schema) . '/class-mad4b-scp-resource-constraint-set.php';
 $before = MAD4B_SCP_Schema::status( true );
 $result = MAD4B_SCP_Schema::install_or_upgrade();
 if ( is_wp_error( $result ) ) {

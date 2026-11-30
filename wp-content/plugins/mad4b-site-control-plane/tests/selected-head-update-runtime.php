@@ -30,6 +30,11 @@ $GLOBALS['events'] = array();
 $GLOBALS['case'] = isset( $argv[1] ) ? $argv[1] : 'normal';
 $head = str_repeat( 'a', 40 );
 $other = str_repeat( 'b', 40 );
+define( 'MAD4B_SCP_RELEASE_SOURCE_PROVIDER', 'github' );
+class MAD4B_Release_Source_Admission {
+ public static function check($sha){return ['preflight_ready'=>($GLOBALS['case']??'')!=='preflight-missing','source_sha'=>$sha];}
+ public static function require_for_release($sha){return self::check($sha)['preflight_ready']?true:new WP_Error('fixture_preflight_missing');}
+}
 define( 'MAD4B_SCP_DIR', dirname( __DIR__ ) . '/' );
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-identifiers.php';
 if ( 'disabled' !== $GLOBALS['case'] ) {
@@ -170,7 +175,7 @@ if ( 'disabled' === $GLOBALS['case'] ) {
         'confirmation' => $cls::CONFIRMATION,
         'expected_plan_sha256' => $plan['plan_sha256']
     ) ) ) ), 'disabled mode applied an update' );
-} elseif ( 'missing' === $GLOBALS['case'] || 'uncertified' === $GLOBALS['case'] ) {
+} elseif ( in_array($GLOBALS['case'],['missing','uncertified','preflight-missing'],true) ) {
     expect( !$plan['eligible'], 'missing/uncertified artifact considered eligible' );
     expect( $GLOBALS['download_calls'] === 0, 'unsigned package was downloaded' );
 } else {

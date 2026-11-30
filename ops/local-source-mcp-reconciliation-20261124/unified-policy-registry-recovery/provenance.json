@@ -1,0 +1,7 @@
+{
+  "source": "live Tours.dev exact bytes",
+  "original_sha256": "02c2be78ff8e5577259529112561fcd1694a2ec451fcdc75091c1e72ff930b0d",
+  "candidate_sha256": "fab45e051d2cbd169fe32bc608bcfee15800e7ea1907d6bab34b3535ff0905cc",
+  "native_reader": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/jetengine-policy-provider.php",
+  "authorizing": false
+}

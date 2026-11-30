@@ -5,6 +5,10 @@ import shutil
 import subprocess
 
 tests = Path(__file__).resolve().parent
+# Ensure the undo fault-injection fixture is tied to the registered undo ability.
+grants = (tests.parent / 'includes/class-mad4b-scp-staging-write-grant-reconciliation.php').read_text()
+if "'mad4b/mutation-undo'" not in grants:
+    raise SystemExit('FAIL: mutation-undo ability missing from source')
 php = shutil.which('php')
 if not php:
     raise SystemExit('PHP CLI is required; standalone ETG assertions were not executed')

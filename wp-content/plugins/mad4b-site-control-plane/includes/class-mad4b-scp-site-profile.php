@@ -138,6 +138,49 @@ final class MAD4B_SCP_Site_Profile {
 		return is_array( self::$profile ) ? self::$profile : array();
 	}
 
+    /** Diagnostic only. Do not reset the process cache or derive new authority. */
+    public static function observe_cached_record() {
+        $result = array(
+            'contract' => 'mad4b.site-profile.cache-observation.v1',
+            'state' => 'PROFILE_CACHE_UNAVAILABLE',
+            'cached_profile_matches_option' => false,
+            'cached_status_digest_matches' => false,
+            'option_record_sha256' => null,
+            'runtime_environment_bound' => false,
+            'physical_storage_bound' => false,
+            'authorizing' => false,
+        );
+        if ( ! is_array( self::$profile ) || ! is_array( self::$status ) || self::$bootstrapping ) return $result;
+        $stored = get_option( self::OPTION, null );
+        if ( null === $stored || false === $stored ) {
+            $result['state'] = empty( self::$profile ) ? 'PROFILE_RECORD_ABSENT' : 'PROFILE_CACHE_MISMATCH_HOLD';
+            return $result;
+        }
+        // Bound diagnostic traversal; never serialize objects or resources.
+        $budget = 10000;
+        if ( ! self::plain_observation_value( $stored, $budget, 0 ) || ! self::valid_record( $stored ) ) {
+            $result['state'] = 'PROFILE_RECORD_UNQUALIFIED';
+            return $result;
+        }
+        $bytes = serialize( $stored );
+        if ( strlen( $bytes ) > 1048576 ) return $result;
+        $normalized = self::normalize_record( $stored );
+        $result['option_record_sha256'] = hash( 'sha256', $bytes );
+        $result['cached_profile_matches_option'] = self::$profile === $normalized;
+        $result['cached_status_digest_matches'] = ! empty( self::$status['profile_digest'] )
+            && self::$status['profile_digest'] === self::digest_record( $normalized );
+        $result['state'] = $result['cached_profile_matches_option'] && $result['cached_status_digest_matches']
+            ? 'PROFILE_CACHE_MATCHED_OBSERVED' : 'PROFILE_CACHE_MISMATCH_HOLD';
+        return $result;
+    }
+
+    private static function plain_observation_value( $value, &$budget, $depth ) {
+        if ( --$budget < 0 || $depth > 24 ) return false;
+        if ( ! is_array( $value ) ) return null === $value || is_scalar( $value );
+        foreach ( $value as $item ) if ( ! self::plain_observation_value( $item, $budget, $depth + 1 ) ) return false;
+        return true;
+    }
+
 	public static function reset_cache() {
 		self::$profile = null;
 		self::$status = null;
@@ -437,7 +480,58 @@ final class MAD4B_SCP_Site_Profile {
 
 	public static function current_origin() {
 		if ( ! function_exists( 'home_url' ) ) return '';
-		return self::normalize_origin( home_url( '/' ) );
+		$observed = self::normalize_origin( home_url( '/' ) );
+		if ( '' === $observed ) return '';
+		$stored = self::normalize_origin( (string) get_option( 'home', '' ) );
+		if ( '' === $stored || hash_equals( $stored, $observed ) ) return $observed;
+		// WPML localizes the HOME link (e.g. /ar/). A language URL is not a
+		// new site origin. Never remove arbitrary path segments, and never
+		// accept a different host, WordPress siteurl, or unregistered locale.
+		if ( ! defined( 'ICL_SITEPRESS_VERSION' ) || ! class_exists( 'SitePress', false )
+			|| ! function_exists( 'site_url' ) || ! function_exists( 'apply_filters' )
+			|| ! hash_equals( $stored, self::normalize_origin( site_url( '/' ) ) ) ) return $observed;
+		$code = apply_filters( 'wpml_current_language', '' );
+		if ( ! is_string( $code ) || 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $code ) ) return $observed;
+		// WPML's active-languages filter can call wp_reset_query(), changing
+		// the currently rendered JetEngine/Elementor listing item on AJAX.
+		// Use WPML's own current-language identity instead. This is read-only
+		// and remains guarded by the exact canonical origin, scheme and host.
+		$sitepress = $GLOBALS['sitepress'] ?? null;
+		if ( ! ( $sitepress instanceof \SitePress ) ) return $observed;
+		$native_code = $sitepress->get_this_lang();
+		if ( ! is_string( $native_code ) || 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $native_code ) ) return $observed;
+		if ( ! hash_equals( $code, $native_code )
+			|| ! hash_equals( $stored . '/' . $code, $observed ) ) {
+			// WPML may localize home_url() to /es/ from a same-origin Referer
+			// while both SitePress and wpml_current_language still report en
+			// inside admin-AJAX/REST. Derive only the EXACT active language
+			// suffix of this site's canonical HOME; never trust the Referer as
+			// an origin or allow a country/market/session to mint a site identity.
+			$async = ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() )
+				|| ( defined( 'REST_REQUEST' ) && REST_REQUEST );
+			$prefix = $stored . '/';
+			// PHP 7.4-compatible exact prefix, no untrusted origin inference.
+            if ( ! $async || 0 !== strpos( $observed, $prefix ) ) return $observed;
+			$localized = substr( $observed, strlen( $prefix ) );
+			if ( 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $localized ) )
+				return $observed;
+			$code = $localized;
+		}
+		// Apply the same exact registered-language test to synchronous and
+		// asynchronous requests. Do not call wpml_active_languages, which
+		// can reset the current Elementor/JetEngine listing query.
+		$settings = get_option( 'icl_sitepress_settings', array() );
+		$active = is_array( $settings ) ? ( $settings['active_languages'] ?? null ) : null;
+		$hidden = is_array( $settings ) ? ( $settings['hidden_languages'] ?? array() ) : null;
+		if ( ! is_array( $active ) || ! is_array( $hidden )
+			|| ! in_array( $code, $active, true ) || in_array( $code, $hidden, true )
+			|| ! hash_equals( $stored . '/' . $code, $observed ) ) return $observed;
+		if ( ! empty( $_SERVER['HTTP_HOST'] ) ) {
+			$expected_host = strtolower( (string) wp_parse_url( $stored, PHP_URL_HOST ) );
+			$request_host = strtolower( rtrim( (string) preg_replace( '/:[0-9]+$/', '', (string) $_SERVER['HTTP_HOST'] ), '.' ) );
+			if ( '' === $expected_host || ! hash_equals( $expected_host, $request_host ) ) return $observed;
+		}
+		return $stored;
 	}
 
 	public static function current_host() {
@@ -484,8 +578,19 @@ final class MAD4B_SCP_Site_Profile {
 		if ( ! self::origin_enrolled() ) return false;
 		$expected = self::site_origin();
 		if ( '' === $expected ) return false;
-		$home = function_exists( 'home_url' ) ? self::normalize_origin( home_url( '/' ) ) : '';
+		$home = self::current_origin();
 		$site = function_exists( 'site_url' ) ? self::normalize_origin( site_url( '/' ) ) : $home;
+		// WP-CLI has no HTTPS request context: WordPress site_url() may convert
+		// a configured HTTPS site URL to HTTP. Compare the stored canonical
+		// origin as well, but ONLY in native CLI, never for HTTP/REST requests.
+		// A true siteurl/home change must still fail this identity check.
+		if ( defined( 'WP_CLI' ) && WP_CLI && '' !== $home ) {
+			$home_saved = self::normalize_origin( (string) get_option( 'home', '' ) );
+			$site_saved = self::normalize_origin( (string) get_option( 'siteurl', '' ) );
+			return hash_equals( $expected, $home )
+				&& hash_equals( $expected, $home_saved )
+				&& hash_equals( $expected, $site_saved );
+		}
 		return '' !== $home && '' !== $site && hash_equals( $expected, $home ) && hash_equals( $expected, $site );
 	}
 
@@ -905,9 +1010,25 @@ final class MAD4B_SCP_Site_Profile {
 				'WordPress is using its implicit Production default. Confirm this exact origin is non-Production and type CONFIRM THIS ORIGIN IS NON-PRODUCTION.'
 			);
 		}
-		$site_uuid = $existing_identity_matches && ! empty( $existing_normalized['site_uuid'] )
-			? strtolower( (string) $existing_normalized['site_uuid'] )
-			: wp_generate_uuid4();
+		// A cloned tenant may carry the source Site UUID. An authorized host
+		// provisioning adapter must attest the RESERVED UUID; the caller's
+		// requested value alone must never become an identity authority.
+		$reserved_uuid = isset( $input['reserved_site_uuid'] ) ? strtolower( trim( (string) $input['reserved_site_uuid'] ) ) : '';
+		$verified_reserved_uuid = '';
+		if ( '' !== $reserved_uuid ) {
+			if ( ! self::valid_uuid( $reserved_uuid ) ) return new WP_Error( 'mad4b_reserved_site_uuid_invalid', 'Reserved UUID is invalid.' );
+			$verified_reserved_uuid = apply_filters( 'mad4b_scp_authorized_reserved_site_uuid', '', $input, $origin, $environment );
+			if ( ! is_string( $verified_reserved_uuid ) || ! self::valid_uuid( $verified_reserved_uuid )
+				|| ! hash_equals( $reserved_uuid, strtolower( $verified_reserved_uuid ) ) )
+				return new WP_Error( 'mad4b_reserved_site_uuid_not_attested', 'Company Manager / native host reservation attestation required.' );
+			if ( $existing_identity_matches && ! empty( $existing_normalized['site_uuid'] )
+				&& ! hash_equals( strtolower( (string) $existing_normalized['site_uuid'] ), $reserved_uuid ) )
+				return new WP_Error( 'mad4b_reserved_site_uuid_identity_conflict', 'Existing identity conflicts with the reserved UUID.' );
+		}
+		$site_uuid = '' !== $verified_reserved_uuid ? strtolower( $verified_reserved_uuid )
+			: ( $existing_identity_matches && ! empty( $existing_normalized['site_uuid'] )
+				? strtolower( (string) $existing_normalized['site_uuid'] )
+				: wp_generate_uuid4() );
 		$revision = $existing_identity_matches ? $current_revision + 1 : 1;
 		$app_id = isset( $input['chatgpt_app_id'] ) ? trim( sanitize_text_field( (string) $input['chatgpt_app_id'] ) ) : '';
 		if ( '' !== $app_id && ! preg_match( '/^(?:plugin_)?asdk_app_[A-Za-z0-9]+$/D', $app_id ) ) return new WP_Error( 'mad4b_site_profile_app_id_invalid', 'ChatGPT App ID is invalid.' );

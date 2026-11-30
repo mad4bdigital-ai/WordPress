@@ -32,8 +32,16 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 
 	public function put( $key, $value, $ttl, $minimum_expires = 0 ) {
 		$ttl = max( 1, (int) $ttl );
-		$expires = max( time() + $ttl, max( 0, (int) $minimum_expires ) );
-		$this->pending[ (string) $key ] = array( 'value'=>$value, 'expires'=>$expires );
+		$minimum_expires = max( 0, (int) $minimum_expires );
+		$now = time();
+		$expires = max( $now + $ttl, $minimum_expires );
+		$reuse_floor = max( $now + (int) floor( $ttl / 2 ), $minimum_expires );
+		$key = (string) $key;
+		if ( isset( $this->pending[ $key ] ) && $this->pending[ $key ]['value'] === $value ) {
+			$expires = max( $expires, $this->pending[ $key ]['expires'] );
+			$reuse_floor = max( $reuse_floor, $this->pending[ $key ]['reuse_floor'] ?? 0 );
+		}
+		$this->pending[ $key ] = array( 'value'=>$value, 'expires'=>$expires, 'reuse_floor'=>$reuse_floor );
 	}
 
 	public function replace_directory( array $entries ) {
@@ -208,7 +216,15 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 				if ( ! hash_equals( $payload_sha, (string)$existing['payload_sha256'] ) || ! hash_equals( $wire_generation, (string)$existing['wire_generation'] ) || $bytes !== (int)$existing['payload_bytes'] ) {
 					throw new RuntimeException( 'catalog_table_object_collision' );
 				}
-				$directory[ self::key_sha( $key ) ] = array( 'object_sha256'=>$object_sha, 'expires'=>$expires );
+				$key_sha = self::key_sha( $key );
+				// Same lease-reuse contract as the options store. Evaluate under
+				// the scope head lock; shadow replacement must preserve exact expiry.
+				if ( ! $this->replace && isset( $entry['reuse_floor'], $directory[ $key_sha ] )
+					&& hash_equals( $directory[ $key_sha ]['object_sha256'], $object_sha ) ) {
+					if ( $directory[ $key_sha ]['expires'] >= (int) $entry['reuse_floor'] ) continue;
+					$expires = max( $expires, $directory[ $key_sha ]['expires'] );
+				}
+				$directory[ $key_sha ] = array( 'object_sha256'=>$object_sha, 'expires'=>$expires );
 				++$this->metrics['writes'];
 			}
 			ksort( $directory, SORT_STRING );
@@ -221,14 +237,18 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 			}
 			$next_fence = $expected_fence + 1;
 			$generation_id = hash( 'sha256', self::DIRECTORY_DOMAIN . '|' . $this->scope . '|' . $directory_sha . '|' . $next_fence );
-			foreach ( $directory as $object_key_sha => $entry ) {
-				$ok = $wpdb->query( $wpdb->prepare(
-					"INSERT INTO {$t['catalog_generations']}
+			// Fixed-width hashes keep each statement small. Publish batches under
+			// the original transaction and advance the head only after every row.
+			foreach ( array_chunk( $directory, 100, true ) as $batch ) {
+				$values = array();
+				foreach ( $batch as $object_key_sha => $entry ) {
+					$values[] = $wpdb->prepare( "(%s,%s,%s,%s,FROM_UNIXTIME(%d),UTC_TIMESTAMP())",
+						$generation_id, $this->scope, $object_key_sha, $entry['object_sha256'], (int)$entry['expires'] );
+				}
+				$ok = $wpdb->query( "INSERT INTO {$t['catalog_generations']}
 					 (generation_id,storage_scope_sha256,object_key_sha256,object_sha256,object_expires_at,created_at)
-					 VALUES (%s,%s,%s,%s,FROM_UNIXTIME(%d),UTC_TIMESTAMP())",
-					$generation_id, $this->scope, $object_key_sha, $entry['object_sha256'], (int)$entry['expires']
-				) );
-				if ( 1 !== (int) $ok ) throw new RuntimeException( 'catalog_table_generation_write_failed' );
+					 VALUES " . implode( ',', $values ) );
+				if ( count( $batch ) !== $ok ) throw new RuntimeException( 'catalog_table_generation_write_failed' );
 			}
 			$head_expiry = empty( $directory ) ? time() + 60 : max( array_map( static function( $entry ){ return (int)$entry['expires']; }, $directory ) );
 			$ok = $wpdb->query( $wpdb->prepare(
@@ -277,6 +297,45 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 		return max( 1048576, (int) apply_filters( 'mad4b_scp_catalog_storage_capacity_bytes', 134217728 ) );
 	}
 
+	/** Engine-reported estimates; payload capacity remains a separate contract. */
+	private static function allocated_storage( array $tables ) {
+		global $wpdb;
+		$names = array_intersect_key( $tables, array_flip( array( 'catalog_objects', 'catalog_generations', 'catalog_heads' ) ) );
+		$report = array( 'state'=>'unavailable', 'estimated'=>true, 'data_bytes'=>null, 'index_bytes'=>null, 'allocated_bytes'=>null, 'tables'=>array() );
+		if ( 3 !== count( $names ) ) return $report;
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT TABLE_NAME AS table_name, DATA_LENGTH AS data_bytes, INDEX_LENGTH AS index_bytes, TABLE_ROWS AS estimated_rows, DATA_FREE AS free_bytes, ENGINE AS engine
+			 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN (%s,%s,%s)",
+			array_values( $names )
+		), ARRAY_A );
+		if ( ! is_array( $rows ) ) return $report;
+		$roles = array_flip( $names );
+		$data = 0; $indexes = 0;
+		foreach ( $rows as $row ) {
+			$name = $row['table_name'] ?? '';
+			if ( ! isset( $roles[ $name ] ) || ! is_numeric( $row['data_bytes'] ?? null ) || ! is_numeric( $row['index_bytes'] ?? null ) ) continue;
+			$d = max( 0, (int)$row['data_bytes'] ); $i = max( 0, (int)$row['index_bytes'] );
+			$free = is_numeric( $row['free_bytes'] ?? null ) ? max( 0, (int)$row['free_bytes'] ) : null;
+			$report['tables'][ $roles[ $name ] ] = array( 'data_bytes'=>$d, 'index_bytes'=>$i, 'allocated_bytes'=>$d+$i, 'estimated_rows'=>is_numeric( $row['estimated_rows'] ?? null ) ? (int)$row['estimated_rows'] : null,
+				'engine'=>(string)( $row['engine'] ?? '' ), 'reported_free_bytes'=>$free,
+				'free_space_review_recommended'=>null !== $free && $free >= 67108864 && $free >= ( $d+$i ) / 3 );
+
+			$data += $d; $indexes += $i;
+		}
+		if ( 3 !== count( $report['tables'] ) ) { $report['state'] = empty( $report['tables'] ) ? 'unavailable' : 'partial'; return $report; }
+		$report['state'] = 'available';
+		// DATA_FREE may describe a shared tablespace. Never sum it or promise
+		// disk reclamation. Table rebuild is an explicit operator action only.
+		$report['maintenance'] = array(
+			'candidate_roles'=>array_keys( array_filter( $report['tables'], static function( $row ) { return ! empty( $row['free_space_review_recommended'] ); } ) ),
+			'free_bytes_are_reclaimable'=>false,
+			'automatic_rebuild'=>false,
+			'requires'=>array( 'garbage_collection_complete', 'fresh_verified_backup', 'tablespace_and_disk_capacity_check', 'maintenance_window', 'authorized_database_operator' ),
+		);
+		$report['data_bytes'] = $data; $report['index_bytes'] = $indexes; $report['allocated_bytes'] = $data+$indexes;
+		return $report;
+	}
+
 	public static function status( $scope = '' ) {
 		global $wpdb;
 		$scope = 1 === preg_match( '/^[a-f0-9]{64}$/D', (string)$scope ) ? (string)$scope : hash( 'sha256', 'mad4b.catalog-table.default-scope.v1' );
@@ -308,6 +367,8 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 			'referenced_bytes'=>$referenced,'head_reachable_bytes'=>$head_reachable,
 			'retained_generation_bytes'=>max(0,$referenced-$head_reachable),'orphan_bytes'=>max(0,$physical-$referenced),
 			'capacity_bytes'=>self::capacity(),'capacity_remaining_bytes'=>max(0,self::capacity()-$physical),
+			'capacity_basis'=>'object_payload_bytes_only',
+			'allocated_storage'=>self::allocated_storage( $t ),
 			'generation_count'=>is_numeric($generations)?(int)$generations:0,'head'=>is_wp_error($head)?array():$head,'authorizing'=>false
 		);
 	}
@@ -423,31 +484,45 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 
 	public static function collect_expired() {
 		global $wpdb;
-		if ( ! self::ready() ) return;
+		if ( ! self::ready() ) return array( 'state'=>'schema_unready', 'generation_rows_deleted'=>0, 'objects_deleted'=>0 );
 		$t = MAD4B_SCP_Schema::tables();
-		// Never delete the generation referenced by any current head.
-		$wpdb->query(
-			"DELETE FROM {$t['catalog_generations']}
+		// Bounded catch-up; protect current and immediate previous heads.
+		$queries = array(
+			'generation_rows_deleted' => "DELETE FROM {$t['catalog_generations']}
 			 WHERE id IN (
 				SELECT id FROM (
 					SELECT g.id FROM {$t['catalog_generations']} g
-					LEFT JOIN {$t['catalog_heads']} h ON h.generation_id=g.generation_id AND h.storage_scope_sha256=g.storage_scope_sha256
+					LEFT JOIN {$t['catalog_heads']} h ON h.storage_scope_sha256=g.storage_scope_sha256
+						AND (h.generation_id=g.generation_id OR h.previous_generation_id=g.generation_id)
 					WHERE h.storage_scope_sha256 IS NULL AND g.object_expires_at<UTC_TIMESTAMP()
 					ORDER BY g.id LIMIT 500
 				) expired_generation_rows
-			)"
-		);
-		$wpdb->query(
-			"DELETE FROM {$t['catalog_objects']}
+			)",
+			'objects_deleted' => "DELETE FROM {$t['catalog_objects']}
 			 WHERE object_sha256 IN (
 				SELECT object_sha256 FROM (
 					SELECT o.object_sha256 FROM {$t['catalog_objects']} o
 					LEFT JOIN {$t['catalog_generations']} g ON g.object_sha256=o.object_sha256
 					WHERE g.object_sha256 IS NULL AND o.retain_until<UTC_TIMESTAMP()
-					ORDER BY o.object_sha256 LIMIT 500
+					ORDER BY o.retain_until,o.object_sha256 LIMIT 500
 				) expired_object_rows
-			)"
+			)",
 		);
+		$result = array( 'state'=>'complete', 'generation_rows_deleted'=>0, 'objects_deleted'=>0 );
+		foreach ( $queries as $kind => $sql ) {
+			// Give both phases a time budget so generation backlog cannot
+			// indefinitely starve unreferenced payload cleanup.
+			$deadline = microtime( true ) + 5;
+			$drained = false;
+			for ( $batch = 0; $batch < 20 && microtime( true ) < $deadline; ++$batch ) {
+				$count = $wpdb->query( $sql );
+				if ( false === $count ) return new WP_Error( 'mad4b_catalog_table_gc_failed', 'Catalog garbage collection failed.', array( 'phase'=>$kind, 'progress'=>$result, 'authorizing'=>false ) );
+				$result[$kind] += (int) $count;
+				if ( (int) $count < 500 ) { $drained = true; break; }
+			}
+			if ( ! $drained ) $result['state'] = 'bounded_more_work_possible';
+		}
+		return $result;
 	}
 
 	private static function key_sha( $key ) { return hash( 'sha256', 'mad4b.catalog-key.v1|' . (string)$key ); }

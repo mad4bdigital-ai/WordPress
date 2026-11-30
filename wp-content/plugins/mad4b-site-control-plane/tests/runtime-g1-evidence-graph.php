@@ -46,7 +46,7 @@ function apply_filters($name,$value){
  );
  return $value;
 }
-function get_plugins(){ return array('unknown/unknown.php'=>array('Name'=>'Unknown Plugin','Version'=>'1.2.3','PluginURI'=>'https://example.invalid','Author'=>'Vendor','License'=>'GPLv2')); }
+function get_plugins(){ $items=array('unknown/unknown.php'=>array('Name'=>'Unknown Plugin','Version'=>'1.2.3','PluginURI'=>'https://example.invalid','Author'=>'Vendor','License'=>'GPLv2')); if(isset($GLOBALS['g1_demo_plugin_version']))$items['demo/demo.php']=array('Name'=>'Demo Plugin','Version'=>$GLOBALS['g1_demo_plugin_version']);return $items; }
 function did_action($name){ return 'rest_api_init'===$name?0:1; }
 function rest_get_server(){ throw new RuntimeException('REST lazy loader must not be invoked when rest_api_init was not observed.'); }
 function get_registered_meta_keys($type){ return 'post'===$type?array('public_key'=>array('type'=>'string','single'=>true),'api_secret'=>array('type'=>'string','single'=>true)):array(); }
@@ -308,6 +308,32 @@ check(in_array('pipeline:readonly_inspect',$provider_delta['affected_workflows']
 check(!empty($provider_delta['dependency_impacts']),'dependency impact foundation was not reused');
 $GLOBALS['g1_provider_version']='1.0.0';
 MAD4B_SCP_Runtime_Evidence_Graph::clear_request_cache();
+$GLOBALS['g1_demo_plugin_version']='1.0';
+$plugin_before=MAD4B_SCP_Runtime_Evidence_Graph::snapshot(['refresh'=>true]);
+check(in_array('declares_exact_plugin_file',array_column($plugin_before['edges'],'relation'),true),'exact component plugin dependency absent');
+$GLOBALS['g1_demo_plugin_version']='2.0';
+$plugin_delta=MAD4B_SCP_Runtime_Evidence_Graph::diff(['before'=>$plugin_before]);
+check(!is_wp_error($plugin_delta)&&in_array('mad4b/example-read',$plugin_delta['affected_abilities'],true)&&in_array('content.inspect',$plugin_delta['affected_operations'],true),'plugin version drift did not reach dependent capability');
+check($plugin_delta['dependency_impact_coverage']['provider_count']===1&&$plugin_delta['dependency_impact_coverage']['plugin_count']===1&&$plugin_delta['dependency_impact_coverage']['complete']&&!$plugin_delta['dependency_impact_coverage']['authorizing'],'dependency impact coverage missing');
+$review=$plugin_delta['qualification_review'];
+check($review['count']===1&&$review['items'][0]['planner_selector']===['provider_id'=>'demo','ability'=>'mad4b/example-read','expected_descriptor_sha256'=>str_repeat('c',64)]&&!$review['planner_invoked']&&!$review['authorizing'],'exact review selector must be advisory only');
+$method=new ReflectionMethod('MAD4B_SCP_Runtime_Evidence_Collectors','qualification_review');
+$unmapped=$plugin_before;$unmapped['nodes']['providers']=[];
+$review=$method->invoke(null,$plugin_before,$unmapped,['mad4b/example-read']);
+check($review['items'][0]['state']==='PROVIDER_MAPPING_UNRESOLVED'&&$review['items'][0]['planner_selector']===null,'missing provider mapping must not create selector');
+$missing=$plugin_before;$missing['nodes']['abilities']=[];
+$review=$method->invoke(null,$plugin_before,$missing,['mad4b/example-read']);
+check($review['items'][0]['state']==='NO_CURRENT_ABILITY_OBSERVED'&&$review['items'][0]['planner_selector']===null,'removed ability must not create selector');
+$missing['collection_status']['abilities']['trustworthy_for_absence']=false;
+$review=$method->invoke(null,$plugin_before,$missing,['mad4b/example-read']);
+check($review['items'][0]['state']==='CURRENT_ABILITY_OBSERVATION_INCOMPLETE'&&!$review['unaffected_evidence_reuse_inferred'],'partial inventory cannot prove absence or reuse');
+$seeds=[];for($i=0;$i<35;$i++)$seeds[]=['kind'=>'providers','id'=>sprintf('fixture-%02d',$i)];
+$impact_method=new ReflectionMethod('MAD4B_SCP_Runtime_Evidence_Graph','transitive_impact');
+$impact_method->setAccessible(true);
+$projection=$impact_method->invoke(null,$plugin_before,$plugin_before,[],$seeds);
+$coverage=$projection['dependency_impact_coverage'];check($coverage['attempted_count']===32&&$coverage['deferred_count']===3&&count($coverage['deferred_provider_ids'])===3&&!$coverage['complete'],'bounded impact deferrals must be explicit');
+unset($GLOBALS['g1_demo_plugin_version']);
+MAD4B_SCP_Runtime_Evidence_Graph::clear_request_cache();
 
 $many_hooks=array();
 for($i=0;$i<300;$i++) $many_hooks['fixture_hook_'.$i]=new FakeHook();
@@ -411,10 +437,39 @@ check($artifact_drift_proposals['proposals'][0]['auto_classification_eligible']=
 check($artifact_drift_proposals['proposals'][0]['conformance']['reason']==='conformance_artifact_fingerprint_binding_mismatch','artifact conformance drift denial reason missing');
 $GLOBALS['g1_conformance_receipt']=$receipt;
 
+foreach(['observed_writes','observed_external_effects'] as $field){
+    foreach([null,false,'0','unknown',0.5,[], -1, 1] as $value){
+        $invalid=$receipt;$invalid[$field]=$value;unset($invalid['receipt_sha256']);
+        $invalid['receipt_sha256']=MAD4B_SCP_Ability_Contract_Inspector::digest(MAD4B_SCP_Runtime_Policy_Classifier::CONFORMANCE_CONTRACT,$invalid);
+        $GLOBALS['g1_conformance_receipt']=$invalid;
+        $projection=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
+        $row=$projection['proposals'][0];
+        check(!$row['conformance']['verified']&&!$row['auto_classification_eligible'],'invalid or nonzero effect measurement cannot pass');
+        check($row['conformance']['reason']===($value===1?'conformance_effects_observed':'conformance_effect_measurement_invalid:'.$field),'effect measurement diagnostic');
+    }
+    $invalid=$receipt;unset($invalid[$field],$invalid['receipt_sha256']);
+    $invalid['receipt_sha256']=MAD4B_SCP_Ability_Contract_Inspector::digest(MAD4B_SCP_Runtime_Policy_Classifier::CONFORMANCE_CONTRACT,$invalid);
+    $GLOBALS['g1_conformance_receipt']=$invalid;
+    $projection=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
+    check(!$projection['proposals'][0]['conformance']['verified'],'missing measurement cannot pass');
+}
+$GLOBALS['g1_conformance_receipt']=$receipt;
 $proposals=MAD4B_SCP_Runtime_Policy_Classifier::proposals(array('ability_name'=>'mad4b/example-read'));
 check(!is_wp_error($proposals) && count($proposals['proposals'])===1,'runtime policy proposal missing');
 $proposal=$proposals['proposals'][0];
 check($proposal['auto_classification_eligible']===true && $proposal['conformance']['verified']===true,'trusted conformance did not admit public zero-effect read');
+$coverage=$proposals['conformance_coverage'];
+check($coverage['state']==='EXACT_ABILITY_OBSERVED'&&$coverage['verified_count']===1&&$coverage['items'][0]['receipt_sha256']===$receipt['receipt_sha256']&&!$coverage['tools_call_proven']&&!$coverage['authorizing'],'conformance coverage keeps exact receipt without asserting external call');
+check($fake_proposals['conformance_coverage']['verified_count']===0&&$fake_proposals['conformance_coverage']['items'][0]['receipt_sha256']==='','forged receipt not displayed as accepted evidence');
+$absent=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/nonexistent']);
+check($absent['conformance_coverage']['state']==='EXACT_ABILITY_NOT_OBSERVED'&&$absent['conformance_coverage']['evaluated_count']===0,'exact absence not confused with verification');
+$m=new ReflectionMethod('MAD4B_SCP_Runtime_Policy_Classifier','conformance_coverage');$m->setAccessible(true);$partial_graph=$one;$partial_graph['collection_status']['abilities']['trustworthy_for_absence']=false;
+$coverage=$m->invoke(null,$partial_graph,[],'mad4b/nonexistent');
+check($coverage['state']==='EXACT_ABILITY_OBSERVATION_INCOMPLETE'&&!$coverage['graph_ability_inventory_complete'],'partial collection cannot establish absence');
+$GLOBALS['g1_conformance_receipt']=[];$missing=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
+check($missing['conformance_coverage']['state_counts']===['RECEIPT_MISSING_OR_INVALID'=>1]&&$missing['conformance_coverage']['verified_count']===0,'missing receipt is explicit');
+$GLOBALS['g1_conformance_receipt']=$receipt;
+
 
 $status=MAD4B_SCP_Runtime_Policy_Classifier::review_status();
 check($status['revision']===0 && $status['history_count']===0 && $status['integrity_valid']===true,'review ledger did not start clean');

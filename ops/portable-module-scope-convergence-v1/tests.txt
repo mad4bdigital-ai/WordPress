@@ -1,0 +1,17 @@
+PASS central original
+PASS central wrong profile
+PASS central wrong environment
+PASS tenant production
+PASS tenant staging
+PASS tenant native match
+PASS tenant native mismatch
+PASS tenant native unconfigured
+PASS tenant brand mismatch
+PASS tenant request host mismatch
+PASS tenant environment mismatch
+PASS tenant owner absent
+PASS foreign report rejected
+PASS contrast disabled
+PASS admin no contrast
+PASS unknown language no passport
+PASS unbound site denied

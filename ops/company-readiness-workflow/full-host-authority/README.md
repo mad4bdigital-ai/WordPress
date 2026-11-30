@@ -51,3 +51,85 @@ python3 live_full_host_authority.py once
 ```
 
 Source-only CI exercises the reconciler with deterministic fixtures. Successful tests do not certify live execution or signed owner/manager issuance.
+
+### Native SQL scope observation
+
+The existing live authority projection now reports native SQL independently
+of full shell and WordPress breakglass. It distinguishes exact host scope,
+read and mutation policy flags, including the production-specific mutation
+flag. The observation is not a grant, does not expose an SQL endpoint, and
+never routes caller-supplied SQL to an executor. The existing native operator
+must verify the real runtime target and exact command/readback; mutations
+still require the original backup, rollback and execution admission.
+
+### Unified identity provenance
+
+Original Core, root-protected Host Scope and the original Runtime Bindings
+registry are compared per discovered company/environment. A matching runtime
+binding is reported separately when legacy scope identity is incomplete.
+This observation does not fill missing authorization fields, certify live
+runtime identity, override conflicting evidence, or enable SQL. Existing
+exact-scope enforcement is unchanged.
+
+### Multi-administrator onboarding: current provider handoff
+
+Use the existing RBAC role catalog and history verifier; do not create a
+second owner registry. Local account observation is inventory only:
+
+```sh
+python3 host_admin_observation.py root kvmadmin
+python3 host_admin_readiness.py root kvmadmin
+```
+
+The account names are example nominations, not a hard-coded trust list.
+A full sudo rule does not authenticate the current actor or establish an
+original principal binding. A single foundational owner registration is
+distinct from multiple independently assigned administrator roles.
+
+The current manager profile requests only release-scope review, verify,
+and apply; it is not a general-purpose host or tenant administrator grant.
+Both profiles remain candidates.
+
+Acceptance for the existing management-provider integration:
+
+| Requirement | Evidence needed |
+| --- | --- |
+| Foundational owner | Existing Registrar verifies active registration |
+| Principal binding | Original authenticated provider identifies exact account and host |
+| Management provider | Original catalog and independently verified enrollment |
+| Role assignment | Existing exact request and verified signed decision history |
+| Revocation | Independently verified current history head and revoked role state |
+| Tenant isolation | Original site binding matches company, environment, UUID, origin and host |
+| Runtime enforcement | Original admission checks remain effective for each operation |
+| Release acceptance | Reviewed artifact, staging readback and rollback evidence |
+
+As observed on 2026-11-28, the installed V3 intent catalog lists eight
+operations, including owner enrollment and persistent authority lifecycle,
+but no host RBAC assignment or principal registration operation. The
+existing readback helpers cannot issue these records. This is a provider
+commissioning dependency, not an account-permission or sudo issue.
+No source-only test or Linux account observation satisfies it.
+
+### User-inherited authority: native session versus autonomous agent
+
+A verified native WordPress user session is the default principal model for
+supported WordPress operations (delegated_user in the existing Control Plane
+delegation mode). Native object permissions, exact site binding, existing
+transport restrictions and release-specific safeguards remain in force.
+A caller-supplied user ID or an independently authenticated agent is not a
+native session. A WordPress administrator is not a Linux administrator.
+
+For direct host administration, Linux authenticates the session and enforces
+the executing identity's actual OS permissions, including command-specific
+sudo restrictions. Account inventory and a UID-zero service process alone
+do not prove delegation from a human operator. Host RBAC readiness describes
+the independent MAD4B principal/provider path, not an extra Linux login
+requirement. Its diagnostic output now separates native account evidence
+from MAD4B agent binding evidence; legacy blockers remain compatible.
+
+An unattended worker or a remote API must have its own verified execution
+context and scoped authority. Do not convert the local UID, a catalog entry,
+or a readiness report into a remote execution grant. Host source publication
+keeps its existing exact scope, immutable source, preimage, backup, rollback,
+audit and admission checks. No live policy, catalog or protected executor is
+changed by this read-only review.

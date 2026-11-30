@@ -33,9 +33,11 @@ final class MAD4B_SCP_Skill_Provider_Discovery {
 		if ( self::$ran ) return self::status();
 		self::$ran = true;
 
-		if ( ! class_exists( 'MAD4B_SCP_Site_Profile' ) || ! MAD4B_SCP_Site_Profile::origin_enrolled() ) return self::set_status( 'site_profile_not_enrolled' );
-		if ( ! MAD4B_SCP_Site_Profile::skills_enabled() ) return self::set_status( 'site_profile_skills_disabled' );
-		if ( ! MAD4B_SCP_Skill_Registry::editor_enabled() ) return self::set_status( 'skill_editor_disabled' );
+		if ( ! class_exists( 'MAD4B_SCP_Site_Profile' ) || true !== MAD4B_SCP_Site_Profile::origin_enrolled() ) return self::set_status( 'site_profile_not_enrolled' );
+		// Provider-owned Skill reconciliation is independent of arbitrary
+		// editor flags: it only mutates digest-verified MAD4B-managed files.
+		// User-authored Skills and plugin authority remain protected.
+		if ( true !== MAD4B_SCP_Skill_Registry::catalog_enabled() ) return self::set_status( 'company_skill_catalog_not_enrolled' );
 		if ( ! class_exists( 'MAD4B_SCP_Plugin_Discovery' ) ) return self::set_status( 'plugin_discovery_unavailable' );
 
 		// Provider reconciliation is a second-stage lifecycle. Never create/toggle
@@ -111,7 +113,17 @@ final class MAD4B_SCP_Skill_Provider_Discovery {
 		$record['refreshed_managed'] = array_values( array_unique( $refreshed ) );
 		$record['catalog_limits'] = $limits;
 		$record['updated_at'] = gmdate( 'c' );
-		update_option( self::OPTION, $record, false );
+		// Reconcile real files on every requested pass, but avoid writing an
+		// identical status merely because its observation timestamp advanced.
+		$stored = get_option( self::OPTION, array() );
+		$previous = is_array( $stored ) ? $stored : array();
+		$current = $record;
+		unset( $previous['updated_at'], $current['updated_at'] );
+		if ( $previous !== $current || empty( $stored['updated_at'] )
+			|| $record['created'] || $record['activated'] || $record['deactivated'] || $record['refreshed_managed']
+			|| $record['skipped_conflict'] ) {
+			update_option( self::OPTION, $record, false );
+		}
 		self::$runtime_status = $record;
 		return $record;
 	}

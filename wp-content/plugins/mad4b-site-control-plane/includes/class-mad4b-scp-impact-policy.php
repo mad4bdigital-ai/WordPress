@@ -81,6 +81,8 @@ final class MAD4B_SCP_Impact_Policy {
 
 		$bounded_developer_ai = in_array( $ability_name, array( 'mad4b/developer-workspace-apply', 'mad4b/developer-workspace-promote' ), true );
 		$ai_forbidden = $readonly
+			|| 'mad4b/original305-incident-review' === $ability_name
+			|| 'mad4b-original305-incident' === $provider
 			|| 'staging' !== $environment
 			|| 'breakglass' === $ticket_class
 			|| 'exceptional' === $impact
@@ -136,6 +138,7 @@ final class MAD4B_SCP_Impact_Policy {
 	public static function impact_for( $ability_name, $provider = 'core', $input = null ) {
 		$ability_name = (string) $ability_name;
 		$provider = sanitize_key( (string) $provider );
+		if ( 'mad4b/original305-incident-review' === $ability_name || 'mad4b-original305-incident' === $provider ) return 'high';
 		if ( 'mad4b/database-raw-query' === $ability_name ) return 'exceptional';
 		if ( 0 === strpos( $ability_name, 'mad4b/developer-breakglass-' ) ) return 'exceptional';
 		// AI approval is a bounded governance decision, not the target mutation.
@@ -148,8 +151,37 @@ final class MAD4B_SCP_Impact_Policy {
 		$high_core = array(
 			'mad4b/plugin-activate', 'mad4b/plugin-deactivate', 'mad4b/plugin-package-apply', 'mad4b/plugin-remote-update-apply', 'mad4b/control-plane-upload-apply', 'mad4b/control-plane-native-apply', 'mad4b/filesystem-write', 'mad4b/filesystem-patch', 'mad4b/database-update', 'mad4b/mutation-undo',
 			'mad4b/provider-canary-execute', 'mad4b/content-pipeline-settings-update',
+			'mad4b/agent-permission-apply', 'mad4b/runtime-release-set-apply', 'mad4b/control-plane-selected-head-apply',
 		);
 		if ( in_array( $ability_name, $high_core, true ) ) return 'high';
+        // Raise only hard minimums; never use risk classification as authority.
+        if ( in_array( $ability_name, array('mad4b/content-set-meta','mad4b/content-delete-meta'), true ) && is_array($input) ) {
+            $key=$input['meta_key']??$input['key']??null;
+            if(!is_string($key)||preg_match('/(?:^|_)(?:price|rate|deposit|balance|payment|booking|discount|markup|currency|tax)(?:_|$)/i',$key))return 'high';
+        }
+        $experience='';
+        if(class_exists('MAD4B_SCP_Content_Experience_Profiles',false)){
+            $profile=MAD4B_SCP_Content_Experience_Profiles::profile_for_ability($ability_name);
+            if(is_array($profile)&&($profile['enabled']??null)===true&&is_array($profile['routes']??null)){
+                foreach(['create_apply'=>'create','update_apply'=>'update','publish_apply'=>'publish'] as $route=>$kind){
+                    if(($profile['routes'][$route]??null)===$ability_name){$experience=$kind;break;}
+                }
+            }
+        }
+        if($experience==='publish')return 'high';
+        $bundle_update=$ability_name==='mad4b/content-apply-bundle'&&($input['mode']??null)==='update';
+        if($experience==='update'||$ability_name==='mad4b/content-update-post'||$bundle_update){
+            $id=is_array($input)?($input['post_id']??null):null;
+            if($bundle_update&&$id===null)$id=$input['post']['post_id']??null;
+            $valid=(is_int($id)&&$id>0)||(is_string($id)&&preg_match('/^[1-9][0-9]{0,17}$/D',$id));
+            $status=$valid&&function_exists('get_post_status')?get_post_status((int)$id):false;
+            if(!in_array($status,['draft','pending','auto-draft'],true))return 'high';
+        }
+        if(in_array($ability_name,['mad4b/content-create-post','mad4b/content-update-post','mad4b/content-apply-bundle'],true)||$experience!==''){
+            $status=$input['post_status']??($input['post']['post_status']??null);
+            if($status!==null&&!in_array($status,['draft','pending','auto-draft'],true))return 'high';
+        }
+
 		if ( in_array( $ability_name, array( 'mad4b/content-update-post', 'mad4b/content-create-post', 'mad4b/content-apply-bundle' ), true ) && is_array( $input ) ) {
 			$status = 'mad4b/content-apply-bundle' === $ability_name && isset( $input['post'] ) && is_array( $input['post'] ) && isset( $input['post']['post_status'] )
 				? sanitize_key( (string) $input['post']['post_status'] )

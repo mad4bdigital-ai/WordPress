@@ -1,0 +1,86 @@
+{
+  "parent": "b77db561f2cc46a75e9d8fa9c17e064d3bed156a",
+  "status": "source integration only",
+  "records": [
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/README.md",
+      "snapshot_sha256": "b394558d718d1cfd1251096f7deed7d6fe65c6766ff66395a92bc68c9313bd85",
+      "integrated_sha256": "b394558d718d1cfd1251096f7deed7d6fe65c6766ff66395a92bc68c9313bd85",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py",
+      "snapshot_sha256": "24c62eee00973dbe11a73de70d0bc74d9a69b1d08d219860373300bd5bf8b2a4",
+      "integrated_sha256": "24c62eee00973dbe11a73de70d0bc74d9a69b1d08d219860373300bd5bf8b2a4",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf",
+      "snapshot_sha256": "11827f3e7d4257403d370e88e760ac3fc7d80cf228cb663c2d4e3de2a8ec2305",
+      "integrated_sha256": "11827f3e7d4257403d370e88e760ac3fc7d80cf228cb663c2d4e3de2a8ec2305",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py",
+      "snapshot_sha256": "b93743ee62801c99c494f9818806ee549982a113f5057d9265a2ed764d970f20",
+      "integrated_sha256": "b93743ee62801c99c494f9818806ee549982a113f5057d9265a2ed764d970f20",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py",
+      "snapshot_sha256": "921965785934700c5588e80c7f6cdda85cec084ea5a44dd82254997dd08457a8",
+      "integrated_sha256": "921965785934700c5588e80c7f6cdda85cec084ea5a44dd82254997dd08457a8",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py",
+      "snapshot_sha256": "026313c4ed8b09c46171855f760a4bd45ee02bc9ce90f5acdb5df9f8dd90c916",
+      "integrated_sha256": "026313c4ed8b09c46171855f760a4bd45ee02bc9ce90f5acdb5df9f8dd90c916",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py",
+      "snapshot_sha256": "2d8a567777c12f97869efbc34b7cb570b3258f7fe8c5b9e05b22cf46ae576ed9",
+      "integrated_sha256": "2d8a567777c12f97869efbc34b7cb570b3258f7fe8c5b9e05b22cf46ae576ed9",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py",
+      "snapshot_sha256": "d32b3a7c58dbb0574ff1b9110fca90acc87b5072dea166e6d4284a8c221bb226",
+      "integrated_sha256": "d32b3a7c58dbb0574ff1b9110fca90acc87b5072dea166e6d4284a8c221bb226",
+      "adaptation": "none"
+    },
+    {
+      "path": "tests/test_generic_plugin_contract_preflight.py",
+      "snapshot_sha256": "1ed98437cc927b81bc63e06f08f13754fb82c906158ae042f535103445072353",
+      "integrated_sha256": "dfa7aac6de7d2e34129951a0c8628252d6522b2a65be141a65d6e38095e013c3",
+      "adaptation": "router-dependent case retained in snapshot; router not yet reconciled"
+    },
+    {
+      "path": "tests/test_generic_plugin_source_review.py",
+      "snapshot_sha256": "34c4a27eed9d9472e9e139659923116871e29f1b9abc80bfec67cf29615dc5c8",
+      "integrated_sha256": "4e3b115d6459b6a970d6655abee2cba3bc5bd8ef3579c39262608cc33befd444",
+      "adaptation": "router-dependent case retained in snapshot; router not yet reconciled"
+    },
+    {
+      "path": "tools/generic_plugin_contract_preflight.py",
+      "snapshot_sha256": "5599440af844419828dfb47a2730265854d6d4baf941ab47a5bcf52160273182",
+      "integrated_sha256": "5599440af844419828dfb47a2730265854d6d4baf941ab47a5bcf52160273182",
+      "adaptation": "none"
+    },
+    {
+      "path": "tools/generic_plugin_source_review.py",
+      "snapshot_sha256": "697ed4787484a6bff6c8918e18aca6639bfb9c530267e560b4f985cb70fac7c1",
+      "integrated_sha256": "697ed4787484a6bff6c8918e18aca6639bfb9c530267e560b4f985cb70fac7c1",
+      "adaptation": "none"
+    },
+    {
+      "path": "tools/plugin_release_comparison.py",
+      "snapshot_sha256": "6c972671f4353b915ff56ff30a0a37d78ef6c2b6517a0fc01dcd25e01a305913",
+      "integrated_sha256": "6c972671f4353b915ff56ff30a0a37d78ef6c2b6517a0fc01dcd25e01a305913",
+      "adaptation": "none"
+    }
+  ],
+  "live_deployed": false,
+  "authorization_changed": false
+}

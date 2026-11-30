@@ -79,8 +79,6 @@ final class MAD4B_SCP_Capability_Atlas {
             ( $plugin['authority_created'] ?? null ) !== false ||
             ! isset( $browser['providers'], $plugin['items'] ) ||
             ! is_array( $browser['providers'] ) || ! is_array( $plugin['items'] ) ||
-            count( $browser['providers'] ) > self::MAX_PROVIDERS ||
-            count( $plugin['items'] ) > self::MAX_PLUGIN_ROWS ||
             ( $browser['provider_count'] ?? -1 ) !== count( $browser['providers'] ) ||
             ( $plugin['count'] ?? -1 ) !== count( $plugin['items'] ) ) {
             return self::blocked( array( 'inventory_contract_invalid' ) );
@@ -88,6 +86,7 @@ final class MAD4B_SCP_Capability_Atlas {
 
         $capabilities = array();
         $blockers = array();
+        if (!empty($browser['registry']['selection_capacity_exceeded'])) $blockers[]='browser_provider_selection_capacity_exceeded';
         $seen_provider = array();
         $recognition = array();
         $discovery = $browser['site_discovery'] ?? array();
@@ -111,7 +110,7 @@ final class MAD4B_SCP_Capability_Atlas {
             }
             $seen_provider[ $provider ] = true;
             $claims = $row['capabilities']['capabilities'] ?? array();
-            if ( ! is_array( $claims ) || count( $claims ) > self::MAX_CAPABILITIES_PER_PROVIDER ) {
+            if ( ! is_array( $claims ) ) {
                 $blockers[] = 'browser_capability_claim_invalid'; break;
             }
             if ( ( $row['capabilities']['authorizing'] ?? null ) !== false ||
@@ -155,7 +154,6 @@ final class MAD4B_SCP_Capability_Atlas {
             );
         }
 
-        if ( count( $capabilities ) > self::MAX_CAPABILITIES ) return self::blocked( array( 'capability_atlas_overflow' ) );
         // A malformed source cannot authorize anything, but must not hide
         // already observed safe candidates. Degrade to a partial read-only graph.
         $complete = empty( $blockers );

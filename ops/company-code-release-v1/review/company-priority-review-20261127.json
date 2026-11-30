@@ -1,0 +1,169 @@
+{
+  "authorizing": false,
+  "central_live_identity_observation": "TIMEOUT",
+  "contract": "mad4b.company-code-release.priority-review.v1",
+  "current_company_candidate_component_count": 11,
+  "current_company_candidate_drift_count": 0,
+  "current_host_candidate_drift_paths": [
+    "native-source-publisher-v1/original_313_host_source_finalizer.py",
+    "native-source-publisher-v1/native_host_source_ownership.py",
+    "native-source-publisher-v1/native_host_source_transaction.py",
+    "native-source-publisher-v1/native_host_source_readback.py",
+    "native-source-publisher-v1/native_source_publisher.py",
+    "native-source-publisher-v1/host_source_create_contract.py"
+  ],
+  "joint_registry_review": {
+    "authorizing": false,
+    "changed_count": 13,
+    "changes": [
+      {
+        "action": "REPLACE",
+        "after_sha256": "30076e9bc86bb8084e6cccb572eb2fe9c399f959cb081a26f49380f3b1bd2531",
+        "before_sha256": "d922204de29a9a4380249094086d40cc0e7fbc5df947601103da7366112e7600",
+        "generated_index": false,
+        "path": "company-code-release-v1/company_code_release.py"
+      },
+      {
+        "action": "REPLACE",
+        "after_sha256": "1fb09ba2e8b9ecdd74124087bdb0f14a98d00684e3ccf54e851f12d7f8821ecf",
+        "before_sha256": "93903d41e7669ca6904c23d496cdef9d67095456036ce0e4aff0e45c034a99e6",
+        "generated_index": false,
+        "path": "company-code-release-v1/company_lifecycle_broker.py"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "0131ee4f682474e2292d0121f35683cd9d2abb4af9b7dae70abac723f926a3e9",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "dynamic-operation-registry-v1/providers/company.code.release/manifest.v8.json"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "7740832d7d653c3fa133db34a7c93a65f230c698f9223ff08811156d9eb8a6b6",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v10.json"
+      },
+      {
+        "action": "REPLACE",
+        "after_sha256": "b442f64908e8697ed68bb81205e8ba9b3f87f865559a25b8fb6da6cd3ca2cc9d",
+        "before_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+        "generated_index": true,
+        "path": "index.json"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "1194fdd060d43e795acf9635bcfcde73d34e310cfbd77e00146e6aab22d9bda6",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "native-source-publisher-v1/host_source_create_contract.py"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "a59121dad855f7e2cf7349029a48f8d62aa6d8b312462e08a9338428e55dc911",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "native-source-publisher-v1/host_source_lifecycle_review.py"
+      },
+      {
+        "action": "REPLACE",
+        "after_sha256": "65b3a632c0643357097d17458005ed7916bf04aa939ce77b1e98a845cf06c84d",
+        "before_sha256": "32656d20a0729fd0c165a65b6b7d2ad51014a87e69c636fa568c5bfff51b7eae",
+        "generated_index": false,
+        "path": "native-source-publisher-v1/native_source_publisher.py"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "release-source-host-v1/canonical_source_read.py"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "7d240da6270f86f530208c5b8bac9b8a3712265bef9c7c862e712c48ed96ae7f",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "release-source-host-v1/central_source_identity.py"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "192e2d63dbb54ea22770360a9e3ccf9f92d60c42f7b56bc6ba4cb4081ee6d9be",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "release-source-host-v1/host_worker.py"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "release-source-host-v1/policy.json"
+      },
+      {
+        "action": "CREATE",
+        "after_sha256": "9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d",
+        "before_sha256": null,
+        "generated_index": false,
+        "path": "release-source-host-v1/source_preflight.py"
+      }
+    ],
+    "helper_count": 5,
+    "historical_manifests_preserved": true,
+    "index_before_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+    "index_candidate_sha256": "b442f64908e8697ed68bb81205e8ba9b3f87f865559a25b8fb6da6cd3ca2cc9d",
+    "operation_count": 6,
+    "operations": [
+      {
+        "candidate_version": 8,
+        "installed_version": 4,
+        "operation": "company.code.release",
+        "preserved": false
+      },
+      {
+        "candidate_version": 1,
+        "installed_version": 1,
+        "operation": "plugin.license.activate",
+        "preserved": true
+      },
+      {
+        "candidate_version": 1,
+        "installed_version": 1,
+        "operation": "company.code.release.receipt.reconcile",
+        "preserved": true
+      },
+      {
+        "candidate_version": 10,
+        "installed_version": 8,
+        "operation": "host.source.release",
+        "preserved": false
+      },
+      {
+        "candidate_version": 85,
+        "installed_version": 85,
+        "operation": "company.host-authority.anchor.issue",
+        "preserved": true
+      },
+      {
+        "candidate_version": 85,
+        "installed_version": 85,
+        "operation": "company.host-authority.anchor.revoke",
+        "preserved": true
+      }
+    ],
+    "registry_changed": false,
+    "state": "JOINT_REGISTRY_COMPATIBILITY_VERIFIED",
+    "upgrade_authorized": false
+  },
+  "observed_integration_head": "e9974f0e06ebd4bab6d7bb25deab60466ad4bf79",
+  "pinned_compatibility_commit": "c4fd0b3ab8633d02d55767e3fc9b1a6dff5123ea",
+  "release_executed": false,
+  "review_sha256": "d57c2358c6837ddad2c1c1157b24d77be73b9a382333ca08ac79232765649986",
+  "scope": "Pinned compatibility observation only; not a decision to downgrade or install earlier host components. Re-evaluate original admission, live source identity, historical lifecycle and rollback before any mutation.",
+  "tests": {
+    "test_canonical_migration_review": {
+      "failed": 0,
+      "passed": 7
+    }
+  }
+}

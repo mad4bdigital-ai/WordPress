@@ -1,0 +1,33 @@
+PASS disabled mode
+PASS disabled load plan
+PASS disabled arithmetic loaded
+PASS disabled actual unit provider
+PASS disabled no execution grant
+PASS conflict mode
+PASS conflict load plan
+PASS conflict arithmetic loaded
+PASS conflict actual unit provider
+PASS conflict no execution grant
+PASS missing mode
+PASS missing load plan
+PASS missing arithmetic loaded
+PASS missing actual unit provider
+PASS missing no execution grant
+PASS presentation mode
+PASS presentation load plan
+PASS presentation arithmetic loaded
+PASS presentation actual unit provider
+PASS presentation no execution grant
+PASS presentation preview only
+PASS commerce mode
+PASS commerce load plan
+PASS commerce arithmetic loaded
+PASS commerce actual unit provider
+PASS commerce no execution grant
+PASS commerce preview only
+PASS existing mode
+PASS existing load plan
+PASS existing arithmetic loaded
+PASS existing actual unit provider
+PASS existing no execution grant
+PASS existing preview only

@@ -56,6 +56,22 @@ Repository baseline reconciliation (24 October 2026): integration PR #485 merges
 Any descendant synchronization MUST update the exact reviewed-parent identity (`feature.json.last_reviewed_master_parent_sha`), this document and the machine-readable closure ledger together. Deployable runtime-release identity remains separately evidenced and MUST NOT be rewritten merely because repository-only changes landed.
 
 
+### 18 November 2026 — exact master-parent source review after Governance #822
+
+The prior reviewed parent `5c72e4893e36e992f056c90cfc75908b3a8f7785` is an ancestor of the reconciled `master` at `83cbe5ef992e3c99151891a0a55561a98139b948`. GitHub's exact commit comparison reports 14 intervening commits and 16 changed paths: the two baseline-owned release Workflows approved in #822, plus 14 additions limited to on-demand responsive media and site-local cron runtime/source tests. None of those 16 paths is a Feature 007 specification file, Control Plane PHP runtime file, MCP Adapter archive or tracked deployable runtime-release identity source. The #814 merge imports that exact master parent and leaves both protected Workflows byte-identical to `master`. This is a bounded **source-parent provenance review only**, not a certification of the new media/cron runtime or a reapproval of historic Feature 007 delivery fingerprints.
+
+The reviewed master-parent reference is advanced in `feature.json`, the machine-readable closure ledger and this document together. Historic delivery/source SHA-256 records remain unchanged. Feature 007 `runtime_release_identity.state=RECAPTURE_REQUIRED`, original 305/312/313 execution grants, release-authorization flags and Production permissions are not advanced. Independent exact-head Feature 007, source-readiness and release-verdict CI and a fresh exact-head owner decision remain necessary.
+
+### 18 November 2026 — reviewed parent advance for merged Form #6 source PR #848
+
+The previous reviewed master parent `83cbe5ef992e3c99151891a0a55561a98139b948` advanced to `c934e0a5a3ddc924db2c7adc2dc1241785ab49ee` through merge PR #848, comprising four Git commits and ten new source paths. The source delta is disjoint from PR #814's 2,643 changed paths: one Form #6 source-only GitHub Workflow, six `ops/site-runtime/form6-native-rate-stay-20261118/` source/manifest/QA files, and three version-pinned mu-plugin JS/CSS presentation assets. No Feature 007 specification source or Control Plane PHP runtime changed in that master delta. The approved PR #848 source does not establish that a live site deployed the commit.
+
+The current reviewed parent is updated only for exact-parent provenance in `feature.json`, `implementation-closure.json`, `post-merge-capability-fabric-closure.json`, the negative test and Change-Slice manifest. Earlier reviewed parents `83cbe5ef992e3c99151891a0a55561a98139b948`, `5c72e4893e36e992f056c90cfc75908b3a8f7785` and original Phase 37 `3785892316d3c395ad144500fdecc6836ed2c176` remain historical evidence. Original release identity remains RECAPTURE_REQUIRED; Production activation remains false. Independent exact-head Feature 007/Readiness/Feature Boundary CI, new owner attestation and General Distribution verification must pass before repository release approval.
+
+### 28 November 2026 — integration merge inventory
+
+The integration and master parents are merged for source reconciliation only. The existing 26 November reviewed-parent record remains the latest already reviewed baseline; neither this inventory nor Git ancestry constitutes a new independent review. Historical delivery fingerprints and the runtime RECAPTURE_REQUIRED state are unchanged. Exact-head technical qualification and approval remain pending.
+
 ### Baseline release-root evidence
 
 For this exact baseline, the trusted-master root has already been recaptured after PR #64 merged and repository governance was enforced:
@@ -297,3 +313,7 @@ The next release handoff must read this matrix together with the exact-head CI s
 ## Optional CE01 closure boundary
 
 [Competitive Experience](extensions/competitive-experience/README.md) has a separate 145-task OPEN ledger and 53 OPEN capability requirements. Archive/static evidence and Spec validation do not close runtime tasks. Existing 837-task/34-workstream release closure, Phase 38 evidence, live readiness and Production boundaries remain unchanged.
+
+## Derived reviewed repository parent
+
+Git-reviewed PR base (not runtime deployment authorization): `0ea378f2b5874a4681d009adde38b895c0b6da58`

@@ -1,0 +1,1052 @@
+{
+  "contract": "mad4b.company.plugin-portability-review.v1",
+  "source_commit": "284e6a462357810e858c322a6f0aac775378373e",
+  "counts": {
+    "ADDON_PAIR_REVIEW": 1,
+    "BASE_PROVIDER_REVIEW": 1,
+    "PORTABLE_COMPONENT_DECLARED": 3,
+    "PORTABLE_PROFILE_NO_RELEASE_COMPONENT": 2,
+    "PROFILE_REVIEW_REQUIRED": 25
+  },
+  "plugin_count": 32,
+  "profile_count": 5,
+  "rows": [
+    {
+      "plugin": "accommodation-booking-core",
+      "tracked_file_count": 56,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/accommodation-booking-core/accommodation-booking-core.php",
+          "git_blob": "ce351195d67f31c3a91e9329783e4d68435cf38b",
+          "sha256": "dd1d2c68e93f2e778380d986b3019ab4672f8d3a41c57241e96818879587af2d",
+          "headers": {
+            "Plugin Name": "Accommodation Booking Core",
+            "Version": "0.1.44",
+            "Requires PHP": "8.0"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "booking-experience",
+      "tracked_file_count": 41,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/booking-experience/booking-experience.php",
+          "git_blob": "a278472f67d3f30efb67ea6c5a15f9797e638887",
+          "sha256": "3143a6ec23389d2cf46646108407e9236776002c3ffc17f7946b5e3d91458f76",
+          "headers": {
+            "Plugin Name": "Booking Experience",
+            "Version": "0.7.14",
+            "Requires PHP": "8.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "bulk-taxonomy-editor",
+      "tracked_file_count": 7,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/bulk-taxonomy-editor/bulk-taxonomy-editor.php",
+          "git_blob": "0dff388a0a0ff080c8614a078a759ae2151e1931",
+          "sha256": "6d9daa8ac6c69e48bb76cb8a019bc7c70de26f15d855527b58cf3ea560090ba9",
+          "headers": {
+            "Plugin Name": "Bulk Content & Taxonomy Manager",
+            "Version": "1.1.0",
+            "Text Domain": "bulk-taxonomy-editor"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "commerce-composition",
+      "tracked_file_count": 128,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/commerce-composition/composition.php",
+          "git_blob": "370748ea93e1d07d514e5cd29eec866171a37f4e",
+          "sha256": "d0811b509406de921017449c2adedf385cc34797299b3a09c4e07149830c456d",
+          "headers": {
+            "Plugin Name": "Commerce Composition",
+            "Version": "0.16.11",
+            "Requires PHP": "8.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": {
+        "state": "IDENTITY_MATCH",
+        "scope": "tenant-portable",
+        "features": [
+          "commerce-onboarding",
+          "company-commerce-policy"
+        ],
+        "sha256": "16a8e02742fa14a3cedfee9248324173bd3a4f0d338e97d10a6569e2e5167f9b",
+        "exact_release_files": [
+          "mad4b-portability.json",
+          "includes/CompanyManagementRest.php",
+          "includes/CompanyCommercePolicy.php",
+          "includes/CompanyCommercePolicyRest.php"
+        ],
+        "tenant_portable_declared": true,
+        "sensitive_central_authority_not_included": true,
+        "financial_or_customer_data_automatic_write": false
+      },
+      "release_components": [
+        {
+          "id": "mad4b-commerce-composition-onboarding",
+          "file": "wp-content/plugins/commerce-composition/mad4b-portability.json",
+          "capabilities": [
+            "commerce-onboarding",
+            "company-commerce-policy"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-composition-onboarding",
+          "file": "wp-content/plugins/commerce-composition/includes/CompanyManagementRest.php",
+          "capabilities": [
+            "commerce-onboarding",
+            "company-commerce-policy"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-composition-onboarding",
+          "file": "wp-content/plugins/commerce-composition/includes/CompanyCommercePolicy.php",
+          "capabilities": [
+            "commerce-onboarding",
+            "company-commerce-policy"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-composition-onboarding",
+          "file": "wp-content/plugins/commerce-composition/includes/CompanyCommercePolicyRest.php",
+          "capabilities": [
+            "commerce-onboarding",
+            "company-commerce-policy"
+          ]
+        }
+      ],
+      "addon_pairs": [],
+      "review_state": "PORTABLE_COMPONENT_DECLARED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "commerce-event-bridge",
+      "tracked_file_count": 2,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/commerce-event-bridge/commerce-event-bridge.php",
+          "git_blob": "53fb636d59e40e790a668aeeb076d5d5e9f2bbb6",
+          "sha256": "e6f937adf5523c6e73258cc06cc902f58e6fa2e9783d9ddc3b39c19845f1d1ec",
+          "headers": {
+            "Plugin Name": "Commerce Event Bridge",
+            "Version": "0.2.2",
+            "Requires PHP": "8.1",
+            "Requires Plugins": "commerce-composition"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "commerce-composition",
+          "present_in_git": true
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "commerce-operations-bridge",
+      "tracked_file_count": 4,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/commerce-operations-bridge/commerce-operations-bridge.php",
+          "git_blob": "738d63fd35d0c4abd4636c92610adbfa7a7d1c22",
+          "sha256": "de21e8ef50af542c27a7c636f938965dd2c0c8fbceab35ce80892e3a18d70469",
+          "headers": {
+            "Plugin Name": "Commerce Operations Bridge",
+            "Version": "0.1.3",
+            "Requires PHP": "8.0",
+            "Requires Plugins": "woocommerce"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "woocommerce",
+          "present_in_git": false
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "dynamic-filter-seo-bridge",
+      "tracked_file_count": 238,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php",
+          "git_blob": "33838fbef8bb57e256fda01d249c9a64fc6c7a38",
+          "sha256": "a304a4b0909f72d8580618e510ce898ff2531aba1c6bab8a964cba5c2d44d815",
+          "headers": {
+            "Plugin Name": "Dynamic Filter SEO Bridge",
+            "Version": "0.4.16",
+            "Requires at least": "6.5",
+            "Requires PHP": "8.1",
+            "Text Domain": "dynamic-filter-seo-bridge"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "etg-dynamic-filter-seo-bridge",
+      "tracked_file_count": 226,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/etg-dynamic-filter-seo-bridge/etg-dynamic-filter-seo-bridge.php",
+          "git_blob": "0b72d3454c42be53fafe7ec8d919dfb3ed8aceef",
+          "sha256": "8cfbc9a5badcfe9b17c6419bc6a4ce60697294551ec730aa21015f6371b3b8a5",
+          "headers": {
+            "Plugin Name": "ETG Dynamic Filter SEO Bridge",
+            "Version": "0.4.0-alpha.13",
+            "Requires at least": "6.5",
+            "Requires PHP": "7.4",
+            "Text Domain": "etg-dynamic-filter-seo-bridge"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "etg-traveller-nationality-switcher",
+      "tracked_file_count": 8,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/etg-traveller-nationality-switcher/etg-traveller-nationality-switcher.php",
+          "git_blob": "dca7ac9f3fa87c410eab0aeb0ef9671a36d2e452",
+          "sha256": "de4e48077457211e69ac63bd9a600ec6901364670fb8a6bceb8eba52eef53be6",
+          "headers": {
+            "Plugin Name": "Travel Booking Traveller Nationality Switcher",
+            "Version": "0.5.6",
+            "Requires Plugins": "woocommerce",
+            "Text Domain": "travel-booking-traveller-nationality-switcher"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "woocommerce",
+          "present_in_git": false
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-adaptive-asset-intelligence",
+      "tracked_file_count": 5,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-adaptive-asset-intelligence/mad4b-adaptive-asset-intelligence.php",
+          "git_blob": "e0b77a40fa6ee1a7528040576aae3ec5f292b077",
+          "sha256": "6b4d8a3d65226fbd30b9e3ba080122b7867997dbb243e5bcbd4964031c9d011e",
+          "headers": {
+            "Plugin Name": "MAD4B Adaptive Asset Intelligence",
+            "Version": "0.2.0",
+            "Requires PHP": "7.4",
+            "Requires Plugins": "mad4b-site-control-plane"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "mad4b-site-control-plane",
+          "present_in_git": true
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-age-occupancy-registry",
+      "tracked_file_count": 13,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-age-occupancy-registry/mad4b-age-occupancy-registry.php",
+          "git_blob": "fdb209bf83a1aa7803ed5523af1175127c5e41a7",
+          "sha256": "a698533bf76126514817609df957530182958a51cad0de83c3f17047c62487b7",
+          "headers": {
+            "Plugin Name": "Age-Aware Occupancy Registry",
+            "Version": "0.2.1",
+            "Requires PHP": "8.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-cache-lifecycle",
+      "tracked_file_count": 6,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-cache-lifecycle/mad4b-cache-lifecycle.php",
+          "git_blob": "720b4eaa58839705f6b3accccfacb5b135962616",
+          "sha256": "1340322fbd393dbbcdcbbeb1f60b83ef32882f38fe2b1cfe94b0910e44c51c11",
+          "headers": {
+            "Plugin Name": "MAD4B Cache Lifecycle",
+            "Version": "1.0.16",
+            "Requires PHP": "8.0"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-commerce",
+      "tracked_file_count": 329,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+          "git_blob": "3c2bef03a9dd1246c479a92bd11d48738a4ee97d",
+          "sha256": "37c6c7bfb9f258e304b5b6650c57b617bee455e81fc0578931e13d655a95b91e",
+          "headers": {
+            "Plugin Name": "MAD4B Commerce",
+            "Version": "0.1.4",
+            "Requires PHP": "8.0"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": {
+        "state": "IDENTITY_MATCH",
+        "scope": "tenant-portable",
+        "features": [
+          "company-runtime-capability",
+          "readonly-price-presentation",
+          "adaptive-policy-projection"
+        ],
+        "sha256": "9841b8ba5ab201bcb43ce6701bc057d6ba390f3f1c43294ab67170a4f04f66ff",
+        "exact_release_files": [],
+        "tenant_portable_declared": true,
+        "sensitive_central_authority_not_included": true,
+        "financial_or_customer_data_automatic_write": false
+      },
+      "release_components": [
+        {
+          "id": "mad4b-commerce-runtime-policy-presentation",
+          "file": "wp-content/plugins/mad4b-commerce/mad4b-portability.json",
+          "capabilities": [
+            "company-runtime-capability",
+            "readonly-price-presentation",
+            "adaptive-policy-projection"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-runtime-policy-presentation",
+          "file": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+          "capabilities": [
+            "company-runtime-capability",
+            "readonly-price-presentation",
+            "adaptive-policy-projection"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-runtime-policy-presentation",
+          "file": "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+          "capabilities": [
+            "company-runtime-capability",
+            "readonly-price-presentation",
+            "adaptive-policy-projection"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-runtime-policy-presentation",
+          "file": "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php",
+          "capabilities": [
+            "company-runtime-capability",
+            "readonly-price-presentation",
+            "adaptive-policy-projection"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-runtime-policy-presentation",
+          "file": "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php",
+          "capabilities": [
+            "company-runtime-capability",
+            "readonly-price-presentation",
+            "adaptive-policy-projection"
+          ]
+        },
+        {
+          "id": "mad4b-commerce-runtime-policy-presentation",
+          "file": "wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php",
+          "capabilities": [
+            "company-runtime-capability",
+            "readonly-price-presentation",
+            "adaptive-policy-projection"
+          ]
+        }
+      ],
+      "addon_pairs": [],
+      "review_state": "PORTABLE_COMPONENT_DECLARED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-commerce-suite",
+      "tracked_file_count": 7,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-commerce-suite/mad4b-commerce-suite.php",
+          "git_blob": "8d501f616af7d28a6931afcf145813da288859f5",
+          "sha256": "3d964796378d21eb8f64097542489ca6081a10834909ba6ed6d833a9c1c03a3a",
+          "headers": {
+            "Plugin Name": "MAD4B Commerce Suite",
+            "Version": "0.1.1",
+            "Requires PHP": "8.1",
+            "Requires at least": "6.4",
+            "Text Domain": "mad4b-commerce-suite"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-company-portfolio-manager",
+      "tracked_file_count": 97,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php",
+          "git_blob": "801f1876343dd54b492da90bcc9461490befbea0",
+          "sha256": "fde6b004bbcbf40cb0e3925e48a6742f5c94eea92138d9afe67a24b120b3d425",
+          "headers": {
+            "Plugin Name": "MAD4B Company Management",
+            "Version": "0.4.5",
+            "Requires PHP": "8.0",
+            "Requires Plugins": "mad4b-site-control-plane"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "mad4b-site-control-plane",
+          "present_in_git": true
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [
+        {
+          "id": "mad4b-company-management",
+          "registry_state": "pending_addon_candidates",
+          "state": "SOURCE_RESTORED_EXACT_PAIR_REVIEW_REQUIRED",
+          "active_catalog_member": false
+        }
+      ],
+      "review_state": "ADDON_PAIR_REVIEW",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-content-hub",
+      "tracked_file_count": 61,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-content-hub/mad4b-content-hub.php",
+          "git_blob": "b17a911468be1627c1f359837ef43618fe42c995",
+          "sha256": "f86909bafa5d9fe40cb68f50a561b868b9d70155380a491c835647592d2ab550",
+          "headers": {
+            "Plugin Name": "MAD4B Shared Content Hub (Central Controller)",
+            "Version": "0.1.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-country-switcher",
+      "tracked_file_count": 4,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-country-switcher/mad4b-country-switcher.php",
+          "git_blob": "811a62fbd9fadcac864e6fb80ef2037c0341d9ce",
+          "sha256": "9f4e70711c846aff79b9ca3a45b5171c14870ca478cafcaed3f4a3d338211317",
+          "headers": {
+            "Plugin Name": "MAD4B Country Switcher",
+            "Version": "0.1.4",
+            "Requires Plugins": "woocommerce, mad4b-site-control-plane",
+            "Text Domain": "mad4b-country-switcher"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "mad4b-site-control-plane",
+          "present_in_git": true
+        },
+        {
+          "plugin": "woocommerce",
+          "present_in_git": false
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-distribution-connectors",
+      "tracked_file_count": 15,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-distribution-connectors/mad4b-distribution-connectors.php",
+          "git_blob": "796de39e3351d22ea9baa3ab91b3f43a1b025833",
+          "sha256": "855d1f4b1377db3668c51427ba7c0b5c347d6c7feb027b0b42fe15e0017f3484",
+          "headers": {
+            "Plugin Name": "MAD4B Distribution Connectors",
+            "Version": "1.6.2"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": {
+        "state": "IDENTITY_MATCH",
+        "scope": "tenant-portable",
+        "features": [],
+        "sha256": "d64b61217966b62dc006c06c184e81241601e684cc0d57883df3ac078f601bfb",
+        "exact_release_files": [],
+        "tenant_portable_declared": true,
+        "sensitive_central_authority_not_included": true,
+        "financial_or_customer_data_automatic_write": false
+      },
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PORTABLE_PROFILE_NO_RELEASE_COMPONENT",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-experience",
+      "tracked_file_count": 45,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-experience/mad4b-experience.php",
+          "git_blob": "5e0f6f4cd11c289ec16742994169d15f907203af",
+          "sha256": "2bba80afb9615afccd358f18a8f8d82ad9c28c2859575b04bd35bb422bc58197",
+          "headers": {
+            "Plugin Name": "MAD4B Experience",
+            "Version": "1.2.8",
+            "Requires PHP": "8.0",
+            "Text Domain": "mad4b-experience"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": {
+        "state": "IDENTITY_MATCH",
+        "scope": "tenant-portable",
+        "features": [
+          "chatbotx-elementor-kit",
+          "mobile-scroll-action",
+          "tour-inquiry-sidebar",
+          "jetengine-count-locale",
+          "archive-mobile-dock",
+          "featured-listing-banner",
+          "city-visible-image",
+          "layout-switcher-compatibility",
+          "sticky-hover-protection",
+          "theme-footer",
+          "trust-support-dynamic",
+          "tenant-option-bridge",
+          "uael-critical-css",
+          "city-first-card-lcp",
+          "wpml-flag-preload-trim",
+          "city-card-intermediate-image",
+          "newsletter-image-css-sync",
+          "fluent-phone-brand-and-dial",
+          "visitor-switchers-locale",
+          "company-brand-context"
+        ],
+        "sha256": "e7ac585c8cd655683e09d57d589017e76070e38216818baa26e547aa49c71a5c",
+        "exact_release_files": [],
+        "tenant_portable_declared": true,
+        "sensitive_central_authority_not_included": true,
+        "financial_or_customer_data_automatic_write": false
+      },
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PORTABLE_PROFILE_NO_RELEASE_COMPONENT",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-google-measurement-bridge",
+      "tracked_file_count": 29,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-google-measurement-bridge/mad4b-google-measurement-bridge.php",
+          "git_blob": "9aeaba16e9ab3e66c257a3bc11edd428aa38ab83",
+          "sha256": "acff925aadb8768f9a6d61d22995e5082128278ca64bcf6a7a129c02ad87db3d",
+          "headers": {
+            "Plugin Name": "MAD4B Google Measurement Bridge (Discovery)",
+            "Version": "0.1.3",
+            "Requires PHP": "7.4"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-jetengine",
+      "tracked_file_count": 98,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-jetengine/mad4b-jetengine.php",
+          "git_blob": "35ec3c2617b8eb2ef23c4c0e46e78b79fbb750e7",
+          "sha256": "40834f0f77cc31614458141cf5cebbc36fad6eea2b128abea5dd22ee84e828bc",
+          "headers": {
+            "Plugin Name": "MAD4B JetEngine",
+            "Version": "1.0.0",
+            "Requires PHP": "8.0",
+            "Requires Plugins": "jet-engine"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "jet-engine",
+          "present_in_git": false
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-platform",
+      "tracked_file_count": 540,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-platform/mad4b-platform.php",
+          "git_blob": "d107224a7361886900b683095409bbbe0d8649b6",
+          "sha256": "3aced4a98b9e72a4faaabc1a60ddba287346d771266b6d0cae48a322ea092350",
+          "headers": {
+            "Plugin Name": "MAD4B Platform",
+            "Version": "0.2.3",
+            "Requires PHP": "8.0"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": {
+        "state": "IDENTITY_MATCH",
+        "scope": "tenant-portable",
+        "features": [
+          "company-adaptive-policy-owner",
+          "managed-search-context"
+        ],
+        "sha256": "12ae62ef07af82478be97ae487ed120a3da46d678e2710d7a470ed89fbb5c366",
+        "exact_release_files": [],
+        "tenant_portable_declared": true,
+        "sensitive_central_authority_not_included": true,
+        "financial_or_customer_data_automatic_write": false
+      },
+      "release_components": [
+        {
+          "id": "mad4b-platform-adaptive-policy-owner",
+          "file": "wp-content/plugins/mad4b-platform/mad4b-portability.json",
+          "capabilities": [
+            "company-adaptive-policy-owner"
+          ]
+        },
+        {
+          "id": "mad4b-platform-adaptive-policy-owner",
+          "file": "wp-content/plugins/mad4b-platform/modules/operations/company-adaptive-policy-v1.php",
+          "capabilities": [
+            "company-adaptive-policy-owner"
+          ]
+        },
+        {
+          "id": "mad4b-platform-managed-search-context",
+          "file": "wp-content/plugins/mad4b-platform/modules/compat/094-jetsearch-legacy-geo-post-suppression.php",
+          "capabilities": [
+            "managed-search-context"
+          ]
+        }
+      ],
+      "addon_pairs": [],
+      "review_state": "PORTABLE_COMPONENT_DECLARED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-pricing-registry",
+      "tracked_file_count": 123,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-pricing-registry/mad4b-pricing-registry.php",
+          "git_blob": "49b57ea7803549b43a14c1db4ea24f19fee48d5c",
+          "sha256": "f45d123dfdfcbc83b1b0b140422f13fa71d009c5d3a9df11c252355b08933889",
+          "headers": {
+            "Plugin Name": "Pricing Source Registry",
+            "Version": "0.2.4"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-provider-qualification-bridge",
+      "tracked_file_count": 2,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-provider-qualification-bridge/mad4b-provider-qualification-bridge.php",
+          "git_blob": "4265cab62d083f40ea11b32c5e328caadfc163ed",
+          "sha256": "aa684e8e502c3910d6d1aa5becc83d44c4c3121343474774f75c531955776af3",
+          "headers": {
+            "Plugin Name": "MAD4B Provider Qualification Bridge",
+            "Version": "0.1.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-site-control-plane",
+      "tracked_file_count": 2278,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+          "git_blob": "c2f6b40718223edfd2673b5d70b62728af641f6b",
+          "sha256": "e19b70bd7f8ccb2d0b8817631664c02c2162912b8a1b8d3186102044be1b3b61",
+          "headers": {
+            "Plugin Name": "MAD4B Site Control Plane",
+            "Version": "0.4.130",
+            "Requires at least": "6.9",
+            "Requires PHP": "7.4",
+            "Text Domain": "mad4b-site-control-plane"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [
+        "mad4b-company-management"
+      ],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "BASE_PROVIDER_REVIEW",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-tenant-sync",
+      "tracked_file_count": 26,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-tenant-sync/mad4b-tenant-sync.php",
+          "git_blob": "396f4b8e0f6ec3a1c0fd6188481853c4afd99421",
+          "sha256": "c4fce7f298c9f0390558154ecfcecc2faa96c631b4659df3f2213fc9f2dd373f",
+          "headers": {
+            "Plugin Name": "MAD4B Tenant Sync & Pricing",
+            "Version": "0.1.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-tour-media-host-bridge",
+      "tracked_file_count": 8,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-tour-media-host-bridge/mad4b-tour-media-host-bridge.php",
+          "git_blob": "473413ed7e1035d3c77d0ecfa7c603f36cbb2f75",
+          "sha256": "9dbbcc74162eed345913aaea9544b543b02a7c4f39a8079f9f50b336b2af63ad",
+          "headers": {
+            "Plugin Name": "MAD4B Tour Media Host Bridge",
+            "Version": "0.1.0",
+            "Requires PHP": "8.1",
+            "Requires Plugins": "mad4b-site-control-plane"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "mad4b-site-control-plane",
+          "present_in_git": true
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "mad4b-wpml-taxonomy-parity",
+      "tracked_file_count": 2,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/mad4b-wpml-taxonomy-parity/mad4b-wpml-taxonomy-parity.php",
+          "git_blob": "6c4503e83ed20109f4ad9d788e6ee1721ff83192",
+          "sha256": "b348be0cfbb3d8dcddddf5b4cd9bbe76a404abaf19d9cbd842e851748396984a",
+          "headers": {
+            "Plugin Name": "MAD4B WPML Taxonomy Parity",
+            "Version": "1.0.0",
+            "Requires Plugins": "sitepress-multilingual-cms",
+            "Requires PHP": "8.0",
+            "Text Domain": "mad4b-wpml-taxonomy-parity"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "sitepress-multilingual-cms",
+          "present_in_git": false
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "meta-catalog-feed-mapper-pro",
+      "tracked_file_count": 2,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/meta-catalog-feed-mapper-pro/meta-catalog-feed-mapper-pro.php",
+          "git_blob": "1c532d585a0ff3226d94957ed758060b2f55966b",
+          "sha256": "1a99641d2a39a6625de9f6b5addc0ae081237427366c3ec1759491942982645f",
+          "headers": {
+            "Plugin Name": "MAD4B Distribution - Catalog Feed Studio",
+            "Version": "2.6.1"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "woocommerce-travel-bridge",
+      "tracked_file_count": 17,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/woocommerce-travel-bridge/woocommerce-travel-bridge.php",
+          "git_blob": "39980e30adc1765116d40ebc657e7863f3bf7c03",
+          "sha256": "2ed015d88c622531786d93d61370f3fd916b7a2a038e3a7025700c638710957b",
+          "headers": {
+            "Plugin Name": "WooCommerce Travel Bridge",
+            "Version": "0.1.0",
+            "Requires Plugins": "woocommerce"
+          }
+        }
+      ],
+      "declared_dependencies": [
+        {
+          "plugin": "woocommerce",
+          "present_in_git": false
+        }
+      ],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "wpl-client",
+      "tracked_file_count": 10,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/wpl-client/wpl-client.php",
+          "git_blob": "cf61e380090657b89ffb747a097a4a6c57601d23",
+          "sha256": "65485525693f9410e617d2d66c5fd857af931b84ef37f232c94ed9e60bd03ec7",
+          "headers": {
+            "Plugin Name": "تراخيص ووردبريس",
+            "Version": "2.8.0",
+            "Text Domain": "wpl-client"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    },
+    {
+      "plugin": "wpml-meta-id-mapper-ui",
+      "tracked_file_count": 3,
+      "entrypoints": [
+        {
+          "file": "wp-content/plugins/wpml-meta-id-mapper-ui/wpml-meta-id-mapper-ui.php",
+          "git_blob": "c740f396c32a4ca1ff0a1eadc7d719907bcb2f21",
+          "sha256": "628a7ac382ffc09f17dd39b0abd5604cddfb52ae4c00ecb978c94a08468a9e92",
+          "headers": {
+            "Plugin Name": "WPML Meta ID Mapper UI",
+            "Version": "1.1.0"
+          }
+        }
+      ],
+      "declared_dependencies": [],
+      "base_provider_for": [],
+      "profile": null,
+      "release_components": [],
+      "addon_pairs": [],
+      "review_state": "PROFILE_REVIEW_REQUIRED",
+      "activation_observed": false,
+      "execution_authorized": false
+    }
+  ],
+  "read_only": true,
+  "execution_authorized": false,
+  "live_runtime_certified": false
+}

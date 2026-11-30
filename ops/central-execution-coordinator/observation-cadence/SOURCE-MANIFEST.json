@@ -1,0 +1,35 @@
+{
+  "contract": "mad4b.observation-cadence.local-source.v1",
+  "files": [
+    {
+      "live_path": "/opt/mad4b/operations/execution-preflight/plugin_install_observation_cadence.py",
+      "tracked_path": "ops/central-execution-coordinator/observation-cadence/plugin_install_observation_cadence.py",
+      "sha256": "4eb4cd43cd43487608666a10bfdb72048aa7dd40664436deb862367a2e630d15"
+    },
+    {
+      "live_path": "/etc/systemd/system/mad4b-company-plugin-install-capability.service.d/60-negative-observation-cadence.conf",
+      "tracked_path": "ops/central-execution-coordinator/observation-cadence/60-negative-observation-cadence.conf",
+      "sha256": "3e5a90e3435f99cc030ac606f21f77fc31df29f5a45a300d1dd1aaca334e296b"
+    },
+    {
+      "live_path": "/etc/systemd/system/mad4b-company-plugin-install-capability.path",
+      "tracked_path": "ops/central-execution-coordinator/observation-cadence/mad4b-company-plugin-install-capability.path",
+      "sha256": "08771d5bb4f8ba53a235f5e01522a392f1fcc75e9b8c3489f54259e4eb26a7ac"
+    },
+    {
+      "live_path": "/etc/systemd/system/mad4b-native-late-reconcile.path",
+      "tracked_path": "ops/central-execution-coordinator/observation-cadence/mad4b-native-late-reconcile.path",
+      "sha256": "db4e63f752d5414cbd2e0cbee57bb35a33f2f08d9a7212122c0a9b9f2e0cd479"
+    },
+    {
+      "live_path": "/etc/systemd/system/mad4b-native-late-reconcile.timer.d/60-receipt-events.conf",
+      "tracked_path": "ops/central-execution-coordinator/observation-cadence/60-receipt-events.conf",
+      "sha256": "fb4e626fa7e55b63c1b75abc0f2eae64b344775deed49ec220d42dcfe01bcc17"
+    }
+  ],
+  "plugin_negative_observation_ttl_seconds": 900,
+  "late_receipt_fallback_minutes": 15,
+  "original312_unchanged": true,
+  "original_signing_sources_unchanged": true,
+  "broker_combined_probe_applied": false
+}

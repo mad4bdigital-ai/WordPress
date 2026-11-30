@@ -52,13 +52,16 @@ class MAD4B_SCP_Portable_Readonly_Connection {
     public static function connection_uuid() { return '123e4567-e89b-52d3-a456-426614174000'; }
     public static function connection_digest() { return str_repeat( 'c', 64 ); }
 }
+function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-local-oauth-server.php';
 class MAD4B_SCP_OAuth_Resource_Bridge {
     public static function resource_identifier() { return 'https://staging.example.test/wp-json/mcp/mad4b-chatgpt'; }
     public static function verified_bearer_active() { return !empty( $GLOBALS['bind_bearer'] ); }
     public static function verified_bearer_client_is( $client_id ) {
         return !empty( $GLOBALS['bind_bearer'] ) && !empty( $GLOBALS['bind_client'] ) &&
-            $client_id === MAD4B_SCP_ChatGPT_Auto_Binding::CHATGPT_CLIENT_ID;
+            $client_id === ($GLOBALS['fixture_verified_client'] ?? MAD4B_SCP_ChatGPT_Auto_Binding::CHATGPT_CLIENT_ID);
     }
+    public static function verified_bearer_trusted_chatgpt_client_id(){ $id=$GLOBALS['fixture_verified_client']??MAD4B_SCP_ChatGPT_Auto_Binding::CHATGPT_CLIENT_ID; return self::verified_bearer_client_is($id)&&MAD4B_SCP_Local_OAuth_Server::trusted_chatgpt_client_id($id)?$id:''; }
     public static function verified_bearer_has_scope( $scope ) {
         return !empty( $GLOBALS['bind_bearer'] ) && !empty( $GLOBALS['bind_scope'] ) &&
             $scope === 'mad4b:read';
@@ -158,3 +161,10 @@ $writes=$GLOBALS['bind_writes'];
 assert_bind(!$c::observe_local_token_issued('https://foreign.test/client',7,$resource,array('mad4b:read')) &&
     $writes===$GLOBALS['bind_writes'], 'Fault boundary cannot authorize a foreign client');
 echo "PASS: observation read/write and recorder faults contained; later recovery; foreign client denied\n";
+
+$GLOBALS['fixture_verified_client']='https://chatgpt.com/oauth/fixture_client_A/client.json';
+assert_bind(!$c::current_bearer_binding_ready(),'Different verified connector cannot borrow legacy identity');
+assert_bind($c::observe_verified_mcp_request($resource,7)&&$c::current_bearer_binding_ready(),'Exact connector observation binds current verified identity');
+$GLOBALS['fixture_verified_client']='https://chatgpt.com/oauth/fixture_client_B/client.json';
+assert_bind(!$c::current_bearer_binding_ready(),'Second connector cannot borrow first connector binding');
+echo "PASS: exact connector identity isolation\n";

@@ -42,7 +42,10 @@ final class MAD4B_SCP_OAuth_Resource_Bridge {
     public static function runtime_identity_status(){return array('projection'=>'runtime_identity','configured'=>true,'effective'=>self::$effective,'deep_local_oauth_status_deferred'=>true,'outbound_discovery_performed'=>false);}
     public static function status(){return array('effective'=>self::$effective);}
     public static function resource_identifier(){return rest_url('mcp/mad4b-chatgpt');}
-    public static function verified_bearer_active(){return true;}
+    public static $verified_client='https://chatgpt.com/oauth/client.json';
+    public static $bearer_active=true;
+    public static function verified_bearer_active(){return self::$bearer_active;}
+    public static function verified_bearer_trusted_chatgpt_client_id(){return self::$verified_client;}
     public static function verified_bearer_client_is($id){return $id==='https://chatgpt.com/oauth/client.json';}
 }
 final class MAD4B_SCP_MCP_Registration_Bridge {
@@ -343,6 +346,17 @@ $delete_request=new class($delete_sid) {
     public function get_method(){return 'DELETE';}
     public function get_header($name){return strtolower((string)$name)==='mcp-session-id'?$this->sid:'';}
 };
+MAD4B_SCP_OAuth_Resource_Bridge::$verified_client='https://chatgpt.com/oauth/connector_fixture/client.json';
+ok(priv('verified_reconnect_client')===MAD4B_SCP_OAuth_Resource_Bridge::$verified_client,'trusted dynamic CIMD available for scoped reconnect');
+MAD4B_SCP_Reconnect_Hardening::repair_or_forget_session(null,null,$delete_request);
+MAD4B_SCP_Reconnect_Hardening::finalize_deleted_session(new WP_REST_Response(null,200),null,$delete_request);
+ok(isset($GLOBALS['user_meta_rows'][7]['mcp_adapter_sessions'][0][$delete_sid]),'dynamic CIMD cannot enter legacy DELETE cleanup');
+MAD4B_SCP_OAuth_Resource_Bridge::$bearer_active=false;
+ok(priv('verified_reconnect_client')==='','inactive bearer denied');
+MAD4B_SCP_OAuth_Resource_Bridge::$bearer_active=true;
+MAD4B_SCP_OAuth_Resource_Bridge::$verified_client='';
+ok(priv('verified_reconnect_client')==='','untrusted CIMD denied');
+MAD4B_SCP_OAuth_Resource_Bridge::$verified_client='https://chatgpt.com/oauth/client.json';
 MAD4B_SCP_Reconnect_Hardening::repair_or_forget_session(null,null,$delete_request);
 $rows=$GLOBALS['user_meta_rows'][7]['mcp_adapter_sessions'];
 ok(isset($rows[0][$delete_sid]),'pre-dispatch DELETE leaves canonical session for Adapter termination');

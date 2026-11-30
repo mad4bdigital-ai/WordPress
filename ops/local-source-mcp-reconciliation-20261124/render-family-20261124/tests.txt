@@ -1,0 +1,13 @@
+PASS sticky vendor and replacement identity
+PASS anchor exact vendor replacement
+PASS unrelated handles untouched
+PASS anchor editor preview excluded
+PASS admin excluded
+PASS menu visibility uses open state
+PASS native rate footprint emitted
+PASS rate AJAX excluded
+PASS home gallery pinned asset emitted
+PASS private gallery excluded
+PASS gallery optout respected
+PASS tour gallery original callback retained
+PASS tour gallery logged-in excluded

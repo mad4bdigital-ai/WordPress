@@ -1,0 +1,18 @@
+{
+  "contract": "mad4b.unified-repository-policy.v1",
+  "canonical_git_common_dir": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/source-git/wordpress/.git",
+  "integration_ref": "refs/heads/fix/local-source-mcp-prepare-reconcile-20261124",
+  "upstream_ref": "refs/remotes/origin/master",
+  "upstream_role": "same-repository remote, changes require reconciliation",
+  "archive_ref_prefix": "refs/archive/",
+  "legacy_local_repository": "/opt/mad4b-company-provisioning/local-git/toursdev-control-plane-rc128",
+  "migration_state": "HISTORY_PRESERVED_ACTIVE_RECONCILIATION_PENDING",
+  "separate_development_repositories_allowed": false,
+  "automatic_merge_allowed": false,
+  "automatic_delete_allowed": false,
+  "runtime_mutation_allowed": false,
+  "legacy_reconciliation": {
+    "base_commit": "4736e0e8c3735d5e77029118add6e9a5fd425ec3",
+    "archive_main_ref": "refs/archive/local-control-plane-20261125/heads/main"
+  }
+}

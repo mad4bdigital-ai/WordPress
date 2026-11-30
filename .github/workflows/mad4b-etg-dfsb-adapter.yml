@@ -1,4 +1,4 @@
-name: MAD4B ETG DFSB Adapter
+name: MAD4B Dynamic Filter SEO Bridge Adapter
 
 on:
   pull_request:
@@ -66,7 +66,7 @@ env:
 
 jobs:
   contract:
-    name: ETG DFSB read-only MCP contract
+    name: Dynamic Filter SEO Bridge read-only MCP contract
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ jobs:
           php wp-content/plugins/mad4b-site-control-plane/tests/external-handshake-inventory-runtime.php
 
   php-compatibility:
-    name: ETG adapter PHP ${{ matrix.php }}
+    name: Bridge adapter PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -118,7 +118,7 @@ jobs:
           php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php
 
   exact-alpha13-runtime:
-    name: Exact ETG Alpha13 MCP runtime
+    name: Exact legacy Alpha13 MCP runtime
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -142,7 +142,7 @@ jobs:
           fetch-depth: 1
       - name: Verify exact PR head checkout
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Materialize exact ETG Alpha13 candidate
+      - name: Materialize exact legacy Alpha13 candidate
         shell: bash
         run: |
           set -euo pipefail
@@ -197,7 +197,7 @@ jobs:
             --report "$out/jetsmartfilters-normalization.json"
           unzip -tqq "$out/jet-engine.zip"
           unzip -tqq "$out/jet-smart-filters.zip"
-      - name: Install exact providers, ETG and MAD4B control plane
+      - name: Install exact providers, bridge and MAD4B control plane
         shell: bash
         run: |
           set -euo pipefail
@@ -214,7 +214,7 @@ jobs:
           php /tmp/wp-cli.phar plugin activate jet-smart-filters --path="$WP_PATH"
           php /tmp/wp-cli.phar plugin activate etg-dynamic-filter-seo-bridge --path="$WP_PATH"
           php /tmp/wp-cli.phar plugin activate mad4b-site-control-plane --path="$WP_PATH"
-      - name: Complete ETG guarded full boot in disposable runtime
+      - name: Complete guarded bridge full boot in disposable runtime
         shell: bash
         run: |
           set -euo pipefail
@@ -228,7 +228,7 @@ jobs:
             if ( empty( $status["boot_ok"] ) ) throw new RuntimeException( "ETG Safe Boot did not close to boot_ok: " . wp_json_encode( $status ) );
             echo "etg-safe-boot=PASS\n";
           ' --path="$WP_PATH" --user=mad4b-ci-admin
-      - name: Prove native ETG evidence is callable on governed read surfaces only
+      - name: Prove native bridge evidence is callable on governed read surfaces only
         shell: bash
         run: |
           set -euo pipefail
@@ -270,7 +270,7 @@ jobs:
           test -f "${ETG_LOCK_MARKER}.done"
           ETG_LOCK_MODE=handover php /tmp/wp-cli.phar eval-file "$script" "${wp_args[@]}"
           echo "REAL_DB_CONCURRENT_ETG_MUTEX: PASS"
-      - name: Certify current PR ETG source against disposable WordPress and real SQL
+      - name: Certify current PR bridge source against disposable WordPress and real SQL
         shell: bash
         run: |
           set -euo pipefail

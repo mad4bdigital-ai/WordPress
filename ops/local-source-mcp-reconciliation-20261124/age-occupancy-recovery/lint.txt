@@ -1,0 +1,6 @@
+JS PASS assets/fluent-ages.js
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-age-occupancy-registry/includes/admin.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-age-occupancy-registry/includes/age-aware-stay.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-age-occupancy-registry/includes/fluent-age-policy.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-age-occupancy-registry/includes/fluent-forms.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-age-occupancy-registry/mad4b-age-occupancy-registry.php

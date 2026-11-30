@@ -1,0 +1,21 @@
+{
+  "contract": "mad4b.original-registry-source-reconciliation.v1",
+  "enrolled_operations": [
+    "company.code.release",
+    "company.code.release.receipt.reconcile",
+    "company.host-authority.anchor.issue",
+    "company.host-authority.anchor.revoke",
+    "host.source.release",
+    "plugin.license.activate"
+  ],
+  "execution_authorized": false,
+  "live_registry_changed": false,
+  "new_provider_enrolled": false,
+  "observed_index_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+  "source_files": {
+    "admission.py": "4405249a3bba98a9c74a82f27fddd46dcfa773f021775019c028d17ce72a36ad",
+    "evidence.py": "10c18bc115466fce3b2782fc3111a5ef3f00aa53f90e72a6aa800f8965484d48",
+    "registry.py": "056e9aafb5c648aa37b20a60b9fad72f5c2f76a30fa5d4cd1445636059581efa",
+    "worker_adapter.py": "34c838b57840755b199fa11547023cab5c4ba3e908820add498fb297ffdb3a5d"
+  }
+}

@@ -1,0 +1,89 @@
+name: MAD4B Company Reconcile Safe Admission and Observer
+on:
+  pull_request:
+    paths:
+      - 'ops/company-reconcile-inventory-bounded-gate-v1/**'
+      - 'ops/host-service-runtime/**'
+      - 'ops/native-source-publisher-v1/native_host_source_ownership.py'
+      - 'ops/native-source-publisher-v1/test_host_source_lifecycle_review.py'
+      - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php'
+      - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php'
+      - 'wp-content/plugins/mad4b-company-portfolio-manager/tests/company-authority-mode-assessment.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-central-bootstrap-request.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php'
+      - 'tests/original318-host-v83/**'
+      - 'deploy/host-authority/v83/**'
+      - 'deploy/host-authority/v81/**'
+      - 'wp-content/plugins/mad4b-platform/modules/authority/318-mad4b-native-host-exact-grant.php'
+      - '.github/workflows/mad4b-company-reconcile-host-observer.yml'
+      - 'docs/runtime/company-reconcile-inventory-safe-windows-20261117.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mad4b-company-inventory-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  python-observation-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: No credentials, no force admission, and no fake native receipts
+        run: |
+          python3 -m unittest discover -s ops/company-reconcile-inventory-bounded-gate-v1 -p 'test_*.py' -v
+          python3 -m py_compile ops/company-reconcile-inventory-bounded-gate-v1/*.py
+      - name: Existing host readback and external provider regression
+        run: |
+          python3 -m unittest discover -s ops/host-service-runtime/tests -p 'test_*.py' -v
+          python3 - <<'PY' | php ops/host-service-runtime/tests/test_scoped_target_publisher.php
+          import ast
+          from pathlib import Path
+          tree = ast.parse(Path('ops/host-service-runtime/bin/company-plugin-target-readback-publish.py').read_text())
+          print(next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'code' for t in n.targets)))
+          PY
+      - name: Standing owner review and recovered baseline regression
+        run: python3 -m unittest discover -s ops/native-source-publisher-v1 -p 'test_host_source_lifecycle_review.py' -v
+      - name: Exact central consumer and provider producer regression
+        run: |
+          php -l wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php
+          php -l wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php
+          php wp-content/plugins/mad4b-company-portfolio-manager/tests/company-authority-mode-assessment.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php
+      - name: Bootstrap successor focused regressions (CI only)
+        run: |
+          php wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/release-candidate-identity-contract.py
+      - name: Original318 V83 independent readback regressions (CI only)
+        run: |
+          php -l wp-content/plugins/mad4b-platform/modules/authority/318-mad4b-native-host-exact-grant.php
+          php tests/original318-host-v83/test_signed_anchor_current_readback.php
+          python3 tests/original318-host-v83/test_independent_revision_reader.py

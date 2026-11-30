@@ -119,8 +119,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'expected_modified_gmt' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 32 ),
 		), array( 'post_id', 'expected_modified_gmt' ) ), 'content', false, true, false );
-		$this->add_ability( 'mad4b/content-set-meta', 'Set Post Meta', 'content_set_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( true ), 'content', false, true, true );
-		$this->add_ability( 'mad4b/content-delete-meta', 'Delete Post Meta', 'content_delete_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( false ), 'content', false, true, true );
+		$this->add_ability( 'mad4b/content-set-meta', 'Set Post Meta', 'content_set_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( true ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key'), array('effect'=>'set','value_parameter'=>'value','expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>'expected_exists','create_parameter'=>null,'hash_contract'=>'sha256_wp_json_encode_value') );
+		$this->add_ability( 'mad4b/content-delete-meta', 'Delete Post Meta', 'content_delete_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( false ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key'), array('effect'=>'delete','value_parameter'=>null,'expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>'expected_exists','create_parameter'=>null,'hash_contract'=>'sha256_wp_json_encode_value') );
 		$this->add_ability( 'mad4b/taxonomy-update-term', 'Update Taxonomy Term', 'taxonomy_update_term', array( $this, 'can_manage_term' ), $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
 			'term_id' => array( 'type' => 'integer', 'minimum' => 1 ),
@@ -135,7 +135,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$this->add_ability( 'mad4b/content-import-bundle', 'Import Content Bundle', 'content_import_bundle', array( 'MAD4B_SCP_Policy', 'can_admin' ), $this->schema( array(
 			'bundle' => array( 'type' => 'object', 'additionalProperties' => true ),
 			'force_status' => array( 'type' => 'string', 'enum' => array( 'draft', 'pending', 'private' ), 'default' => 'draft' ),
-		), array( 'bundle' ) ), 'content', false, true, false );
+		), array( 'bundle' ) ), 'content', false, true, false, 'bundle_creation', array('bundle_parameter'=>'bundle','status_parameter'=>'force_status','binding_meta_key'=>self::IMPORT_BINDING_META,'bundle_contract'=>self::EXPORT_CONTRACT) );
 
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) ) {
 			foreach ( MAD4B_SCP_Content_Experience_Profiles::ability_definitions() as $definition ) {
@@ -204,8 +204,15 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$value = get_post_meta( $post_id, $key, true );
 		return array( 'exists' => $exists, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
 	}
+	private function reversible_meta_state( $post_id, $key ) {
+		$key = $this->validate_meta_key( $key, $post_id, false );
+		if ( is_wp_error( $key ) ) return $key;
+		$state = $this->single_post_meta_state( $post_id, $key );
+		if ( is_wp_error( $state ) ) return $state;
+		return $state + array( 'sha256' => $this->hash_value( $state['value'] ) );
+	}
 	private function check_meta_expected( $post_id, $key, array $input ) {
-		$state = $this->meta_state( $post_id, $key );
+		$state = $this->reversible_meta_state( $post_id, $key );
 		if ( is_wp_error( $state ) ) return $state;
 		$expected_exists = ! empty( $input['expected_exists'] );
 		$expected_sha = strtolower( (string) $input['expected_sha256'] );
@@ -370,7 +377,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if ( is_wp_error( $expected ) ) return $expected;
 		$result = update_post_meta( $id, $key, $input['value'] );
 		if ( false === $result && $expected['value'] !== $input['value'] ) return new WP_Error( 'mad4b_content_meta_update_failed', 'Unable to update post meta.' );
-		return $this->content_get_meta( array( 'post_id' => $id, 'key' => $key ) );
+		$after = $this->reversible_meta_state( $id, $key );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( ! $after['exists'] ) return new WP_Error( 'mad4b_content_meta_update_failed', 'Post meta missing after update.' );
+		return array_merge( array( 'post_id' => $id, 'key' => $key ), $after );
 	}
 
 	public function content_delete_meta( $input ) {
@@ -380,7 +390,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$expected = $this->check_meta_expected( $id, $key, $input );
 		if ( is_wp_error( $expected ) ) return $expected;
 		if ( $expected['exists'] && ! delete_post_meta( $id, $key ) ) return new WP_Error( 'mad4b_content_meta_delete_failed', 'Unable to delete post meta.' );
-		return array( 'post_id' => $id, 'key' => $key, 'exists' => metadata_exists( 'post', $id, $key ), 'deleted' => true );
+		$after = $this->reversible_meta_state( $id, $key );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( $after['exists'] ) return new WP_Error( 'mad4b_content_meta_delete_failed', 'Post meta still exists after delete.' );
+		return array( 'post_id' => $id, 'key' => $key, 'exists' => false, 'deleted' => true );
 	}
 
 	public function taxonomy_update_term( $input ) {
@@ -509,6 +522,189 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		return $items;
 	}
 
+	/** Reuse original import normalization; never allocate destination IDs.
+	 * The observer does not authorize or validate all mutation effects. */
+	public function observe_portable_import_plan(array $bundle,string $status='draft'){
+		require_once dirname(__DIR__).'/class-mad4b-scp-progressive-operation-discovery.php';
+		require_once dirname(__DIR__).'/class-mad4b-scp-resource-dependencies.php';
+		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact('mad4b/content-import-bundle');
+		$invalid=static fn()=>new WP_Error('dependency_bundle_invalid','Exact portable v2 bundle required.');
+		if(!$b||$b['selector_kind']!=='bundle_creation'||$b['bundle_parameter']!=='bundle'||$b['status_parameter']!=='force_status'||
+			$b['binding_meta_key']!==self::IMPORT_BINDING_META||$b['bundle_contract']!==self::EXPORT_CONTRACT||
+			is_wp_error(rest_validate_value_from_schema($status,$b['status_schema'],'force_status'))||
+			($bundle['contract']??null)!==self::EXPORT_CONTRACT||!is_array($bundle['posts']??null)||!array_is_list($bundle['posts'])||
+			!$bundle['posts']||count($bundle['posts'])>self::MAX_IMPORT_POSTS)return $invalid();
+		$refs=0;
+		foreach($bundle['posts'] as $item){
+			if(!is_array($item)||!is_int($item['source_post_id']??null)||$item['source_post_id']<1||$item['source_post_id']>9999999999||
+				!is_int($item['source_parent_post_id']??0)||($item['source_parent_post_id']??0)<0||($item['source_parent_post_id']??0)>9999999999||
+				!is_string($item['post_type']??null)||!preg_match('/^[a-z0-9_-]{1,20}$/D',$item['post_type'])||
+				!is_string($item['post_title']??null)||!is_array($item['terms']??[]))return $invalid();
+			foreach($item['terms']??[] as $tax=>$terms){
+				if(!is_string($tax)||!preg_match('/^[a-z0-9_-]{1,32}$/D',$tax)||!is_array($terms)||!array_is_list($terms))return $invalid();
+				foreach($terms as $ref){
+					if(++$refs>100||!is_array($ref)||!is_string($ref['slug']??null)||$ref['slug']==='')return $invalid();
+				}
+			}
+		}
+		$items=$this->normalize_import_bundle($bundle,$status);
+		if(is_wp_error($items))return $items;
+		$rows=[];$declarations=[];
+		foreach($items as $item){
+			$source=$item['source_post_id'];$parent=$item['source_parent_post_id'];$type=$item['post_type'];$terms=$item['terms'];
+			ksort($terms,SORT_STRING);
+			$rows[$source]=['source_post_id'=>$source,'source_parent_post_id'=>$parent,'post_type'=>$type,
+				'destination_post_id'=>null,'destination_term_ids'=>$terms];
+			$declarations['posts::'.$type]=true;
+			foreach(array_keys($terms) as $tax)$declarations['terms::'.$tax]=true;
+		}
+		foreach($rows as $row){
+			$seen=[];$cursor=$row['source_post_id'];
+			while($cursor){
+				if(isset($seen[$cursor])||!isset($rows[$cursor]))return new WP_Error('dependency_bundle_parent_cycle','Portable parent chain is unresolved or cyclic.');
+				$seen[$cursor]=true;$cursor=$rows[$cursor]['source_parent_post_id'];
+			}
+		}
+		ksort($rows,SORT_NUMERIC);ksort($declarations,SORT_STRING);
+		$derived=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(array_keys($declarations));
+		if(is_wp_error($derived))return $derived;
+		if($b!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact('mad4b/content-import-bundle'))return $invalid();
+		return ['contract'=>'mad4b.portable-bundle-impact.v1','registered_impact_binding'=>$b,'items'=>array_values($rows),
+			'status'=>$status,'definition_observation'=>$derived,'source_map_verified'=>false,
+			'effect_closure_verified'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
+	/** Compare a supplied source map with physical group, parent and declared
+	 * taxonomy memberships. The shared binding cannot prove individual origin. */
+	public function observe_portable_import_identity(array $bundle,string $status,string $binding,array $source_map){
+		return $this->observe_portable_import_identity_internal($bundle,$status,$binding,$source_map,false);
+	}
+	private function observe_portable_import_identity_internal(array $bundle,string $status,string $binding,array $source_map,bool $fingerprints){
+		global $wpdb;
+		$plan=$this->observe_portable_import_plan($bundle,$status);
+		if(is_wp_error($plan))return $plan;
+		$hold=static fn()=>new WP_Error('dependency_bundle_identity_unavailable','Exact portable group identity unavailable or mismatched.');
+		if(!preg_match('/^[a-f0-9]{64}$/D',$binding)||count($source_map)!==count($plan['items']))return $hold();
+		$ids=[];
+		foreach($plan['items'] as $row){
+			$id=$source_map[$row['source_post_id']]??null;
+			if(!is_int($id)||$id<1||$id>9999999999||isset($ids[$id]))return $hold();
+			$ids[$id]=true;
+		}
+		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+		if(!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+			!is_callable([$schema,'wordpress_term_resource_storage_status']))return $hold();
+		$before=$schema::wordpress_term_resource_storage_status();
+		if(empty($before['ready']))return $hold();
+		$lease=$guard::begin('portable_bundle_identity',['outbox'],true);
+		if(is_wp_error($lease))return $hold();
+		$sample=null;$closed=false;
+		try{
+			$read=static function()use($wpdb,$plan,$binding,$source_map,$ids,$guard,$lease,$fingerprints){
+				$key=self::IMPORT_BINDING_META;
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT m.meta_id,m.post_id,p.ID,p.post_type,p.post_parent,p.post_status FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key=%s AND BINARY m.meta_key=BINARY %s AND BINARY m.meta_value=BINARY %s ORDER BY m.post_id,m.meta_id LIMIT 21",$key,$key,$binding),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)!==count($ids))return null;
+				$by=[];
+				foreach($rows as $r){
+					$id=(int)$r['post_id'];
+					if(!isset($ids[$id])||isset($by[$id])||(string)$r['ID']!==(string)$id)return null;
+					$by[$id]=$r;
+				}
+				$out=[];
+				foreach($plan['items'] as $item){
+					$source=$item['source_post_id'];$id=$source_map[$source];$r=$by[$id];
+					$parent=$item['source_parent_post_id']?$source_map[$item['source_parent_post_id']]:0;
+					if($r['post_type']!==$item['post_type']||$r['post_status']!==$plan['status']||(int)$r['post_parent']!==$parent)return null;
+					$keys=$wpdb->get_col($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s LIMIT 2",$id,$key));
+					if($wpdb->last_error||!is_array($keys)||count($keys)!==1||(string)$keys[0]!==(string)$r['meta_id'])return null;
+					foreach($item['destination_term_ids'] as $tax=>$expected){
+						$terms=$wpdb->get_col($wpdb->prepare("SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id JOIN {$wpdb->terms} t ON t.term_id=tt.term_id WHERE tr.object_id=%d AND tt.taxonomy=%s AND BINARY tt.taxonomy=BINARY %s ORDER BY tt.term_id LIMIT 101",$id,$tax,$tax));
+						if($wpdb->last_error||!is_array($terms)||array_map('intval',$terms)!==$expected)return null;
+					}
+					$out[]=['source_post_id'=>$source,'destination_post_id'=>$id,'destination_parent_id'=>$parent,'binding_row_id'=>(string)$r['meta_id'],'destination_term_ids'=>$item['destination_term_ids']];
+					if($fingerprints){
+						$fp=self::physical_import_fingerprint($id,$item['post_type']);
+						if($fp===null)return null;
+						$out[count($out)-1]['physical_fingerprint']=$fp;
+					}
+				}
+				return is_wp_error($guard::observe_owned_transaction($lease))?null:$out;
+			};
+			$sample=$read();if($sample!==$read())$sample=null;
+			$after=$schema::wordpress_term_resource_storage_status();
+			if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$sample=null;
+		}catch(Throwable $e){$sample=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed||$sample===null||$plan!==$this->observe_portable_import_plan($bundle,$status))return $hold();
+		return ['contract'=>'mad4b.portable-bundle-identity-observation.v1','binding'=>$binding,'members'=>$sample,
+			'state'=>'SUPPLIED_MAP_PHYSICAL_STRUCTURE_MATCH','source_map_verified'=>false,'journal_target_verified'=>false,
+			'effect_closure_verified'=>false,'snapshot_certified'=>false,'execution_ready'=>false,'authorizing'=>false,
+			'observation_sha256'=>hash('sha256',serialize([$binding,$sample,$plan]))];
+	}
+	/** Compare a persisted dispatcher result to the original physical
+	 * bundle reader. No replay admission or provider write is requested. */
+	public function observe_recorded_portable_import(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha){
+		return $this->observe_recorded_portable_import_internal($bundle,$status,$scope,$request,$epoch,$sha,false);
+	}
+	public function observe_journal_bound_portable_import(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha){
+		return $this->observe_recorded_portable_import_internal($bundle,$status,$scope,$request,$epoch,$sha,true);
+	}
+	private function observe_recorded_portable_import_internal(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha,bool $journal){
+		require_once dirname(__DIR__).'/class-mad4b-scp-durable-execution.php';
+		require_once dirname(__DIR__).'/class-mad4b-scp-replay-policy.php';
+		$hold=static fn()=>new WP_Error('dependency_bundle_recorded_result_unavailable','Exact completed import result is unavailable or mismatched.');
+		$read=static fn()=>MAD4B_SCP_Durable_Execution::observe_completed_result($scope,MAD4B_SCP_Replay_Policy::DURABLE_KEY,$request,$epoch,$sha);
+		$stored=$read();
+		if(is_wp_error($stored))return $stored;
+		$r=$stored['result'];$dispatch=$r['dispatch_result']??null;
+		if(($r['contract']??null)!==MAD4B_SCP_Replay_Policy::RESULT_CONTRACT||($r['state']??null)!=='completed'||
+			($r['authorizing']??null)!==false||!is_array($dispatch)||
+			($dispatch['contract']??null)!=='mad4b.chatgpt-write-execute.v1'||
+			($dispatch['ability_name']??null)!=='mad4b/content-import-bundle'||($dispatch['mutation_performed']??null)!==true)return $hold();
+		$out=$dispatch['result']??null;
+		if(!is_array($out)||($out['contract']??null)!==self::CONTRACT||($out['bundle_contract']??null)!==self::EXPORT_CONTRACT||
+			($out['status']??null)!==$status||($out['verified']??null)!==true||($out['reversible']??null)!==true||
+			!is_string($out['binding']??null)||!is_array($out['source_post_map']??null)||
+			!is_array($out['created_post_ids']??null)||!array_is_list($out['created_post_ids'])||
+			!is_int($out['count']??null)||$out['count']!==count($out['source_post_map'])||
+			$out['count']!==count($out['created_post_ids'])||$out['count']>self::MAX_IMPORT_POSTS)return $hold();
+		$ids=$out['created_post_ids'];$mapped=array_values($out['source_post_map']);
+		sort($ids,SORT_NUMERIC);sort($mapped,SORT_NUMERIC);
+		if($ids!==$mapped)return $hold();
+		$physical=$this->observe_portable_import_identity($bundle,$status,$out['binding'],$out['source_post_map']);
+		if(is_wp_error($physical))return $physical;
+		$journalObservation=null;
+		if($journal){
+			require_once dirname(__DIR__).'/class-mad4b-scp-mutation-manager.php';
+			require_once dirname(__DIR__).'/class-mad4b-scp-reversible-adapter-mutations.php';
+			$ability='mad4b/content-import-bundle';
+			foreach(['mutation_id','before_sha256','after_sha256','restore_contract'] as $k)if(!is_string($out[$k]??null))return $hold();
+			if($out['restore_contract']!==$this->reversible_contract_for($ability)||!is_array($fingerprints=$out['post_fingerprints']??null)||
+				count($fingerprints)!==count($ids))return $hold();
+			$fpIds=array_keys($fingerprints);sort($fpIds,SORT_NUMERIC);
+			if($fpIds!==$ids)return $hold();
+			foreach($fingerprints as $v)if(!is_string($v)||!preg_match('/^[a-f0-9]{64}$/D',$v))return $hold();
+			$journalObservation=MAD4B_SCP_Reversible_Adapter_Mutations::observe_verified_readback($this,$ability,$out['mutation_id'],
+				'content-import-bundle',$out['binding'],['binding'=>$out['binding']],['posts'=>[]],['posts'=>$fingerprints],$out['before_sha256'],$out['after_sha256']);
+			if(is_wp_error($journalObservation))return $journalObservation;
+			$parity=$this->observe_portable_import_identity_internal($bundle,$status,$out['binding'],$out['source_post_map'],true);
+			if(is_wp_error($parity)){
+				$journalObservation['physical_fingerprint_state']='PHYSICAL_FINGERPRINT_UNAVAILABLE';
+			}else{
+				$actual=[];foreach($parity['members'] as $member)$actual[$member['destination_post_id']]=$member['physical_fingerprint'];
+				ksort($actual,SORT_STRING);
+				$actualSha=hash('sha256',wp_json_encode(['posts'=>$actual],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+				$journalObservation['physical_fingerprint_state']=hash_equals($out['after_sha256'],$actualSha)?'PHYSICAL_FINGERPRINT_MATCH':'PHYSICAL_FINGERPRINT_DRIFT';
+				$journalObservation['physical_observed_sha256']=$actualSha;
+				$journalObservation['native_physical_fingerprint_match']=hash_equals($journalObservation['observed_sha256'],$actualSha);
+			}
+			if($physical!==$this->observe_portable_import_identity($bundle,$status,$out['binding'],$out['source_post_map']))return $hold();
+		}
+		if($stored!==$read())return $hold();
+		return ['contract'=>'mad4b.recorded-portable-import-observation.v1','state'=>'RECORDED_RESULT_STRUCTURE_MATCH',
+			'result_sha256'=>$sha,'request_sha256'=>$request,'claim_epoch'=>$epoch,'physical_observation'=>$physical,
+			'local_result_integrity_observed'=>true,'journal_target_verified'=>false,'source_map_verified'=>false,
+			'effect_closure_verified'=>false,'authorizing'=>false,'execution_ready'=>false]+($journal?['mutation_journal_observation'=>$journalObservation]:[]);
+	}
 	private function import_binding( array $items ) {
 		$identity = MAD4B_SCP_Identity_Context::current();
 		if ( is_wp_error( $identity ) ) return $identity;
@@ -534,6 +730,62 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		return $ids;
 	}
 
+	private static function import_post_fingerprint(object $post,array $meta_hashes,array $terms):string {
+		$state = array(
+			'post_type' => $post->post_type,
+			'post_title' => $post->post_title,
+			'post_name' => $post->post_name,
+			'post_content' => $post->post_content,
+			'post_excerpt' => $post->post_excerpt,
+			'post_status' => $post->post_status,
+			'post_parent' => (int) $post->post_parent,
+			'menu_order' => (int) $post->menu_order,
+			'meta_hashes' => $meta_hashes,
+			'terms' => $terms,
+		);
+		return hash('sha256',wp_json_encode($state,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+	}
+	/** Same historical fingerprint fields, sampled from ordinary physical
+	 * WordPress rows. Unsupported serialization is not a match. */
+	private static function physical_import_fingerprint(int $id,string $type):?string {
+		global $wpdb;
+		$post=$wpdb->get_row($wpdb->prepare("SELECT post_type,post_title,post_name,post_content,post_excerpt,post_status,post_parent,menu_order FROM {$wpdb->posts} WHERE ID=%d AND OCTET_LENGTH(post_title)+OCTET_LENGTH(post_content)+OCTET_LENGTH(post_excerpt)<=2097152",$id));
+		if($wpdb->last_error||!is_object($post)||$post->post_type!==$type)return null;
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,CASE WHEN OCTET_LENGTH(meta_value)<=262144 THEN meta_value ELSE NULL END AS meta_value FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id LIMIT 451",$id),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)>450)return null;
+		$meta=[];$bytes=0;
+		$valid=static function($v,$depth=0)use(&$valid){
+			if($depth>32||is_object($v)||is_resource($v))return false;
+			if(is_array($v))foreach($v as $child)if(!$valid($child,$depth+1))return false;
+			return true;
+		};
+		foreach($rows as $r){
+			if(!is_string($r['meta_key'])||!is_string($v=$r['meta_value'])||($bytes+=strlen($v))>2097152)return null;
+			if(is_serialized($v)){
+				$raw=trim($v);$v=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>32]);
+				if(($v===false&&$raw!=='b:0;')||!$valid($v))return null;
+			}
+			$meta[$r['meta_key']][]=$v;
+		}
+		ksort($meta,SORT_STRING);$hashes=[];
+		foreach($meta as $key=>$values){
+			$json=wp_json_encode($values,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+			if(!is_string($json))return null;
+			$hashes[$key]=hash('sha256',$json);
+		}
+		$taxonomies=get_object_taxonomies($type);
+		if(count($taxonomies)>50)return null;
+		$terms=array_fill_keys($taxonomies,[]);
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT tt.taxonomy,t.term_id FROM {$wpdb->term_relationships} tr LEFT JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id LEFT JOIN {$wpdb->terms} t ON t.term_id=tt.term_id WHERE tr.object_id=%d LIMIT 201",$id),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)>200)return null;
+		foreach($rows as $r){
+			if(!isset($r['taxonomy'],$r['term_id'])||!array_key_exists($r['taxonomy'],$terms))return null;
+			$terms[$r['taxonomy']][]=(int)$r['term_id'];
+		}
+		foreach($terms as &$ids)sort($ids,SORT_NUMERIC);unset($ids);
+		ksort($terms,SORT_STRING);
+		return self::import_post_fingerprint($post,$hashes,$terms);
+	}
 	private function imported_post_fingerprints_for_binding( $binding ) {
 		$fingerprints = array();
 		foreach ( $this->imported_posts_for_binding( $binding ) as $id ) {
@@ -555,19 +807,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 				$terms[ $taxonomy ] = $ids;
 			}
 			ksort( $terms, SORT_STRING );
-			$state = array(
-				'post_type' => $post->post_type,
-				'post_title' => $post->post_title,
-				'post_name' => $post->post_name,
-				'post_content' => $post->post_content,
-				'post_excerpt' => $post->post_excerpt,
-				'post_status' => $post->post_status,
-				'post_parent' => (int) $post->post_parent,
-				'menu_order' => (int) $post->menu_order,
-				'meta_hashes' => $meta_hashes,
-				'terms' => $terms,
-			);
-			$fingerprints[ (string) $id ] = hash( 'sha256', wp_json_encode( $state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+			$fingerprints[ (string) $id ] = self::import_post_fingerprint($post,$meta_hashes,$terms);
 		}
 		ksort( $fingerprints, SORT_STRING );
 		return $fingerprints;
@@ -694,7 +934,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$id = absint( $target['post_id'] );
 			$key = $this->validate_meta_key( $target['key'], $id, false );
 			if ( is_wp_error( $key ) ) return $key;
-			$state = $this->meta_state( $id, $key );
+			$state = $this->reversible_meta_state( $id, $key );
 			return is_wp_error( $state ) ? $state : array( 'exists' => $state['exists'], 'value' => $state['value'] );
 		}
 		if ( 'mad4b/content-trash-post' === $ability_name ) {
@@ -721,8 +961,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$key = $this->validate_meta_key( $target['key'], $id, true );
 			if ( is_wp_error( $key ) ) return $key;
 			if ( ! current_user_can( 'edit_post', $id ) ) return new WP_Error( 'mad4b_content_meta_restore_denied', 'Current user cannot restore post meta.' );
-			if ( ! empty( $state['exists'] ) ) update_post_meta( $id, $key, $state['value'] ); else delete_post_meta( $id, $key );
-			return true;
+			return $this->restore_single_post_meta_state( $id, $key, $state );
 		}
 		if ( 'mad4b/content-trash-post' === $ability_name ) {
 			$id = absint( $target['post_id'] );

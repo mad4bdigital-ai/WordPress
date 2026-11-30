@@ -1,0 +1,139 @@
+[
+  {
+    "label": "tenant explicit policy",
+    "master": "yes",
+    "policy": true
+  },
+  {
+    "label": "tenant missing setting held",
+    "policy": false
+  },
+  {
+    "label": "tenant disabled",
+    "master": "no",
+    "policy": false
+  },
+  {
+    "label": "tenant source exclusion",
+    "master": "yes",
+    "excluded": [
+      1
+    ],
+    "policy": false
+  },
+  {
+    "label": "tenant target exclusion",
+    "master": "yes",
+    "excluded": [
+      2
+    ],
+    "policy": false
+  },
+  {
+    "label": "tenant owner absent",
+    "master": "yes",
+    "no_owner": true,
+    "policy": false
+  },
+  {
+    "label": "tenant host mismatch",
+    "master": "yes",
+    "host": "other.example",
+    "policy": false
+  },
+  {
+    "label": "tenant WPML absent",
+    "master": "yes",
+    "no_wpml": true,
+    "policy": false
+  },
+  {
+    "label": "central original default",
+    "site": "central",
+    "policy": true
+  },
+  {
+    "label": "central missing provider",
+    "site": "central",
+    "no_policy": true,
+    "policy": false
+  },
+  {
+    "label": "central canonical asset fallback",
+    "site": "central"
+  },
+  {
+    "label": "tenant canonical asset fallback"
+  },
+  {
+    "label": "tenant legacy asset precedence",
+    "asset": "legacy"
+  },
+  {
+    "label": "no loader preserves original",
+    "asset": "none",
+    "removed": false
+  },
+  {
+    "label": "invalid ids preserve original",
+    "bad_ids": true,
+    "removed": false
+  },
+  {
+    "label": "inline failure preserves original",
+    "inline_fail": true,
+    "removed": false
+  },
+  {
+    "label": "checkout support unchanged",
+    "checkout": true,
+    "removed": false
+  },
+  {
+    "label": "admin unchanged",
+    "admin": true,
+    "removed": false,
+    "rewrite": false,
+    "preload": false
+  },
+  {
+    "label": "ajax unchanged",
+    "ajax": true,
+    "removed": false,
+    "rewrite": false,
+    "preload": false
+  },
+  {
+    "label": "foreign script and poster untouched",
+    "script": "https://other.example/wp-content/test.js",
+    "poster": "https://other.example/wp-content/uploads/test.jpg",
+    "rewrite": false,
+    "preload": false
+  },
+  {
+    "label": "protocol relative foreign script untouched",
+    "script": "//other.example/wp-content/test.js",
+    "rewrite": false
+  },
+  {
+    "label": "wrong port untouched",
+    "script": "https://company.example:444/wp-content/test.js",
+    "rewrite": false
+  },
+  {
+    "label": "root relative local script",
+    "script": "/wp-content/test.js"
+  },
+  {
+    "label": "foreign host denied",
+    "host": "other.example",
+    "removed": false,
+    "rewrite": false,
+    "preload": false
+  },
+  {
+    "label": "poster traversal denied",
+    "poster": "https://company.example/wp-content/uploads/../test.jpg",
+    "preload": false
+  }
+]

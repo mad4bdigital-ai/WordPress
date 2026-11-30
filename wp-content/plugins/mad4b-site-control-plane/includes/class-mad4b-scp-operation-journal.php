@@ -111,6 +111,13 @@ final class MAD4B_SCP_Operation_Journal {
 		}
 	}
 
+	/** Record an observation reference, not a committed-effect receipt.
+	 * Reuse the exact-head journal lane; no authority or lifecycle advance.
+	 */
+	public static function record_effect_observation( array $context, int $sequence, string $head_sha, array $reference ) {
+		return self::append( $context, 'resource_effect_observed', array(
+			'expected_sequence'=>$sequence, 'expected_event_sha256'=>$head_sha, 'metadata'=>$reference ) );
+	}
 	public static function append( array $context, $event_type, array $args = array() ) {
 		global $wpdb;
 		$valid = self::validate_context( $context );
@@ -134,6 +141,21 @@ final class MAD4B_SCP_Operation_Journal {
 		if ( 0 === strpos( $event_type, 'assistant_task_' ) && ! $has_expected_seq ) {
 			return new WP_Error( 'mad4b_operation_journal_cas_required',
 				'Assistant task journal writes require both exact-head CAS preconditions.' );
+		}
+		$effect = 'resource_effect_observed' === $event_type;
+		if ( $effect ) {
+			$m = $args['metadata'] ?? null;
+			$keys = array('scope','resource_set_sha256','observation_sha256','job_identity_sha256');
+			if ( !$has_expected_seq || !is_array($m) || count($m)!==count($keys) ||
+				array_diff($keys,array_keys($m)) || !in_array($m['scope'],array('immediate','deferred'),true) )
+				return new WP_Error('mad4b_effect_reference_invalid','Exact head and bounded effect reference required.');
+			foreach(array('resource_set_sha256','observation_sha256') as $key)
+				if(!is_string($m[$key])||!preg_match('/^[a-f0-9]{64}$/D',$m[$key]))return new WP_Error('mad4b_effect_reference_invalid','Invalid effect digest.');
+			if(($m['scope']==='immediate'&&$m['job_identity_sha256']!==null)||
+				($m['scope']==='deferred'&&(!is_string($m['job_identity_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$m['job_identity_sha256']))))
+				return new WP_Error('mad4b_effect_reference_invalid','Exact deferred job digest required.');
+			$args['metadata']=array_merge($m,array('authorizing'=>false,'committed_effects_verified'=>false));
+			$args['checkpoint']='effect_observation'; $args['lifecycle_state']='running'; $args['terminal_outcome']='';
 		}
 		$lifecycle = isset( $args['lifecycle_state'] ) ? sanitize_key( (string) $args['lifecycle_state'] ) : 'running';
 		$checkpoint = isset( $args['checkpoint'] ) ? sanitize_key( (string) $args['checkpoint'] ) : '';
@@ -166,6 +188,27 @@ final class MAD4B_SCP_Operation_Journal {
 				|| ! hash_equals( (string) $head['latest_event_sha256'], $args['expected_event_sha256'] ) ) ) {
 				throw new RuntimeException( 'operation_journal_cas_stale' );
 			}
+			if ( $effect ) {
+				if ( !in_array($head['lifecycle_state']??'',array('planned','running'),true) ||
+					($head['terminal_outcome']??null)!=='' )
+					throw new RuntimeException('operation_effect_lifecycle_closed');
+				$lifecycle=$head['lifecycle_state'];
+				// The existing head lock serializes all journal appends. Compare
+				// exact reference fields, including legacy observations without
+				// a separate reference digest. Do not trust an incomplete chain.
+				$trace=self::trace($context['operation_id'],self::MAX_EVENTS_PER_OPERATION);
+				if(is_wp_error($trace)||empty($trace['chain_valid'])||empty($trace['complete'])||
+					$trace['count']!==(int)$head['latest_sequence']||
+					($trace['events'][$trace['count']-1]['event_sha256']??null)!==$head['latest_event_sha256'])
+					throw new RuntimeException('operation_effect_trace_unverified');
+				foreach($trace['events'] as $event){
+					if($event['event_type']!=='resource_effect_observed')continue;
+					$previous_ref=$event['safe_metadata'];
+					$same=true;
+					foreach($keys as $key)if(!array_key_exists($key,$previous_ref)||$previous_ref[$key]!==$m[$key]){$same=false;break;}
+					if($same)throw new RuntimeException('operation_effect_reference_duplicate');
+				}
+			}
 			if ( (int) $head['latest_sequence'] >= self::MAX_EVENTS_PER_OPERATION ) throw new RuntimeException( 'operation_event_limit_exceeded' );
 			$sequence = (int) $head['latest_sequence'] + 1;
 			$previous = (string) $head['latest_event_sha256'];
@@ -191,7 +234,7 @@ final class MAD4B_SCP_Operation_Journal {
 			if ( 1 !== (int) $ok ) throw new RuntimeException( 'operation_event_insert_failed' );
 			$updated = $wpdb->query( $wpdb->prepare(
 				"UPDATE {$t['operation_heads']} SET latest_sequence=%d,latest_event_sha256=%s,lifecycle_state=%s,terminal_outcome=%s,heartbeat_at=%s,stale_after=%s,updated_at=%s WHERE BINARY operation_id=BINARY %s AND latest_sequence=%d AND BINARY latest_event_sha256=BINARY %s",
-				$sequence, $event_sha, $lifecycle, $outcome, $now, gmdate( 'Y-m-d H:i:s', time() + self::DEFAULT_STALE_SECONDS ), $now, $context['operation_id'], $sequence - 1, $previous
+				$sequence, $event_sha, $lifecycle, $outcome, $effect ? $head['heartbeat_at'] : $now, $effect ? $head['stale_after'] : gmdate( 'Y-m-d H:i:s', time() + self::DEFAULT_STALE_SECONDS ), $now, $context['operation_id'], $sequence - 1, $previous
 			) );
 			if ( 1 !== (int) $updated ) throw new RuntimeException( 'operation_head_cas_failed' );
 			$committed = MAD4B_SCP_Database_Transaction_Guard::commit( $transaction );

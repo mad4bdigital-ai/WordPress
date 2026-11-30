@@ -108,8 +108,14 @@ final class MAD4B_SCP_Runtime_Policy_Conformance {
 			$base['reason'] = 'conformance_result_not_zero_effect_read';
 			return $base;
 		}
-		if ( 0 !== (int) ( isset( $receipt['observed_writes'] ) ? $receipt['observed_writes'] : -1 )
-			|| 0 !== (int) ( isset( $receipt['observed_external_effects'] ) ? $receipt['observed_external_effects'] : -1 ) ) {
+        // Unknown or malformed measurements are not observations of zero effects.
+        foreach (array('observed_writes','observed_external_effects') as $field) {
+            if (!isset($receipt[$field]) || !is_int($receipt[$field]) || $receipt[$field]<0) {
+                $base['reason']='conformance_effect_measurement_invalid:'.$field;
+                return $base;
+            }
+        }
+        if (0 !== $receipt['observed_writes'] || 0 !== $receipt['observed_external_effects']) {
 			$base['reason'] = 'conformance_effects_observed';
 			return $base;
 		}

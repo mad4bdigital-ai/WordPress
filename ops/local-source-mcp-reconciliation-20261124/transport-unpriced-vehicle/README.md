@@ -1,0 +1,3 @@
+# Native unpriced vehicle cost resolution
+
+Allow a verified PDF service with a genuinely null vehicle amount to use the existing distance-time profile only if the vehicle is assigned in native transport-vehicle-types. Keep full source-integrity verification, deny unassigned vehicles and invalid zero amounts, preserve missing references as null and suppress incomplete variance. Existing fixed route priority is unchanged. Actual PDF integrity regression 14 assertions and bridge fixture 15 assertions passed; PHP and JS syntax passed. No live writes/deployment. Candidate discovery, non-PDF source identity, live rate generation and commercial acceptance remain separate work.

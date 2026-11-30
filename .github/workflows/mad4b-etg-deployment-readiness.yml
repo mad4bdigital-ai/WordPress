@@ -1,19 +1,29 @@
-name: MAD4B ETG Deployment Readiness
+name: MAD4B Environment Deployment Readiness
 
 on:
   pull_request:
     paths:
       - '.github/workflows/mad4b-etg-deployment-readiness.yml'
+      - 'tools/staging-public-http-smoke.py'
+      - 'tests/staging-public-http-contract.py'
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact repository commit expected to be deployed on ETG Staging
+        description: Exact repository commit expected on the configured environment target
+        required: false
+        type: string
+      target_id:
+        description: Exact target ID from the configured environment operations inventory
         required: false
         type: string
   workflow_call:
     inputs:
       expected_sha:
-        description: Exact repository commit expected to be deployed on ETG Staging
+        description: Exact repository commit expected on the configured environment target
+        required: false
+        type: string
+      target_id:
+        description: Exact target ID from the configured environment operations inventory
         required: false
         type: string
 
@@ -29,7 +39,7 @@ concurrency:
 
 jobs:
   contract:
-    name: ETG deployment gate contract
+    name: Company deployment gate contract
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -52,7 +62,11 @@ jobs:
               'workflow_dispatch:',
               'workflow_call:',
               "if: github.event_name != 'pull_request'",
-              'ETG exact runtime deployment gate',
+              'Environment exact runtime deployment gate',
+              'deployment_target',
+              'MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON',
+              'target_environment',
+              'production_mutation_authorized',
               'build-provenance:source_commit_sha_mismatch',
               'runtime_identity_match',
               'wpml_contract_compatible',
@@ -60,24 +74,52 @@ jobs:
           ]
           for marker in required:
               if marker not in source:
-                  raise SystemExit(f'ETG deployment gate contract missing: {marker}')
+                  raise SystemExit(f'Company deployment gate contract missing: {marker}')
 
           if '\n  push:' in source:
-              raise SystemExit('ETG deployment readiness must not run on every master push')
+              raise SystemExit('Environment deployment readiness must not run on every master push')
 
+          runtime = source.split('\n  exact-runtime:\n', 1)[1]
+          assert 'https://staging.egypttourgates.com' not in runtime
+          assert 'rm -rf "$out"' not in runtime
+          assert 'test -s "$out/expected-runtime-build.txt"' in runtime
           print('mad4b.etg-deployment-readiness.contract.v1: PASS')
           PY
+          python3 tests/staging-public-http-contract.py
 
   exact-runtime:
-    name: ETG exact runtime deployment gate
+    name: Environment exact runtime deployment gate
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
-      ETG_ORIGIN: https://staging.egypttourgates.com
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Resolve exact configured environment and public TLS endpoint
+        env:
+          TARGET_ID: ${{ inputs.target_id }}
+          MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON: ${{ vars.MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, runpy, urllib.parse
+          shared = runpy.run_path('tools/staging-public-http-smoke.py')
+          target = shared['deployment_target'](os.environ.get('MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON', ''), os.environ.get('TARGET_ID', ''))
+          host = urllib.parse.urlsplit(target['origin']).hostname
+          address = shared['public_endpoint'](host)
+          if ':' in address:
+              address = '[' + address + ']'
+          with open(os.environ['GITHUB_ENV'], 'a') as out:
+              print('TARGET_ORIGIN=' + target['origin'], file=out)
+              print('TARGET_ENVIRONMENT=' + target['environment'], file=out)
+              print('TARGET_SITE_ID=' + target['id'], file=out)
+              print('TARGET_RESOLVE=' + host + ':443:' + address, file=out)
+          PY
       - name: Resolve exact expected repository evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,13 +138,12 @@ jobs:
           gh api             -H "Accept: application/vnd.github.raw+json"             "repos/$GITHUB_REPOSITORY/contents/wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt?ref=$EXPECTED_SHA"             > "$out/expected-runtime-build.txt"
           test -s "$out/expected-runtime-build.txt"
 
-      - name: Capture ETG deployment evidence
+      - name: Capture target deployment evidence
         shell: bash
         run: |
           set -euo pipefail
           out=/tmp/mad4b-etg-deployment-readiness
-          rm -rf "$out"
-          mkdir -p "$out"
+          test -s "$out/expected-runtime-build.txt"
 
           capture() {
             name="$1"
@@ -111,7 +152,7 @@ jobs:
             for attempt in 1 2 3; do
               set +e
               metrics="$(
-                curl --silent --show-error --compressed                   --connect-timeout 8                   --max-time 25                   --header 'Accept: application/json,text/plain,*/*'                   --header 'Cache-Control: no-cache, no-store, max-age=0'                   --header 'Pragma: no-cache'                   --user-agent 'MAD4B-ETG-Deployment-Readiness/1.0'                   --dump-header "$out/$name.headers"                   --output "$out/$name.body"                   --write-out '%{http_code}\t%{time_starttransfer}\t%{time_total}'                   "$url?mad4b_deployment_gate=$EXPECTED_SHA&attempt=$attempt"                   2>"$out/$name.stderr"
+                curl --disable --noproxy '*' --resolve "$TARGET_RESOLVE" --max-redirs 0 --silent --show-error --compressed                   --connect-timeout 8                   --max-time 25                   --header 'Accept: application/json,text/plain,*/*'                   --header 'Cache-Control: no-cache, no-store, max-age=0'                   --header 'Pragma: no-cache'                   --user-agent 'MAD4B-Environment-Deployment-Readiness/1.0'                   --dump-header "$out/$name.headers"                   --output "$out/$name.body"                   --write-out '%{http_code}\t%{time_starttransfer}\t%{time_total}'                   "$url?mad4b_deployment_gate=$EXPECTED_SHA&attempt=$attempt"                   2>"$out/$name.stderr"
               )"
               curl_exit=$?
               set -e
@@ -127,12 +168,12 @@ jobs:
             printf '%s\n' "$success" > "$out/$name.success"
           }
 
-          capture runtime-build "$ETG_ORIGIN/wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt"
-          capture build-provenance "$ETG_ORIGIN/wp-content/plugins/mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json"
-          capture rest-index "$ETG_ORIGIN/wp-json/"
-          capture wpml "$ETG_ORIGIN/wp-json/wpml/v1/rest/status"
+          capture runtime-build "$TARGET_ORIGIN/wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt"
+          capture build-provenance "$TARGET_ORIGIN/wp-content/plugins/mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json"
+          capture rest-index "$TARGET_ORIGIN/wp-json/"
+          capture wpml "$TARGET_ORIGIN/wp-json/wpml/v1/rest/status"
 
-      - name: Enforce exact ETG deployment readiness
+      - name: Enforce exact target deployment readiness
         shell: bash
         run: |
           set -euo pipefail
@@ -182,6 +223,8 @@ jobs:
               except Exception as exc:
                   failures.append(f'build-provenance:json_invalid:{type(exc).__name__}')
 
+          if not expected_build.get('contract') or not expected_build.get('release'):
+              failures.append('runtime-build:expected_identity_incomplete')
           if live_build.get('contract') != expected_build.get('contract'):
               failures.append('runtime-build:contract_mismatch')
           if live_build.get('release') != expected_build.get('release'):
@@ -230,7 +273,11 @@ jobs:
 
           evidence = {
               'contract': 'mad4b.etg-deployment-readiness.v1',
-              'origin': os.environ['ETG_ORIGIN'],
+              'origin': os.environ['TARGET_ORIGIN'],
+              'target_id': os.environ['TARGET_SITE_ID'],
+              'target_environment': os.environ['TARGET_ENVIRONMENT'],
+              'authorizing': False,
+              'production_mutation_authorized': False,
               'expected_sha': expected_sha,
               'live_source_sha': live_sha,
               'expected_runtime_build': expected_build,
@@ -252,7 +299,7 @@ jobs:
           )
 
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as fh:
-              fh.write('## ETG deployment readiness\n\n')
+              fh.write('## Environment deployment readiness\n\n')
               fh.write(f'- expected SHA: `{expected_sha}`\n')
               fh.write(f'- live SHA: `{live_sha or "missing"}`\n')
               fh.write(f'- runtime identity match: `{str(evidence["runtime_identity_match"]).lower()}`\n')
@@ -265,10 +312,10 @@ jobs:
 
           print(json.dumps(evidence, indent=2, sort_keys=True))
           if failures:
-              raise SystemExit('ETG deployment readiness blocked: ' + '; '.join(failures))
+              raise SystemExit('Environment deployment readiness blocked: ' + '; '.join(failures))
           PY
 
-      - name: Upload ETG deployment readiness evidence
+      - name: Upload target deployment readiness evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:

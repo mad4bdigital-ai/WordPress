@@ -16,12 +16,14 @@ function is_wp_error( $value ) { return $value instanceof WP_Error; }
 
 final class MAD4B_SCP_Provider_Contracts {
     public static $exact = false;
+    public static $runtime_override = null;
     public static function get( $provider ) {
         if ( 'rank_math' === $provider ) return array();
         $file = 'bit_pi' === $provider ? 'bit-pi/bit-pi.php' : 'jet-engine/jet-engine.php';
         return array( 'plugin_file'=>$file, 'archive_sha256'=>str_repeat('a',64) );
     }
     public static function runtime_status( $provider, $available = null ) {
+        if ( null !== self::$runtime_override ) return self::$runtime_override;
         if ( 'rank_math' === $provider ) return array(
             'provider'=>'rank_math',
             'status'=>'uncertified_provider',
@@ -40,9 +42,10 @@ final class MAD4B_SCP_Provider_Contracts {
 }
 
 final class FakeJetEngineAdapter {
+    public static $available = true;
     public function id(){ return 'jetengine'; }
     public function provider_key(){ return 'jetengine'; }
-    public function is_available(){ return true; }
+    public function is_available(){ return self::$available; }
     public function ability_names(){ return array('read'=>array('jetengine/get-post-meta','jetengine/list-post-meta','jetengine/get-cpt-definition','jetengine/runtime-new-capability'),'content'=>array('jetengine/update-post-meta'),'admin'=>array()); }
     public function reversible_contracts(){ return array('jetengine/update-post-meta'=>'mad4b.rollback.jetengine-post-meta.v1'); }
 }
@@ -87,6 +90,26 @@ require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-provider-compatibil
 function expect_true($condition,$message){ if(!$condition){fwrite(STDERR,"FAIL: $message\n");exit(1);} }
 function expect_same($expected,$actual,$message){ if($expected!==$actual){fwrite(STDERR,"FAIL: $message expected=".var_export($expected,true)." actual=".var_export($actual,true)."\n");exit(1);} }
 
+// All four environment labels use the same evidence correlation contract.
+// The observation never creates a central identity proof or write authority.
+foreach (array('local','development','staging','production') as $env) {
+    $resolution=array('effective_environment'=>$env,'profile_environment_authoritative'=>true);
+    $profile=array('configured_environment'=>$env,'origin_match'=>true,'environment_match'=>true,
+        'site_uuid'=>'12345678-1234-1234-1234-123456789abc','profile_digest'=>str_repeat('a',64),
+        'canonical_origin'=>'https://'.$env.'.example.org');
+    $scope=MAD4B_SCP_Provider_Compatibility_Certification::observation_scope($resolution,$profile);
+    expect_same('EXACT_PROFILE_OBSERVED',$scope['state'],'provider evidence binds exact environment');
+    expect_same($env,$scope['environment'],'environment not rewritten');
+    expect_same(false,$scope['authorizing'],'provider observation never authorizes');
+    expect_same(false,$scope['central_identity_verified'],'local observation is not central identity proof');
+    $profile['environment_match']=false;
+    $invalid=MAD4B_SCP_Provider_Compatibility_Certification::observation_scope($resolution,$profile);
+    expect_same('IDENTITY_UNRESOLVED',$invalid['state'],'mismatch must defer correlation');
+    expect_same(null,$invalid['site_uuid'],'unbound UUID must not be projected');
+}
+$unknown=MAD4B_SCP_Provider_Compatibility_Certification::observation_scope(array(),array());
+expect_same('IDENTITY_UNRESOLVED',$unknown['state'],'no default environment');
+expect_same($unknown,MAD4B_SCP_Provider_Compatibility_Certification::inventory()['observation_scope'],'inventory projects scope without inventing identity');
 $candidate_graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph();
 expect_same('mad4b.provider-runtime-candidate-graph.v1',$candidate_graph['contract'],'runtime candidate graph contract drifted');
 expect_same('registered_runtime_adapter_ability_maps',$candidate_graph['discovery_source'],'candidate discovery must come from live adapter maps');
@@ -133,6 +156,30 @@ expect_same('mad4b/provider-mcp-mount-plan',$plan['orchestration']['mount_plan_a
 expect_same(true,$plan['orchestration']['reassess_after_receipt'],'accepted behavioral receipts must trigger reassessment semantics');
 expect_same(false,$plan['orchestration']['authorizing'],'recertification orchestration must remain non-authorizing');
 
+$candidate=$plan['technical_review_candidates']['post_meta.bounded-write'];
+expect_true((bool)preg_match('/^[a-f0-9]{64}$/D',$candidate['review_key']),'pending technical review has a stable grouping identity');
+expect_same(false,$candidate['certification_reuse_authorized'],'grouping cannot transfer certification');
+expect_same(true,$candidate['site_verification_required'],'grouping preserves local verification');
+expect_same(false,$candidate['authorizing'],'grouping cannot grant authority');
+$again=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine'));
+expect_same($candidate,$again['technical_review_candidates']['post_meta.bounded-write'],'equivalent technical review is deterministic');
+$single=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/update-post-meta'));
+expect_true($candidate['review_key']!==$single['technical_review_candidates']['post_meta.bounded-write']['review_key'],'different review scope is not merged');
+
+$scoped=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta'));
+expect_same(array('post_meta.read'),$scoped['selected_capability_ids'],'exact read selector excludes unrelated write recertification');
+expect_same('AUTO_CERTIFIABLE_READ_COMPATIBILITY',$scoped['classification'],'read scope keeps compatible classification despite write drift');
+expect_same(false,$scoped['owner_review_required'],'unrelated writes do not schedule owner review for read');
+expect_same(array('post_meta.read'),array_column($scoped['steps'],'capability_id'),'only selected capability may produce steps');
+$bad=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/runtime-new-capability'));
+expect_same('blocked',$bad['state'],'uncatalogued runtime candidate cannot qualify');
+$bad=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta','capability_id'=>'post_meta.bounded-write'));
+expect_same('blocked',$bad['state'],'conflicting selectors fail closed');
+$bad=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','capability_id'=>'post_meta_read'));
+expect_same('blocked',$bad['state'],'no lossy alias may select another contract');
+$latent=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/create-query'));
+expect_same('EXACT_CAPABILITY_UNMOUNTED',$latent['classification'],'selected latent ability remains unmounted');
+expect_same(0,$latent['reused_count'],'latent ability cannot reuse eligible evidence');
 MAD4B_SCP_Provider_Contracts::$exact=true;
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
 $exact=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('jetengine',$adapter);
@@ -146,6 +193,18 @@ expect_same(true,$exact_projection['all_write_abilities_eligible'],'exact revers
 expect_true(in_array('jetengine/update-post-meta',array_column($exact_projection['eligible'],'ability'),true),'exact certified write appears in MCP mount evidence');
 expect_same(true,MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard('jetengine','jetengine/update-post-meta',true,$adapter),'exact bounded capability guard passes');
 
+$reuse=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/update-post-meta'));
+expect_same(1,$reuse['reused_count'],'exact current write certification is reused');
+expect_same(false,$reuse['reused_current_certification']['post_meta.bounded-write']['repeat_probe_required'],'no redundant behavioral probe for valid exact baseline');
+expect_same(array(),$reuse['steps'],'no unrelated capability work on eligible target');
+expect_same(array(),$reuse['technical_review_candidates'],'already eligible target does not create new review work');
+expect_same(false,$reuse['authorizing'],'reuse never grants execution');
+MAD4B_SCP_Provider_Contracts::$exact=false;
+MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
+$stale=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/update-post-meta'));
+expect_same(0,$stale['reused_count'],'drift invalidates exact baseline reuse');
+expect_same(true,$stale['owner_review_required'],'drift still needs original review');
+MAD4B_SCP_Provider_Contracts::$exact=true;
 $seo=new FakeSeoAdapter();
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
 $rank=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('rank_math',$seo);
@@ -252,4 +311,97 @@ expect_true(false!==strpos($adapter_base_source,"per_ability_separate_from_artif
 expect_true(false===strpos($adapter_base_source,"legacy_runtime_contract_ok"),'Adapter Base must not rewrite artifact certification through a legacy capability bridge');
 expect_true(false===strpos($adapter_base_source,"capability_compiled_fail_closed"),'obsolete provider-wide capability bridge must be removed');
 
-echo "MAD4B provider compatibility engine contract passed.\n";
+// Source-backed regression: a false-positive Adapter or Runtime status
+// must not activate the normal governed write mount or a new NHI grant.
+MAD4B_SCP_Provider_Contracts::$exact=true;
+foreach(array(new WP_Error('available_unknown','unverified'),1,'true',null) as $unknown){
+    FakeJetEngineAdapter::$available=$unknown;
+    MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
+    $bad=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('jetengine',$adapter);
+    expect_same(false,$bad['available'],'unknown original adapter health must be unavailable');
+    expect_same(false,$bad['capabilities']['post_meta.bounded-write']['write_eligible'],
+        'unverified original Adapter health never mounts a write');
+}
+FakeJetEngineAdapter::$available=true;
+$baseline_runtime=MAD4B_SCP_Provider_Contracts::runtime_status('jetengine');
+foreach(array(new WP_Error('runtime_unknown','missing receipt'),1,'true',null) as $unknown){
+    MAD4B_SCP_Provider_Contracts::$runtime_override=array_replace($baseline_runtime,array('runtime_contract_ok'=>$unknown));
+    MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
+    $bad=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('jetengine',$adapter);
+    expect_same(false,$bad['exact_runtime_certified'],'unverified original runtime certificate never means certified');
+    expect_same(false,$bad['capabilities']['post_meta.bounded-write']['write_eligible'],
+        'unverified original runtime certificate never authorizes normal provider write');
+}
+MAD4B_SCP_Provider_Contracts::$runtime_override=null;
+MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
+$restored=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('jetengine',$adapter);
+expect_same(true,$restored['capabilities']['post_meta.bounded-write']['write_eligible'],
+ 'verified original exact runtime should retain existing bounded write compatibility');
+class MAD4B_SCP_Capability_Descriptor_Registry {
+    public static $calls=0;public static $drift=false;
+    public static function describe($name){++self::$calls;return ['ability_name'=>$name,'execution_provider'=>'jetengine','descriptor_sha256'=>str_repeat(self::$drift&&self::$calls>1?'b':'a',64)];}
+}
+$review=['provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta','expected_descriptor_sha256'=>str_repeat('a',64)];
+$bound=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($review);
+expect_same(true,$bound['review_descriptor_binding_verified'],'graph review binds to current descriptor');
+expect_same(false,$bound['authorizing'],'bound plan is not authority');
+$bad=$review;$bad['expected_descriptor_sha256']=str_repeat('b',64);
+expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($bad)['state'],'stale review rejected');
+$bad=$review;unset($bad['ability']);expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($bad)['state'],'review cannot select whole provider');
+$bad=$review;$bad['provider_id']='rank_math';expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($bad)['state'],'review provider mismatch rejected');
+MAD4B_SCP_Capability_Descriptor_Registry::$calls=0;MAD4B_SCP_Capability_Descriptor_Registry::$drift=true;
+expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($review)['state'],'descriptor drift during assessment rejected');
+echo "PASS: MAD4B provider compatibility engine original assertions\n";
+
+$semantic_hint=array('provider_id'=>'jetengine','baseline_archive_sha256'=>str_repeat('a',64),
+    'candidate_archive_sha256'=>str_repeat('b',64),'candidate_main_sha256'=>str_repeat('c',64),
+    'candidate_version'=>'3.8.15','capability_catalog_sha256'=>hash_file('sha256',MAD4B_SCP_DIR.'config/provider-capability-contracts.json'),
+    'capabilities'=>array(array('capability_id'=>'post_meta.bounded-write','state'=>'direct_probe_candidates_unchanged')));
+$artifact_fixture=array('baseline_package_sha256'=>str_repeat('a',64),'installed_artifact_observation'=>array(
+    'bound'=>true,'main_file_sha256'=>str_repeat('c',64),'installed_version'=>'3.8.15'));
+$selected_fixture=array('post_meta.bounded-write'=>array(),'cpt.read'=>array());
+$semantic=MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($semantic_hint,'jetengine',$artifact_fixture,$selected_fixture);
+expect_same('main_file_matched_advisory_only',$semantic['state'],'semantic identity binding');
+expect_same('verify_remaining_dependencies',$semantic['priorities']['post_meta.bounded-write']['review_focus'],'unchanged direct candidates require dependency verification');
+expect_same('original_review',$semantic['priorities']['cpt.read']['review_focus'],'missing hints preserve original review');
+expect_same(false,$semantic['certification_reuse_authorized'],'advisory never transfers certification');
+expect_same(false,$semantic['full_package_identity_verified'],'main file identity is not entire package');
+$bad_hint=$semantic_hint;$bad_hint['candidate_main_sha256']=str_repeat('d',64);
+expect_same('unbound_or_invalid',MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($bad_hint,'jetengine',$artifact_fixture,$selected_fixture)['state'],'mismatched installed identity');
+$input=array('provider_id'=>'jetengine','capability_id'=>'post_meta.bounded-write');
+$before=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($input);
+$after=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($input+array('semantic_review_hint'=>$semantic_hint));
+expect_same($before['steps'],$after['steps'],'semantic hints never remove or change original plan steps');
+echo "SEMANTIC_REVIEW_PROJECTION: 7/7 PASS\n";
+
+$fixture_root=sys_get_temp_dir().'/mad4b-provider-content-'.bin2hex(random_bytes(8));
+mkdir($fixture_root);mkdir($fixture_root.'/jet-engine');
+define('WP_PLUGIN_DIR',$fixture_root);
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-provider-installed-artifact.php';
+$main="<?php\n/*\nVersion: 1\n*/";
+file_put_contents($fixture_root.'/jet-engine/jet-engine.php',$main);
+file_put_contents($fixture_root.'/jet-engine/a.txt','abc');
+$obs=['bound'=>true,'plugin_file'=>'jet-engine/jet-engine.php','main_file_sha256'=>hash('sha256',$main)];
+$expected=hash('sha256',"a.txt\t".hash('sha256','abc')."\t3\njet-engine.php\t".hash('sha256',$main)."\t".strlen($main)."\n");
+try{
+    $content=MAD4B_SCP_Provider_Installed_Artifact::content_identity($obs);
+    expect_same('regular_file_contents_observed',$content['state'],'installed regular content');
+    expect_same($expected,$content['content_sha256'],'cross language digest format');
+    expect_same(2,$content['file_count'],'exact file count');
+    $artifact_fixture['installed_artifact_observation']=array_merge($obs,['installed_version'=>'3.8.15']);
+    $semantic_hint['candidate_main_sha256']=$obs['main_file_sha256'];
+    $semantic_hint['candidate_content_sha256']=$expected;
+    $semantic_hint['candidate_file_count']=2;
+    $p=MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($semantic_hint,'jetengine',$artifact_fixture,$selected_fixture);
+    expect_same('installed_file_contents_match_advisory_only',$p['state'],'matching content remains advisory');
+    expect_same(false,$p['certification_reuse_authorized'],'no transfer of certification');
+    file_put_contents($fixture_root.'/jet-engine/a.txt','abd');
+    $p=MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($semantic_hint,'jetengine',$artifact_fixture,$selected_fixture);
+    expect_same(false,$p['installed_content_comparison']['matches_supplied_content_digest'],'changed nested file rejected');
+    symlink($fixture_root.'/jet-engine/a.txt',$fixture_root.'/jet-engine/link.txt');
+    expect_same('unresolved',MAD4B_SCP_Provider_Installed_Artifact::content_identity($obs)['state'],'symlink rejected');
+}finally{
+    foreach(['link.txt','a.txt','jet-engine.php'] as $name)if(file_exists($fixture_root.'/jet-engine/'.$name)||is_link($fixture_root.'/jet-engine/'.$name))unlink($fixture_root.'/jet-engine/'.$name);
+    rmdir($fixture_root.'/jet-engine');rmdir($fixture_root);
+}
+echo "INSTALLED_CONTENT_IDENTITY: 7/7 PASS\n";

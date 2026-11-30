@@ -1,0 +1,15 @@
+test_alias (test_expanded_inventory.Tests.test_alias) ... ok
+test_backup (test_expanded_inventory.Tests.test_backup) ... ok
+test_development (test_expanded_inventory.Tests.test_development) ... ok
+test_diff (test_expanded_inventory.Tests.test_diff) ... ok
+test_known_runtime_alias (test_expanded_inventory.Tests.test_known_runtime_alias) ... ok
+test_nonalias (test_expanded_inventory.Tests.test_nonalias) ... ok
+test_path_traversal (test_expanded_inventory.Tests.test_path_traversal) ... ok
+test_source_and_live (test_expanded_inventory.Tests.test_source_and_live) ... ok
+test_unreviewed_symlink (test_expanded_inventory.Tests.test_unreviewed_symlink) ... ok
+test_xml (test_expanded_inventory.Tests.test_xml) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.017s
+
+OK

@@ -97,22 +97,54 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 	}
 
 
+    // Presentation only. Never treat an unsigned report as a release verdict.
+    private static function selected_release_source_notice() {
+        if (!class_exists('MAD4B_Release_Source_Admission',false)
+            || !is_callable(array('MAD4B_Release_Source_Admission','request'))) return '';
+        $request=MAD4B_Release_Source_Admission::request();
+        $kind=(string)($request['type']??'');
+        if($kind==='')return '';
+        $labels=array('local_integration'=>'Local Git','github_candidate'=>'GitHub candidate','github_master'=>'GitHub stable','live_toursdev'=>'Live Tours.dev');
+        $label=$labels[$kind]??$kind;
+        $ref=(string)($request['reference']??'');
+        $label.=$ref!==''?' / '.$ref:'';
+        if(is_callable(array('MAD4B_Release_Source_Admission','presentation_status'))){
+            $view=MAD4B_Release_Source_Admission::presentation_status();
+            $state=(string)($view['host_reconciliation']??'AWAITING_CURRENT_PREFLIGHT');
+            $sha=(string)($view['report_source_sha']??'');
+            $count=$view['conflicts']??null;
+        }else{
+            $view=MAD4B_Release_Source_Admission::host_report_status();
+            $state=(string)($view['state']??'AWAITING_HOST_PREFLIGHT');
+            $sha=(string)($view['source_sha']??'');
+            $count=$view['conflicts']??null;
+        }
+        echo '<div class="notice notice-info inline"><p><strong>'.esc_html__('Selected release source','mad4b-site-control-plane').':</strong> <code>'.esc_html($label).'</code> · '.esc_html($state);
+        if(is_int($count))echo ' · '.esc_html(sprintf(__('%d differences in report','mad4b-site-control-plane'),$count));
+        if(preg_match('/^[a-f0-9]{40}$/D',$sha))echo ' · '.esc_html__('Report commit (not a current HEAD assertion)','mad4b-site-control-plane').' <code>'.esc_html(substr($sha,0,12)).'</code>';
+        echo '</p><p>'.esc_html__('Source reconciliation is not release approval. The separate certified Stable channel does not install the selected local or candidate branch.','mad4b-site-control-plane').'</p></div>';
+        return $kind;
+    }
+
 	private static function render_maintenance() {
 		echo '<h2>' . esc_html__( 'Certified runtime update', 'mad4b-site-control-plane' ) . '</h2>';
 		echo '<p class="mad4b-scp-section-lead">' . esc_html__( 'Update MAD4B Site Control Plane and the official MCP Adapter only as one certified compatible runtime set. The operation re-plans the exact release pair before mutation and preserves the existing governed verification, rollback and readback boundaries.', 'mad4b-site-control-plane' ) . '</p>';
-		echo '<div class="notice notice-info inline"><p>' . esc_html__( 'The WordPress Plugins update channel is the stable Release-Verdict channel published from master only. Pull-request candidate builds are intentionally not offered there before merge.', 'mad4b-site-control-plane' ) . '</p></div>';
+        $selected_kind=self::selected_release_source_notice();
+        if($selected_kind==='')echo '<div class="notice notice-info inline"><p>' . esc_html__( 'No release source selected. The separate WordPress Plugins channel shows certified Stable releases only.', 'mad4b-site-control-plane' ) . '</p></div>';
+        if ( class_exists( 'MAD4B_Release_Source_Admission', false ) && is_callable( array( 'MAD4B_Release_Source_Admission', 'render_selector' ) ) )
+            MAD4B_Release_Source_Admission::render_selector();
         MAD4B_SCP_Staging_Selected_Head_Admin::render();
         // A passive GET must not make outbound update-channel requests.
         // Place the read-only refresh in its own admin screen (not inside
         // the WordPress Plugins bulk-action form).
         echo '<section id="mad4b-self-update-check" class="mad4b-scp-panel"><h3>'
-            . esc_html__( 'Check MAD4B release channel', 'mad4b-site-control-plane' )
+            . esc_html__( 'Check separate certified Stable channel', 'mad4b-site-control-plane' )
             . '</h3><p>' . esc_html__( 'Check the signed stable release pointer. This only refreshes verification evidence; it does not install packages or change authorizations.', 'mad4b-site-control-plane' )
             . '</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         echo '<input type="hidden" name="action" value="mad4b_control_plane_refresh_update">';
         wp_nonce_field( 'mad4b_control_plane_refresh_update' );
         echo '<button type="submit" class="button button-secondary">'
-            . esc_html__( 'Check for updates', 'mad4b-site-control-plane' ) . '</button></form></section>';
+            . esc_html__( 'Check Stable updates', 'mad4b-site-control-plane' ) . '</button></form></section>';
 
 
 		if ( ! current_user_can( 'update_plugins' ) ) {
@@ -125,7 +157,7 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 		}
 		$runtime = MAD4B_SCP_Runtime_Release_Set::status();
 		echo '<table class="widefat striped"><tbody>';
-		foreach ( array( 'Runtime state' => $runtime['state'], 'Transaction state' => isset( $runtime['transaction']['state'] ) ? $runtime['transaction']['state'] : 'Not requested', 'Control Plane version' => isset( $runtime['current']['control_plane']['version'] ) ? $runtime['current']['control_plane']['version'] : 'Not checked', 'MCP Adapter version' => $runtime['current']['mcp_adapter']['version'] ) as $label => $value ) echo '<tr><th>' . esc_html( $label ) . '</th><td>' . esc_html( $value ) . '</td></tr>';
+		foreach ( array( 'Runtime state' => $runtime['state'], 'Transaction state' => isset( $runtime['transaction']['state'] ) ? $runtime['transaction']['state'] : 'Not requested', 'Installed Control Plane version' => isset( $runtime['current']['control_plane']['version'] ) ? $runtime['current']['control_plane']['version'] : 'Not checked', 'Installed MCP Adapter version' => $runtime['current']['mcp_adapter']['version'] ) as $label => $value ) echo '<tr><th>' . esc_html( $label ) . '</th><td>' . esc_html( $value ) . '</td></tr>';
 		echo '</tbody></table>';
 
 		// A cached release pointer can lag behind an installed Staging candidate.
@@ -140,6 +172,11 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 		$missing_release_target = '' === $target_version || ! preg_match( '/^[a-f0-9]{40}$/D', $target_commit )
 			|| ! preg_match( '/^[a-f0-9]{40}$/D', $installed_commit )
 			|| ! preg_match( '/^[a-f0-9]{64}$/D', (string) ( $runtime['release_set_sha256'] ?? '' ) );
+        echo '<table class="widefat striped"><tbody>';
+        foreach(array('Certified Stable Control Plane target'=>$missing_release_target?'Unavailable':$target_version,
+            'Certified Stable MCP Adapter target'=>$missing_release_target?'Unavailable':($runtime['target']['mcp_adapter']['version']??'Unavailable')) as $label=>$value)
+            echo '<tr><th>'.esc_html($label).'</th><td>'.esc_html($value?:'Unavailable').'</td></tr>';
+        echo '</tbody></table>';
 		echo '<div class="mad4b-scp-panel"><h3>' . esc_html__( 'Control Plane + MCP Adapter', 'mad4b-site-control-plane' ) . '</h3>';
 		echo '<p>' . esc_html__( 'Use this explicit maintenance action instead of the generic Plugins action row. It never converts the MCP Adapter into a generic independently updatable dependency.', 'mad4b-site-control-plane' ) . '</p>';
 		if ( ! empty( $runtime['transaction']['state'] ) && ! in_array( $runtime['transaction']['state'], array( 'committed', 'cancelled', 'rolled_back' ), true ) ) {
@@ -197,14 +234,14 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 		}
 		if ( $missing_release_target ) {
 			echo '<div class="notice notice-warning inline"><p><strong>'
-				. esc_html__( 'Certified runtime update target is missing or incomplete.', 'mad4b-site-control-plane' )
-				. '</strong> ' . esc_html__( 'The release channel does not identify an exact Control Plane source and compatible release set. Refresh and verify the update channel; no generic update is offered.', 'mad4b-site-control-plane' )
+				. esc_html__( 'Certified Stable runtime target is missing or incomplete.', 'mad4b-site-control-plane' )
+				. '</strong> ' . esc_html__( 'The Stable channel does not identify a certified compatible release set. This is separate from the selected source reconciliation above; no generic update is offered.', 'mad4b-site-control-plane' )
 				. '</p></div></div>';
 			return;
 		}
 		if ( $stale_release_pointer ) {
 			echo '<div class="notice notice-warning inline"><p><strong>'
-				. esc_html__( 'Update channel points to an older Control Plane release.', 'mad4b-site-control-plane' )
+				. esc_html__( 'Stable update channel points to an older Control Plane release.', 'mad4b-site-control-plane' )
 				. '</strong> ' . esc_html( sprintf( __( 'Installed: %1$s · channel target: %2$s. The generic update action is not offered for a downgrade. Review the exact candidate/update plan instead.', 'mad4b-site-control-plane' ), $current_version, $target_version ) )
 				. '</p></div></div>';
 			return;
@@ -214,7 +251,7 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 		echo '<input type="hidden" name="action" value="mad4b_runtime_release_set_apply">';
 		echo '<input type="hidden" name="expected_release_set_sha256" value="' . esc_attr( (string) $runtime['release_set_sha256'] ) . '">';
 		echo '<input type="hidden" name="expected_current_source_commit_sha" value="' . esc_attr( $installed_commit ) . '">';
-		echo '<button class="button button-primary" type="submit">' . esc_html__( 'Update compatible runtime', 'mad4b-site-control-plane' ) . '</button>';
+		echo '<button class="button button-primary" type="submit">' . esc_html__( 'Update certified Stable runtime', 'mad4b-site-control-plane' ) . '</button>';
 		echo '</form></div>';
 	}
 
@@ -311,7 +348,8 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 		echo '<div class="mad4b-scp-panel"><h2>' . esc_html__( 'Native diagnostics', 'mad4b-site-control-plane' ) . '</h2>';
 		echo '<p class="description">' . esc_html__( 'Read-only status from WordPress Site Health, the existing Query Monitor evidence bridge and a staging-only early PHP fatal recorder. No raw PHP messages, paths, cookies or credentials are displayed.', 'mad4b-site-control-plane' ) . '</p>';
 		MAD4B_SCP_Admin_Experience::cards( array(
-			array( 'label' => 'Staging enrollment', 'value' => ! empty( $status['site_profile_staging_enrolled'] ) ? 'exact' : 'not verified', 'state' => ! empty( $status['site_profile_staging_enrolled'] ) ? 'complete' : 'blocked' ),
+			array( 'label' => 'Enrolled site identity', 'value' => ! empty( $status['read_only_scope_ready'] ) ? 'verified' : 'not verified', 'state' => ! empty( $status['read_only_scope_ready'] ) ? 'complete' : 'blocked' ),
+			array( 'label' => 'Staging paired probe', 'value' => ! empty( $status['paired_probe']['available'] ) ? 'available' : 'not available in this scope', 'state' => ! empty( $status['paired_probe']['available'] ) ? 'complete' : 'pending' ),
 			array( 'label' => 'PHP incident recorder', 'value' => isset( $incidents['state'] ) ? (string) $incidents['state'] : 'unavailable', 'state' => ! empty( $incidents['recorder_loaded'] ) ? 'complete' : 'attention' ),
 			array( 'label' => 'Captured diagnostic events', 'value' => (string) (int) ( $incidents['count'] ?? 0 ), 'state' => ! empty( $incidents['count'] ) ? 'attention' : 'pending' ),
 			array( 'label' => 'Query Monitor bridge', 'value' => ! empty( $qm['existing_collector_bridge_available'] ) ? 'available' : 'not loaded', 'state' => ! empty( $qm['existing_collector_bridge_available'] ) ? 'complete' : 'attention' ),

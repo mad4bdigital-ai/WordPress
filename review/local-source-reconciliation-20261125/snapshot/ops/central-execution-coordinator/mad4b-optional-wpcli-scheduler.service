@@ -1,0 +1,13 @@
+[Unit]
+Description=MAD4B bounded optional WP-CLI graph scheduler
+After=docker.service
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+StateDirectory=mad4b-optional-wpcli-scheduler
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B /opt/mad4b/operations/execution-preflight/optional_wpcli_scheduler.py
+TimeoutStartSec=65s
+Nice=10
+NoNewPrivileges=yes

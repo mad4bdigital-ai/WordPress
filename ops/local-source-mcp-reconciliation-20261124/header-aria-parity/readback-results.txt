@@ -1,0 +1,8 @@
+PASS verified database fallback for stale API
+PASS native preferred when exact
+PASS nonattachment excluded
+PASS duplicate language denied
+PASS database failure closed
+PASS readback does not claim mutation
+PASS known admin alias
+PASS unrelated route unchanged

@@ -1,0 +1,7 @@
+PASS nonempty native CSS never replaced by receipt
+PASS verified empty receipt created
+PASS empty receipt avoids redundant style
+PASS expired receipt invalidated
+PASS real native CSS preserved
+PASS logged in context excluded
+PASS missing native callback excluded

@@ -71,6 +71,17 @@ $check(
 	$table_status
 );
 
+$allocation = $table_status['allocated_storage'] ?? array();
+$check( 'object_payload_bytes_only' === $table_status['capacity_basis'] && ! empty( $allocation['estimated'] ) && 'available' === $allocation['state'], 'Physical allocation evidence is missing or misclassified.', $allocation );
+$check( 3 === count( $allocation['tables'] ) && isset( $allocation['tables']['catalog_generations'] ), 'Generation allocation was not measured.', $allocation );
+$check( $allocation['allocated_bytes'] === $allocation['data_bytes'] + $allocation['index_bytes'] && $allocation['allocated_bytes'] === array_sum( array_column( $allocation['tables'], 'allocated_bytes' ) ), 'Physical allocation totals do not reconcile.', $allocation );
+$check( false === $allocation['maintenance']['automatic_rebuild'] && false === $allocation['maintenance']['free_bytes_are_reclaimable'], 'Storage evidence must never authorize a rebuild or claim reclaimable bytes.', $allocation );
+foreach ( $allocation['tables'] as $role => $row ) {
+	$check( array_key_exists( 'reported_free_bytes', $row ) && isset( $row['engine'] ), 'Table free-space evidence missing.', $role );
+	$expected = null !== $row['reported_free_bytes'] && $row['reported_free_bytes'] >= 67108864 && $row['reported_free_bytes'] >= $row['allocated_bytes'] / 3;
+	$check( $expected === in_array( $role, $allocation['maintenance']['candidate_roles'], true ), 'Maintenance candidate classification differs from evidence.', $role );
+}
+
 $rollback = MAD4B_SCP_Catalog_Backend_Controller::rollback( $scope_a );
 $check( ! is_wp_error( $rollback ) && 'options' === $rollback['authority_backend'] && empty( $rollback['dual_authority'] ), 'Bounded catalog rollback failed.', $rollback );
 $cutover_receipt = isset( $rollback['cutover'] ) && is_array( $rollback['cutover'] ) ? $rollback['cutover'] : array();
@@ -91,6 +102,84 @@ $check(
 );
 wp_cache_delete( MAD4B_SCP_Catalog_Object_Store::DIRECTORY, 'options' );
 wp_cache_delete( 'notoptions', 'options' );
+
+// Reusing a valid identical lease must keep immutable generation and fence.
+$lease_scope = hash( 'sha256', wp_generate_uuid4() );
+$lease_store = new MAD4B_SCP_Catalog_Table_Backend( $lease_scope );
+$lease_value = array( 'fixture'=>'lease-reuse' );
+try {
+	$lease_store->put( 'lease', $lease_value, 3600 );
+	$first = $lease_store->flush();
+	$check( ! is_wp_error( $first ), 'Initial lease publication failed.', $first );
+	$expiry = $lease_store->expires( 'lease' );
+	$lease_store->put( 'lease', $lease_value, 5400 );
+	$second = $lease_store->flush();
+	$check( ! is_wp_error( $second ) && $first['generation_id'] === $second['generation_id'] && (int)$first['fencing_token'] === (int)$second['fencing_token'] && $expiry === $lease_store->expires( 'lease' ), 'Identical valid lease created a new generation.', $second );
+	$minimum = $expiry + 7200;
+	$lease_store->put( 'lease', $lease_value, 3600, $minimum );
+	$third = $lease_store->flush();
+	$check( ! is_wp_error( $third ) && $third['generation_id'] !== $second['generation_id'] && $lease_store->expires( 'lease' ) >= $minimum, 'Explicit minimum expiry was not honored.', $third );
+	$lease_store->put( 'lease', array( 'fixture'=>'changed' ), 3600 );
+	$fourth = $lease_store->flush();
+	$check( ! is_wp_error( $fourth ) && $fourth['generation_id'] !== $third['generation_id'], 'Changed payload failed to advance generation.', $fourth );
+	$exact_expiry = time() + 1234;
+	$lease_store->replace_directory( array( 'lease'=>array( 'value'=>array( 'fixture'=>'changed' ), 'expires'=>$exact_expiry ) ) );
+	$shadow = $lease_store->flush();
+	$check( ! is_wp_error( $shadow ) && $lease_store->expires( 'lease' ) === $exact_expiry, 'Shadow replacement did not preserve exact expiry.', $shadow );
+} finally {
+	// Retire this isolated fixture via its exact head, including its payloads.
+	// Raw generation deletion would strand unexpired objects for the next Redis test.
+	$fixture_head = $lease_store->head();
+	if ( ! is_wp_error( $fixture_head ) && ! empty( $fixture_head['generation_id'] ) ) {
+		$fixture_retired = $lease_store->retire_scope( $fixture_head['generation_id'], (int) $fixture_head['fencing_token'], true );
+		$check( ! is_wp_error( $fixture_retired ) && 0 === (int) $fixture_retired['generation_count'], 'Exact fixture retirement failed.', $fixture_retired );
+	}
+}
+
+// Verify publication over more than two insert batches and the final short batch.
+$batch_scope = hash( 'sha256', wp_generate_uuid4() );
+$batch_store = new MAD4B_SCP_Catalog_Table_Backend( $batch_scope );
+try {
+	for ( $i = 0; $i < 205; ++$i ) $batch_store->put( 'batch-' . $i, array( 'fixture'=>'batch-publication' ), 3600 );
+	$batch_head = $batch_store->flush();
+	$check( ! is_wp_error( $batch_head ), 'Batched generation publication failed.', $batch_head );
+	$batch_rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s AND generation_id=%s", $batch_scope, $batch_head['generation_id'] ) );
+	$check( 205 === $batch_rows && array( 'fixture'=>'batch-publication' ) === $batch_store->get( 'batch-204' ), 'Batched generation publication omitted rows.', $batch_rows );
+} finally {
+	// Retire this isolated fixture via its exact head, including its payloads.
+	// Raw generation deletion would strand unexpired objects for the next Redis test.
+	$fixture_head = $batch_store->head();
+	if ( ! is_wp_error( $fixture_head ) && ! empty( $fixture_head['generation_id'] ) ) {
+		$fixture_retired = $batch_store->retire_scope( $fixture_head['generation_id'], (int) $fixture_head['fencing_token'], true );
+		$check( ! is_wp_error( $fixture_retired ) && 0 === (int) $fixture_retired['generation_count'], 'Exact fixture retirement failed.', $fixture_retired );
+	}
+}
+
+// Disposable fixture: more than one GC batch; preserve current, previous and future rows.
+$gc_scope = hash( 'sha256', wp_generate_uuid4() );
+$gc_current = hash( 'sha256', $gc_scope . '|current' );
+$gc_previous = hash( 'sha256', $gc_scope . '|previous' );
+$gc_old = hash( 'sha256', $gc_scope . '|old' );
+$gc_object = hash( 'sha256', $gc_scope . '|object' );
+try {
+	$check( 1 === $wpdb->query( $wpdb->prepare( "INSERT INTO {$t['catalog_heads']} (storage_scope_sha256,generation_id,directory_sha256,fencing_token,previous_generation_id,published_at,expires_at,updated_at) VALUES (%s,%s,%s,2,%s,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())", $gc_scope, $gc_current, $gc_current, $gc_previous ) ), 'GC fixture head insert failed.' );
+	$values = array();
+	for ( $i = 0; $i < 501; ++$i ) $values[] = $wpdb->prepare( "(%s,%s,%s,%s,UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP())", $gc_old, $gc_scope, hash( 'sha256', $gc_scope . $i ), $gc_object );
+	foreach ( array( $gc_current, $gc_previous ) as $generation ) $values[] = $wpdb->prepare( "(%s,%s,%s,%s,UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP())", $generation, $gc_scope, hash( 'sha256', $generation ), $gc_object );
+	$values[] = $wpdb->prepare( "(%s,%s,%s,%s,UTC_TIMESTAMP()+INTERVAL 1 DAY,UTC_TIMESTAMP())", $gc_old, $gc_scope, hash( 'sha256', $gc_scope . '|future' ), $gc_object );
+	$check( 504 === $wpdb->query( "INSERT INTO {$t['catalog_generations']} (generation_id,storage_scope_sha256,object_key_sha256,object_sha256,object_expires_at,created_at) VALUES " . implode( ',', $values ) ), 'GC fixture generation insert failed.' );
+	$gc = MAD4B_SCP_Catalog_Table_Backend::collect_expired();
+	$check( ! is_wp_error( $gc ) && $gc['generation_rows_deleted'] >= 501, 'GC did not drain more than one batch.', $gc );
+	$remaining = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $gc_scope ) );
+	$check( 3 === $remaining, 'GC failed to retain current, previous and unexpired rows.', $remaining );
+} finally {
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $gc_scope ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $gc_scope ) );
+}
+
+
+$fixture_cleanup = MAD4B_SCP_Catalog_Table_Backend::status( $scope_a );
+$check( 0 === (int) $fixture_cleanup['orphan_bytes'] && 0 === (int) $fixture_cleanup['generation_count'], 'Disposable table fixtures must leave no orphan bytes for the subsequent Redis test.', $fixture_cleanup );
 
 $projection_after = array(
 	'binding' => MAD4B_SCP_ChatGPT_Tool_Projection::current_binding(),

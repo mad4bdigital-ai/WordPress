@@ -19,7 +19,7 @@ function update_option($key,$value,$autoload=false){ $GLOBALS['mad4b_test_option
 function add_option($key,$value,$deprecated='',$autoload='yes'){ if(array_key_exists($key,$GLOBALS['mad4b_test_options'])) return false; $GLOBALS['mad4b_test_options'][$key]=$value; return true; }
 function delete_option($key){ if(!array_key_exists($key,$GLOBALS['mad4b_test_options'])) return false; unset($GLOBALS['mad4b_test_options'][$key]); return true; }
 function wp_generate_uuid4(){ static $i=0; $i++; return sprintf('00000000-0000-4000-8000-%012d',$i); }
-function current_user_can($cap){ return true; }
+function current_user_can($cap){ return $GLOBALS['fixture_admin']??true; }
 function absint($v){ return abs((int)$v); }
 function sanitize_key($v){ return preg_replace('/[^a-z0-9_\-]/','',strtolower((string)$v)); }
 function sanitize_text_field($v){ return trim(strip_tags((string)$v)); }
@@ -336,4 +336,31 @@ check(null===MAD4B_SCP_Dynamic_Content_Pipeline_Admin::settings_input($form),'ne
 $form['expected_revision']=array('invalid');
 check(null===MAD4B_SCP_Dynamic_Content_Pipeline_Admin::settings_input($form),'nested revision denied');
 check(null===MAD4B_SCP_Dynamic_Content_Pipeline_Admin::settings_input(array('pipeline_json'=>array('invalid'))),'nested JSON form value denied');
+// Exact existing delegated read surface; configuration remains administrator-only.
+class MAD4B_Admin_Surface_Registry_V1 {
+ public static function allowed($page,$op){return $page===MAD4B_SCP_Dynamic_Content_Pipeline_Admin::PAGE&&$op==='read'&&!empty($GLOBALS['fixture_company_read']);}
+}
+class MAD4B_SCP_Admin_UI {const PAGE_SLUG='mad4b-control-plane';}
+class MAD4B_Company_Workspaces_V1 {static function menu_parent(){return 'company-workspace';}}
+function __($s,$domain=null){return $s;}
+function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
+function esc_html__($s,$domain=null){return esc_html($s);}
+function wp_die($s,...$args){throw new RuntimeException($s);}
+function add_submenu_page(...$args){$GLOBALS['fixture_menu']=$args;}
+$GLOBALS['fixture_admin']=false;
+$GLOBALS['fixture_company_read']=false;
+MAD4B_SCP_Dynamic_Content_Pipeline_Admin::menu();
+check(!isset($GLOBALS['fixture_menu']),'Unauthorized company has no pipeline menu');
+try{MAD4B_SCP_Dynamic_Content_Pipeline_Admin::render();check(false,'Unauthorized render denied');}catch(RuntimeException $e){check(strpos($e->getMessage(),'read access required')!==false,'Original read denial preserved');}
+$GLOBALS['fixture_company_read']=true;
+MAD4B_SCP_Dynamic_Content_Pipeline_Admin::menu();
+check($GLOBALS['fixture_menu'][0]==='company-workspace'&&$GLOBALS['fixture_menu'][3]==='mad4b_manage_company_operations','Delegated menu uses existing company capability');
+ob_start();MAD4B_SCP_Dynamic_Content_Pipeline_Admin::render();$html=ob_get_clean();
+check(strpos($html,'read-only')!==false&&strpos($html,'<form')===false,'Delegated render does not expose settings form');
+$_SERVER['REQUEST_METHOD']='POST';$before=$GLOBALS['mad4b_test_options'];
+try{MAD4B_SCP_Dynamic_Content_Pipeline_Admin::save();check(false,'Delegated save denied');}catch(RuntimeException $e){check(strpos($e->getMessage(),'Administrator capability')!==false,'Original administrator mutation boundary preserved');}
+check($before===$GLOBALS['mad4b_test_options'],'Denied delegated save does not modify settings');
+$GLOBALS['fixture_admin']=true;
+MAD4B_SCP_Dynamic_Content_Pipeline_Admin::menu();
+check($GLOBALS['fixture_menu'][3]==='manage_options','Administrator menu preserved');
 echo "mad4b.dynamic-content-pipeline.runtime.v1: PASS\n";

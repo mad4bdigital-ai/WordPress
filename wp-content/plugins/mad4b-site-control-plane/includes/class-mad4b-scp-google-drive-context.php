@@ -35,6 +35,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 	const MANAGED_SITE_AUTH_CONTRACT = 'mad4b.google-managed-oauth-site-request-auth.v1';
 	const MANAGED_SITE_AUTH_SCHEME = 'MAD4B-GOOGLE-OAUTH-SITE-V1';
 	const MANAGED_SCOPE_PROFILE_FULL_OWNER = 'full_owner';
+	const MANAGED_SCOPE_PROFILE_SELECTED = 'site_selected_v1';
 
 	const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 	const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -67,6 +68,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 	const ANALYTICS_EDIT_SCOPE = 'https://www.googleapis.com/auth/analytics.edit';
 	const TAG_MANAGER_READ_SCOPE = 'https://www.googleapis.com/auth/tagmanager.readonly';
 	const TAG_MANAGER_EDIT_SCOPE = 'https://www.googleapis.com/auth/tagmanager.edit.containers';
+	const TAG_MANAGER_EDIT_VERSIONS_SCOPE = 'https://www.googleapis.com/auth/tagmanager.edit.containerversions';
 	const TAG_MANAGER_PUBLISH_SCOPE = 'https://www.googleapis.com/auth/tagmanager.publish';
 	const SEARCH_CONSOLE_READ_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 	const GOOGLE_ADS_SCOPE = 'https://www.googleapis.com/auth/adwords';
@@ -302,7 +304,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 					'off' => array( 'label' => 'Off', 'scopes' => array() ),
 					'read' => array( 'label' => 'Read-only', 'scopes' => array( self::TAG_MANAGER_READ_SCOPE ) ),
 					'draft' => array( 'label' => 'Manage workspaces', 'scopes' => array( self::TAG_MANAGER_READ_SCOPE, self::TAG_MANAGER_EDIT_SCOPE ) ),
-					'publish' => array( 'label' => 'Publish (separate approval required)', 'scopes' => array( self::TAG_MANAGER_READ_SCOPE, self::TAG_MANAGER_EDIT_SCOPE, self::TAG_MANAGER_PUBLISH_SCOPE ), 'exclude_from_full_suite' => true, 'sensitivity' => 'sensitive' ),
+					'publish' => array( 'label' => 'Publish (separate approval required)', 'scopes' => array( self::TAG_MANAGER_READ_SCOPE, self::TAG_MANAGER_EDIT_SCOPE, self::TAG_MANAGER_EDIT_VERSIONS_SCOPE, self::TAG_MANAGER_PUBLISH_SCOPE ), 'exclude_from_full_suite' => true, 'sensitivity' => 'sensitive' ),
 				),
 			),
 			'calendar' => array(
@@ -352,10 +354,10 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$broker_requested_scopes = is_array( $token ) && isset( $token['broker_requested_scopes'] ) && is_array( $token['broker_requested_scopes'] )
 			? self::scope_items( implode( ' ', array_map( 'strval', $token['broker_requested_scopes'] ) ) )
 			: array();
-		$governed_requested_scopes = array_values( array_unique( array_merge( $scopes, $broker_requested_scopes ) ) );
+		$governed_requested_scopes = $scopes; // Previously granted broker capabilities cannot expand current selections.
 		$local_missing_scopes = self::uncovered_scopes( $scopes, $granted_scopes );
 		$broker_missing_scopes = self::uncovered_scopes( $broker_requested_scopes, $granted_scopes );
-		$missing_scopes = array_values( array_unique( array_merge( $local_missing_scopes, $broker_missing_scopes ) ) );
+		$missing_scopes = $local_missing_scopes; // Legacy broker-only scopes are not re-requested.
 		$supplemental_identity_scopes = self::provider_identity_scopes_from( $granted_scopes );
 		$extra_granted_scopes = self::uncovered_scopes( self::capability_scope_items( $granted_scopes ), $governed_requested_scopes );
 		return array(
@@ -392,7 +394,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 	public static function measurement_broker_grant_for_scope( $scope ) {
 		$scope = trim( (string) $scope );
 		$allowed = array( self::ANALYTICS_READ_SCOPE, self::ANALYTICS_EDIT_SCOPE,
-			self::TAG_MANAGER_READ_SCOPE, self::TAG_MANAGER_EDIT_SCOPE, self::TAG_MANAGER_PUBLISH_SCOPE,
+			self::TAG_MANAGER_READ_SCOPE, self::TAG_MANAGER_EDIT_SCOPE, self::TAG_MANAGER_EDIT_VERSIONS_SCOPE, self::TAG_MANAGER_PUBLISH_SCOPE,
 			self::SEARCH_CONSOLE_READ_SCOPE, self::GOOGLE_ADS_SCOPE );
 		if ( ! in_array( $scope, $allowed, true ) ||
 			! current_user_can( 'manage_options' ) ||
@@ -780,6 +782,23 @@ final class MAD4B_SCP_Google_Drive_Context {
 		);
 	}
 
+	/**
+	 * A pending reconnection plan is stateless and indefinitely renewable.
+	 * Individual PKCE/state sessions MUST expire and are single-use.
+	 *
+	 * Local/Dedicated: 24-hour upper bound; Google authorization CODES
+	 * themselves are short-lived and must be redeemed immediately.
+	 * Managed: 10 minutes because the external broker owns its lifetime.
+	 */
+	const LOCAL_AUTHORIZATION_TTL_SECONDS = 86400;
+	const MANAGED_AUTHORIZATION_TTL_SECONDS = 600;
+
+	public static function authorization_session_ttl_seconds() {
+		return self::AUTH_MODE_MANAGED === self::auth_mode()
+			? self::MANAGED_AUTHORIZATION_TTL_SECONDS
+			: self::LOCAL_AUTHORIZATION_TTL_SECONDS;
+	}
+
 	public static function authorization_url( $access_mode = 'read_only' ) {
 		if ( ! in_array( self::auth_mode(), array( self::AUTH_MODE_CUSTOM, self::AUTH_MODE_DEDICATED ), true ) ) return new WP_Error( 'mad4b_google_drive_local_oauth_mode_inactive', 'Custom or Dedicated Site Google OAuth must be the active authentication mode.' );
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'mad4b_google_drive_admin_required', 'Administrator capability is required to connect Google Drive.' );
@@ -795,6 +814,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 		if ( ! in_array( $access_mode, array( 'read_only', 'read_write' ), true ) ) return new WP_Error( 'mad4b_google_drive_access_mode_invalid', 'Google Drive access mode must be read_only or read_write.' );
 		$requested_scope = self::requested_scope_for_access_mode( $access_mode );
 		if ( is_wp_error( $requested_scope ) ) return $requested_scope;
+		$workspace_grant_sha256 = (string) ( self::workspace_grants_status()['grant_sha256'] ?? '' );
 		try {
 			$pkce_verifier = rtrim( strtr( base64_encode( random_bytes( 48 ) ), '+/', '-_' ), '=' );
 		} catch ( Exception $e ) {
@@ -815,10 +835,11 @@ final class MAD4B_SCP_Google_Drive_Context {
 				'site_uuid' => class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::site_uuid() : '',
 				'access_mode' => $access_mode,
 				'requested_scope' => $requested_scope,
+				'workspace_grant_sha256' => $workspace_grant_sha256,
 				'pkce_verifier' => $pkce_verifier,
 				'created_at' => time(),
 			),
-			10 * MINUTE_IN_SECONDS
+			self::LOCAL_AUTHORIZATION_TTL_SECONDS
 		);
 		return add_query_arg(
 			array(
@@ -827,7 +848,9 @@ final class MAD4B_SCP_Google_Drive_Context {
 				'response_type' => 'code',
 				'scope' => $requested_scope,
 				'access_type' => 'offline',
-				'include_granted_scopes' => 'true',
+				// Do not merge older consents (e.g. Gmail SMTP) with today's
+                // exact saved Workspace selections. Reconnect is explicit.
+                'include_granted_scopes' => 'false',
 				'prompt' => 'consent',
 				'code_challenge' => $pkce_challenge,
 				'code_challenge_method' => 'S256',
@@ -850,6 +873,13 @@ final class MAD4B_SCP_Google_Drive_Context {
 		if ( empty( $stored['site_uuid'] ) || '' === $current_site_uuid || ! hash_equals( (string) $stored['site_uuid'], $current_site_uuid ) ) return new WP_Error( 'mad4b_google_drive_oauth_site_binding_changed', 'Site Profile binding changed during Google OAuth. Start the connection again.' );
 		if ( empty( $stored['auth_mode'] ) || ! hash_equals( (string) $stored['auth_mode'], self::auth_mode() ) ) return new WP_Error( 'mad4b_google_drive_oauth_mode_binding_changed', 'Google OAuth authentication mode changed during connection. Start again.' );
 		if ( empty( $stored['redirect_uri'] ) || ! hash_equals( (string) $stored['redirect_uri'], self::redirect_uri_for_mode( self::auth_mode() ) ) ) return new WP_Error( 'mad4b_google_drive_oauth_redirect_binding_changed', 'OAuth redirect binding changed during Google connection. Start the connection again.' );
+		// Consent started before the administrator changed per-app grants must
+		// not authorize a stale scope selection at callback time.
+		$current_grants = self::workspace_grants_status();
+		if ( empty( $stored['workspace_grant_sha256'] )
+			|| ! hash_equals( (string) $stored['workspace_grant_sha256'], (string) ( $current_grants['grant_sha256'] ?? '' ) ) ) {
+			return new WP_Error( 'mad4b_google_workspace_grants_changed_during_oauth', 'Google Workspace app permissions changed during authorization. Start Google connection again using the current selections.' );
+		}
 		$pkce_verifier = isset( $stored['pkce_verifier'] ) ? (string) $stored['pkce_verifier'] : '';
 		if ( ! preg_match( '/^[A-Za-z0-9._~-]{43,128}$/', $pkce_verifier ) ) return new WP_Error( 'mad4b_google_drive_oauth_pkce_invalid', 'Google OAuth PKCE verifier is missing, expired, or invalid.' );
 		$code = trim( (string) $code );
@@ -927,7 +957,9 @@ final class MAD4B_SCP_Google_Drive_Context {
 		if ( ! in_array( $access_mode, array( 'read_only', 'read_write' ), true ) ) return new WP_Error( 'mad4b_google_drive_access_mode_invalid', 'Google Drive access mode must be read_only or read_write.' );
 		$requested_scope = self::requested_scope_for_access_mode( $access_mode );
 		if ( is_wp_error( $requested_scope ) ) return $requested_scope;
-		$scope_profile = 'read_write' === $access_mode ? self::MANAGED_SCOPE_PROFILE_FULL_OWNER : 'legacy';
+		$scope_profile = self::MANAGED_SCOPE_PROFILE_SELECTED;
+		$selected_scope_items = self::scope_items( $requested_scope );
+		$selected_grant_sha256 = (string) ( self::workspace_grants_status()['grant_sha256'] ?? '' );
 		try {
 			$verifier = rtrim( strtr( base64_encode( random_bytes( 48 ) ), '+/', '-_' ), '=' );
 		} catch ( Exception $e ) {
@@ -947,6 +979,8 @@ final class MAD4B_SCP_Google_Drive_Context {
 			'callback_uri' => $callback,
 			'access_mode' => $access_mode,
 			'requested_scope' => $requested_scope,
+			'requested_scopes' => $selected_scope_items,
+			'workspace_grant_sha256' => $selected_grant_sha256,
 			'scope_profile' => $scope_profile,
 			'state' => $state,
 			'verifier_challenge' => $challenge,
@@ -963,8 +997,11 @@ final class MAD4B_SCP_Google_Drive_Context {
 			: array();
 		if ( '' === $authorization_url || '' === $session_id || strlen( $session_id ) > 255 ) return new WP_Error( 'mad4b_google_managed_session_response_invalid', 'Managed Google Sign-In broker returned an invalid authorization session.' );
 		if ( '' === $response_profile || ! hash_equals( $scope_profile, $response_profile ) ) return new WP_Error( 'mad4b_google_managed_scope_profile_mismatch', 'Managed Google Sign-In broker returned an unexpected scope profile.' );
-		if ( empty( $broker_requested_scopes ) || ! empty( self::uncovered_scopes( self::scope_items( $requested_scope ), $broker_requested_scopes ) ) ) {
-			return new WP_Error( 'mad4b_google_managed_scope_projection_invalid', 'Managed Google Sign-In broker did not project the locally reviewed scope baseline.' );
+		// Reject any broker expansion before presenting the Google consent URL.
+		// Identity/OIDC scopes are not Workspace capabilities.
+		if ( empty( $broker_requested_scopes )
+			|| ! self::scope_sets_equal( implode( ' ', self::capability_scope_items( $broker_requested_scopes ) ), $requested_scope ) ) {
+			return new WP_Error( 'mad4b_google_managed_scope_projection_not_exact', 'Managed Google Sign-In does not support the exact saved selection. Keep disabled apps off; use Dedicated OAuth or an exact-scope Managed broker.' );
 		}
 		set_transient(
 			self::managed_state_key( get_current_user_id() ),
@@ -977,13 +1014,14 @@ final class MAD4B_SCP_Google_Drive_Context {
 				'requested_scope' => $requested_scope,
 				'scope_profile' => $scope_profile,
 				'broker_requested_scopes' => $broker_requested_scopes,
+				'workspace_grant_sha256' => $selected_grant_sha256,
 				'verifier' => $verifier,
 				'session_id' => $session_id,
 				'broker_base_url' => (string) $broker,
 				'auth_mode' => self::auth_mode(),
 				'created_at' => time(),
 			),
-			10 * MINUTE_IN_SECONDS
+			self::MANAGED_AUTHORIZATION_TTL_SECONDS
 		);
 		return $authorization_url;
 	}
@@ -995,6 +1033,10 @@ final class MAD4B_SCP_Google_Drive_Context {
 		delete_transient( self::managed_state_key( get_current_user_id() ) );
 		$state = trim( (string) $state );
 		if ( ! is_array( $stored ) || empty( $stored['state'] ) || '' === $state || ! hash_equals( (string) $stored['state'], hash( 'sha256', $state ) ) ) return new WP_Error( 'mad4b_google_managed_oauth_state_invalid', 'Managed Google Sign-In state is missing, expired, or invalid.' );
+		$current_grants = self::workspace_grants_status();
+		if ( empty( $stored['workspace_grant_sha256'] )
+			|| ! hash_equals( (string) $stored['workspace_grant_sha256'], (string) ( $current_grants['grant_sha256'] ?? '' ) ) )
+			return new WP_Error( 'mad4b_google_managed_grants_changed_during_oauth', 'Google app choices changed during Managed authorization. Restart with the saved selection.' );
 		$current_site_uuid = class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::site_uuid() : '';
 		$current_origin = self::canonical_origin();
 		if ( empty( $stored['site_uuid'] ) || '' === $current_site_uuid || ! hash_equals( (string) $stored['site_uuid'], $current_site_uuid ) ) return new WP_Error( 'mad4b_google_managed_site_binding_changed', 'Site Profile binding changed during Managed Google Sign-In.' );
@@ -1030,6 +1072,8 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$broker_requested_scopes = isset( $tokens['requested_scopes'] ) && is_array( $tokens['requested_scopes'] )
 			? self::scope_items( implode( ' ', array_map( 'strval', $tokens['requested_scopes'] ) ) )
 			: ( isset( $stored['broker_requested_scopes'] ) && is_array( $stored['broker_requested_scopes'] ) ? $stored['broker_requested_scopes'] : array() );
+		if ( ! self::scope_sets_equal( implode( ' ', self::capability_scope_items( $broker_requested_scopes ) ), (string) ( $stored['requested_scope'] ?? '' ) ) )
+			return new WP_Error( 'mad4b_google_managed_redeemed_scope_not_exact', 'Google Managed token redemption did not preserve the selected scopes.' );
 		$broker_previous_scopes = isset( $tokens['previously_granted_scopes'] ) && is_array( $tokens['previously_granted_scopes'] )
 			? self::scope_items( implode( ' ', array_map( 'strval', $tokens['previously_granted_scopes'] ) ) )
 			: array();
@@ -1405,13 +1449,166 @@ final class MAD4B_SCP_Google_Drive_Context {
 		return is_wp_error( $result ) && 'mad4b_google_drive_scan_time_budget_exhausted' === (string) $result->get_error_code();
 	}
 
+	/**
+	 * Classify one bounded change page from the original provider.
+	 * A change is Drive-wide evidence, not proof that a selected folder changed.
+	 * No cursor or changed file identity leaves this internal verifier.
+	 */
+	/** Read-only relevance hints from the change page and historical folder chain. */
+	private static function change_parent_observation(array $change,array $inventory): string {
+		$unknown='parent_membership_unresolved_count';
+		$file=$change['file']??null;$root=$inventory['root']['id']??null;
+		if(($change['removed']??false)!==false||!is_array($file)
+		||!is_string($root)||$root===''||$root==='root'
+		||($file['id']??null)!==($change['fileId']??null)
+		||!is_string($file['mimeType']??null)||$file['mimeType']===''
+		||$file['mimeType']==='application/vnd.google-apps.shortcut'
+		||($file['trashed']??false)!==false
+		||!is_array($file['parents']??null)||count($file['parents'])!==1)return $unknown;
+		$parent=reset($file['parents']);
+		if(!is_string($parent)||!preg_match('/^[A-Za-z0-9_-]{1,255}$/D',$parent))return $unknown;
+		if($parent===$root)return 'direct_parent_match_count';
+		if(($inventory['recursive']??null)!==true)return $unknown;
+		$folders=$inventory['folder_parents']??[];
+		if(!is_array($folders))return $unknown;
+		$visited=[];
+		for($depth=0;$depth<8;$depth++){
+			if(isset($visited[$parent])||!is_string($folders[$parent]??null))return $unknown;
+			$visited[$parent]=true;$parent=$folders[$parent];
+			if($parent===$root)return 'historical_parent_chain_match_count';
+		}
+		return $unknown;
+	}
+	/** Advisory scope of review, not a content-change proof or execution plan. */
+	private static function scan_change_impact(array $change,array $inventory,array $files): string {
+		$id=$change['fileId'];
+		if($id===($inventory['root']['id']??null))return 'source_root_review';
+		$folders=is_array($inventory['folder_parents']??null)?$inventory['folder_parents']:[];
+		if(isset($folders[$id]))return 'subtree_inventory_review';
+		$known=$files[$id]??null;
+		if(($change['removed']??null)===true)
+			return $known?'removed_member_review':'membership_review';
+		$file=$change['file']??null;
+		if(self::change_parent_observation($change,$inventory)==='parent_membership_unresolved_count')
+			return 'membership_review';
+		if($known){
+			$parent=reset($file['parents']);
+			if(($known['parent_folder_id']??null)!==$parent||($known['mimeType']??null)!==$file['mimeType'])
+				return 'membership_review';
+		}
+		if($file['mimeType']==='application/vnd.google-apps.folder')return 'subtree_inventory_review';
+		return 'file_content_review';
+	}
+	private static function classify_scan_change_response($result, array $inventory=[]) {
+		if(is_wp_error($result))return $result;
+		$invalid=static function(){return new WP_Error('mad4b_scan_change_response_invalid','Drive change observation has an invalid envelope.');};
+		if(!is_array($result)||($result['kind']??null)!=='drive#changeList')return $invalid();
+		foreach(['nextPageToken','newStartPageToken'] as $field)
+			if(array_key_exists($field,$result)&&!is_string($result[$field]))return $invalid();
+		$next=$result['nextPageToken']??'';$terminal=$result['newStartPageToken']??'';
+		if($next!==''&&$terminal!=='')return $invalid();
+		if(array_key_exists('changes',$result)&&!is_array($result['changes']))return $invalid();
+		$changes=$result['changes']??[];
+		foreach($changes as $change){
+			if(!is_array($change)||!is_string($change['fileId']??null)||$change['fileId']===''
+				|| (array_key_exists('removed',$change)&&!is_bool($change['removed'])))return $invalid();
+		}
+		if($changes){
+			// Use only the already observed identities in the internal inventory.
+			// A missing ID can be a new file, a move, or an unenumerated child.
+			$root=$inventory['root']['id']??null;
+			$seen=is_array($inventory['seen']??null)?$inventory['seen']:[];
+			$evidence=['observed_root_count'=>0,'observed_member_count'=>0,'unresolved_membership_count'=>0,
+				'removed_count'=>0,'observed_change_count'=>count($changes),
+				'change_feed_terminal'=>$next===''&&$terminal!=='',
+				'outside_source_proven'=>false,'inventory_freshness_verified'=>false,
+				'selective_rescan_authorized'=>false,
+				'direct_parent_match_count'=>0,'historical_parent_chain_match_count'=>0,
+				'parent_membership_unresolved_count'=>0,
+				'impact_review_counts'=>['source_root_review'=>0,'subtree_inventory_review'=>0,
+				 'file_content_review'=>0,'removed_member_review'=>0,'membership_review'=>0],
+				'impact_scope_advisory_only'=>true];
+			$files=[];
+			foreach((array)($inventory['assets']??[]) as $asset)
+				if(is_array($asset)&&is_string($asset['file_id']??null))$files[$asset['file_id']]=$asset;
+			foreach($changes as $change){
+				$id=$change['fileId'];
+				if($id===$root)++$evidence['observed_root_count'];
+				elseif(($seen[$id]??null)===true)++$evidence['observed_member_count'];
+				else {
+					++$evidence['unresolved_membership_count'];
+					++$evidence[self::change_parent_observation($change,$inventory)];
+				}
+				if(($change['removed']??null)===true)++$evidence['removed_count'];
+				++$evidence['impact_review_counts'][self::scan_change_impact($change,$inventory,$files)];
+			}
+			return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.',$evidence);
+		}
+		if($next!==''||$terminal==='')return new WP_Error('mad4b_scan_change_observation_incomplete','Drive change observation is not terminal.');
+		return true;
+	}
+
+	/**
+	 * Read a bounded sequence through the existing provider and original token.
+	 * Partial or malformed feeds never prove freshness. Tokens stay internal.
+	 */
+	private static function observe_scan_change_pages(string $token,array $inventory,callable $fetch,int $max_pages=8,bool $continuable=false) {
+		$contract='mad4b.drive-change-observation-continuation.v1';
+		$invalid=static function(){return new WP_Error('mad4b_scan_change_response_invalid','Drive change pagination is invalid.');};
+		$origin=hash('sha256',$token);$seen=[];$summary=[];$pages=0;$resumed=false;
+		if($continuable&&isset($inventory['change_observation'])){
+			$prior=$inventory['change_observation'];
+			if(!is_array($prior)||($prior['contract']??null)!==$contract||($prior['origin_sha256']??null)!==$origin
+			 ||!is_string($prior['next_token']??null)||!is_array($prior['seen_token_hashes']??null)
+			 ||!is_array($prior['summary']??null)||!is_int($prior['observed_page_count']??null)
+			 ||$prior['observed_page_count']!==count($prior['seen_token_hashes']))return $invalid();
+			$token=$prior['next_token'];$seen=$prior['seen_token_hashes'];$summary=$prior['summary'];$pages=$prior['observed_page_count'];$resumed=true;
+		}
+		$max_pages=max(1,min(8,$max_pages));
+		for($page=1;$page<=$max_pages;$page++){
+			$token_hash=hash('sha256',$token);
+			if($token===''||strlen($token)>2048||isset($seen[$token_hash]))return $invalid();
+			$result=$fetch($token);
+			if(is_wp_error($result))return $result;
+			$classified=self::classify_scan_change_response($result,$inventory);
+			if(is_wp_error($classified)&&!in_array($classified->get_error_code(),
+				['mad4b_scan_provider_changed','mad4b_scan_change_observation_incomplete'],true))return $classified;
+			if(count($result['changes']??[])>25)return $invalid();
+			$seen[$token_hash]=true;++$pages;
+			if(is_wp_error($classified)&&$classified->get_error_code()==='mad4b_scan_provider_changed'){
+				$data=$classified->get_error_data();
+				if(!$summary)$summary=$data;
+				else{
+					foreach($data as $key=>$value)if(is_int($value))$summary[$key]=($summary[$key]??0)+$value;
+					foreach($data['impact_review_counts'] as $key=>$value)$summary['impact_review_counts'][$key]+=$value;
+				}
+			}
+			$next=$result['nextPageToken']??'';
+			if($next===''){
+				if(($result['newStartPageToken']??'')==='')return new WP_Error('mad4b_scan_change_observation_incomplete','Drive change observation is not terminal.');
+				if($summary){
+					$summary['change_feed_terminal']=true;$summary['observed_page_count']=$pages;
+					return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.',$summary);
+				}
+				// A resumed observation does not replace the original fresh final verifier.
+				return $resumed?new WP_Error('mad4b_scan_change_observation_incomplete','Historical change observation ended; fresh final verification is required.'):true;
+			}
+			if(isset($seen[hash('sha256',$next)])||strlen($next)>2048)return $invalid();
+			$token=$next;
+		}
+		if(!$continuable)return new WP_Error('mad4b_scan_change_observation_incomplete','Bounded change observation requires additional pages.');
+		if($summary)$summary['change_feed_terminal']=false;
+		return ['contract'=>$contract,'origin_sha256'=>$origin,'next_token'=>$token,
+		 'seen_token_hashes'=>$seen,'summary'=>$summary,'observed_page_count'=>$pages];
+	}
+
 	/** One bounded page under the existing source/brand/OAuth identity. */
 	public static function scan_source_page( array $source, array $input ) {
 		if ( ! class_exists( 'MAD4B_SCP_Drive_Scan_Continuation' ) ) require_once __DIR__ . '/class-mad4b-scp-drive-scan-continuation.php';
 		if ( ! class_exists( 'MAD4B_SCP_Distributed_Lock' ) ) require_once __DIR__ . '/class-mad4b-scp-distributed-lock.php';
 		$checkpoint = MAD4B_SCP_Operational_Integrity::capture();
 		if ( is_wp_error( $checkpoint ) ) return $checkpoint;
-		if ( 'staging' !== ( $checkpoint['scope']['environment'] ?? '' ) ) return new WP_Error( 'mad4b_scan_staging_only', 'Resumable inventory is admitted only on enrolled Staging.' );
+		if ( ! class_exists( 'MAD4B_SCP_Site_Profile', false ) || empty( MAD4B_SCP_Site_Profile::status()['authority_ready'] ) || !hash_equals( (string) MAD4B_SCP_Site_Profile::site_uuid(), (string) ( $checkpoint['scope']['site_uuid'] ?? '' ) ) ) return new WP_Error( 'mad4b_scan_site_scope_unready', 'Resumable inventory requires the enrolled, integrity-bound company site.' );
 		$grant = self::encrypted_grant_identity_sha256(); if ( is_wp_error( $grant ) ) return $grant;
 		$connection = self::connection_status();
 		if ( empty( $connection['token_healthy'] ) ) return new WP_Error( 'mad4b_scan_fresh_connection_required', 'Verify the governed Google connection refresh before starting or resuming an inventory.' );
@@ -1445,13 +1642,12 @@ final class MAD4B_SCP_Google_Drive_Context {
 						$result=self::api_get(self::DRIVE_API.'/changes/startPageToken?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
 						return is_wp_error($result)?$result:($result['startPageToken']??'');
 					}
-					$params+=array('pageToken'=>$data['change_token'],'pageSize'=>1,'includeItemsFromAllDrives'=>'true',
-						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed)');
-					$result=self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
-					if ( is_wp_error($result) ) return $result;
-					return is_array($result) && 'drive#changeList' === ($result['kind']??'')
-						&& (!array_key_exists('changes',$result) || (is_array($result['changes']) && !$result['changes']))
-						&& empty($result['nextPageToken']) && is_string($result['newStartPageToken']??null) && ''!==$result['newStartPageToken'];
+					$params+=array('pageSize'=>25,'includeItemsFromAllDrives'=>'true',
+						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed,file(id,parents,mimeType,trashed))');
+					return self::observe_scan_change_pages($data['change_token'],$data,static function($token)use($params){
+						$params['pageToken']=$token;
+						return self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
+					},8,($data['complete']??null)===false);
 				}
 				if ( 'list' === $action ) {
 					$id=self::bounded_drive_id($data['id']);
@@ -1500,14 +1696,6 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$truncation_reasons = array();
 		$reused_asset_count = 0;
 		$fetched_asset_count = 0;
-		$prior_assets = array();
-		if ( class_exists( 'MAD4B_SCP_Context_Authority' ) && method_exists( 'MAD4B_SCP_Context_Authority', 'assets' ) ) {
-			foreach ( MAD4B_SCP_Context_Authority::assets() as $prior_asset ) {
-				if ( ! is_array( $prior_asset ) || 'google_drive' !== ( isset( $prior_asset['provider'] ) ? (string) $prior_asset['provider'] : '' ) ) continue;
-				$file_id = isset( $prior_asset['file_id'] ) ? (string) $prior_asset['file_id'] : '';
-				if ( '' !== $file_id ) $prior_assets[ $file_id ] = $prior_asset;
-			}
-		}
 
 		while ( $queue ) {
 			if ( microtime( true ) >= $deadline ) {
@@ -1582,44 +1770,21 @@ final class MAD4B_SCP_Google_Drive_Context {
 					break;
 				}
 
-				$child_id = isset( $child['id'] ) ? (string) $child['id'] : '';
-				$child_version = isset( $child['modifiedTime'] ) ? (string) $child['modifiedTime'] : '';
-				$prior = '' !== $child_id && isset( $prior_assets[ $child_id ] ) ? $prior_assets[ $child_id ] : array();
-				$reuse_existing = ! empty( $prior )
-					&& ! empty( $prior['content_complete'] )
-					&& ! empty( $prior['content_hash'] )
-					&& '' !== $child_version
-					&& isset( $prior['version'] )
-					&& hash_equals( (string) $prior['version'], $child_version );
-
-				if ( $reuse_existing ) {
+				// The folder-only legacy scanner has no exact source-bound prior
+				// identity. A timestamp alone cannot certify content reuse.
+				$reuse_existing = false;
+				$content_record = self::fetch_text_content_record( $child );
+				++$fetched_asset_count;
+				if ( self::is_scan_budget_exhaustion( $content_record ) ) {
+					$complete = false;
+					$truncation_reasons[] = 'scan_time_budget';
+					break;
+				}
+				if ( is_wp_error( $content_record ) ) {
 					$content_record = array(
-						'content' => '',
-						'complete' => true,
-						'bytes' => isset( $prior['content_bytes'] ) ? (int) $prior['content_bytes'] : 0,
-						'normalization_status' => 'reused',
-						'normalization_reason' => 'unchanged_provider_version',
-						'content_hash' => (string) $prior['content_hash'],
+						'content'=>'','complete'=>false,'bytes'=>0,'normalization_status'=>'error',
+						'normalization_reason'=>$content_record->get_error_code(),
 					);
-					++$reused_asset_count;
-				} else {
-					$content_record = self::fetch_text_content_record( $child );
-					++$fetched_asset_count;
-					if ( self::is_scan_budget_exhaustion( $content_record ) ) {
-						// A timed-out file must not become a complete inventory member.
-						$complete = false;
-						$truncation_reasons[] = 'scan_time_budget';
-						break;
-					}
-					if ( is_wp_error( $content_record ) ) {
-						$content_record = array(
-							'content' => '',
-							'complete' => false,
-							'bytes' => 0,
-							'normalization_status' => 'error',
-							'normalization_reason' => $content_record->get_error_code(),
-						);
-					}
 				}
 				$content_complete = ! empty( $content_record['complete'] );
 				if ( ! $content_complete ) {
@@ -2582,6 +2747,82 @@ final class MAD4B_SCP_Google_Drive_Context {
 		return true;
 	}
 
+    /** Exact read-only evidence from an enrolled governed Drive asset. */
+    public static function exact_review_text_evidence(array $asset, array $source) {
+        if(!class_exists('MAD4B_SCP_Context_Authority',false)
+          ||!class_exists('MAD4B_SCP_Site_Profile',false))
+            return new WP_Error('mad4b_drive_review_registry_unavailable','Original governed authority is unavailable.');
+        $id=(string)($asset['asset_id']??'');
+        $source_id=(string)($source['source_id']??'');
+        $file_id=(string)($asset['file_id']??'');
+        $hash=(string)($asset['content_hash']??'');
+        $site=MAD4B_SCP_Site_Profile::status();
+        $site_uuid=is_array($site)&&($site['authority_ready']??null)===true&&($site['origin_match']??null)===true&&is_string($site['site_uuid']??null)?$site['site_uuid']:'';
+        $registered=MAD4B_SCP_Context_Authority::asset($id);
+        $enrolled=MAD4B_SCP_Context_Authority::source($source_id);
+        if(!preg_match('/^[a-f0-9]{64}$/D',$id)
+            ||!preg_match('/^[a-f0-9]{64}$/D',$source_id)
+            ||!preg_match('/^[a-f0-9]{64}$/D',$hash)
+            ||!is_array($registered) ||!$registered
+            ||!is_array($enrolled) ||!$enrolled
+            ||$asset!==$registered||$source!==$enrolled
+            ||$file_id===''||$site_uuid===''||$site_uuid!==(string)($registered['site_uuid']??'')
+            ||$site_uuid!==(string)($enrolled['site_uuid']??'')
+            ||(string)($asset['source_id']??'')!==$source_id
+            ||(string)($registered['source_id']??'')!==$source_id
+            ||(string)($registered['file_id']??'')!==$file_id
+            ||!hash_equals((string)($registered['content_hash']??''),$hash)
+            ||(string)($registered['brand_id']??'')!==(string)($enrolled['brand_id']??'')
+            ||(string)($source['external_root_id']??'')!==(string)($enrolled['external_root_id']??'')
+            ||(string)($enrolled['provider']??'')!=='google_drive'
+            ||(string)($enrolled['mode']??'')!=='governed'
+            ||(string)($registered['source_mode']??'')!=='governed'
+            ||empty($registered['content_complete'])
+            ||!in_array((string)($registered['normalization_status']??''),['ready','reused'],true))
+            return new WP_Error('mad4b_drive_review_original_binding_invalid',
+                'Exact site, source, brand, file and indexed content hash are required.');
+        $connection=self::connection_status();
+        if(empty($connection['connected'])||empty($connection['read_available'])
+            ||!empty($connection['revocation_pending'])||!empty($connection['reconnect_required']))
+            return new WP_Error('mad4b_drive_review_read_grant_unavailable',
+                'An active, non-revoked read grant is required for current evidence.');
+        // Re-use the original ancestry guard; a file moved outside its
+        // selected governed source cannot be approved from a stale index.
+        $inside=self::assert_file_within_source($file_id,$enrolled);
+        if(is_wp_error($inside))return $inside;
+        $metadata=self::get_file_metadata($file_id);
+        if(is_wp_error($metadata))return $metadata;
+        if((string)($metadata['id']??'')!==$file_id
+            ||(string)($metadata['name']??'')!==(string)($registered['title']??'')
+            ||(string)($metadata['mimeType']??'')==='application/vnd.google-apps.shortcut')
+            return new WP_Error('mad4b_drive_review_remote_metadata_changed',
+                'Original file identity or name changed; rescan before review.');
+        $normal=self::fetch_text_content_record($metadata);
+        if(is_wp_error($normal))return $normal;
+        $content=(string)($normal['content']??'');
+        if(empty($normal['complete'])
+            ||!in_array((string)($normal['status']??'ready'),['ready','reused'],true)
+            ||trim($content)===''||strlen($content)>262144)
+            return new WP_Error('mad4b_drive_review_normalization_incomplete',
+                'Only bounded, fully normalized text can be reviewed.');
+        if(!hash_equals($hash,hash('sha256',$content)))
+            return new WP_Error('mad4b_drive_review_source_hash_drift',
+                'Remote source text differs from the indexed SHA-256. Rescan before review.');
+        $current=MAD4B_SCP_Context_Authority::asset($id);
+        $current_source=MAD4B_SCP_Context_Authority::source($source_id);
+        if(!is_array($current)||!is_array($current_source)
+            ||$current!==$registered||$current_source!==$enrolled
+            ||!hash_equals($hash,(string)($current['content_hash']??''))
+            ||(string)($current_source['last_scan_generation']??'')!==(string)($enrolled['last_scan_generation']??''))
+            return new WP_Error('mad4b_drive_review_registry_changed',
+                'Registry or source generation changed during remote read.');
+        return ['contract'=>'mad4b.google-drive-exact-review-evidence.v1',
+            'asset_id'=>$id,'source_id'=>$source_id,'mime_type'=>(string)$metadata['mimeType'],
+            'normalized_text'=>$content,'content_hash'=>$hash,
+            'source_generation'=>(string)($enrolled['last_scan_generation']??''),
+            'read_only'=>true,'mutation_performed'=>false,'publication_authorized'=>false];
+    }
+
 	private static function get_file_metadata( $file_id ) {
 		$file_id = self::bounded_drive_id( $file_id );
 		if ( '' === $file_id ) return new WP_Error( 'mad4b_google_drive_file_id_invalid', 'Google Drive file ID is invalid.' );
@@ -3180,7 +3421,8 @@ final class MAD4B_SCP_Google_Drive_Context {
 		if ( in_array( $mime, array( 'application/zip', 'application/x-zip-compressed' ), true ) ) return self::normalize_generic_archive( $binary );
 		if ( in_array( $mime, array( 'application/rtf', 'text/rtf' ), true ) ) return self::normalize_rtf( $binary );
 		if ( 'application/pdf' === $mime ) return self::normalize_pdf( $binary );
-		if ( 'text/html' === $mime || 'application/xhtml+xml' === $mime || 'image/svg+xml' === $mime ) return self::normalization_record( self::html_visible_text( $binary ), true, 'ready', 'markup_local' );
+		if ( 'image/svg+xml' === $mime ) return self::normalization_record( '', false, 'extractor_required', 'visual_media_extraction_required', strlen( (string) $binary ) );
+		if ( 'text/html' === $mime || 'application/xhtml+xml' === $mime ) return self::normalization_record( self::html_visible_text( $binary ), true, 'ready', 'markup_local' );
 		return self::normalization_record( '', false, 'extractor_required', 'external_extractor_required', strlen( (string) $binary ) );
 	}
 
@@ -3193,6 +3435,8 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$utf8 = wp_check_invalid_utf8( $sample, true );
 		if ( ! $has_nul && '' !== trim( (string) $utf8 ) ) {
 			$trimmed = ltrim( $binary );
+			if ( preg_match( '/^\s*(?:<\?xml\b[^>]*>\s*)?<svg(?:\s|>)/i', $trimmed ) )
+				return self::normalization_record( '', false, 'extractor_required', 'visual_media_extraction_required', strlen( $binary ) );
 			if ( 0 === strpos( $trimmed, '<' ) ) return self::normalization_record( self::html_visible_text( $binary ), true, 'ready', 'google_native_markup_download' );
 			return self::normalization_record( $binary, true, 'ready', 'google_native_text_download' );
 		}
@@ -3217,6 +3461,20 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$mime = isset( $file['mimeType'] ) ? strtolower( (string) $file['mimeType'] ) : '';
 		$name = isset( $file['name'] ) ? (string) $file['name'] : '';
 
+        // A missing extractor does not justify a binary download or a complete record.
+        $multimodal = 0 === strpos( $mime, 'image/' ) || 0 === strpos( $mime, 'audio/' )
+            || 0 === strpos( $mime, 'video/' )
+            || in_array( $mime, array( 'application/vnd.google-apps.drawing',
+                'application/vnd.google-apps.vid', 'application/vnd.google-apps.photo',
+                'application/vnd.google-apps.pic', 'application/vnd.google-apps.audio',
+                'application/vnd.google-apps.video' ), true );
+        if ( $multimodal && ! self::external_extractor_configured() ) {
+            $declared = isset( $file['size'] ) && ( is_string( $file['size'] ) || is_int( $file['size'] ) )
+                && preg_match( '/^[0-9]+$/D', (string) $file['size'] ) ? (int) $file['size'] : 0;
+            return self::normalization_record( '', false, 'extractor_required',
+                'visual_media_extraction_required', $declared );
+        }
+
 		if ( 'application/vnd.google-apps.shortcut' === $mime ) {
 			if ( $shortcut_depth >= 4 ) return new WP_Error( 'mad4b_google_drive_shortcut_depth_exceeded', 'Drive shortcut chain exceeds the certified normalization depth.' );
 			$target_id = isset( $file['shortcutDetails']['targetId'] ) ? self::bounded_drive_id( $file['shortcutDetails']['targetId'] ) : '';
@@ -3240,7 +3498,9 @@ final class MAD4B_SCP_Google_Drive_Context {
 		}
 		if ( 'application/vnd.google-apps.drawing' === $mime ) {
 			$bytes = self::export_workspace_bytes( $file_id, 'image/svg+xml' );
-			return is_wp_error( $bytes ) ? $bytes : self::normalization_record( self::html_visible_text( $bytes ), true, 'ready', 'google_drawing_svg_export' );
+			if ( is_wp_error( $bytes ) ) return $bytes;
+			$fallback = self::normalization_record( '', false, 'extractor_required', 'visual_media_extraction_required', strlen( (string) $bytes ) );
+			return self::external_extractor_record( array_merge( $file, array( 'mimeType' => 'image/svg+xml' ) ), $bytes, $fallback );
 		}
 		if ( 'application/vnd.google-apps.script' === $mime ) {
 			$bytes = self::export_workspace_bytes( $file_id, 'application/vnd.google-apps.script+json' );
@@ -3288,7 +3548,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 			$url = self::DRIVE_API . '/files/' . rawurlencode( $file_id ) . '?alt=media&supportsAllDrives=true';
 			$bytes = self::fetch_bounded_bytes( $url, self::MAX_TEXT_BYTES, 'mad4b_google_drive_content_fetch_failed' );
 			if ( is_wp_error( $bytes ) ) return $bytes;
-			if ( 'text/html' === $mime || 'image/svg+xml' === $mime ) return self::normalization_record( self::html_visible_text( $bytes ), true, 'ready', 'markup_local' );
+			if ( 'text/html' === $mime ) return self::normalization_record( self::html_visible_text( $bytes ), true, 'ready', 'markup_local' );
 			return self::normalization_record( $bytes, true, 'ready', 'text_blob' );
 		}
 
@@ -3592,8 +3852,15 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$broker_previous = is_array( $broker_scope_context ) && isset( $broker_scope_context['previously_granted_scopes'] ) && is_array( $broker_scope_context['previously_granted_scopes'] ) ? self::scope_items( implode( ' ', array_map( 'strval', $broker_scope_context['previously_granted_scopes'] ) ) ) : array();
 		$broker_allowed = array_values( array_unique( array_merge( $broker_requested, $broker_previous ) ) );
 		if ( '' !== $expected_scope ) {
+			// Google returns standard OIDC identity scopes alongside Workspace grants.
+			// The saved grant may include those scopes on the next refresh.  Treat
+			// only the exact known provider identity supplements as non-capability
+			// scopes; arbitrary/unknown Workspace scopes remain denied.
+			$reviewed_requested_scopes = array_values( array_unique( array_merge(
+				self::allowed_scope_items(), self::provider_identity_scope_items()
+			) ) );
 			foreach ( $requested_items as $requested_item ) {
-				if ( ! in_array( $requested_item, self::allowed_scope_items(), true ) ) return new WP_Error( 'mad4b_google_workspace_requested_scope_not_allowed', 'Requested Google scope is outside the governed Workspace grant catalog.' );
+				if ( ! in_array( $requested_item, $reviewed_requested_scopes, true ) ) return new WP_Error( 'mad4b_google_workspace_requested_scope_not_allowed', 'Requested Google scope is outside the governed Workspace grant catalog.' );
 			}
 			if ( self::AUTH_MODE_MANAGED === $auth_mode && ! empty( $broker_allowed ) ) {
 				if ( ! empty( self::uncovered_scopes( $requested_items, $broker_requested ) ) ) return new WP_Error( 'mad4b_google_managed_scope_projection_invalid', 'Managed Google broker scope projection no longer covers the locally reviewed scope baseline.' );
@@ -3607,6 +3874,18 @@ final class MAD4B_SCP_Google_Drive_Context {
 			return new WP_Error( 'mad4b_google_drive_scope_not_allowed', 'Google granted a scope set outside the governed Drive read/read-write contracts.' );
 		}
 
+		// Every auth mode rejects unselected Google capabilities, including
+		// Gmail and scopes retained by a previously broader Google consent.
+		if ( '' !== $expected_scope ) {
+			$unselected = self::unselected_workspace_scopes( $requested_items, $granted_items );
+			if ( ! empty( $unselected ) ) {
+				return self::scope_rejection_error(
+					'mad4b_google_workspace_unselected_scope_returned',
+					'Google returned permissions not selected for this site. Reconnect with the saved grants; revoke previous Google app consent if excess permissions persist.',
+					$requested_items, $granted_items, $requested_items, $auth_mode
+				);
+			}
+		}
 		$requested_mode = sanitize_key( (string) $requested_mode );
 		if ( ! self::scope_matches_requested_mode( $scope, $requested_mode ) ) {
 			if ( 'read_only' === $requested_mode && self::scope_allows_write( $scope ) ) return new WP_Error( 'mad4b_google_drive_readonly_scope_escalated', 'Google returned Drive write authority for a read-only connection. Revoke Google access and reconnect with Read-only to restore least privilege.' );
@@ -3732,6 +4011,11 @@ final class MAD4B_SCP_Google_Drive_Context {
 			if ( is_wp_error( $record[ $field ] ) ) return $record[ $field ];
 		}
 		return $record;
+	}
+
+	/** Capabilities returned by Google but not selected on this site. */
+	private static function unselected_workspace_scopes( array $requested, array $granted ) {
+		return self::uncovered_scopes( self::capability_scope_items( $granted ), $requested );
 	}
 
 	private static function scope_items( $scope ) {
@@ -3951,6 +4235,9 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$refresh_requested_scope = isset( $record['requested_scope'] ) && '' !== trim( (string) $record['requested_scope'] )
 			? (string) $record['requested_scope']
 			: ( isset( $record['scope'] ) ? (string) $record['scope'] : '' );
+		$current_grants = self::workspace_grants_status();
+		if ( ! self::scope_sets_equal( $refresh_requested_scope, implode( ' ', $current_grants['scopes'] ?? array() ) ) )
+			return new WP_Error( 'mad4b_google_managed_refresh_grants_changed', 'Cannot refresh a broader Google grant after disabling an app. Reconnect with the saved selection.' );
 		$request = array(
 			'contract' => 'mad4b.google-managed-oauth-refresh-request.v1',
 			'site_uuid' => class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::site_uuid() : '',

@@ -12,6 +12,9 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 	const CONTRACT = 'mad4b.database-transaction-guard.v1';
 	private static $owned_token = '';
 	private static $owned_scope = '';
+	private static $owned_topology = array();
+	private static $owned_fingerprint = '';
+	private static $owned_requested_isolation = null;
 
 	public static function transaction_state() {
 		global $wpdb;
@@ -92,8 +95,10 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		);
 	}
 
-	public static function begin( $scope, array $required_table_keys = array(), $refresh = false ) {
+	public static function begin( $scope, array $required_table_keys = array(), $refresh = false, ?string $requested_isolation = null ) {
 		global $wpdb;
+		if ( $requested_isolation !== null && $requested_isolation !== 'REPEATABLE READ' )
+			return new WP_Error( 'mad4b_database_transaction_isolation_unsupported', 'Unsupported explicit transaction isolation.' );
 		$preflight = self::preflight( $required_table_keys, $refresh );
 		if ( is_wp_error( $preflight ) ) return $preflight;
 		$scope = sanitize_key( (string) $scope );
@@ -102,6 +107,9 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		if ( is_wp_error( $token ) ) {
 			return new WP_Error( 'mad4b_database_transaction_token_unavailable', 'Database transaction ownership token could not be generated.' );
 		}
+		// Set only the immediately following transaction, not the session default.
+		if ( $requested_isolation === 'REPEATABLE READ' && false === $wpdb->query( 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ' ) )
+			return new WP_Error( 'mad4b_database_transaction_isolation_unavailable', 'Explicit next-transaction isolation could not be set.' );
 		$wpdb->last_error = '';
 		$started = $wpdb->query( 'START TRANSACTION' );
 		if ( false === $started ) {
@@ -125,9 +133,13 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		}
 		self::$owned_token = $token;
 		self::$owned_scope = $scope;
+		self::$owned_topology = $preflight['database_topology'];
+		self::$owned_fingerprint = $preflight['connection_fingerprint'];
+		self::$owned_requested_isolation = $requested_isolation;
 		return array(
 			'contract' => self::CONTRACT,
 			'token' => $token,
+			'requested_isolation' => $requested_isolation,
 			'scope' => $scope,
 			'connection_fingerprint' => isset( $preflight['connection_fingerprint'] ) ? (string) $preflight['connection_fingerprint'] : '',
 			'database_topology' => isset( $preflight['database_topology'] ) && is_array( $preflight['database_topology'] ) ? $preflight['database_topology'] : array(),
@@ -135,11 +147,28 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		);
 	}
 
+	/** Verify an existing owner lease without beginning, committing or rolling back.
+	 * This is transaction evidence only, never operation authorization.
+	 */
+	public static function observe_owned_transaction( array $lease ) {
+		$valid = self::validate_lease( $lease );
+		if ( is_wp_error( $valid ) ) return $valid;
+		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( self::$owned_topology );
+		if ( is_wp_error( $writer ) ) return $writer;
+		$state = self::transaction_state();
+		if ( is_wp_error( $state ) || 1 !== $state ) return new WP_Error( 'mad4b_database_transaction_owned_state_lost', 'Owned transaction state could not be verified.' );
+		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( self::$owned_topology );
+		if ( is_wp_error( $writer ) ) return $writer;
+		return array( 'contract' => self::CONTRACT, 'scope' => self::$owned_scope,
+			'connection_fingerprint' => self::$owned_fingerprint,
+			'owned_transaction_active' => true, 'requested_isolation' => self::$owned_requested_isolation, 'authorizing' => false );
+	}
+
 	public static function commit( array $lease ) {
 		global $wpdb;
 		$valid = self::validate_lease( $lease );
 		if ( is_wp_error( $valid ) ) return $valid;
-		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( isset( $lease['database_topology'] ) && is_array( $lease['database_topology'] ) ? $lease['database_topology'] : array() );
+		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( self::$owned_topology );
 		if ( is_wp_error( $writer ) ) {
 			self::clear_owned();
 			return $writer;
@@ -172,7 +201,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		global $wpdb;
 		$valid = self::validate_lease( $lease );
 		if ( is_wp_error( $valid ) ) return $valid;
-		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( isset( $lease['database_topology'] ) && is_array( $lease['database_topology'] ) ? $lease['database_topology'] : array() );
+		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( self::$owned_topology );
 		if ( is_wp_error( $writer ) ) {
 			self::clear_owned();
 			return $writer;
@@ -222,7 +251,10 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			|| empty( $lease['token'] )
 			|| ! hash_equals( self::$owned_token, (string) $lease['token'] )
 			|| ! isset( $lease['scope'] )
-			|| ! hash_equals( self::$owned_scope, (string) $lease['scope'] ) ) {
+			|| ! hash_equals( self::$owned_scope, (string) $lease['scope'] )
+			|| ( $lease['database_topology'] ?? null ) !== self::$owned_topology
+			|| ( $lease['requested_isolation'] ?? null ) !== self::$owned_requested_isolation
+			|| ( $lease['connection_fingerprint'] ?? null ) !== self::$owned_fingerprint ) {
 			return new WP_Error( 'mad4b_database_transaction_ownership_invalid', 'Database transaction ownership proof is invalid.' );
 		}
 		return true;
@@ -231,5 +263,8 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 	private static function clear_owned() {
 		self::$owned_token = '';
 		self::$owned_scope = '';
+		self::$owned_topology = array();
+		self::$owned_fingerprint = '';
+		self::$owned_requested_isolation = null;
 	}
 }

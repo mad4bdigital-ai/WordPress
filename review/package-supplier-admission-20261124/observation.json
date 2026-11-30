@@ -1,0 +1,38 @@
+{
+  "contract": "mad4b.supplier-admission-source-review.v1",
+  "approved_guard_sha256": "cb0abe04aa7d269486a2bb204c73f9bff21cc8c931f2fffc9c283837a2ac9358",
+  "files": [
+    {
+      "name": "mad4b-package-supplier-admission-v1.php",
+      "live_sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+      "sites_byte_equal": true
+    },
+    {
+      "name": "mad4b-package-cost-receipt-gate-v1.php",
+      "live_sha256": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d",
+      "sites_byte_equal": true
+    },
+    {
+      "name": "mad4b-package-company-self-supplier-v1.php",
+      "live_sha256": "44580c82767d8375120ca8843923680550a87a7b072936a3ee9bf1b677ff53dd",
+      "sites_byte_equal": true
+    },
+    {
+      "name": "mad4b-package-stage-sourcing-v1.php",
+      "live_sha256": "fe3258a09d81e3a7b3062d108fd0db2d9cc852f5858e707ecf2f480896fa338b",
+      "sites_byte_equal": true
+    },
+    {
+      "name": "mad4b-accommodation-weight-policies-v1.php",
+      "live_sha256": "747cbc08a2f6009d41a2a63eb9406ba2be44ae3f5cb3f7138d56fb517f29efb6",
+      "sites_byte_equal": true
+    }
+  ],
+  "historical_receipt_file_pairs_verified": 6,
+  "isolated_cases_passed": 13,
+  "php83_lint_passed": 5,
+  "approval_issued": false,
+  "release_approved": false,
+  "original_guard_changed": false,
+  "live_mutation": false
+}

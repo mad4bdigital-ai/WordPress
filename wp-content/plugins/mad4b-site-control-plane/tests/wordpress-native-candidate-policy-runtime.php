@@ -38,3 +38,27 @@ foreach ( $cases as $index => $case ) {
     }
 }
 echo "PASS: 12 WordPress-native Staging admission/denial cases\n";
+
+$production_identity = array_merge( $ready, array(
+    'configured_environment' => 'production', 'environment' => 'production',
+    'wordpress_environment' => 'production',
+) );
+$identity_cases = array(
+    array( $ready, true ),
+    array( $production_identity, true ),
+    array( array_merge( $production_identity, array( 'environment' => 'staging' ) ), false ),
+    array( array_merge( $production_identity, array( 'configured_environment' => 'unknown', 'environment' => 'unknown' ) ), false ),
+    array( array_merge( $production_identity, array( 'origin_match' => false ) ), false ),
+    array( array_merge( $production_identity, array( 'foreign_profile_detected' => true ) ), false ),
+    array( array_merge( $production_identity, array( 'mutation_pending_audit' => true ) ), false ),
+);
+foreach ( $identity_cases as $index => $case ) {
+    $result = MAD4B_SCP_WordPress_Native_Opt_In::site_identity_policy( $case[0] );
+    if ( $result['identity_verified'] !== $case[1] || $result['authorizing'] !== false ) {
+        fwrite( STDERR, "Identity boundary failure: $index\n" ); exit( 1 );
+    }
+}
+if ( MAD4B_SCP_WordPress_Native_Opt_In::site_policy( $production_identity )['eligible'] ) {
+    fwrite( STDERR, "Identity verification unexpectedly opened deployment admission\n" ); exit( 1 );
+}
+echo "PASS: 7 environment-neutral identity cases; production candidate admission unchanged\n";

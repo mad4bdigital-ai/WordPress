@@ -18,6 +18,7 @@ function wp_json_encode( $v, $flags = 0 ) { return json_encode( $v, $flags ); }
 function get_posts( $args ) { return array(); }
 function absint( $v ) { return abs( (int) $v ); }
 class MAD4B_SCP_Adapter_Base {}
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-remote-media-rights.php';
 require dirname( __DIR__ ) . '/includes/adapters/class-mad4b-scp-remote-media-adapter.php';
 function insist( $condition, $label ) {
     if ( ! $condition ) { fwrite( STDERR, 'FAIL: ' . $label . PHP_EOL ); exit( 1 ); }
@@ -51,4 +52,15 @@ $licensed['rights_reference'] = 'https://example.test/terms';
 $valid = $adapter->remote_import_plan( $licensed );
 insist( ! is_wp_error( $valid ) && $valid['ready'] &&
     empty( $valid['capture_only'] ), 'Existing normal licensed path stays operational.' );
+$conflict = $base;
+$conflict['rights_basis'] = 'public_domain';
+$conflict['rights_reference'] = 'https://creativecommons.org/licenses/by/4.0/';
+$denied = $adapter->remote_import_plan( $conflict );
+insist( is_wp_error( $denied ) && $denied->get_error_code() === 'mad4b_remote_media_cc_license_not_public_domain', 'CC BY must not be misclassified as public domain.' );
+$conflict['capture_only'] = true;
+$denied = $adapter->remote_import_plan( $conflict );
+insist( is_wp_error( $denied ) && $denied->get_error_code() === 'mad4b_remote_media_cc_license_not_public_domain', 'Capture only cannot assert false rights.' );
+$conflict['rights_basis'] = 'creative_commons';
+$correct = $adapter->remote_import_plan( $conflict );
+insist( ! is_wp_error( $correct ) && $correct['ready'] && $correct['normalized_input']['rights_basis'] === 'creative_commons' && ! $correct['mutation_performed'], 'Correct CC BY attribution preserved without mutation.' );
 echo "PASS: unknown-rights source capture only, normal import policy unchanged, remote image inspection preserved\n";

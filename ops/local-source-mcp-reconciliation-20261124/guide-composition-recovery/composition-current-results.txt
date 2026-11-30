@@ -1,0 +1,18 @@
+PASS hourly_stages_aggregated_into_one_day
+PASS english_3_full_days=7500 EGP
+PASS language_not_offered_blocked
+PASS french_3_full_days=9000 EGP
+PASS two_guides=15000 EGP
+PASS package_shadow_no_retail
+PASS guide_language_cost_delta_internal_only
+PASS unknown_day_blocked
+PASS half_day_factor_required
+PASS two_full_one_half=6250 EGP
+PASS itinerary_hash_mismatch_blocked
+PASS explicitly_no_guide_cost_zero_without_language
+PASS optional_only_guide_excluded_from_base
+PASS cruise_program_5_days_source
+PASS arabic_cruise_two_guided_days=4000 EGP
+PASS native_rate_generation_unchanged
+PASS anonymous_cost_access_denied_http_401
+Success: GUIDE_COMPOSITION_ACCEPTANCE_PASSED

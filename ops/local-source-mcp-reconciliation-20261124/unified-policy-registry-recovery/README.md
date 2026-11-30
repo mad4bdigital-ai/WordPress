@@ -1,0 +1,3 @@
+# Unified pricing policy registry recovery
+
+Recovered the original read-only registry from the exact live source; six structured policy families now delegate to the existing native JetEngine policy reader instead of brand-specific physical option names. No native evaluator, storage, authorization or checkout changes. Eleven isolated assertions passed using the actual native reader and its readiness dependency. Native reader currently supports separate prefixed policy storage; ambiguous matching definitions remain a native reader limitation. UI inspector/assets and REST/MCP acceptance are not included in this recovery. No live deployment.

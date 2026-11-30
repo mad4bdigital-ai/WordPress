@@ -48,7 +48,7 @@ class StandalonePackageTests(unittest.TestCase):
         digest = builder.sha(self.adapter)
         (self.root / builder.POLICY).write_text(json.dumps({
             "contract": "mad4b.runtime-release-policy.v1",
-            "target_adapter_version": "0.7.0"}), encoding="utf-8")
+            "adapter_release_target_source": "certified_runtime_release_set.mcp_adapter"}), encoding="utf-8")
         (self.root / builder.PROFILES).write_text(json.dumps({
             "providers": {"mcp_adapter": {"0.7.0": {
                 "version": "0.7.0", "archive_sha256": digest,
@@ -83,7 +83,7 @@ class StandalonePackageTests(unittest.TestCase):
             raise AssertionError("Unexpected command")
         with mock.patch.object(builder.shutil, "which", return_value="/trusted/php83"), \
              mock.patch.object(builder, "command", side_effect=run_checked):
-            with self.assertRaisesRegex(builder.BuildBlocked, "php_syntax_invalid:"):
+            with self.assertRaisesRegex(builder.BuildBlocked, "php_syntax_invalid_or_incomplete:"):
                 REAL_PHP_SYNTAX_GATE(self.root, "php")
 
     def test_real_php_gate_checks_every_php_source(self):
@@ -92,8 +92,9 @@ class StandalonePackageTests(unittest.TestCase):
             if "-r" in argv:
                 return subprocess.CompletedProcess(argv, 0, stdout="8.3", stderr="")
             if "-l" in argv:
-                calls.append(argv[-1])
-                return subprocess.CompletedProcess(argv, 0, stdout="No syntax errors", stderr="")
+                batch = argv[argv.index("-l")+1:]
+                calls.extend(batch)
+                return subprocess.CompletedProcess(argv, 0, stdout="\n".join("No syntax errors detected in "+f for f in batch)+"\n", stderr="")
             raise AssertionError("Unexpected command")
         with mock.patch.object(builder.shutil, "which", return_value="/trusted/php83"), \
              mock.patch.object(builder, "command", side_effect=run_checked):
@@ -116,6 +117,39 @@ class StandalonePackageTests(unittest.TestCase):
         self.assertEqual(run("git", "status", "--porcelain", cwd=self.root), "")
         self.assertTrue((self.out / "CANONICAL-PACKAGE-RECEIPT.json").is_file())
 
+    def test_git_byte_review_is_non_authorizing(self):
+        result = builder.build(self.root, self.out, self.head, self.adapter)
+        review = result["git_package_byte_review"]
+        self.assertEqual(review["source_blob_matches"], 4)
+        self.assertTrue(review["observation_only"])
+        self.assertFalse(review["release_authorized"])
+        self.assertFalse(review["deployment_performed"])
+
+    def test_self_consistent_wrong_source_archive_is_rejected(self):
+        stage = self.temp_root / "modified"
+        shutil.copytree(self.root / builder.PLUGIN, stage)
+        shutil.rmtree(stage / "tests")
+        (stage / "includes/example.php").write_text("<?php return false;")
+        archive = self.temp_root / "wrong.zip"
+        receipt = self.temp_root / "receipt.json"
+        version, digest = builder.certified_adapter(self.root, self.adapter)
+        subprocess.run([sys.executable, str(self.root / builder.CANONICAL_BUILDER),
+                        "--root", str(stage), "--output-zip", str(archive),
+                        "--version", "0.4.0-rc.96", "--source-sha", self.head,
+                        "--adapter-version", version, "--adapter-sha", digest,
+                        "--receipt-output", str(receipt)], check=True, capture_output=True)
+        builder.verify_zip(archive, json.loads(receipt.read_text()), self.head)
+        with self.assertRaisesRegex(builder.BuildBlocked, "git_package_blob_mismatch:includes/example.php"):
+            builder.verify_git_package_bytes(self.root, archive, self.head)
+
+    def test_git_byte_review_detects_extra_or_missing_member(self):
+        result = builder.build(self.root, self.out, self.head, self.adapter)
+        archive = self.out / result["zip_filename"]
+        with zipfile.ZipFile(archive, "a") as z:
+            z.writestr("mad4b-site-control-plane/untracked.php", "<?php")
+        with self.assertRaisesRegex(builder.BuildBlocked, "git_package_membership_mismatch"):
+            builder.verify_git_package_bytes(self.root, archive, self.head)
+
     def test_wrong_head_rejected(self):
         with self.assertRaisesRegex(builder.BuildBlocked, "source_head_mismatch"):
             builder.build(self.root, self.out, "f" * 40, self.adapter)
@@ -124,6 +158,27 @@ class StandalonePackageTests(unittest.TestCase):
         (self.root / builder.PLUGIN / "includes/example.php").write_text("<?php echo 1;")
         with self.assertRaisesRegex(builder.BuildBlocked, "source_worktree_dirty"):
             builder.build(self.root, self.out, self.head, self.adapter)
+
+    def test_retired_fixed_adapter_target_cannot_be_resurrected(self):
+        policy_path = self.root / builder.POLICY
+        old = json.loads(policy_path.read_text())
+        old['target_adapter_version'] = '0.7.0'
+        policy_path.write_text(json.dumps(old))
+        with self.assertRaisesRegex(builder.BuildBlocked, "source_worktree_dirty"):
+            builder.build(self.root, self.out, self.head, self.adapter)
+        # Even a deliberately direct resolver call rejects this obsolete key.
+        with self.assertRaisesRegex(builder.BuildBlocked, "retired_adapter_version_floor_reintroduced"):
+            builder.certified_adapter(self.root, self.adapter)
+
+    def test_ambiguous_certified_archive_identity_denied(self):
+        profile_path = self.root / builder.PROFILES
+        catalog = json.loads(profile_path.read_text())
+        duplicate = dict(catalog['providers']['mcp_adapter']['0.7.0'])
+        duplicate['version'] = '0.7.1'
+        catalog['providers']['mcp_adapter']['0.7.1'] = duplicate
+        profile_path.write_text(json.dumps(catalog))
+        with self.assertRaisesRegex(builder.BuildBlocked, "certified_adapter_archive_identity_unmatched_or_ambiguous"):
+            builder.certified_adapter(self.root, self.adapter)
 
     def test_modified_adapter_rejected(self):
         self.adapter.write_bytes(b"tampered")
@@ -151,6 +206,118 @@ class StandalonePackageTests(unittest.TestCase):
         self.assertEqual(builder.CONTRACT, "mad4b.standalone-source-build.v1")
         self.assertTrue(builder.SHA40.fullmatch(self.head))
         self.assertFalse(builder.SHA40.fullmatch("x" * 40))
+
+
+class SelectedBuildTests(unittest.TestCase):
+    def test_exact_selection_and_post_build_drift(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);out=root/"output";out.mkdir()
+            (out/"STANDALONE-BUILD-REPORT.json").write_text("{}")
+            selection={"contract":"mad4b.selected-control-plane-source-status.v1",
+                       "source_commit_sha":"a"*40,"source_generation":"b"*64,
+                       "selected_ref":"refs/heads/main","observation_only":True,
+                       "authorizing":False,"write_authorized":False,"release_certified":False}
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"build",return_value={"archive_sha256":"c"*64}) as build:
+                r=builder.selected_build(root,out,root/"adapter",read_selection=lambda:selection)
+                build.assert_called_once_with(root,out,"a"*40,root/"adapter",run_tests=False,php="auto")
+                self.assertFalse(r["selected_source_build_observation"]["release_registered"])
+                self.assertFalse(r["selected_source_build_observation"]["installation_authorized"])
+                reader=mock.Mock(side_effect=[selection,dict(selection,source_commit_sha="d"*40)])
+                with self.assertRaisesRegex(builder.BuildBlocked,"selected_source_changed_during_build"):
+                    builder.selected_build(root,out,root/"adapter",read_selection=reader)
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"build") as build:
+                with self.assertRaises(builder.BuildBlocked):
+                    builder.selected_build(root,out,root/"adapter",read_selection=lambda:dict(selection,authorizing=True))
+                build.assert_not_called()
+
+
+class SelectedBuildDeferralTests(unittest.TestCase):
+    def test_deferral_is_distinct_and_does_not_build(self):
+        from mad4b_local_release_router import RouteBlocked
+        with mock.patch.object(builder,"build") as build:
+            with self.assertRaisesRegex(builder.BuildDeferred,"selected_source_read_deferred"):
+                builder.selected_build(Path("."),Path("output"),Path("adapter"),
+                    read_selection=mock.Mock(side_effect=RouteBlocked("central_source_observation_deferred")))
+            build.assert_not_called()
+    def test_resume_reuses_only_exact_unsigned_build_and_rechecks_selection(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);out=root/"output";out.mkdir()
+            (out/"STANDALONE-BUILD-REPORT.json").write_text("{}")
+            row={"contract":"mad4b.selected-control-plane-source-status.v1","source_commit_sha":"a"*40,
+                 "source_generation":"b"*64,"selected_ref":"refs/heads/main","observation_only":True,
+                 "authorizing":False,"write_authorized":False,"release_certified":False}
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"build") as fresh,mock.patch.object(builder,"resume_unsigned_build",return_value={"archive_sha256":"c"*64}) as resume:
+                reader=mock.Mock(return_value=row)
+                r=builder.selected_build(root,out,root/"adapter",run_tests=True,resume=True,read_selection=reader)
+                resume.assert_called_once()
+                fresh.assert_not_called()
+                self.assertEqual(reader.call_count,2)
+                self.assertFalse(r["selected_source_build_observation"]["release_certified"])
+                with self.assertRaisesRegex(builder.BuildBlocked,"resume_requires_original"):
+                    builder.selected_build(root,out,root/"adapter",resume=True,read_selection=reader)
+
+
+class LocalQualificationCycleTests(unittest.TestCase):
+    def test_original_evidence_failure_retained_and_source_bound(self):
+        import mad4b_standalone_evidence as native
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);output=root/"dist";output.mkdir()
+            source="a"*40
+            archive=output/("mad4b-site-control-plane-"+source+".zip")
+            archive.write_bytes(b"fixture")
+            receipt=output/"CANONICAL-PACKAGE-RECEIPT.json";receipt.write_text("{}")
+            report={"source_commit_sha":source,"archive_sha256":builder.sha(archive)}
+            gates={k:"PASS" for k in native.GATES};gates["g9_delivery_contract"]="FAIL"
+            notes={"contract":native.CONTRACT,"source_commit_sha":source,
+                   "archive_sha256":report["archive_sha256"],"build_fingerprint":"b"*64,
+                   "package_manifest_digest":"c"*64,"gate_results":gates,
+                   **{k:False for k in ("trusted_signer_verified","github_ci_certified","staging_certified","production_authorized","authorizing")}}
+            notes["technical_release_review"]=native.qualification(gates,notes)
+            def command(argv,root,timeout):
+                dest=Path(argv[argv.index("--output-dir")+1]);dest.mkdir()
+                (dest/"NATIVE-TEST-EVIDENCE-BUNDLE.json").write_text(json.dumps(notes))
+                return subprocess.CompletedProcess(argv,2,"","")
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"verify_zip"),mock.patch.object(builder,"command",side_effect=command) as run:
+                r=builder.qualify_unsigned_build(root,output,report)
+                self.assertEqual(r["state"],"TECHNICAL_VALIDATION_FAILED")
+                self.assertEqual(r["gate_results"]["g9_delivery_contract"],"FAIL")
+                self.assertFalse(r["release_certified"])
+                self.assertFalse(r["release_registered"])
+                run.assert_called_once()
+                with self.assertRaisesRegex(builder.BuildBlocked,"qualification_output_must_be_empty"):
+                    builder.qualify_unsigned_build(root,output,report)
+                run.assert_called_once()
+
+
+class RetainedQualificationTests(unittest.TestCase):
+    def test_resume_reuses_observation_without_new_qualification_or_authority(self):
+        import mad4b_standalone_evidence as native
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);out=root/"dist";out.mkdir();dest=out/"technical-evidence";dest.mkdir()
+            head="a"*40;archive=out/("mad4b-site-control-plane-"+head+".zip");archive.write_bytes(b"zip")
+            report={"source_commit_sha":head,"archive_sha256":builder.sha(archive),"build_fingerprint":"b"*64,"package_manifest_digest":"c"*64}
+            (out/"CANONICAL-PACKAGE-RECEIPT.json").write_text(json.dumps(report))
+            (out/"STANDALONE-BUILD-REPORT.json").write_text(json.dumps(report))
+            gates={k:"PASS" for k in native.GATES}
+            notes={**report,"contract":native.CONTRACT,"evidence_state":"OBSERVED_NOT_SIGNED","gate_results":gates,
+                   **{k:False for k in ("trusted_signer_verified","github_ci_certified","staging_certified","production_authorized","authorizing")}}
+            notes["technical_release_review"]=native.qualification(gates,notes)
+            path=dest/"NATIVE-TEST-EVIDENCE-BUNDLE.json";path.write_text(json.dumps(notes))
+            (dest/"GATE-RESULTS.json").write_text(json.dumps(gates))
+            selection={"contract":"mad4b.selected-control-plane-source-status.v1","source_commit_sha":head,
+                       "source_generation":"d"*64,"selected_ref":"refs/heads/main","observation_only":True,
+                       "authorizing":False,"write_authorized":False,"release_certified":False}
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"verify_zip"),mock.patch.object(builder,"resume_unsigned_build",return_value=report),mock.patch.object(builder,"qualify_unsigned_build") as qualify:
+                r=builder.selected_build(root,out,root/"adapter",run_tests=True,resume=True,qualify_local=True,read_selection=lambda:selection)
+                qualify.assert_not_called()
+                retained=r["local_technical_qualification"]
+                self.assertEqual(retained["state"],"RETAINED_TECHNICAL_OBSERVATION")
+                self.assertEqual(retained["previous_state"],"TECHNICALLY_VALIDATED")
+                self.assertFalse(retained["mandatory_gate_reuse_authorized"])
+                self.assertFalse(retained["release_certified"])
+                (dest/"GATE-RESULTS.json").write_text(json.dumps(dict(gates,g9_delivery_contract="FAIL")))
+                with self.assertRaisesRegex(builder.BuildBlocked,"retained_evidence_identity_mismatch"):
+                    builder.retained_qualification_observation(root,out,report)
 
 
 if __name__ == "__main__":

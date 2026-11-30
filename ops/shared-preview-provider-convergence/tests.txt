@@ -1,0 +1,20 @@
+PASS disabled provider availability
+PASS disabled unit availability
+PASS missing provider availability
+PASS missing unit availability
+PASS presentation provider availability
+PASS presentation unit availability
+PASS presentation quote preview only
+PASS presentation unavailable FX fails closed
+PASS commerce provider availability
+PASS commerce unit availability
+PASS commerce quote preview only
+PASS commerce unavailable FX fails closed
+PASS existing_unit provider availability
+PASS existing_unit unit availability
+PASS existing_unit quote preview only
+PASS existing_unit unavailable FX fails closed
+PASS existing_provider provider availability
+PASS existing_provider unit availability
+PASS existing_provider quote preview only
+PASS existing_provider unavailable FX fails closed

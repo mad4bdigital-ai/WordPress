@@ -203,11 +203,21 @@ final class MAD4B_SCP_Approval_Decision_Admin {
 		}
 		echo '<p><strong>Site:</strong> <code>' . esc_html( $candidate['site_uuid'] ) . '</code> · revision <code>' . esc_html( (string) $candidate['site_profile_revision'] ) . '</code><br><strong>Environment:</strong> <code>' . esc_html( $candidate['environment'] ) . '</code> · <code>' . esc_html( $candidate['host'] ) . '</code><br><strong>Candidate:</strong> <code>' . esc_html( $candidate['source_commit_sha'] ) . '</code><br><strong>Build:</strong> <code>' . esc_html( $candidate['build_fingerprint'] ) . '</code></p>';
 		if ( ! MAD4B_SCP_Schema::is_ready() ) { echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Current governance schema metadata is not ready. The decision inbox remains fail-closed.', 'mad4b-site-control-plane' ) . '</p></div></div>'; return; }
-		if ( empty( $candidate['ready'] ) ) { echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Exact Site Profile/build provenance is not ready. No ticket can be decided.', 'mad4b-site-control-plane' ) . '</p></div></div>'; return; }
+		if ( empty( $candidate['ready'] ) ) {
+			echo '<div class="notice notice-error inline"><p><strong>' . esc_html__( 'Decision blocked — current source not eligible', 'mad4b-site-control-plane' ) . '</strong></p><p>' . esc_html( empty( $candidate['profile_ready'] ) ? 'The enrolled Site Profile is not ready. The technical operator must reconcile site identity and scope.' : 'Site identity is ready, but exact build provenance is not verified. The technical operator must reconcile the current build before a decision can be accepted.' ) . '</p><p>' . esc_html__( 'Do not repeat an owner approval to resolve a source verification failure. No ticket can be decided here until the existing gate passes.', 'mad4b-site-control-plane' ) . '</p><p><a class="button" href="' . esc_url( admin_url( 'tools.php?page=mad4b-native-build-owner-consent' ) ) . '">' . esc_html__( 'Inspect Build Consent', 'mad4b-site-control-plane' ) . '</a> <a class="button" href="' . esc_url( admin_url( 'admin.php?page=mad4b-remote-operations' ) ) . '">' . esc_html__( 'Remote Operations', 'mad4b-site-control-plane' ) . '</a></p></div></div>'; return;
+		}
 		$view = isset( $_GET['view'] ) ? sanitize_key( MAD4B_SCP_Admin_Experience::query_string( 'view' ) ) : 'actionable';
 		if ( ! in_array( $view, array( 'actionable', 'history' ), true ) ) $view = 'actionable';
 		$base_url = add_query_arg( 'page', self::PAGE_SLUG, admin_url( 'admin.php' ) );
-		echo '<nav class="nav-tab-wrapper"><a class="nav-tab ' . ( 'actionable' === $view ? 'nav-tab-active' : '' ) . '" href="' . esc_url( add_query_arg( 'view', 'actionable', $base_url ) ) . '">' . esc_html__( 'Needs action', 'mad4b-site-control-plane' ) . '</a><a class="nav-tab ' . ( 'history' === $view ? 'nav-tab-active' : '' ) . '" href="' . esc_url( add_query_arg( 'view', 'history', $base_url ) ) . '">' . esc_html__( 'History', 'mad4b-site-control-plane' ) . '</a></nav>';
+		echo '<nav class="nav-tab-wrapper">';
+		$tabs = array(
+			'actionable' => esc_html__( 'Needs action', 'mad4b-site-control-plane' ),
+			'history' => esc_html__( 'History', 'mad4b-site-control-plane' ),
+		);
+		foreach ( $tabs as $tab => $label ) {
+			echo '<a class="nav-tab ' . ( $tab === $view ? 'nav-tab-active' : '' ) . '" href="' . esc_url( add_query_arg( 'view', $tab, $base_url ) ) . '">' . $label . '</a>';
+		}
+		echo '</nav>';
 		if ( 'history' === $view ) {
 			$page = isset( $_GET['paged'] ) ? max( 1, min( 10000, absint( MAD4B_SCP_Admin_Experience::query_string( 'paged', '1', 5 ) ) ) ) : 1;
 			$result = MAD4B_SCP_Approval_Repository::history( $candidate, $page );

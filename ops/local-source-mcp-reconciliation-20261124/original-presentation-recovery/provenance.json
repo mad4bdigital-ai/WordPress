@@ -1,0 +1,110 @@
+[
+  {
+    "file": "385-mad4b-scrolltop-hero-parity.php",
+    "sha256": "630625a51ea4b5be04e9c3c86a1362069bfab9a52a89d0973d794010db97c2ed",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/385-mad4b-scrolltop-hero-parity.php"
+    }
+  },
+  {
+    "file": "411-mad4b-direct-menu-link-contract.php",
+    "sha256": "bb35fb03576583de4e5c37c19118a0b70ca872eced98d52ccd6af169d8e1e501",
+    "original": {
+      "ref": "review/read-only-live-source-parity-20261121",
+      "commit": "42d7d0d096579e246c517370d32240f665510939",
+      "path": "wp-content/mu-plugins/411-mad4b-direct-menu-link-contract.php"
+    }
+  },
+  {
+    "file": "420-mad4b-favourites-no-autoadd.php",
+    "sha256": "dc3ca24ae040dacaec22fa40243763ea90373bb70281eb72dedf67fce91bdc2b",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/420-mad4b-favourites-no-autoadd.php"
+    }
+  },
+  {
+    "file": "421-mad4b-favourites-element-cache-isolation.php",
+    "sha256": "f048573cb649f4382af01d727fae1d4d7747c2f8cef4718df97fc52b885c08bc",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/421-mad4b-favourites-element-cache-isolation.php"
+    }
+  },
+  {
+    "file": "mad4b-dynamic-empty-sections.php",
+    "sha256": "1108235a972b3a5dcb483635baa9c5e5c9089b743c7f36fd168f64f0f19fe862",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-dynamic-empty-sections.php"
+    }
+  },
+  {
+    "file": "mad4b-faq-brand-kit-style.php",
+    "sha256": "40d2088458d2861d48d0bae3566df94a50da5598b1a1e393a95c873f4723df40",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-faq-brand-kit-style.php"
+    }
+  },
+  {
+    "file": "mad4b-home-hero-font-preload.php",
+    "sha256": "6a80227d60260532f01285e5e872e09c8313c9fca74688ce7737c44c4b1fe96c",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-home-hero-font-preload.php"
+    }
+  },
+  {
+    "file": "mad4b-tour-card-dynamic-css.php",
+    "sha256": "f458fb747166a33fc3647a959cc1c1d207166f9f2f3245abdca3cd2a272fd44d",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-tour-card-dynamic-css.php"
+    }
+  },
+  {
+    "file": "mad4b-tour-card-wpml-conversion.php",
+    "sha256": "a41e0e284df937c4d50b47eb11eaa6fcdc8131602335d5d0c9dcc20a48bcbf7c",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-tour-card-wpml-conversion.php"
+    }
+  },
+  {
+    "file": "mad4b-tour-hero-critical-css.php",
+    "sha256": "a3017776a6ea43c4e489f03c55f23910fd76d57a7a3e353239cce356a31fc66e",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-tour-hero-critical-css.php"
+    }
+  },
+  {
+    "file": "mad4b-tour-share-dropbar-first-paint.php",
+    "sha256": "640e0c01453c4197f006d34464c601faba8487a63a3edfacea671104019711ce",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-tour-share-dropbar-first-paint.php"
+    }
+  },
+  {
+    "file": "mad4b-tour-shared-icon-styles.php",
+    "sha256": "4e2dd0283ef3d35b0e26f36d25aa377de2ecc31c820a15d047e84384eef87712",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-tour-shared-icon-styles.php"
+    }
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-pricing-rules-visibility-v1.php",
+    "original_sha256": "01ca1be55461b8e0e3ba4550eddb45de328b992d8d9e56ea454c320f008bb533",
+    "blob": "05401b828395681b9181ef58234827f19b6419b2",
+    "candidate_sha256": "110599a82bd640aeed6b5ee0e4cf5675419d63780225fb9c369eacffcff519a3"
+  },
+  {
+    "path": "wp-content/mu-plugins/assets/mad4b-pricing-rules-visibility-v1.js",
+    "original_sha256": "4f5ac187ed232b0709e9e330e6cc9723f72cfac82aeca5bc123f03e4e1aa1cc1",
+    "blob": "8579153470fa6b2ec4ee84f5f1725aca209df494",
+    "candidate_sha256": "867920992485d334b473d17f8bfca74c4e619efc04b5c2273b6fbb0efde2eed1"
+  }
+]

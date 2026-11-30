@@ -1,0 +1,7 @@
+PASS disabled option cannot cache public terms
+PASS canary is not a public default
+PASS staging exact-header canary with audited term manifest admitted
+PASS sensitive rates document fails closed even when pinned hash differs
+PASS non-Tour route cannot reuse the term exemption
+PASS only deliberately activated, audited public Tour term listing admitted
+ALL_PUBLIC_TERM_TAX_GATE_TESTS_PASS

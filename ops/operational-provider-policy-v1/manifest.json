@@ -1,0 +1,28 @@
+{
+  "parent": "597095d2544c46fbad385112ffb6e6ea8c2fc25a",
+  "files": [
+    {
+      "path": "wp-content/plugins/mad4b-commerce/modules/commerce/362-mad4b-booking-pickup-policy.php",
+      "sha256": "4fdde55c15d982046bf4f2348066b706a80f800da8440238c3ea5fa59307731e",
+      "exact_both_live": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-commerce/modules/commerce/362-mad4b-booking-pickup-fields.php",
+      "sha256": "7b178c807600614d993c03c455ee06429213337384666a600db6bf13dffd4c46",
+      "exact_both_live": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+      "sha256": "3f410b4bf45fd1e24b412ff46131fd8308650d3edf4ce607d1d4a0ce22c7dfd0",
+      "exact_both_live": false
+    },
+    {
+      "path": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+      "sha256": "ee297591764bcdfaa8a37b19a4c6938279c4ac69db2a25441cbeb09831d23632",
+      "exact_both_live": false
+    }
+  ],
+  "dependency_sha256": "d28616e05f0d8a718af43e7295ab11877e7f01fcc9bcb058a2a25ee32b64033f",
+  "release_authorized": false,
+  "live_mutation": false
+}

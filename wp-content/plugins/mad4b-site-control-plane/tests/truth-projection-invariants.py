@@ -153,9 +153,14 @@ for marker in (
 ):
     require(projection, marker, "canonical WPML truth projection")
 
+# REST and Write Runtime share the request-local, fail-closed canonical snapshot.
+snapshot = live_truth.split("private static function external_wpml_snapshot()", 1)[1].split("public static function current_rest_compatibility()", 1)[0]
+require(snapshot, "class_exists( 'MAD4B_SCP_Truth_Projection' ) ? MAD4B_SCP_Truth_Projection::external_wpml( true )", "shared canonical WPML projection")
+require(snapshot, "array( 'required' => true, 'verified' => false, 'state' => 'pending', 'source_contract' => '', 'receipt' => array() )", "shared WPML projection fail-closed fallback")
+
 rest_projection = live_truth.split("public static function current_rest_compatibility()", 1)[1].split("public static function filter_persisted_certification", 1)[0]
 for marker in (
-    "MAD4B_SCP_Truth_Projection::external_wpml( true )",
+    "$external_wpml = self::external_wpml_snapshot();",
     "$diagnostic['external_wpml_acceptance_verified'] = ! empty( $external_wpml['verified'] )",
     "$diagnostic['external_wpml_acceptance']",
 ):
@@ -163,9 +168,9 @@ for marker in (
 if "$diagnostic['external_wpml_acceptance_verified'] = false" in rest_projection:
     raise SystemExit("REST Live Truth still hardcodes external WPML false")
 
-write_projection = live_truth.split("public static function current_write_certification()", 1)[1].split("public static function current_rest_compatibility()", 1)[0]
+write_projection = live_truth.split("public static function current_write_certification()", 1)[1].split("private static function external_wpml_snapshot()", 1)[0]
 for marker in (
-    "MAD4B_SCP_Truth_Projection::external_wpml( true )",
+    "$external_wpml = self::external_wpml_snapshot();",
     "'local_external_wpml_claimed' => false",
     "'external_wpml_acceptance_verified' => ! empty( $external_wpml['verified'] )",
     "'external_wpml_acceptance' =>",

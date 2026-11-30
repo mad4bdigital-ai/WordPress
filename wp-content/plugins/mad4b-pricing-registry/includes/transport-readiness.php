@@ -6,16 +6,63 @@
  * authoritative. No quote, booking or published price is modified here.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/pricing-admin-context.php';
 
 final class MAD4B_Transport_Pricing_Readiness_V1 {
     public const CONTRACT = 'mad4b.transport-pricing-readiness.v1';
-    private const MODES = array(
-        568 => 'road',
-        578 => 'rail',
-        581 => 'water',
-        594 => 'air',
-        595 => 'adventure',
+    // Stable semantic identities used by the native geographic route owner.
+    // Numeric term IDs are tenant-local; never infer a mode from an old ID.
+    private const MODE_SLUGS = array(
+        'street-transport' => 'road', 'train' => 'rail',
+        'water-transport' => 'water', 'air-transport' => 'air',
+        'adventure-transport' => 'adventure',
     );
+    private const TAXONOMY = 'transportation-types';
+
+    private static function term($id): ?WP_Term {
+        if (!is_int($id) || $id <= 0 || !function_exists('get_term')) return null;
+        $term = get_term($id, self::TAXONOMY);
+        return $term instanceof WP_Term && $term->taxonomy === self::TAXONOMY
+            && (int)$term->term_id === $id ? $term : null;
+    }
+    /** Follow the existing English source identity, never a guessed translation ID. */
+    private static function canonicalTerm(WP_Term $term): ?WP_Term {
+        $id = (int)$term->term_id;
+        $mapped = apply_filters('wpml_object_id', $id, self::TAXONOMY, false, 'en');
+        if ($mapped === null || $mapped === false || $mapped === 0 || $mapped === '') return null;
+        if (!is_int($mapped) && !(is_string($mapped) && ctype_digit($mapped))) return null;
+        $canonical = self::term((int)$mapped);
+        if (!$canonical || ((int)$term->parent === 0) !== ((int)$canonical->parent === 0)) return null;
+        return $canonical;
+    }
+    public static function taxonomyIdentity(int $modeId, int $typeId = 0): array {
+        $mode = self::term($modeId);
+        $root = $mode && (int)$mode->parent === 0 ? self::canonicalTerm($mode) : null;
+        $semantic = $root ? (self::MODE_SLUGS[$root->slug] ?? 'unknown') : 'unknown';
+        $type = self::term($typeId);
+        $canonicalType = $type && $mode && (int)$type->parent === $modeId
+            ? self::canonicalTerm($type) : null;
+        $verifiedType = $canonicalType && $root &&
+            (int)$canonicalType->parent === (int)$root->term_id;
+        return ['mode'=>$semantic,'mode_slug'=>$root?$root->slug:null,
+            'type_slug'=>$verifiedType?$canonicalType->slug:null,
+            'type_parent_verified'=>(bool)$verifiedType];
+    }
+    public static function discoveredModes(): array {
+        if (!function_exists('get_terms')) return [];
+        $terms = get_terms(['taxonomy'=>self::TAXONOMY,'parent'=>0,
+            'hide_empty'=>false,'number'=>0]);
+        if (!is_array($terms)) return [];
+        $out=[];
+        foreach ($terms as $term) {
+            if (!$term instanceof WP_Term) continue;
+            $id=(int)$term->term_id;
+            $identity=self::taxonomyIdentity($id);
+            if ($identity['mode']!=='unknown') $out[$id]=$identity['mode'];
+        }
+        ksort($out,SORT_NUMERIC);
+        return $out;
+    }
     private const SERVICE_MODES = array(
         'fixed_route_schedule'   => array('route_pattern' => 'fixed_route', 'schedule_model' => 'fixed_schedule'),
         'fixed_route_on_demand'  => array('route_pattern' => 'fixed_route', 'schedule_model' => 'on_demand'),
@@ -81,14 +128,16 @@ final class MAD4B_Transport_Pricing_Readiness_V1 {
         $typeId = (int) ($item['type_id'] ?? 0);
         $typeParentId = (int) ($item['type_parent_id'] ?? 0);
         $issues = array();
-        if (!isset(self::MODES[$modeId])) $issues[] = 'transport_mode_unknown';
+        $identity = self::taxonomyIdentity($modeId, $typeId);
+        if ($identity['mode'] === 'unknown') $issues[] = 'transport_mode_unknown';
         if ($typeId <= 0) $issues[] = 'transport_type_missing';
-        if ($typeId > 0 && $typeParentId !== $modeId) $issues[] = 'type_parent_mismatch';
+        if ($typeId > 0 && ($typeParentId !== $modeId || !$identity['type_parent_verified']))
+            $issues[] = 'type_parent_mismatch';
         $normalized = self::decompose($item['service_mode'] ?? array());
         if (!$normalized['route_pattern'] && !$normalized['composition_model']) $issues[] = 'service_route_unclassified';
         if ($normalized['unknown_values']) $issues[] = 'unknown_legacy_service_mode';
         return array('transport_id' => (int) ($item['id'] ?? 0),
-            'mode' => self::MODES[$modeId] ?? 'unknown',
+            'mode' => $identity['mode'],
             'type_id' => $typeId, 'dimensions' => $normalized, 'issues' => $issues,
             'status' => $issues ? 'review_required' : 'structurally_valid');
     }
@@ -99,7 +148,7 @@ final class MAD4B_Transport_Pricing_Readiness_V1 {
             'transport_count' => 0, 'rates_count' => 0, 'rates_table_present' => false,
             'transport_issues' => array(), 'rate_issues' => array(),
             'transport_issue_counts' => array(), 'rate_issue_counts' => array(),
-            'legacy_transport_modes' => self::MODES, 'mutation_performed' => false,
+            'legacy_transport_modes' => self::discoveredModes(), 'mutation_performed' => false,
             'checkout_authorized' => false);
         $posts = get_posts(array('post_type' => 'transportations', 'post_status' => array('publish', 'draft'),
             'posts_per_page' => self::MAX_SCAN, 'fields' => 'ids', 'suppress_filters' => true));
@@ -159,7 +208,7 @@ final class MAD4B_Transport_Pricing_Readiness_V1 {
     public static function pricing_link(): void {
         if (!self::permitted() || !isset($_GET['page'])) return;
         $page = sanitize_key((string) wp_unslash($_GET['page']));
-        if (!in_array($page, array('dynamic-pricing-controls', 'etg-dynamic-pricing-controls'), true)) return;
+        if (!MAD4B_Pricing_Admin_Context_V1::matches($page)) return;
         echo '<div class="notice notice-info"><p><strong>Transportation Pricing:</strong> ';
         echo 'Classification and rates integrity checks are available in ';
         echo '<a href="' . esc_url(admin_url('tools.php?page=mad4b-transport-pricing-readiness')) . '">Transport Pricing Readiness</a>. ';

@@ -11,8 +11,14 @@ final class MAD4B_SCP_Content_Experience_Media_Planning {
 		$effective_media_state = MAD4B_SCP_Content_Experience_Media::effective_meta_state( $post ? (int) $post->ID : 0, $media_fields, $meta );
 		if ( is_wp_error( $effective_media_state ) ) return $effective_media_state;
 
+		// Public-facing updates and direct live creates are publication effects
+		// too. Preserve the original rights policy for every such operation.
+		$live_statuses = array( 'publish', 'private', 'future' );
+		$publication_effect = 'publish' === $operation
+			|| ( 'update' === $operation && $post && in_array( (string) $post->post_status, $live_statuses, true ) )
+			|| ( 'create' === $operation && in_array( (string) ( $profile['creation_status'] ?? '' ), $live_statuses, true ) );
 		$media_publish_rights = null;
-		if ( 'publish' === $operation ) {
+		if ( $publication_effect ) {
 			$rights_enforced = false;
 			foreach ( $media_fields as $spec ) if ( is_array( $spec ) && 'require_valid' === ( isset( $spec['publish_rights_policy'] ) ? (string) $spec['publish_rights_policy'] : 'none' ) ) { $rights_enforced = true; break; }
 			if ( $rights_enforced ) {
@@ -39,7 +45,7 @@ final class MAD4B_SCP_Content_Experience_Media_Planning {
 		$manifest_guard = MAD4B_SCP_Content_Experience_Media_Manifest::plan_guard( $profile, $featured_media_id, $media_fields, $meta, $input );
 		if ( is_wp_error( $manifest_guard ) ) return $manifest_guard;
 		$remote_rights = null;
-		if ( 'publish' === $operation ) {
+		if ( $publication_effect ) {
 			$remote_rights = MAD4B_SCP_Remote_Media_Rights::publish_guard( $effective_featured_media_id, $media_fields, $effective_media_state );
 			if ( is_wp_error( $remote_rights ) ) return $remote_rights;
 		}

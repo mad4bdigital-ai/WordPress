@@ -18,7 +18,7 @@ final class MAD4B_SCP_SEO_Adapter extends MAD4B_SCP_Adapter_Base {
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'fields' => array( 'type' => 'object' ),
 			'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ),
-		), array( 'post_id', 'fields', 'expected_sha256' ) ), 'content', false, true, true );
+		), array( 'post_id', 'fields', 'expected_sha256' ) ), 'content', false, true, true, 'fixed_key_group', array('id_parameter'=>'post_id','key_parameter'=>'fields','field_map'=>$this->rank_math_fields) );
 	}
 	public function status() { $status = parent::status(); $status['provider'] = $this->provider(); $status['write_provider'] = 'rank-math' === $this->provider() ? 'rank_math' : ''; $status['write_scope'] = 'allowlisted_rank_math_post_meta_only'; return $status; }
 	public function can_read_post( $input ) { $id = isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0; return $id > 0 && current_user_can( 'read_post', $id ); }
@@ -55,7 +55,22 @@ final class MAD4B_SCP_SEO_Adapter extends MAD4B_SCP_Adapter_Base {
 			$sanitized[ $name ] = $value;
 		}
 
-		foreach ( $sanitized as $name => $value ) update_post_meta( $id, $this->rank_math_fields[ $name ], $value );
+		// The original rollback contract covers the complete SEO field group.
+		$expected_state = $this->meta_restore_state( $id );
+		if ( is_wp_error( $expected_state ) ) return $expected_state;
+		foreach ( $expected_state as $name => $state ) if ( $state['value'] !== $current['fields'][ $name ] )
+			return new WP_Error( 'mad4b_seo_stale_meta', 'SEO metadata changed during preflight.' );
+		foreach ( $sanitized as $name => $value ) {
+			$desired = array( 'exists' => true, 'value' => $value );
+			$expected_state[ $name ] = $desired;
+			update_post_meta( $id, $this->rank_math_fields[ $name ], wp_slash( $value ) );
+			$observed = $this->single_post_meta_state( $id, $this->rank_math_fields[ $name ] );
+			if ( is_wp_error( $observed ) || $observed !== $desired )
+				return new WP_Error( 'mad4b_seo_update_readback_mismatch', 'SEO update could not be verified. Partial effects may exist; original rollback/readback is required.', array( 'partial_effect_possible' => true ) );
+		}
+		$observed = $this->meta_restore_state( $id );
+		if ( is_wp_error( $observed ) || $observed !== $expected_state )
+			return new WP_Error( 'mad4b_seo_update_readback_mismatch', 'SEO group readback differs from the intended state. Original rollback/readback is required.', array( 'partial_effect_possible' => true ) );
 		$after = $this->get_meta( array( 'post_id' => $id ) );
 		MAD4B_SCP_Audit::record( 'seo/update-meta', array( 'post_id' => $id, 'provider' => 'rank-math', 'fields' => implode( ',', array_keys( $sanitized ) ), 'before_sha256' => $current['sha256'], 'after_sha256' => is_wp_error( $after ) ? '' : $after['sha256'] ) );
 		return $after;
@@ -75,7 +90,8 @@ final class MAD4B_SCP_SEO_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( is_wp_error( $current ) ) return $current;
 		$expected = isset( $input['expected_sha256'] ) ? strtolower( trim( (string) $input['expected_sha256'] ) ) : '';
 		if ( '' === $expected || ! hash_equals( $current['sha256'], $expected ) ) return new WP_Error( 'mad4b_seo_stale_meta', 'SEO metadata changed since it was read.', array( 'current_sha256' => $current['sha256'] ) );
-		return array( 'target_type' => 'rank-math-post-meta', 'target_id' => (string) $id, 'target' => array( 'post_id' => $id ), 'state' => $this->meta_restore_state( $id ) );
+		$state = $this->meta_restore_state( $id ); if ( is_wp_error( $state ) ) return $state;
+		return array( 'target_type' => 'rank-math-post-meta', 'target_id' => (string) $id, 'target' => array( 'post_id' => $id ), 'state' => $state );
 	}
 	public function read_reversible_state( $ability_name, array $target ) {
 		if ( 'seo/update-meta' !== $ability_name ) return parent::read_reversible_state( $ability_name, $target );
@@ -90,14 +106,25 @@ final class MAD4B_SCP_SEO_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = isset( $target['post_id'] ) ? absint( $target['post_id'] ) : 0;
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) return new WP_Error( 'mad4b_seo_restore_denied', 'Current user cannot restore SEO metadata for this post.' );
 		foreach ( $this->rank_math_fields as $name => $key ) {
-			if ( ! isset( $state[ $name ] ) || ! is_array( $state[ $name ] ) || ! array_key_exists( 'exists', $state[ $name ] ) || ! array_key_exists( 'value', $state[ $name ] ) ) return new WP_Error( 'mad4b_seo_restore_payload_invalid', 'Rank Math rollback state is incomplete.' );
-			if ( $state[ $name ]['exists'] ) update_post_meta( $id, $key, $state[ $name ]['value'] ); else delete_post_meta( $id, $key );
+			if ( ! isset( $state[ $name ] ) || ! is_array( $state[ $name ] ) || ! is_bool( $state[ $name ]['exists'] ?? null ) || ! array_key_exists( 'value', $state[ $name ] ) ) return new WP_Error( 'mad4b_seo_restore_payload_invalid', 'Rank Math rollback state is incomplete.' );
 		}
-		return true;
+		$current = $this->meta_restore_state( $id ); if ( is_wp_error( $current ) ) return $current;
+		$expected = array();
+		foreach ( $this->rank_math_fields as $name => $key ) {
+			$expected[ $name ] = array( 'exists' => $state[ $name ]['exists'], 'value' => $state[ $name ]['value'] );
+			$restored = $this->restore_single_post_meta_state( $id, $key, $state[ $name ] );
+			if ( is_wp_error( $restored ) ) return $restored;
+		}
+		$after = $this->meta_restore_state( $id );
+		if ( is_wp_error( $after ) ) return $after;
+		return $after === $expected ? true : new WP_Error( 'mad4b_seo_restore_mismatch', 'SEO rollback group readback differs from the saved state.' );
 	}
 	private function meta_restore_state( $id ) {
 		$state = array();
-		foreach ( $this->rank_math_fields as $name => $key ) $state[ $name ] = array( 'exists' => metadata_exists( 'post', $id, $key ), 'value' => get_post_meta( $id, $key, true ) );
+		foreach ( $this->rank_math_fields as $name => $key ) {
+			$item = $this->single_post_meta_state( $id, $key ); if ( is_wp_error( $item ) ) return $item;
+			$state[ $name ] = $item;
+		}
 		return $state;
 	}
 	private function text_length( $value ) { return function_exists( 'mb_strlen' ) ? mb_strlen( (string) $value, 'UTF-8' ) : strlen( (string) $value ); }

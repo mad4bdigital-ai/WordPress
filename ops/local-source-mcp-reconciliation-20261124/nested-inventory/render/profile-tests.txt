@@ -1,0 +1,13 @@
+PASS ordinary traffic attaches no profiling hooks
+PASS cookie-bearing requests rejected
+PASS production profiling disabled
+PASS explicit staging public sample attaches native hooks
+PASS exclusive SQL counts avoid double counting children
+PASS transactional widgets never authorized
+PASS public candidate requires separate native qualification
+PASS query setup counts preserve original decision
+PASS observation cannot grant admission
+PASS same Query ID with distinct resolved terms is not a duplicate
+PASS native hit outcome observed without overriding native cache
+PASS mismatched stack discards incomplete observation
+PASS 12/12 adaptive profile invariants

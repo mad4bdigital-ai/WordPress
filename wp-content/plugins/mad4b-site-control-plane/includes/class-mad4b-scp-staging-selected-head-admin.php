@@ -180,9 +180,35 @@ final class MAD4B_SCP_Staging_Selected_Head_Admin {
         self::redirect();
     }
 
+    /** Same route policy as the selected-head planner; no second local source picker. */
+    public static function source_picker_mode() {
+        require_once __DIR__ . '/class-mad4b-scp-package-route-resolver.php';
+        if ( ! MAD4B_SCP_Package_Route_Resolver::local_source_selected() ) return 'github_candidate';
+        return is_callable( array( 'MAD4B_Release_Source_Admission', 'render_selector' ) )
+            ? 'shared_host_selector' : 'host_selector_unavailable';
+    }
+
     public static function render() {
         $site = self::site();
         if ( ! $site || ! current_user_can( 'manage_options' ) ) return;
+        $mode = self::source_picker_mode();
+        if ( 'github_candidate' !== $mode ) {
+            echo '<section id="mad4b-selected-head" class="mad4b-scp-panel"><h2>Staging source preview</h2>';
+            if ( 'shared_host_selector' === $mode ) {
+                echo '<p>Local Host Git is the active release route. Use <a href="#mad4b-release-source-selector">Release Source &amp; Reconciliation Preflight</a> to select the source and branch, inspect the resolved HEAD and request reconciliation.</p>';
+                echo '<p>The original Host release plan must bind the exact commit. The legacy GitHub commit and pull-request picker is not active on this route.</p>';
+                $dimensions=MAD4B_SCP_Package_Route_Resolver::release_dimensions('staging');
+                $native=$dimensions['deployment_providers'][1];
+                echo '<p>Selected source: <strong>'.esc_html($dimensions['source']['kind']).'</strong>. WordPress-native deployment: <strong>'.esc_html($native['enabled']?'Enabled':'Not enabled').'</strong>.</p>';
+                if($native['source_compatibility_blocker']==='local_package_binding_not_qualified')
+                    echo '<p class="description">WordPress-native deployment is a separate channel. Exact selected local package binding is not qualified; this preview does not select an alternative installer.</p>';
+
+            } else {
+                echo '<p>Local Host Git is the active release route, but the shared source selector is unavailable on this site. No GitHub fallback or install is implied.</p>';
+            }
+            echo '<p class="description">Source preview is read-only. Signed Host release and original execution checks remain required.</p></section>';
+            return;
+        }
         echo '<section id="mad4b-selected-head" class="mad4b-scp-panel"><h2>'
             . esc_html__( 'Staging only: select a branch / commit', 'mad4b-site-control-plane' ) . '</h2>';
         echo '<p>' . esc_html__( 'Preview a GitHub branch HEAD, an exact commit, an open pull-request HEAD, or a historical commit proven to belong to a branch. No package is downloaded or installed by preview.', 'mad4b-site-control-plane' ) . '</p>';

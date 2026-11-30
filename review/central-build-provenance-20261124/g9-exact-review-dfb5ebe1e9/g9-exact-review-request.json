@@ -1,0 +1,146 @@
+{
+  "authorizing": false,
+  "candidate_verifier": {
+    "applied_to_integration": false,
+    "candidate_checks": {
+      "bad_hash_denied": true,
+      "bad_size_denied": true,
+      "capacity_fixture_still_requires_bootstrap_review": true,
+      "capacity_fixture_tamper_denied": true,
+      "capacity_fixture_wrong_archive_denied": true,
+      "changed_workflow_denied": true,
+      "exact_workflow": true,
+      "foreign_workflow_denied": true
+    },
+    "candidate_git_blob": "ba3a6110800ddb3d9f1e5240a649c93c62991ee8",
+    "full_g9_candidate_state": "BLOCKED_UNREVIEWED_BOOTSTRAP",
+    "independent_review_required": true,
+    "original_git_blob": "e39022044ef70a1fd24f1975e779c7e0fe7ca980",
+    "patch_sha256": "929a8a2fc153049e57bd215daa2cb1ecf8d7d8e9ab6f19f963e4d3eb7f32fd5c",
+    "patch_text": "--- a/wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py\n+++ b/wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py\n@@ -61,6 +61,7 @@\n     \"wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php\",\n     \"wp-content/plugins/mad4b-site-control-plane/tests/g6-delivery-integrity.py\",\n     \"wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py\",\n+    \"wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php\",\n })\n FEATURE_007_REVIEWED_BASE = \"12199d0e8588dcc89d9e35fd8bac98ad6a1cc18f\"\n # The G6 admin-page inventory snapshot was independently bound to the\n@@ -114,6 +115,13 @@\n         return b\"g6_delivery_source_evidence_drift\" in contents and b\"is_exact_reviewed_successor\" in contents\n     if path.endswith(\"g9-delivery-contract.py\"):\n         return b\"G9_SOURCE_SHA_DRIFT\" in contents and b\"is_exact_reviewed_successor\" in contents\n+    if path.endswith(\"g9-resilience-gates-runtime.php\"):\n+        # Only the original capacity-isolation regression addition is reviewed\n+        # by this candidate. Preserve the prerequisite Bootstrap source review.\n+        return (historic_sha == \"5393b9ab68b372c7a9cfd45147b182cc2b6e07f3ffee2c74358eaf97c8b1b4bd\"\n+                and historic_bytes == 17987\n+                and hashlib.sha256(contents).hexdigest() == \"2971c0fb2b3b629fee433341152cedaaccee72c12372408c2d45aec747aa615e\"\n+                and len(contents) == 18804)\n     return False\n \n \n@@ -226,13 +234,22 @@\n         ).decode().strip()\n     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):\n         return False\n+    archived_checkout = (historic_sha == \"c7216a6f73d1cf4c461919e1d1085e69479af75b56474db33df473f90f84ad04\"\n+                         and type(historic_bytes) is int and historic_bytes == 60111)\n+    if archived_checkout:\n+        try:\n+            original = subprocess.check_output(\n+                [\"git\", \"show\", f\"ebd4efaaa583e07533c69c4d88f329556dc64f8d:{path}\"],\n+                cwd=root, stderr=subprocess.DEVNULL, timeout=8)\n+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):\n+            return False\n     if (hashlib.sha256(original).hexdigest() != historic_sha\n         or len(original) != historic_bytes or current != contents):\n         return False\n     original_text = original.decode(\"utf-8\")\n     only_allowed = original_text\n     anchor = \"          ref: ${{ github.event.pull_request.head.sha || github.sha }}\\n\"\n-    for job in (\"g6-runtime:\", \"g9-resilience:\"):\n+    for job in (() if archived_checkout else (\"g6-runtime:\", \"g9-resilience:\")):\n         start = only_allowed.find(\"\\n  \" + job)\n         if start < 0:\n             return False\n@@ -243,9 +260,21 @@\n             return False\n         changed = section.replace(anchor, anchor + \"          fetch-depth: 0\\n\", 1)\n         only_allowed = only_allowed[:start] + changed + only_allowed[end:]\n+    # Source-only candidate for 8c9b56326b: the only additional accepted\n+    # difference is this exact G8 regression block, not arbitrary CI edits.\n+    g8_anchor = '          php \"$PLUGIN/tests/adaptive-runtime-convergence-runtime.php\"\\n'\n+    g8_addition = ''.join(\n+        f'          php -l \"$PLUGIN/tests/{name}\"\\n'\n+        f'          php \"$PLUGIN/tests/{name}\"\\n'\n+        for name in (\"schema-lifecycle-noop-runtime.php\",\n+                     \"skill-provider-noop-status-runtime.php\",\n+                     \"staging-schema-manual-resume-runtime.php\"))\n     expected = only_allowed.encode(\"utf-8\")\n+    exact_additive = None\n+    if only_allowed.count(g8_anchor) == 1:\n+        exact_additive = only_allowed.replace(g8_anchor, g8_anchor + g8_addition, 1).encode(\"utf-8\")\n     blob = hashlib.sha1(b\"blob \" + str(len(contents)).encode(\"ascii\") + b\"\\0\" + contents).hexdigest()\n-    return expected == contents and git_blob == blob\n+    return (contents == expected or contents == exact_additive) and git_blob == blob\n \n \n # Versioned, closed-scope bridge for immutable G6/G8/G9 delivery evidence.\n",
+    "positive_capacity_successor_acceptance_executed": false
+  },
+  "contract": "mad4b.central-build-reconciliation-observation.v1",
+  "exact_match_count": 19,
+  "g9_original_gate": "FAIL",
+  "historical_evidence_modified": false,
+  "historical_g9_delivery_sha256": "b97f03e53c66adccbe19d30b454a35123f8db0cd3ae237c56c2a5655d62b064a",
+  "installation_performed": false,
+  "inventory_count": 22,
+  "package_observations": {
+    "authorizing": false,
+    "canonical_package_receipt": "PASS",
+    "canonical_receipt": {
+      "archive_bytes": 19689171,
+      "archive_compression": "stored",
+      "archive_file_count": 1042,
+      "archive_format_contract": "mad4b.deterministic-zip.v1",
+      "archive_sha256": "0fda94bd2328fc82fd980d7617e1c11da01e7107bbdba54d692c760d1f0d3d1d",
+      "build_fingerprint": "9dbf856f2037e302b88b755d1233419c4088ccacd0fea13cd42e804d35c87c6d",
+      "contract": "mad4b.deterministic-control-plane-package.v1",
+      "control_plane_version": "0.4.130",
+      "deterministic_archive": true,
+      "manifest_excluded_files": [
+        "MAD4B-BUILD-PROVENANCE.json"
+      ],
+      "manifest_file_count": 1041,
+      "package_file_count": 1042,
+      "package_file_count_semantics": "archive_file_count_including_provenance",
+      "package_manifest_digest": "138ab0637b4af91d856e0a09796c897dd76a2f431d5c3bf74e2d61c50cfd455f",
+      "producer_metadata_external": true,
+      "source_commit_sha": "dfb5ebe1e96832b15ccb2dcc131d7a7efa300d3f"
+    },
+    "comparison": {
+      "added": [],
+      "changed": [
+        "mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-recovery.php",
+        "mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php",
+        "mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+        "mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php"
+      ],
+      "removed": [],
+      "same": 1037
+    },
+    "exact_source_verification": "PASS",
+    "isolated_zip_runtime_integrity": "PASS",
+    "release_certified": false,
+    "source_commit_sha": "dfb5ebe1e96832b15ccb2dcc131d7a7efa300d3f"
+  },
+  "php74_syntax": "PASS_OBSERVED_AT_876181c698_WITH_TWO_FIXTURE_DELTAS",
+  "php83_syntax": "PASS_OBSERVED_AT_876181c698_WITH_TWO_FIXTURE_DELTAS",
+  "production_authorized": false,
+  "release_certified": false,
+  "review_items": [
+    {
+      "archived_bytes": 60111,
+      "archived_sha256": "c7216a6f73d1cf4c461919e1d1085e69479af75b56474db33df473f90f84ad04",
+      "authorizing": false,
+      "comparison_blob": "c3ce1d2ea0816a128fa706dad4f88198b05a7c8e",
+      "comparison_commit": "ebd4efaaa583e07533c69c4d88f329556dc64f8d",
+      "comparison_is_existing_reviewed_source": false,
+      "comparison_matches_archived_record": true,
+      "current_blob": "f1ed501dc50686aeff06e39af7d9a020ba8e8248",
+      "current_bytes": 60528,
+      "current_sha256": "889e5db65f937d6a56c62c78a185e7372911165f19374c40e388671ced2ebe76",
+      "delta_sha256": "eb1a300efb475d9b13b095cc6a3a0b76da76677db2e688c2ca40bbb7b0add271",
+      "delta_text": "--- a/.github/workflows/feature-007-spec-ci.yml\n+++ b/.github/workflows/feature-007-spec-ci.yml\n@@ -692,6 +692,12 @@\n           php -l \"$PLUGIN/tests/g8-adaptive-automatic-handoffs.php\"\n           php \"$PLUGIN/tests/g8-adaptive-automatic-handoffs.php\"\n           php \"$PLUGIN/tests/adaptive-runtime-convergence-runtime.php\"\n+          php -l \"$PLUGIN/tests/schema-lifecycle-noop-runtime.php\"\n+          php \"$PLUGIN/tests/schema-lifecycle-noop-runtime.php\"\n+          php -l \"$PLUGIN/tests/skill-provider-noop-status-runtime.php\"\n+          php \"$PLUGIN/tests/skill-provider-noop-status-runtime.php\"\n+          php -l \"$PLUGIN/tests/staging-schema-manual-resume-runtime.php\"\n+          php \"$PLUGIN/tests/staging-schema-manual-resume-runtime.php\"\n           php \"$PLUGIN/tests/certification-pack-registry-contract.php\"\n           php \"$PLUGIN/tests/crypto-profile-runtime.php\"\n           php \"$PLUGIN/tests/restore-epoch-runtime.php\"\n",
+      "kind": "CI_ADDITIVE_TEST_EXECUTION",
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "related_regression_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skill-provider-noop-status-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-schema-manual-resume-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-security-source-contract.py"
+      ],
+      "review_state": "PENDING_INDEPENDENT_REVIEW"
+    },
+    {
+      "archived_bytes": 55074,
+      "archived_sha256": "08b706dc15256d56bc33ec94082e2744fec84deee2f2dcaaabf4b2569a317212",
+      "authorizing": false,
+      "comparison_blob": "e4ff0bd4f81e2540bb27cc9474ad6df476f22d4b",
+      "comparison_commit": "405132eddaa873e68bbdc0128eaedc60027d0f00",
+      "comparison_is_existing_reviewed_source": true,
+      "comparison_matches_archived_record": false,
+      "current_blob": "c2f6b40718223edfd2673b5d70b62728af641f6b",
+      "current_bytes": 69184,
+      "current_sha256": "e19b70bd7f8ccb2d0b8817631664c02c2162912b8a1b8d3186102044be1b3b61",
+      "delta_sha256": "fabf76db77e6b5dbf0b8dcb477e716ce38507034b0fbd7771500dee4763d8449",
+      "delta_text": "--- a/wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php\n+++ b/wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php\n@@ -3,7 +3,7 @@\n  * Plugin Name: MAD4B Site Control Plane\n  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress\n  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.\n- * Version: 0.4.0-rc.129\n+ * Version: 0.4.130\n  * Requires at least: 6.9\n  * Requires PHP: 7.4\n  * Author: MAD4B\n@@ -18,6 +18,8 @@\n // PR813's early privacy fence must survive foreign REST/CLI zero-touch routes.\n // Its source is already present; preserve all newer PR814 security hooks.\n require_once __DIR__ . '/includes/class-mad4b-scp-private-operations-boundary.php';\n+// Register only original Fluent lifecycle callbacks, including portable sites.\n+require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';\n \n // Request-local, O(1) bootstrap timing markers. No persistent cache, DB\n // writes, user context, file hashing or authority changes. The registration\n@@ -25,7 +27,7 @@\n // attribution; this does not claim to measure other plugins or proxy latency.\n if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );\n \n-define( 'MAD4B_SCP_VERSION', '0.4.0-rc.129' );\n+define( 'MAD4B_SCP_VERSION', '0.4.130' );\n define( 'MAD4B_SCP_FILE', __FILE__ );\n define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );\n // Lightweight, source-verified JetEngine Tour Highlights consumer.\n@@ -582,6 +584,8 @@\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operation-registry.php';\n // Source-only bounded catalog review; never installs or activates a Provider.\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-native-source-release-review.php';\n+// Preserve historical Host ticket validation and deny-only Ability; no execution authority.\n+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-native-host-source-release-review.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-semantic-intent-router.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operation-pipeline.php';\n // Company-specific inventory/readback abilities are owned by the Company Management Add-on.\n@@ -703,6 +707,11 @@\n MAD4B_SCP_WP_Native_Build::boot();\n MAD4B_SCP_Adapter_Registry::boot_ability_registration();\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-servers.php';\n+// Original host review readers only; no remote enrollment or write projection.\n+if ( class_exists( 'MAD4B_Host_V3_Owner_Console', false ) && class_exists( 'MAD4B_Host_V3_Remote_Handoff', false ) ) {\n+    require_once MAD4B_SCP_DIR . 'includes/class-mad4b-authority-enrollment-read-interface.php';\n+    require_once MAD4B_SCP_DIR . 'includes/class-mad4b-central-bootstrap-request.php';\n+}\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-mu-bootstrap-refresh.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-runtime-conflict-guard.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-runtime-recovery.php';\n@@ -722,6 +731,8 @@\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-live-truth.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-staging-certification.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operational-remediation.php';\n+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-original305-incident-review.php';\n+MAD4B_SCP_Original305_Incident_Review::boot();\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-cso01-read-foundation.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-local-transport-policy.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-cso-scope.php';\n@@ -908,6 +919,7 @@\n \tMAD4B_SCP_Dependency_Impact_Graph::boot();\n \tMAD4B_SCP_Operation_Registry::boot();\n \tMAD4B_SCP_Native_Source_Release_Review::boot();\n+\tMAD4B_SCP_Native_Host_Source_Release_Review::boot();\n \tMAD4B_SCP_Company_Code_Reconciliation::boot();\n \tMAD4B_SCP_Operation_Pipeline::boot();\n \tMAD4B_SCP_Provider_Autopilot::boot();\n",
+      "kind": "RUNTIME_BOOTSTRAP_REVIEWED_BASE_DELTA",
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "related_regression_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/numeric-release-version-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-live-parity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php"
+      ],
+      "review_state": "PENDING_INDEPENDENT_REVIEW"
+    },
+    {
+      "archived_bytes": 17987,
+      "archived_sha256": "5393b9ab68b372c7a9cfd45147b182cc2b6e07f3ffee2c74358eaf97c8b1b4bd",
+      "authorizing": false,
+      "comparison_blob": "98fcb23c865d2fc5c2d6b161da931fdbc4f56284",
+      "comparison_commit": "12199d0e8588dcc89d9e35fd8bac98ad6a1cc18f",
+      "comparison_is_existing_reviewed_source": false,
+      "comparison_matches_archived_record": true,
+      "current_blob": "67647f901ad3cab566501fb69589960a119fbfba",
+      "current_bytes": 18804,
+      "current_sha256": "2971c0fb2b3b629fee433341152cedaaccee72c12372408c2d45aec747aa615e",
+      "delta_sha256": "fbc69a71fd87dda79e1ef2701f941a0ed69a38d320a6a3a14dc735b50c84bea2",
+      "delta_text": "--- a/wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php\n+++ b/wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php\n@@ -42,6 +42,17 @@\n g9_check( ! is_wp_error( $anchor ) && $anchor['revision'] === 1, 'committed anchor' );\n $initial_file = $dir . '/resilience-' . $binding['site_uuid'] . '-1-staging.json';\n $older_valid_file = file_get_contents( $initial_file );\n+// A saturated shared anchor must not compromise existing rollout history.\n+$capacityMarker = $GLOBALS['g9_options'][MAD4B_SCP_Resilience_Anchor::MIRROR_OPTION];\n+g9_error(MAD4B_SCP_Resilience_Anchor::transact($binding,1,static function($record){\n+    $record['scopes']['fixture:capacity']=array('payload'=>str_repeat('x',MAD4B_SCP_Resilience_Anchor::MAX_BYTES));\n+    return $record;\n+}),'capacity');\n+g9_check(file_get_contents($initial_file)===$older_valid_file,'capacity failure preserves external file');\n+g9_check($GLOBALS['g9_options'][MAD4B_SCP_Resilience_Anchor::MIRROR_OPTION]===$capacityMarker,'capacity failure preserves database mirror');\n+g9_check(MAD4B_SCP_Resilience_Anchor::read($binding)===$anchor,'capacity failure preserves original verified anchor');\n+echo \"ANCHOR_CAPACITY_ISOLATION_CASES: 4/4 PASS\\n\";\n+\n g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 0, function ( $current ) { return $current; } ), 'revision_conflict' );\n g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 1, function ( $current ) { $current['scopes'] = array(); return $current; } ), 'history_truncation' );\n g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 1, function ( $current ) {\n",
+      "kind": "ADDITIVE_CAPACITY_ISOLATION_TEST",
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php",
+      "related_regression_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php"
+      ],
+      "review_state": "PENDING_INDEPENDENT_REVIEW"
+    }
+  ],
+  "review_registry_modified": false,
+  "source_commit_sha": "dfb5ebe1e96832b15ccb2dcc131d7a7efa300d3f"
+}

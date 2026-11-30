@@ -1,0 +1,1386 @@
+{
+  "parent_commit": "e5c486f11997a573db5fca73f3e47e07c179b3cf",
+  "ordered_map_sha256": "b3eb6e5c50c2b7d7418af9810dce273ae76f07611937c3ed92af45a4433959e1",
+  "modules": [
+    {
+      "ordinal": 20,
+      "module": "055-mad4b-media-reference-audit.php",
+      "path": "mad4b-platform/modules/services/055-mad4b-media-reference-audit.php",
+      "source_sha256": "f7e7164ee8e815e56cfb6bb9e0b0b07448de4512799d346b8a8efd26be6db46d",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "f7e7164ee8e815e56cfb6bb9e0b0b07448de4512799d346b8a8efd26be6db46d",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 24,
+      "module": "097-service-channel-policy.php",
+      "path": "mad4b-platform/modules/services/097-service-channel-policy.php",
+      "source_sha256": "6bbeaf2f1efa4a38502a473e075dadb23d37eaf1ff4d8622399f354b90862726",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "6bbeaf2f1efa4a38502a473e075dadb23d37eaf1ff4d8622399f354b90862726",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 45,
+      "module": "108-mad4b-media-source-adapter.php",
+      "path": "mad4b-platform/modules/services/108-mad4b-media-source-adapter.php",
+      "source_sha256": "b03eebfaada776bb9fe9a6e129cdf60584d834d305ee1edd91f4d274e37343b2",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "b03eebfaada776bb9fe9a6e129cdf60584d834d305ee1edd91f4d274e37343b2",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 46,
+      "module": "108-season-calendar-intake.php",
+      "path": "mad4b-platform/modules/services/108-season-calendar-intake.php",
+      "source_sha256": "a8468470a3df5d9802aa1bb9fc0a732e3aafaa3de6bf4526c126e6db31ab9239",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a8468470a3df5d9802aa1bb9fc0a732e3aafaa3de6bf4526c126e6db31ab9239",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 61,
+      "module": "115-brand-context-generation-guard.php",
+      "path": "mad4b-platform/modules/services/115-brand-context-generation-guard.php",
+      "source_sha256": "6edcbf53bac023a0b5d873f20e36a4f90569d79ab84f68e6339cfbe75c7e3647",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "6edcbf53bac023a0b5d873f20e36a4f90569d79ab84f68e6339cfbe75c7e3647",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 65,
+      "module": "121-dfsb-local-content-task-source.php",
+      "path": "mad4b-platform/modules/services/121-dfsb-local-content-task-source.php",
+      "source_sha256": "69e0c444ee03c98d69845cabae7550abec8cd3d848f286f7b67a7b0467c435be",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "69e0c444ee03c98d69845cabae7550abec8cd3d848f286f7b67a7b0467c435be",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 66,
+      "module": "122-mad4b-readiness-lifecycle-rest-local.php",
+      "path": "mad4b-platform/modules/services/122-mad4b-readiness-lifecycle-rest-local.php",
+      "source_sha256": "f958cc7876b6d36d3eec65a0c2ccbb17a158924d8d35f3a93f14a699791e2bdd",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "f958cc7876b6d36d3eec65a0c2ccbb17a158924d8d35f3a93f14a699791e2bdd",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 71,
+      "module": "190-mad4b-hub-nile-publisher.php",
+      "path": "mad4b-platform/modules/services/190-mad4b-hub-nile-publisher.php",
+      "source_sha256": "9e7308ed7042e198feeb47435b05e1059cb48f03d15ba8d583f9a0976de7bcbf",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "9e7308ed7042e198feeb47435b05e1059cb48f03d15ba8d583f9a0976de7bcbf",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 72,
+      "module": "195-mad4b-hub-source-reuse-gate.php",
+      "path": "mad4b-platform/modules/services/195-mad4b-hub-source-reuse-gate.php",
+      "source_sha256": "5c09441c21cfdb5b15c34f25c51cce3036c89086a98ba536a4c017bf60df5f0b",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "5c09441c21cfdb5b15c34f25c51cce3036c89086a98ba536a4c017bf60df5f0b",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 84,
+      "module": "250-mad4b-hub-auto-distribute.php",
+      "path": "mad4b-platform/modules/services/250-mad4b-hub-auto-distribute.php",
+      "source_sha256": "69727829de72a701327b358182493a96e0e541d5a95ffb4098cf022a55d0f484",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "69727829de72a701327b358182493a96e0e541d5a95ffb4098cf022a55d0f484",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 86,
+      "module": "270-mad4b-hub-dedup-intelligence.php",
+      "path": "mad4b-platform/modules/services/270-mad4b-hub-dedup-intelligence.php",
+      "source_sha256": "ec00edb4e91226bbd2b02f63ee5642dfd62f578f6241ca12d6bad76c7ee45ffd",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "ec00edb4e91226bbd2b02f63ee5642dfd62f578f6241ca12d6bad76c7ee45ffd",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 88,
+      "module": "272-mad4b-hub-dedup-typed.php",
+      "path": "mad4b-platform/modules/services/272-mad4b-hub-dedup-typed.php",
+      "source_sha256": "b30d715dd921dd9ec0cdcc970e04fba14991ce67782cc338083201564ef99628",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "b30d715dd921dd9ec0cdcc970e04fba14991ce67782cc338083201564ef99628",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 89,
+      "module": "273-mad4b-hub-field-fusion.php",
+      "path": "mad4b-platform/modules/services/273-mad4b-hub-field-fusion.php",
+      "source_sha256": "d4b121638061779293ce79d2b6ed2fe8c27011b7549191acbd1110faed92ef1b",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "d4b121638061779293ce79d2b6ed2fe8c27011b7549191acbd1110faed92ef1b",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 92,
+      "module": "276-mad4b-hub-source-sync-jobs.php",
+      "path": "mad4b-platform/modules/services/276-mad4b-hub-source-sync-jobs.php",
+      "source_sha256": "b24dcfe72a1d6562aa2a5d720dcf3be05cdc5bb83ebb01cdfb5f3977d1301bc6",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "b24dcfe72a1d6562aa2a5d720dcf3be05cdc5bb83ebb01cdfb5f3977d1301bc6",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 93,
+      "module": "277-mad4b-hub-source-local-fallback.php",
+      "path": "mad4b-platform/modules/services/277-mad4b-hub-source-local-fallback.php",
+      "source_sha256": "59c6a44a11088e47396cb332d5852bcf54b85affba58ed19e275c01e7c25ff92",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "59c6a44a11088e47396cb332d5852bcf54b85affba58ed19e275c01e7c25ff92",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 96,
+      "module": "280-mad4b-hub-source-price-evidence.php",
+      "path": "mad4b-platform/modules/services/280-mad4b-hub-source-price-evidence.php",
+      "source_sha256": "9bbdb937396664fe842da399edf1cdf4f2fe16e041b81532feb60cf4b4676c30",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "9bbdb937396664fe842da399edf1cdf4f2fe16e041b81532feb60cf4b4676c30",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 97,
+      "module": "281-mad4b-hub-legacy-alias-bridge.php",
+      "path": "mad4b-platform/modules/services/281-mad4b-hub-legacy-alias-bridge.php",
+      "source_sha256": "38c48fd622c994689efc7fcb4845363d92fce16d8dfc2cd4b26021883b8a2392",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "38c48fd622c994689efc7fcb4845363d92fce16d8dfc2cd4b26021883b8a2392",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 98,
+      "module": "282-mad4b-hub-canonical-gaps.php",
+      "path": "mad4b-platform/modules/services/282-mad4b-hub-canonical-gaps.php",
+      "source_sha256": "f1bbbac69426dd9eefdc3806589a6edbd10d3187dd0a7dc14f57ac8bc5823ebb",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "f1bbbac69426dd9eefdc3806589a6edbd10d3187dd0a7dc14f57ac8bc5823ebb",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 100,
+      "module": "284-mad4b-dynamic-bulk-runtime.php",
+      "path": "mad4b-platform/modules/services/284-mad4b-dynamic-bulk-runtime.php",
+      "source_sha256": "8324140710a2a50d367ad438993edc3045e703b7b77a20fa94cc04ca89951726",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "8324140710a2a50d367ad438993edc3045e703b7b77a20fa94cc04ca89951726",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 103,
+      "module": "286-mad4b-hub-ai-context-guard.php",
+      "path": "mad4b-platform/modules/services/286-mad4b-hub-ai-context-guard.php",
+      "source_sha256": "be49cd4978d449ce5fbd3aca3627b5802b57cccb912cde113565216ffb5acaea",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "be49cd4978d449ce5fbd3aca3627b5802b57cccb912cde113565216ffb5acaea",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 104,
+      "module": "287-mad4b-universal-vps.php",
+      "path": "mad4b-platform/modules/services/287-mad4b-universal-vps.php",
+      "source_sha256": "ccc44eae4f7d5687a6b858f025b2ae8d95f8cce3eb60bcecec8c4caa4bc749d8",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "ccc44eae4f7d5687a6b858f025b2ae8d95f8cce3eb60bcecec8c4caa4bc749d8",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 112,
+      "module": "293-mad4b-brand-asset-store.php",
+      "path": "mad4b-platform/modules/services/293-mad4b-brand-asset-store.php",
+      "source_sha256": "a56526b8fe679bd130f32642e60ed4bdaf1fcd973020d81b133799417e603d31",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a56526b8fe679bd130f32642e60ed4bdaf1fcd973020d81b133799417e603d31",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 122,
+      "module": "300-mad4b-manager-auto-write.php",
+      "path": "mad4b-platform/modules/services/300-mad4b-manager-auto-write.php",
+      "source_sha256": "d39acfd9c6a9e44535d7eb615b18c85aad6206c85685e5de1ec069f67faf9fe0",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "d39acfd9c6a9e44535d7eb615b18c85aad6206c85685e5de1ec069f67faf9fe0",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 125,
+      "module": "302-mad4b-brand-surface-integrity.php",
+      "path": "mad4b-platform/modules/services/302-mad4b-brand-surface-integrity.php",
+      "source_sha256": "ec0ee3a45172c47a9af8b4d2c517c5254e896f2be6ed586da6b14c3a3a912a1f",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "ec0ee3a45172c47a9af8b4d2c517c5254e896f2be6ed586da6b14c3a3a912a1f",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 129,
+      "module": "304-mad4b-brand-dynamic-binding.php",
+      "path": "mad4b-platform/modules/services/304-mad4b-brand-dynamic-binding.php",
+      "source_sha256": "398b49466f6eb57c3187c69b695935caa78c16394dca510ca240cc4266d5c9cb",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "398b49466f6eb57c3187c69b695935caa78c16394dca510ca240cc4266d5c9cb",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 140,
+      "module": "309-mad4b-astra-local-cairo.php",
+      "path": "mad4b-platform/modules/services/309-mad4b-astra-local-cairo.php",
+      "source_sha256": "d683d17483e51ec73ecf9ed5725f4dcfe2fae75a96dbc384eb0a5d958f2e4429",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "d683d17483e51ec73ecf9ed5725f4dcfe2fae75a96dbc384eb0a5d958f2e4429",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 144,
+      "module": "311-mad4b-explore-global-contrast.php",
+      "path": "mad4b-platform/modules/services/311-mad4b-explore-global-contrast.php",
+      "source_sha256": "71bfec48677dbf3f4a6f1936c81c1ee942fc443ef83ea9d0009b05d674d9ab23",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "71bfec48677dbf3f4a6f1936c81c1ee942fc443ef83ea9d0009b05d674d9ab23",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 149,
+      "module": "313b-mad4b-native-independent-verifier.php",
+      "path": "mad4b-platform/modules/services/313b-mad4b-native-independent-verifier.php",
+      "source_sha256": "0b15f17c578a5e4ca706cfe3c81203019f03d452312f5b176e572902ec82a685",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "0b15f17c578a5e4ca706cfe3c81203019f03d452312f5b176e572902ec82a685",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 153,
+      "module": "317-mad4b-environment-manager-assignment.php",
+      "path": "mad4b-platform/modules/services/317-mad4b-environment-manager-assignment.php",
+      "source_sha256": "ba7c8c6dace326389d7552e6f3eb0f106064335a36eeddf72dca916cb7c0abb1",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "ba7c8c6dace326389d7552e6f3eb0f106064335a36eeddf72dca916cb7c0abb1",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 163,
+      "module": "323-mad4b-native-vps-principal.php",
+      "path": "mad4b-platform/modules/services/323-mad4b-native-vps-principal.php",
+      "source_sha256": "a3953f5691353fb21e7218c232561fec56fa974ef805ef00bcf30b677ae5a97a",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a3953f5691353fb21e7218c232561fec56fa974ef805ef00bcf30b677ae5a97a",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 170,
+      "module": "326-mad4b-native-principal-policy-rotation.php",
+      "path": "mad4b-platform/modules/services/326-mad4b-native-principal-policy-rotation.php",
+      "source_sha256": "2a90d6516d1538f98ae0c06670de47cba73acadd1715bc780f0047911877a627",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "2a90d6516d1538f98ae0c06670de47cba73acadd1715bc780f0047911877a627",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 176,
+      "module": "330-mad4b-native-site-readiness.php",
+      "path": "mad4b-platform/modules/services/330-mad4b-native-site-readiness.php",
+      "source_sha256": "40c0484ae6548c911d820df61e7b1bf3fe443d78b96dac45bbff209b49ccbf64",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "40c0484ae6548c911d820df61e7b1bf3fe443d78b96dac45bbff209b49ccbf64",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 177,
+      "module": "330-mad4b-staging-leaf-script-defer.php",
+      "path": "mad4b-platform/modules/services/330-mad4b-staging-leaf-script-defer.php",
+      "source_sha256": "8b6f6a8ecbf99f16025622c860363b5e2d3ae42858a74e2fc1786f04444a35f8",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "8b6f6a8ecbf99f16025622c860363b5e2d3ae42858a74e2fc1786f04444a35f8",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 188,
+      "module": "341-mad4b-original-new-site-bootstrap-issuer.php",
+      "path": "mad4b-platform/modules/services/341-mad4b-original-new-site-bootstrap-issuer.php",
+      "source_sha256": "adbeba5ec0866a123c3f9f88757f0513552186e5236f534f8e100717ebc44a50",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "adbeba5ec0866a123c3f9f88757f0513552186e5236f534f8e100717ebc44a50",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 191,
+      "module": "342-mad4b-wayfa-bootstrap-proof-bridge.php",
+      "path": "mad4b-platform/modules/services/342-mad4b-wayfa-bootstrap-proof-bridge.php",
+      "source_sha256": "78f83451e8eab77d6fdcd666ac1bdd69ee26b3b7f3272d167e0803885ac74521",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "78f83451e8eab77d6fdcd666ac1bdd69ee26b3b7f3272d167e0803885ac74521",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 195,
+      "module": "345-mad4b-wayfa-native-313.php",
+      "path": "mad4b-platform/modules/services/345-mad4b-wayfa-native-313.php",
+      "source_sha256": "8065d4fbe610996ee9821b3d79e8642efb500a19ee78b26dd1534dba70c2fb40",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "8065d4fbe610996ee9821b3d79e8642efb500a19ee78b26dd1534dba70c2fb40",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 200,
+      "module": "353-mad4b-brand-experience-core.php",
+      "path": "mad4b-platform/modules/services/353-mad4b-brand-experience-core.php",
+      "source_sha256": "837cf80a2829eb3ead9b12eb16ee0b5bbc02d0ea0048a0eb0d66dcb317768521",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "ebdec9074b81f10e274fe9a36fb1d80ee126a989a39e529c6ecbc25ab163f5c1",
+          "legacy_sha256": null,
+          "state": "different"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": "837cf80a2829eb3ead9b12eb16ee0b5bbc02d0ea0048a0eb0d66dcb317768521",
+          "state": "legacy_match"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 203,
+      "module": "356-mad4b-native-origin-contentjobs.php",
+      "path": "mad4b-platform/modules/services/356-mad4b-native-origin-contentjobs.php",
+      "source_sha256": "1588deaa0671a1f3dad1cf7518dd573ae68ca4b4411f008e924b71f2e31b9585",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "1588deaa0671a1f3dad1cf7518dd573ae68ca4b4411f008e924b71f2e31b9585",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 204,
+      "module": "357-mad4b-origin-browser-maps-case.php",
+      "path": "mad4b-platform/modules/services/357-mad4b-origin-browser-maps-case.php",
+      "source_sha256": "b6d16627a23a0dc2b0f09affc6197ebb3c58e76d765bfcbd0b54f82d0dc558df",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "b6d16627a23a0dc2b0f09affc6197ebb3c58e76d765bfcbd0b54f82d0dc558df",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 207,
+      "module": "358-mad4b-origin-maps-support-review.php",
+      "path": "mad4b-platform/modules/services/358-mad4b-origin-maps-support-review.php",
+      "source_sha256": "a83e0e3f3675065af502b79d9466aaa84e92b4a9babac3d3ac870eb21f03071d",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a83e0e3f3675065af502b79d9466aaa84e92b4a9babac3d3ac870eb21f03071d",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 208,
+      "module": "359-mad4b-dynamic-location-resolver.php",
+      "path": "mad4b-platform/modules/services/359-mad4b-dynamic-location-resolver.php",
+      "source_sha256": "5d78d89c5a2a5dca3758b288c6e2df87e295486dd2cd9bb7ee621a27af976ea6",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "5d78d89c5a2a5dca3758b288c6e2df87e295486dd2cd9bb7ee621a27af976ea6",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 211,
+      "module": "360-mad4b-dynamic-origin-closure.php",
+      "path": "mad4b-platform/modules/services/360-mad4b-dynamic-origin-closure.php",
+      "source_sha256": "4230c732df2ded86df991c5c84ab7c5da4a260d839b8fe9a0fc9b977ce89715b",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "4230c732df2ded86df991c5c84ab7c5da4a260d839b8fe9a0fc9b977ce89715b",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 215,
+      "module": "361-mad4b-origin-closure-autopilot.php",
+      "path": "mad4b-platform/modules/services/361-mad4b-origin-closure-autopilot.php",
+      "source_sha256": "38d0dfe9a430a710dd6e8761c51686af6cd40f87026ad73f89470133292f1358",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "38d0dfe9a430a710dd6e8761c51686af6cd40f87026ad73f89470133292f1358",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 220,
+      "module": "363-mad4b-forms-radius-i18n.php",
+      "path": "mad4b-platform/modules/services/363-mad4b-forms-radius-i18n.php",
+      "source_sha256": "e0afd44bc4577596c543be1d20eb1a34807b3af56e7be4f2ec29cff88942a051",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "e0afd44bc4577596c543be1d20eb1a34807b3af56e7be4f2ec29cff88942a051",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 230,
+      "module": "372-mad4b-rail-fare-quote-intake.php",
+      "path": "mad4b-platform/modules/services/372-mad4b-rail-fare-quote-intake.php",
+      "source_sha256": "89deb06d89e63c54cfb159123c112ac89e93fb192a74cbb8f8a725af9594d6fd",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "89deb06d89e63c54cfb159123c112ac89e93fb192a74cbb8f8a725af9594d6fd",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 231,
+      "module": "373-mad4b-abela-2026-official-reference.php",
+      "path": "mad4b-platform/modules/services/373-mad4b-abela-2026-official-reference.php",
+      "source_sha256": "a9b8c549692f62368151f6291e94d94cc9bb9efa08d838b6659eedcf89e9cffa",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a9b8c549692f62368151f6291e94d94cc9bb9efa08d838b6659eedcf89e9cffa",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 235,
+      "module": "377-mad4b-rail-commercial-handoff.php",
+      "path": "mad4b-platform/modules/services/377-mad4b-rail-commercial-handoff.php",
+      "source_sha256": "b8a5314518a8d3467f55a4703fa592ff3d6c89e18609e82f1cce36adaa20cf72",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "b8a5314518a8d3467f55a4703fa592ff3d6c89e18609e82f1cce36adaa20cf72",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 245,
+      "module": "383-mad4b-ground-content-readiness.php",
+      "path": "mad4b-platform/modules/services/383-mad4b-ground-content-readiness.php",
+      "source_sha256": "a2c8b63af5c486c1261c45f110c6d19d35960ccf7def755708d2f38a2efcb4ba",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a2c8b63af5c486c1261c45f110c6d19d35960ccf7def755708d2f38a2efcb4ba",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 246,
+      "module": "admin-media-tools.php",
+      "path": "mad4b-platform/modules/services/admin-media-tools.php",
+      "source_sha256": "bdb3f347ebd9394022443f2b57afa1c77ae294e77e717b5085bd759989719b8d",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "bdb3f347ebd9394022443f2b57afa1c77ae294e77e717b5085bd759989719b8d",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 247,
+      "module": "admin-taxonomy-search.php",
+      "path": "mad4b-platform/modules/services/admin-taxonomy-search.php",
+      "source_sha256": "0abe7731d9f223fd7be0f0d75883c32cc45db3878a899e7056dd115cfcf3b47c",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "0abe7731d9f223fd7be0f0d75883c32cc45db3878a899e7056dd115cfcf3b47c",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 249,
+      "module": "attachment-request-memo.php",
+      "path": "mad4b-platform/modules/services/attachment-request-memo.php",
+      "source_sha256": "cbf9bedb3a6d8c0a9f826f0c0c36b3d0772ed0642ef17706e6642edcbcb54e40",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "cbf9bedb3a6d8c0a9f826f0c0c36b3d0772ed0642ef17706e6642edcbcb54e40",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 281,
+      "module": "fix-jquery-ui-core-admin.php",
+      "path": "mad4b-platform/modules/services/fix-jquery-ui-core-admin.php",
+      "source_sha256": "ab2dcecfc9510ba60e7bd0784b0b36f9438a75e23a710b0d432dcd8c20a9e166",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "ab2dcecfc9510ba60e7bd0784b0b36f9438a75e23a710b0d432dcd8c20a9e166",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": "ab2dcecfc9510ba60e7bd0784b0b36f9438a75e23a710b0d432dcd8c20a9e166",
+          "state": "legacy_match"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 282,
+      "module": "fix-taxonomy-counts-dynamic.php",
+      "path": "mad4b-platform/modules/services/fix-taxonomy-counts-dynamic.php",
+      "source_sha256": "f9ba2199f9f3478138f651af1ed87b11332e2e3d53668e29b707d8737229ec81",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "f9ba2199f9f3478138f651af1ed87b11332e2e3d53668e29b707d8737229ec81",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 283,
+      "module": "flight-scope-helper.php",
+      "path": "mad4b-platform/modules/services/flight-scope-helper.php",
+      "source_sha256": "4a577b33369151a58a3ef41fb58e876d19cd05edf15d2e4794c0a6a74ad21451",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "4a577b33369151a58a3ef41fb58e876d19cd05edf15d2e4794c0a6a74ad21451",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 287,
+      "module": "hostinger-auto-updates.php",
+      "path": "mad4b-platform/modules/services/hostinger-auto-updates.php",
+      "source_sha256": "2492da0336ed34b4377b2a2de882603280e0fde70df712b08fcd2ddef588a5bf",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "2492da0336ed34b4377b2a2de882603280e0fde70df712b08fcd2ddef588a5bf",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 289,
+      "module": "je-fix-missing-deps.php",
+      "path": "mad4b-platform/modules/services/je-fix-missing-deps.php",
+      "source_sha256": "a19eb1017e817587b7b41f5984a2cc924e28d440b66e1c214218f7341d350570",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "a19eb1017e817587b7b41f5984a2cc924e28d440b66e1c214218f7341d350570",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 297,
+      "module": "local-native-inquiry-handoff-v1.php",
+      "path": "mad4b-platform/modules/services/local-native-inquiry-handoff-v1.php",
+      "source_sha256": "594c67fd71e5090d49cbfa3e6c163dfb90f2665c6cc300db8471f373a31e8cb6",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "594c67fd71e5090d49cbfa3e6c163dfb90f2665c6cc300db8471f373a31e8cb6",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 299,
+      "module": "local-presentation-form6-validate-rest.php",
+      "path": "mad4b-platform/modules/services/local-presentation-form6-validate-rest.php",
+      "source_sha256": "40f897bd5d35e36a93d43f779ad2a255c47d5e26f6bb6a755c20c1a21bdb8c5c",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "40f897bd5d35e36a93d43f779ad2a255c47d5e26f6bb6a755c20c1a21bdb8c5c",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 306,
+      "module": "location-term-tools.php",
+      "path": "mad4b-platform/modules/services/location-term-tools.php",
+      "source_sha256": "4b80d852a580d1737be68d4cd9e450bd44fe9ea9f09ab6a97599a1ef07376d93",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "4b80d852a580d1737be68d4cd9e450bd44fe9ea9f09ab6a97599a1ef07376d93",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 318,
+      "module": "mad4b-responsive-presentation.php",
+      "path": "mad4b-platform/modules/services/mad4b-responsive-presentation.php",
+      "source_sha256": "8d1ef938905f002a9b730524bcc17e8c0c4dbe109eff101186326d0760899011",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "8d1ef938905f002a9b730524bcc17e8c0c4dbe109eff101186326d0760899011",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 320,
+      "module": "market-nationality-recommendations.php",
+      "path": "mad4b-platform/modules/services/market-nationality-recommendations.php",
+      "source_sha256": "c4fdc43755bbff46e6bc6ab1d2d7b5bd2a58bb9069240bddd7f3a24a6640ae0b",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "c4fdc43755bbff46e6bc6ab1d2d7b5bd2a58bb9069240bddd7f3a24a6640ae0b",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 324,
+      "module": "package-level-admin-controls.php",
+      "path": "mad4b-platform/modules/services/package-level-admin-controls.php",
+      "source_sha256": "992d92e97f5080152275e5adc6c07118006e265002235a0fc50844f7055e4f09",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "992d92e97f5080152275e5adc6c07118006e265002235a0fc50844f7055e4f09",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 351,
+      "module": "season-catalog-sync.php",
+      "path": "mad4b-platform/modules/services/season-catalog-sync.php",
+      "source_sha256": "5769e729cf8c52d08f0beb0cec25cf5f0c519540993f28f849783df0842e227e",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "5769e729cf8c52d08f0beb0cec25cf5f0c519540993f28f849783df0842e227e",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 352,
+      "module": "seo-readmore-widget.php",
+      "path": "mad4b-platform/modules/services/seo-readmore-widget.php",
+      "source_sha256": "51d7aa81032d258dea3392fef3301031b75a5ca5ba9df069ed8b0b2f82692d2c",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "51d7aa81032d258dea3392fef3301031b75a5ca5ba9df069ed8b0b2f82692d2c",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 357,
+      "module": "shared-product-legacy-dmc-bridge.php",
+      "path": "mad4b-platform/modules/services/shared-product-legacy-dmc-bridge.php",
+      "source_sha256": "96337fd9ad07c8c56b37e38c1800b3eb036278b39ec1fcaaa010f2b5a034f82c",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "96337fd9ad07c8c56b37e38c1800b3eb036278b39ec1fcaaa010f2b5a034f82c",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 358,
+      "module": "shared-product-organizations.php",
+      "path": "mad4b-platform/modules/services/shared-product-organizations.php",
+      "source_sha256": "d01c1f4b608eb9bf6844b21d62f70d9b9697f5799187a535a0c8a363e1604d84",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "d01c1f4b608eb9bf6844b21d62f70d9b9697f5799187a535a0c8a363e1604d84",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 359,
+      "module": "shared-product-partner-admin.php",
+      "path": "mad4b-platform/modules/services/shared-product-partner-admin.php",
+      "source_sha256": "cf46e489d842ef92312f9cfe2a6f2a7998faf515706367cd077f11676e7e48d7",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "cf46e489d842ef92312f9cfe2a6f2a7998faf515706367cd077f11676e7e48d7",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 361,
+      "module": "shared-product-territories.php",
+      "path": "mad4b-platform/modules/services/shared-product-territories.php",
+      "source_sha256": "efb356aa5a5f93d6a8b90b498c8447fa01050bb276e3d9b7c97a917ab8a99348",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "efb356aa5a5f93d6a8b90b498c8447fa01050bb276e3d9b7c97a917ab8a99348",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 362,
+      "module": "staging-map-script-scope.php",
+      "path": "mad4b-platform/modules/services/staging-map-script-scope.php",
+      "source_sha256": "883713e537a0e5db49be0e0399330c9837867f84e4e1e010f62480bd15f8769a",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "883713e537a0e5db49be0e0399330c9837867f84e4e1e010f62480bd15f8769a",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 369,
+      "module": "tripklik-mu-meta-admin-toolkit.php",
+      "path": "mad4b-platform/modules/services/tripklik-mu-meta-admin-toolkit.php",
+      "source_sha256": "3c33f9316b907ba5fd895c1720904e80953a1914f5e0f7296895afe3278b8777",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "3c33f9316b907ba5fd895c1720904e80953a1914f5e0f7296895afe3278b8777",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 377,
+      "module": "zz-local-ai-trace-20261024.php",
+      "path": "mad4b-platform/modules/services/zz-local-ai-trace-20261024.php",
+      "source_sha256": "25aa1ae2b0bd5d2f52cf238d440a3e5089d5c0cae4e55e21bd977cd19cece9fb",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "25aa1ae2b0bd5d2f52cf238d440a3e5089d5c0cae4e55e21bd977cd19cece9fb",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    },
+    {
+      "ordinal": 378,
+      "module": "zz-shared-product-program-legacy-aliases.php",
+      "path": "mad4b-platform/modules/services/zz-shared-product-program-legacy-aliases.php",
+      "source_sha256": "9444deadb889d82179db6477811c0f2b76af25b30c1f99822a33d1baf323a9df",
+      "sites": {
+        "toursdev": {
+          "canonical_sha256": "9444deadb889d82179db6477811c0f2b76af25b30c1f99822a33d1baf323a9df",
+          "legacy_sha256": null,
+          "state": "canonical_match"
+        },
+        "wayfa": {
+          "canonical_sha256": null,
+          "legacy_sha256": null,
+          "state": "absent"
+        }
+      },
+      "runtime_activation_authorized": false
+    }
+  ],
+  "counts": {
+    "toursdev": {
+      "canonical_match": 71,
+      "different": 1
+    },
+    "wayfa": {
+      "absent": 70,
+      "legacy_match": 2
+    }
+  },
+  "release_authorized": false,
+  "scope": "physical service files only; candidate source includes manager target reconciliation; no runtime or deployment assertion"
+}

@@ -16,7 +16,7 @@ import {
 import { buildBrowserExecutionReceipt, canonicalSha256 } from "./receipt.mjs";
 import { loadProviderContracts } from "./providers.mjs";
 import {
-  resolveSiteBrowserAdapter, assertSiteBindingUnchanged,
+  assertConfiguredBrowserTarget, resolveSiteBrowserAdapter, assertSiteBindingUnchanged,
   assertSitePlanBound, assertSiteResultBound
 } from "./site-adapter-resolver.mjs";
 import { approvedSiteDrivers } from "./site-driver-registry.mjs";
@@ -58,12 +58,17 @@ if (profileId && !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(profileId)) {
   process.exit(2);
 }
 
+const targetOrigin = process.env.MAD4B_BROWSER_TARGET_ORIGIN || "";
+const targetEnvironment = process.env.MAD4B_BROWSER_TARGET_ENVIRONMENT || "";
+const targetBound = Boolean(targetOrigin || targetEnvironment);
+if (targetBound) assertConfiguredBrowserTarget({ resource, siteOrigin: targetOrigin, environment: targetEnvironment });
 const session = await createMad4bMcpSession({ resource, accessToken });
 const capabilities = await session.callAbility("mad4b/browser-acceptance-capabilities", {});
 const approvedDrivers = approvedSiteDrivers();
 const configured = resolveSiteBrowserAdapter(capabilities, {
   requestedProfile: profileId, requestedExecutor: browserProvider, approvedDrivers
 });
+if (targetBound) assertConfiguredBrowserTarget({ resource, siteOrigin: targetOrigin, environment: targetEnvironment, selection: configured });
 if (configured.siteProviderContract === "mad4b.capability-browser-provider.v1") {
   const nativeProvider = capabilities.providers.find(row => row.provider_id === configured.siteProviderId);
   const expectedKeyId = nativeProvider?.capabilities?.browser_attestation_key_id;
@@ -167,6 +172,8 @@ try {
   console.log(JSON.stringify({
     contract: "mad4b.browser-live-execution.v1",
     profile_id: configured.profileId,
+    target_environment: targetBound ? targetEnvironment : null,
+    configured_target_bound: targetBound,
     site_provider_id: configured.siteProviderId,
     site_discovery_sha256: configured.discoverySha256,
     driver_id: configured.driverId,

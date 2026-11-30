@@ -25,6 +25,20 @@ TESTS = (
     "local-client-credential-lifecycle-runtime.php",
 )
 ROOT = Path(__file__).resolve().parent
+# Bind the runtime fixture lane to the actual registered read and job abilities.
+registration = (ROOT.parent / 'includes/trait-mad4b-scp-abilities-registration.php').read_text()
+grants = (ROOT.parent / 'includes/class-mad4b-scp-staging-write-grant-reconciliation.php').read_text()
+if "'mad4b/content-get-post'" not in registration or "'mad4b/content-job-create'" not in grants:
+    raise SystemExit('FAIL: registered content read/job ability missing from source')
+# Verify deferred report access checks on the exact current PHP source.
+deferred = (ROOT.parent / 'includes/class-mad4b-scp-deferred-admin-reports.php').read_text()
+for required in ("current_user_can( 'manage_options' )", "check_ajax_referer( 'mad4b_admin_report', 'nonce', false )", "'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' )", "wp_send_json_success( self::measure( $key ) )"):
+    if required not in deferred:
+        raise SystemExit('FAIL: deferred admin report access or dispatch guard missing: ' + required)
+client = (ROOT.parent / 'assets/deferred-admin-reports.js').read_text()
+for required in ("if (busy) return;", "credentials: 'same-origin'", "method: 'POST'", "nonce: root.dataset.nonce", "controller.abort()", "parsed.querySelectorAll('script')"):
+    if required not in client:
+        raise SystemExit('FAIL: deferred admin report client serialization or response guard missing: ' + required)
 php = shutil.which("php")
 if not php:
     raise SystemExit("FAIL: trusted PHP executable unavailable")

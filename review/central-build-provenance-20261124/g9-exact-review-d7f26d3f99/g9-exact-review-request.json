@@ -1,0 +1,201 @@
+{
+  "archive_sha256": "9a4253baf008f867cce0f5591839e33700ffab8b783d34f3d27249f6c0771637",
+  "authorizing": false,
+  "contract": "mad4b.central-build-reconciliation-observation.v1",
+  "evidence_bundle_sha256": "0d8fc5a7b35c580c14856d51e2c813e6e86339facdf60a046e1a847dac272053",
+  "exact_match_count": 19,
+  "g9_matrix": {
+    "checks": 16,
+    "state": "PASS"
+  },
+  "g9_original_gate": "FAIL",
+  "gate_results": {
+    "canonical_package_receipt": "PASS",
+    "exact_source_verification": "PASS",
+    "g9_delivery_contract": "FAIL",
+    "isolated_zip_runtime_integrity": "BLOCKED",
+    "php74_tree_syntax": "BLOCKED",
+    "php83_tree_syntax": "BLOCKED"
+  },
+  "historical_evidence_modified": false,
+  "historical_g9_delivery_sha256": "b97f03e53c66adccbe19d30b454a35123f8db0cd3ae237c56c2a5655d62b064a",
+  "independent_review_required": true,
+  "installation_performed": false,
+  "inventory_count": 22,
+  "php83_build_checks_passed": 13,
+  "php83_build_files_checked": 1693,
+  "previous_review_request": "review/central-build-provenance-20261124/g9-exact-review-dfb5ebe1e9/g9-exact-review-request.json",
+  "production_authorized": false,
+  "release_certified": false,
+  "review_items": [
+    {
+      "archived_blob": "c3ce1d2ea0816a128fa706dad4f88198b05a7c8e",
+      "archived_bytes": 60111,
+      "authorizing": false,
+      "current_blob": "f1ed501dc50686aeff06e39af7d9a020ba8e8248",
+      "current_bytes": 60528,
+      "current_sha256": "889e5db65f937d6a56c62c78a185e7372911165f19374c40e388671ced2ebe76",
+      "delta_sha256": "eb1a300efb475d9b13b095cc6a3a0b76da76677db2e688c2ca40bbb7b0add271",
+      "delta_text": "--- a/.github/workflows/feature-007-spec-ci.yml\n+++ b/.github/workflows/feature-007-spec-ci.yml\n@@ -692,6 +692,12 @@\n           php -l \"$PLUGIN/tests/g8-adaptive-automatic-handoffs.php\"\n           php \"$PLUGIN/tests/g8-adaptive-automatic-handoffs.php\"\n           php \"$PLUGIN/tests/adaptive-runtime-convergence-runtime.php\"\n+          php -l \"$PLUGIN/tests/schema-lifecycle-noop-runtime.php\"\n+          php \"$PLUGIN/tests/schema-lifecycle-noop-runtime.php\"\n+          php -l \"$PLUGIN/tests/skill-provider-noop-status-runtime.php\"\n+          php \"$PLUGIN/tests/skill-provider-noop-status-runtime.php\"\n+          php -l \"$PLUGIN/tests/staging-schema-manual-resume-runtime.php\"\n+          php \"$PLUGIN/tests/staging-schema-manual-resume-runtime.php\"\n           php \"$PLUGIN/tests/certification-pack-registry-contract.php\"\n           php \"$PLUGIN/tests/crypto-profile-runtime.php\"\n           php \"$PLUGIN/tests/restore-epoch-runtime.php\"\n",
+      "historical_commit": "ebd4efaaa583e07533c69c4d88f329556dc64f8d",
+      "historical_sha256": "c7216a6f73d1cf4c461919e1d1085e69479af75b56474db33df473f90f84ad04",
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "php83_added_regression_observation": {
+        "php74_state": "RUNNER_UNAVAILABLE_AT_RECHECK",
+        "state": "PASS",
+        "tests": 3,
+        "version": "8.3.37"
+      },
+      "regression_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-ability-collision-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-boot-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-fleet-rollout-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-partial-ability-registration-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-state-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-security-source-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skill-provider-noop-status-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-schema-manual-resume-runtime.php"
+      ],
+      "review_state": "PENDING_INDEPENDENT_REVIEW",
+      "state": "ADDITIVE_TEST_COMMANDS_REVIEW_REQUIRED"
+    },
+    {
+      "archived_blob": "349092ecf6ff8a69ff314d7c747bdd40831aa4d8",
+      "archived_bytes": 55074,
+      "authorizing": false,
+      "current_blob": "28395025ebca1cbf121aba60ac716023c06b786b",
+      "current_bytes": 69699,
+      "current_exact_review_present": false,
+      "current_sha256": "112451f6580d6b9fcfec20b14c8a51b35008caa355863894f0ebff1a66fed91b",
+      "delta_sha256": "9fc8fc5d387fca4392f5c71db461eff590937d67263b5b55590a6d0cc1c8b322",
+      "historical_commit": "e4dc83794542d5d85e4eb9c3c931b0cac211b068",
+      "historical_sha256": "08b706dc15256d56bc33ec94082e2744fec84deee2f2dcaaabf4b2569a317212",
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "previous_reviewed_blob": "e4ff0bd4f81e2540bb27cc9474ad6df476f22d4b",
+      "previous_reviewed_commit": "405132eddaa873e68bbdc0128eaedc60027d0f00",
+      "regression_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-ability-collision-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-boot-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-fleet-rollout-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-partial-ability-registration-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-state-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-security-source-contract.py"
+      ],
+      "review_state": "PENDING_INDEPENDENT_REVIEW",
+      "reviewed_base_delta_sha256": "de93aa02e47456c9cbf2939f104dd29e26ad89ecf3f141ec5d65bec200dd4ee1",
+      "reviewed_base_delta_text": "--- a/wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php\n+++ b/wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php\n@@ -3,7 +3,7 @@\n  * Plugin Name: MAD4B Site Control Plane\n  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress\n  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.\n- * Version: 0.4.0-rc.129\n+ * Version: 0.4.130\n  * Requires at least: 6.9\n  * Requires PHP: 7.4\n  * Author: MAD4B\n@@ -18,6 +18,8 @@\n // PR813's early privacy fence must survive foreign REST/CLI zero-touch routes.\n // Its source is already present; preserve all newer PR814 security hooks.\n require_once __DIR__ . '/includes/class-mad4b-scp-private-operations-boundary.php';\n+// Register only original Fluent lifecycle callbacks, including portable sites.\n+require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';\n \n // Request-local, O(1) bootstrap timing markers. No persistent cache, DB\n // writes, user context, file hashing or authority changes. The registration\n@@ -25,7 +27,7 @@\n // attribution; this does not claim to measure other plugins or proxy latency.\n if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );\n \n-define( 'MAD4B_SCP_VERSION', '0.4.0-rc.129' );\n+define( 'MAD4B_SCP_VERSION', '0.4.130' );\n define( 'MAD4B_SCP_FILE', __FILE__ );\n define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );\n // Lightweight, source-verified JetEngine Tour Highlights consumer.\n@@ -205,6 +207,10 @@\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-season-calendar.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-content-readiness-alerts.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-frontend-impact-priority.php';\n+// Passive observation is available in every environment; the existing\n+// preparation, capture and external delivery policy remains unchanged.\n+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-event-automation.php';\n+add_action('wp_abilities_api_init',array('MAD4B_SCP_Readiness_Event_Automation','register_observation'),39);\n // Readiness Pre-Activation is staged as an additive capability only.\n if ( 'staging' === wp_get_environment_type() ) {\n \trequire_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-integrations.php';\n@@ -276,6 +282,8 @@\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-wordpress-domain-coverage.php';\n require_once MAD4B_SCP_DIR . 'includes/domains/class-mad4b-scp-domain-native-providers.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-dynamic-recovery.php';\n+// Provider readiness is an independent read surface, not a Content Job dependency.\n+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-provider-readiness-matrix.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-content-jobs.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-intent-registry.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-artifacts.php';\n@@ -582,6 +590,8 @@\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operation-registry.php';\n // Source-only bounded catalog review; never installs or activates a Provider.\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-native-source-release-review.php';\n+// Preserve historical Host ticket validation and deny-only Ability; no execution authority.\n+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-native-host-source-release-review.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-semantic-intent-router.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operation-pipeline.php';\n // Company-specific inventory/readback abilities are owned by the Company Management Add-on.\n@@ -703,6 +713,11 @@\n MAD4B_SCP_WP_Native_Build::boot();\n MAD4B_SCP_Adapter_Registry::boot_ability_registration();\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-servers.php';\n+// Original host review readers only; no remote enrollment or write projection.\n+if ( class_exists( 'MAD4B_Host_V3_Owner_Console', false ) && class_exists( 'MAD4B_Host_V3_Remote_Handoff', false ) ) {\n+    require_once MAD4B_SCP_DIR . 'includes/class-mad4b-authority-enrollment-read-interface.php';\n+    require_once MAD4B_SCP_DIR . 'includes/class-mad4b-central-bootstrap-request.php';\n+}\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-mu-bootstrap-refresh.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-runtime-conflict-guard.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-runtime-recovery.php';\n@@ -722,6 +737,8 @@\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-live-truth.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-staging-certification.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operational-remediation.php';\n+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-original305-incident-review.php';\n+MAD4B_SCP_Original305_Incident_Review::boot();\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-cso01-read-foundation.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-local-transport-policy.php';\n require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-cso-scope.php';\n@@ -908,6 +925,7 @@\n \tMAD4B_SCP_Dependency_Impact_Graph::boot();\n \tMAD4B_SCP_Operation_Registry::boot();\n \tMAD4B_SCP_Native_Source_Release_Review::boot();\n+\tMAD4B_SCP_Native_Host_Source_Release_Review::boot();\n \tMAD4B_SCP_Company_Code_Reconciliation::boot();\n \tMAD4B_SCP_Operation_Pipeline::boot();\n \tMAD4B_SCP_Provider_Autopilot::boot();\n",
+      "state": "SOURCE_DELTA_REVIEW_REQUIRED"
+    },
+    {
+      "archived_blob": "98fcb23c865d2fc5c2d6b161da931fdbc4f56284",
+      "archived_bytes": 17987,
+      "authorizing": false,
+      "current_blob": "67647f901ad3cab566501fb69589960a119fbfba",
+      "current_bytes": 18804,
+      "current_sha256": "2971c0fb2b3b629fee433341152cedaaccee72c12372408c2d45aec747aa615e",
+      "delta_sha256": "fbc69a71fd87dda79e1ef2701f941a0ed69a38d320a6a3a14dc735b50c84bea2",
+      "delta_text": "--- a/wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php\n+++ b/wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php\n@@ -42,6 +42,17 @@\n g9_check( ! is_wp_error( $anchor ) && $anchor['revision'] === 1, 'committed anchor' );\n $initial_file = $dir . '/resilience-' . $binding['site_uuid'] . '-1-staging.json';\n $older_valid_file = file_get_contents( $initial_file );\n+// A saturated shared anchor must not compromise existing rollout history.\n+$capacityMarker = $GLOBALS['g9_options'][MAD4B_SCP_Resilience_Anchor::MIRROR_OPTION];\n+g9_error(MAD4B_SCP_Resilience_Anchor::transact($binding,1,static function($record){\n+    $record['scopes']['fixture:capacity']=array('payload'=>str_repeat('x',MAD4B_SCP_Resilience_Anchor::MAX_BYTES));\n+    return $record;\n+}),'capacity');\n+g9_check(file_get_contents($initial_file)===$older_valid_file,'capacity failure preserves external file');\n+g9_check($GLOBALS['g9_options'][MAD4B_SCP_Resilience_Anchor::MIRROR_OPTION]===$capacityMarker,'capacity failure preserves database mirror');\n+g9_check(MAD4B_SCP_Resilience_Anchor::read($binding)===$anchor,'capacity failure preserves original verified anchor');\n+echo \"ANCHOR_CAPACITY_ISOLATION_CASES: 4/4 PASS\\n\";\n+\n g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 0, function ( $current ) { return $current; } ), 'revision_conflict' );\n g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 1, function ( $current ) { $current['scopes'] = array(); return $current; } ), 'history_truncation' );\n g9_error( MAD4B_SCP_Resilience_Anchor::transact( $binding, 1, function ( $current ) {\n",
+      "historical_commit": "2d22958e8b4c0d49f975e83169ecd92042053841",
+      "historical_sha256": "5393b9ab68b372c7a9cfd45147b182cc2b6e07f3ffee2c74358eaf97c8b1b4bd",
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php",
+      "regression_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-ability-collision-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-boot-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-fleet-rollout-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-partial-ability-registration-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-state-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-security-source-contract.py"
+      ],
+      "review_state": "PENDING_INDEPENDENT_REVIEW",
+      "state": "SOURCE_DELTA_REVIEW_REQUIRED"
+    }
+  ],
+  "review_registry_modified": false,
+  "source_commit_sha": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05",
+  "supplemental_local_observations": {
+    "authorizing": false,
+    "bootstrap_delta_regressions": {
+      "assertions_passed": 73,
+      "authorizing": false,
+      "network_disabled": true,
+      "original_gate_results_changed": false,
+      "php_version": "8.3.37",
+      "read_only_mount": true,
+      "runner_image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+      "source_commit_sha": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05",
+      "state": "PASS",
+      "tests": [
+        {
+          "assertions_passed": 14,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php",
+          "sha256": "936e224f4d56bfdd21ce742601647be34a51c82430354f0ad736fe50fa8fb73b",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 6,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php",
+          "sha256": "51fc49632d6e03c26d91def5d00bf7cb86f1677204de6b55fac76c3ef3c06e57",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 6,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-platform-forwarder-runtime.php",
+          "sha256": "586bc6f0f093908be49142e4b07136ea3fe23b11ab337958ebf3a067681cb549",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 6,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php",
+          "sha256": "7b0a6353ed7f31691f76d0c6750a48403b5421532b17a06826f10c5e0c028b97",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 12,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php",
+          "sha256": "e8e75f4df7f769dbfad03afc8fb1e398d6c7766dfdae4c636bd6c3082551d981",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 16,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php",
+          "sha256": "5ca161b88f8cd0b28871baacdf68629d5becb27f541df41864255cc590dd5e25",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 13,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php",
+          "sha256": "5ba033c7e5a3a9143962bdb6bba56164b5a8e9fe3e98b50e9ca4c6e1b10a6a28",
+          "state": "PASS"
+        }
+      ]
+    },
+    "isolated_zip_runtime": {
+      "archive_sha256": "9a4253baf008f867cce0f5591839e33700ffab8b783d34f3d27249f6c0771637",
+      "exit_code": 0,
+      "network_disabled": true,
+      "php_version_family": "8.3",
+      "read_only_mount": true,
+      "runner_image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+      "state": "PASS",
+      "verifier_sha256": "066aaa0f624f15d54965a5f7057dbacbfe0c36fbc690eb67218a308e118152c2"
+    },
+    "mandatory_gate_reuse_authorized": false,
+    "original_gate_results_changed": false,
+    "php74_syntax": {
+      "all_paths_and_sha256_equal": true,
+      "files_checked": 1693,
+      "fresh_execution_on_target_head": false,
+      "log_sha256": "0d5f9bf5b49e1a5c3b28ce195ab69cdb5ea7670d205148fa150b7a9f9ef2ec73",
+      "php_version": "7.4.33",
+      "runner_currently_available": false,
+      "state": "PASS_OBSERVED_ON_IDENTICAL_PHP_BYTES"
+    }
+  }
+}

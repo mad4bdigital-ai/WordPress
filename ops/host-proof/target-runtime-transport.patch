@@ -1,0 +1,29 @@
+--- a/company-native-host-proof.py
++++ b/company-native-host-proof.py
+@@ -114,6 +114,17 @@
+  if binding is not None:
+   if not isinstance(binding,dict) or binding.get('site_uuid')!=central.get('site_uuid') or binding.get('canonical_origin')!=central.get('origin'):
+    raise RuntimeError('EXACT_REPLACEMENT_RUNTIME_SITE_IDENTITY_MISMATCH')
++  kind=binding.get('transport_kind')
++  ssh_fields=any(key in binding for key in ('target_ssh_principal','wordpress_root','credential_ref'))
++  docker_fields=any(key in binding for key in ('target_container','coolify_service_uuid'))
++  if ssh_fields and docker_fields:
++   raise RuntimeError('TARGET_RUNTIME_TRANSPORT_AMBIGUOUS')
++  if kind=='hostinger_ssh_wpcli':
++   if docker_fields or not all(binding.get(key) for key in ('target_host_id','target_ssh_principal','wordpress_root','credential_ref')):
++    raise RuntimeError('SSH_RUNTIME_BINDING_INCOMPLETE_OR_CONFLICTING')
++   raise RuntimeError('SSH_RUNTIME_REQUIRES_NATIVE_REMOTE_HOST_PROOF')
++  if kind is not None or ssh_fields:
++   raise RuntimeError('TARGET_RUNTIME_TRANSPORT_UNSUPPORTED')
+   expected_db=binding.get('target_database')
+   if not isinstance(expected_db,str) or not re.fullmatch(r'[a-z0-9_]{4,90}',expected_db):
+    raise RuntimeError('TARGET_DATABASE_BINDING_INVALID')
+@@ -132,6 +143,8 @@
+   if not isinstance(cname,str) or not re.fullmatch(r'[a-f0-9]{64}',cname):
+    raise RuntimeError('ORIGINAL_DYNAMIC_RUNTIME_ID_INVALID')
+  else:
++  if str(scope.get('registry_binding','')).startswith('hosting-'):
++   raise RuntimeError('HOSTING_TARGET_RUNTIME_BINDING_REQUIRED')
+   cname=company+'-'+env+'-php';expected_db=None
+   if not isinstance(cname,str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{3,90}-php',cname):
+    raise RuntimeError('TARGET_CONTAINER_FORMAT_INVALID')

@@ -191,6 +191,29 @@ $GLOBALS['mad4b_context_options'][ MAD4B_SCP_Context_Authority::ASSETS_OPTION ][
 	'review_note' => 'Preserve exact review on unchanged provider version.',
 	'status' => 'ready',
 );
+// A legacy reuse request has no fresh normalized bytes. Do not allow it
+// to assert the old hash or restore old review from metadata alone.
+$before_options=$GLOBALS['mad4b_context_options'];
+$before_events=MAD4B_SCP_Audit::$events;
+$reuse_input=array('file_id'=>$reuse_file_id,'parent_folder_id'=>'reuse-folder-fixture',
+ 'title'=>'Reusable Brand Context','path'=>'Reuse Fixture/Reusable Brand Context','mimeType'=>'text/plain',
+ 'modifiedTime'=>$reuse_version,'content_hash'=>$reuse_hash,'content_complete'=>true,'reuse_existing'=>true);
+$bad_reuse=MAD4B_SCP_Context_Authority::replace_source_assets($reuse_source_id,[$reuse_input],
+ ['complete'=>true,'scan_generation'=>str_repeat('9',64)]);
+mad4b_scan_assert(is_wp_error($bad_reuse)&&$GLOBALS['mad4b_context_options']===$before_options,
+ 'Metadata-only Google Drive reuse must not mutate registry.');
+$reuse_input['normalized_text']='different bytes';
+$bad_reuse=MAD4B_SCP_Context_Authority::replace_source_assets($reuse_source_id,[$reuse_input],
+ ['complete'=>true,'scan_generation'=>str_repeat('9',64)]);
+mad4b_scan_assert(is_wp_error($bad_reuse)&&$GLOBALS['mad4b_context_options']===$before_options,
+ 'Mismatched normalized bytes must not reuse prior review.');
+$reuse_input['normalized_text']='previous normalized provider content';
+$reuse_input['mimeType']='application/pdf';
+$bad_reuse=MAD4B_SCP_Context_Authority::replace_source_assets($reuse_source_id,[$reuse_input],
+ ['complete'=>true,'scan_generation'=>str_repeat('9',64)]);
+mad4b_scan_assert(is_wp_error($bad_reuse)&&$GLOBALS['mad4b_context_options']===$before_options,
+ 'Changed MIME cannot reuse old classification.');
+echo "PASS exact Drive reuse denial cases\n";
 $reuse_result = MAD4B_SCP_Context_Authority::replace_source_assets(
 	$reuse_source_id,
 	array(
@@ -202,11 +225,12 @@ $reuse_result = MAD4B_SCP_Context_Authority::replace_source_assets(
 			'mimeType' => 'text/plain',
 			'modifiedTime' => $reuse_version,
 			'content_hash' => $reuse_hash,
+			'normalized_text' => 'previous normalized provider content',
 			'content_complete' => true,
 			'content_bytes' => 36,
 			'normalization_status' => 'reused',
 			'normalization_reason' => 'unchanged_provider_version',
-			'reuse_existing' => true,
+			'reuse_existing' => false,
 		),
 	),
 	array(

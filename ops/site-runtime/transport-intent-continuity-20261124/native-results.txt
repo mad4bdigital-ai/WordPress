@@ -1,0 +1,5 @@
+PASS no rate native transport options
+PASS direct transport request only
+PASS rate context available
+PASS not booking authority
+PASS unknown group denied

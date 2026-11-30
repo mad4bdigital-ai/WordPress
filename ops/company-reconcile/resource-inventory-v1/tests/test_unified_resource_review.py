@@ -1,0 +1,152 @@
+import unittest
+from unified_resource_review import combine,review_target,SOURCE
+
+class UnifiedReview(unittest.TestCase):
+    def setUp(self):
+        self.source={'company':'tours-central','environment':'staging','site_uuid':'source','origin':'https://tours.dev.mad4b.com'}
+        self.target={'company':'fixture','environment':'staging','site_uuid':'target','origin':'https://fixture.invalid'}
+        self.registry={SOURCE:self.source,'fixture:staging':self.target}
+        self.base={'source_site_uuid':'source','target_site_uuid':'target','target_origin':self.target['origin'],'target_environment':'staging',
+                   'read_only':True,'authorizing':False,'mutation_performed':False}
+        self.resource={**self.base,'contract':'mad4b.company.resource.reconcile.observation.v1','reconcile_closure_accepted':False}
+        self.schema={**self.base,'contract':'mad4b.database.structural-census-comparison.v1','complete_schema_verified':False}
+    def test_combined_partial_never_closure(self):
+        row=review_target(self.target,self.source,self.resource,self.schema)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        self.assertEqual(doc['resource_compared_count'],1)
+        self.assertEqual(doc['schema_compared_count'],1)
+        self.assertFalse(doc['complete_reconciliation_verified'])
+        self.assertFalse(row['tenant_business_rows_compared'])
+    def test_missing_is_not_parity(self):
+        doc=combine('a'*40,self.registry,{})
+        self.assertEqual(doc['registered_environment_count'],2)
+        self.assertEqual(doc['environments']['fixture:staging']['schema_state'],'NOT_OBSERVED')
+    def test_wrong_identity(self):
+        with self.assertRaises(ValueError):review_target(self.target,self.source,dict(self.resource,target_site_uuid='other'))
+        with self.assertRaises(ValueError):review_target(self.target,self.source,census=dict(self.schema,target_environment='production'))
+    def test_metadata_only(self):
+        m={'contract':'mad4b.database.inventory-observation.v1','target':self.target,'read_only':True,'authorizing':False,'mutation_performed':False}
+        row=review_target(self.target,self.source,metadata=m)
+        self.assertEqual(row['schema_state'],'TARGET_METADATA_ONLY')
+        self.assertIsNone(row['schema_review'])
+    def test_stale_preflight_rejected(self):
+        with self.assertRaises(ValueError):combine('a'*40,self.registry,{}, {'contract':'mad4b.release-source-reconciliation-preflight.v1','source':{'immutable_git_sha':'b'*40}})
+    def test_authorizing_observation_rejected(self):
+        with self.assertRaises(ValueError):review_target(self.target,self.source,dict(self.resource,authorizing=True))
+    def test_fleet_coverage_includes_unobserved(self):
+        coverage={k:{'target':v,'resource_reader_state':'UNOBSERVED'} for k,v in self.registry.items()}
+        doc=combine('a'*40,self.registry,{},coverage=coverage)
+        self.assertEqual(doc['environments']['fixture:staging']['reader_coverage']['resource_reader_state'],'UNOBSERVED')
+        with self.assertRaises(ValueError):combine('a'*40,self.registry,{},coverage={})
+    def test_original_catalog_preserves_target_only(self):
+        from unified_resource_review import attach_schema_catalog
+        from compare import digest
+        c=dict(self.schema,tables=[{'table':'local_table','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'a'*64}])
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{},'a'*40)
+        self.assertEqual(row['database_resource_catalog']['schema_state_breakdown']['PRESERVE_TARGET_ONLY'],{'PRESERVE_TARGET_ONLY':1})
+        self.assertFalse(row['database_resource_catalog']['tables'][0]['migration_eligible'])
+        with self.assertRaises(ValueError):attach_schema_catalog(row,{'references':{'source_commit':'b'*40}},'a'*40)
+
+    def test_archive_recompose_exact_digest(self):
+        from unified_resource_review import enrich_archive
+        from compare import digest
+        c=dict(self.schema,tables=[{'table':'local_table','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'a'*64}])
+        row=review_target(self.target,self.source,census=c)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        result=enrich_archive(doc,'fixture:staging',{})
+        self.assertTrue(result['historical_observation_reused'])
+        self.assertFalse(result['archived_evidence_recomposition']['fresh_live_observation'])
+        self.assertNotIn('database_resource_catalog',doc['environments']['fixture:staging'])
+        body=dict(result);sha=body.pop('review_sha256');self.assertEqual(sha,digest(body))
+        with self.assertRaises(ValueError):enrich_archive(dict(doc,resource_compared_count=999),'fixture:staging',{})
+    def test_archive_reject_mixed_source(self):
+        from unified_resource_review import enrich_archive
+        c=dict(self.schema,tables=[])
+        doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,census=c)})
+        with self.assertRaises(ValueError):enrich_archive(doc,'fixture:staging',{'references':{'source_commit':'b'*40}})
+        with self.assertRaises(ValueError):enrich_archive(doc,'fixture:staging',{}, {}, {})
+
+    def test_evidence_summary_keeps_unknown_environment(self):
+        from unified_resource_review import evidence_summary
+        from compare import digest
+        doc=combine('a'*40,self.registry,{})
+        out=evidence_summary(doc)
+        target=next(x for x in out['environments'] if x['environment_key']=='fixture:staging')
+        self.assertEqual(target['resource_state'],'NOT_OBSERVED')
+        self.assertIsNone(target['schema_summary'])
+        self.assertFalse(out['fresh_live_observation'])
+        body=dict(out);h=body.pop('summary_sha256');self.assertEqual(h,digest(body))
+        with self.assertRaises(ValueError):evidence_summary(dict(doc,source_commit='b'*40))
+    def test_summary_retains_observed_family_without_claimed_mapping(self):
+        from unified_resource_review import evidence_summary
+        r=dict(self.resource,checks=[{'state':'PARTIAL_INVENTORY_ONLY'}],observations={
+            'definition_reconciliation_review':{'families':{'unclassified:glossary':{
+                'state':'OBSERVED','candidates':[],'identity_kind':'candidate_label_only',
+                'source_only_definition_count':0,'target_only_definition_count':0,'ambiguous_identity_count':1}}}})
+        doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,resources=r)})
+        out=evidence_summary(doc)
+        family=next(x for x in out['environments'] if x['environment_key']=='fixture:staging')['definition_families'][0]
+        self.assertEqual(family['observed_family'],'unclassified:glossary')
+        self.assertFalse(family['catalog_family_binding_verified'])
+    def test_summary_catalog_counts_bound_to_census(self):
+        from unified_resource_review import evidence_summary,attach_schema_catalog
+        from compare import digest
+        c=dict(self.schema,tables=[{'table':'local_table','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'a'*64}])
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{},'a'*40)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        out=evidence_summary(doc)
+        self.assertEqual(next(x for x in out['environments'] if x['environment_key']=='fixture:staging')['schema_summary']['table_count'],1)
+        row['database_resource_catalog']['state_counts']={}
+        bad=combine('a'*40,self.registry,{'fixture:staging':row})
+        with self.assertRaises(ValueError):evidence_summary(bad)
+
+    def test_completed_review_host_event_output(self):
+        from unified_resource_review import output_review
+        doc=combine('a'*40,self.registry,{})
+        event=output_review(doc,self.registry,host_observation=True)
+        self.assertEqual(event['state'],'NEW_OBSERVATION_PREPARED')
+        self.assertEqual(event['observation']['summary']['original_review_sha256'],doc['review_sha256'])
+        self.assertFalse(event['published'])
+        with self.assertRaises(ValueError):output_review(doc,host_observation=True)
+        with self.assertRaises(ValueError):output_review(doc,self.registry,host_observation=True,summary=True)
+
+    def test_database_metadata_projects_without_schema_or_execution_claim(self):
+        from unified_resource_review import output_review
+        m={'contract':'mad4b.database.inventory-observation.v1','target':self.target,
+           'read_only':True,'authorizing':False,'mutation_performed':False,
+           'operation':'database.schema.inventory.read','state':'WORDPRESS_DATABASE_METADATA_OBSERVED',
+           'reader':'cross_ssh_wpcli','table_count':12,'endpoint_sha256':'a'*64,
+           'snapshot_sha256':'b'*64,'readiness_sha256':'c'*64,'provider_observation_sha256':'d'*64,
+           'native_sql_endpoint_verified':False,'backup_execution_ready':False,'execution_authorized':False}
+        def project(value):
+            row=review_target(self.target,self.source,metadata=value)
+            doc=combine('a'*40,self.registry,{'fixture:staging':row})
+            return output_review(doc,self.registry,host_observation=True)
+        result=project(m)
+        target=next(x for x in result['observation']['summary']['environments'] if x['environment_key']=='fixture:staging')
+        self.assertEqual(target['database_metadata_summary']['table_count'],12)
+        self.assertFalse(target['database_metadata_summary']['execution_authorized'])
+        self.assertIsNone(target['schema_summary'])
+        self.assertFalse(result['published'])
+        for change in ({'execution_authorized':True},{'reader':'unregistered'},{'table_count':True},
+                       {'snapshot_sha256':'invalid'},{'operation':'database.write'}):
+            with self.subTest(change=change),self.assertRaisesRegex(ValueError,'DATABASE_METADATA_EVIDENCE_INVALID'):
+                project(dict(m,**change))
+
+class CoverageProjection(unittest.TestCase):
+    def test_exact_coverage_visible_without_execution(self):
+        from unified_resource_review import evidence_summary
+        source={'company':'tours-central','environment':'staging','site_uuid':'source','origin':'https://tours.dev.mad4b.com'}
+        target={'company':'fixture','environment':'production','site_uuid':'target','origin':'https://fixture.invalid'}
+        registry={SOURCE:source,'fixture:production':target}
+        coverage={k:{'target':v,'resource_reader_state':'CENTRAL_SOURCE' if k==SOURCE else 'ORIGINAL_PINNED_RESOURCE_READ',
+            'local_database_binding_observed':k==SOURCE,'host_authority_required_globally':False,
+            'operation_specific_admission_required':True,'authorizing':False} for k,v in registry.items()}
+        row=evidence_summary(combine('a'*40,registry,{},coverage=coverage))['environments'][0]
+        self.assertEqual(row['reader_coverage_summary']['state'],'ORIGINAL_PINNED_RESOURCE_READ')
+        self.assertFalse(row['reader_coverage_summary']['authorizing'])
+        self.assertEqual(row['resource_state'],'NOT_OBSERVED')
+        coverage['fixture:production']['authorizing']=True
+        with self.assertRaises(ValueError):evidence_summary(combine('a'*40,registry,{},coverage=coverage))

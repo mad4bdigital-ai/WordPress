@@ -1,0 +1,14 @@
+test_cross_component (__main__.Tests.test_cross_component) ... ok
+test_duplicate (__main__.Tests.test_duplicate) ... ok
+test_exact (__main__.Tests.test_exact) ... ok
+test_not_missing (__main__.Tests.test_not_missing) ... ok
+test_selection (__main__.Tests.test_selection) ... ok
+test_symlink (__main__.Tests.test_symlink) ... ok
+test_traversal (__main__.Tests.test_traversal) ... ok
+test_wrong_bytes (__main__.Tests.test_wrong_bytes) ... ok
+test_wrong_component (__main__.Tests.test_wrong_component) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK

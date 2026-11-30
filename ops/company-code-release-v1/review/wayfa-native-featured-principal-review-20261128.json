@@ -1,0 +1,74 @@
+{
+  "contract": "mad4b.native-principal-source-review.v1",
+  "source_commit": "745fd071b521182be4ea5b299a4a79841049ad2e",
+  "target": "wayfatours:production",
+  "site_uuid": "a3a7cc36-db7e-4a14-8456-b41857def05c",
+  "scope": "media/set-featured",
+  "observed_files": [
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_sha256": "aea98e002a1512a71e01a1a90411a04900c367bbb1233f34fa9407109b29b23c",
+      "live_sha256": "376da64e3375050857c74b2a27f814083580e2ba50df49e64a42e44445122b5f",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mutation-principal.php",
+      "source_sha256": "389d1c8347563e0d1c38413f21fbb78a735bee5ed59cd19642c129fa01b4b5c8",
+      "live_sha256": "719e21aa9165d092cbed5bea531b9c338acb63f8253cb92db1b539f35dbd0f82",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-policy.php",
+      "source_sha256": "b378a967fce04329e8ccf2cbb0e34c80549344b99386d1bf67b33671c3ae2490",
+      "live_sha256": "76a2b1d383c05f425e37c7cb6fa889ff2bded4f0ebcf28dd9e27b3768358b78a",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "source_sha256": "1852a79d2905ee344c462b1dca6ca93f935e228d2637cb94f79d94bc84803d21",
+      "live_sha256": "7397378a5fcc4bebc1f112086a76477c4868f17666bd971579a03c3006ddce7a",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-execution-commit-guard.php",
+      "source_sha256": "9653ad884c1e520ebb3b7e13ff2ada616f57dc78c4040970595f34948e362f80",
+      "live_sha256": "dcc523b112e3c157dcaf9e704b4f49bfab4530631f26c684bc203f0fdab02075",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reversible-adapter-mutations.php",
+      "source_sha256": "c2276b523cf647d042832edad0df75c88e0126a7a69ce58fc6045ad3047e4db3",
+      "live_sha256": "51a4fb77745331f6b701acdbf6289ec2d294919b3b400dd24ccf6f10ce06527d",
+      "state": "DRIFT"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-media-adapter.php",
+      "source_sha256": "57ed4d094a5ffc17f85e3c701e18202de8d0828052823b1394505db0b1c2783e",
+      "live_sha256": "57ed4d094a5ffc17f85e3c701e18202de8d0828052823b1394505db0b1c2783e",
+      "state": "MATCH"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php",
+      "source_sha256": "f3e24524fb2be88ad9da0910021bd356d80336f5425d7dbbee045ceee7c2c02b",
+      "live_sha256": "8dae5579ee16570a9d2dd7acc59d14ea8efc650b8cca8f65aa177292ab21eeba",
+      "state": "DRIFT"
+    }
+  ],
+  "source_live_match_count": 1,
+  "source_live_drift_count": 7,
+  "dependency_closure_complete": false,
+  "live_mutation_performed": false,
+  "deployment_authorized": false,
+  "review_note": "Existing registered media adapter matches; declaration and journal principal differ. No single-file replacement or authorization change. Full original package compatibility and release admission remain necessary.",
+  "isolated_checks": {
+    "native_featured_principal": 14,
+    "production_native_cli": 18,
+    "production_native_session": 7,
+    "explicit_kill_switch": 4,
+    "native_gateway_route": 12,
+    "central_write_catalog": 5,
+    "total": 60,
+    "passed": 60
+  },
+  "disposable_wordpress_mutation_and_rollback_test": "NOT_RUN"
+}

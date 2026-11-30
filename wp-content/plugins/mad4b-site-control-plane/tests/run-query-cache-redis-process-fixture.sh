@@ -1,0 +1,119 @@
+#!/bin/bash
+# Isolated real-engine acceptance. No live config, data, services or network.
+set -eu
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-generation-race]"; exit 2; }
+provider=${2:-ci}
+case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-generation-race) ;; *) exit 2;; esac
+s=$(realpath "$1")
+p=$(cd "$(dirname "$0")/.." && pwd)
+t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
+name="mad4b-je-fixture-$(basename "$t" | cut -d. -f2)"
+started=0
+redis_started=0
+redis_name="$name-redis"
+cleanup() { if [ "$redis_started" = 1 ]; then docker rm -f "$redis_name" >/dev/null 2>&1 || true; fi; if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi; rm -rf -- "$t"; }
+trap cleanup EXIT
+chmod 755 "$t"
+mkdir "$t/socket" "$t/wp"
+chmod 1777 "$t/socket"
+mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
+cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
+cp "$s/wp-settings.php" "$t/wp/"
+if [ "$provider" = typed-meta ]; then
+  cp "$p/tests/typed-meta-redis-process-fixture.php" "$t/wp/test.php"
+elif [ "$provider" = native-generation-race ]; then
+  cp "$p/tests/native-cache-generation-race-fixture.php" "$t/wp/test.php"
+  cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
+elif [ "$provider" = native-absence ]; then
+  cp "$p/tests/native-cache-absence-redis-process-fixture.php" "$t/wp/test.php"
+  cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
+elif [ "$provider" = owned-evidence ]; then
+  cp "$p/tests/owned-evidence-redis-process-fixture.php" "$t/wp/test.php"
+  if [ -d "$s/wp-content/plugins/jet-engine" ]; then cp -r "$s/wp-content/plugins/jet-engine" "$t/wp/wp-content/plugins/"; fi
+  cp "$p/../../mu-plugins/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
+  cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
+elif [ "$provider" = route-delivery ] || [ "$provider" = atomic-route ]; then
+  if [ "$provider" = atomic-route ]; then
+    cp "$p/tests/atomic-route-redis-process-fixture.php" "$t/wp/test.php"
+  else
+    cp "$p/tests/route-delivery-redis-process-fixture.php" "$t/wp/test.php"
+  fi
+  cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
+else
+  for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
+  cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
+fi
+if [ "$provider" != litespeed ] && [ "$provider" != native-absence ] && [ "$provider" != native-generation-race ]; then
+# Derive a test-only socket adapter from the existing CI drop-in.
+python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" "$provider" <<'PYDROP'
+from pathlib import Path
+import sys
+s=Path(sys.argv[1]).read_text()
+s=s.replace("if ( ! defined( 'ABSPATH' ) ) { exit; }", "if ( ! defined( 'ABSPATH' ) || ABSPATH !== '/fixture-wp/' || !defined('MAD4B_JE_ISOLATED_FIXTURE') || !MAD4B_JE_ISOLATED_FIXTURE ) { exit; }")
+s=s.replace("$this->redis->connect( $host, $port, 2.0 )", "$this->redis->connect( '/fixture-socket/redis.sock', 0, 2.0 )")
+s=s.replace("return 'options' === (string)$group;", "return str_starts_with((string)$group, 'fixture-ledger-');")
+if sys.argv[3] == "typed-meta":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'post_meta' === (string)$group;")
+if sys.argv[3] == "owned-evidence":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return in_array((string)$group,['options','post_meta'],true);")
+if sys.argv[3] == "atomic-route":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return in_array((string)$group,['options','post_meta'],true);")
+if sys.argv[3] == "route-delivery":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'options' === (string)$group;")
+Path(sys.argv[2]).write_text(s)
+PYDROP
+else
+  # Use the original plugin and drop-in, with newly generated fixture configuration only.
+  cp -r "$s/wp-content/plugins/litespeed-cache" "$t/wp/wp-content/plugins/"
+  cp "$t/wp/wp-content/plugins/litespeed-cache/lib/object-cache.php" "$t/wp/wp-content/object-cache.php"
+  if [ "$provider" = native-generation-race ]; then
+    # Deliberately test-only provider seam. Never patch the source tree.
+    python3 - "$t/wp/wp-content/plugins/litespeed-cache/src/object-cache-wp.cls.php" <<'PYGEN'
+from pathlib import Path
+import hashlib, sys
+p=Path(sys.argv[1])
+raw=p.read_bytes()
+assert hashlib.sha256(raw).hexdigest() in {
+ 'f542d01f5845a57fd387747c0aa6451ade65b99fe673818fbf79c302b76c5d26',
+ 'ca76509a1b5f866402d4e1c5c5a7484423092a265eb58d93beb24cb31d0d950a'}
+needle=b"private function _key( $key, $group = 'default' ) {"
+assert raw.count(needle)==1
+p.write_bytes(raw.replace(needle,needle+b"\n\t\tif ( defined( 'MAD4B_JE_ISOLATED_FIXTURE' ) && MAD4B_JE_ISOLATED_FIXTURE && ABSPATH === '/fixture-wp/' && function_exists( 'mad4b_fixture_bind_meta_key' ) ) { $key = mad4b_fixture_bind_meta_key( $key, $group ); }",1))
+PYGEN
+  fi
+  python3 - "$t/wp/wp-content/.litespeed_conf.php" <<'PYCONF'
+from pathlib import Path
+import json,sys
+config={"object":True,"object-kind":True,"object-host":"/fixture-socket/redis.sock","object-port":0,"object-persistent":False,"object-admin":True,"object-db_id":0,"object-global_groups":[],"object-non_persistent_groups":[],"object-life":120,"debug":False}
+Path(sys.argv[1]).write_text("<?php exit; // LiteSpeed Cache runtime configuration. Do not edit. ?>\n"+json.dumps(config))
+PYCONF
+fi
+chmod -R a+rX "$t/wp"
+docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --skip-networking --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null
+started=1
+ready=0
+for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
+test "$ready" = 1
+docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
+docker run -d --name "$redis_name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=32 --memory=96m --cpus=.25 --tmpfs /tmp:rw,nosuid,nodev,size=16m --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint redis-server sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --port 0 --unixsocket /fixture-socket/redis.sock --unixsocketperm 777 --save "" --appendonly no --dir /tmp >/dev/null
+redis_started=1
+for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
+test -S "$t/socket/redis.sock"
+phases="seed warm change verify"
+if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
+if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
+if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger fault-head commit observe supersede deliver confirm fault-existing-head fault-owner inverse inverse-confirm"; fi
+if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit reconcile-postimage"; fi
+if [ "$provider" = native-generation-race ]; then phases="seed legacy-race legacy-observe fenced-race fenced-observe actual-seed actual-advance actual-api actual-old-write actual-observe actual-repair actual-final writer-closure writer-observe"; fi
+if [ "$provider" = native-absence ]; then phases="seed warm absent outage recover"; fi
+if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
+for phase in $phases; do
+  if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then
+    # Hide only the disposable socket; keep Redis and old cached entries alive.
+    mv "$t/socket/redis.sock" "$t/socket/redis.offline.sock"
+  elif [ "$phase" = recover ] || [ "$phase" = delivery-apply ]; then
+    mv "$t/socket/redis.offline.sock" "$t/socket/redis.sock"
+    docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG
+  fi
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$p",target=/package,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" "$provider"
+done

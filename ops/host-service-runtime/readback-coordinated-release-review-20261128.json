@@ -1,0 +1,155 @@
+{
+  "contract": "mad4b.host-readback-coordinated-release-review.v1",
+  "source_commit": "83e92bdd9b7c9695c16223eaa30cbc06e22da033",
+  "source_verified_in_original_host_git": true,
+  "ci_run_id": 46185234259,
+  "ci_python_tests_passed": 43,
+  "ci_php_publisher_regression": "PASS",
+  "target_root": "/opt/mad4b-company-provisioning/bin",
+  "owner_catalog_sha256": "ebf4a4081e89d4784f9d6f5472bf69de6c2fece960198f2c82416cd80485b2a3",
+  "owner_catalog_registered_owner_count": 2,
+  "exact_owner_claims_present": false,
+  "members": [
+    {
+      "source": "ops/host-service-runtime/bin/company-native-external-enrollment-readback.py",
+      "target": "company-native-external-enrollment-readback.py",
+      "expected_before_sha256": "216175538e5c50e2183ce0475bfcc504f48fd9bc5ca587c302b162933f971c44",
+      "candidate_sha256": "70d73744f4a88022b05fdab7698afde3f4e25504bdd41052bbbfa59dad519dd1",
+      "observed_mode": "0700",
+      "action": "REPLACE",
+      "live_baseline_commit": "015e47da4e9a351fd0524d8d96570a395b7fa052",
+      "live_baseline_state": "RECOVERED_EXACT_LIVE_BYTES_MATCHED",
+      "live_baseline_archive": "ops/host-service-runtime/history/company-native-external-enrollment-readback.216175538e5c50e2.py",
+      "live_baseline_kind": "recovered_exact_live_bytes"
+    },
+    {
+      "source": "ops/host-service-runtime/bin/company-plugin-target-readback.py",
+      "target": "company-plugin-target-readback.py",
+      "expected_before_sha256": "54622041f2f7445b1bb8ba679bf05fe45477c9e7d0ceb90fe8744630ab085a0b",
+      "candidate_sha256": "83ff89099676a18594511372d1be7eb0ede39c2eb5cf9bb1b7096eae357c2434",
+      "observed_mode": "0644",
+      "action": "REPLACE",
+      "live_baseline_commit": "adb957f52556ca5402dd22dfa774f6464bca62ab",
+      "live_baseline_state": "EXACT_HISTORICAL_GIT_BYTES_MATCHED"
+    },
+    {
+      "source": "ops/host-service-runtime/bin/company-plugin-target-readback-publish.py",
+      "target": "company-plugin-target-readback-publish.py",
+      "expected_before_sha256": "e062ca2e951062eab5fccb65238fbec90e8e98909c868d966d796b3906800425",
+      "candidate_sha256": "da5700f71a4f796c1456681210155e23a449fc19bb4618511e407bb4de780ba7",
+      "observed_mode": "0644",
+      "action": "REPLACE",
+      "live_baseline_commit": "adb957f52556ca5402dd22dfa774f6464bca62ab",
+      "live_baseline_state": "EXACT_HISTORICAL_GIT_BYTES_MATCHED"
+    },
+    {
+      "source": "ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py",
+      "target": "company-reconcile-inventory-refresh-v1.py",
+      "expected_before_sha256": "0ca43249133e08a7d515959f8a74348199889eecd33d32bdc3cf04e77e0b03d8",
+      "candidate_sha256": "fb02219cc934e9ec3fd1b175227cb926ebd68a08e7eee0a085731d07b1abef6d",
+      "observed_mode": "0700",
+      "action": "REPLACE",
+      "live_baseline_commit": "b7ce62047e1eb0eae76eeb8e7671c6fa93d6b2fa",
+      "live_baseline_state": "EXACT_HISTORICAL_GIT_BYTES_MATCHED"
+    }
+  ],
+  "scheduler": {
+    "existing_unit": "mad4b-company-reconcile-inventory-refresh.service",
+    "existing_timer": "mad4b-company-reconcile-inventory-refresh.timer",
+    "external_report_producer_invocation": "NOT_VERIFIED",
+    "separate_identity_timer": "mad4b-host-v146-external-sites-readback.timer",
+    "preserve_identity_worker": true,
+    "existing_lock": "/run/lock/mad4b-central-wpcli-site.lock",
+    "original_gate_retained": true
+  },
+  "dependencies": [
+    "original maintenance or enrolled owner publication route for exact four files",
+    "reconcile Central consumer: provider_evidence_projection and remote_provider_compatibility_readback are absent in live runtime",
+    "verify existing external report producer invokes qualified collector",
+    "recheck exact live preimages and scheduler locks immediately before deployment",
+    "independent postimage and readback verification"
+  ],
+  "read_only": true,
+  "publication_authorized": false,
+  "execution_authorized": false,
+  "mutation_performed": false,
+  "standing_owner_review": {
+    "existing_contract": "mad4b.native-host-standing-owner-review.v2",
+    "proposed_owner_id": "company-reconcile-host-runtime",
+    "proposed_scope": "host:srv2030908",
+    "standing_claims": [
+      {
+        "source": "ops/host-service-runtime/bin/company-native-external-enrollment-readback.py",
+        "target": "company-native-external-enrollment-readback.py"
+      },
+      {
+        "source": "ops/host-service-runtime/bin/company-plugin-target-readback.py",
+        "target": "company-plugin-target-readback.py"
+      },
+      {
+        "source": "ops/host-service-runtime/bin/company-plugin-target-readback-publish.py",
+        "target": "company-plugin-target-readback-publish.py"
+      },
+      {
+        "source": "ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py",
+        "target": "company-reconcile-inventory-refresh-v1.py"
+      }
+    ],
+    "state": "EXACT_STANDING_REVIEW_VERIFIED",
+    "original_v1_root_admitted": false,
+    "original_v2_same_source_baseline_complete": false,
+    "independent_enrollment_required": true,
+    "owner_enrolled": false,
+    "publication_authorized": false,
+    "execution_authorized": false,
+    "notes": "Original V2 review executed from exact qualified Git source on the live host, matching all four preimages and candidate bytes. This is an advisory proposal, not enrollment or publication permission.",
+    "observed_review": {
+      "review_implementation_commit": "4b70f15cc7dea6858066f20b18031185d34daf81",
+      "ci_run_id": 46186079722,
+      "ci_python_tests_passed": 78,
+      "coordinated_evidence_sha256": "6de3dd17f4bba3bb6ef096ebd285aa787778e23fa0336a5680883d6c21ef0a18",
+      "owner_proposal_sha256": "f25290bb10190b30dd13d03e21aede0bea9b73166acc1bfbf7040e1f5be077d7",
+      "release_review_sha256": "f095f370de7a86db71145be26e034450fbef39a2fd71b51fabf4b0631138a7de",
+      "canonical_owner_catalog_sha256": "06109284daa49520c523dce6f60279a1998d0cc7f95870df76e0ac84ec86ef8c",
+      "matched_members": 4,
+      "read_only": true,
+      "owner_enrolled": false,
+      "publication_authorized": false,
+      "execution_authorized": false
+    }
+  },
+  "central_runtime_observation": {
+    "origin": "https://tours.dev.mad4b.com",
+    "provider_inventory_callable": true,
+    "provider_evidence_projection_callable": false,
+    "remote_provider_compatibility_readback_callable": false,
+    "state": "CENTRAL_CONSUMER_SOURCE_RECONCILIATION_REQUIRED",
+    "mutation_performed": false,
+    "live_versions": {
+      "company_portfolio_manager": "0.4.3-company-addon",
+      "site_control_plane": "0.4.0-rc.128"
+    },
+    "candidate_source_commit": "5763405d1d5732a88baec1273cce4978924bf18b",
+    "exact_live_preimages": [
+      {
+        "source": "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php",
+        "live_baseline_commit": "71be4d37045d1aff035e2c6e9d151f20b3af7e03",
+        "live_sha256": "d98692cab4253635495a8f0a285163adc4a4315669fa3526a596b68187a74fb0",
+        "candidate_sha256": "380e4e2cc75989921b5b69a9638ecda78af97e572a374153e1665321c60b23cc"
+      },
+      {
+        "source": "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php",
+        "live_baseline_commit": "71be4d37045d1aff035e2c6e9d151f20b3af7e03",
+        "live_sha256": "a574e9521e83c3531034686e65f701d9be1f8f0280aae7739ce31ea0deeab4db",
+        "candidate_sha256": "8673a85a746ec3419e193161307fd4f83c3d6abecc8e36b6eda21310fb05e8df"
+      },
+      {
+        "source": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php",
+        "live_baseline_commit": "31af0e3280883d77954caafbc659705a625ccd63",
+        "live_sha256": "373c0f5cbd072c71f20f5d3ae9236f8c2e22cb3197afc85ac41499688507b41e",
+        "candidate_sha256": "6a98d37c8f1e552005200ebd5deae25ec1f2bd2776985b35c6a381a30b729e2f"
+      }
+    ],
+    "release_scope_note": "Exact source/preimage identification only; component release dependency closure and existing deployment admission must still be verified. No selective live patch is authorized by this review."
+  }
+}

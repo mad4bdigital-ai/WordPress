@@ -1,0 +1,3 @@
+# Native Rate Authoring recovery
+
+Original loader restored byte-identically from 52aa2a0e4bdc9525338e44b757a1edc110a6ba99. All nine direct dependencies exist in Commerce legacy-mu-tree; eight match live and accommodation-assignment retains the newer governorate/zone scope correction. Sixteen isolated loader assertions with stub module bodies and the actual policy passed; no commercial end-to-end acceptance. The original physical MU dependency tree must be available before deployment; the loader unconditionally requires rate-authoring-policy.php. Preserve original activation policy and capability, and do not install on a clean site until ownership and materialization are verified. No live mutation or payment/booking activation.

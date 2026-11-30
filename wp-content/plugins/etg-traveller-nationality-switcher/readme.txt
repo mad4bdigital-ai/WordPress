@@ -2,7 +2,7 @@
 Requires at least: 6.9
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 0.5.5-local
+Stable tag: 0.5.6
 License: GPLv2 or later
 
 Reusable, site-neutral travel booking extension. QA Draft only; no paid Booking v2, departure inventory, or production certification.

@@ -1,0 +1,77 @@
+{
+  "contract": "mad4b.runtime-policy-resolver.v1",
+  "source_commit": "6108d5812bb3dcb0b23c1ff0c6a94e39bffa858f",
+  "registry_commit": "267f60940f6ebb3168a73938486c8a8050fc5784",
+  "modules": [
+    {
+      "module": "000-mad4b-mcp-adapter-bootstrap.php",
+      "source_sha256": "8b035f34706981d7d1591cd013d6f992a7ad6a26d26dbd48000df75e7e1a74d2",
+      "sites": {
+        "toursdev": {
+          "installed": true,
+          "physical_parity": true,
+          "enabled": null,
+          "loaded": true,
+          "load_state": "legacy_loaded",
+          "authorized": null,
+          "authority_source": "original_operation_authority_only",
+          "load_policy": "PRESERVE_ORIGINAL_AUTHORITY_PATH",
+          "classification": "ORIGINAL_AUTHORITY_BOOTSTRAP_RECONCILIATION_REQUIRED",
+          "activation_authorized": false
+        },
+        "wayfa": {
+          "installed": false,
+          "physical_parity": false,
+          "enabled": null,
+          "loaded": false,
+          "load_state": "not_observed_loaded",
+          "authorized": null,
+          "authority_source": "original_operation_authority_only",
+          "load_policy": "PRESERVE_ORIGINAL_AUTHORITY_PATH",
+          "classification": "ORIGINAL_AUTHORITY_BOOTSTRAP_RECONCILIATION_REQUIRED",
+          "activation_authorized": false
+        }
+      }
+    },
+    {
+      "module": "mad4b-destination-demand-rank-v1.php",
+      "source_sha256": "e24aaee4c8a1f92bb3bb5871bc32c52478229ded50796a499ba86a8e72425b1c",
+      "sites": {
+        "toursdev": {
+          "installed": true,
+          "physical_parity": true,
+          "enabled": null,
+          "loaded": true,
+          "load_state": "both_paths_loaded",
+          "authorized": null,
+          "authority_source": "original_operation_authority_only",
+          "load_policy": "PRESERVE_EXISTING_RUNTIME",
+          "classification": "SINGLE_ENGINE_WITH_OPTIONAL_BRIDGE_VERIFIED",
+          "activation_authorized": false,
+          "engine_owner_verified": true,
+          "duplicate_engine_observed": false
+        },
+        "wayfa": {
+          "installed": false,
+          "physical_parity": false,
+          "enabled": null,
+          "loaded": true,
+          "load_state": "legacy_loaded",
+          "authorized": null,
+          "authority_source": "original_operation_authority_only",
+          "load_policy": "PRESERVE_EXISTING_RUNTIME",
+          "classification": "SINGLE_ENGINE_WITH_OPTIONAL_BRIDGE_VERIFIED",
+          "activation_authorized": false,
+          "engine_owner_verified": true,
+          "duplicate_engine_observed": false
+        }
+      }
+    }
+  ],
+  "runtime_policy_enforced": false,
+  "operation_authorization_evaluated": false,
+  "release_authorized": false,
+  "mutation_performed": false,
+  "scope": "read-only diagnostic resolver; WP-CLI load observations, not all contexts; enabled and authorized unknown absent original decision",
+  "module_count": 379
+}

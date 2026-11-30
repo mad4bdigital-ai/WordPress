@@ -9,11 +9,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
     public const FIELD='trans_use_in_tour_rate_generation';
     public const CONTRACT='mad4b.transport-tour-component-eligibility.v1';
-    private const CATEGORY_BY_MODE=[
-        568=>'vehicles',
-        578=>'train',
-        594=>'air',
-    ];
+
     public static function inspection(int $post_id):array {
         $result=[
             'contract'=>self::CONTRACT,'post_id'=>$post_id,
@@ -35,7 +31,26 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
         if(function_exists('service_channel_allowed') &&
             !service_channel_allowed('transportations','tour_component'))
             $result['reason_codes'][]='company_tour_component_channel_disabled';
-        $category=self::CATEGORY_BY_MODE[$result['mode']]??null;
+        // Keep presentation classification and eligibility with the native owner.
+        $category=null;
+        $owner='Shared_Product_Presentation_Transport_Context_v1';
+        if(is_callable([$owner,'categories'])&&is_callable([$owner,'candidate'])){
+            $matches=[];
+            foreach($owner::categories() as $key=>$definition){
+                if(is_callable([$owner,'mode_identity'])){
+                    $identity=$owner::mode_identity($post_id,$key);
+                    if(!empty($identity['ok']))$matches[]=$key;
+                }elseif(is_array($definition)&&is_int($definition['mode_term']??null)
+                    &&$definition['mode_term']>0&&$result['mode']===$definition['mode_term']){
+                    // Older deployed owner exposes its exact category and candidate,
+                    // but not mode_identity. Preserve its original scalar mapping;
+                    // the original candidate below still verifies every prerequisite.
+                    $matches[]=$key;
+                }
+            }
+            if(count($matches)===1)$category=$matches[0];
+            elseif(count($matches)>1)$result['reason_codes'][]='ambiguous_transport_mode';
+        }else $result['reason_codes'][]='native_transport_identity_not_loaded';
         if($category===null)$result['reason_codes'][]='unsupported_or_unclassified_transport_mode';
         if($category!==null && $result['opted_in'] &&
            $result['post_status']==='publish' && $result['availability']==='1') {
@@ -80,18 +95,40 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
         unset($entry);
         return $results;
     }
-    /** Native JetEngine Tour transport listing query IDs used by current templates. */
+    /** Filter only queries referenced by verified native Tour transport consumers. */
     public static function filter_tour_query_items($items,$query) {
         if(!is_array($items)||!is_object($query))return $items;
         $id=(int)($query->id??0);
-        if(!in_array($id,[258,259,260],true))return $items;
+        if($id<=0)return $items;
+        $owner='Shared_Product_Presentation_Transport_Context_v1';
+        if(is_callable([$owner,'query_binding'])){
+            $binding=$owner::query_binding($id);
+        }else{
+            // Transitional compatibility with the already mounted native owner.
+            // Never guess a query from its ID or name; only read its own registry.
+            if(!is_callable([$owner,'categories'])||!is_callable([$owner,'binding'])
+                ||!is_callable([$owner,'candidate']))return $items;
+            $matches=[];
+            foreach($owner::categories() as $key=>$definition){
+                if(is_array($definition)&&($definition['query_id']??null)===$id)$matches[]=$key;
+            }
+            if(!$matches)return $items;
+            if(count($matches)!==1)return [];
+            $category=$matches[0];$binding=$owner::binding($category);
+            if(!is_array($binding)||empty($binding['ok'])
+                ||($binding['query_id']??null)!==$id||($binding['category']??null)!==$category)return [];
+            $binding['recognized']=true;
+        }
+        if(empty($binding['recognized']))return $items;
         $type=method_exists($query,'get_query_type')
             ?(string)$query->get_query_type():(string)($query->query_type??'');
-        if($type!=='posts')return $items;
-        return array_values(array_filter($items,static function($item):bool{
+        if(empty($binding['ok'])||$type!=='posts')return [];
+        $category=$binding['category'];
+        return array_values(array_filter($items,static function($item)use($category):bool{
             $id=$item instanceof WP_Post ?(int)$item->ID:
                 (is_array($item)&&isset($item['ID'])?(int)$item['ID']:0);
-            return $id>0&&self::eligible($id);
+            return $id>0&&self::eligible($id)
+                &&!empty(Shared_Product_Presentation_Transport_Context_v1::candidate($id,$category)['ok']);
         }));
     }
     public static function rest():void {

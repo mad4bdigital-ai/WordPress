@@ -1,0 +1,6 @@
+wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-internal-rate-store.php
+wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-rate-period-mode.php
+wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-season-calendar.php
+wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-supplier-repricing.php
+wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-tour-rate-display.php
+wp-content/plugins/woocommerce-travel-bridge/woocommerce-travel-bridge.php

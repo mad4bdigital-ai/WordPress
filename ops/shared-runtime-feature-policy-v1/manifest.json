@@ -1,0 +1,15 @@
+{
+  "parent": "bd99b2fc21fb29ee98a67c5c184ca3ae48f07d33",
+  "files": [
+    {
+      "path": "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+      "sha256": "b764cf5dafc914ebab2398a3391b19caad2246d3d5e3c31a3552c58f623f44fe"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+      "sha256": "e2207d5efb2719e52984f3db7e9d1db3f645090b8261c4424f1f9256a696238b"
+    }
+  ],
+  "release_authorized": false,
+  "live_mutation": false
+}

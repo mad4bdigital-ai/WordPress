@@ -1,0 +1,46 @@
+PASS disabled fixed group
+PASS disabled result
+PASS disabled snapshot availability
+PASS disabled extra availability
+PASS disabled date window availability
+PASS disabled no grant
+PASS commerce fixed group
+PASS commerce result
+PASS commerce snapshot availability
+PASS commerce extra availability
+PASS commerce date window availability
+PASS commerce no grant
+PASS conflict fixed group
+PASS conflict result
+PASS conflict snapshot availability
+PASS conflict extra availability
+PASS conflict date window availability
+PASS conflict no grant
+PASS missing fixed group
+PASS missing result
+PASS missing snapshot availability
+PASS missing extra availability
+PASS missing date window availability
+PASS missing no grant
+PASS partial fixed group
+PASS partial result
+PASS partial snapshot availability
+PASS partial extra availability
+PASS partial date window availability
+PASS partial no grant
+PASS existing fixed group
+PASS existing result
+PASS existing snapshot availability
+PASS existing extra availability
+PASS existing date window availability
+PASS existing no grant
+PASS existing date parsing
+PASS existing invalid audience
+PASS presentation fixed group
+PASS presentation result
+PASS presentation snapshot availability
+PASS presentation extra availability
+PASS presentation date window availability
+PASS presentation no grant
+PASS presentation date parsing
+PASS presentation invalid audience

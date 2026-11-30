@@ -217,6 +217,10 @@ final class MAD4B_SCP_Approval_Tickets {
 
 		$ticket_id = class_exists( 'MAD4B_SCP_Identifiers' ) ? MAD4B_SCP_Identifiers::approval_ticket_id( $ticket_id ) : '';
 		if ( '' === $ticket_id ) return new WP_Error( 'mad4b_approval_decision_ticket_invalid', 'Approval ticket id is not a canonical UUIDv4 identity.' );
+        // Incident adjudication is not delegated AI approval, even under auto:all.
+        $incident_ticket = self::get( $ticket_id );
+        if ( is_array( $incident_ticket ) && ( 'mad4b/original305-incident-review' === ( $incident_ticket['ability_name'] ?? '' ) || 'mad4b-original305-incident' === ( $incident_ticket['provider'] ?? '' ) ) )
+            return new WP_Error( 'mad4b_original305_independent_review_required', 'Original305 incident review requires the original human review lane.' );
 		$guard_input = array(
 			'ticket_id' => $ticket_id,
 			'decision' => sanitize_key( (string) $decision ),
@@ -233,6 +237,7 @@ final class MAD4B_SCP_Approval_Tickets {
 		$expected_payload_sha256 = $guard_input['expected_payload_sha256'];
 		$ticket = self::get( $ticket_id );
 		if ( ! is_array( $ticket ) || 'pending' !== (string) $ticket['status'] ) return new WP_Error( 'mad4b_approval_not_approvable', 'Approval ticket is missing, expired, or no longer pending.' );
+		if ( 'mad4b/original305-incident-review' === ( $ticket['ability_name'] ?? '' ) || 'mad4b-original305-incident' === ( $ticket['provider'] ?? '' ) ) return new WP_Error( 'mad4b_original305_independent_review_required', 'Original305 incident review requires the original human review lane.' );
 		if ( 'approve' === $decision ) {
 			$fresh = self::validate_ticket_candidate_binding( $ticket, $expected_payload_sha256 );
 			if ( is_wp_error( $fresh ) ) return $fresh;

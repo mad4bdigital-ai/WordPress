@@ -15,6 +15,20 @@ function origin(raw) {
 const fail = (code) => { throw new Error("site_browser_" + code); };
 const valid = (value, pattern) => typeof value === "string" && pattern.test(value);
 
+// Explicit external inventory binding is independent of provider discovery.
+export function assertConfiguredBrowserTarget({ resource, siteOrigin, environment, selection } = {}) {
+  if (!["local", "development", "staging", "production"].includes(environment)) fail("target_environment_invalid");
+  if (typeof siteOrigin !== "string" || !/^https:\/\/[a-z0-9.-]+$/.test(siteOrigin) ||
+      resource !== siteOrigin + "/wp-json/mcp/mad4b-chatgpt") fail("target_resource_mismatch");
+  if (selection) {
+    if (selection.siteOrigin !== siteOrigin) fail("target_origin_mismatch");
+    // Production external observation is restricted to the passive driver.
+    if (environment === "production" && selection.siteProviderContract !== "mad4b.capability-browser-provider.v1")
+      fail("production_passive_driver_required");
+  }
+  return true;
+}
+
 export function resolveSiteBrowserAdapter(caps, {
   requestedProfile = "",
   requestedExecutor = "auto",

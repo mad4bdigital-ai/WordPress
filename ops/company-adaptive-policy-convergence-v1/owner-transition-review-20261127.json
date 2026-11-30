@@ -1,0 +1,63 @@
+{
+  "contract": "mad4b.company-adaptive-policy.owner-transition-review.v1",
+  "source_commit": "bb9699faa5",
+  "observed_date": "2026-11-27",
+  "authorizing": false,
+  "release_executed": false,
+  "source_candidates": {
+    "legacy_fixture_sha256": "ec364bf5a210df709ed085bafdd159993f268df8118f80318c7ad2ace3015e19",
+    "registry_sha256": "52290e667c5b7766e4729fd48693f17d83f106f60d1015762428d9944b75e908",
+    "platform_owner_sha256": "ad181ae1cb89211477337dc8f06ab45085abb8b3f7f19d7f0122e733d64c0f63"
+  },
+  "isolated_assertions": {
+    "commerce": 20,
+    "presentation": 20,
+    "disabled": 6,
+    "conflict": 6,
+    "actual_legacy_owner": 4
+  },
+  "sites": {
+    "tours-central:staging": {
+      "owner": "wp-content/mu-plugins/mad4b-company-adaptive-controls.php",
+      "owner_version": "1.1.2",
+      "option_present": false,
+      "platform_owner_file_present": false,
+      "legacy_lazy_decision_hooks": 2,
+      "legacy_offset_hooks": 1,
+      "legacy_defaults": {
+        "mobile_prefetch_px": 800,
+        "desktop_prefetch_px": 1100,
+        "desktop_rows": 3
+      },
+      "fresh_registry_decision_readback": "not_completed_exit_75"
+    },
+    "wayfatours:production": {
+      "owner": null,
+      "option_present": false,
+      "platform_owner_file_present": false,
+      "registry_revision": 2,
+      "listing_sample": 33747,
+      "render_values": {
+        "strategy": "ajax_only",
+        "prefetch_px": 900,
+        "rows": 2
+      },
+      "pricing_sample": 60623,
+      "pricing_strategy": "fixed_seasonal",
+      "amount_authority": "existing_rate_records"
+    }
+  },
+  "candidate_unconfigured_defaults": {
+    "mobile_prefetch_px": 900,
+    "desktop_prefetch_px": 900,
+    "desktop_rows": 2
+  },
+  "blockers": [
+    "SOURCE_LEGACY_OWNER_TRANSITION_PROOF_REQUIRED",
+    "SOURCE_EFFECTIVE_UNSTORED_DEFAULTS_DIFFER",
+    "NATIVE_RELEASE_OWNER_LINEAGE_SCHEMA_AND_OBSERVER_CURRENTLY_REQUIRE_SRC_PREFIX",
+    "PLATFORM_OWNER_MODULE_CANONICAL_PATH_IS_MODULES_OPERATIONS",
+    "SIGNED_RELEASE_AND_BROWSER_ACCEPTANCE_NOT_COMPLETED"
+  ],
+  "notes": "Do not seed a tenant option or retire MU from this review. The current provider and observer only recognize src/ replacement paths; the source module is in modules/operations/. Preserve explicit scope and original owner-transition proof before admission."
+}

@@ -35,12 +35,19 @@ final class MAD4B_SCP_WordPress_Native_Opt_In {
             ),
         ) );
     }
-    /** Pure site boundary; never use hostname as an environment classifier. */
-    public static function site_policy( array $site ) {
+    /**
+     * Environment-neutral identity verification only. A matching profile is
+     * not deployment admission, certification, or a user permission check.
+     * Keep the current candidate provider qualification separate.
+     */
+    public static function site_identity_policy( array $site ) {
         $errors = array();
-        if ( 'staging' !== (string) ( $site['configured_environment'] ?? '' ) ||
-            'staging' !== (string) ( $site['environment'] ?? '' ) )
-            $errors[] = 'exact_staging_profile_required';
+        $configured = $site['configured_environment'] ?? null;
+        $effective = $site['environment'] ?? null;
+        if ( ! is_string( $configured ) || ! in_array( $configured,
+            array( 'local', 'development', 'staging', 'production' ), true )
+            || $configured !== $effective )
+            $errors[] = 'exact_environment_binding_required';
         if ( empty( $site['configured'] ) || empty( $site['authority_ready'] ) ||
             empty( $site['origin_match'] ) || empty( $site['environment_match'] ) ||
             empty( $site['profile_environment_authoritative'] ) ||
@@ -50,6 +57,19 @@ final class MAD4B_SCP_WordPress_Native_Opt_In {
                 (string) ( $site['canonical_origin'] ?? '' ) ) ||
             ! empty( $site['mutation_pending_audit'] ) || ! empty( $site['reenrollment_required'] ) ||
             ! empty( $site['foreign_profile_detected'] ) )
+            $errors[] = 'exact_site_profile_identity_required';
+        return array( 'identity_verified' => empty( $errors ),
+            'blockers' => $errors, 'authorizing' => false );
+    }
+
+    /** Existing candidate lane: identity and deployment qualification are distinct. */
+    public static function site_policy( array $site ) {
+        $errors = array();
+        if ( 'staging' !== (string) ( $site['configured_environment'] ?? '' ) ||
+            'staging' !== (string) ( $site['environment'] ?? '' ) )
+            $errors[] = 'exact_staging_profile_required';
+        $identity = self::site_identity_policy( $site );
+        if ( in_array( 'exact_site_profile_identity_required', $identity['blockers'], true ) )
             $errors[] = 'exact_site_profile_identity_required';
         $wp = (string) ( $site['wordpress_environment'] ?? 'unknown' );
         $explicit = ! empty( $site['wordpress_environment_explicit'] );

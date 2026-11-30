@@ -1,0 +1,20 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-shared-query-v1.php",
+    "live_sha256": "5dcfdd4a419608652b2207565840c0bba788e0630aad0bc9b9f4e5bc55a47450",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "93f83b32074091383287a81a2ef55b97a441e14538f855df6fa389576693b3af"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-day-live-v1.php",
+    "live_sha256": "250da0a0302cf5afc24113a119714916d0945ec032cb4b466146827e51a3c4be",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "9eee4b8a76b687484e6e8ed2f4ee0ff6247afcacceb0b5c46b8e98fbaab6faa7"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-day-live-v1.js",
+    "live_sha256": "58695ab30b0a233eaaa0482efd1bf21bd332367d2030ee4fdce9126a6a9c3b0e",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "5b7ae3dcd75be64fcfbeed4ce10b43d0c88d24204f15d947c42064f94509cbf8"
+  }
+]

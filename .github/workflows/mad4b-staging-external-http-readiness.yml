@@ -1,9 +1,11 @@
-name: MAD4B ETG ARE Staging External HTTP Readiness
+name: MAD4B Company Staging External HTTP Readiness
 
 on:
   pull_request:
     paths:
       - '.github/workflows/mad4b-staging-external-http-readiness.yml'
+      - 'tools/staging-public-http-smoke.py'
+      - 'tests/staging-public-http-contract.py'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-connection-stage-diagnostics.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-connection-admin-ui.php'
       - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
@@ -17,16 +19,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  resolve-targets:
+    name: Resolve configured Staging readiness targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+      configured: ${{ steps.inventory.outputs.configured }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify target scoping without network access
+        run: python3 tests/staging-public-http-contract.py
+      - name: Resolve explicit readiness inventory
+        id: inventory
+        env:
+          READINESS_TARGETS_JSON: ${{ vars.MAD4B_STAGING_HTTP_READINESS_TARGETS_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json, os, runpy
+          resolve = runpy.run_path('tools/staging-public-http-smoke.py')['readiness_matrix']
+          targets = resolve(os.environ.get('READINESS_TARGETS_JSON', ''))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('matrix=' + json.dumps({'include': targets}, separators=(',', ':')), file=out)
+              print('configured=' + ('true' if targets else 'false'), file=out)
+          if not targets:
+              print('::warning::NOT_CONFIGURED: no approved Staging readiness targets; no external probe executed.')
+          PY
   reachability:
     name: External HTTPS and REST / ${{ matrix.host }}
+    needs: resolve-targets
+    if: needs.resolve-targets.outputs.configured == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        host: ['staging.egypttourgates.com', 'staging.allroyalegypt.com']
+      matrix: ${{ fromJSON(needs.resolve-targets.outputs.matrix) }}
     env:
       TARGET_HOST: ${{ matrix.host }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Read-only DNS, HTTPS and anonymous REST measurements
         shell: bash
         run: |
@@ -34,8 +69,11 @@ jobs:
           mkdir -p evidence
           out="evidence/${TARGET_HOST}.tsv"
           printf 'path\texit_code\thttp_code\tremote_ip\tdns_seconds\ttcp_seconds\ttls_seconds\tttfb_seconds\ttotal_seconds\n' > "$out"
-          echo "DNS IPv4 for ${TARGET_HOST}:"
-          getent ahostsv4 "$TARGET_HOST" | head -n 2 || true
+          # Reuse the original public-address validation and pin TLS to that
+          # address; never follow redirects or use a proxy for the probe.
+          address="$(python3 -c 'import os,runpy; print(runpy.run_path("tools/staging-public-http-smoke.py")["public_endpoint"](os.environ["TARGET_HOST"]))')" || exit 1
+          if [[ "$address" == *:* ]]; then address="[$address]"; fi
+          resolve="${TARGET_HOST}:443:${address}"
           baseline_exit=1
           baseline_code=000
           metadata_exit=1
@@ -44,7 +82,7 @@ jobs:
           rest_metadata_code=000
           for path in / /wp-json/ /wp-json/wp/v2/types /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt /.well-known/oauth-protected-resource/wp-json/mcp/mad4b-enrollment /.well-known/oauth-protected-resource/wp-json/mcp/not-a-real-server /wp-json/mad4b/v1/oauth-protected-resource /wp-json/mcp/mad4b-chatgpt; do
             set +e
-            metrics="$(curl --silent --show-error --output /dev/null --max-redirs 0 --connect-timeout 5 --max-time 12 --write-out '%{http_code}|%{remote_ip}|%{time_namelookup}|%{time_connect}|%{time_appconnect}|%{time_starttransfer}|%{time_total}' "https://${TARGET_HOST}${path}" 2>evidence/curl-stderr.tmp)"
+            metrics="$(curl --disable --noproxy '*' --resolve "$resolve" --silent --show-error --output /dev/null --max-redirs 0 --connect-timeout 5 --max-time 12 --write-out '%{http_code}|%{remote_ip}|%{time_namelookup}|%{time_connect}|%{time_appconnect}|%{time_starttransfer}|%{time_total}' "https://${TARGET_HOST}${path}" 2>evidence/curl-stderr.tmp)"
             rc=$?
             set -e
             IFS='|' read -r code remote dns tcp tls ttfb total <<< "$metrics"

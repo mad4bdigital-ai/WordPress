@@ -5,6 +5,40 @@ The new opt-in `wordpress_native_candidate_upload` channel uses only WordPress a
 
 It is **not** the default update channel. The existing fixed master Release channel and the earlier Host-governed Staging candidate channel are unchanged.
 
+## Native administrative release admission — migration decision (2026-11-28)
+
+This section distinguishes the ordinary interactive administrator update from
+the optional remote Selected-HEAD candidate channel described below.
+
+| Requirement | Interactive fixed release | Remote Selected-HEAD / offline candidate |
+|---|---|---|
+| Authenticated WordPress administrator, update_plugins, nonce | Required | Existing exact actor and approval policy |
+| Offline Attestor | Not required by the fixed-release manifest verifier | Required only when claiming the offline attestation evidence route |
+| Trusted exact artifact identity | Required | Required |
+| Signed Host source preflight | Currently required by the shared installer | Currently required |
+| Maintenance lease, backup, rollback, exact readback | Required | Required |
+
+Target policy (proposed, not deployed): preserve the existing interactive
+administrator principal and shared installer. Qualify the canonical local Git
+source through an established trust binding and exact artifact verification.
+Keep reconciliation of live inventory separate from artifact provenance.
+Do not enroll an Offline Attestor merely to make ordinary administrative
+updates work. Retain the optional independent attestation channel for callers
+that actually use it.
+
+The standalone builder, registered release router and native technical evidence
+engine now recompute package membership and blob identities against the exact
+Git commit. These observations prove source correspondence, not release
+authorization or a trusted producer signature. They do not qualify a
+caller-supplied ZIP or satisfy the existing signed Host preflight on their own.
+
+Migration acceptance requires a supported, source-bound admission path,
+negative tests for untrusted or substituted artifacts, unchanged maintenance
+and rollback checks, and an authorized live transition followed by exact
+readback. Until that transition succeeds, existing admission remains in force.
+Do not interpret the proposed policy as a live capability or an instruction to
+disable the current guard.
+
 ## Enable once in WordPress
 Log into WordPress Staging as the **enrolled administrator** with `manage_options` and `update_plugins`. Open MAD4B → Site Profile, review exact Staging identity and choose **Enable WordPress-native candidate mode**. Enter `ENABLE WORDPRESS NATIVE STAGING CANDIDATES` and submit the nonce-protected WP admin form. The option is bound to the existing Site UUID, origin and profile digest. It is revoked on material Site Profile changes and can be disabled from the same page.
 

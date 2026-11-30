@@ -1,0 +1,1 @@
+{"state":"PASS","checks":37,"targets":2,"rest_get_only":true,"original313_signed":false,"authority_mutated":false}

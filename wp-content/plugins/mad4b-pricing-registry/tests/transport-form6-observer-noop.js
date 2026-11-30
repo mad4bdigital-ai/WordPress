@@ -62,7 +62,7 @@ assert.match(script,/option\.textContent\s*!==\s*c\.choices\[idx\]/,
    disconnect(){this.active=false}
  }
  const window={
-   MAD4BTransportForm6Dropoff:{tourId:60473,defaultEligible:true,eligibleRates:[],lang:'en'}
+   MAD4BTransportForm6Dropoff:{tourId:60473,defaultForm:6,rateForms:{},lang:'en'}
  };
  vm.runInNewContext(script,{document,window,MutationObserver,setTimeout(){return 1},console},
    {filename:file,timeout:1000});
@@ -91,5 +91,5 @@ assert.match(script,/option\.textContent\s*!==\s*c\.choices\[idx\]/,
  assert.deepEqual(groups.map(x=>x.style.display),['block','block','block','block'],
    'Choosing a hotel still reveals all final drop-off details');
  assert.equal(inputs.mad4b_dropoff_place_name.disabled,false);
- console.log('PASS 8/8 transport Form6 mutation-noop, source translation, dynamic rate and hotel-field tests');
+ console.log('PASS 8/8 transport Form6 mutation-noop, source translation, template mapping and hotel-field tests');
 })().catch(e=>{console.error('HOLD_TRANSPORT_FORM6_OBSERVER',e.message);process.exitCode=3});

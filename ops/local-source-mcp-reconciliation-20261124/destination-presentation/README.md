@@ -1,0 +1,2 @@
+Nine shared presentation artifacts; five existing TOC dependencies byte-identical in Git and both sites. Thirteen isolated shape, language, cache and rendering cases; PHP and JS syntax pass. No site changes. Route identity, term save gates, readiness, and media mutations not included. RUM remains pending from previous blocked execution.
+Existing trailing blank line retained in shape policy for exact live SHA.

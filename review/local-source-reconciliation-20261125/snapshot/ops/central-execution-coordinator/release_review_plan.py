@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Read-only review front door for the existing local release router."""
+import argparse,json,re,subprocess,sys
+from pathlib import Path
+sys.path.insert(0,'/opt/mad4b-company-transport')
+from diagnostic_execution_contract import release_review as execution_observation
+from release_impact_review import review
+from unified_source_inventory import run as source_inventory
+from release_snapshot_review import check as snapshot_review
+from guard_baseline_review import safe_observe as guard_baseline_review, lifecycle_observe
+BASE=Path('/opt/mad4b/operations/execution-preflight')
+GIT=Path('/opt/mad4b-company-provisioning/local-git/toursdev-control-plane-rc128')
+SITES=('are','etg')
+
+def original_plan(site):
+    if site not in SITES: raise ValueError('invalid_staging_target')
+    try:
+        p=subprocess.run(['python3','-B',str(GIT/'tools/mad4b_local_release_router.py'),'plan','--site',site,'--source','local-git'],capture_output=True,text=True,timeout=45)
+        if p.returncode:
+            reason=p.stderr.strip().removeprefix('BLOCKED: ')
+            return {'state':'blocked','code':reason if re.fullmatch('[a-z0-9_]{1,100}',reason) else 'original_router_failed','exit_code':p.returncode}
+        return {'state':'observed','plan':json.loads(p.stdout)}
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        return {'state':'unavailable','code':'original_router_observation_failed'}
+
+def combine(site,head,selected,router,impact):
+    plan=router.get('plan') or {};verified=router.get('state')=='observed' and plan.get('selected_source_sha')==selected and plan.get('source_integrity_passed') is True
+    return {'contract':'mad4b.release-review-plan.v1','site':site,'current_head':head,'selected_head':selected,'development_head_matches':head==selected,'selection_matches':verified,'original_router':router,'impact_review':impact,'review_only':True,'authorizing':False,'mutation_performed':False,'next_action':'follow_original_router_plan_and_independent_approval' if verified else 'original_candidate_selection_review'}
+
+def run(site):
+    if site not in SITES: raise ValueError('invalid_staging_target')
+    head=subprocess.check_output(['git','-C',str(GIT),'rev-parse','HEAD'],text=True,timeout=15).strip()
+    if not re.fullmatch('[a-f0-9]{40}',head): raise ValueError('invalid_head')
+    index=json.loads((GIT.parent/'selected-control-plane-candidate.json').read_text());selected=index['exact_local_commit_sha']
+    router=original_plan(site)
+    try:
+        old=Path(index['canonical_build_dir']); new=BASE/('local-checks-'+head[:7]); impact=review(old,new)
+        if impact['previous_source']!=selected or impact['current_source']!=head: raise ValueError('review_source_mismatch')
+        impact={'state':'verified_local_artifact_comparison','result':impact}
+    except (OSError,ValueError,KeyError):
+        impact={'state':'unavailable','code':'exact_candidate_comparison_unavailable'}
+    result=combine(site,head,selected,router,impact)
+    try:
+        source=source_inventory(False)
+        if source['development_head']!=head or source['selected_candidate']!=selected:raise ValueError('source_inventory_generation_mismatch')
+        result['unified_source']={'state':'observed','authoritative_candidate_index':source['authoritative_candidate_index'],'development_head':head,'selected_candidate':selected,'release_checkout_policy':source['release_checkout_policy'],'selected_checkout_verified':source['selected_checkout_verified'],'registry_sha256':source['registry_sha256'],'hold_reason':source['hold_reason'],'reference_count':len(source['original_references']),'reference_verified_count':sum(x['reference_integrity'] for x in source['original_references']),'live_matches_count':sum(x['source_state']=='matches_pinned_reference' for x in source['original_references'])}
+    except (OSError,ValueError,KeyError,subprocess.SubprocessError):
+        result['unified_source']={'state':'unavailable','code':'source_inventory_not_verified'}
+    try:
+        result['release_snapshot_review']=snapshot_review()
+    except (OSError,ValueError,KeyError,subprocess.SubprocessError):
+        result['release_snapshot_review']={'state':'unavailable','release_authorized':False}
+    # Fleet guard review is an independent observation, never a target grant.
+    result['fleet_guard_baseline_review']=guard_baseline_review()
+    result['fleet_guard_baseline_lifecycle']=lifecycle_observe(result['fleet_guard_baseline_review'],head,selected)
+    result['execution_observation']=execution_observation(result)
+    return result
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--site',required=True,choices=SITES);a=p.parse_args();print(json.dumps(run(a.site),indent=2))

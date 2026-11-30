@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install signature test dependency
+        run: python -m pip install 'cryptography>=46.0.4,<47'
       - name: Compile pure source
         run: python -m compileall -q ops/company-readiness-workflow/full-host-authority
       - name: Run fail-closed boundary tests

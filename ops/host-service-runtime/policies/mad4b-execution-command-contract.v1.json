@@ -1,0 +1,51 @@
+{
+  "contract": "mad4b.execution-channel-command.v1",
+  "applies_to": "all_enrolled_company_environments",
+  "shell_connector": "mcp__registry_infra_mad4b__exec_root_shell",
+  "shell_key_name": "shell_access",
+  "timeout_seconds_default": 45,
+  "wordpress_runtime": {
+    "channel": "docker exec",
+    "container": "dynamic_central_staging_php_mount",
+    "user": "33:33",
+    "wpcli": "/usr/local/bin/wp",
+    "wordpress_root": "/var/www/html"
+  },
+  "native_execution": {
+    "authority": "original_mad4b_core_305_306_312_313",
+    "default_grant_mode": "persistent",
+    "default_capability": "wpcli.full",
+    "company_site_binding_required": true,
+    "owner_enrollment_required": true,
+    "independent_readback_required": true,
+    "rollback_required": true
+  },
+  "route_policy": {
+    "semantic_writes": "registered_executor",
+    "host_administration": "separately_authorized_vps_ssh",
+    "production_eligible_when_authorized": true,
+    "do_not_switch_routes_after_security_or_authority_denial": true
+  },
+  "failures": [
+    "TOOL_SECURITY_REJECTED",
+    "TOOL_TRANSPORT_FAILURE",
+    "HOST_COMMAND_FAILED",
+    "CONTAINER_RUNTIME_FAILED",
+    "WPCLI_RUNTIME_FAILED",
+    "ORIGINAL_CORE_DENIED",
+    "MISSING_ORIGINAL_ADAPTER",
+    "COMPANY_ENROLLMENT_PENDING",
+    "RECEIPT_UNCERTAIN_NO_REPLAY"
+  ],
+  "saved_by": "original_registered_shell_transport",
+  "live_execution_authorized_by_policy": false,
+  "wordpress_identity": {
+    "actor_source": "exact_site_policy.wordpress_actor_user_id",
+    "fixed_actor_id_allowed": false,
+    "positive_integer_only": true,
+    "origin_and_environment_equality_required": true,
+    "wpcli_readback_actor_match_required": true,
+    "wordpress_user_id_does_not_grant_host_or_company_permissions": true,
+    "source_pr": "mad4bdigital-ai/WordPress#694"
+  }
+}

@@ -1,6 +1,8 @@
 # MAD4B Commerce Suite — source-only enrollment shell
 
-**Status: development candidate; no activation or tenant deployment authorized.**
+**Status: 0.1.1 source candidate; no activation or tenant deployment authorized.**
+
+The isolated admin fallback test checks that the status version equals the plugin header. Existing module enrollment and no-activation behavior are preserved.
 
 This WordPress plugin is an operator-facing entrypoint for a multi-company product. It is **not** a bundled replacement for WooCommerce, JetEngine, Elementor, Fluent Forms, Site Control Plane, Pricing Source Registry or Age & Occupancy Registry. Each owning engine remains authoritative.
 

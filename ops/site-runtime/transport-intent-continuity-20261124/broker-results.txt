@@ -1,0 +1,9 @@
+PASS direct preference
+PASS partial DOM snapshot neither clears nor consents
+PASS rate change preserves intent
+PASS empty context preserves intent
+PASS date invalidates rate but preserves transport
+PASS unlisted option denied
+PASS cross-tour denied
+PASS explicit removal only
+PASS read only

@@ -187,6 +187,125 @@ final class MAD4B_SCP_Audit {
 		return MAD4B_SCP_Audit_Integrity::verify_chain();
 	}
 
+	/** Bounded local checkpoint material for future independent attestation.
+	 * The original chain already commits all preceding entries; this read does
+	 * not timestamp, sign, publish or establish an independent trust anchor. */
+	public static function observe_verified_chain_head():array {
+		$out=['contract'=>'mad4b.audit-head-checkpoint-review.v1','state'=>'AUDIT_CHECKPOINT_UNAVAILABLE','authorizing'=>false,'independent_timestamp_verified'=>false,'external_anchor_verified'=>false,'historical_signature_verified'=>false];
+		if(!current_user_can('manage_options')||!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		$head=self::storage_status();
+		if(empty($head['ready'])||empty($head['head_initialized'])||$head['head_sequence']<1)return $out;
+		// Use the existing audit scale boundary; high-volume verification is a separate qualification.
+		if($head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS){$out['state']='AUDIT_CHECKPOINT_SCALE_REVIEW_REQUIRED';return $out;}
+		if(!self::verify_chain()){$out['state']='AUDIT_CHECKPOINT_CHAIN_INVALID';return $out;}
+		if($head!==self::storage_status()){$out['state']='AUDIT_CHECKPOINT_HEAD_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED';$out['chain']=self::CHAIN;
+		$out['sequence']=$head['head_sequence'];$out['entry_sha256']=$head['head_entry_hash'];
+		$out['legacy_anchor_sha256']=$head['legacy_anchor_sha256'];$out['event_count']=$head['event_count'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+
+	/** Compare a supplied checkpoint identity with the current verified local chain.
+	 * Matching a prefix is not proof of when or by whom it was observed. */
+	public static function observe_checkpoint_continuity(int $sequence,string $entryHash,string $legacyHash):array {
+		global $wpdb;
+		$out=['contract'=>'mad4b.audit-checkpoint-continuity-review.v1','state'=>'AUDIT_CHECKPOINT_IDENTITY_INVALID','authorizing'=>false,'external_anchor_verified'=>false,'independent_timestamp_verified'=>false,'historical_signature_verified'=>false];
+		if($sequence<1||!preg_match('/^[a-f0-9]{64}$/D',$entryHash)||!preg_match('/^[a-f0-9]{64}$/D',$legacyHash))return $out;
+		$head=self::observe_verified_chain_head();
+		if($head['state']!=='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED'){$out['state']=$head['state'];return $out;}
+		if($sequence>$head['sequence']||$legacyHash!==$head['legacy_anchor_sha256']){$out['state']='AUDIT_CHECKPOINT_PREFIX_MISMATCH';return $out;}
+		$t=MAD4B_SCP_Schema::tables();
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['audit_events']} WHERE chain_name=%s AND sequence=%d LIMIT 2",self::CHAIN,$sequence),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)!==1){$out['state']='AUDIT_CHECKPOINT_PREFIX_UNAVAILABLE';return $out;}
+		$entry=MAD4B_SCP_Audit_Integrity::row_to_entry($rows[0]);
+		if(!is_array($entry)||$entry['sequence']!==$sequence||$entry['entry_hash']!==$entryHash||MAD4B_SCP_Audit_Integrity::entry_hash($entry)!==$entryHash){$out['state']='AUDIT_CHECKPOINT_PREFIX_MISMATCH';return $out;}
+		if($head!==self::observe_verified_chain_head()){$out['state']='AUDIT_CHECKPOINT_CONTINUITY_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_PREFIX_MATCH';$out['checkpoint_sequence']=$sequence;$out['checkpoint_sha256']=$entryHash;
+		$out['legacy_anchor_sha256']=$legacyHash;$out['current_head_sequence']=$head['sequence'];$out['current_head_sha256']=$head['entry_sha256'];
+		$out['subsequent_event_count']=$head['sequence']-$sequence;$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+	/** Exact bounded lookup of the original verified adapter event. */
+	public static function observe_reversible_mutation_receipt(string $mutation,string $ability,string $adapter,string $provider,string $targetType,string $targetId,string $before,string $after,string $envelope):array {
+		global $wpdb;
+		$out=['state'=>'AUDIT_RECEIPT_UNAVAILABLE','authorizing'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9-]{36}$/D',$mutation)||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		foreach([$before,$after,$envelope] as $sha)if(!preg_match('/^[a-f0-9]{64}$/D',$sha))return $out;
+		$head=self::storage_status();if(empty($head['ready'])||empty($head['head_initialized'])||$head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS)return $out;
+		$t=MAD4B_SCP_Schema::tables();
+		$read=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['audit_events']} WHERE chain_name=%s AND ability=%s AND summary_json LIKE %s ORDER BY sequence DESC LIMIT 2",self::CHAIN,'mad4b/reversible-adapter-verified','%'.$wpdb->esc_like('"mutation_id":"'.$mutation.'"').'%'),ARRAY_A);
+		$rows=$read();if($wpdb->last_error||!is_array($rows)||count($rows)!==1)return $out;
+		$entry=MAD4B_SCP_Audit_Integrity::row_to_entry($rows[0]);
+		$expected=['mutation_id'=>$mutation,'ability'=>$ability,'adapter'=>$adapter,'provider'=>$provider,'target_type'=>$targetType,'target_id'=>$targetId,'before_sha256'=>$before,'after_sha256'=>$after,'journal_envelope_sha256'=>$envelope];
+		if(!is_array($entry)||$entry['status']!=='ok'||array_intersect_key($entry['summary'],$expected)!==$expected){$out['state']='AUDIT_RECEIPT_MISMATCH';return $out;}
+		if(!self::verify_chain()){$out['state']='AUDIT_CHAIN_INVALID';return $out;}
+		if($rows!==$read()||$wpdb->last_error||$head!==self::storage_status()){$out['state']='AUDIT_REVIEW_CHANGED';return $out;}
+		$sequence=$entry['sequence'];$end=$head['head_sequence'];
+		if(!is_int($sequence)||!is_int($end)||$sequence<1||$sequence>$end){$out['state']='AUDIT_REVIEW_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_RECEIPT_MATCH';$out['receipt_sha256']=$entry['entry_hash'];$out['audit_head_sha256']=$head['head_entry_hash'];
+		$out['receipt_sequence']=$sequence;$out['audit_head_sequence']=$end;$out['later_audit_event_count']=$end-$sequence;
+		$out['later_audit_review_required']=$end>$sequence;
+		// Audit order describes recorded events, not execution order or full coverage.
+		$out['later_mutation_conflicts_excluded']=false;
+		$out['suffix_review']=self::observe_receipt_suffix($entry,$head,$mutation,$targetId);
+		if($head!==self::storage_status())return ['state'=>'AUDIT_REVIEW_CHANGED','authorizing'=>false,'external_anchor_verified'=>false];
+		return $out;
+	}
+
+	/** Review recorded identifier hints only, within the already verified head.
+	 * Neither a matching identifier nor an absent identifier proves an effect. */
+	private static function observe_receipt_suffix(array $entry,array $head,string $mutation,string $targetId):array {
+		global $wpdb;
+		$out=['state'=>'AUDIT_SUFFIX_UNAVAILABLE','complete'=>false,'effect_scope_verified'=>false,'authorizing'=>false];
+		$start=$entry['sequence'];$end=$head['head_sequence'];
+		if($end-$start>256){$out['state']='AUDIT_SUFFIX_REVIEW_BOUND_EXCEEDED';return $out;}
+		$t=MAD4B_SCP_Schema::tables();
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['audit_events']} WHERE chain_name=%s AND sequence>%d AND sequence<=%d ORDER BY sequence ASC LIMIT 256",self::CHAIN,$start,$end),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)!==$end-$start)return $out;
+		$resource=preg_match('/^([1-9][0-9]*):.+$/D',$targetId,$m)?$m[1]:null;
+		$counts=['same_mutation_reference'=>0,'exact_target_identifier'=>0,'related_resource_identifier'=>0,'other_identifier'=>0,'unscoped_event'=>0];
+		$previous=$entry['entry_hash'];$seq=$start;
+		$scopes=['exact_declared_target'=>0,'same_declared_resource'=>0,'other_declared_resource'=>0,'unresolved'=>0];
+		$dependencyReviews=[];$dependencyCache=[];$referenceScope=null;$referenceRead=false;
+		foreach($rows as $row){
+			$e=MAD4B_SCP_Audit_Integrity::row_to_entry($row);
+			if(!is_array($e)||$e['sequence']!==++$seq||$e['previous_hash']!==$previous||$e['entry_hash']!==MAD4B_SCP_Audit_Integrity::entry_hash($e))return $out;
+			$previous=$e['entry_hash'];$s=$e['summary'];$id=$s['target_id']??null;$post=$s['post_id']??null;
+			if(($s['mutation_id']??null)===$mutation||($s['parent_mutation_id']??null)===$mutation||($s['recovery_mutation_id']??null)===$mutation)$kind='same_mutation_reference';
+			elseif(is_string($id)&&$id===$targetId)$kind='exact_target_identifier';
+			elseif($resource!==null&&($post===$resource||$id===$resource||(is_string($id)&&str_starts_with($id,$resource.':'))))$kind='related_resource_identifier';
+			elseif((is_string($id)&&$id!=='')||(is_string($post)&&$post!==''))$kind='other_identifier';
+			else $kind='unscoped_event';
+			$counts[$kind]++;
+			$scope=null;
+			if($e['ability']==='mad4b/reversible-adapter-verified'&&$e['status']==='ok'&&is_callable(['MAD4B_SCP_Reversible_Adapter_Mutations','observe_journal_target_scope']))
+				$scope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($s);
+			$scopeKind='unresolved';
+			if(is_array($scope)&&$resource!==null){
+				$scopeKind=(string)$scope['post_id']!==$resource?'other_declared_resource':(($scope['post_id'].':'.$scope['field'])===$targetId?'exact_declared_target':'same_declared_resource');
+			}
+			$scopes[$scopeKind]++;
+			if(is_array($scope)){
+				if(!$referenceRead){$referenceScope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($entry['summary']);$referenceRead=true;}
+				$cacheKey=hash('sha256',serialize($scope));
+				if(!isset($dependencyCache[$cacheKey])&&count($dependencyCache)<8){
+					$review=['state'=>'DEPENDENCY_OVERLAP_UNAVAILABLE'];
+					if(is_array($referenceScope)&&is_callable(['MAD4B_SCP_Resource_Dependencies','observe_registered_meta_dependency_overlap']))
+						$review=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_dependency_overlap($referenceScope['ability'],$referenceScope['identity_selectors'],$scope['ability'],$scope['identity_selectors']);
+					$dependencyCache[$cacheKey]=$review;
+				}
+				$review=$dependencyCache[$cacheKey]??['state'=>'DEPENDENCY_REVIEW_BOUND_EXCEEDED'];
+				$dependencyReviews[]=['event_sequence'=>$e['sequence'],'event_sha256'=>$e['entry_hash'],'target_relation'=>$scopeKind,'current_overlap'=>$review];
+			}
+		}
+		if($seq!==$end||$previous!==$head['head_entry_hash'])return $out;
+		$out['state']='AUDIT_SUFFIX_IDENTIFIERS_OBSERVED';$out['complete']=true;$out['counts']=$counts;
+		$out['declared_target_counts']=$scopes;$out['dependency_reviews']=$dependencyReviews;
+		$out['suffix_sha256']=hash('sha256',serialize([$entry['entry_hash'],$previous,$counts,$scopes,$dependencyReviews]));return $out;
+	}
+
 	public static function tail( $limit = 50 ) {
 		global $wpdb;
 		$limit = max( 1, min( 200, absint( $limit ) ) );
@@ -326,6 +445,32 @@ final class MAD4B_SCP_Audit {
 		);
 	}
 
+
+	/** Observe the durable audit projection, not a reconstructed signed receipt.
+	 * Audit normalization is intentionally lossy and must remain intact. */
+	public static function observe_execution_receipt_projection(string $attempt):array {
+		$out=['contract'=>'mad4b.execution-receipt-audit-projection.v1','state'=>'RECEIPT_PROJECTION_UNAVAILABLE','authorizing'=>false,
+			'cryptographic_signature_verified'=>false,'operation_provenance_independently_verified'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{64}$/D',$attempt)||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		$head=self::storage_status();if(empty($head['ready'])||empty($head['head_initialized'])||$head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS)return $out;
+		$lookup=self::execution_checkpoint_events($attempt,50);
+		if(is_wp_error($lookup)||empty($lookup['chain_valid'])||empty($lookup['head_consistent']))return $out;
+		if($lookup['count']>=50){$out['state']='RECEIPT_PROJECTION_BOUND_REACHED';return $out;}
+		$events=array_values(array_filter($lookup['events'],static fn($e)=>($e['summary']['reason_code']??null)==='unified_execution_receipt_committed'));
+		if(count($events)!==1){$out['state']=$events?'RECEIPT_PROJECTION_AMBIGUOUS':'RECEIPT_PROJECTION_NOT_FOUND';return $out;}
+		$e=$events[0];$s=$e['summary'];$r=$s['execution_receipt']??null;$sha=$s['execution_receipt_sha256']??null;
+		if(!is_array($r)||!is_string($sha)||!preg_match('/^[a-f0-9]{64}$/D',$sha)||($r['receipt_sha256']??null)!==$sha||
+			($r['receipt_id']??null)!=='execution-receipt:v1:'.$sha||($r['contract']??null)!=='mad4b.execution-receipt.v1'||
+			$e['status']!=='completed'||($s['crash_point']??null)!=='durable_receipt_committed'||
+			($s['execution_receipt_signature_state']??null)!=='signed'||!is_string($r['ability']??null)||$e['ability']!=='mad4b/authorization:'.$r['ability']||
+			!is_string($r['provider_id']??null)||!is_string($r['target_fingerprint']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['target_fingerprint'])){$out['state']='RECEIPT_PROJECTION_INCONSISTENT';return $out;}
+		if($lookup!==self::execution_checkpoint_events($attempt,50)||$head!==self::storage_status()){$out['state']='RECEIPT_PROJECTION_CHANGED';return $out;}
+		$out['state']='LOCAL_RECEIPT_PROJECTION_OBSERVED';$out['execution_attempt_sha256']=$attempt;$out['recorded_receipt_sha256']=$sha;
+		$out['recorded_ability']=$r['ability'];$out['recorded_provider_id']=$r['provider_id'];$out['recorded_operation_target_fingerprint']=$r['target_fingerprint'];
+		$out['audit_event_sha256']=$e['entry_hash'];$out['audit_head_sha256']=$head['head_entry_hash'];
+		$out['audit_projection_is_lossy']=true;$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 
 	/**
 	 * Exact bounded revocation lookup for idempotent outbox replay.

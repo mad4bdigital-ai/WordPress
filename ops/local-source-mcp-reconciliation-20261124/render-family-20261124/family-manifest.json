@@ -1,0 +1,41 @@
+{
+  "contract": "mad4b.source-reconciliation.family-evidence.v1",
+  "groups": {
+    "sticky": [
+      "407-mad4b-elementor-sticky-lifecycle-guard.php",
+      "assets/mad4b-elementor-sticky-lifecycle-f4c5da1f8939002f.js",
+      "428-mad4b-mobile-bottom-action-nav-visibility.php"
+    ],
+    "anchor": [
+      "439-mad4b-elementor-anchor-observer-coalesce.php",
+      "assets/mad4b-elementor-anchor-coalesced-bbfe6403.js"
+    ],
+    "gallery": [
+      "451-mad4b-offscreen-uael-gallery-admission.php",
+      "425-mad4b-uael-gallery-viewport-init.php",
+      "mad4b-uael-gallery-viewport/uael-gallery.55d22248ca97.js"
+    ],
+    "rate_footprint": [
+      "410-mad4b-tour-rate-lazy-footprint.php"
+    ]
+  },
+  "sha256": {
+    "407-mad4b-elementor-sticky-lifecycle-guard.php": "88a05c8b9399c1634921ca46276b05dc1bfc05091992a46c810996b2f133b6df",
+    "assets/mad4b-elementor-sticky-lifecycle-f4c5da1f8939002f.js": "f4c5da1f8939002f3df3b6ec4754dc57c41bea141281d038132bd59cbd3ca532",
+    "439-mad4b-elementor-anchor-observer-coalesce.php": "0928b51f6286ba943c197450d312b21a976e28623f8f04b04ea162ddc21d8fe6",
+    "assets/mad4b-elementor-anchor-coalesced-bbfe6403.js": "a2ff13fb4b2d624179d1304fe7fc02771e512c157f624351d5f2d4dbed7a578c",
+    "428-mad4b-mobile-bottom-action-nav-visibility.php": "c52cc71b411b9159dd59be6fbc55db18d8bffe20453fef88e55d4f27e32be1e7",
+    "451-mad4b-offscreen-uael-gallery-admission.php": "ee3cd737c854523387d646a800b6639f03bf8612ccbd78cb1a77a4ec7b9a6ee0",
+    "425-mad4b-uael-gallery-viewport-init.php": "da7fe4a97a3b66915a2bc7a6e532612f4328f12bdc6f23843e9b932f340be3be",
+    "mad4b-uael-gallery-viewport/uael-gallery.55d22248ca97.js": "55d22248ca970e4414742db4d66a8e6fbfe54f763e0ac44b20daa6ed2cdbe717",
+    "410-mad4b-tour-rate-lazy-footprint.php": "71c5dea784611f0ffad9b46f153e4eb46db0cd9483702b175552f6bc6478c361"
+  },
+  "vendor_sha256": {
+    "elementor-pro/sticky": "02c0d6068d4dbfb5c047c145d32a1f6965c402006f21fcd6f6adfd6c0aea7c29",
+    "elementor/frontend": "bbfe6403b4ddba29284c72d20f000154d04588d60850fc39a6fd65861c6d83e6"
+  },
+  "exact_both_sites": true,
+  "isolated_cases_passed": 13,
+  "browser_certified": false,
+  "authorizing": false
+}

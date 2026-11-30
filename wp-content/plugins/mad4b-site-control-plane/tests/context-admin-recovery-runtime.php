@@ -11,7 +11,7 @@ function esc_html( $value ) { return esc_attr( $value ); }
 function esc_html__( $text, $domain = '' ) { return esc_html( $text ); }
 function esc_url( $value ) { return esc_attr( $value ); }
 function wp_json_encode( $value ) { return json_encode( $value ); }
-function get_option( $key, $default = false ) { return $default; } // Isolated read-only WordPress option fixture.
+function get_option( $key, $default = false ) { return $GLOBALS['fixture_options'][$key]??$default; } // Isolated read-only WordPress option fixture.
 function admin_url( $path = '' ) { return 'https://fixture.test/wp-admin/' . $path; }
 function wp_nonce_field( $action ) { echo '<input name="_wpnonce" value="fixture">'; }
 function submit_button( $label, $style = '', $name = 'submit', $wrap = true ) { echo '<button type="submit">' . esc_html( $label ) . '</button>'; }
@@ -38,12 +38,25 @@ final class MAD4B_SCP_Google_Drive_Context {
  static function workspace_grants_status() { return array( 'catalog' => array(), 'selection' => array( 'drive' => 'read' ), 'scope_count' => 1, 'grant_sha256' => str_repeat( 'a', 64 ), 'incremental_consent_required' => false ); }
  static function full_suite_grant_selection() { return array( 'drive' => 'full' ); }
 }
+final class MAD4B_SCP_Site_Profile {
+ static function site_uuid(){return '11111111-1111-4111-8111-111111111111';}
+}
 final class MAD4B_SCP_Context_Authority {
  const AI_REVIEW_ABILITY = 'mad4b/context-ai-review';
  static $profile = array( 'brand_name' => 'Before', 'revision' => 2 ); static $sources = array(); static $policy = array( 'mode' => 'human_only', 'ai_agent_public_id' => '' );
+ static function status() {
+     // Hermetic read-only lifecycle status; no ownership transfer or OAuth.
+     return array( 'ownership_reconciliation_lifecycle' => array(
+         'contract' => 'mad4b.context-ownership-lifecycle.v1',
+         'read_only' => true, 'ownership_transfer_authorized' => false,
+         'quarantined_source_count' => 0, 'quarantined_asset_count' => 0,
+     ) );
+ }
  static function profile() { return self::$profile; }
  static function save_profile( $name ) { self::$profile = array( 'brand_name' => trim( $name ), 'revision' => self::$profile['revision'] + 1 ); return self::$profile; }
  static function sources() { return self::$sources; }
+ static function source($id){return self::$sources[$id]??null;}
+ static function registry_revision(){return 6;}
  static function review_queue() { return array( 'items' => array() ); }
  static function write_policies() { return array( 'read_only' => array( 'label' => 'Read-only' ), 'update_only' => array( 'label' => 'Update' ) ); }
  static function update_source_write_policy( $id, $policy, $confirmed ) { self::$sources[ $id ]['write_policy'] = $policy; return self::$sources[ $id ]; }
@@ -65,6 +78,8 @@ require dirname( __DIR__ ) . '/includes/class-mad4b-scp-admin-settings-persisten
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-context-admin-ui.php';
 function render( $method ) {
  $reflection = new ReflectionMethod( 'MAD4B_SCP_Context_Admin_UI', $method );
+ // PHP 7.4 requires setAccessible() for private methods; PHP 8.1+ does not
+ // and PHP 8.5 deprecates the call under this fixture's strict error handler.
  if ( PHP_VERSION_ID < 80100 ) $reflection->setAccessible( true );
  ob_start(); try { $reflection->invoke( null ); return ob_get_contents(); } finally { ob_end_clean(); }
 }

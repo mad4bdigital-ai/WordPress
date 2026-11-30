@@ -40,6 +40,83 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 	}
 
 
+	/** Existing typed consumers may bind their single-field snapshot to a fresh
+	 * native readback before using the original receipt path. This verifies
+	 * observed identity/value only; it neither assigns ownership nor signs. */
+	public static function native_scalar_baseline_readback_material(array $snapshot,array $binding,int $id,string $field) {
+		$r='MAD4B_SCP_Resource_Registry';
+		if(!current_user_can('manage_options')||!is_callable([$r,'observe_native_field_parity'])||
+			!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||MAD4B_SCP_Policy::is_sensitive_database_column($field))return self::error('native_baseline_readback_unavailable');
+		$material=self::baseline_readback_material($snapshot,$binding);if(is_wp_error($material))return $material;
+		$live=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if(is_wp_error($live)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($binding,$live)))return self::error('native_baseline_binding_changed');
+		if($snapshot['resource_id']!=='wordpress.post:'.$id||array_keys($snapshot['fields'])!==[$field]||array_keys($snapshot['owners'])!==[$field]||
+			!is_string($snapshot['fields'][$field]))return self::error('native_baseline_snapshot_scope');
+		$encoded=wp_json_encode(['exists'=>true,'value'=>$snapshot['fields'][$field]],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		$native=$r::observe_native_field_parity($id,$field);
+		if(!is_string($encoded)||($native['state']??null)!=='SCALAR_VALUE_MATCH'||($native['native_target_fingerprint']??null)!==$snapshot['target_fingerprint']||
+			($native['native_state_sha256']??null)!==hash('sha256',$encoded))return self::error('native_baseline_readback_mismatch');
+		$again=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if($native!==$r::observe_native_field_parity($id,$field)||is_wp_error($again)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($live,$again)))return self::error('native_baseline_readback_changed');
+		return $material;
+	}
+
+	/** Diagnose compatibility with the original receipt contract. A match is
+	 * not evidence that a caller may assign ownership or create a baseline. */
+	public static function inspect_native_scalar_receipt(array $snapshot,array $binding,int $id,string $field,array $receipt,array $expectedOperation=[]):array {
+		$out=['contract'=>'mad4b.native-scalar-receipt-review.v1','state'=>'NATIVE_RECEIPT_REVIEW_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'ownership_verified'=>false,'desired_value_verified'=>false,'baseline_created'=>false];
+		if(!current_user_can('manage_options')||!is_callable(['MAD4B_SCP_Execution_Receipt','verify']))return $out;
+		$v=MAD4B_SCP_Execution_Receipt::verify($receipt);
+		if(is_wp_error($v)||($v['valid']??false)!==true||($v['cryptographic_signature_verified']??false)!==true||($v['receipt_sha256']??null)!==($receipt['receipt_sha256']??null)){$out['state']='RECEIPT_VERIFICATION_FAILED';return $out;}
+		$material=self::native_scalar_baseline_readback_material($snapshot,$binding,$id,$field);
+		if(is_wp_error($material)){$out['state']='NATIVE_READBACK_UNQUALIFIED';return $out;}
+		$encoded=wp_json_encode(['readback'=>$material],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		$stage=$receipt['stages']['readback_reconciliation']??[];
+		$out['receipt_sha256']=$v['receipt_sha256'];
+		$out['receipt_target_matches_native']=$receipt['target_fingerprint']===$material['target_fingerprint'];
+		$out['receipt_readback_matches_native']=is_string($encoded)&&($stage['status']??null)==='PASS'&&($stage['evidence_type']??null)==='readback_or_reconciliation'&&($stage['evidence_sha256']??null)===hash('sha256',$encoded);
+		if($material!==self::native_scalar_baseline_readback_material($snapshot,$binding,$id,$field)){$out['state']='NATIVE_RECEIPT_REVIEW_CHANGED';return $out;}
+		$out['state']=!$out['receipt_target_matches_native']?'RECEIPT_TARGET_IDENTITY_MISMATCH':(!$out['receipt_readback_matches_native']?'RECEIPT_READBACK_MISMATCH':'RECEIPT_CONTRACT_MATCH_OBSERVED');
+		// An expected operation identity is comparison material supplied by the
+		// typed consumer, not independent evidence of authorization or ownership.
+		if($expectedOperation){
+			$out['expected_operation_matches']=is_string($expectedOperation['ability']??null)&&$expectedOperation['ability']===($receipt['ability']??null)&&
+				is_string($expectedOperation['provider_id']??null)&&$expectedOperation['provider_id']===($receipt['provider_id']??null)&&
+				MAD4B_SCP_Adaptive_Operations_Context::sha($expectedOperation['target_fingerprint']??null)&&$expectedOperation['target_fingerprint']===($receipt['target_fingerprint']??null);
+			$out['distinct_signed_identity_pair_observed']=$out['expected_operation_matches']&&$out['receipt_readback_matches_native']&&!$out['receipt_target_matches_native'];
+			$out['operation_provenance_independently_verified']=false;
+			if($out['distinct_signed_identity_pair_observed']){
+				$out['signed_operation_target_fingerprint']=$receipt['target_fingerprint'];
+				$out['signed_native_target_fingerprint']=$material['target_fingerprint'];
+				$out['signed_readback_sha256']=$stage['evidence_sha256'];
+			}
+		}
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+	/** Compare a supplied original signed receipt with the local durable projection.
+	 * The attempt identifies a lookup, not an authorization or independent trust anchor. */
+	public static function review_native_receipt_audit_match(array $snapshot,array $binding,int $id,string $field,string $attempt,array $receipt):array {
+		$out=['contract'=>'mad4b.native-receipt-audit-match.v1','state'=>'CANONICAL_RECEIPT_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'ownership_verified'=>false,'desired_value_verified'=>false,'baseline_created'=>false,
+			'operation_provenance_independently_verified'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!$receipt||!MAD4B_SCP_Adaptive_Operations_Context::sha($attempt)||
+			!is_callable(['MAD4B_SCP_Audit','observe_execution_receipt_projection']))return $out;
+		$read=static fn()=>MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt);
+		$a=$read();if($a['state']!=='LOCAL_RECEIPT_PROJECTION_OBSERVED'){$out['state']=$a['state'];return $out;}
+		if(($receipt['receipt_sha256']??null)!==$a['recorded_receipt_sha256']){$out['state']='RECEIPT_AUDIT_DIGEST_MISMATCH';return $out;}
+		$operation=['ability'=>$a['recorded_ability'],'provider_id'=>$a['recorded_provider_id'],'target_fingerprint'=>$a['recorded_operation_target_fingerprint']];
+		$compare=static fn()=>self::inspect_native_scalar_receipt($snapshot,$binding,$id,$field,$receipt,$operation);
+		$r=$compare();
+		if(($r['expected_operation_matches']??false)!==true||($r['receipt_readback_matches_native']??false)!==true){$out['state']='RECEIPT_AUDIT_OR_NATIVE_MISMATCH';$out['native_review_state']=$r['state'];return $out;}
+		if($a!==$read()||$r!==$compare()){$out['state']='RECEIPT_AUDIT_MATCH_CHANGED';return $out;}
+		$out['state']='LOCAL_SIGNED_RECEIPT_AUDIT_MATCH';$out['receipt_sha256']=$r['receipt_sha256'];
+		$out['audit_review_sha256']=$a['review_sha256'];$out['native_review_sha256']=$r['review_sha256'];
+		$out['distinct_signed_identity_pair_observed']=$r['distinct_signed_identity_pair_observed'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/** Native typed consumer only; ownership cannot be assigned through an ability. */
 	public static function managed_baseline( array $snapshot, array $binding, array $execution_receipt ) {
 		$v = self::snapshot_valid( $snapshot ); if ( is_wp_error( $v ) ) return $v;
@@ -74,6 +151,71 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		if ( is_wp_error( $sealed ) ) return $sealed;
 		$snapshot['lineage_proof'] = $sealed;
 		return $snapshot;
+	}
+
+	/** Read the existing sealed Last Managed evidence, without granting ownership
+	 * or adopting the baseline as the desired state. Target identity is supplied
+	 * by the original typed consumer, not inferred from a metadata key. */
+	public static function observe_managed_scalar_baseline(array $snapshot,array $binding,string $resource,string $target,string $field):array {
+		$out=['contract'=>'mad4b.managed-scalar-baseline-review.v1','state'=>'MANAGED_BASELINE_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'desired_value_verified'=>false,'native_target_mapping_verified'=>false];
+		if(!current_user_can('manage_options')||is_wp_error(self::snapshot_valid($snapshot))||
+			!preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/D',$field)||
+			!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||MAD4B_SCP_Policy::is_sensitive_database_column($field))return $out;
+		if($snapshot['resource_id']!==$resource||$snapshot['target_fingerprint']!==$target){$out['state']='MANAGED_BASELINE_TARGET_MISMATCH';return $out;}
+		$live=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if(is_wp_error($live)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($binding,$live)))return $out;
+		if(!MAD4B_SCP_Adaptive_Operations_Context::sha($snapshot['lineage_sha256']??null)||!self::baseline_matches($snapshot,$binding))return $out;
+		if(($snapshot['owners'][$field]??null)!=='managed'||!is_string($value=$snapshot['fields'][$field]??null)){$out['state']='MANAGED_SCALAR_FIELD_UNAVAILABLE';return $out;}
+		$encoded=wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		if(!is_string($encoded)||!self::baseline_matches($snapshot,$binding))return $out;
+		$again=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if(is_wp_error($again)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($live,$again)))return $out;
+		$out['state']='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED';$out['resource_id']=$resource;$out['target_fingerprint']=$target;$out['field']=$field;
+		$out['baseline_state_sha256']=hash('sha256',$encoded);$out['lineage_sha256']=$snapshot['lineage_sha256'];
+		$out['baseline_proof_sha256']=$snapshot['lineage_proof']['sha256'];$out['owner_revision']=$snapshot['owner_revision'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+	/** Compare a sealed baseline only with its exact observed physical target. */
+	public static function review_native_managed_scalar(array $snapshot,array $binding,int $id,string $field):array {
+		$out=['contract'=>'mad4b.native-managed-scalar-review.v1','state'=>'NATIVE_MANAGED_BASELINE_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'desired_value_verified'=>false,'native_target_mapping_verified'=>false];
+		$r='MAD4B_SCP_Resource_Registry';
+		if(!current_user_can('manage_options')||!is_callable([$r,'observe_native_field_parity']))return $out;
+		$native=$r::observe_native_field_parity($id,$field);
+		if(($native['state']??null)!=='SCALAR_VALUE_MATCH'||!MAD4B_SCP_Adaptive_Operations_Context::sha($native['native_target_fingerprint']??null))return $out;
+		$base=self::observe_managed_scalar_baseline($snapshot,$binding,'wordpress.post:'.$id,$native['native_target_fingerprint'],$field);
+		if($base['state']!=='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED'){$out['state']=$base['state'];return $out;}
+		if($native!==$r::observe_native_field_parity($id,$field)||$base!==self::observe_managed_scalar_baseline($snapshot,$binding,'wordpress.post:'.$id,$native['native_target_fingerprint'],$field)){$out['state']='NATIVE_MANAGED_BASELINE_CHANGED';return $out;}
+		$out['state']='NATIVE_MANAGED_BASELINE_COMPARED';$out['native_target_mapping_verified']=true;
+		$out['baseline_matches_current']=$base['baseline_state_sha256']===$native['native_state_sha256'];
+		$out['native_target_fingerprint']=$native['native_target_fingerprint'];$out['baseline_state_sha256']=$base['baseline_state_sha256'];
+		$out['current_state_sha256']=$native['native_state_sha256'];$out['baseline_review_sha256']=$base['review_sha256'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+	/** Compare a historical digest supplied by the caller, never authorize its restoration. */
+	public static function review_native_scalar_history(array $snapshot,array $binding,int $id,string $field,string $target,string $historical,string $current):array {
+		$out=['contract'=>'mad4b.native-scalar-history-review.v1','state'=>'THREE_STATE_EVIDENCE_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'desired_value_verified'=>false,'historical_digest_authenticated'=>false];
+		foreach([$target,$historical,$current] as $sha)if(!MAD4B_SCP_Adaptive_Operations_Context::sha($sha))return $out;
+		$base=self::review_native_managed_scalar($snapshot,$binding,$id,$field);
+		if($base['state']!=='NATIVE_MANAGED_BASELINE_COMPARED'){$out['state']=$base['state'];return $out;}
+		if($base['native_target_fingerprint']!==$target||$base['current_state_sha256']!==$current){$out['state']='THREE_STATE_TARGET_OR_CURRENT_CHANGED';return $out;}
+		$managed=$base['baseline_state_sha256'];
+		$out['state']='THREE_STATE_RELATION_OBSERVED';
+		$out['managed_matches_history']=$managed===$historical;$out['managed_matches_current']=$managed===$current;$out['history_matches_current']=$historical===$current;
+		$out['relation']=$managed===$current?($historical===$current?'ALL_EQUAL':'MANAGED_EQUALS_CURRENT'):($managed===$historical?'MANAGED_EQUALS_HISTORY':($historical===$current?'HISTORY_EQUALS_CURRENT':'ALL_DISTINCT'));
+		$out['native_target_fingerprint']=$target;$out['historical_state_sha256']=$historical;$out['current_state_sha256']=$current;$out['managed_state_sha256']=$managed;
+		$out['managed_review_sha256']=$base['review_sha256'];$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+	private static function baseline_matches(array $snapshot,array $binding):bool {
+		$lineage=$snapshot['lineage_proof']??null;
+		if(!is_array($lineage))return false;
+		$material=MAD4B_SCP_Adaptive_Operations_Context::unseal(self::BASELINE_CONTRACT,$lineage);
+		$value=$snapshot;unset($value['lineage_proof']);
+		return !is_wp_error($material)&&($material['snapshot']??null)===$value&&is_array($material['binding']??null)&&
+			!is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($material['binding'],$binding));
 	}
 
 	/**

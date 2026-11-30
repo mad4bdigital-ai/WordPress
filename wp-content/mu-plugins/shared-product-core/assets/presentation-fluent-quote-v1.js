@@ -639,14 +639,22 @@
   for(const row of [...existing.querySelectorAll('[data-stay-source-stage]')])
     if(!wanted.has(row.dataset.staySourceStage))row.remove();
   const stages=rate?selectedStays(snap,rate,state):[];
-  setVisible(state.stayPicker,!!wanted.size||!!stages.length);
-  const keys=new Set(stages.map(x=>rate+'|'+x.stage_key+'|'+x.property_id));
+  // Server-issued property-vs-room presentation contract; never infer an
+  // extra charge or room editor merely because the Rate links a Property.
+  const needsStayDetail=stage=>{
+    const spec=planStages.find(x=>String(x.key)===stage.stage_key);
+    return spec?.ui_contract?.contract==='shared.form6.stay-ui.v1' &&
+      spec.ui_contract.detail_controls==='verified_catalog_only';
+  };
+  const visibleStages=stages.filter(needsStayDetail);
+  setVisible(state.stayPicker,!!wanted.size||!!visibleStages.length);
+  const keys=new Set(visibleStages.map(x=>rate+'|'+x.stage_key+'|'+x.property_id));
   for(const row of [...state.stayWrap.querySelectorAll('.shared-stay-row')])
    if(!keys.has(row.dataset.stayToken))row.remove();
   const option=(id,name)=>{const x=document.createElement('option');x.value=String(id);x.textContent=name;return x;};
   const fill=(select,items,prompt)=>{select.replaceChildren(option('',prompt));
    for(const x of items)select.append(option(x.id,x.name));};
-  for(const stage of stages){
+  for(const stage of visibleStages){
    const token=rate+'|'+stage.stage_key+'|'+stage.property_id;
    if([...state.stayWrap.children].some(x=>x.dataset.stayToken===token))continue;
    const row=document.createElement('section');row.className='shared-stay-row';row.dataset.stayToken=token;
@@ -784,8 +792,15 @@
      const units=data.units.filter(x=>Number.isSafeInteger(Number(x?.id))&&Number(x.id)>0);
      fill(unit,units.map(x=>({id:x.id,
        name:String(x.name).replace(/^QA ONLY\s*[·:-]\s*/i,'')})),'Choose room type');
-     setVisible(row,units.length>0);
-     setVisible(unitLabel,units.length>0);
+     if(!units.length){
+       row.remove();
+       state.stayCatalog.delete(token);
+       updatePickerVisibility();
+       return;
+     }
+     // Only validated room/board options can instantiate a real detail card.
+     setVisible(row,true);
+     setVisible(unitLabel,true);
      if(units.some(x=>x.id===current().unit_id))unit.value=String(current().unit_id);
      updateBoard();updatePickerVisibility();schedule(form);
     }catch(e){if(row.isConnected){setVisible(row,false);

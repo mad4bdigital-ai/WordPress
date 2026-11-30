@@ -66,6 +66,14 @@ for suffix in ("status","plan","begin","advance","recover","finalize-reconciled"
  ability="mad4b/business-activity-sync-"+suffix
  ck(ability in inventory and ability in definitions,
     "Sync ability must exist in both discoverable inventory and callable definition: "+ability)
+# The exact owner choices used to calculate the plan must be accepted by
+# its registered input schema, with the same bound as the begin operation.
+def sync_definition(name):
+ return definitions.split("'name' => 'mad4b/business-activity-sync-"+name+"'",1)[1].split("array( 'name' =>",1)[0]
+choice_schema="'field_sources' => array( 'type' => 'object', 'maxProperties' => 40, 'additionalProperties' => array( 'type' => 'string' ) )"
+ck(choice_schema in sync_definition('plan') and choice_schema in sync_definition('begin'),"Plan and begin owner-choice schema drift")
+ck("'field_sources'" not in sync_definition('status'),"Status advertises unused owner choices")
+ck("'surface' => 'read', 'readonly' => true" in sync_definition('plan'),"Plan must remain read-only")
 for ability in ("mad4b/business-activity-link-apply","mad4b/business-activity-sync-advance"):
  ck(ability in profile.split("public static function high_impact_abilities()",1)[1].split("public static function reversible_contracts()",1)[0],
     "High-impact write gate must include "+ability)

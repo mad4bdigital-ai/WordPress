@@ -273,7 +273,7 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 		if ( ! class_exists( 'MAD4B_SCP_Connector_Resilience' ) || ! method_exists( 'MAD4B_SCP_Connector_Resilience', 'generation_fenced_compact_read' ) ) {
 			return new WP_Error( 'mad4b_staging_write_authority_handshake_resilience_unavailable', 'Shared connector resilience service is unavailable.' );
 		}
-		return MAD4B_SCP_Connector_Resilience::generation_fenced_compact_read(
+		$result = MAD4B_SCP_Connector_Resilience::generation_fenced_compact_read(
 			'staging_write_authority_convergence_handshake',
 			array( __CLASS__, 'plan' ),
 			static function ( $plan, $before, $after ) {
@@ -283,7 +283,8 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 				$binding = isset( $write['candidate_binding'] ) && is_array( $write['candidate_binding'] ) ? $write['candidate_binding'] : array();
 				$checkpoint_ready = ! empty( $write['effective_ready'] );
 				$grants_ready = ! empty( $write['current_ready'] );
-				$already_current = $checkpoint_ready && $grants_ready
+				$write_ready = $checkpoint_ready && $grants_ready;
+				$already_current = $write_ready
 					&& ( empty( $binding['required'] ) || ! empty( $binding['match'] ) );
 				return array(
 					'contract' => 'mad4b.staging-write-authority-convergence-handshake.v1',
@@ -303,10 +304,10 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 					// Surface its next step, never claim that ticket here.
 					'deployment_binding' => self::deployment_binding_guidance(),
 					'hard_blockers' => self::compact_string_list( isset( $plan['hard_blockers'] ) ? $plan['hard_blockers'] : array(), 16 ),
-					'write_ready' => $checkpoint_ready && $grants_ready,
+					'write_ready' => $write_ready,
 					'write_checkpoint_ready' => $checkpoint_ready,
 					'write_grants_ready' => $grants_ready,
-					'write_reconciliation_required' => ! ( $checkpoint_ready && $grants_ready ),
+					'write_reconciliation_required' => ! $write_ready,
 					'write_current_readiness_blockers' => isset( $write['current_readiness_blockers'] ) && is_array( $write['current_readiness_blockers'] ) ? self::compact_string_list( $write['current_readiness_blockers'], 16 ) : array( 'write_reconciliation_plan_unavailable' ),
 					'candidate_binding' => array(
 						'required' => ! empty( $binding['required'] ),
@@ -355,6 +356,23 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 			},
 			8192
 		);
+        // Keep the original permission and generation fence. A failed read
+        // cannot produce an apply plan or trigger another owner review.
+        if (is_wp_error($result) && 'mad4b_generation_fenced_read_failed' === $result->get_error_code()) {
+            $data=$result->get_error_data();
+            $data=is_array($data)?$data:array();
+            $source=sanitize_key((string)($data['source_error_code']??''));
+            $provenance=in_array($source,array('mad4b_staging_write_authority_provenance_not_ready','mad4b_staging_write_authority_provenance_unavailable','mad4b_staging_write_authority_provenance_incomplete'),true);
+            return array('contract'=>'mad4b.staging-write-authority-convergence-handshake.v1',
+                'state'=>'read_blocked','error_code'=>$result->get_error_code(),'source_error_code'=>$source,
+                'category'=>sanitize_key((string)($data['category']??'unknown')),
+                'ready_to_apply'=>false,'write_ready'=>false,'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false,'production_allowed'=>false,
+                'hard_blockers'=>array($provenance?'exact_build_provenance_not_ready':'plan_read_failed'),
+                'owner_gate'=>array('state'=>'BLOCKED_REPAIR_PREREQUISITES'),
+                'client_action'=>$provenance?'reconcile_certified_source_before_grants':'inspect_source_error_then_request_fresh_handshake',
+                'automatic_retry_allowed'=>false);
+        }
+        return $result;
 	}
 
 	public static function plan() {

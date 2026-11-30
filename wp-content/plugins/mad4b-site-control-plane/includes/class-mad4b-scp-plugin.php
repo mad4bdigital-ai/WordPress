@@ -7,6 +7,10 @@ final class MAD4B_SCP_Plugin {
 	private static $schema_error = null;
 
 	public static function activate() {
+		if (class_exists('MAD4B_SCP_Firecrawl_Enrollment_Client', false)) {
+			MAD4B_SCP_Firecrawl_Enrollment_Client::rewrite();
+			flush_rewrite_rules(false);
+		}
 		MAD4B_SCP_Staging_OAuth_Autoconfig::bootstrap();
 		MAD4B_SCP_Skill_Autoconfig::bootstrap();
 		MAD4B_SCP_Staging_Write_Authority::bootstrap();
@@ -56,6 +60,11 @@ final class MAD4B_SCP_Plugin {
 	public static function boot() {
 		if ( self::$booted ) return;
 		self::$booted = true;
+
+		// Lightweight event registration only. Filesystem reconciliation runs
+		// in a scheduled company-enrollment job, never in public page serving.
+		add_action( 'mad4b_scp_site_profile_saved', array( 'MAD4B_SCP_Skill_Seeder', 'schedule_after_profile_saved' ), 20 );
+		add_action( 'mad4b_scp_auto_skill_catalog_reconcile', array( 'MAD4B_SCP_Skill_Seeder', 'auto_reconcile_enrolled' ), 20 );
 
 		// Admin navigation is presentation-only and must stay visible on every
 		// wp-admin screen, including zero-touch third-party/plugin pages. Register
@@ -143,13 +152,16 @@ final class MAD4B_SCP_Plugin {
 			if ( is_wp_error( $audit ) ) self::$schema_error = $audit;
 		}
 		if ( ! $plugin_lifecycle && ! is_wp_error( self::$schema_error ) && self::request_requires_skill_reconciliation() ) {
-			// Provider discovery derives adapter readiness from the in-memory adapter
-			// registry. Register the deterministic defaults before the first provider
-			// reconciliation so the result cannot depend on a later MCP/server call.
-			$adapter_registry = MAD4B_SCP_Adapter_Registry::instance();
-			$adapter_registry->register_defaults();
-			MAD4B_SCP_Skill_Seeder::bootstrap();
-			MAD4B_SCP_Skill_Provider_Discovery::bootstrap();
+			// Provider coverage can instantiate the lazy Core Abilities registry.
+			// Wait for the normal provider init lifecycle before observing readiness;
+			// do not replay registration hooks or change provider admission.
+			add_action( 'wp_loaded', static function () {
+				// Preserve deterministic adapter preparation and seed-before-discovery.
+				$adapter_registry = MAD4B_SCP_Adapter_Registry::instance();
+				$adapter_registry->register_defaults();
+				MAD4B_SCP_Skill_Seeder::bootstrap();
+				MAD4B_SCP_Skill_Provider_Discovery::bootstrap();
+			}, 20 );
 		}
 		if ( is_wp_error( self::$schema_error ) ) add_action( 'admin_notices', array( __CLASS__, 'schema_notice' ) );
 
@@ -249,8 +261,15 @@ final class MAD4B_SCP_Plugin {
 			}
 		}
 		if ( ! is_admin() ) return false;
-		$pagenow = isset( $GLOBALS['pagenow'] ) ? sanitize_key( (string) $GLOBALS['pagenow'] ) : '';
-		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- lifecycle observation only.
+		// WordPress $pagenow is a file name, not a sanitize_key() token:
+		// sanitizing as a key removes '.php' and misses update/install routes.
+		$page_source = $GLOBALS['pagenow'] ?? null;
+		$pagenow = is_string( $page_source )
+			&& 1 === preg_match( '/^[a-z0-9_-]+\.php$/D', $page_source )
+			? $page_source : '';
+		$action_source = $_REQUEST['action'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- classification only.
+		$action = is_string( $action_source ) && strlen( $action_source ) <= 128
+			? sanitize_key( wp_unslash( $action_source ) ) : '';
 		if ( in_array( $pagenow, array( 'update.php', 'update-core.php', 'plugin-install.php', 'plugins.php' ), true ) ) return true;
 		return in_array( $action, array( 'upload-plugin', 'install-plugin', 'update-plugin', 'activate', 'deactivate', 'delete-selected' ), true );
 	}

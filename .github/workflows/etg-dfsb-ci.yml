@@ -1,9 +1,10 @@
-name: ETG DFSB Operational CI
+name: Dynamic Filter SEO Bridge Operational CI
 
 on:
   pull_request:
     paths:
       - 'wp-content/plugins/etg-dynamic-filter-seo-bridge/**'
+      - 'ops/etg-dfsb-source-candidate/**'
       - 'specs/001-etg-dynamic-filter-seo-operational/**'
       - '.specify/**'
       - '.github/workflows/etg-dfsb-ci.yml'
@@ -23,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       certification_reason:
-        description: 'Why this exact ETG source is being re-certified'
+        description: 'Why this exact bridge source is being re-certified'
         required: true
         default: 'manual exact-source recertification'
         type: string
@@ -64,7 +65,7 @@ jobs:
           set -euo pipefail
           PLUGIN='wp-content/plugins/etg-dynamic-filter-seo-bridge'
           find "$PLUGIN" -type f -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
-          php "$PLUGIN/tests/php85-explicit-nullable-smoke.php"
+          php "$PLUGIN/tests/php85-explicit-nullable-smoke.php" --candidate
           # PHP lint may exit zero even when PHP 8.5 emits a deprecation.
           # Fail only on the explicit-nullable class of notice seen on ETG.
           if [[ "${{ matrix.php }}" == '8.5' ]]; then
@@ -79,6 +80,7 @@ jobs:
             done < <(find "$PLUGIN/includes" -type f -name '*.php' -print0)
             if (( remaining > 0 )); then echo "::error::Found $remaining PHP files with implicit nullable signatures"; exit 1; fi
           fi
+          php "$PLUGIN/tests/alpha13-live-acceptance-provider-smoke.php"
           for test_file in \
             parser-smoke.php \
             operational-smoke.php \
@@ -109,7 +111,11 @@ jobs:
             alpha13-deep-audit-smoke.php \
             evidence-triage-pagination-smoke.php \
             configuration-studio-smoke.php; do
-              php "$PLUGIN/tests/$test_file"
+              if [[ "$test_file" == 'build-identity-smoke.php' ]]; then
+                php "$PLUGIN/tests/$test_file" --candidate
+              else
+                php "$PLUGIN/tests/$test_file"
+              fi
           done
 
   browser-contract:
@@ -289,11 +295,16 @@ jobs:
             --base "$MERGE_BASE" --head "$SOURCE_SHA"
           python3 wp-content/plugins/mad4b-site-control-plane/tests/architecture-maintainability-contract.py \
             --base "$MERGE_BASE" --head "$SOURCE_SHA" --pr-number "$PR_NUMBER"
-          git diff --name-only "$MERGE_BASE...HEAD" | while IFS= read -r path; do
+          # Architecture validates exhaustive ownership of the full integration diff.
+          # This bridge job additionally checks only its own feature paths; other
+          # features are validated by their respective repository governance jobs.
+          git diff --name-only "$MERGE_BASE...HEAD" -- \
+            'wp-content/plugins/etg-dynamic-filter-seo-bridge/**' \
+            'specs/001-etg-dynamic-filter-seo-operational/**' \
+            '.github/workflows/etg-dfsb-*.yml' | while IFS= read -r path; do
             case "$path" in
-              governance/production-readiness/capability-coverage.json|specs/007-content-intelligence-workflow-platform/feature.json|specs/007-content-intelligence-workflow-platform/change-slices.json|specs/007-content-intelligence-workflow-platform/implementation-closure.json|specs/007-content-intelligence-workflow-platform/implementation-closure.md|specs/007-content-intelligence-workflow-platform/post-merge-capability-fabric-closure.json|specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g[2-9]-delivery.json) ;;
-              wp-content/plugins/etg-dynamic-filter-seo-bridge/*|specs/001-etg-dynamic-filter-seo-operational/*|specs/008-dynamic-content-runtime-hardening/*|.specify/*|.github/workflows/etg-dfsb-ci.yml|.github/workflows/etg-dfsb-jetengine-ci.yml|.github/workflows/indexflow-foundation-ci.yml|.github/workflows/mad4b-*|plugins/mad4b-wordpress/*|wp-content/plugins/mad4b-site-control-plane/*|docs/MAD4B-*|docs/evidence/ETG-STAGING-RC41-PROVIDER-RUNTIME-ALIGNMENT.json|tools/capture-provider-recertification-evidence.py|tools/provider-semantic-delta.py|tools/capture-functional-gap-contract-evidence.py|tools/evaluate-functional-gap-contract-promotion.py|tools/browser-acceptance/*|tests/premium-provider-semantic-review-request-contract.py) ;;
-              *) echo "Unexpected path in ETG PR: $path"; exit 1 ;;
+              wp-content/plugins/etg-dynamic-filter-seo-bridge/*|specs/001-etg-dynamic-filter-seo-operational/*|.github/workflows/etg-dfsb-*.yml) ;;
+              *) echo "Unexpected bridge-owned path: $path"; exit 1 ;;
             esac
           done
 
@@ -310,10 +321,15 @@ jobs:
             MERGE_BASE=$(git merge-base origin/master HEAD)
           fi
           test -n "$MERGE_BASE"
-          git diff --check "$MERGE_BASE...HEAD"
+          # Bridge-owned whitespace is checked here; unrelated integration
+          # sources retain their independent repository quality gates.
+          git diff --check "$MERGE_BASE...HEAD" -- \
+            'wp-content/plugins/etg-dynamic-filter-seo-bridge/**' \
+            'specs/001-etg-dynamic-filter-seo-operational/**' \
+            '.github/workflows/etg-dfsb-*.yml'
           ! find .github -maxdepth 1 -type f \( -name 'etg-op-payload*' -o -name '*payload.part-*' -o -name '*materializer*' -o -name '*probe*' \) -print -quit | grep -q .
 
-      - name: Detect installable ETG source changes
+      - name: Detect installable bridge source changes
         id: etg-installable
         if: github.event_name == 'pull_request'
         shell: bash
@@ -332,8 +348,20 @@ jobs:
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Resolve legacy candidate eligibility from the original source registry
+        id: legacy-candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix=$(python3 tools/mad4b-cross-plugin-candidates.py --manifest wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json)
+          eligible=$(python3 -c 'import json,sys; print(str(any(row["source_id"] == "etg-dynamic-filter-seo-bridge" for row in json.load(sys.stdin)["include"])).lower())' <<< "$matrix")
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+          if [[ "$eligible" == false ]]; then
+            echo 'Legacy source is not eligible for a new candidate; compatibility checks remain active.'
+          fi
+
       - name: Build deterministic installable package and provenance v7
-        if: github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true'
+        if: steps.legacy-candidate.outputs.eligible == 'true' && (github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true')
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -591,7 +619,7 @@ jobs:
           PY
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true'
+        if: steps.legacy-candidate.outputs.eligible == 'true' && (github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true')
         with:
           name: etg-dfsb-operational-candidate-${{ env.SOURCE_SHA }}
           path: |

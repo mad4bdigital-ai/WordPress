@@ -101,17 +101,36 @@ final class MAD4B_SCP_Standalone_Build_Control {
         );
     }
 
+    /** The PHP-native builder reads GitHub objects; local selection must not
+     * silently choose that builder. This is routing only, never admission. */
+    private static function selected_source() {
+        $selector='MAD4B_Release_Source_Admission';
+        if(!is_callable(array($selector,'request')))return null;
+        require_once __DIR__.'/class-mad4b-scp-package-route-resolver.php';
+        return MAD4B_SCP_Package_Route_Resolver::source_selection($selector::request());
+    }
+
+    private static function native_source_compatible($selection) {
+        // Preserve legacy behavior where the central selector is not installed.
+        return $selection===null || (($selection['selection_valid']??false)===true
+            && in_array($selection['kind'],array('github_master','github_candidate'),true));
+    }
+
     public static function discover( $input = array() ) {
         if ( ! is_array( $input ) || $input )
             return new WP_Error( 'mad4b_standalone_build_discovery_invalid',
                 'Standalone build discovery takes no arguments.' );
         $native = class_exists( 'MAD4B_SCP_WP_Native_Build' ) ?
             MAD4B_SCP_WP_Native_Build::capabilities() : array();
-        $native_ready = is_array( $native ) && ! empty( $native['eligible'] );
+        $selection=self::selected_source();
+        $compatible=self::native_source_compatible($selection);
+        $native_ready = $compatible && is_array( $native ) && ! empty( $native['eligible'] );
         return array(
             'contract' => self::CONTRACT,
             'native_build_preferred_when_eligible' => true,
             'native_build_currently_eligible' => $native_ready,
+            'selected_source' => $selection,
+            'native_source_compatible' => $compatible,
             'native_build_blockers' => isset( $native['blockers'] ) ? $native['blockers'] : array(),
             'source_only_build_route' => $native_ready ? 'wordpress_native_bounded_build_only'
                 : 'external_trusted_runner',
@@ -163,12 +182,15 @@ final class MAD4B_SCP_Standalone_Build_Control {
             'profile_digest' => $site['profile_digest'],
             'origin' => $site['origin'],
         );
-        // Prefer the PHP-native build on eligible enrolled Staging for
-        // build-only. Full local-checks still require an independent runner.
+        $selection=self::selected_source();
+        $compatible=self::native_source_compatible($selection);
+        if($selection!==null)$binding['selected_source']=$selection;
+        // Prefer the PHP-native build only for a compatible selected source.
+        // Full local-checks still require an independent runner.
         $native = array();
         $native_eligible = false;
         $native_state = 'NOT_RUN';
-        if ( 'build-only' === $profile &&
+        if ( $compatible && 'build-only' === $profile &&
             class_exists( 'MAD4B_SCP_WP_Native_Build' ) ) {
             $native = MAD4B_SCP_WP_Native_Build::capabilities();
             $native_eligible = is_array( $native ) && ! empty( $native['eligible'] );
@@ -183,6 +205,8 @@ final class MAD4B_SCP_Standalone_Build_Control {
             'plan_sha256' => hash( 'sha256', (string) wp_json_encode( $binding ) ),
             'source_commit_sha' => $sha,
             'source_checkout_verified' => false,
+            'selected_source' => $selection,
+            'native_source_compatible' => $compatible,
             'source_verification_owner' => $native_eligible ? 'wordpress_native_pinned_git_blobs' : 'trusted_external_builder',
             'build_entrypoint' => self::SCRIPT,
             'build_profile' => $profile,

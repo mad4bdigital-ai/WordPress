@@ -1,0 +1,2 @@
+PASS: Form 6 countdown, cancellation, link security and observer isolation (8 cases)
+{"status":"PASS","cases":[{"scenario":"countdown_15","redirect":true},{"scenario":"cancel_redirect","redirect":false},{"scenario":"cross_origin_rejected","redirect":false},{"scenario":"missing_payment_key_rejected","redirect":false},{"scenario":"not_checkout_route_rejected","redirect":false},{"scenario":"one_second","redirect":true},{"scenario":"no_duplicate_timer","redirect":true},{"scenario":"background_tab_pauses_and_resumes","redirect":true}]}

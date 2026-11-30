@@ -1,0 +1,9 @@
+test_duplicate (__main__.Test.test_duplicate) ... ok
+test_exact_edits (__main__.Test.test_exact_edits) ... ok
+test_protected (__main__.Test.test_protected) ... ok
+test_unchanged (__main__.Test.test_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.127s
+
+OK

@@ -1,0 +1,42 @@
+[
+  {
+    "path": "wp-content/plugins/commerce-composition/includes/RequestAdvanceAccounting.php",
+    "difference": "live_only",
+    "source_sha256": null,
+    "live_sha256": "9a8db9e0a02b80080c70c2a843c0ad627ca395b533a37b162038c8ab70b0c73e",
+    "action": "PRESERVE_TARGET_AND_REVIEW",
+    "automatically_reconciled": false,
+    "site": "toursdev",
+    "blob": "92599ab9818646babe4b93f061335f278b87fe34",
+    "match_count": 71,
+    "example": {
+      "commit": "08ebf2a88f657864d802caad90928db42a1b33f2",
+      "path": "wp-content/plugins/commerce-composition/includes/RequestAdvanceAccounting.php",
+      "repo": "/tmp/mad4b-pr1024-verification-20261121"
+    }
+  },
+  {
+    "path": "wp-content/plugins/commerce-composition/includes/RequestAdvancePayments.php",
+    "difference": "live_only",
+    "source_sha256": null,
+    "live_sha256": "bf1788cf58d8b6cab055fb0f592daeb3ebdde729f79c459643c6e76c35a9c618",
+    "action": "PRESERVE_TARGET_AND_REVIEW",
+    "automatically_reconciled": false,
+    "site": "toursdev",
+    "blob": "2be7f1a12a13a95643d167c7892b4befb9828df1",
+    "match_count": 0,
+    "example": null
+  },
+  {
+    "path": "wp-content/plugins/commerce-composition/includes/SingleFluentPaymentRouter.php",
+    "difference": "live_only",
+    "source_sha256": null,
+    "live_sha256": "5522cb3ca51ad5029a47b99125773d810c509e5c2032f56efdd214f8b7f07e89",
+    "action": "PRESERVE_TARGET_AND_REVIEW",
+    "automatically_reconciled": false,
+    "site": "toursdev",
+    "blob": "55d6464ea62a7797930f05795271e26a39bbdb27",
+    "match_count": 0,
+    "example": null
+  }
+]

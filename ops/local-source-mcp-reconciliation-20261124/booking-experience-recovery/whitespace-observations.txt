@@ -1,0 +1,3 @@
+wp-content/plugins/booking-experience/includes/strategy-presets.php:106: trailing whitespace.
++  return ctype_digit($selector)&&(int)$selector>0 && 
+wp-content/plugins/booking-experience/includes/tour-stay-fields.php:183: new blank line at EOF.

@@ -1,0 +1,3 @@
+mad4b-destination-card-readiness.php
+mad4b-tour-destination-structured-data.php
+440-mad4b-tour-woo-gallery-js-admission.php

@@ -1,0 +1,19 @@
+PASS disabled preserved operational eligibility
+PASS disabled no authority
+PASS conflict preserved operational eligibility
+PASS conflict no authority
+PASS commerce preserved operational eligibility
+PASS commerce no authority
+PASS presentation preserved operational eligibility
+PASS presentation no authority
+PASS invalid tour
+PASS no pickup evidence
+PASS includes evidence
+PASS company override
+PASS tour override
+PASS program override
+PASS rate override none
+PASS invalid rate ignored
+PASS fields use policy
+PASS rail no authority
+PASS FX no bound site profile

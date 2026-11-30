@@ -64,6 +64,7 @@ class MAD4B_SCP_Provider_Compatibility_Certification {
 	const ACTIVATION_SHADOW = 'shadow';
 	public static $cache_clears = 0;
 	public static function supports_provider( $provider ) { return 'jetsmartfilters' === $provider; }
+	public static function adapter_for_provider( $provider ) { return MAD4B_SCP_Adapter_Registry::instance()->get( 'jetsmartfilters' === $provider ? 'fixture-filter-adapter' : $provider ); }
 	public static function ability_status( $provider, $ability, $adapter ) {
 		return array(
 			'capability_id' => 'filter_meta.bounded-write',
@@ -106,10 +107,11 @@ class FakeAdapter extends MAD4B_SCP_Adapter_Base {
 class MAD4B_SCP_Adapter_Registry {
 	private static $instance;
 	private $adapter;
+	public static $registered = array();
 	public static function instance() { if ( ! self::$instance ) self::$instance = new self(); return self::$instance; }
 	public function __construct() { $this->adapter = new FakeAdapter(); }
-	public function get( $id ) { return 'jetsmartfilters' === $id ? $this->adapter : null; }
-	public function register( $adapter ) { return true; }
+	public function get( $id ) { return 'fixture-filter-adapter' === $id ? $this->adapter : null; }
+	public function register( $adapter ) { self::$registered[] = $adapter; return true; }
 }
 class MAD4B_SCP_Identity_Context { public static function current() { return array( 'approval_ticket_id' => $GLOBALS['ticket_id'] ); } }
 class MAD4B_SCP_Approval_Tickets {
@@ -142,6 +144,14 @@ class FakeWpdb {
 $GLOBALS['wpdb'] = new FakeWpdb();
 
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-provider-behavioral-recertification.php';
+require_once dirname( __DIR__ ) . '/includes/adapters/class-mad4b-scp-provider-behavioral-recertification-adapter.php';
+
+$recert_adapter = new MAD4B_SCP_Provider_Behavioral_Recertification_Adapter();
+expect_same( 'provider-behavioral-recertification', $recert_adapter->id(), 'recertification adapter identity' );
+expect_same( true, $recert_adapter->is_available(), 'recertification adapter is available' );
+expect_same( array( 'read' => array(), 'content' => array(), 'admin' => array(), 'write' => array( MAD4B_SCP_Provider_Behavioral_Recertification::ABILITY ) ), $recert_adapter->ability_names(), 'adapter exposes only the existing recertification write ability' );
+MAD4B_SCP_Provider_Behavioral_Recertification_Adapter::register_with_registry( MAD4B_SCP_Adapter_Registry::instance() );
+expect_same( 'provider-behavioral-recertification', MAD4B_SCP_Adapter_Registry::$registered[0]->id(), 'adapter registers through original adapter registry' );
 
 function expect_true( $condition, $message ) { if ( ! $condition ) { fwrite( STDERR, "FAIL: {$message}\n" ); exit( 1 ); } }
 function expect_same( $expected, $actual, $message ) { if ( $expected !== $actual ) { fwrite( STDERR, "FAIL: {$message} expected=" . var_export( $expected, true ) . ' actual=' . var_export( $actual, true ) . "\n" ); exit( 1 ); } }

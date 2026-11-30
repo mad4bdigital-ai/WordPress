@@ -2,7 +2,7 @@
 /** Built-in operation descriptors, evaluated only in the owning catalog method. */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-return array(
+$rows = array(
             'optional_governance_preference_update' => array(
                 'feature_id' => 'optional-governance-options-control',
                 'capability_tags' => array( 'options', 'advisory', 'governance', 'profile', 'readback', 'policy' ),
@@ -378,6 +378,22 @@ return array(
 				// step-up admission. No Developer/Breakglass rights are included.
 				'chatgpt_direct_step_up' => true,
 			),
+			'staging_write_grant_reconciliation' => array(
+				'feature_id' => 'staging-write-authority',
+				'capability_tags' => array( 'exact-staging-grants', 'audited-stale-retirement', 'candidate-binding', 'no-breakglass' ),
+				'provider' => 'core',
+				'status_ability' => 'mad4b/staging-write-grant-reconciliation-plan',
+				'local_surface' => '',
+				'remote_ability' => 'mad4b/staging-write-grant-reconcile-staging',
+				'authority_surface' => 'mad4b-enrollment',
+				'executor' => 'wordpress_native',
+				'remote_mode' => 'exact_staging_reviewed_stale_grant_retirement',
+				'remote_caller_role' => 'operator',
+				'production_policy' => 'deny',
+				// The exact OAuth step-up and required reviewed confirmation are
+				// enforced by the original grant reconciler; no blanket approval.
+				'human_decision_required' => false,
+			),
 			'staging_candidate_binding' => array(
 				'feature_id' => 'staging-write-authority',
 				'capability_tags' => array( 'candidate', 'binding', 'write-authority', 'bootstrap', 'staging' ),
@@ -449,3 +465,27 @@ return array(
 				'human_decision_required' => true,
 			),
 		);
+
+// Only a live first-party status Ability can advertise this optional operation.
+// This does not make the Host observer, build or signed installation available.
+if (class_exists('MAD4B_Release_Source_Admission',false)
+    && function_exists('wp_has_ability')
+    && wp_has_ability(MAD4B_Release_Source_Admission::ABILITY)
+    && class_exists('MAD4B_SCP_Capability_Descriptor_Registry',false)
+    && !is_wp_error(MAD4B_SCP_Capability_Descriptor_Registry::binding(MAD4B_Release_Source_Admission::ABILITY,'servers'))) {
+    $rows['release_source_preflight_status'] = array(
+        'feature_id'=>'release-source-reconciliation',
+        'capability_tags'=>array('release','source','git','preflight','reconciliation','readback','wpcli'),
+        'provider'=>'core',
+        'status_ability'=>MAD4B_Release_Source_Admission::ABILITY,
+        'local_surface'=>'wp-admin:Runtime Components; wp mad4b release-source-status',
+        'remote_ability'=>MAD4B_Release_Source_Admission::ABILITY,
+        'authority_surface'=>'mad4b-read',
+        'executor'=>'wordpress_native',
+        'remote_mode'=>'read_only_site_local_release_evidence',
+        'remote_caller_role'=>'site_administrator',
+        'production_policy'=>'deny',
+        'human_decision_required'=>false,
+    );
+}
+return $rows;

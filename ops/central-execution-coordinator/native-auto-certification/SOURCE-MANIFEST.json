@@ -1,0 +1,69 @@
+{
+  "contract": "mad4b.native-auto-certification.source-reconciliation.v1",
+  "files": [
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/scripts/check_company_native_write_bridge.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/scripts/check_company_native_write_bridge.py",
+      "sha256": "a7fd7d84d442fd4bc0c0afd474eb7ca90186cebeca8f0e552e8dc0e6017507b1"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/scripts/company_native_auto_certify.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/scripts/company_native_auto_certify.py",
+      "sha256": "a57f27a5bb152a791a3d61b8be8ecd73badbd09eaee7645b16dcf642d18b2489"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/tests/test_native_bridge_scope_lineage.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py",
+      "sha256": "cea3ef9ebbd3c991d5a572c10cf0d9fb83933d87bb7e2b1bbb34afed6e8cdf93"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/tests/test_company_native_auto_certify_service.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py",
+      "sha256": "78759e0a1a825d3a1002be8ff937242cd824dd14ff839cef7722dabfc4f8fadd"
+    },
+    {
+      "live_path": "/etc/systemd/system/mad4b-company-native-auto-certify.service.d/60-observation-lock-scope.conf",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/systemd/60-observation-lock-scope.conf",
+      "sha256": "067a1b0b6409c9bd83bea4c8e4a12488691e94a60a13a7effe35eb2aaa98cd54"
+    }
+  ],
+  "existing_original_305_312_313_authority_required": true,
+  "new_grants_created": false,
+  "independent_receipt_issued": false,
+  "runtime_full_cycle_verified": false,
+  "observation_lock_released_before_reconcile": true,
+  "reconcile_ack_requires_fresh_original_report": true,
+  "additional_runtime_dependencies": [
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/src/reconcile/__init__.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/src/reconcile/__init__.py",
+      "sha256": "f0c262e9b8be5b49342b6d320865ec14b452ed9492423c17e64eab8187423037"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/src/reconcile/native_auto_certification.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_auto_certification.py",
+      "sha256": "e1b063ac5e2efe1075cc20402ccaae8f6701a2bace47346481d8d4ae1a58c28a"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/src/reconcile/company_native_write_bridge.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/src/reconcile/company_native_write_bridge.py",
+      "sha256": "e5a3a65925dd3fc5e552cfd69901c325d1cc00b7f2d990598803dc61f4a8d57d"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/src/reconcile/native_scoped_write_contract.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_scoped_write_contract.py",
+      "sha256": "aed53b57097c3f9f708b2dbf8b29757dab238c199679c9875d6c20ca5b1288af"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/src/reconcile/signed_wpcli.py",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/src/reconcile/signed_wpcli.py",
+      "sha256": "c9e1a94e8031c02c53c189b235df07db3cd652a946477110cc4f86f7306ce5d2"
+    },
+    {
+      "live_path": "/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/scripts/php/observe_original_native_domain_jobs.php.inc",
+      "tracked_path": "ops/central-execution-coordinator/native-auto-certification/scripts/php/observe_original_native_domain_jobs.php.inc",
+      "sha256": "fef35b60e1188017e0360b09adb4de015aaff44d50698373a684ffdac215271b"
+    }
+  ],
+  "isolated_service_and_lineage_tests_passed": 12
+}

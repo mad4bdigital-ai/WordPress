@@ -247,9 +247,30 @@ final class MAD4B_Transport_Tour_Rate_Routing_V1 {
             'city_area_only','pickup_dropoff_and_direction_unverified'
         ],'score'=>20];
     }
+    /** Use existing stage pickup/dropoff references, never infer an exact point from a city. */
+    public static function stage_point_pair(array $stage):array|WP_Error|null {
+        $a=$stage['pickup_point']??[];$b=$stage['dropoff_point']??[];
+        if(empty($a['object_id'])&&empty($b['object_id']))return null;
+        if(empty($a['post_identity_valid'])||empty($b['post_identity_valid']))return new WP_Error('transport_stage_exact_point_pair_required');
+        $map=static fn($p)=>['kind'=>$p['kind']==='hotel'?'property':'station','ref_id'=>(int)$p['object_id']];
+        return ['route_from_point'=>$map($a),'route_to_point'=>$map($b)];
+    }
+    public static function stage_segments(int $source,array $stage,array $pair):array|WP_Error {
+        if(!class_exists('MAD4B_Geographic_Route_Registry_V1',false))return new WP_Error('geographic_registry_unavailable');
+        $lines=MAD4B_Geographic_Route_Registry_V1::transportation_lines($source);if(is_wp_error($lines))return $lines;
+        $out=[];foreach($lines as $line){
+            if($line['mode']!=='road')continue;
+            $input=$pair+['route_line_id'=>$line['line_id'],'from_term_id'=>$stage['origin_term_id'],'to_term_id'=>$stage['destination_term_id']];
+            $route=MAD4B_Transport_Native_Cost_Inheritance_V1::route_for_input($source,$input);if(is_wp_error($route))continue;
+            $sector=$route['geographic_segment'];
+            $out[]=['input'=>$input,'identity'=>$sector['segment_identity'],'ordered_points'=>array_column($sector['points'],'identity'),'commercial_ready'=>false];
+        }
+        return $out;
+    }
     public static function candidates(array $input,string $lang='en') {
         $stage=self::validate_stage($input);
         if(is_wp_error($stage))return $stage;
+        $pair=self::stage_point_pair($stage);if(is_wp_error($pair))return $pair;
         $src=self::source();
         if(!$src)return new WP_Error('transport_route_source_integrity_failed');
         $languages=array_keys((array)apply_filters('wpml_active_languages',null,
@@ -304,8 +325,35 @@ final class MAD4B_Transport_Tour_Rate_Routing_V1 {
                 'commercial_ready'=>false,'rate_approved'=>false,
                 'checkout_authorized'=>false
             ];
-            if($match['grade']==='city_match')$candidate[]=$record;
+            if($pair){$record['blocking_reasons'][]='exact_stage_point_rate_not_proven';$review[]=$record;}
+            elseif($match['grade']==='city_match')$candidate[]=$record;
             else $review[]=$record;
+        }
+        // Native point-to-point road services use explicit pickup/dropoff scope,
+        // never PDF title inference or a synthetic PDF key.
+        if(class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)&&
+           !$stage['return_to_origin']&&in_array($stage['service_kind'],['transfer','any'],true)&&$stage['destination_term_id']>0){
+            $nativeIds=get_posts(['post_type'=>'transportations','post_status'=>'publish',
+                'posts_per_page'=>650,'fields'=>'ids','suppress_filters'=>true,
+                'meta_query'=>[['key'=>'_mad4b_transfer_pdf_2026_sha256','compare'=>'NOT EXISTS'],
+                    ['key'=>'trans_use_in_tour_rate_generation','value'=>'1']]]);
+            foreach($nativeIds as $id){
+                $id=(int)$id;$language=apply_filters('wpml_post_language_details',null,$id);
+                if(($language['language_code']??null)!==$lang)continue;
+                if($pair){$segments=self::stage_segments($id,$stage,$pair);if(is_wp_error($segments)||!$segments)continue;}
+                else{$route=MAD4B_Transport_Native_Cost_Inheritance_V1::native_route($id,$stage['origin_term_id'],$stage['destination_term_id']);if(is_wp_error($route))continue;$segments=[null];}
+                foreach($segments as $sector){
+                $candidate[]=['post_id'=>$id,'source_key'=>'native:'.$id.($sector?':line:'.$sector['input']['route_line_id']:''),'source_kind'=>'native_road',
+                    'edit_url'=>current_user_can('edit_post',$id)?get_edit_post_link($id,'raw'):null,
+                    'title'=>get_the_title($id),'origin_city'=>'','source_ar'=>'',
+                    'origin_slug'=>self::slug_from_term($stage['origin_term_id']),
+                    'destination_slugs'=>[self::slug_from_term($stage['destination_term_id'])],
+                    'route_shape'=>'one_way_city','source_evidence'=>'native_directional_allowed_destinations',
+                    'match_grade'=>$sector?'exact_sector_match':'city_match','score'=>$sector?100:90,'operator'=>$stage['join'],'stage_key'=>$stage['key'],
+                    'geographic_sector'=>$sector,'requires_editor_review'=>true,'blocking_reasons'=>[$sector?'supplier_pickup_dropoff_unconfirmed':'exact_pickup_dropoff_points_unverified'],
+                    'post_status'=>'publish','opted_in'=>true,'commercial_ready'=>false,'rate_approved'=>false,'checkout_authorized'=>false];
+                }
+            }
         }
         usort($candidate,static fn($a,$b)=>$b['score']<=>$a['score'] ?:
             strcmp($a['source_key'],$b['source_key']));

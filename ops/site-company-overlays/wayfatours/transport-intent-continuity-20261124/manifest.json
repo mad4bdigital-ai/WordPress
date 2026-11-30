@@ -1,0 +1,52 @@
+{
+  "contract": "mad4b.transport-intent-source-continuity.v1",
+  "live_files": [
+    {
+      "path": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-selection-state-v1.js",
+      "backup": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/before/source-broker",
+      "before": "3f8e518f098bd461813d4e4ed223f990847a630154fa7cda9e31448c6918c49d",
+      "candidate": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/broker.js",
+      "after": "b42714e1690c9b3a2a08fac2d2f744befbf6e8ca42290923f3206e3db9d85872"
+    },
+    {
+      "path": "/opt/wayfa-rebuild-20261102/site-copy/wp-content/mu-plugins/shared-product-core/assets/presentation-selection-state-v1.js",
+      "backup": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/before/wayfa-broker",
+      "before": "5f0dfc3a62e0e8bfca2c21a7af8a9eb2c343eb8f58aae18bbe8072af5e486508",
+      "candidate": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/broker.js",
+      "after": "b42714e1690c9b3a2a08fac2d2f744befbf6e8ca42290923f3206e3db9d85872"
+    },
+    {
+      "path": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/components.lifecycle-2.0.0-20261111.js",
+      "backup": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/before/source-lifecycle",
+      "before": "d4cfbfab32b277c3de9541d248cbc4d700a17a308cc16aa65d48128c215fb4cf",
+      "candidate": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/source-lifecycle.js",
+      "after": "7c83a3fcc9b2dac20aadc11c4ecd1496b2259fc28cd01194c9c979c2bb18417d"
+    },
+    {
+      "path": "/opt/wayfa-rebuild-20261102/site-copy/wp-content/mu-plugins/listing-option-selection-assets/components.lifecycle-2.0.0-20261111.js",
+      "backup": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/before/wayfa-lifecycle",
+      "before": "bf6914fd88ad893c6151220c34d879b345f7886f0705bd7b0311b7df00213d5c",
+      "candidate": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/wayfa-lifecycle.js",
+      "after": "193ed638dbf9eec33bade97e162dfe9b1d7f27892322e6950217704834aa48e5"
+    },
+    {
+      "path": "/opt/wayfa-rebuild-20261102/site-copy/wp-content/mu-plugins/native-component-selection.php",
+      "backup": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/before/wayfa-native",
+      "before": "65fba8e3959ac781cde1f4b11dfc8dbbaa7568b637aa38e230397216e2fd978d",
+      "candidate": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/wayfa-native.php",
+      "after": "451b90d51ff5c59e715829cc9d72ce7fcb7562ae65b0644b16fcf0c4476922a1"
+    },
+    {
+      "path": "/opt/wayfa-rebuild-20261102/site-copy/wp-content/plugins/mad4b-commerce/modules/presentation/local-presentation-selection-registry-v1.php",
+      "backup": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/before/wayfa-registry",
+      "before": "93f6939397b1f8c38510ed547c6b3c4305c99246331b0c73b8ea7f0001e7a689",
+      "candidate": "/opt/mad4b-company-provisioning/reports/transport-intent-continuity-20261124/wayfa-registry.php",
+      "after": "a573015d0db6089c7ce2af7711b7fcd27d4353c26084c35ec5678c0ca9537807"
+    }
+  ],
+  "browser_assets_verified": true,
+  "fixture_tests_passed": 14,
+  "actual_transport_enabled_published_tour_sample": 0,
+  "commercial_authority_changed": false,
+  "end_to_end_browser_test": false
+}

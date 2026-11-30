@@ -1,0 +1,3 @@
+# Native structured policy storage parity
+
+Extend the existing runtime and lab readers to separate prefixed, separate unprefixed, and grouped default/single native storage. Reject duplicate definitions, duplicate fields, unprefixed collisions, and inconsistent registered factory identity before option reads. Propagate non-missing structured financial errors rather than falling back to historical rules. Existing runtime admission, caches, validators, and mutation handlers retained. 26 isolated storage assertions and 11 existing registry assertions passed; PHP lint passed. No live deployment, migration, browser or checkout certification.
