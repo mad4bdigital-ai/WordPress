@@ -5,7 +5,9 @@ if ( ! defined( 'ABSPATH' ) ) define( 'ABSPATH', __DIR__ . '/' );
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-adapter-ability-contract-check.php';
 class MAD4B_Test_Ability {
     private $meta;
-    public function __construct( $meta ) { $this->meta = $meta; }
+    private $category;
+    public function __construct( $meta, $category = 'mad4b-fixture' ) { $this->meta = $meta; $this->category = $category; }
+    public function get_category() { return $this->category; }
     public function get_meta() { return $this->meta; }
 }
 class MAD4B_Test_Adapter {
@@ -25,6 +27,12 @@ $check = static function ( $abilities, $expected ) use ( $adapter ) {
     if ( $actual !== $expected ) throw new RuntimeException( 'Unexpected drift: ' . json_encode( $drift ) );
 };
 $check( $baseline, array() );
+$extra = $baseline;
+$extra['fixture/hidden'] = new MAD4B_Test_Ability( array( 'mcp' => array( 'surface' => 'read' ) ) );
+$check( $extra, array( 'unlisted_registered_ability' ) );
+$foreign = $baseline;
+$foreign['other/ability'] = new MAD4B_Test_Ability( array(), 'other-provider' );
+$check( $foreign, array() );
 $surface = $baseline;
 $surface['fixture/status'] = new MAD4B_Test_Ability( array( 'mcp' => array( 'surface' => 'admin' ) ) );
 $check( $surface, array( 'surface_mismatch' ) );

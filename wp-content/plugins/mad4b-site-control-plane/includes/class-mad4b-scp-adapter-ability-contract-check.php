@@ -5,7 +5,9 @@ final class MAD4B_SCP_Adapter_Ability_Contract_Check {
 	public static function compare( array $adapters, array $abilities ) {
 		$adapter_ability_contract_drift = array();
 		$seen = array();
+		$owned_categories = array();
 		foreach ( $adapters as $adapter ) {
+			$owned_categories[ 'mad4b-' . $adapter->id() ] = $adapter->id();
 			$declared = $adapter->ability_names();
 			$contracts = $adapter->reversible_contracts();
 			foreach ( (array) $contracts as $contract_name => $contract ) {
@@ -31,6 +33,14 @@ final class MAD4B_SCP_Adapter_Ability_Contract_Check {
 					if ( $expected_rollback !== $actual_rollback ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'rollback_metadata_mismatch', 'declared' => $expected_rollback, 'registered' => $actual_rollback );
 				}
 			}
+		}
+		// Reverse check: only abilities explicitly categorized as belonging to one
+		// of these adapters. Never classify unrelated WordPress/provider abilities.
+		foreach ( $abilities as $name => $ability ) {
+			if ( ! is_object( $ability ) || ! method_exists( $ability, 'get_category' ) ) continue;
+			$category = $ability->get_category();
+			if ( ! is_string( $category ) || ! isset( $owned_categories[ $category ] ) ) continue;
+			if ( ! isset( $seen[ $name ] ) ) $adapter_ability_contract_drift[] = array( 'adapter' => $owned_categories[ $category ], 'ability' => $name, 'reason' => 'unlisted_registered_ability' );
 		}
 		return $adapter_ability_contract_drift;
 	}
