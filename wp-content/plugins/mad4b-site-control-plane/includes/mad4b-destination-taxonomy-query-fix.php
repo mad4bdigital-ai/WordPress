@@ -78,6 +78,6 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
         return $vars;
     }
 }
-if (!has_filter('request', 'mad4b_destination_taxonomy_query_fix')) {
+if (function_exists('has_filter') && function_exists('add_filter') && !has_filter('request', 'mad4b_destination_taxonomy_query_fix')) {
     add_filter('request', 'mad4b_destination_taxonomy_query_fix', PHP_INT_MAX);
 }
