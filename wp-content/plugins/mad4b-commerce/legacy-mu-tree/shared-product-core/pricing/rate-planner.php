@@ -27,8 +27,11 @@ final class MAD4B_Rate_Planner {
    $minor=0;
    foreach($known as $row){
     $parts=explode('.',$row['cost'],2);
-    if(strlen($parts[0])>12){$minor=null;break;}
-    $minor+=(int)$parts[0]*100+(int)str_pad($parts[1]??'',2,'0');
+    // Stay within the downstream company-profit preview's minor-unit bound.
+    if(strlen($parts[0])>7){$minor=null;break;}
+    $itemMinor=(int)$parts[0]*100+(int)str_pad($parts[1]??'',2,'0');
+    if($itemMinor>1000000000-$minor){$minor=null;break;}
+    $minor+=$itemMinor;
    }
    if($minor!==null)$subtotal=number_format($minor/100,2,'.','');
   }
@@ -37,7 +40,7 @@ final class MAD4B_Rate_Planner {
    'known'=>$known,'missing'=>$missing,'known_count'=>count($known),
    'total_count'=>count($components),'complete'=>count($components)>0&&count($missing)===0,
    'single_currency'=>count($currencies)===1?array_key_first($currencies):null,
-   'display_estimate_only'=>count($missing)>0||!count($components),
+   'display_estimate_only'=>true,
    'checkout_ready'=>false];
  }
  /** Apply the existing company profit preview to known costs only. */
