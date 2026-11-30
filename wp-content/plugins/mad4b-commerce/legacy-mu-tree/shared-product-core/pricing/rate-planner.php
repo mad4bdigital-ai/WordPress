@@ -306,8 +306,8 @@ final class MAD4B_Rate_Planner {
        foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
           $rate=(int)($stage['cost_rate_id']??0);
           // Only an explicitly typed, verified cost may enter a subtotal.
-          // Nightly/occupancy units require quantity composition, so their
-          // face amount is not a package total and must remain unpriced here.
+          // Supported hotel units are normalized to stage nights and two adults.
+          // Other component types remain missing until composed by their provider.
           $valid=$rate>0&&get_post_type($rate)==='property-rates'&&
              get_post_status($rate)==='publish'&&
              (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
@@ -328,7 +328,7 @@ final class MAD4B_Rate_Planner {
           $sourceEvidence[]=['stage_key'=>$stage['key']??'',
              'nights'=>(int)($stage['nights']??0),
              'double_receipt_qualified'=>($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true,
-             'native_component_evidence'=>$stage['native_component_review']??null,
+             'native_component_evidence_sha256'=>isset($stage['native_component_review'])?hash('sha256',wp_json_encode($stage['native_component_review'])):null,
              'native_assignment_evidence_sha256'=>$stage['native_assignment_evidence_sha256']??null,
              'rate_id'=>$rate,
              'status'=>$rate?get_post_status($rate):null,
