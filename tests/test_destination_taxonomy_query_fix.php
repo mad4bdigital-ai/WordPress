@@ -39,10 +39,13 @@ if (has_filter('wpml_element_language_code')) {
     $original_language = apply_filters('wpml_current_language', null);
     $languages = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
     $languages = is_array($languages) ? array_keys($languages) : [];
-    $all_terms = get_terms(['taxonomy' => 'destinations', 'hide_empty' => false, 'number' => 0, 'suppress_filter' => true]);
-    if (is_wp_error($all_terms)) throw new RuntimeException($all_terms->get_error_message());
     $by_slug = [];
-    foreach ($all_terms as $term) $by_slug[$term->slug][] = $term;
+    foreach ($languages as $language) {
+        do_action('wpml_switch_language', $language);
+        $terms_for_language = get_terms(['taxonomy' => 'destinations', 'hide_empty' => false, 'number' => 0]);
+        if (is_wp_error($terms_for_language)) throw new RuntimeException($terms_for_language->get_error_message());
+        foreach ($terms_for_language as $term) $by_slug[$term->slug][$term->term_id] = $term;
+    }
     $checked_languages = [];
     $shared_checked = 0;
     foreach ($languages as $language) {
