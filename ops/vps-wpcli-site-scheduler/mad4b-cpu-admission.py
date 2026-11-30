@@ -60,11 +60,12 @@ def central_php_container_id():
     binding=scope.enrolled_central_binding(environment='staging')
     if binding.get('provider_locator') != CENTRAL_CONTAINER:
         raise RuntimeError('CENTRAL_REGISTRY_CONTAINER_MISMATCH')
-    actual=scope.central_target(environment='staging')
-    if (actual.get('site_uuid') != binding.get('site_uuid')
-            or actual.get('canonical_origin') != binding.get('canonical_origin')
-            or actual.get('environment') != binding.get('environment')):
-        raise RuntimeError('CENTRAL_SITE_PROFILE_BINDING_MISMATCH')
+    # Admission must not launch WP-CLI to count WP-CLI: doing so creates
+    # self-amplifying probes and can exhaust the very slots being measured.
+    # The root-owned registry and Docker identity are the bounded scope
+    # inputs for counting; full live Site Profile checks belong to execution.
+    if not binding.get('site_uuid') or not binding.get('canonical_origin'):
+        raise RuntimeError('CENTRAL_REGISTRY_IDENTITY_INCOMPLETE')
     return m[0]
 
 def is_wpcli_of_site(argv,cgroup,container_id):
