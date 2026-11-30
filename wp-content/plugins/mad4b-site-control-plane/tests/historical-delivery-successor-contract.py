@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from historical_source_successor import (is_exact_historical_delivery_successor,
+                                         is_exact_reviewed_successor,
                                          is_exact_ci_history_checkout_successor)
 
 EXT = ROOT / "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience"
@@ -37,8 +38,19 @@ for group, needle in (("g6", BOOTSTRAP), ("g8", VALIDATOR), ("g9", BOOTSTRAP)):
     # G9's immutable archive is exactly the current bootstrap: no successor
     # review is needed when the bytes and recorded length still match.
     exact_archived = hashlib.sha256(raw).hexdigest() == sha and len(raw) == size
+    # G9 archived the bootstrap after G6. Validate that separate immutable
+    # Git snapshot explicitly; the generic G6 successor still checks its own
+    # earlier archive and the current exact CI-reviewed Git blob.
+    g9_reviewed = False
+    if group == "g9" and needle == BOOTSTRAP:
+        original = subprocess.check_output(
+            ["git", "show", "736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4:" + needle],
+            cwd=ROOT, stderr=subprocess.DEVNULL, timeout=8)
+        g9_reviewed = (hashlib.sha256(original).hexdigest() == sha
+                       and len(original) == size
+                       and is_exact_reviewed_successor(ROOT, needle, raw))
     verify(group + ":valid original+successor",
-           exact_archived or is_exact_historical_delivery_successor(ROOT, needle, raw, sha, size))
+           exact_archived or g9_reviewed or is_exact_historical_delivery_successor(ROOT, needle, raw, sha, size))
     verify(group + ":altered historical sha", not is_exact_historical_delivery_successor(ROOT, needle, raw, "0" * 64, size))
     verify(group + ":altered historic size", not is_exact_historical_delivery_successor(ROOT, needle, raw, sha, size + 1))
     verify(group + ":tampered current bytes", not is_exact_historical_delivery_successor(ROOT, needle, raw + b"tamper", sha, size))
