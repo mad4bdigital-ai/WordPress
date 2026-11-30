@@ -1,0 +1,260 @@
+{
+  "comparisons": [
+    {
+      "mu": "mad4b-ai-grant-rest-review.php",
+      "plugin": "review-widgets-for-tripadvisor",
+      "matches": [
+        {
+          "hook": "rest_api_init",
+          "mu_registrations": [
+            {
+              "line": 38,
+              "snippet": "add_action('rest_api_init',array('MAD4B_AI_Grant_REST_Review','register'));"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "review-widgets-for-tripadvisor.php",
+              "line": 127,
+              "snippet": "add_action('rest_api_init', [ $pluginManagerInstance, 'init_restapi' ]);"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "active",
+      "live_execution_overlap_possible": true,
+      "classification": "active_shared_hook_distinct_static_callbacks_requires_behavioral_test"
+    },
+    {
+      "mu": "mad4b-are-header-mega-layout.php",
+      "plugin": "insert-headers-and-footers",
+      "matches": [
+        {
+          "hook": "wp_head",
+          "mu_registrations": [
+            {
+              "line": 3,
+              "snippet": "add_action('wp_head', static function () { ?>"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "includes/global-output.php",
+              "line": 12,
+              "snippet": "add_action( 'wp_head', 'wpcode_global_frontend_header' );"
+            },
+            {
+              "file": "includes/auto-insert/class-wpcode-auto-insert-site-wide.php",
+              "line": 80,
+              "snippet": "add_action( 'wp_head', array( $this, 'insert_header' ) );"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "active",
+      "live_execution_overlap_possible": true,
+      "classification": "active_shared_hook_distinct_static_callbacks_requires_behavioral_test"
+    },
+    {
+      "mu": "mad4b-are-header-mega-layout.php",
+      "plugin": "header-footer-elementor",
+      "matches": [
+        {
+          "hook": "wp_head",
+          "mu_registrations": [
+            {
+              "line": 3,
+              "snippet": "add_action('wp_head', static function () { ?>"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "inc/class-hfe-elementor-canvas-compat.php",
+              "line": 47,
+              "snippet": "add_action( 'wp_head', [ $this, 'render_header' ] );"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "active",
+      "live_execution_overlap_possible": true,
+      "classification": "active_shared_hook_distinct_static_callbacks_requires_behavioral_test"
+    },
+    {
+      "mu": "mad4b-destination-contents-widget.php",
+      "plugin": "review-widgets-for-tripadvisor",
+      "matches": [
+        {
+          "hook": "elementor/widgets/register",
+          "mu_registrations": [
+            {
+              "line": 54,
+              "snippet": "add_action('elementor/widgets/register',['MAD4B_Destination_Contents_Loader','widget'],25);"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "review-widgets-for-tripadvisor.php",
+              "line": 112,
+              "snippet": "add_action('elementor/widgets/register', function ($widgetsManager) use ($pluginManagerInstance) {"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "active",
+      "live_execution_overlap_possible": true,
+      "classification": "active_shared_hook_distinct_static_callbacks_requires_behavioral_test"
+    },
+    {
+      "mu": "mad4b-home-destination-activation.php",
+      "plugin": "destinations-compatibility",
+      "matches": [
+        {
+          "hook": "get_terms",
+          "mu_registrations": [
+            {
+              "line": 3,
+              "snippet": "add_filter('get_terms', function($terms, $taxonomies, $args, $term_query) {"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "includes/activation.php",
+              "line": 107,
+              "snippet": "add_filter('get_terms',static function($terms,$taxonomies){"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "inactive",
+      "live_execution_overlap_possible": false,
+      "classification": "inactive_candidate_not_current_runtime_collision"
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-runtime.php",
+      "plugin": "bulk-taxonomy-editor",
+      "matches": [
+        {
+          "hook": "init",
+          "mu_registrations": [
+            {
+              "line": 102,
+              "snippet": "add_action('init',array('MAD4B_Taxonomy_FAQ_Runtime','register'),20);"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "bulk-taxonomy-editor.php",
+              "line": 20,
+              "snippet": "add_action('init', function() {"
+            }
+          ]
+        },
+        {
+          "hook": "rest_api_init",
+          "mu_registrations": [
+            {
+              "line": 12,
+              "snippet": "add_action('rest_api_init',[self::class,'rest']);"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "bulk-taxonomy-editor.php",
+              "line": 1223,
+              "snippet": "add_action('rest_api_init', function() {"
+            },
+            {
+              "file": "bulk-taxonomy-editor.php",
+              "line": 1825,
+              "snippet": "add_action('rest_api_init', 'bte_register_rest_routes');"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "active",
+      "live_execution_overlap_possible": true,
+      "classification": "active_shared_hook_distinct_static_callbacks_requires_behavioral_test"
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-runtime.php",
+      "plugin": "mad4b-wpml-taxonomy-parity",
+      "matches": [
+        {
+          "hook": "init",
+          "mu_registrations": [
+            {
+              "line": 102,
+              "snippet": "add_action('init',array('MAD4B_Taxonomy_FAQ_Runtime','register'),20);"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "includes/class-mad4b-wpml-term-parity-v1.php",
+              "line": 215,
+              "snippet": "add_action('init',[__CLASS__,'schedule'],25);"
+            }
+          ]
+        },
+        {
+          "hook": "rest_api_init",
+          "mu_registrations": [
+            {
+              "line": 12,
+              "snippet": "add_action('rest_api_init',[self::class,'rest']);"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "includes/class-mad4b-wpml-term-parity-v1.php",
+              "line": 220,
+              "snippet": "add_action('rest_api_init',[__CLASS__,'routes'],95);"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "inactive",
+      "live_execution_overlap_possible": false,
+      "classification": "inactive_candidate_not_current_runtime_collision"
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-settings.php",
+      "plugin": "bulk-taxonomy-editor",
+      "matches": [
+        {
+          "hook": "admin_menu",
+          "mu_registrations": [
+            {
+              "line": 13,
+              "snippet": "add_action('admin_menu',static function():void {"
+            }
+          ],
+          "plugin_registrations": [
+            {
+              "file": "bulk-taxonomy-editor.php",
+              "line": 68,
+              "snippet": "add_action('admin_menu', array($this, 'add_admin_menu'));"
+            },
+            {
+              "file": "bulk-taxonomy-editor.php",
+              "line": 69,
+              "snippet": "add_action('admin_menu', array($this, 'add_settings_submenu'));"
+            }
+          ]
+        }
+      ],
+      "callback_identity": "not_proven_duplicate",
+      "plugin_status_at_live_audit": "active",
+      "live_execution_overlap_possible": true,
+      "classification": "active_shared_hook_distinct_static_callbacks_requires_behavioral_test"
+    }
+  ],
+  "audit_note": "Active status checked via WP-CLI on All Royal Staging; static callback identity is not equivalent to runtime effect."
+}
