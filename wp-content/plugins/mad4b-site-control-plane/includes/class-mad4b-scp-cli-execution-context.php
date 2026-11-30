@@ -73,7 +73,7 @@ final class MAD4B_SCP_CLI_Execution_Context {
             $host_exact || (!$has_host_assertion && (!$is_mutation || $internal))
         );
         $legacy_host_write = $is_mutation && !$internal && $host_exact
-            && $env!=='production' && in_array($env,$allowed,true)
+            && in_array($env,$allowed,true)
             && !empty($site['authority_ready']);
         $operation_allowed = !$is_mutation || ($internal && $site_bound) || $legacy_host_write;
         $checks = array(
