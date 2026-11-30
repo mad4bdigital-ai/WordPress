@@ -57,6 +57,29 @@ class ScopeTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "CENTRAL_BINDING_NOT_UNIQUE"):
                         scope.enrolled_central_binding(path=registry, environment="production")
 
+    def test_reject_unsafe_binding_path_and_locator(self):
+        with TemporaryDirectory() as d:
+            registry = Path(d) / "registry.json"
+            original_lstat = registry.lstat
+            def trusted_lstat():
+                st = original_lstat()
+                return type("Stat", (), {"st_mode": st.st_mode, "st_uid": 0,
+                                          "st_size": st.st_size})()
+            with patch.object(Path, "lstat", lambda p: trusted_lstat() if p == registry else original_lstat()), \
+                 patch.dict(os.environ, {"MAD4B_COMPANY_ID": "company-a",
+                                         "MAD4B_SITE_ID": "site-a",
+                                         "MAD4B_HOST_ID": "host-a"}):
+                for override in ({"wp_root": "/srv/../other"},
+                                 {"wp_root": "relative/path"},
+                                 {"provider_locator": "php-$(unsafe)"}):
+                    with self.subTest(override=override):
+                        registry.write_text(json.dumps({
+                            "contract": "mad4b.dynamic-infrastructure-site-binding.registry.v1",
+                            "site_bindings": [dict(BINDING, **override)],
+                        }))
+                        with self.assertRaisesRegex(RuntimeError, "CENTRAL_DOCKER_BINDING_SCOPE_INVALID"):
+                            scope.enrolled_central_binding(path=registry, environment="production")
+
     def test_live_target_uses_bound_wp_root(self):
         calls = []
         def runner(argv, **kwargs):
