@@ -243,6 +243,18 @@ final class MAD4B_Rate_Planner {
           $typed=BookingExperience\tour_stay_source_assignment($tour,(int)$package,$w['from']);
           $c['package_stage_review']['typed_assignment_preview']=is_wp_error($typed)?['error'=>$typed->get_error_code(),'checkout_ready'=>false]:$typed;
        }
+       // Display-only coverage reads the existing stage source references. A
+       // reference amount is not an approved composition or booking quote.
+       $coverageRows=[];
+       foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
+          $rate=(int)($stage['cost_rate_id']??0);
+          $valid=$rate>0&&get_post_type($rate)==='property-rates'&&get_post_status($rate)==='publish';
+          $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
+             'cost'=>$valid?get_post_meta($rate,'base_amount',true):null,
+             'currency'=>$valid?get_post_meta($rate,'currency',true):null];
+       }
+       $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
+       $c['package_stage_review']['cost_coverage']['basis']='source_rate_reference_only';
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
           $c['input']=null;
