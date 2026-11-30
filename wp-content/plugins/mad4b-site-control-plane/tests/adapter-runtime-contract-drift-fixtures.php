@@ -34,4 +34,17 @@ $check( $rollback, array( 'rollback_metadata_mismatch' ) );
 $both = $baseline;
 $both['fixture/write'] = new MAD4B_Test_Ability( array( 'mcp' => array( 'surface' => 'admin' ) ) );
 $check( $both, array( 'surface_mismatch', 'rollback_metadata_mismatch' ) );
+$missing = $baseline;
+unset( $missing['fixture/status'] );
+$check( $missing, array( 'missing_registration' ) );
+$duplicate_adapter = new class extends MAD4B_Test_Adapter {
+    public function ability_names() { return array( 'read' => array( 'fixture/status', 'fixture/status' ), 'content' => array( 'fixture/write' ) ); }
+};
+$duplicate = MAD4B_SCP_Adapter_Ability_Contract_Check::compare( array( $duplicate_adapter ), $baseline );
+if ( array_column( $duplicate, 'reason' ) !== array( 'duplicate_inventory_name' ) ) throw new RuntimeException( 'Duplicate inventory not detected' );
+$orphan_adapter = new class extends MAD4B_Test_Adapter {
+    public function reversible_contracts() { return parent::reversible_contracts() + array( 'fixture/ghost' => 'mad4b.rollback.ghost.v1' ); }
+};
+$orphan = MAD4B_SCP_Adapter_Ability_Contract_Check::compare( array( $orphan_adapter ), $baseline );
+if ( array_column( $orphan, 'reason' ) !== array( 'orphan_rollback_contract' ) ) throw new RuntimeException( 'Orphan rollback not detected' );
 echo "PASS adapter runtime surface and rollback drift negative fixtures\n";

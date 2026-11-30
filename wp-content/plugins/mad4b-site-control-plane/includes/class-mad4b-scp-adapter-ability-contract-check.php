@@ -4,12 +4,23 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 final class MAD4B_SCP_Adapter_Ability_Contract_Check {
 	public static function compare( array $adapters, array $abilities ) {
 		$adapter_ability_contract_drift = array();
+		$seen = array();
 		foreach ( $adapters as $adapter ) {
 			$declared = $adapter->ability_names();
 			$contracts = $adapter->reversible_contracts();
+			foreach ( (array) $contracts as $contract_name => $contract ) {
+				$all_names = array();
+				foreach ( (array) $declared as $declared_names ) $all_names = array_merge( $all_names, (array) $declared_names );
+				if ( ! in_array( $contract_name, $all_names, true ) ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $contract_name, 'reason' => 'orphan_rollback_contract' );
+			}
 			foreach ( $declared as $surface => $names ) {
 				foreach ( (array) $names as $name ) {
-					if ( ! isset( $abilities[ $name ] ) || ! is_object( $abilities[ $name ] ) ) continue; // Already in unexpected_missing.
+					if ( isset( $seen[ $name ] ) ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'duplicate_inventory_name' );
+					$seen[ $name ] = true;
+					if ( ! isset( $abilities[ $name ] ) || ! is_object( $abilities[ $name ] ) ) {
+						$adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'missing_registration' );
+						continue;
+					}
 					$ability = $abilities[ $name ];
 					$meta = method_exists( $ability, 'get_meta' ) ? $ability->get_meta() : array();
 					$meta = is_array( $meta ) ? $meta : array();
