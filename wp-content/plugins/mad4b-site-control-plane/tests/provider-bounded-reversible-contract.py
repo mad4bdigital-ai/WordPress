@@ -25,8 +25,21 @@ req('elementor','registered_runtime_tag_required','MAD4B_SCP_Elementor_Bridge_Co
 req('bridge',"'etg-filter-title'","'etg-filter-image'","'etg-filter-intro'","'etg-filter-gallery'","'etg-filter-result-summary'",'ETG_DFSB_VERSION')
 req('jetengine','mad4b.rollback.jetengine-post-meta.v1',"'_listing_data'",'mad4b_jetengine_listing_data_value_invalid','mad4b_jetengine_listing_data_scope_denied','mad4b_jetengine_stale_meta','restore_reversible_state')
 req('jetsmart','mad4b.rollback.jetsmartfilters-filter-meta.v1',"'_query_var'",'mad4b_jetsmartfilters_meta_missing','mad4b_jetsmartfilters_query_var_invalid','mad4b_jetsmartfilters_stale_meta','mad4b_jetsmartfilters_readback_mismatch','restore_reversible_state')
+# JetEngine has a separately guarded transactional taxonomy/CAS implementation.
+# Restrict its SQL allowance to the exact existing transaction/CAS statements;
+# retain the original blanket SQL denial for other provider adapters.
+import re
+jet_sql = re.findall(r'\$wpdb->query\s*\(', files['jetengine'])
+assert len(jet_sql) == 4, 'JetEngine SQL query count changed: review required'
+req('jetengine',
+    "$wpdb->query( 'START TRANSACTION' )",
+    "$wpdb->query( 'COMMIT' )",
+    "$wpdb->query( 'ROLLBACK' )",
+    '$wpdb->query($wpdb->prepare("UPDATE `{$table}` SET `{$field}`=%s WHERE meta_ID=%d AND object_ID=%d AND BINARY `{$field}`=BINARY %s LIMIT 1"')
+for key in ('elementor','jetsmart'):
+    deny(key,'$wpdb->query(')
 for key in ('elementor','jetengine','jetsmart'):
-    deny(key,'$wpdb->query(', 'eval(', 'shell_exec(', 'exec(', 'system(', 'passthru(')
+    deny(key,'eval(', 'shell_exec(', 'exec(', 'system(', 'passthru(')
 
 if "provider_declared_not_started_verified" not in reversible:
     raise SystemExit("provider not-started exact-readback hardening missing: provider_declared_not_started_verified")
