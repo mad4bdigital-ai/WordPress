@@ -1,0 +1,462 @@
+{
+  "method": "static literal add_action/add_filter hook intersection; not proof of duplicate callbacks",
+  "results": [
+    {
+      "mu": "mad4b-ai-grant-rest-review.php",
+      "mu_hooks": [
+        "rest_api_init"
+      ],
+      "candidates": [
+        {
+          "plugin": "review-widgets-for-tripadvisor",
+          "present": true,
+          "php_scanned": 28,
+          "shared_hooks": [
+            "rest_api_init"
+          ],
+          "shared_hook_count": 1
+        },
+        {
+          "plugin": "mad4b-authority-reviews-classifier",
+          "present": true,
+          "php_scanned": 1,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "hook_overlap_requires_callback_review",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-are-header-mega-layout.php",
+      "mu_hooks": [
+        "wp_head"
+      ],
+      "candidates": [
+        {
+          "plugin": "insert-headers-and-footers",
+          "present": true,
+          "php_scanned": 151,
+          "shared_hooks": [
+            "wp_head"
+          ],
+          "shared_hook_count": 1
+        },
+        {
+          "plugin": "jet-engine-layout-switcher",
+          "present": true,
+          "php_scanned": 17,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "header-footer-elementor",
+          "present": true,
+          "php_scanned": 144,
+          "shared_hooks": [
+            "wp_head"
+          ],
+          "shared_hook_count": 1
+        }
+      ],
+      "status": "hook_overlap_requires_callback_review",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-country-aware-home-headings.php",
+      "mu_hooks": [
+        "elementor/frontend/the_content",
+        "elementor/widget/render_content"
+      ],
+      "candidates": [
+        {
+          "plugin": "mad4b-country-switcher",
+          "present": true,
+          "php_scanned": 1,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-destination-contents-widget.php",
+      "mu_hooks": [
+        "elementor/widgets/register",
+        "wp_enqueue_scripts",
+        "wp_print_scripts",
+        "wp_print_styles"
+      ],
+      "candidates": [
+        {
+          "plugin": "etg-destinations-compat",
+          "present": true,
+          "php_scanned": 4,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "destinations-compatibility",
+          "present": true,
+          "php_scanned": 6,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "review-widgets-for-tripadvisor",
+          "present": true,
+          "php_scanned": 28,
+          "shared_hooks": [
+            "elementor/widgets/register"
+          ],
+          "shared_hook_count": 1
+        }
+      ],
+      "status": "hook_overlap_requires_callback_review",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-destination-navigation.php",
+      "mu_hooks": [
+        "wp_head"
+      ],
+      "candidates": [
+        {
+          "plugin": "etg-destinations-compat",
+          "present": true,
+          "php_scanned": 4,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "destinations-compatibility",
+          "present": true,
+          "php_scanned": 6,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-header-destination-countries.php",
+      "mu_hooks": [
+        "wp_nav_menu_objects"
+      ],
+      "candidates": [
+        {
+          "plugin": "etg-destinations-compat",
+          "present": true,
+          "php_scanned": 4,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "insert-headers-and-footers",
+          "present": true,
+          "php_scanned": 151,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "destinations-compatibility",
+          "present": true,
+          "php_scanned": 6,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "header-footer-elementor",
+          "present": true,
+          "php_scanned": 144,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-header-tour-types.php",
+      "mu_hooks": [
+        "wp_nav_menu_objects"
+      ],
+      "candidates": [
+        {
+          "plugin": "insert-headers-and-footers",
+          "present": true,
+          "php_scanned": 151,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "header-footer-elementor",
+          "present": true,
+          "php_scanned": 144,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-home-attractions-filter.php",
+      "mu_hooks": [
+        "get_terms"
+      ],
+      "candidates": [
+        {
+          "plugin": "jet-smart-filters-advanced-date-filter-master",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "dynamic-filter-seo-bridge",
+          "present": true,
+          "php_scanned": 167,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "jet-engine-items-number-filter",
+          "present": true,
+          "php_scanned": 10,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "jet-smart-filters-astra-master",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "jet-smart-filters",
+          "present": true,
+          "php_scanned": 300,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-home-country-context.php",
+      "mu_hooks": [
+        "elementor/frontend/widget/before_render",
+        "pre_get_terms"
+      ],
+      "candidates": [
+        {
+          "plugin": "support-context-bridge",
+          "present": true,
+          "php_scanned": 6,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "mad4b-country-switcher",
+          "present": true,
+          "php_scanned": 1,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "jet-engine-custom-contexts-master",
+          "present": true,
+          "php_scanned": 6,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-home-destination-activation.php",
+      "mu_hooks": [
+        "get_terms"
+      ],
+      "candidates": [
+        {
+          "plugin": "etg-destinations-compat",
+          "present": true,
+          "php_scanned": 4,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "destinations-compatibility",
+          "present": true,
+          "php_scanned": 6,
+          "shared_hooks": [
+            "get_terms"
+          ],
+          "shared_hook_count": 1
+        }
+      ],
+      "status": "hook_overlap_requires_callback_review",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-site-local-cron-runtime-v1.php",
+      "mu_hooks": [],
+      "candidates": [
+        {
+          "plugin": "mad4b-persistent-site-shell",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "sitepress-multilingual-cms",
+          "present": true,
+          "php_scanned": 300,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "mad4b-site-control-plane",
+          "present": true,
+          "php_scanned": 300,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "astra-pro-sites",
+          "present": true,
+          "php_scanned": 224,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "admin-site-enhancements",
+          "present": true,
+          "php_scanned": 99,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-readiness.php",
+      "mu_hooks": [
+        "mad4b/content_readiness/external_issues"
+      ],
+      "candidates": [
+        {
+          "plugin": "bulk-taxonomy-editor",
+          "present": true,
+          "php_scanned": 3,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "mad4b-wpml-taxonomy-parity",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-runtime.php",
+      "mu_hooks": [
+        "elementor/element/is_dynamic_content",
+        "init",
+        "rest_api_init",
+        "wp_enqueue_scripts"
+      ],
+      "candidates": [
+        {
+          "plugin": "bulk-taxonomy-editor",
+          "present": true,
+          "php_scanned": 3,
+          "shared_hooks": [
+            "init",
+            "rest_api_init"
+          ],
+          "shared_hook_count": 2
+        },
+        {
+          "plugin": "mad4b-wpml-taxonomy-parity",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [
+            "init",
+            "rest_api_init"
+          ],
+          "shared_hook_count": 2
+        }
+      ],
+      "status": "hook_overlap_requires_callback_review",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-settings.php",
+      "mu_hooks": [
+        "admin_init",
+        "admin_menu"
+      ],
+      "candidates": [
+        {
+          "plugin": "bulk-taxonomy-editor",
+          "present": true,
+          "php_scanned": 3,
+          "shared_hooks": [
+            "admin_menu"
+          ],
+          "shared_hook_count": 1
+        },
+        {
+          "plugin": "mad4b-wpml-taxonomy-parity",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "hook_overlap_requires_callback_review",
+      "deletion_authorized": false
+    },
+    {
+      "mu": "mad4b-taxonomy-faq-source.php",
+      "mu_hooks": [
+        "elementor/frontend/container/should_render",
+        "jet-engine/query-builder/types/repeater-query/data",
+        "jet-engine/query-builder/types/repeater-query/items/"
+      ],
+      "candidates": [
+        {
+          "plugin": "bulk-taxonomy-editor",
+          "present": true,
+          "php_scanned": 3,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        },
+        {
+          "plugin": "mad4b-wpml-taxonomy-parity",
+          "present": true,
+          "php_scanned": 2,
+          "shared_hooks": [],
+          "shared_hook_count": 0
+        }
+      ],
+      "status": "no_exact_hook_overlap_in_scanned_sources",
+      "deletion_authorized": false
+    }
+  ]
+}
