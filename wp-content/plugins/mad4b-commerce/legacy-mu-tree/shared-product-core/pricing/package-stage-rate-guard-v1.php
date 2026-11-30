@@ -125,6 +125,21 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             'status'=>$termIds ? 'mapped' : 'unmapped'
         ];
     }
+    /** Explicit property-type accommodation flag; legacy hotel/resort terms remain compatible. */
+    public static function accommodationTypeEnabled(int $termId,string $slug):bool {
+        $flag=get_term_meta($termId,'mad4b_is_accommodation_v1',true);
+        if($flag==='1'||$flag===1||$flag===true)return true;
+        if($flag==='0'||$flag===0)return false;
+        return in_array($slug,['hotel','resort'],true);
+    }
+    public static function propertyAccommodationEnabled(int $property):bool {
+        $terms=wp_get_object_terms($property,'property-types',['fields'=>'all']);
+        if(is_wp_error($terms)||!is_array($terms))return false;
+        foreach($terms as $term){
+            if($term instanceof WP_Term&&self::accommodationTypeEnabled((int)$term->term_id,(string)$term->slug))return true;
+        }
+        return false;
+    }
     public static function propertyEligibility(int $property, int $tier, array $scope,
         string $kind): array {
         return self::withSourceLocale(static fn()=>
@@ -136,8 +151,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             return ['eligible'=>false,'reason'=>'invalid_property_type'];
         if (get_post_status($property) !== 'publish')
             return ['eligible'=>false,'reason'=>'property_not_published'];
-        if (!in_array($kind, ['hotel','resort'], true))
-            return ['eligible'=>false,'reason'=>'non_hotel_stage_requires_component_provider'];
+        if (in_array($kind,['cruise','sleeper_train'],true))
+            return ['eligible'=>false,'reason'=>'native_accommodation_component_provider_required'];
         if (($scope['status'] ?? '') !== 'mapped' || !$scope['accepted_term_ids'])
             return ['eligible'=>false,'reason'=>'stage_destination_unmapped'];
         $actual = wp_get_object_terms($property, 'destinations', ['fields'=>'ids']);
@@ -159,10 +174,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         if (is_wp_error($levels) || !is_array($levels) ||
             !in_array($tier, array_map([self::class,'canonicalTier'], $levels), true))
             return ['eligible'=>false,'reason'=>'property_tier_mismatch'];
-        $types = wp_get_object_terms($property, 'property-types', ['fields'=>'slugs']);
-        if (is_wp_error($types) || !is_array($types) ||
-            !array_intersect($types, ['hotel','resort']))
-            return ['eligible'=>false,'reason'=>'property_kind_mismatch'];
+        if (!self::propertyAccommodationEnabled($property))
+            return ['eligible'=>false,'reason'=>'property_accommodation_type_not_enabled'];
         return ['eligible'=>true,'reason'=>'destination_tier_property_matched'];
     }
     /**
