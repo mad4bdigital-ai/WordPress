@@ -62,7 +62,7 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
         return self::staging() && current_user_can('manage_options') && current_user_can('activate_plugins');
     }
     public static function admin_permission() {
-        return self::admin() ? true : self::error('admin_required', 'Central platform admin on Staging required', 403);
+        return self::admin() ? true : self::error('admin_required', 'Enrolled central platform administrator required', 403);
     }
     /** Browser-managed REST writes require a live WP nonce, not only an API password. */
     public static function rest_write_permission($request) {

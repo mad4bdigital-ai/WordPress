@@ -13,6 +13,16 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertIn("MAD4B_Native_VPS_Principal_V1::ledger($principal,$scope)", text)
         self.assertNotIn("($scope['environment']??'')!=='staging'", text)
 
+    def test_admission_errors_do_not_claim_staging_is_required(self):
+        text = (ROOT / "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php").read_text()
+        self.assertIn("Enrolled central platform administrator required", text)
+        self.assertNotIn("Central platform admin on Staging required", text)
+
+    def test_mutating_editorial_gate_remains_environment_scoped(self):
+        text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
+        self.assertIn("if ( 'staging' === wp_get_environment_type() )", text)
+        self.assertIn("MAD4B_Editorial_Featured_Image_Gate::boot();", text)
+
     def test_company_modules_require_enrolled_identity(self):
         text = (ROOT / "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php").read_text()
         modules = text.split("// Company domain features are mounted at the original Core bootstrap boundary.", 1)[1]
