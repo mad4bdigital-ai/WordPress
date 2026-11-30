@@ -328,6 +328,8 @@ final class MAD4B_Rate_Planner {
           $sourceEvidence[]=['stage_key'=>$stage['key']??'',
              'nights'=>(int)($stage['nights']??0),
              'double_receipt_qualified'=>($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true,
+             'native_component_evidence'=>$stage['native_component_review']??null,
+             'native_assignment_evidence_sha256'=>$stage['native_assignment_evidence_sha256']??null,
              'rate_id'=>$rate,
              'status'=>$rate?get_post_status($rate):null,
              'kind'=>$rate?get_post_meta($rate,'mad4b_rate_price_kind_v1',true):null,
