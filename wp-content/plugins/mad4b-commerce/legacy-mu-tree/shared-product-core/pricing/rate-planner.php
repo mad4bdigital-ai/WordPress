@@ -326,6 +326,8 @@ final class MAD4B_Rate_Planner {
        foreach((array)($stageReview['stages']??[]) as $stage){
           $rate=(int)($stage['cost_rate_id']??0);
           $sourceEvidence[]=['stage_key'=>$stage['key']??'',
+             'nights'=>(int)($stage['nights']??0),
+             'double_receipt_qualified'=>($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true,
              'rate_id'=>$rate,
              'status'=>$rate?get_post_status($rate):null,
              'kind'=>$rate?get_post_meta($rate,'mad4b_rate_price_kind_v1',true):null,
