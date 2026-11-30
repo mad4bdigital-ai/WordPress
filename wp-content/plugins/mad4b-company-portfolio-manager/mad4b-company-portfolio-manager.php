@@ -1521,7 +1521,7 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
 // The Core owns site authority and the lifecycle; this Add-on owns business
 // classes and only registers their existing hooks/REST routes.
 add_action('mad4b_scp_company_management_bootstrap', static function (): void {
-    if (wp_get_environment_type() !== 'staging'
+    if (!MAD4B_Company_Portfolio_Manager_V1::staging()
         || !class_exists('MAD4B_SCP_Admin_Route_Registry', false)) return;
     require_once __DIR__ . '/includes/class-mad4b-scp-company-communication-team.php';
     require_once __DIR__ . '/includes/class-mad4b-scp-company-master-admin.php';
@@ -1580,13 +1580,13 @@ add_filter('mad4b_scp_resource_evidence_observations', static function ($items) 
 }, 20, 1);
 
 // Original Company Bootstrap methods now live in Company Management.
-if (wp_get_environment_type() === 'staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-bootstrap-contract.php';
 }
 
 // Tenant presentation option ownership: one canonical runtime provider
 // for each field. This read-only schema is included in source reconcile plans.
-if (wp_get_environment_type() === 'staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-presentation-option-ownership.php';
     require_once __DIR__ . '/includes/class-mad4b-company-native-scoped-write-handler.php';
     require_once __DIR__ . '/includes/class-mad4b-company-native-scoped-write-providers.php';
@@ -1603,14 +1603,14 @@ if (wp_get_environment_type() === 'staging') {
 // PERMANENT COMPANY TOPOLOGY BEHAVIOR: load original read-only host
 // discovery for MCP, WP-CLI, Cross-SSH, Native Executor and Broker routes.
 // Do not make an unknown topology block existing per-operation authority.
-if (wp_get_environment_type()==='staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__.'/includes/class-mad4b-company-host-topology-registry.php';
     require_once __DIR__.'/includes/class-mad4b-company-host-runner-enrollment.php';
 }
 
 // Original, read-only Start Company completeness projection: belongs to
 // Company Management, and reuses the Core Readiness owner and REST lifecycle.
-if (wp_get_environment_type() === 'staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-start-reconcile-completeness.php';
 }
 
@@ -1618,14 +1618,14 @@ if (wp_get_environment_type() === 'staging') {
 // REST controller and authorization policy are retained without duplicating
 // a Core provider or taking ownership of Cloudflare credentials.
 add_action('plugins_loaded', static function (): void {
-    if (wp_get_environment_type() !== 'staging') return;
+    if (!MAD4B_Company_Portfolio_Manager_V1::staging()) return;
     require_once __DIR__ . '/includes/class-mad4b-scp-company-domain-cloudflare.php';
     MAD4B_SCP_Company_Domain_Cloudflare::boot();
 }, 16);
 
 MAD4B_Company_Portfolio_Manager_V1::boot();
 // Native Company Site Operations: exact enrolled target + bounded host-local WP-CLI.
-if (wp_get_environment_type()==='staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__.'/includes/class-mad4b-company-site-operations.php';
     add_action('plugins_loaded', ['MAD4B_Company_Site_Operations_V1','boot'], 43);
 }
@@ -1637,7 +1637,7 @@ require_once __DIR__ . '/includes/class-mad4b-company-faore-broker-readback.php'
 MAD4B_Company_FAORE_Broker_Readback::boot();
 
 // Company-scoped Service Catalog Mode: central planning only, no tenant apply.
-if (wp_get_environment_type()==='staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-service-catalog.php';
     require_once __DIR__ . '/includes/class-mad4b-company-network-membership.php';
     require_once __DIR__ . '/includes/class-mad4b-company-portability-readiness.php';

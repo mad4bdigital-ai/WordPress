@@ -13,6 +13,14 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertIn("MAD4B_Native_VPS_Principal_V1::ledger($principal,$scope)", text)
         self.assertNotIn("($scope['environment']??'')!=='staging'", text)
 
+    def test_company_modules_require_enrolled_identity(self):
+        text = (ROOT / "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php").read_text()
+        modules = text.split("// Company domain features are mounted at the original Core bootstrap boundary.", 1)[1]
+        self.assertNotIn("wp_get_environment_type() === 'staging'", modules)
+        self.assertNotIn("wp_get_environment_type()==='staging'", modules)
+        self.assertNotIn("wp_get_environment_type() !== 'staging'", modules)
+        self.assertGreaterEqual(modules.count("MAD4B_Company_Portfolio_Manager_V1::staging()"), 8)
+
     def test_content_hub_uses_capability_and_feature_flag(self):
         text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
         self.assertIn("getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1'", text)
