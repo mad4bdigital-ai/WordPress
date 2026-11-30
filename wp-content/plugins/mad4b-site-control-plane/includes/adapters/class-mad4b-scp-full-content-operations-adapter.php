@@ -54,6 +54,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'mad4b/taxonomy-list-term-meta',
 			'mad4b/taxonomy-get-object-terms',
 			'mad4b/content-export-bundle',
+			'mad4b/content-export-post-index',
 		);
 		$content = array(
 			'mad4b/content-trash-post',
@@ -115,6 +116,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'object_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'taxonomy' => $this->slug_schema(),
 		), array( 'object_id', 'taxonomy' ) ) );
+		$this->add_ability( 'mad4b/content-export-post-index', 'Page Source Post IDs for Complete Export', 'content_export_post_index', $read, $this->schema( array(
+			'after_id' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
+			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'default' => 200 ),
+		), array() ) );
 		$this->add_ability( 'mad4b/content-export-bundle', 'Export Content Bundle', 'content_export_bundle', $read, $this->schema( array(
 			'post_ids' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => self::MAX_EXPORT_POSTS, 'uniqueItems' => true, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
 			'include_meta' => array( 'type' => 'boolean', 'default' => true ),
@@ -398,6 +403,35 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$result[ $taxonomy ] = $refs;
 		}
 		return $result;
+	}
+
+	/** Keyset cursor across the entire source; the caller controls page size, not total coverage. */
+	public static function export_index_where( $where, $query ) {
+		$after = $query->get( 'mad4b_after_post_id' );
+		if ( null === $after || '' === $after ) return $where;
+		$database = $GLOBALS['wpdb'];
+		return $where . $database->prepare( " AND {$database->posts}.ID > %d", absint( $after ) );
+	}
+
+	public function content_export_post_index( $input ) {
+		$after = isset( $input['after_id'] ) ? absint( $input['after_id'] ) : 0;
+		$limit = isset( $input['limit'] ) ? max( 1, absint( $input['limit'] ) ) : 200;
+		// Use the WordPress query API, not direct SQL. A cursor avoids OFFSET drift.
+		add_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10, 2 );
+		$query = new WP_Query( array( 'post_type' => 'any', 'post_status' => 'any',
+			'posts_per_page' => $limit + 1, 'fields' => 'ids', 'orderby' => 'ID',
+			'order' => 'ASC', 'no_found_rows' => true,
+			'mad4b_after_post_id' => $after,
+		) );
+		remove_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10 );
+		$ids = array_map( 'absint', $query->posts );
+		$has_more = count( $ids ) > $limit;
+		$ids = array_slice( $ids, 0, $limit );
+		$visible = array();
+		foreach ( $ids as $id ) if ( current_user_can( 'read_post', $id ) ) $visible[] = $id;
+		return array( 'contract' => 'mad4b.content-export-post-index.v1', 'after_id' => $after,
+			'next_after_id' => $ids ? (int) end( $ids ) : $after, 'has_more' => $has_more,
+			'post_ids' => $visible, 'scanned' => count( $ids ), 'returned' => count( $visible ) );
 	}
 
 	public function content_export_bundle( $input ) {

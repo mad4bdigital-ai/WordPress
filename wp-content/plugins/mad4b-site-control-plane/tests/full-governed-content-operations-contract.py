@@ -125,6 +125,7 @@ for ability in (
     "mad4b/taxonomy-get-term",
     "mad4b/taxonomy-get-object-terms",
     "mad4b/content-export-bundle",
+    "mad4b/content-export-post-index",
     "mad4b/content-trash-post",
     "mad4b/content-set-meta",
     "mad4b/content-delete-meta",
