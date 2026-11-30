@@ -133,13 +133,15 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         if(!isset($jet->glossaries->data)||!is_callable([$jet->glossaries->data,'get_items']))return $fallback;
         foreach((array)$jet->glossaries->data->get_items() as $glossary){
             if(!is_array($glossary))continue;
-            $options=[];
+            $options=[];$invalid=false;
             foreach((array)maybe_unserialize($glossary['meta_fields']??[]) as $item){
                 if(!is_array($item))continue;
                 $key=strtolower((string)($item['value']??''));
-                if(in_array($key,['true','false'],true))$options[$key]=(string)($item['label']??ucfirst($key));
+                if(!in_array($key,['true','false'],true)){$invalid=true;break;}
+                if(isset($options[$key])){$invalid=true;break;}
+                $options[$key]=(string)($item['label']??ucfirst($key));
             }
-            if(count($options)===2)return ['true'=>$options['true'],'false'=>$options['false']];
+            if(!$invalid&&count($options)===2)return ['true'=>$options['true'],'false'=>$options['false']];
         }
         return $fallback;
     }
@@ -158,7 +160,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         else{echo '<div class="form-field"><label for="mad4b_is_accommodation_v1">Accommodation type</label>'.$select.'</div>';}
     }
     public static function saveAccommodationType(int $termId):void {
-        if(!current_user_can('manage_categories')||!isset($_POST['mad4b_accommodation_type_nonce'])||
+        $taxonomy=get_taxonomy('property-types');
+        if(!$taxonomy||!current_user_can($taxonomy->cap->manage_terms)||!isset($_POST['mad4b_accommodation_type_nonce'])||
             !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_accommodation_type_nonce'])),'mad4b_accommodation_type'))return;
         if(!isset($_POST['mad4b_is_accommodation_v1'])||!is_scalar($_POST['mad4b_is_accommodation_v1']))return;
         $value=sanitize_text_field(wp_unslash((string)$_POST['mad4b_is_accommodation_v1']));

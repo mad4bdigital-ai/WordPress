@@ -17,6 +17,16 @@ check($c::accommodationTypeEnabled(3,'restaurant'),true,'explicit opt in');
 $GLOBALS['term_flags'][1]='false';
 check($c::accommodationTypeEnabled(1,'hotel'),false,'explicit opt out');
 check($c::accommodationBooleanOptions(),['true'=>'True','false'=>'False'],'boolean fallback options');
+class TestGlossaryData {public array $items=[];public function get_items(){return $this->items;}}
+function jet_engine(){return $GLOBALS['jet_test'];}
+function maybe_unserialize($value){return $value;}
+$GLOBALS['jet_test']=(object)['glossaries'=>(object)['data'=>new TestGlossaryData()]];
+$glossary=$GLOBALS['jet_test']->glossaries->data;
+$glossary->items=[['meta_fields'=>[['value'=>'true','label'=>'Yes'],['value'=>'false','label'=>'No'],['value'=>'maybe','label'=>'Maybe']]]];
+check($c::accommodationBooleanOptions(),['true'=>'True','false'=>'False'],'reject nonboolean glossary');
+$glossary->items=[['meta_fields'=>[['value'=>'true','label'=>'Yes'],['value'=>'false','label'=>'No']]]];
+check($c::accommodationBooleanOptions(),['true'=>'Yes','false'=>'No'],'accept exact boolean glossary');
+
 $GLOBALS['property_terms'][100]=[new WP_Term(1,'hotel'),new WP_Term(3,'restaurant')];
 check($c::propertyAccommodationEnabled(100),true,'enabled term qualifies property');
 $GLOBALS['term_flags'][3]='false';
