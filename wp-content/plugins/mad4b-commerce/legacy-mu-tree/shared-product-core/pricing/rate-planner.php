@@ -40,6 +40,29 @@ final class MAD4B_Rate_Planner {
    'display_estimate_only'=>count($missing)>0||!count($components),
    'checkout_ready'=>false];
  }
+ /** Apply the existing company profit preview to known costs only. */
+ public static function partialCostPricePreview(array $coverage):array {
+  $result=['status'=>'unavailable','amount'=>null,'currency'=>null,
+   'partial'=>true,'checkout_ready'=>false,'commercial_approved'=>false];
+  $subtotal=$coverage['known_cost_subtotal']??null;
+  $currency=$coverage['single_currency']??null;
+  if(!is_string($subtotal)||!is_string($currency)||
+     !preg_match('/^[0-9]+\.[0-9]{2}$/D',$subtotal)||
+     !preg_match('/^[A-Z]{3}$/D',$currency))return $result;
+  if(!class_exists('MAD4B_Company_Global_Profit_V1',false)||
+     !is_callable(['MAD4B_Company_Global_Profit_V1','preview'])){
+   $result['status']='profit_provider_missing';return $result;
+  }
+  $minor=(int)round((float)$subtotal*100);
+  if($minor<1||$minor>1000000000){$result['status']='cost_out_of_range';return $result;}
+  $quote=MAD4B_Company_Global_Profit_V1::preview($minor,$currency);
+  if(is_wp_error($quote)){$result['status']=$quote->get_error_code();return $result;}
+  $result['status']='estimated_from_known_costs';
+  $result['currency']=$currency;
+  $result['company_profit_preview']=$quote;
+  $result['partial']=empty($coverage['complete']);
+  return $result;
+ }
  public static function allowed():bool {if(get_current_user_id()&&get_user_meta(get_current_user_id(),'mad4b_company_suspension_v1',true))return false;return class_exists('MAD4B_Lifecycle_Access')&&MAD4B_Lifecycle_Access::can('commerce_manage_pricing');}
  private static function date($v):bool {if(!is_string($v)||!preg_match('/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/D',$v))return false;$d=is_string($v)?DateTimeImmutable::createFromFormat('!Y-m-d',$v,new DateTimeZone('UTC')):false;return $d&&$d->format('Y-m-d')===$v;}
  public static function canonical(int $id,string $type):int {return (int)apply_filters('wpml_object_id',$id,$type,true,apply_filters('wpml_default_language',null));}
@@ -267,6 +290,7 @@ final class MAD4B_Rate_Planner {
        }
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
        $c['package_stage_review']['cost_coverage']['basis']='source_rate_reference_only';
+       $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
           $c['input']=null;
