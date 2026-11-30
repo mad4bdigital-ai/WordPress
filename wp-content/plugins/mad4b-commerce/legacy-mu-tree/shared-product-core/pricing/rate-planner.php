@@ -12,7 +12,10 @@ final class MAD4B_Rate_Planner {
   foreach($components as $index=>$component){
    $component=is_array($component)?$component:[];
    $key=(string)($component['key']??$index);
-   if(array_key_exists($key,$known)||in_array($key,$missing,true))$key.='#'.$index;
+   if(array_key_exists($key,$known)||in_array($key,$missing,true)){
+    $base=$key;$key.='#'.$index;
+    while(array_key_exists($key,$known)||in_array($key,$missing,true))$key.='#'.$index;
+   }
    $amount=$component['cost']??null;
    $currency=$component['currency']??null;
    if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||

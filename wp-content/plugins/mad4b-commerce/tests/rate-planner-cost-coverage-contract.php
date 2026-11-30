@@ -24,6 +24,13 @@ $partial=MAD4B_Rate_Planner::componentCostCoverage([
     ['key'=>'transport','cost'=>null,'currency'=>null],
 ]);
 verify($partial['status']==='partial_costs' && $partial['known_cost_subtotal']==='63.00' && !$partial['checkout_ready'],'partial costs');
+$duplicates=MAD4B_Rate_Planner::componentCostCoverage([
+ ['key'=>'hotel','cost'=>'10.00','currency'=>'USD'],
+ ['key'=>'hotel#1','cost'=>null,'currency'=>null],
+ ['key'=>'hotel','cost'=>'20.00','currency'=>'USD'],
+ ['key'=>'hotel#2','cost'=>'30.00','currency'=>'USD'],
+]);
+verify($duplicates['known_count']===3 && $duplicates['total_count']===4 && count($duplicates['missing'])===1 && $duplicates['known_cost_subtotal']==='60.00','duplicate keys preserve every component');
 $mixed=MAD4B_Rate_Planner::componentCostCoverage([
     ['cost'=>'10.00','currency'=>'USD'],['cost'=>'20.00','currency'=>'EUR'],
 ]);
