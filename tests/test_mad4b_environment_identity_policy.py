@@ -21,6 +21,12 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertNotIn("wp_get_environment_type() !== 'staging'", modules)
         self.assertGreaterEqual(modules.count("MAD4B_Company_Portfolio_Manager_V1::staging()"), 8)
 
+    def test_control_plane_company_bootstrap_requires_identity_admission(self):
+        text = (ROOT / "mad4b-site-control-plane/mad4b-site-control-plane.php").read_text()
+        self.assertIn("MAD4B_Company_Portfolio_Manager_V1::staging()", text)
+        self.assertNotIn("if ( 'staging' === wp_get_environment_type() ) {\n\t// Company Communication", text)
+        self.assertIn("0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )", text)
+
     def test_content_hub_uses_capability_and_feature_flag(self):
         text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
         self.assertIn("getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1'", text)

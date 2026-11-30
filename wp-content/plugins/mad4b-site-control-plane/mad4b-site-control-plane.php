@@ -140,7 +140,7 @@ if ( ! ( defined( 'MAD4B_SCP_FORCE_FULL_BOOT' ) && true === constant( 'MAD4B_SCP
 			|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-frontend-impact/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-localization/v1/' )
-            || ( 'staging' === wp_get_environment_type() && 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' ) )
+            || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )
             || in_array($mad4b_scp_early_rest_path,array(
                     '/mad4b-local-ai/v1/context-review',
                     '/mad4b-local-ai/v1/domain-review'),true);
@@ -218,9 +218,9 @@ if ( 'staging' === wp_get_environment_type() ) {
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-preactivation.php';
 }
 // REV121: explicitly Staging-only Company Operations modules.
-if ( 'staging' === wp_get_environment_type() ) {
-	// Company Communication is loaded by the Company Management Add-on.
-
+if ( class_exists('MAD4B_Company_Portfolio_Manager_V1', false)
+    && MAD4B_Company_Portfolio_Manager_V1::staging() ) {
+	// Company Management verifies enrolled identity and host-ledger authority.
 	do_action('mad4b_scp_company_management_bootstrap');
 }
 // Company Operations Policy is available in every WordPress environment.
