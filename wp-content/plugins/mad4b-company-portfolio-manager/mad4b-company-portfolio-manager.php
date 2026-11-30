@@ -30,9 +30,8 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
     public static function staging(): bool {
         // Central company-management admission follows the existing Core site
         // identity/host ledger, never a fixed database, domain or company slug.
-        // Scope remains Staging until other environments have explicit authority.
+        // Require exact site identity and host-ledger admission in every environment.
         if (!function_exists('wp_get_environment_type')
-            || wp_get_environment_type() !== 'staging'
             || !class_exists('MAD4B_SCP_Site_Profile', false)
             || !class_exists('MAD4B_Native_VPS_Principal_V1', false)) return false;
         try {
@@ -41,11 +40,12 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
             if (!is_array($profile) || !is_array($scope)) return false;
             $uuid=(string)($profile['site_uuid']??'');
             $origin=untrailingslashit(home_url('/'));
-            if (!wp_is_uuid($uuid) || ($profile['environment']??'')!=='staging'
+            $environment=wp_get_environment_type();
+            if (!wp_is_uuid($uuid) || ($profile['environment']??'')!==$environment
                 || ($scope['contract']??'')!=='mad4b.central-host-scope.v1'
                 || ($scope['scope_kind']??'')!=='central_native_host'
                 || ($scope['state']??'')!=='CENTRAL_HOST_IDENTITY_VERIFIED'
-                || ($scope['environment']??'')!=='staging'
+                || ($scope['environment']??'')!==$environment
                 || ($scope['company_target']??true)!==false
                 || ($scope['site_uuid']??'')!==$uuid
                 || ($scope['canonical_origin']??'')!==$origin
