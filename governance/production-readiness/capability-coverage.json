@@ -9642,6 +9642,25 @@
       "review_rationale": "The Smart Filter Intelligence discover/read/plan path is exercised against JetSmartFilters and JetEngine native provider data. The fixture tests supported filter types, repeater field paths, exact source digests, executor handoff, sibling preservation, rollback and unrelated-filter integrity. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
       "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
       "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "SECURITY-01",
+        "PLATFORM-01",
+        "PROVIDERS-02",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php"
+      ],
+      "owner_role": "Repository source-diff technical review for CI only; not site-owner approval",
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-firecrawl-enrollment-client.php",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider scope, administrative permission, WordPress identity, and security controls apply to opt-in installation-specific Firecrawl enrollment.",
+      "review_rationale": "New WordPress Firecrawl enrollment client: admin-only Ed25519 installation identity and challenge signatures, HTTPS-only provider and scoped credential claim, AES-GCM storage, expiry checks and bounded scrape response. Regression exercises enrollment, proof, credential and restricted use; no live external verification or Production grant."
     }
   ],
   "lifecycle": [],
@@ -27811,6 +27830,78 @@
       ],
       "regression_tests": [
         "tests/test_ci_whitespace_only_media_source_20261116.py"
+      ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "71e66bd88f6fc951ac64497e62fe41193a819d2d",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "Repository source-diff technical review only; no owner approval or deployment authorization",
+      "review_rationale": "Exact Git blob compared against integration base: only adds require of installation-scoped Firecrawl enrollment client and plugins_loaded boot. Ed25519 installation proof, admin-only enrollment/claim/scrape, encrypted secrets, HTTPS-only provider and scoped Bearer are covered by executable WordPress client tests; external site proof, reviewer approval, Production deployment and external HTTPS E2E remain independently gated.",
+      "control_ids": [
+        "SECURITY-01",
+        "PLATFORM-01",
+        "PROVIDERS-02",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php",
+        "tests/firecrawl-unregistered-site-status-test.php"
+      ]
+    },
+    {
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "SECURITY-01",
+        "PLATFORM-01",
+        "PROVIDERS-02",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php"
+      ],
+      "owner_role": "Repository source-diff technical review for CI only; not site-owner approval",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-firecrawl-enrollment-client.php",
+      "source_blob_sha": "51aef5862c6f7f0f33b9744d5c8e83409b98b67e",
+      "review_rationale": "New installation-scoped Firecrawl client implements admin-only enrollment, Ed25519 signed proof and claim, encrypted credentials, HTTPS-only scrape and explicit admin renewal. Regression tests verify these controls without external HTTPS; independent approval and Production release remain required."
+    },
+    {
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "SECURITY-01",
+        "PLATFORM-01",
+        "PROVIDERS-02",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php"
+      ],
+      "owner_role": "Repository source-diff technical review for CI only; not site-owner approval",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin.php",
+      "source_blob_sha": "6cf1a6042537c1d687575474a065e811032a277f",
+      "review_rationale": "Activation registers the installation proof rewrite rule and flushes rewrite rules only when Firecrawl client class exists; existing OAuth and plugin bootstrap remain unchanged. WordPress Firecrawl regression exercises proof and identity; this is CI-only review."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/developer-runtime-contract.py",
+      "source_blob_sha": "620bb372ec33c21d5d1462e904f6480f8fdb1893",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "Repository source-diff technical review only; not owner authorization",
+      "review_rationale": "Exact source change relative to immutable PR808 version changes only the developer runtime release-marker regex, accepting numeric semantic versions and optional rc suffix while retaining the existing plugin-version equality assertion. Historical file hash remains verified from its original Git commit; no release grant or deployment is authorized.",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_developer_policy_v2_contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/developer-runtime-contract.py"
       ]
     }
   ],

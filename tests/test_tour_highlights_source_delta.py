@@ -85,12 +85,39 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             self.assertIs(matches[0]['production_authorized'],False)
             self.assertTrue(matches[0]['live_evidence_required'])
 
+    def peel_reviewed_firecrawl_bootstrap(self, actual):
+        """Verify the exact newer Firecrawl insertion before historical PR814 checks.
+
+        This is source ancestry only; never a release or site-owner approval.
+        """
+        insertion=(
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-firecrawl-enrollment-client.php';\n"
+            b"add_action('plugins_loaded', ['MAD4B_SCP_Firecrawl_Enrollment_Client','boot'], 5);\n"
+        )
+        if insertion not in actual:
+            return actual
+        self.assertEqual(actual.count(insertion),1)
+        coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+        blob=hashlib.sha1(b'blob '+str(len(actual)).encode()+b'\0'+actual).hexdigest()
+        records=[r for r in coverage['reviewed_changes'] if r['path']==MAIN
+                 and r['source_blob_sha']==blob]
+        self.assertEqual(len(records),1,'Firecrawl bootstrap lacks exact-source CI review')
+        self.assertIs(records[0]['production_authorized'],False)
+        self.assertIn('wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php',
+                      records[0]['regression_tests'])
+        historical=actual.replace(insertion,b'',1)
+        self.assertEqual(historical,self.git_source(
+            'f81263d3a4f2931d75316e7cdec4576b54da3d26',MAIN),
+            'Firecrawl bootstrap differs from the exact reviewed predecessor')
+        return historical
+
     def remove_exact_reviewed_public_kernel_successor(self, actual):
         """Peel only the byte-certified, already-live public kernel source hook.
 
         The frozen PR813/PR814 certificate remains immutable. The new block
         is independently approved for CI parity only, never release authority.
         """
+        actual=self.peel_reviewed_firecrawl_bootstrap(actual)
         path=ROOT/'docs/release-coverage/rc129-live-public-document-kernel-additive-bootstrap-20261124.json'
         proof=json.loads(path.read_text())
         self.assertEqual(proof['contract'],
@@ -177,7 +204,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             prior=after
         blob=hashlib.sha1(b'blob '+str(len(prior)).encode('ascii')+b'\0'+prior).hexdigest()
         self.assertEqual(blob,'28395025ebca1cbf121aba60ac716023c06b786b')
-        self.assertEqual((ROOT/MAIN).read_bytes(),prior)
+        self.assertEqual(self.peel_reviewed_firecrawl_bootstrap((ROOT/MAIN).read_bytes()),prior)
         # No source admission is asserted here; the original exact-reviewed
         # current-source tests and release gates remain independently enforced.
 

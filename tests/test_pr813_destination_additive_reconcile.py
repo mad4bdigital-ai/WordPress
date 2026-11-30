@@ -17,6 +17,24 @@ class DestinationAdditiveReview(unittest.TestCase):
     def setUpClass(cls):
         cls.review = json.loads(REVIEW.read_text())
 
+    def reviewed_bootstrap_before_firecrawl(self, deployed, path):
+        """Peel only the exact CI-reviewed Firecrawl hook; retain PR813 proofs."""
+        addition=(
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-firecrawl-enrollment-client.php';\n"
+            b"add_action('plugins_loaded', ['MAD4B_SCP_Firecrawl_Enrollment_Client','boot'], 5);\n"
+        )
+        self.assertEqual(deployed.count(addition),1)
+        blob=hashlib.sha1(b'blob '+str(len(deployed)).encode()+b'\0'+deployed).hexdigest()
+        coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+        matching=[x for x in coverage['reviewed_changes']
+                  if x['path']==path and x['source_blob_sha']==blob]
+        self.assertEqual(len(matching),1)
+        self.assertIs(matching[0]['production_authorized'],False)
+        self.assertTrue(matching[0]['live_evidence_required'])
+        historical=deployed.replace(addition,b'',1)
+        self.assertEqual(historical,self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4',path))
+        return historical
+
     def test_selected_pr813_files_exact_and_non_authorizing(self):
         x = self.review
         self.assertEqual(x["contract"], "mad4b.pr814.pr813-additive-destination-reconcile.v1")
@@ -101,7 +119,7 @@ class DestinationAdditiveReview(unittest.TestCase):
     def test_latest_pr813_private_cpt_and_readonly_reconciliation_are_additive(self):
         item = self.review["original_plugin_entry"]
         deployed = (ROOT / item["path"]).read_bytes()
-        self.assertEqual(deployed, self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4', item["path"]))
+        self.reviewed_bootstrap_before_firecrawl(deployed,item["path"])
         actual = self.git_source('405132eddaa873e68bbdc0128eaedc60027d0f00^', item["path"])
         self.assertEqual((len(actual), hashlib.sha256(actual).hexdigest()),
                          (item["current_bytes"], item["current_sha256"]))
@@ -129,7 +147,7 @@ class DestinationAdditiveReview(unittest.TestCase):
         from unittest.mock import patch
         import tour_highlights_bootstrap_overlay as historical
         deployed=(ROOT / historical.MAIN).read_bytes()
-        self.assertEqual(deployed,self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4',historical.MAIN))
+        self.reviewed_bootstrap_before_firecrawl(deployed,historical.MAIN)
         current=self.git_source('405132eddaa873e68bbdc0128eaedc60027d0f00^',historical.MAIN)
         old=historical.original_bootstrap_bytes(current)
         self.assertEqual(hashlib.sha256(old).hexdigest(),historical.BASE_SHA256)

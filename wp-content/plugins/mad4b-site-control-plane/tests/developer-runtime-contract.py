@@ -431,7 +431,7 @@ assert "MAD4B_SCP_Approval_Tickets::create_pending" in governance
 assert "class-mad4b-scp-developer-host-capabilities.php" in plugin
 assert plugin.index("class-mad4b-scp-developer-host-capabilities.php") < plugin.index("class-mad4b-scp-developer-runtime.php")
 assert "class-mad4b-scp-developer-runtime.php" in plugin
-runtime_release_match = re.search(r"^release=(0\.4\.0-rc\.\d+)$", runtime_build, re.M)
+runtime_release_match = re.search(r"^release=(\d+\.\d+\.\d+(?:-rc\.\d+)?)$", runtime_build, re.M)
 assert runtime_release_match, "runtime release marker missing"
 runtime_release = runtime_release_match.group(1)
 assert f"Version: {runtime_release}" in plugin
