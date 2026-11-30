@@ -50,6 +50,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'mad4b/content-get-meta',
 			'mad4b/content-list-meta',
 			'mad4b/taxonomy-get-term',
+			'mad4b/taxonomy-get-term-meta',
+			'mad4b/taxonomy-list-term-meta',
 			'mad4b/taxonomy-get-object-terms',
 			'mad4b/content-export-bundle',
 		);
@@ -57,6 +59,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'mad4b/content-trash-post',
 			'mad4b/content-set-meta',
 			'mad4b/content-delete-meta',
+			'mad4b/taxonomy-set-term-meta',
+			'mad4b/taxonomy-delete-term-meta',
 			'mad4b/taxonomy-update-term',
 			'mad4b/content-import-bundle',
 		);
