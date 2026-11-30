@@ -106,7 +106,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$this->add_ability( 'mad4b/content-list-meta', 'List Safe Post Meta', 'content_list_meta', array( $this, 'can_read_post' ), $this->schema( array(
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'prefix' => array( 'type' => 'string', 'maxLength' => 100, 'default' => '' ),
-			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 300, 'default' => 100 ),
+			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'default' => 100 ),
+			'after_key' => array( 'type' => 'string', 'default' => '' ),
 		), array( 'post_id' ) ) );
 		$this->add_ability( 'mad4b/taxonomy-get-term', 'Get Taxonomy Term', 'taxonomy_get_term', $read, $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
@@ -284,18 +285,30 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	public function content_list_meta( $input ) {
 		$id = absint( $input['post_id'] );
 		$prefix = isset( $input['prefix'] ) ? (string) $input['prefix'] : '';
-		$limit = isset( $input['limit'] ) ? max( 1, min( 300, absint( $input['limit'] ) ) ) : 100;
+		$after = isset( $input['after_key'] ) ? (string) $input['after_key'] : '';
+		$limit = isset( $input['limit'] ) ? max( 1, absint( $input['limit'] ) ) : 100;
 		$items = array();
 		$omitted = 0;
-		foreach ( get_post_meta( $id ) as $key => $values ) {
+		$keys = array_keys( get_post_meta( $id ) );
+		sort( $keys, SORT_STRING );
+		$scanned = 0;
+		$next = $after;
+		$has_more = false;
+		foreach ( $keys as $key ) {
 			if ( '' !== $prefix && 0 !== strpos( (string) $key, $prefix ) ) continue;
+			if ( '' !== $after && strcmp( (string) $key, $after ) <= 0 ) continue;
+			if ( $scanned >= $limit ) { $has_more = true; break; }
+			++$scanned;
+			$next = (string) $key;
 			$valid = $this->validate_meta_key( $key, $id, false );
 			if ( is_wp_error( $valid ) ) { ++$omitted; continue; }
-			$value = 1 === count( $values ) ? maybe_unserialize( $values[0] ) : array_map( 'maybe_unserialize', $values );
+			$values = get_post_meta( $id, $key, false );
+			$value = 1 === count( $values ) ? $values[0] : $values;
 			$items[] = array( 'key' => $key, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
-			if ( count( $items ) >= $limit ) break;
 		}
-		return array( 'post_id' => $id, 'meta' => $items, 'count' => count( $items ), 'omitted_protected_or_sensitive' => $omitted );
+		return array( 'post_id' => $id, 'meta' => $items, 'count' => count( $items ),
+			'omitted_protected_or_sensitive' => $omitted, 'scanned' => $scanned,
+			'next_after_key' => $next, 'has_more' => $has_more );
 	}
 
 	private function term_meta_state( $input, $write = false ) {
@@ -452,12 +465,19 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 				'modified_gmt' => $post->post_modified_gmt,
 			);
 			if ( ! isset( $input['include_meta'] ) || $input['include_meta'] ) {
-				$meta = $this->content_list_meta( array( 'post_id' => $id, 'limit' => 300 ) );
-				if ( is_wp_error( $meta ) ) return $meta;
-				if ( count( get_post_meta( $id ) ) > count( $meta['meta'] ) + $meta['omitted_protected_or_sensitive'] )
-					return new WP_Error( 'mad4b_export_meta_incomplete', 'Source metadata exceeds the portable export capacity.', array( 'post_id' => $id ) );
-				$item['meta'] = $meta['meta'];
+				$all_meta = array();
+				$after_key = '';
+				do {
+					$meta = $this->content_list_meta( array( 'post_id' => $id, 'limit' => 300, 'after_key' => $after_key ) );
+					if ( is_wp_error( $meta ) ) return $meta;
+					$all_meta = array_merge( $all_meta, $meta['meta'] );
+					if ( $meta['has_more'] && $meta['next_after_key'] === $after_key )
+						return new WP_Error( 'mad4b_export_meta_cursor_stalled', 'Metadata cursor did not advance.' );
+					$after_key = $meta['next_after_key'];
+				} while ( $meta['has_more'] );
+				$item['meta'] = $all_meta;
 			}
+
 			if ( ! isset( $input['include_terms'] ) || $input['include_terms'] ) $item['terms'] = $this->portable_term_refs( $id, $post->post_type );
 			$item = apply_filters( 'mad4b_scp_content_export_item', $item, $post, $input );
 			$posts[] = $item;
