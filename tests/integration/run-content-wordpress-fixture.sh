@@ -1,7 +1,8 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network. WordPress production-default runtime.
 set -eu
-test "$#" = 2 || { echo "Usage: $0 /path/to/wordpress-core /path/to/repo"; exit 2; }
+test "$#" = 3 || { echo "Usage: $0 /path/to/wordpress-core /path/to/repo staging|production"; exit 2; }
+case "$3" in staging|production) ;; *) echo "Invalid environment" >&2; exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d /tmp/mad4b-content-integration-fixture.XXXXXX)
@@ -16,6 +17,7 @@ mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp "$p/wordpress-runtime-fixture.php" "$t/wp/test.php"
+if [ "$3" = staging ]; then sed -i "s/define('WP_INSTALLING',true);/define('WP_ENVIRONMENT_TYPE','staging'); define('WP_INSTALLING',true);/" "$t/wp/test.php"; fi
 git -C "$2" archive HEAD wp-content/plugins/mad4b-site-control-plane wp-content/plugins/mad4b-company-portfolio-manager wp-content/plugins/mad4b-content-creation-control | tar -x -C "$t/wp"
 
 chmod -R a+rX "$t/wp"

@@ -38,7 +38,7 @@ check(defined('MAD4B_SCP_VERSION'),'Core bootstrap reached');
 require ABSPATH.'wp-content/plugins/mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php';
 check(class_exists('MAD4B_Company_Portfolio_Manager_V1',false),'Company Manager bootstrap reached');
 require ABSPATH.'wp-content/plugins/mad4b-content-creation-control/mad4b-content-creation-control.php';
-check(wp_get_environment_type()==='production','actual WordPress production environment');
+check(in_array(wp_get_environment_type(),['staging','production'],true),'actual WordPress target environment');
 check(class_exists('MAD4B_Editorial_Featured_Image_Gate',false),'editorial module loaded');
 check(has_filter('wp_insert_post_data',array('MAD4B_Editorial_Featured_Image_Gate','before_save'))!==false,'editorial WordPress filter registered');
 check(class_exists('MAD4B_Content_Creation_Control_Bridge',false),'content bridge class loaded');
@@ -62,3 +62,9 @@ echo 'INFO mad4b routes registered: '.$native.PHP_EOL;
 $protected=[];
 foreach(array_keys($routes) as $path){if(str_contains($path,'company-managers')||str_contains($path,'company-activation/commit'))$protected[]=$path;}
 check(count($protected)===0,'unenrolled fixture does not expose company mutation routes');
+
+foreach(['/mad4b/v1/adaptive-interaction/resolve','/mad4b/v1/adaptive-interaction/resume','/mad4b/v1/adaptive-interaction/native-owner'] as $path){
+ check(isset($routes[$path]),'sensitive native REST route exists '.$path);
+ $response=rest_do_request(new WP_REST_Request('POST',$path));
+ check(in_array($response->get_status(),[401,403],true),'anonymous REST POST forbidden '.$path);
+}
