@@ -211,8 +211,9 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-frontend-impact-priority.
 // preparation, capture and external delivery policy remains unchanged.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-event-automation.php';
 add_action('wp_abilities_api_init',array('MAD4B_SCP_Readiness_Event_Automation','register_observation'),39);
-// Readiness Pre-Activation is staged as an additive capability only.
-if ( 'staging' === wp_get_environment_type() ) {
+// Readiness routes are registered across environments; each endpoint retains
+// its existing capability checks and external-delivery policy.
+{
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-integrations.php';
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-scopes.php';
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-preactivation.php';
@@ -863,7 +864,7 @@ MAD4B_SCP_Market_Preferences::boot();
 MAD4B_SCP_Season_Calendar::boot();
 MAD4B_SCP_Content_Readiness_Alerts::boot();
 MAD4B_SCP_Frontend_Impact_Priority::boot();
-if ( 'staging' === wp_get_environment_type() ) {
+if ( class_exists('MAD4B_SCP_Readiness_Integrations', false) ) {
 	MAD4B_SCP_Readiness_Integrations::boot();
 	MAD4B_SCP_Readiness_Scopes::boot();
 	MAD4B_SCP_Readiness_PreActivation::boot();
