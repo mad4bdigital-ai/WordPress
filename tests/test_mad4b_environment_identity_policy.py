@@ -48,6 +48,7 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertIn("// SERP evidence policy is non-mutating", text)
         self.assertIn("require_once __DIR__ . '/class-mad4b-serp-policy.php';", text.split("final class MAD4B_Content_Creation_Control_Bridge")[0])
         self.assertEqual(text.count("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), 1)
+        self.assertLess(text.index("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), text.index("require_once __DIR__ . '/class-mad4b-serp-policy-admin.php';"))
 
     def test_content_hub_uses_capability_and_feature_flag(self):
         text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()

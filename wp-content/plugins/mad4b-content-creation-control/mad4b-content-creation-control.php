@@ -7,6 +7,9 @@
  */
 defined('ABSPATH') || exit;
 
+// SERP evidence policy is non-mutating; its own permission callbacks govern access.
+require_once __DIR__ . '/class-mad4b-serp-policy.php';
+
 // The featured-image editorial publishing guard is lightweight and must be
 // present on normal WordPress/REST/WP-CLI/cron requests, not only central MCP.
 // Activate only on Staging; Production remains unchanged.
@@ -23,9 +26,6 @@ if ( 'staging' === wp_get_environment_type() ) {
     require_once __DIR__ . '/class-mad4b-seo-render-audit.php';
     }
 }
-
-// SERP evidence policy is non-mutating; its own permission callbacks govern access.
-require_once __DIR__ . '/class-mad4b-serp-policy.php';
 
 
 final class MAD4B_Content_Creation_Control_Bridge {
