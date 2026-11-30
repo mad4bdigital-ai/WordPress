@@ -267,7 +267,7 @@ final class MAD4B_SERP_Presentation_Policy {
             'read_only'=>true,'mutation_performed'=>false];
     }
     public static function boot() {
-        if(wp_get_environment_type()!=='staging')return;
+
         add_action('rest_api_init',[__CLASS__,'routes'],85);
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],85);
     }

@@ -18,10 +18,14 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertIn("Enrolled central platform administrator required", text)
         self.assertNotIn("Central platform admin on Staging required", text)
 
-    def test_mutating_editorial_gate_remains_environment_scoped(self):
-        text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
-        self.assertIn("if ( 'staging' === wp_get_environment_type() )", text)
-        self.assertIn("MAD4B_Editorial_Featured_Image_Gate::boot();", text)
+    def test_editorial_and_seo_modules_are_environment_neutral(self):
+        directory = ROOT / "mad4b-content-creation-control"
+        main = (directory / "mad4b-content-creation-control.php").read_text()
+        self.assertNotIn("if ( 'staging' === wp_get_environment_type() )", main)
+        self.assertIn("MAD4B_Editorial_Featured_Image_Gate::boot();", main)
+        for path in directory.glob("*.php"):
+            self.assertNotIn("wp_get_environment_type()!=='staging'", path.read_text())
+            self.assertNotIn("https://tours.dev.mad4b.com/", path.read_text())
 
     def test_company_modules_require_enrolled_identity(self):
         text = (ROOT / "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php").read_text()
@@ -48,7 +52,7 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertIn("// SERP evidence policy is non-mutating", text)
         self.assertIn("require_once __DIR__ . '/class-mad4b-serp-policy.php';", text.split("final class MAD4B_Content_Creation_Control_Bridge")[0])
         self.assertEqual(text.count("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), 1)
-        self.assertLess(text.index("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), text.index("require_once __DIR__ . '/class-mad4b-serp-policy-admin.php';"))
+        self.assertLess(text.index("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), text.index("'class-mad4b-serp-policy-admin.php'"))
 
     def test_staging_only_seo_boot_callbacks_are_not_registered_on_production(self):
         text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()

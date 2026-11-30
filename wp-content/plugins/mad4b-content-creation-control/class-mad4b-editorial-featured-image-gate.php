@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 /**
  * Governed native WordPress editorial publishing image gate.
- * Site scope is explicitly activated by its loader (Staging only).
+ * Site scope is determined by the installed plugin and WordPress post-type policy.
  * Publishing requires a valid, local Media Library featured image.
  * This is not a content-rights or relevance certification.
  */

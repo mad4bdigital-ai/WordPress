@@ -1,13 +1,13 @@
 <?php
 defined('ABSPATH') || exit;
 
-/** Central Staging-only SEO lifecycle. No LLM execution, publishing or indexation. */
+/** Central environment-neutral SEO lifecycle. No LLM execution, publishing or indexation. */
 final class MAD4B_SEO_Content_Lifecycle {
     const CONTRACT='mad4b.seo-content-lifecycle.v1';
     const FIELDS=['title'=>'rank_math_title','description'=>'rank_math_description',
         'focus_keyword'=>'rank_math_focus_keyword'];
     public static function boot() {
-        if(wp_get_environment_type()!=='staging')return;
+
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],90);
         add_action('rest_api_init',[__CLASS__,'routes'],90);
     }
@@ -18,8 +18,7 @@ final class MAD4B_SEO_Content_Lifecycle {
     public static function can_write() {
         return self::can_read() && current_user_can('manage_options') &&
             MAD4B_Content_Creation_Control_Bridge::can_write() &&
-            getenv('MAD4B_CENTRAL_HUB_ENABLED')==='1' &&
-            home_url('/')==='https://tours.dev.mad4b.com/';
+            getenv('MAD4B_CENTRAL_HUB_ENABLED')==='1';
     }
     private static function error($code,$message='SEO cycle cannot continue') {
         return new WP_Error('mad4b_seo_cycle_'.$code,$message,['status'=>409]);
@@ -36,8 +35,6 @@ final class MAD4B_SEO_Content_Lifecycle {
     }
     private static function target(array $input,$write=false) {
         if(!self::can_read())return self::error('access_denied');
-        if(wp_get_environment_type()!=='staging' || home_url('/')!=='https://tours.dev.mad4b.com/')
-            return self::error('site_scope');
         $kind=(string)($input['target_kind']??'');
         $id=absint($input['target_id']??0);
         if(!in_array($kind,['post','term'],true)||!$id)return self::error('target_invalid');

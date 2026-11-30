@@ -3,7 +3,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_SERP_Policy_Admin {
     const PAGE = 'mad4b-serp-policy';
     public static function boot() {
-        if(wp_get_environment_type()!=='staging') return;
+
         add_action('admin_menu',[__CLASS__,'menu'],99);
         add_action('admin_post_mad4b_serp_policy_override',[__CLASS__,'save_form']);
     }

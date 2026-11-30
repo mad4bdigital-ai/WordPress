@@ -7,7 +7,7 @@ final class MAD4B_SEO_Image_Lifecycle {
     const USAGE_META='_mad4b_seo_image_usage_v1';
     const LIMIT=35;
     public static function boot(){
-        if(wp_get_environment_type()!=='staging')return;
+
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],91);
         add_action('rest_api_init',[__CLASS__,'routes'],91);
         add_filter('wp_get_attachment_image_attributes',[__CLASS__,'render_attributes'],40,3);
@@ -22,7 +22,6 @@ final class MAD4B_SEO_Image_Lifecycle {
     public static function can_write(){return self::can_read()&&MAD4B_SEO_Content_Lifecycle::can_write();}
     private static function object($input,$write=false){
         if(!is_array($input)||!self::can_read())return self::err('access_denied');
-        if(wp_get_environment_type()!=='staging'||home_url('/')!=='https://tours.dev.mad4b.com/')return self::err('staging_only');
         $kind=(string)($input['target_kind']??'');
         $id=absint($input['target_id']??0);
         if($kind==='post'){

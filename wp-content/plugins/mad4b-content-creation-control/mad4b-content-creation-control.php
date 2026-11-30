@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Content Creation Control Bridge
  * Description: Central ContentJob inspection, governed first-party intake, native company assignment and event-scoped review backlog.
- * Version: 0.2.7-seo-render-audit-staging
+ * Version: 0.2.8-environment-neutral
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
@@ -10,23 +10,16 @@ defined('ABSPATH') || exit;
 // SERP evidence policy is non-mutating; its own permission callbacks govern access.
 require_once __DIR__ . '/class-mad4b-serp-policy.php';
 
-// The featured-image editorial publishing guard is lightweight and must be
-// present on normal WordPress/REST/WP-CLI/cron requests, not only central MCP.
-// Activate only on Staging; Production remains unchanged.
-if ( 'staging' === wp_get_environment_type() ) {
-    require_once __DIR__ . '/class-mad4b-editorial-featured-image-gate.php';
-    MAD4B_Editorial_Featured_Image_Gate::boot();
-    // This is admin UI only; atomic deployments may stage it after the policy engine.
-    // A missing UI file must not turn public site requests into HTTP 500.
-    if (is_readable(__DIR__ . '/class-mad4b-serp-policy-admin.php')) {
-        require_once __DIR__ . '/class-mad4b-serp-policy-admin.php';
-    require_once __DIR__ . '/class-mad4b-seo-content-lifecycle.php';
-    require_once __DIR__ . '/class-mad4b-seo-cycle-admin.php';
-    require_once __DIR__ . '/class-mad4b-seo-image-lifecycle.php';
-    require_once __DIR__ . '/class-mad4b-seo-render-audit.php';
-    }
+// Register the same editorial, SERP and SEO modules in all environments.
+// Each endpoint retains its existing WordPress capability and controller checks.
+require_once __DIR__ . '/class-mad4b-editorial-featured-image-gate.php';
+MAD4B_Editorial_Featured_Image_Gate::boot();
+foreach (['class-mad4b-serp-policy-admin.php', 'class-mad4b-seo-content-lifecycle.php',
+          'class-mad4b-seo-cycle-admin.php', 'class-mad4b-seo-image-lifecycle.php',
+          'class-mad4b-seo-render-audit.php'] as $mad4b_module) {
+    if (is_readable(__DIR__ . '/' . $mad4b_module)) require_once __DIR__ . '/' . $mad4b_module;
 }
-
+unset($mad4b_module);
 
 final class MAD4B_Content_Creation_Control_Bridge {
     const CONTRACT = 'mad4b.content-creation-control.v1';
