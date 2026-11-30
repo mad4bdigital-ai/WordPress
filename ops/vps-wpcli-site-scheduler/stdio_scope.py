@@ -84,8 +84,8 @@ def _valid_site_row(row: dict, environment: str) -> bool:
     return True
 
 
-BINDINGS = Path("/opt/mad4b-company-transport/dynamic-site-binding-v1/registry.json")
-HOST_ID = "srv2030908"
+BINDINGS = Path(os.environ.get("MAD4B_SITE_BINDING_REGISTRY",
+    "/opt/mad4b-company-transport/dynamic-site-binding-v1/registry.json"))
 
 def enrolled_central_binding(path: Path = BINDINGS, environment="staging") -> dict:
     """Read only the enrolled Central docker_wpcli binding from the root registry."""
@@ -96,17 +96,24 @@ def enrolled_central_binding(path: Path = BINDINGS, environment="staging") -> di
     data = json.loads(path.read_text())
     if data.get('contract') != 'mad4b.dynamic-infrastructure-site-binding.registry.v1':
         raise RuntimeError("CENTRAL_BINDING_CONTRACT_INVALID")
+    company_id = os.environ.get('MAD4B_COMPANY_ID', 'tours-central')
+    site_id = os.environ.get('MAD4B_SITE_ID', 'control-plane')
+    host_id = os.environ.get('MAD4B_HOST_ID', '')
     matches = [b for b in data.get('site_bindings', []) if
                isinstance(b, dict)
-               and b.get('company_id') == 'tours-central'
-               and b.get('site_id') == 'control-plane'
+               and b.get('company_id') == company_id
+               and b.get('site_id') == site_id
+               and (not host_id or b.get('host_id') == host_id)
                and b.get('environment') == environment
                and b.get('provider') == 'docker_wpcli'
                and b.get('registration_status') == 'enrolled']
     if len(matches) != 1:
         raise RuntimeError("CENTRAL_BINDING_NOT_UNIQUE")
     b = matches[0]
-    if (b.get('host_id') != HOST_ID or b.get('wp_root') != '/var/www/html'
+    if (not NAME.fullmatch(str(b.get('host_id', '')))
+            or not isinstance(b.get('wp_root'), str)
+            or not b['wp_root'].startswith('/')
+            or '..' in Path(b['wp_root']).parts
             or not NAME.fullmatch(str(b.get('provider_locator', '')))
             or not re.fullmatch(r'php-[a-z0-9]{20,40}', b['provider_locator'])):
         raise RuntimeError("CENTRAL_DOCKER_BINDING_SCOPE_INVALID")
@@ -134,7 +141,7 @@ def central_target(environment: str = 'staging', *, runner: Callable = run,
     if observed.strip() != expected:
         raise RuntimeError('CENTRAL_COOLIFY_CONTAINER_LABEL_DRIFT')
     argv = ['docker', 'exec', '-u', 'www-data', name, 'wp',
-            '--path=/var/www/html', '--skip-themes']
+            '--path=' + binding['wp_root'], '--skip-themes']
     # Retry only transient WP-CLI concurrency denial from the EXACT enrolled
     # Central runtime. Never treat a cache or a Docker label as an identity proof.
     # Serialize identical live identity probes across host-side callers.
