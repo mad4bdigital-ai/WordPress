@@ -311,7 +311,12 @@ final class MAD4B_Rate_Planner {
           // Only an explicitly typed, verified cost may enter a subtotal.
           // Supported hotel units are normalized to stage nights and two adults.
           // Other component types remain missing until composed by their provider.
-          $valid=(string)($stage['kind']??'')==='hotel'&&$rate>0&&get_post_type($rate)==='property-rates'&&
+          // A property-rate is not restricted to the hotel property taxonomy.
+          // This stay normalization requires a verified lodging receipt and
+          // excludes native cruise/rail compositions, not restaurants or venues
+          // from using property-rates in their own service-specific pricing.
+          $valid=!in_array((string)($stage['kind']??''),['cruise','sleeper_train'],true)&&
+             $rate>0&&get_post_type($rate)==='property-rates'&&
              get_post_status($rate)==='publish'&&
              (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
              in_array((string)get_post_meta($rate,'prop_price_unit',true),['per_stay','per_room_night','per_person_night','per_person'],true)&&
