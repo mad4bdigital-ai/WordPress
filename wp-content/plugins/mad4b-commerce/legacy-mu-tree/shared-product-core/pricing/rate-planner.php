@@ -386,6 +386,15 @@ final class MAD4B_Rate_Planner {
        $c['package_stage_review']['cost_coverage']['package_cost_complete']=false;
        $c['package_stage_review']['cost_coverage']['package_cost_scope']='lodging_stages_only_excludes_transport_guides_activities_and_extras';
        $c['package_stage_review']['cost_coverage']['non_hotel_stage_gaps']=$nonHotelGaps;
+       // These costs are not in lodging stage coverage. A published guide policy
+       // is not proof of guide days, assignment or supplier availability.
+       $c['package_stage_review']['cost_coverage']['excluded_components']=[
+          'ground_transport'=>['status'=>'composition_not_verified','included_in_subtotal'=>false],
+          'guides'=>['status'=>'guided_days_and_assignment_not_verified','included_in_subtotal'=>false],
+          'activities'=>['status'=>'supplier_cost_composition_not_verified','included_in_subtotal'=>false],
+          'extras'=>['status'=>'supplier_cost_composition_not_verified','included_in_subtotal'=>false],
+       ];
+
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
