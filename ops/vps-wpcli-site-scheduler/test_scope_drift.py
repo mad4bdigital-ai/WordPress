@@ -5,11 +5,25 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name('wpcli-site-scheduler.py')
+SCOPES = Path(__file__).with_name('wpcli-service-scopes.json')
 spec = importlib.util.spec_from_file_location('wpcli_site_scheduler', SCRIPT)
 scheduler = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(scheduler)
+# Production still requires a root-owned, restricted scope file. In the
+# hermetic test only, emulate its metadata for the checked-in fixture.
+_original_lstat = Path.lstat
+def _fixture_lstat(path):
+    st = _original_lstat(path)
+    if path == SCOPES:
+        return SimpleNamespace(st_uid=0, st_mode=(st.st_mode & ~0o777) | 0o600,
+                               st_size=st.st_size)
+    return st
+with patch.dict(os.environ, {'MAD4B_WPCLI_SERVICE_SCOPES': str(SCOPES)}), \
+     patch.object(Path, 'lstat', _fixture_lstat):
+    spec.loader.exec_module(scheduler)
 
 
 class ScopeDriftTests(unittest.TestCase):
