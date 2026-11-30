@@ -963,6 +963,11 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) && MAD4B_SCP_Content_Experience_Profiles::owns_ability( $ability_name ) ) {
 			return MAD4B_SCP_Content_Experience_Profiles::capture_reversible_state( $ability_name, $input );
 		}
+		if ( in_array( $ability_name, array( 'mad4b/taxonomy-set-term-meta', 'mad4b/taxonomy-delete-term-meta' ), true ) ) {
+			$before = $this->check_term_meta_expected( $input );
+			if ( is_wp_error( $before ) ) return $before;
+			return array( 'target_type' => 'term-meta', 'target_id' => $before['taxonomy'] . ':' . $before['term_id'] . ':' . $before['key'], 'target' => array( 'taxonomy' => $before['taxonomy'], 'term_id' => $before['term_id'], 'key' => $before['key'] ), 'state' => array( 'exists' => $before['exists'], 'value' => $before['value'] ) );
+		}
 		if ( in_array( $ability_name, array( 'mad4b/content-set-meta','mad4b/content-delete-meta' ), true ) ) {
 			$id = absint( $input['post_id'] );
 			$key = $this->validate_meta_key( $input['key'], $id, true );
@@ -1003,6 +1008,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) && MAD4B_SCP_Content_Experience_Profiles::owns_ability( $ability_name ) ) {
 			return MAD4B_SCP_Content_Experience_Profiles::read_reversible_state( $ability_name, $target );
 		}
+		if ( in_array( $ability_name, array( 'mad4b/taxonomy-set-term-meta', 'mad4b/taxonomy-delete-term-meta' ), true ) ) {
+			$now = $this->term_meta_state( $target );
+			return is_wp_error( $now ) ? $now : array( 'exists' => $now['exists'], 'value' => $now['value'] );
+		}
 		if ( in_array( $ability_name, array( 'mad4b/content-set-meta','mad4b/content-delete-meta' ), true ) ) {
 			$id = absint( $target['post_id'] );
 			$key = $this->validate_meta_key( $target['key'], $id, false );
@@ -1028,6 +1037,17 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	public function restore_reversible_state( $ability_name, array $target, array $state, array $record ) {
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) && MAD4B_SCP_Content_Experience_Profiles::owns_ability( $ability_name ) ) {
 			return MAD4B_SCP_Content_Experience_Profiles::restore_reversible_state( $ability_name, $target, $state, $record );
+		}
+		if ( in_array( $ability_name, array( 'mad4b/taxonomy-set-term-meta', 'mad4b/taxonomy-delete-term-meta' ), true ) ) {
+			if ( ! $this->can_manage_term( $target ) ) return new WP_Error( 'mad4b_term_meta_restore_denied', 'Current user cannot restore term metadata.' );
+			$now = $this->term_meta_state( $target, true );
+			if ( is_wp_error( $now ) ) return $now;
+			if ( ! empty( $state['exists'] ) ) {
+				$result = update_term_meta( $now['term_id'], $now['key'], $state['value'] );
+				if ( is_wp_error( $result ) ) return $result;
+			} elseif ( $now['exists'] && ! delete_term_meta( $now['term_id'], $now['key'] ) ) return new WP_Error( 'mad4b_term_meta_restore_failed', 'Unable to delete restored metadata.' );
+			$after = $this->term_meta_state( $target );
+			return is_wp_error( $after ) ? $after : ( $after['exists'] === (bool) $state['exists'] && ( ! $after['exists'] || $after['value'] === $state['value'] ) ? true : new WP_Error( 'mad4b_term_meta_restore_mismatch', 'Term metadata restore readback mismatch.' ) );
 		}
 		if ( in_array( $ability_name, array( 'mad4b/content-set-meta','mad4b/content-delete-meta' ), true ) ) {
 			$id = absint( $target['post_id'] );
