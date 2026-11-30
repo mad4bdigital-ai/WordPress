@@ -13,7 +13,6 @@ defined('ABSPATH') || exit;
 if ( 'staging' === wp_get_environment_type() ) {
     require_once __DIR__ . '/class-mad4b-editorial-featured-image-gate.php';
     MAD4B_Editorial_Featured_Image_Gate::boot();
-    require_once __DIR__ . '/class-mad4b-serp-policy.php';
     // This is admin UI only; atomic deployments may stage it after the policy engine.
     // A missing UI file must not turn public site requests into HTTP 500.
     if (is_readable(__DIR__ . '/class-mad4b-serp-policy-admin.php')) {
@@ -24,6 +23,9 @@ if ( 'staging' === wp_get_environment_type() ) {
     require_once __DIR__ . '/class-mad4b-seo-render-audit.php';
     }
 }
+
+// SERP evidence policy is non-mutating; its own permission callbacks govern access.
+require_once __DIR__ . '/class-mad4b-serp-policy.php';
 
 
 final class MAD4B_Content_Creation_Control_Bridge {

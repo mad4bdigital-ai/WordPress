@@ -33,6 +33,12 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertIn("class_exists('MAD4B_SCP_Readiness_Integrations', false)", text)
         self.assertNotIn("if ( 'staging' === wp_get_environment_type() ) {\n\tMAD4B_SCP_Readiness_Integrations::boot();", text)
 
+    def test_serp_evidence_policy_loads_in_all_environments(self):
+        text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
+        self.assertIn("// SERP evidence policy is non-mutating", text)
+        self.assertIn("require_once __DIR__ . '/class-mad4b-serp-policy.php';", text.split("final class MAD4B_Content_Creation_Control_Bridge")[0])
+        self.assertEqual(text.count("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), 1)
+
     def test_content_hub_uses_capability_and_feature_flag(self):
         text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
         self.assertIn("getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1'", text)
