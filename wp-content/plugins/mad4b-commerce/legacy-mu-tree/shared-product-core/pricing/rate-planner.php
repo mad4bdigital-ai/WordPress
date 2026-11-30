@@ -566,7 +566,22 @@ final class MAD4B_Rate_Planner {
  }
  public static function page():void {
   if(!self::allowed())wp_die('Forbidden',403);echo '<div class="wrap"><h1>Commercial Rate Plan</h1><p>Generate available draft prices and unpriced proposals. Missing evidence becomes a MAD4B gap; no Rate is published.</p>';
-  if(($_SERVER['REQUEST_METHOD']??'')==='POST'){check_admin_referer('mad4b_rate_plan');$raw=wp_unslash($_POST);$ids=array_filter(array_map('trim',explode(',',(string)($raw['tour_ids']??''))));$p=self::plan(['tour_ids'=>array_values($ids),'from'=>$raw['from']??'','to'=>$raw['to']??'','locale_mode'=>$raw['locale_mode']??'inherit','auto_recheck'=>isset($raw['auto_recheck']),'accommodation'=>$raw['accommodation']??'auto']);if(is_wp_error($p))echo '<p>'.esc_html($p->get_error_code()).'</p>';else {$r=self::persist($p,($raw['operation']??'')==='generate');echo '<pre>'.esc_html(wp_json_encode(is_wp_error($r)?['error'=>$r->get_error_code()]:$r,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';}}
+  if(($_SERVER['REQUEST_METHOD']??'')==='POST'){check_admin_referer('mad4b_rate_plan');$raw=wp_unslash($_POST);$ids=array_filter(array_map('trim',explode(',',(string)($raw['tour_ids']??''))));$p=self::plan(['tour_ids'=>array_values($ids),'from'=>$raw['from']??'','to'=>$raw['to']??'','locale_mode'=>$raw['locale_mode']??'inherit','auto_recheck'=>isset($raw['auto_recheck']),'accommodation'=>$raw['accommodation']??'auto']);if(is_wp_error($p))echo '<p>'.esc_html($p->get_error_code()).'</p>';else {$operation=(string)($raw['operation']??'preview');
+   if($operation==='preview'){
+    $rows=[];
+    foreach($p['candidates'] as $candidate){
+     $review=$candidate['package_stage_review']??[];
+     if(!$review)continue;
+     $rows[]=['tour_id'=>$candidate['tour_id'],'package_id'=>$candidate['package_id'],
+      'window'=>$candidate['window'],'state'=>$candidate['state'],
+      'cost_coverage'=>$review['cost_coverage']??null,
+      'indicative_price'=>$review['partial_cost_price_preview']??null,
+      'checkout_ready'=>false];
+    }
+    $r=['counts'=>$p['counts'],'package_cost_previews'=>$rows,
+     'notice'=>'Indicative only: incomplete sources are excluded; no rate is published or checkout enabled.'];
+   }else $r=self::persist($p,$operation==='generate');
+   echo '<pre>'.esc_html(wp_json_encode(is_wp_error($r)?['error'=>$r->get_error_code()]:$r,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';}}
   echo '<h2>MAD4B planning gaps</h2><table class="widefat striped"><tr><th>Tour</th><th>Gap</th><th>Owner group</th><th>Boards task</th></tr>';foreach((array)get_option(MAD4B_SCP_Content_Readiness_Alerts::STORE,[]) as $gap)if(($gap['source']??'')===self::SOURCE&&($gap['status']??'open')!=='resolved'&&current_user_can('edit_post',(int)$gap['object_id']))echo '<tr><td><a href="'.esc_url(get_edit_post_link((int)$gap['object_id'])).'">#'.(int)$gap['object_id'].'</a></td><td>'.esc_html($gap['label']).'</td><td>'.esc_html($gap['source_evidence']['owner_group']??'pricing').'</td><td>'.(int)($gap['board_task_id']??0).'</td></tr>';echo '</table>';
   echo '<form method="post">';wp_nonce_field('mad4b_rate_plan');echo '<p>Tour IDs (comma-separated; empty means all published Tour families) <input name="tour_ids"></p><p>From <input type="date" name="from" required value="'.esc_attr(wp_date('Y-m-d')).'"> To <input type="date" name="to" required value="'.esc_attr(wp_date('Y-m-d',strtotime('+1 year'))).'"></p><p><select name="accommodation"><option value="auto">Accommodation: only native linked stay evidence</option><option value="include">Plan accommodation explicitly</option><option value="exclude">No accommodation in this plan</option></select></p><p><select name="locale_mode"><option value="inherit">Shared commercial price family</option><option value="independent">Independent published language variants</option></select></p><p><label><input type="checkbox" name="auto_recheck" value="1">Recheck after source data or policy changes</label></p><button class="button" name="operation" value="preview">Review plan and gaps</button> <button class="button button-primary" name="operation" value="generate">Generate draft Rates</button></form></div>';
  }
