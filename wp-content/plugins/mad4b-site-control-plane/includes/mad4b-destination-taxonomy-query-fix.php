@@ -22,7 +22,11 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
             $expected[] = $term->slug;
             $canonical_path = implode('/', $expected);
             // Accept only a valid trailing ancestor chain; preserve unrelated-path rejection.
-            if ($canonical_path !== $path && !str_ends_with($canonical_path, '/' . $path)) return $vars;
+            if ($canonical_path !== $path && !str_ends_with($canonical_path, '/' . $path)) {
+                unset($vars['destination']);
+                $vars['error'] = '404';
+                return $vars;
+            }
         }
         unset($vars['destination']);
         $vars['tax_query'][] = [
