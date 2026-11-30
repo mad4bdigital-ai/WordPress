@@ -104,6 +104,9 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(target["site_uuid"], UUID)
         self.assertTrue(any("--path=/srv/wordpress" in args for args in calls))
         self.assertFalse(any("--path=/var/www/html" in args for args in calls))
+        self.assertEqual(sum(args[1] == "ps" for args in calls), 1)
+        self.assertEqual(sum(args[1] == "inspect" for args in calls), 1)
+        self.assertEqual(sum("eval" in args for args in calls), 1)
 
     def test_reject_mismatched_live_identity(self):
         row = {"company_manager_loaded": True, "contract": "mad4b.site-profile.v2",
