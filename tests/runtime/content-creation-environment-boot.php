@@ -50,7 +50,10 @@ foreach ($expected as [$hook,$class,$method]) {
 $GLOBALS['test_permission'] = false;
 run_test_hook('plugins_loaded');
 run_test_hook('rest_api_init');
-foreach (['/serp-policy','/serp-observation','/serp-appearance','/serp-policy/override'] as $path) {
+foreach (['/serp-policy','/serp-observation','/serp-appearance','/serp-policy/override',
+          '/seo-cycle-plan','/seo-cycle-generate','/seo-cycle-apply','/seo-cycle-verify','/seo-cycle-evaluate',
+          '/seo-image-plan','/seo-image-generate','/seo-image-apply','/seo-image-verify',
+          '/seo-render-audit'] as $path) {
     $key = 'mad4b/content-creation/v1' . $path;
     if (!isset($GLOBALS['test_rest_routes'][$key])) throw new RuntimeException("Missing {$env} REST {$key}");
     $route = $GLOBALS['test_rest_routes'][$key];
