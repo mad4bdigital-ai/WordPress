@@ -1,0 +1,11 @@
+[Unit]
+Description=MAD4B Cloud Cron staging health sampling every 5 minutes
+
+[Timer]
+OnCalendar=*:1/5
+RandomizedDelaySec=10
+Persistent=true
+Unit=mad4b-cloud-cron-health.service
+
+[Install]
+WantedBy=timers.target
