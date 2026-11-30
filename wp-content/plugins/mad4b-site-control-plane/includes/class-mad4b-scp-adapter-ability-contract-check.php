@@ -1,0 +1,27 @@
+<?php
+/** Pure read-only comparison of declared and registered adapter ability metadata. */
+if ( ! defined( 'ABSPATH' ) ) exit;
+final class MAD4B_SCP_Adapter_Ability_Contract_Check {
+	public static function compare( array $adapters, array $abilities ) {
+		$adapter_ability_contract_drift = array();
+		foreach ( $adapters as $adapter ) {
+			$declared = $adapter->ability_names();
+			$contracts = $adapter->reversible_contracts();
+			foreach ( $declared as $surface => $names ) {
+				foreach ( (array) $names as $name ) {
+					if ( ! isset( $abilities[ $name ] ) || ! is_object( $abilities[ $name ] ) ) continue; // Already in unexpected_missing.
+					$ability = $abilities[ $name ];
+					$meta = method_exists( $ability, 'get_meta' ) ? $ability->get_meta() : array();
+					$meta = is_array( $meta ) ? $meta : array();
+					$actual_surface = isset( $meta['mcp']['surface'] ) ? (string) $meta['mcp']['surface'] : '';
+					if ( $actual_surface !== (string) $surface ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'surface_mismatch', 'declared' => $surface, 'registered' => $actual_surface );
+					$expected_rollback = isset( $contracts[ $name ] ) ? (string) $contracts[ $name ] : '';
+					$actual_rollback = isset( $meta['mcp']['mad4b_reversible_contract'] ) ? (string) $meta['mcp']['mad4b_reversible_contract'] : '';
+					if ( $expected_rollback !== $actual_rollback ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'rollback_metadata_mismatch', 'declared' => $expected_rollback, 'registered' => $actual_rollback );
+				}
+			}
+		}
+		return $adapter_ability_contract_drift;
+	}
+
+}

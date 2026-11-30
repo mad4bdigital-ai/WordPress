@@ -5,6 +5,9 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/**'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-ability-contract-check.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php'
       - '.github/workflows/mad4b-ability-contract-integrity.yml'
   workflow_dispatch:
 jobs:
@@ -34,3 +37,8 @@ jobs:
               if row['status'] != 'LITERAL_PARITY_CANDIDATE':
                   print(f"REVIEW {row['class']}: {row['status']} {row.get('not_visible_in_local_inventory', [])}")
           PYCODE
+      - name: Validate runtime metadata drift negative fixtures
+        run: |
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-ability-contract-check.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php
