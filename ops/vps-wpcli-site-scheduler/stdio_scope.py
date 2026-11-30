@@ -96,13 +96,15 @@ def enrolled_central_binding(path: Path = BINDINGS, environment="staging") -> di
     data = json.loads(path.read_text())
     if data.get('contract') != 'mad4b.dynamic-infrastructure-site-binding.registry.v1':
         raise RuntimeError("CENTRAL_BINDING_CONTRACT_INVALID")
-    company_id = os.environ.get('MAD4B_COMPANY_ID', 'tours-central')
-    site_id = os.environ.get('MAD4B_SITE_ID', 'control-plane')
-    host_id = os.environ.get('MAD4B_HOST_ID', '')
+    # Optional selectors narrow discovery; without them the enrolled registry
+    # must still identify exactly one site. Never assume a Central tenant.
+    company_id = os.environ.get('MAD4B_COMPANY_ID')
+    site_id = os.environ.get('MAD4B_SITE_ID')
+    host_id = os.environ.get('MAD4B_HOST_ID')
     matches = [b for b in data.get('site_bindings', []) if
                isinstance(b, dict)
-               and b.get('company_id') == company_id
-               and b.get('site_id') == site_id
+               and (not company_id or b.get('company_id') == company_id)
+               and (not site_id or b.get('site_id') == site_id)
                and (not host_id or b.get('host_id') == host_id)
                and b.get('environment') == environment
                and b.get('provider') == 'docker_wpcli'
