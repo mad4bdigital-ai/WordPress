@@ -12,8 +12,8 @@ PLUGIN_ENTRYPOINTS = {
     "mad4b-content-creation-control": "mad4b-content-creation-control.php",
     "mad4b-tenant-sync": "mad4b-tenant-sync.php",
 }
-VERSION = re.compile(r"^\\s*\\*\\s*Version:\\s*(\\S+)\\s*$", re.MULTILINE)
-NUMERIC = re.compile(r"^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$")
+VERSION = re.compile(r"^\s*\*\s*Version:\s*(\S+)\s*$", re.MULTILINE)
+NUMERIC = re.compile(r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")
 
 
 class PluginNumericVersionTests(unittest.TestCase):
