@@ -39,3 +39,7 @@ assert "wpml_language_inventory_unavailable" in s
 
 for token in ("static $request_snapshots=[]", "if(isset($request_snapshots[$id]))", "array_slice($snapshot['all_pages'],$cursor,$limit)", "$request_snapshots[$id]=$snapshot"):
     assert token in s, token
+
+for hook in ("created_term", "edited_term", "delete_term", "set_object_terms"):
+    assert "add_action('"+hook+"'" in s, hook
+assert "is_taxonomy_viewable($taxonomy)" in s

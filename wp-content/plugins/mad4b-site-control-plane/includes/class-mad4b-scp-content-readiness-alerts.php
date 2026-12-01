@@ -38,6 +38,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        // Taxonomy archives and term relationships can change without save_post.
+        add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('delete_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('set_object_terms',array(__CLASS__,'browser_object_terms_changed'),100,6);
         add_action('upgrader_process_complete',array(__CLASS__,'browser_upgrade_changed'),100,2);
         add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
@@ -48,6 +53,16 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
         if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_term_changed($term_id,$term_taxonomy_id,$taxonomy) {
+        if(is_string($taxonomy)&&taxonomy_exists($taxonomy)&&is_taxonomy_viewable($taxonomy))
+            self::queue_browser_recheck('taxonomy_changed',0);
+    }
+    public static function browser_object_terms_changed($object_id,$terms,$tt_ids,$taxonomy,$append,$old_tt_ids) {
+        if(!is_string($taxonomy)||!taxonomy_exists($taxonomy)||!is_taxonomy_viewable($taxonomy))return;
+        $post=get_post((int)$object_id);
+        if($post&&$post->post_status==='publish'&&is_post_type_viewable($post->post_type))
+            self::queue_browser_recheck('taxonomy_relationship_changed',0);
     }
     public static function browser_upgrade_changed($upgrader,$extra) {
         if(in_array($extra['type']??'',['plugin','theme','core'],true))self::queue_browser_recheck('runtime_changed',0);

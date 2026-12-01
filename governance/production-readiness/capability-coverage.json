@@ -28945,6 +28945,26 @@
       "review_rationale": "Cache immutable browser impact URL inventory only within one PHP request for repeated cursor and acknowledgement reads, retaining digest and fail-closed blockers.",
       "coverage_reuse_rationale": "Existing browser integrity and localization controls apply.",
       "execution_note": "PHP lint and source contract pass; cross-request persistence and live large-site performance are not claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "a142c7bb1a349366993a6e5bc9d79739d6c1c746",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Public taxonomy create/update/delete and published post term-relationship changes now enqueue browser scope rechecks even without save_post; private taxonomies are excluded.",
+      "coverage_reuse_rationale": "Existing browser integrity and localization controls apply.",
+      "execution_note": "PHP lint and source contract passed; live WordPress hook invocation and Elementor condition resolution remain pending."
     }
   ],
   "code_change_rules": {
