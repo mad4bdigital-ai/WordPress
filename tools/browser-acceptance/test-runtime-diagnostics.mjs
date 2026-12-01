@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';
+import {diagnosticAccumulator,resourceComponent} from './runtime-diagnostics.mjs';
+const a=diagnosticAccumulator('https://example.com/','viewport-427x952');a.add('devtools','FutureIssue','widget');a.add('devtools','FutureIssue','widget');a.add('devtools','FutureIssue','widget','passed');assert.equal(a.packet().checks.length,1);assert.equal(a.packet().checks[0].occurrences,2);assert.equal(a.packet().checks[0].status,'failed');assert.equal(resourceComponent('https://example.com/wp-content/plugins/jet-engine/a.js?secret=abc'),'plugins:jet-engine');assert(!resourceComponent('https://example.com/file?secret=abc').includes('abc'));console.log('PASS runtime diagnostics normalization and deduplication');

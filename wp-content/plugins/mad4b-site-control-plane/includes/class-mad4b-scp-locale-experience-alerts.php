@@ -103,6 +103,55 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
             'captured_at'=>gmdate('c',$at),'source_language'=>$default,
             'languages'=>$active,'surfaces'=>$surfaces,'screens'=>$observed);
     }
+    // General browser findings use a separate local evidence store. No WPML or site UUID dependency.
+    const BROWSER_OPTION = 'mad4b_browser_experience_observations_v1';
+    private static function browser_key(array $row): string {
+        return hash('sha256',wp_json_encode([$row['page'],$row['device'],$row['component'],$row['channel'],$row['kind']]));
+    }
+    public static function import_browser_observations($input) {
+        if(!current_user_can('manage_options'))return new WP_Error('browser_observation_permission_denied');
+        if(!is_array($input)||($input['contract']??'')!=='mad4b.browser-observation.v1'||!is_array($input['checks']??null)||count($input['checks'])>500)return new WP_Error('browser_observation_invalid');
+        $at=strtotime((string)($input['captured_at']??''));
+        if(!$at||$at>time()+300||$at<time()-self::MAX_AGE)return new WP_Error('browser_observation_stale');
+        $old=(array)get_option(self::BROWSER_OPTION,[]);$next=$old;
+        foreach($input['checks'] as $row){
+            if(!is_array($row)||!self::local_url($row['page']??null)||!in_array($row['status']??null,['failed','passed','unknown'],true))return new WP_Error('browser_observation_invalid');
+            $page=wp_parse_url($row['page']);
+            if(isset($page['query'])||isset($page['fragment']))return new WP_Error('browser_observation_page_not_canonical');
+            $clean=['page'=>$row['page']];
+            foreach(['device','component','channel','kind'] as $k){
+                $v=$row[$k]??null;if(!is_string($v)||!preg_match('/^[a-zA-Z0-9_.:-]{1,100}$/D',$v))return new WP_Error('browser_observation_invalid');$clean[$k]=$v;
+            }
+            $key=self::browser_key($clean);$previous=$next[$key]??[];
+            if(($previous['at']??0)>$at)continue;
+            if($row['status']==='unknown')continue; // no absence proof
+            if(($previous['at']??0)===$at && ($previous['status']??'')==='failed' && $row['status']==='passed')continue;
+            $clean['status']=$row['status'];$clean['at']=$at;
+            $clean['occurrences']=max(1,min(100000,(int)($row['occurrences']??1)));
+            $next[$key]=$clean;
+        }
+        if(count($next)>3000)return new WP_Error('browser_observation_capacity');
+        if($next!==$old)update_option(self::BROWSER_OPTION,$next,false);
+        if((array)get_option(self::BROWSER_OPTION,[])!==$next)return new WP_Error('browser_observation_readback_failed');
+        return ['status'=>'stored','checks'=>count($input['checks']),'readback_verified'=>true];
+    }
+    public static function browser_discover(): array {
+        $issues=[];foreach((array)get_option(self::BROWSER_OPTION,[]) as $key=>$r){
+            if(($r['status']??'')!=='failed'||($r['at']??0)<time()-self::MAX_AGE)continue;
+            $code='bexp_'.substr($key,0,32);
+            $kind=strtolower($r['kind']);
+            $high=preg_match('/csp|contentsecurity|mixedcontent|pageerror|initialization|runtime_stalled|overlap|http5[0-9]{2}/',$kind);
+            $low=preg_match('/deprecat|autocomplete|documentcookie/',$kind);
+            $severity=$high?'high':($low?'low':'medium');
+            $priority=$high?90:($low?45:70);
+            $issues[]=['id'=>hash('sha256',get_current_blog_id().'|site|0|'.$code),'post_type'=>'site','object_id'=>0,'code'=>$code,'severity'=>$severity,'priority'=>$priority,'label'=>'Browser finding: '.$r['kind'],'source'=>'mad4b-browser-experience','source_evidence'=>['check_key'=>$key,'observation'=>$r,'remediation_auto_authorized'=>false]];
+        }return ['complete'=>true,'issues'=>$issues];
+    }
+    public static function browser_can_resolve(array $issue): bool {
+        $key=$issue['source_evidence']['check_key']??'';$old=$issue['source_evidence']['observation']['at']??0;
+        $r=((array)get_option(self::BROWSER_OPTION,[]))[$key]??[];
+        return ($r['status']??'')==='passed'&&($r['at']??0)>$old&&$r['at']>=time()-self::MAX_AGE;
+    }
     public static function import_observations($input) {
         if(!current_user_can('manage_options')||
            !class_exists('MAD4B_SCP_Policy') || !MAD4B_SCP_Policy::can_mutate())

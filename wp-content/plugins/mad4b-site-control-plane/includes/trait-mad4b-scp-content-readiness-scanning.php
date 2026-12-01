@@ -246,6 +246,7 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
         // Browser-observed locale parity uses public, fresh, reviewed evidence.
         // Zero full-page requests on GET or bootstrap; no automatic translation.
         $localeAudit=MAD4B_SCP_Locale_Experience_Alerts::discover();
+        $scope_rows['browser_experience']=MAD4B_SCP_Locale_Experience_Alerts::browser_discover();
         $scope_rows['locale_experience']=array('complete'=>($localeAudit['complete']??false)===true,
             'issues'=>$localeAudit['issues']??null,
             'reason'=>$localeAudit['reason']??$localeAudit['error']??'');

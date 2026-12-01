@@ -110,3 +110,21 @@ la_check($c::current()===null && $c::discover()['fresh']===false,
 la_check($GLOBALS['local_fixture_writes']===1,
  'No issue classification or readback may modify WordPress options');
 echo "PASS: LOCALE_EXPERIENCE_ALERTS_NATIVE site, owner, freshness, hash, WPML candidates, no auto-fix\n";
+
+$check=['page'=>'https://tours.example.invalid/tour/','device'=>'tablet-1024','component'=>'widget.ab12','channel'=>'devtools','kind'=>'FutureChromiumIssue','status'=>'failed'];
+$packet=['contract'=>'mad4b.browser-observation.v1','captured_at'=>gmdate('c',time()-20),'checks'=>[$check]];
+$GLOBALS['local_fixture_admin']=false;
+la_check(is_wp_error($c::import_browser_observations($packet)),'browser evidence requires local admin');
+$GLOBALS['local_fixture_admin']=true;$GLOBALS['local_fixture_policy']=false;$GLOBALS['local_fixture_source_site']='';
+la_check(!is_wp_error($c::import_browser_observations($packet)),'standalone native browser intake');
+$rows=$c::browser_discover()['issues'];la_check(count($rows)===1,'unknown future issue accepted');$issue=$rows[0];
+la_check(!is_wp_error($c::import_browser_observations($packet))&&count($c::browser_discover()['issues'])===1,'repeat deduplicated');
+$packet['captured_at']=gmdate('c',time()-10);$packet['checks'][0]['status']='unknown';
+la_check(!is_wp_error($c::import_browser_observations($packet))&&!$c::browser_can_resolve($issue),'unknown cannot close');
+$packet['checks'][0]['status']='passed';$packet['checks'][0]['device']='desktop';
+la_check(!is_wp_error($c::import_browser_observations($packet))&&!$c::browser_can_resolve($issue),'different viewport cannot close');
+$packet['checks'][0]['device']='tablet-1024';
+la_check(!is_wp_error($c::import_browser_observations($packet))&&$c::browser_can_resolve($issue),'fresh exact pass closes');
+la_check($c::browser_discover()['issues']===[],'resolved check no longer emitted');
+$packet['checks'][0]['page']='https://foreign.example.invalid/';la_check(is_wp_error($c::import_browser_observations($packet)),'foreign evidence rejected');
+echo "PASS: BROWSER_EXPERIENCE dynamic checks, exact closure, standalone admin, deduplication\n";

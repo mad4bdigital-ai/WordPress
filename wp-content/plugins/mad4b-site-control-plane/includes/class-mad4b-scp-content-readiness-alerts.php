@@ -61,6 +61,16 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     /** Read endpoints plus local-client-only, governed task synchronization. */
     public static function register_rest_routes() {
         $namespace='mad4b-content-readiness/v1';
+        register_rest_route($namespace, '/browser-observations', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static fn($request)=>MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($request->get_json_params()),
+        ));
+        register_rest_route($namespace, '/browser-observations', array(
+            'methods'=>'GET',
+            'permission_callback'=>array(__CLASS__,'rest_permission'),
+            'callback'=>static fn()=>MAD4B_SCP_Locale_Experience_Alerts::browser_discover(),
+        ));
         register_rest_route($namespace, '/summary', array(
             'methods' => 'GET',
             'callback' => array(__CLASS__, 'rest_summary'),

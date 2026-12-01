@@ -104,6 +104,7 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         $sources=array(
             'content-completeness'=>'content_completeness',
             'mad4b-locale-experience'=>'locale_experience',
+            'mad4b-browser-experience'=>'browser_experience',
             'mad4b-brand-experience'=>'brand_experience',
             'mad4b-presentation-integrity'=>'presentation_integrity',
             'mad4b-listing-media'=>'listing_media',
@@ -667,6 +668,7 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         if(($issue['source']??'')==='mad4b-package-cost-readiness')
             return class_exists('MAD4B_CP4_Cost_Alerts_V1',false)
                 && MAD4B_CP4_Cost_Alerts_V1::can_resolve((array)$issue);
+        if(($issue['source']??'')==='mad4b-browser-experience')return class_exists('MAD4B_SCP_Locale_Experience_Alerts') && MAD4B_SCP_Locale_Experience_Alerts::browser_can_resolve($issue);
         if(($issue['source']??'')==='mad4b-rate-planner')return false; // Only its explicit, covered Tour/period scan may resolve planner gaps.
         if(($issue['source']??'')==='mad4b-locale-experience' &&
             preg_match('/^lexp_(?:asset_http_error|cross_locale_link|visible_term_parity|filter_visibility_drift|untranslated_ui_candidate)_[a-z]{2}$/D',(string)($issue['code']??'')))
