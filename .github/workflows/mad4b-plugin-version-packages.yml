@@ -33,6 +33,8 @@ jobs:
           git cat-file -e "$EVENT_HEAD^{commit}"
           echo "base=$EVENT_BASE" >> "$GITHUB_OUTPUT"
           echo "head=$EVENT_HEAD" >> "$GITHUB_OUTPUT"
+      - name: Unit-test plugin release gate
+        run: python3 -m unittest discover -s tools -p 'test_plugin_release_gate.py'
       - name: Enforce numeric version increase for changed plugin sources
         run: |
           python3 tools/plugin_release_gate.py --base "${{ steps.scope.outputs.base }}" --head "${{ steps.scope.outputs.head }}" --output plugin-release-manifest.json
