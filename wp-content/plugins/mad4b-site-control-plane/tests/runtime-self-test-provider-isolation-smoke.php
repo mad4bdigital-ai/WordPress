@@ -43,6 +43,9 @@ if ( 'passed' !== (string) $result['status'] ) {
 		|| empty( $result['custom_server_registration_ok'] );
 	$check( $has_non_isolation_blocker, 'Runtime self-test is degraded without a recognized non-isolation blocker: ' . wp_json_encode( array(
 		'status' => $result['status'] ?? null,
+		'health_summary' => array_filter( $result, static function ( $value, $key ) {
+			return preg_match( '/(?:_ok|_healthy|_status|_drift|_errors|_failures|_mismatch|_leaks|_blockers)$/', (string) $key ) && ( is_scalar( $value ) || null === $value );
+		}, ARRAY_FILTER_USE_BOTH ),
 		'failed_checks' => array_keys( array_filter( $result, static function ( $value, $key ) {
 			return ( false === $value || 'failed' === $value || 'degraded' === $value ) && preg_match( '/(?:_ok|_healthy|_status|_drift)$/', (string) $key );
 		}, ARRAY_FILTER_USE_BOTH ) ),
