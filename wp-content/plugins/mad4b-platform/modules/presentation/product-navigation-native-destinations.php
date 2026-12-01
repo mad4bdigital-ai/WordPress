@@ -725,11 +725,33 @@ function native_destinations_deep_subtabs(array $source_grid,int $parent_id,stri
  ];
 }
 
+/** Discover destination listing identities from the locally authored native panel. */
+function native_destination_listing_ids():array {
+ static $ids=null;
+ if($ids!==null)return $ids;
+ $ids=[];
+ $panel=native_destination_saved_panel();
+ if(!$panel)return $ids;
+ $walk=function(array $nodes)use(&$walk,&$ids){
+  foreach($nodes as $node){
+   $settings=(array)($node['settings']??[]);
+   if(($node['widgetType']??'')==='jet-listing-grid'
+    && in_array('navigation-editor-grid',preg_split('/\s+/',trim((string)($settings['_css_classes']??''))),true)){
+    $id=absint($settings['lisitng_id']??$settings['listing_id']??0);
+    if($id)$ids[$id]=true;
+   }
+   if(!empty($node['elements']))$walk((array)$node['elements']);
+  }
+ };
+ $walk([$panel]);
+ return $ids;
+}
+
 add_filter('jet-engine/listing/grid/terms-query-args',static function($args,$grid,$settings){
 	$classes=(string)($settings['_css_classes']??'');
 	if(!str_contains($classes,'navigation-editor-grid')
 	  || !empty($settings['product_navigation_service'])
-	  || (int)($settings['lisitng_id']??$settings['listing_id']??0)!==67125)
+	  || !isset(native_destination_listing_ids()[(int)($settings['lisitng_id']??$settings['listing_id']??0)]))
 	  return $args;
 	$lang=native_destination_language();
 	$parent=(int)($args['parent']??$settings['terms_parent']??0);
