@@ -38,9 +38,13 @@ final class MAD4B_Booking_Pickup_Policy {
         if($rate<1||get_post_type($rate)!=='tour-rates'||
            get_post_status($rate)!=='publish')return 0;
         if((int)get_post_meta($rate,'related_tour_id',true)===$tour)return $rate;
-        $bridge=WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php';
-        if(!is_readable($bridge))return 0;
-        require_once $bridge;
+        if(!function_exists('shared_form6_verified_rate_parent_v1')){
+            require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
+            $relative='adapters/presentation-form6-occupancy-policy-v1.php';
+            $root=MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root([$relative]);
+            if($root===null)return 0;
+            require_once $root.$relative;
+        }
         return function_exists('shared_form6_verified_rate_parent_v1') &&
             shared_form6_verified_rate_parent_v1($tour,$rate)>0 ? $rate : 0;
     }
