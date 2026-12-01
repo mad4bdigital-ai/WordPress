@@ -19,20 +19,39 @@ wp core version --path="$WP_PATH"
 # The manifest is the single source of plugin inventory and optional probes.
 : "${VENDOR_MANIFEST:?VENDOR_MANIFEST required}"
 python3 "$(dirname "$0")/runtime_plan.py" --manifest "$VENDOR_MANIFEST" --output /tmp/mad4b-runtime-plan.json
+# Capture the core-only baseline, then one-plugin-at-a-time snapshots.
+snapshot() {
+  local outfile="$1"
+  wp eval --path="$WP_PATH" --skip-themes '
+  $abilities = class_exists("WP_Abilities_Registry") ? array_keys(WP_Abilities_Registry::get_instance()->get_all_registered()) : [];
+  $routes = array_keys(rest_get_server()->get_routes());
+  echo json_encode(["abilities" => $abilities, "rest_routes" => $routes]);
+  ' > "$outfile"
+}
+snapshot /tmp/mad4b-core-capabilities.json
 python3 - /tmp/mad4b-runtime-plan.json "$PACKAGE_DIR" <<'PY'
-import json, pathlib, subprocess, sys
+import json, os, pathlib, subprocess, sys
 plan = json.loads(pathlib.Path(sys.argv[1]).read_text())
 directory = pathlib.Path(sys.argv[2])
+wp = ["wp", "--path=" + os.environ["WP_PATH"]]
+snapshots = {}
 for plugin in plan["plugins"]:
     slug = plugin["slug"]
     matches = list(directory.glob(slug + ".*.zip"))
     if len(matches) != 1:
         raise SystemExit(f"{slug}: expected exactly one ZIP, found {len(matches)}")
-    subprocess.run(["wp", "plugin", "install", "--path=" + __import__("os").environ["WP_PATH"],
-                    str(matches[0]), "--activate"], check=True)
-    subprocess.run(["wp", "plugin", "is-active", "--path=" + __import__("os").environ["WP_PATH"], slug], check=True)
+    subprocess.run(wp + ["plugin", "install", str(matches[0])], check=True)
+    subprocess.run(wp + ["plugin", "activate", slug], check=True)
+    subprocess.run(wp + ["plugin", "is-active", slug], check=True)
+    php = '$a=class_exists("WP_Abilities_Registry")?array_keys(WP_Abilities_Registry::get_instance()->get_all_registered()):[];$r=array_keys(rest_get_server()->get_routes());echo json_encode(["abilities"=>$a,"rest_routes"=>$r]);'
+    result = subprocess.run(wp + ["eval", php], check=True, capture_output=True, text=True)
+    snapshots[slug] = json.loads(result.stdout)
+    subprocess.run(wp + ["plugin", "deactivate", slug], check=True)
+pathlib.Path("/tmp/mad4b-isolated-snapshots.json").write_text(json.dumps(snapshots))
+for plugin in plan["plugins"]:
+    subprocess.run(wp + ["plugin", "activate", plugin["slug"]], check=True)
 PY
-# Export real capabilities before checking the approved baseline.
+python3 "$(dirname "$0")/discover_capabilities.py" --baseline /tmp/mad4b-core-capabilities.json --snapshots /tmp/mad4b-isolated-snapshots.json --output vendor-discovered-capabilities.json
 wp eval --path="$WP_PATH" '
 $abilities = class_exists("WP_Abilities_Registry") ? WP_Abilities_Registry::get_instance()->get_all_registered() : [];
 $routes = rest_get_server()->get_routes();
