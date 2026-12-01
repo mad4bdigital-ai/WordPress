@@ -89,7 +89,8 @@ final class MAD4B_Experience_System_Pages {
         $raw = $_GET['page'] ?? '';
         if (!is_string($raw) || strlen($raw) > 128) return false;
         $page = sanitize_key(wp_unslash($raw));
-        return $page !== '' && class_exists('MAD4B_SCP_Admin_Workspace')
+        return $page !== '' && class_exists('MAD4B_SCP_Admin_Workspace', false)
+            && method_exists('MAD4B_SCP_Admin_Workspace', 'current_page')
             && MAD4B_SCP_Admin_Workspace::current_page() === $page;
     }
 
