@@ -25,5 +25,7 @@ jobs:
         run: python3 tools/test_pre_get_terms_recursion_guard.py wp-content/plugins
       - name: Check destination resolver PHP syntax
         run: php -l wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php
+      - name: Verify resolver bootstrap registration
+        run: grep -F "includes/mad4b-destination-taxonomy-query-fix.php" wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php
       - name: Reject environment-gated destination resolver
         run: '! grep -E "wp_get_environment_type|WP_ENVIRONMENT_TYPE" wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php'

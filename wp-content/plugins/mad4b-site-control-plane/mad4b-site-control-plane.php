@@ -30,6 +30,8 @@ if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT',
 define( 'MAD4B_SCP_VERSION', '0.4.130' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
+// Register the destination query resolver before early-return fastpaths.
+require_once MAD4B_SCP_DIR . 'includes/mad4b-destination-taxonomy-query-fix.php';
 // Lightweight, source-verified JetEngine Tour Highlights consumer.
 // Register before the optional fastpath return so Elementor/JetEngine AJAX works.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-tour-highlights-v1.php';
