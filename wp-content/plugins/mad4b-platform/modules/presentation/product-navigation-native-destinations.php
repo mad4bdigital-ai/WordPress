@@ -332,9 +332,14 @@ function native_destination_saved_tabs(array $countries,string $lang): ?array {
  return $saved;
 }
 
+/** Match authored navigation by its semantic marker, independent of Elementor IDs. */
+function native_destination_is_menu(array $node):bool {
+ return ($node['widgetType']??'')==='mega-menu'
+  && in_array('product-native-navigation',preg_split('/\s+/',trim((string)($node['settings']['_css_classes']??''))),true);
+}
+
 function native_destination_authorized_menu(array $node,string $lang):array {
- if(($node['id']??'')!=='6072b3f'||($node['widgetType']??'')!=='mega-menu'
-  || !str_contains((string)($node['settings']['_css_classes']??''),'product-native-navigation'))return $node;
+ if(!native_destination_is_menu($node))return $node;
  $countries=native_destination_approved($lang);
  $items=(array)($node['settings']['menu_items']??[]);
  $panels=(array)($node['elements']??[]);
@@ -389,7 +394,7 @@ add_filter('elementor/frontend/builder_content_data',static function($data,$post
  $language=native_destination_language();
  $walk=function($nodes)use(&$walk,$language) {
   foreach($nodes as &$n){
-   if(($n['id']??'')==='6072b3f' && ($n['widgetType']??'')==='mega-menu')
+   if(native_destination_is_menu($n))
     $n=native_destination_authorized_menu($n,$language);
    else if(!empty($n['elements']))$n['elements']=$walk($n['elements']);
   }
@@ -761,7 +766,7 @@ add_filter('elementor/frontend/builder_content_data',static function($data,$post
 	$url=native_destinations_general_archive_url($language);
 	$walk=function(array $parts)use(&$walk,$url):array{
 		foreach($parts as &$item) {
-			if(($item['id']??'')==='6072b3f' && ($item['widgetType']??'')==='mega-menu') {
+			if(native_destination_is_menu($item)) {
 				foreach($item['settings']['menu_items'] as &$menu){
 					if(($menu['product_navigation_key']??'')!=='destinations')continue;
 					$menu['item_link']=['url'=>$url,'is_external'=>'','nofollow'=>''];
