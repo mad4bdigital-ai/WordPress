@@ -29301,6 +29301,24 @@
       "needs_new_control": false,
       "review_rationale": "Enumerate language home routes via WPML permalink filter rather than request-dependent language links; fail closed if language homepage resolution is unavailable.",
       "coverage_reuse_rationale": "Existing localization and browser scope controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "d6027822aeaa4e947f536b38f52c764fa040fe6d",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Apply Elementor Theme Builder unresolved-condition blocker only to Elementor template objects, and explicitly block missing objects.",
+      "coverage_reuse_rationale": "Existing browser impact and Elementor controls apply."
     }
   ],
   "code_change_rules": {

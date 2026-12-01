@@ -89,3 +89,6 @@ assert "strtotime($receipt['captured_at'])<strtotime($item['requested_at'])" not
 
 assert "wpml_language_home_unavailable:" in s
 assert "apply_filters('wpml_permalink',home_url('/'),$language_code,true)" in s
+
+assert "if(!$impact_post)$blockers[]='impact_object_unavailable'" in s
+assert "elseif($impact_post->post_type==='elementor_library')" in s

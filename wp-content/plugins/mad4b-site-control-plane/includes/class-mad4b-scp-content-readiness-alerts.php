@@ -306,8 +306,13 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(!is_string($dependent_permalink)||$dependent_permalink==='')$blockers[]='dependency_permalink_resolution_failed:'.$post->post_type;
                 else $add($dependent_permalink);
             }
-            // Conditions are reported, never guessed as exhaustively resolved.
-            $blockers[]='elementor_display_conditions_not_verified';
+            // Theme Builder display conditions apply to Elementor templates,
+            // not to ordinary posts referenced by a taxonomy/status recheck.
+            // Never claim exhaustive Elementor scope without runtime evaluation.
+            $impact_post=get_post($id);
+            if(!$impact_post)$blockers[]='impact_object_unavailable';
+            elseif($impact_post->post_type==='elementor_library')
+                $blockers[]='elementor_display_conditions_not_verified';
         }
         foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row)$add($row['page']??null);
         $home=wp_parse_url(home_url('/'));$rejected_urls=0;
