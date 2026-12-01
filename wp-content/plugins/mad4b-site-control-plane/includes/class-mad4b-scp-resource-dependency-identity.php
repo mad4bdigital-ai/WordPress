@@ -93,6 +93,29 @@ final class MAD4B_SCP_Resource_Dependency_Identity {
 		}unset($r);
 		return $memo;
 	}
+	/** Compare independent complete projections; matches are candidates, not verified mappings. */
+	public static function match_candidates(array $source, array $target) {
+		$index = array();
+		foreach ($target as $row) {
+			if (!empty($row['candidate_key'])) $index[$row['family']][$row['candidate_key']][] = $row;
+		}
+		$results = array();
+		foreach ($source as $key=>$row) {
+			$matches = $index[$row['family']][$row['candidate_key'] ?? ''] ?? array();
+			$state = 'source_unresolved'; $candidate = null;
+			if (($row['state'] ?? '') === 'ambiguous' || count($matches)>1) $state = 'ambiguous';
+			elseif (self::usable_candidate($row)) {
+				if (!$matches) $state = 'no_matching_candidate';
+				elseif (!self::usable_candidate($matches[0])) $state = 'target_review_required';
+				else { $state = 'unique_semantic_candidate'; $candidate = $matches[0]['local_id']; }
+			}
+			$results[$key] = array('family'=>$row['family'],'source_local_id'=>$row['local_id'],'target_candidate_id'=>$candidate,'state'=>$state,'candidate_count'=>count($matches),'cross_site_identity_verified'=>false,'write_qualified'=>false);
+		}
+		return $results;
+	}
+	private static function usable_candidate(array $row) {
+		return ($row['state'] ?? '') === 'unique_dependency_candidate' && !empty($row['candidate_key']) && ($row['dependency_review_required'] ?? true) === false && ($row['opaque_dynamic_configuration'] ?? true) === false;
+	}
 	public static function inventory(array $input) {
 		if(!current_user_can('manage_options'))return new WP_Error('dependency_identity_denied','Administrator required.');
 		if(!function_exists('jet_engine')||!class_exists('Jet_Engine\\Query_Builder\\Manager',false))return new WP_Error('dependency_identity_unavailable','Native providers required.');
