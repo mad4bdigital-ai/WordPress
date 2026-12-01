@@ -2010,5 +2010,34 @@ class CodeReleaseTests(unittest.TestCase):
             self.authorized_apply()
 
 
+class NativeLoaderCatalogClosureTests(unittest.TestCase):
+    def test_catalogued_native_loaders_include_declared_module_paths(self):
+        # The loader selects module paths through variables at runtime, so the
+        # ordinary literal require(__DIR__) scanner cannot discover them.
+        import re
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        def source(path):
+            file = root / path
+            if file.is_file():
+                return file.read_text()
+            return subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path], text=True)
+        discovered = 0
+        for component in catalog["components"]:
+            files = set(component["files"])
+            for path in sorted(files):
+                if not path.endswith("native-presentation-loader.php"):
+                    continue
+                prefix = path.split("/includes/", 1)[0] + "/"
+                text = source(path)
+                dependencies = {prefix + rel for rel in re.findall(
+                    r"['\x22]/?(modules/[A-Za-z0-9_./-]+\.php)['\x22]", text)}
+                self.assertTrue(dependencies, path)
+                for dependency in dependencies:
+                    self.assertTrue(source(dependency), dependency)
+                self.assertFalse(dependencies - files, sorted(dependencies - files))
+                discovered += 1
+        self.assertGreater(discovered, 0, "native presentation loader catalog entry absent")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
