@@ -2,6 +2,31 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if(str_starts_with($mode,'pickup-')){
+ $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+ define('ABSPATH','/');
+ $portable=$plugin.'/legacy-mu-tree';
+ define('WPMU_PLUGIN_DIR',$mode==='pickup-legacy'?$portable:__DIR__.'/missing-fixture-mu');
+ $GLOBALS['callbacks']=[]; $GLOBALS['hook_names']=[];
+ function is_admin(){return false;}
+ $date=$portable.'/shared-product-core/adapters/presentation-form6-date-normalization-v1.php';
+ if($mode==='pickup-existing')require_once $date;
+ if($mode==='pickup-partial'){function shared_form6_date_format_v1(){}}
+ $fields=$plugin.'/modules/commerce/362-mad4b-booking-pickup-fields.php';
+ require_once $fields;
+ $first=$GLOBALS['hook_names'];
+ require_once $fields;
+ $expected=$mode!=='pickup-partial';
+ $pass=$expected
+   ? count($first)===12&&$first===$GLOBALS['hook_names']&&
+     count(array_filter(['shared_form6_date_format_v1','shared_form6_date_text_v1',
+      'shared_form6_date_parse_v1','shared_form6_dates_equal_v1'],'function_exists'))===4&&
+      realpath((new ReflectionFunction('shared_form6_dates_equal_v1'))->getFileName())===realpath($date)
+   : !$first&&!function_exists('shared_form6_dates_equal_v1');
+ echo json_encode(['mode'=>$mode,'hooks'=>count($first),'passed'=>$pass]).PHP_EOL;
+ exit($pass?0:2);
+}
+
 if(!in_array($mode,['commerce','presentation','presentation_unadmitted','disabled','presentation_portable','presentation_unadmitted_portable','presentation_partial_legacy','presentation_partial'],true))exit(3);
 define('ABSPATH','/');
 $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';

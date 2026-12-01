@@ -5,7 +5,22 @@
  * Version: 0.3.0
  */
 defined('ABSPATH') || exit;
-require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-date-normalization-v1.php';
+// Reuse a complete date provider already loaded by Form #6. Otherwise
+// resolve its original file through the Commerce provider root.
+$pickupDateSymbols=['shared_form6_date_format_v1','shared_form6_date_text_v1',
+    'shared_form6_date_parse_v1','shared_form6_dates_equal_v1'];
+$pickupDateCount=count(array_filter($pickupDateSymbols,'function_exists'));
+if($pickupDateCount!==count($pickupDateSymbols)){
+    if($pickupDateCount!==0)return;
+    require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
+    $pickupDateRelative='adapters/presentation-form6-date-normalization-v1.php';
+    $pickupDateRoot=MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root([$pickupDateRelative]);
+    if($pickupDateRoot===null)return;
+    require_once $pickupDateRoot.$pickupDateRelative;
+    foreach($pickupDateSymbols as $symbol)if(!function_exists($symbol))return;
+}
+unset($pickupDateSymbols,$pickupDateCount,$pickupDateRelative,$pickupDateRoot);
+
 // The ordered-mu original loader may include this file before plugins_loaded.
 // Make the policy provider available in THAT lane, not only in commerce boot.
 $pickupPolicyFile=__DIR__.'/362-mad4b-booking-pickup-policy.php';
