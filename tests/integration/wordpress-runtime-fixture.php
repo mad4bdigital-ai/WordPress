@@ -100,6 +100,35 @@ if ($phase !== 'content') {
     $response=rest_do_request(new WP_REST_Request('GET','/mad4b-pricing/v1/sources'));
     check($response->get_status()===200&&$response->get_data()['quote_authorized']===false,'local administrator pricing registry read without enrollment');
     wp_set_current_user(0);
+    // Observe the native updater without contacting the release channel.
+    wp_set_current_user(1);
+    $updates=MAD4B_SCP_Self_Update::cached_status();
+    $package=$updates['local_package_observation'];
+    check($updates['projection']==='cache_only'&&$updates['outbound_network_performed']===false,'local cached update diagnostics');
+    check($package['site_profile_required_for_observation']===false&&$package['authorizing']===false&&$package['integrity_verified']===false,'local package observation without release trust');
+    check($updates['governed_file_upload']['ready']===false,'no unenrolled governed upload');
+    $before=get_option(MAD4B_SCP_Self_Update::PROVENANCE_RECOVERY_STATUS,[]);
+    MAD4B_SCP_Self_Update::run_provenance_recovery();
+    check(get_option(MAD4B_SCP_Self_Update::PROVENANCE_RECOVERY_STATUS,[])===$before,'unenrolled managed recovery does not mutate state');
+    check(MAD4B_SCP_Delegation_Mode::verified_wordpress_user([])===null,'programmatically selected user is not a delegated session');
+    // Exercise the existing explicit local authoring policy in a disposable
+    // storage directory. Do not enroll the site or enable scripts.
+    define('MAD4B_SKILLS_EDITOR_ENABLED',true);
+    define('MAD4B_SKILLS_PRODUCTION_EDITOR_ENABLED',true);
+    $skill_root=sys_get_temp_dir().'/mad4b-portfolio-skills-'.bin2hex(random_bytes(8));
+    $storage=static fn($root)=>$skill_root;
+    add_filter('mad4b_scp_skill_storage_root',$storage);
+    check(MAD4B_SCP_Skill_Registry::editor_enabled()&&!MAD4B_SCP_Skill_Registry::scripts_enabled(),'explicit local editor policy, no script execution');
+    $input=['level'=>'site','name'=>'fixture-native-skill','description'=>'Local fixture workflow','body'=>'Read the site title.'];
+    explain(MAD4B_SCP_Skill_Registry::save_skill($input));
+    $saved=MAD4B_SCP_Skill_Registry::get_skill('site','_site','fixture-native-skill');
+    check(!is_wp_error($saved)&&str_contains($saved['content'],'Read the site title.'),'local Skill saved and read back');
+    check(!MAD4B_SCP_Skill_Registry::catalog_enabled(),'local Skill save does not enroll site');
+    wp_set_current_user(0);
+    $denied=MAD4B_SCP_Skill_Registry::save_skill($input);
+    check(is_wp_error($denied)&&$denied->get_error_code()==='mad4b_skill_capability_denied','anonymous Skill authoring denied');
+    remove_filter('mad4b_scp_skill_storage_root',$storage);
+    echo 'PORTFOLIO_LOCAL_LIFECYCLE_PASS env='.wp_get_environment_type().PHP_EOL;
     echo 'PORTFOLIO_LOCAL_FUNCTIONS_PASS env='.wp_get_environment_type().PHP_EOL;
     echo 'PORTFOLIO_ACTIVATION_PASS mad4b='.count($all).' total='.count($active).' env='.wp_get_environment_type().PHP_EOL;
     exit;
