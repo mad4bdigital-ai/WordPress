@@ -26,6 +26,14 @@ final class MAD4B_Staging_Admin_Design {
         'mad4b-canonical-gaps'
     );
     private static function allowed(): bool {
+        // Ownership handoff: do not enqueue legacy MU assets when Experience
+        // owns the enabled admin surface on a bound tenant.
+        if (class_exists('MAD4B_Experience_System_Pages', false)
+            && class_exists('MAD4B_Experience_Site_Scope_V1', false)
+            && MAD4B_Experience_Site_Scope_V1::bound()) {
+            $settings = get_option('mad4b_experience_system_pages', []);
+            if (is_array($settings) && !empty($settings['admin'])) return false;
+        }
         if (!is_admin() || wp_doing_ajax() || !current_user_can('manage_options')
             || wp_get_environment_type() !== 'staging'
             || strtolower((string)wp_parse_url(home_url('/'), PHP_URL_HOST)) !== self::HOST) return false;
