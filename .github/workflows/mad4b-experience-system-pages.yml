@@ -36,6 +36,7 @@ jobs:
           php -l wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
           php -l wp-content/plugins/mad4b-experience/system-pages/install-dropins.php
           php -l wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php
           for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
       - name: Run isolated system pages contract
         run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
@@ -72,3 +73,22 @@ jobs:
             echo 'Origin mismatch must fail' >&2
             exit 1
           fi
+      - name: Verify staging readiness fails closed
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          checker=wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php
+          if php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test; then
+            echo 'Missing renderer and contract must fail' >&2
+            exit 1
+          fi
+          mkdir -p "$work/plugins/mad4b-experience/system-pages"
+          cp wp-content/plugins/mad4b-experience/system-pages/render.php "$work/plugins/mad4b-experience/system-pages/render.php"
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://other.example.test","site_name":"Wrong"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test; then
+            echo 'Mismatched site identity must fail' >&2
+            exit 1
+          fi
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.example.test","site_name":"Example"}' > "$work/mad4b-company-appearance-public.json"
+          php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test
