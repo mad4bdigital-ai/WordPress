@@ -6,27 +6,37 @@
  */
 defined('ABSPATH') || exit;
 final class MAD4B_Shared_Social_Rail {
+    /** Asset readiness is local presentation state, not a company credential. */
+    private static function asset_source(): array {
+        $sources = [
+            [WP_CONTENT_DIR . '/mu-plugins/assets/', 'mu'],
+            [dirname(__DIR__, 2) . '/legacy-mu-tree/assets/', 'plugin'],
+        ];
+        foreach ($sources as [$base, $kind]) {
+            if (is_readable($base . 'mad4b-shared-social-rail.css')
+                && is_readable($base . 'mad4b-shared-social-rail.js')) {
+                return ['base' => $base, 'kind' => $kind];
+            }
+        }
+        return [];
+    }
     public static function scope(): bool {
-        // This provider only controls safe frontend UI; no order or booking
-        // mutation. Trust the established tenant identity and host binding,
-        // not a hard-coded WordPress environment name.
-        if (!class_exists('MAD4B_SCP_Site_Profile', false)) return false;
-        $status = MAD4B_SCP_Site_Profile::status();
-        return is_array($status) && !empty($status['configured'])
-            && !empty($status['site_uuid']) && !empty($status['origin_match'])
-            && !empty($status['environment_match'])
-            && !empty($status['deployment_binding_match']);
+        return self::asset_source() !== [];
     }
     public static function frontend(): bool {
         return self::scope() && !is_admin() && !is_preview();
     }
     public static function assets(): void {
         if (!self::frontend()) return;
-        $base = WP_CONTENT_DIR . '/mu-plugins/assets/';
+        $source = self::asset_source();
+        if (!$source) return;
+        $base = $source['base'];
         foreach (['css', 'js'] as $extension) {
             $file = $base . 'mad4b-shared-social-rail.' . $extension;
             if (!is_readable($file)) continue;
-            $url = content_url('mu-plugins/assets/mad4b-shared-social-rail.' . $extension);
+            $url = $source['kind'] === 'mu'
+                ? content_url('mu-plugins/assets/mad4b-shared-social-rail.' . $extension)
+                : plugins_url('legacy-mu-tree/assets/mad4b-shared-social-rail.' . $extension, dirname(__DIR__, 2) . '/mad4b-platform.php');
             if ($extension === 'css') {
                 wp_enqueue_style('mad4b-shared-social-rail', $url, [], (string) filemtime($file));
             } else {
