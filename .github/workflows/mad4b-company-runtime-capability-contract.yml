@@ -7,6 +7,9 @@ on:
       - 'wp-content/mu-plugins/004-mad4b-rate-authoring.php'
       - 'ops/local-source-mcp-reconciliation-20261124/native-rate-authoring-recovery/test-loader-readiness.php'
       - 'wp-content/plugins/mad4b-commerce/modules/presentation/**'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/378-mad4b-tour-single-css-stability.php'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.*'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/**'
       - 'tests/mad4b-company-runtime-capability-hermetic.php'
       - 'wp-content/plugins/mad4b-platform/mad4b-platform.php'
@@ -64,7 +67,7 @@ jobs:
             for mode in presentation commerce disabled conflict missing partial late; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
             done
-            for mode in presentation existing partial disabled commerce conflict; do
+            for mode in appearance presentation existing partial disabled commerce conflict; do
               php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
             done
             php tests/mad4b-native-service-policy-hermetic.php
