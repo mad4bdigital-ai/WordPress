@@ -14,7 +14,13 @@ export function diagnosticAccumulator(page,device){
  },packet(){return {contract:'mad4b.browser-observation.v1',captured_at:new Date().toISOString(),checks:[...rows.values()]};}};
 }
 export function resourceComponent(raw){try{const u=new URL(raw);const m=u.pathname.match(/\/wp-content\/(plugins|themes|mu-plugins)\/([^/]+)/);return m?token(m[1]+':'+m[2]):'resource:'+digest(u.origin+u.pathname);}catch{return 'page';}}
-export async function observeRuntime({browser,url,viewport={width:427,height:952},env=process.env,settleMs=6000}){
+export function compareCarouselContract(expected,actual){
+ const result=[];for(const x of expected){const y=actual.find(v=>v.id===x.id);if(!y||typeof x.enabled!=='boolean'||typeof y.enabled!=='boolean')continue;
+ result.push({component:x.id,kind:'carousel_autoplay_drift',status:x.enabled===y.enabled?'passed':'failed'});
+ if(x.enabled&&y.enabled&&x.delay>0&&y.delay>0)result.push({component:x.id,kind:'carousel_delay_drift',status:x.delay===y.delay?'passed':'failed'});
+ }return result;
+}
+export async function observeRuntime({browser,url,expectedCarousels=[],viewport={width:427,height:952},env=process.env,settleMs=6000}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
@@ -36,10 +42,11 @@ export async function observeRuntime({browser,url,viewport={width:427,height:952
   const wait=Math.max(1000,Math.min(15000,Math.max(settleMs,...before.map(x=>x.enabled?x.delay+1200:0))));
   await page.waitForTimeout(wait);
   const after=await carouselSnapshot();
+  for(const check of compareCarouselContract(expectedCarousels,after))out.add('widget',check.kind,check.component,check.status);
   for(const x of before){const y=after.find(v=>v.id===x.id);if(!y||!x.enabled||x.slides<2||x.locked||x.paused||y.paused||x.stop&&x.end||x.delay+1000>wait)continue;out.add('widget','carousel_runtime_stalled',x.id,x.index!==y.index?'passed':!y.running?'failed':'unknown');}
 
   const checks=await page.evaluate(()=>{const result=[];const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';const component=e=>e.closest('[data-id]')?.getAttribute('data-id')||e.tagName.toLowerCase();for(const e of document.querySelectorAll('input:not([type=hidden]),textarea,select'))if(visible(e))result.push({kind:'form_identity_missing',component:component(e),status:e.id||e.name?'passed':'failed'});for(const e of document.querySelectorAll('img[loading=lazy]'))if(visible(e))result.push({kind:'lazy_image_dimensions_missing',component:component(e),status:e.hasAttribute('width')&&e.hasAttribute('height')?'passed':'failed'});return result.slice(0,500);});
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
-  return out.packet();
+  return {...out.packet(),carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }
