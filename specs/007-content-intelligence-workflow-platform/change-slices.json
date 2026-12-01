@@ -9755,7 +9755,9 @@
         "tests/test_media_rights_cct_migration_preflight.py",
         "tests/test_wpml_external_deployment_drift.py",
         "wp-content/mu-plugins/061-mad4b-destination-taxonomy-query-fix.php",
-        "tests/test_feature007_inherited_source_review.py"
+        "tests/test_feature007_inherited_source_review.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-chatgpt-breakglass-independent-http.php"
       ],
       "authorizing": false,
       "production_authorized": false
