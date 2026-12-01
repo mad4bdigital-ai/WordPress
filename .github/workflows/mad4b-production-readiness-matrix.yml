@@ -241,7 +241,7 @@ jobs:
           php /tmp/wp-cli.phar eval '
           $status = MAD4B_SCP_Staging_OAuth_Autoconfig::bootstrap();
           if ( empty( $status["configured"] ) || ! empty( $status["blocker"] )
-            || (int) ( $status["wp_user_id"] ?? 0 ) !== 1 )
+            || ( MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy() ? (int) ( $status["wp_user_id"] ?? -1 ) !== 0 : (int) ( $status["wp_user_id"] ?? 0 ) !== 1 ) )
             throw new RuntimeException("Disposable OAuth bootstrap denied: ".wp_json_encode($status));
           if ( MAD4B_SCP_Staging_Write_Authority::eligible() )
             throw new RuntimeException("OAuth bootstrap must not grant Write");
