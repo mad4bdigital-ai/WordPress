@@ -20,6 +20,9 @@ wp plugin install --path="$WP_PATH" "$PACKAGE_DIR"/mcp-adapter.*.zip --activate
 wp plugin install --path="$WP_PATH" "$PACKAGE_DIR"/fluent-crm.*.zip --activate
 wp plugin install --path="$WP_PATH" "$PACKAGE_DIR"/fluent-boards.*.zip --activate
 wp plugin list --path="$WP_PATH" --format=json
+wp plugin status --path="$WP_PATH" mcp-adapter
+wp plugin status --path="$WP_PATH" fluent-crm
+wp plugin status --path="$WP_PATH" fluent-boards
 wp eval --path="$WP_PATH" '
 if (!class_exists("WP_Abilities_Registry")) { fwrite(STDERR, "Abilities API missing\\n"); exit(3); }
 $registry = WP_Abilities_Registry::get_instance();
