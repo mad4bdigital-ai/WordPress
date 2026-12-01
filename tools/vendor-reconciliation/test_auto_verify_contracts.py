@@ -23,6 +23,18 @@ class AutoContractTests(unittest.TestCase):
         self.observed["plugins"]["vendor"]["abilities"] = ["different/run"]
         self.assertFalse(mod.validate(self.candidate, self.observed, self.packages)["runtime_verified"])
 
+    def test_combined_runtime_missing_ability_fails(self):
+        combined = {"abilities": [], "rest_routes": []}
+        result = mod.validate(self.candidate, self.observed, self.packages, combined)
+        self.assertFalse(result["runtime_verified"])
+        self.assertTrue(any("combined_runtime_missing" in item for item in result["failures"]))
+
+    def test_combined_runtime_with_ability_passes(self):
+        combined = {"abilities": ["custom/run"], "rest_routes": []}
+        result = mod.validate(self.candidate, self.observed, self.packages, combined)
+        self.assertTrue(result["runtime_verified"])
+        self.assertFalse(result["approved_for_deployment"])
+
     def test_package_hash_drift_fails(self):
         self.packages["packages"][0]["sha256"] = "different"
         self.assertFalse(mod.validate(self.candidate, self.observed, self.packages)["runtime_verified"])
