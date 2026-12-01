@@ -1,24 +1,29 @@
 <?php
 defined('ABSPATH') || exit;
 if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED))return;
+/** Decode historical option values as style names, never as post references. */
+function registry_destination_card_style_key($value):string {
+ return match(is_scalar($value)?(string)$value:''){
+  'image-description','15672'=>'image-description',
+  'hero-image','15666'=>'hero-image',
+  default=>'hero-image',
+ };
+}
 function registry_destination_card_style(){
  $v=get_option('look-and-feel',[]);
  $v=is_array($v)?$v:[];
- $primary=(string)($v['destination_activity_card_primary']??'15666');
- $alternate=(string)($v['destination_activity_card_alternate']??'15672');
- if(!in_array($primary,['15666','15672'],true))$primary='15666';
- if(!in_array($alternate,['15666','15672','none'],true))$alternate='none';
- return ['primary'=>$primary,'alternate'=>$alternate];
+ return ['primary'=>registry_destination_card_style_key($v['destination_activity_card_primary']??'hero-image'),'alternate'=>'none'];
 }
 add_filter('elementor/frontend/builder_content_data',static function($nodes,$template_id){
  if(!in_array((int)$template_id,[67247,67249],true)||!is_array($nodes))return $nodes;
  $c=registry_destination_card_style();
- $ids=(int)$template_id===67249?['15666'=>67259,'15672'=>67260]:['15666'=>67257,'15672'=>67258];
- $visit=function(&$nodes)use(&$visit,$ids,$c){
+ $values=registry_destination_card_listing_map((int)$template_id===67249?'ar':'en',$c);
+ if(!$values['primary'])return $nodes;
+ $visit=function(&$nodes)use(&$visit,$values){
   foreach($nodes as &$node){
    if(($node['widgetType']??'')==='jet-listing-grid'&&($node['settings']['_element_id']??'')==='registry_destination_activity_grid'){
     $s=&$node['settings'];
-    $s['lisitng_id']=(string)$ids[$c['primary']];
+    $s['lisitng_id']=(string)$values['primary'];
     // All cards in a view use one Listing. Alternate controls List mode only.
     $s['inject_alternative_items']='';
     $s['injection_items']=[];
@@ -32,14 +37,19 @@ add_filter('elementor/frontend/builder_content_data',static function($nodes,$tem
  return $nodes;
 },35,2);
 
-/** Resolve a source-design ID into this language's authorized Listing copy. */
+/** Resolve a semantic style into this language's current activity Listing. */
 function registry_destination_card_listing_map(string $language,array $style):array {
 	$maps=[
-		'en'=>['15666'=>67257,'15672'=>67258],
-		'ar'=>['15666'=>67259,'15672'=>67260]
+		'en'=>['hero-image'=>67257,'image-description'=>67258],
+		'ar'=>['hero-image'=>67259,'image-description'=>67260]
 	];
 	$map=$maps[$language]??$maps['en'];
-	$primary=(int)$map[$style['primary']];
+	$primary=(int)$map[registry_destination_card_style_key($style['primary']??'hero-image')];
+	// Never select a deleted, unpublished, or retired-source Listing.
+	$listing=get_post($primary);
+	$source=get_post_meta($primary,'_listing_data',true);
+	if(!$listing||$listing->post_type!=='jet-engine'||$listing->post_status!=='publish'
+	 ||!is_array($source)||($source['source']??'')!=='posts'||($source['post_type']??'')!=='tours-and-activities')$primary=0;
 	// Both Grid and List are different arrangements of ONE selected card source.
 	// The legacy alternate option is retained in storage for rollback only.
 	return ['primary'=>$primary,'alternate'=>0,'list'=>$primary];
@@ -57,6 +67,7 @@ function registry_destination_card_sync_native_documents(array $style):array {
 		$nodes=json_decode($source,true);
 		if(!is_array($nodes)||!$nodes)continue;
 		$values=registry_destination_card_listing_map($lang,$style);
+		if(!$values['primary'])continue;
 		$found=['grid'=>0,'switcher'=>0];
 		$walk=function(&$items)use(&$walk,&$found,$values){
 			foreach($items as &$node){
@@ -98,7 +109,6 @@ add_action('updated_option',static function($name,$previous,$current){
 	if($name!=='look-and-feel')return;
 	$old=is_array($previous)?$previous:[];
 	$new=is_array($current)?$current:[];
-	if(($old['destination_activity_card_primary']??'')===($new['destination_activity_card_primary']??'')
-		&&($old['destination_activity_card_alternate']??'')===($new['destination_activity_card_alternate']??''))return;
+	if(registry_destination_card_style_key($old['destination_activity_card_primary']??'hero-image')===registry_destination_card_style_key($new['destination_activity_card_primary']??'hero-image'))return;
 	registry_destination_card_sync_native_documents(registry_destination_card_style());
 },100,3);
