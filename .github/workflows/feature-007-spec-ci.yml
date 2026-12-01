@@ -219,7 +219,7 @@ jobs:
                   ).hexdigest()
                   if (old_sha != "339208a6b2a51c235093fa1b8745ec46309cc068" or
                       exact_checked_out_git_source(name) !=
-                      "23bbe025248cbf859b9e81f417c6c2b74834b734"):
+                      "69240c4dfb5741baf53e862fb4c004ee49210eb9"):
                       raise SystemExit("FEATURE007_UNREVIEWED_G9_DRIFT_VERIFIER")
                   return
 
