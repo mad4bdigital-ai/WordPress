@@ -21,10 +21,26 @@ if [ "$3" = staging ]; then sed -i "s/define('WP_INSTALLING',true);/define('WP_E
 git -C "$2" archive HEAD wp-content/plugins/mad4b-site-control-plane wp-content/plugins/mad4b-company-portfolio-manager wp-content/plugins/mad4b-content-creation-control | tar -x -C "$t/wp"
 
 chmod -R a+rX "$t/wp"
-docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --skip-networking --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null
+
+# Reuse the two exact images actually materialized and recorded by this CI job.
+# A once-pinned PHP image can disappear from the runner after the base image
+# changes; never silently pull a different image or touch a remote database.
+: "${MAD4B_JE_MARIADB_IMAGE_ID:?Missing certified CI MariaDB image identity}"
+: "${MAD4B_JE_PHP_IMAGE_ID:?Missing certified CI PHP image identity}"
+for image in "$MAD4B_JE_MARIADB_IMAGE_ID" "$MAD4B_JE_PHP_IMAGE_ID"; do
+    if ! [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+        echo "Invalid exact Docker image identity: $image" >&2
+        exit 2
+    fi
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        echo "Required preloaded CI image unavailable: $image" >&2
+        exit 2
+    fi
+done
+docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash "$MAD4B_JE_MARIADB_IMAGE_ID" -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --skip-networking --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null
 started=1
 ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --entrypoint php "$MAD4B_JE_PHP_IMAGE_ID" /fixture-wp/test.php
