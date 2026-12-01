@@ -28302,6 +28302,28 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php",
+      "source_blob_sha": "64ab005323ac87b5772a775327fe983a1c67eb56",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-chatgpt-breakglass-independent-http.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-console-v2-contract.py"
+      ],
+      "review_rationale": "Breakglass ticket payloads use the exact enrolled canonical Site Profile origin and bind its revision/digest, not WP-CLI's request-dependent site_url HTTP/HTTPS scheme. The isolated full OAuth/PKCE/refresh/one-time-ticket HTTP fixture proves both valid cross-context execution and foreign origin denial. Site enrollment and profile-write readiness remain mandatory; no bypass of grants or approval.",
+      "coverage_reuse_rationale": "Existing Ticket, OAuth and governed runtime exact-source controls apply. This source review does not authorize live execution or Owner acceptance.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "owner_role": "MAD4B repository source/safety technical review; distinct site owner attestation required",
+      "execution_note": "CI-only source review. Exact-head OAuth matrix and governed approval regressions must complete before release."
     }
   ],
   "code_change_rules": {
