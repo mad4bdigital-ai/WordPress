@@ -150,7 +150,17 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 update_option(self::BROWSER_QUEUE,$queue,false);
                 return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
             }
-            $url=get_permalink((int)$item['object_id']);if(!$url||get_post_status((int)$item['object_id'])!=='publish')return false;
+            $url=get_permalink((int)$item['object_id']);
+            // A page can be unpublished after the request was queued. Do not keep an
+            // impossible page-specific receipt pending forever: require a fresh
+            // site-wide inventory and browser verification instead.
+            if(!$url||get_post_status((int)$item['object_id'])!=='publish'){
+                unset($queue[$key]);
+                $queue['sitewide']= ['reason'=>'sitewide_recheck','object_id'=>0,
+                    'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+                update_option(self::BROWSER_QUEUE,$queue,false);
+                return false;
+            }
             // A page-specific request needs a completed page probe, not a missing/empty audit.
             if(!self::browser_page_checks_pass($input,$url))return false;
             unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
