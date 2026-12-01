@@ -991,6 +991,25 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		return true;
 	}
 
+	/** Allow authenticated diagnostics when a legacy checkpoint lacks build provenance.
+	 * Never admit data exports, mutation, or tool execution on this recovery lane. */
+	private static function unproven_runtime_diagnostic_admission( $request, $grace, $post_auth_phase ) {
+		if ( ! $post_auth_phase || empty( $grace['active'] )
+			|| empty( $grace['missing_build_provenance'] )
+			|| 'pending_manual_resume' !== ( $grace['state'] ?? '' )
+			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
+			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
+			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
+		$rpc = $request->get_json_params();
+		if ( ! is_array( $rpc ) || ! is_string( $rpc['method'] ?? null ) ) return false;
+		if ( in_array( $rpc['method'], array( 'initialize', 'notifications/initialized', 'ping', 'tools/list' ), true ) ) return true;
+		if ( 'tools/call' !== $rpc['method'] || ! is_array( $rpc['params'] ?? null ) ) return false;
+		return in_array( $rpc['params']['name'] ?? null, array(
+			'mad4b-site-info', 'mad4b-site-profile-status',
+			'mad4b-session-safe-diagnostics', 'mad4b-runtime-gates-handshake',
+		), true );
+	}
+
 	private static function historical_authenticated_read_tool_admission( $request, $grace, $post_auth_phase ) {
 		if ( ! $post_auth_phase || empty($grace['active'])
 			|| ( empty($grace['historical_mcp_read_safe'])
@@ -1185,7 +1204,8 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		$historical_read_admission = ( '/mcp/mad4b-read' === $route
 			&& ! empty( $restart_grace['historical_mcp_read_safe'] ) )
 			|| ( '/mcp/mad4b-chatgpt' === $route
-				&& self::historical_authenticated_read_tool_admission( $request, $restart_grace, $post_auth_phase ) );
+				&& ( self::historical_authenticated_read_tool_admission( $request, $restart_grace, $post_auth_phase )
+					|| self::unproven_runtime_diagnostic_admission( $request, $restart_grace, $post_auth_phase ) ) );
 		if ( ! empty( $restart_grace['active'] ) && ! $historical_read_admission ) {
 			$retryable = ! array_key_exists( 'retryable', $restart_grace ) || ! empty( $restart_grace['retryable'] );
 			$retry = isset( $restart_grace['retry_after_seconds'] ) ? min( 120, absint( $restart_grace['retry_after_seconds'] ) ) : 0;
