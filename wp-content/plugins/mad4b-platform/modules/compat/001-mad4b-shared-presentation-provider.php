@@ -13,16 +13,18 @@ if (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
 // A host may explicitly suspend this presentation-only runtime. No condition
 // on staging, production, brand, environment name, or tenant domain.
 if (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && !MAD4B_PRESENTATION_RUNTIME_ENABLED) return;
-// The resolver is provided by the modular MU router, not by this plugin.
-// A missing resolver must not mark a presentation runtime as enabled.
-if (!class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
-if (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
+// The legacy router may still establish the historical presentation mode.
+// The native lane consumes only explicit presentation configuration, never
+// defines a runtime flag or activates an inactive Commerce plugin.
+$hasRouter = class_exists('MAD4B_MU_File_Resolver_V1', false);
+if (!$hasRouter && (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+    || !class_exists('MAD4B_Commerce_Modules_V1', false))) return;
+if ($hasRouter && !defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
 
-// Use the original core presentation policy wherever its source module is installed.
-$originalPolicy = MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-context.php');
-if (is_readable($originalPolicy) && !class_exists('Presentation_Policy_Context_v1', false)) {
-    require_once $originalPolicy;
-}
+// Resolve the original policy from the active owner, without requiring MU.
+$originalPolicy = $hasRouter
+    ? MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-context.php')
+    : __DIR__ . '/098-presentation-policy-context.php';
 $modules = [
     'core.php',
     'adapters/presentation-context-registry-v2.php',
@@ -67,6 +69,10 @@ foreach ($group as $relative) {
         // incomplete. Do not attempt any commercial fallback.
         return;
     }
+}
+if (!class_exists('Presentation_Policy_Context_v1', false)) {
+    if (!is_file($originalPolicy) || !is_readable($originalPolicy)) return;
+    require_once $originalPolicy;
 }
 foreach ($modules as $relative) require_once $root . $relative;
 
