@@ -76,6 +76,19 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
     if historic_bytes is not None and (
             type(historic_bytes) is not int or historic_bytes < 0):
         return False
+    # G9's immutable workflow snapshot has a separate, reviewed ancestry
+    # contract. Never re-sign the archive or broaden ordinary successor scope.
+    if path == ".github/workflows/feature-007-spec-ci.yml":
+        proof = repo / "tools/feature007_g9_reviewed_workflow.py"
+        if not proof.is_file() or proof.is_symlink():
+            return False
+        spec = importlib.util.spec_from_file_location("feature007_g9_source_proof", proof)
+        if spec is None or spec.loader is None:
+            return False
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        if module.admitted(repo, path, historic_sha, historic_bytes, current):
+            return True
     import subprocess
     try:
         blob = subprocess.check_output(
