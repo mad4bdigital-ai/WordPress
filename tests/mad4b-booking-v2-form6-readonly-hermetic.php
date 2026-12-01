@@ -2,6 +2,38 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if(str_starts_with($mode,'stay-provider-')){
+ $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+ define('ABSPATH','/');
+ $portable=$plugin.'/legacy-mu-tree';
+ define('WPMU_PLUGIN_DIR',$mode==='stay-provider-legacy'?$portable:__DIR__.'/missing-fixture-mu');
+ if(!in_array($mode,['stay-provider-presentation','stay-provider-disabled'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($mode==='stay-provider-presentation')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ $GLOBALS['callbacks']=[];$GLOBALS['hook_names']=[];
+ require $plugin.'/modules/presentation/company-runtime-capability-contract-v1.php';
+ $c=MAD4B_Company_Runtime_Capability_Contract_V1::class;
+ $occupancy=$portable.'/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php';
+ $stay=$portable.'/shared-product-core/adapters/presentation-form6-stay-options-v1.php';
+ if($mode==='stay-provider-existing'){require_once $occupancy;require_once $stay;}
+ if($mode==='stay-provider-partial'){function shared_form6_stay_stage(){}}
+ require $plugin.'/modules/compat/local-presentation-fluent-projection-v1.php';
+ $first=$GLOBALS['hook_names'];
+ $endpoint=function_exists('shared_form6_stay_catalog')&&function_exists('shared_form6_review_stays');
+ $expected=in_array($mode,['stay-provider-portable','stay-provider-legacy','stay-provider-existing'],true);
+ $pass=$endpoint===$expected && count(array_filter($first,static fn($h)=>$h==='rest_api_init'))===($expected?1:0);
+ if($expected){
+  $pass=$pass&&$c::load_form6_stay_provider(true)&&$first===$GLOBALS['hook_names']
+   &&$c::load_form6_stay_provider()&&function_exists('shared_form6_accommodation_policy_v1')
+   &&realpath((new ReflectionFunction('shared_form6_stay_catalog'))->getFileName())===realpath($stay)
+   &&realpath((new ReflectionFunction('shared_form6_accommodation_policy_v1'))->getFileName())===realpath($occupancy);
+ }elseif($mode==='stay-provider-presentation'){
+  $pass=$pass&&!$c::load_form6_stay_provider(true)&&$c::load_form6_stay_provider()
+   &&!function_exists('shared_form6_stay_catalog')&&function_exists('shared_form6_accommodation_policy_v1');
+ }else $pass=$pass&&!$c::load_form6_stay_provider(true)&&!$c::load_form6_stay_provider();
+ $pass=$pass&&!array_filter($GLOBALS['hook_names'],static fn($h)=>str_starts_with($h,'woocommerce_'));
+ echo json_encode(['mode'=>$mode,'passed'=>$pass]).PHP_EOL;
+ exit($pass?0:2);
+}
 if($mode==='selection-asset-portable'){
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
  define('ABSPATH','/');
