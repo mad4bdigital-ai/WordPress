@@ -11,10 +11,14 @@ def plan(manifest):
     if not isinstance(plugins, list) or not plugins:
         raise ValueError("empty plugin inventory")
     result = []
+    seen = set()
     for p in plugins:
         slug = p.get("slug", "")
         if not re.fullmatch(r"[a-z0-9-]+", slug):
             raise ValueError("invalid plugin slug")
+        if slug in seen:
+            raise ValueError("duplicate plugin slug")
+        seen.add(slug)
         probes = p.get("probes", {})
         if not isinstance(probes, dict):
             raise ValueError("invalid probes")
@@ -22,7 +26,7 @@ def plan(manifest):
             values = probes.get(field, [])
             if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
                 raise ValueError("invalid probe: " + field)
-        result.append({"slug": slug, "abilities": probes.get("abilities", []),
+        result.append({"slug": slug, "probes_configured": bool(probes.get("abilities") or probes.get("rest_routes")), "abilities": probes.get("abilities", []),
                        "rest_routes": probes.get("rest_routes", [])})
     return {"schema_version": 1, "plugins": result}
 
