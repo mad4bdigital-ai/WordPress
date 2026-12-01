@@ -119,17 +119,31 @@ add_action('wp_enqueue_scripts',static function():void {
  $accommodationPolicy=shared_form6_accommodation_policy_v1($tour);
  // The existing source-owned stay plan contains IDs, not browser labels.
  // Project only public Property labels; never synthesize room availability.
- foreach($accommodationPolicy['plans_by_rate'] as &$rateStayPlan){
-  foreach($rateStayPlan['stages'] as &$stage){
+ foreach($accommodationPolicy['plans_by_rate'] as $rateId=>&$rateStayPlan){
+  $ratePost=get_post((int)$rateId);
+  if(!$ratePost||$ratePost->post_type!=='tour-rates'||$ratePost->post_status!=='publish'||
+     $ratePost->post_password!==''||get_post_meta((int)$rateId,'_booking_experience_qa_pricing_fixture',true)!==''){
+   unset($accommodationPolicy['plans_by_rate'][$rateId],$accommodationPolicy['rates_with_stay'][$rateId]);
+   continue;
+  }
+  foreach($rateStayPlan['stages'] as $stageIndex=>&$stage){
+   $sourceCount=count(array_unique(array_map('intval',$stage['properties'])));
    $stage['options']=[];
    foreach($stage['properties'] as $property){
     $post=get_post((int)$property);
-    if(!$post||$post->post_type!=='properties'||$post->post_status!=='publish'||$post->post_password!=='')continue;
+    if(!$post||$post->post_type!=='properties'||$post->post_status!=='publish'||$post->post_password!==''
+       ||get_post_meta((int)$property,'_booking_experience_qa_pricing_fixture',true)!=='')continue;
     $name=wp_strip_all_tags(get_the_title((int)$property));
     if($name!=='')$stage['options'][]=['id'=>(int)$property,'name'=>$name];
    }
+   $stage['properties']=array_column($stage['options'],'id');
+   // A filtered multiple-choice stage must not become an automatic sole stay.
+   if(!$stage['properties']||($sourceCount>1&&count($stage['properties'])===1))
+    unset($rateStayPlan['stages'][$stageIndex]);
   }
   unset($stage);
+  $rateStayPlan['stages']=array_values($rateStayPlan['stages']);
+  if(!$rateStayPlan['stages'])unset($accommodationPolicy['plans_by_rate'][$rateId],$accommodationPolicy['rates_with_stay'][$rateId]);
  }
  unset($rateStayPlan);
  $rateSourceTour=$tour;
