@@ -86,3 +86,6 @@ assert "is_wp_error($translated_link)||!is_string($translated_link)||$translated
 
 assert "$receipt_time===false||$receipt_time<$requested||$receipt_time>time()+300" in s
 assert "strtotime($receipt['captured_at'])<strtotime($item['requested_at'])" not in s
+
+assert "wpml_language_home_unavailable:" in s
+assert "apply_filters('wpml_permalink',home_url('/'),$language_code,true)" in s

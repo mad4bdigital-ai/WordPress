@@ -197,6 +197,20 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $languages=$wpml_enabled?apply_filters('wpml_active_languages',null,['skip_missing'=>0]):[];
         if($wpml_enabled&&(!is_array($languages)||!$languages))$blockers[]='wpml_language_inventory_unavailable';
         if(!is_array($languages))$languages=[];
+        // Resolve each language homepage explicitly; active_languages['url']
+        // refers to the current request and is not necessarily the homepage.
+        foreach($languages as $language_code=>$language){
+            if(!is_string($language_code)||$language_code===''){
+                $blockers[]='wpml_language_code_invalid';
+                continue;
+            }
+            $language_home=apply_filters('wpml_permalink',home_url('/'),$language_code,true);
+            if(!is_string($language_home)||$language_home===''){
+                $blockers[]='wpml_language_home_unavailable:'.sanitize_key($language_code);
+                continue;
+            }
+            $add($language_home);
+        }
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
