@@ -9,6 +9,8 @@ defined('ABSPATH')||exit;
 // Read-only company capability inventory; never a booking/payment grant.
 require_once __DIR__.'/modules/presentation/company-runtime-capability-contract-v1.php';
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
+// Request-local presentation owner, without requiring the legacy MU bootstrap.
+add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_tour_css_stability'], 15);
 require_once __DIR__.'/modules/presentation/company-booking-v2-readonly-bootstrap-v1.php';
 // Shared read-only price card recovery for both Commerce and Presentation.
 require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.php';
