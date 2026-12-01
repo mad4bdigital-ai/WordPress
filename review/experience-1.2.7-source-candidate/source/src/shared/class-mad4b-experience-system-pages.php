@@ -24,7 +24,7 @@ final class MAD4B_Experience_System_Pages {
     }
 
     public static function sanitize_settings($input): array {
-        if (!is_array($input)) return [];
+        if (!is_array($input)) return ['admin' => 0, 'login' => 0];
         return [
             'admin' => empty($input['admin']) ? 0 : 1,
             'login' => empty($input['login']) ? 0 : 1,
@@ -62,7 +62,7 @@ final class MAD4B_Experience_System_Pages {
     }
 
     private static function palette(): array {
-        $primary = get_theme_mod('accent_color', '#2563eb');
+        $primary = apply_filters('mad4b_experience_system_accent_color', get_theme_mod('accent_color', '#2563eb'));
         if (!is_string($primary) || !preg_match('/^#[0-9a-fA-F]{6}$/', $primary)) {
             $primary = '#2563eb';
         }
@@ -72,6 +72,7 @@ final class MAD4B_Experience_System_Pages {
     public static function admin_styles(): void {
         if (!self::enabled('admin')) return;
         $color = self::palette()['primary'];
+        // Use a separate handle and opt-in CSS; never dequeue a site-owned stylesheet.
         wp_register_style('mad4b-experience-system-admin', false, [], MAD4B_Experience::VERSION);
         wp_enqueue_style('mad4b-experience-system-admin');
         wp_add_inline_style('mad4b-experience-system-admin',
