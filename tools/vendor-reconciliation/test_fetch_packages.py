@@ -53,6 +53,18 @@ class PackageTests(unittest.TestCase):
                     lambda req, timeout: Response(data, "https://downloads.wordpress.org/plugin/demo.1.2.3.zip"))
             self.assertFalse(target.exists())
 
+    def test_reject_duplicate_member(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w") as z:
+                z.writestr("demo/main.php", "one")
+                z.writestr("demo/main.php", "two")
+            target = pathlib.Path(d) / "duplicate.zip"
+            with self.assertRaises(ValueError):
+                module.fetch_zip("demo", "1.2.3", target,
+                    lambda req, timeout: Response(out.getvalue(), "https://downloads.wordpress.org/plugin/demo.1.2.3.zip"))
+            self.assertFalse(target.exists())
+
     def test_reject_redirect(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(ValueError):
