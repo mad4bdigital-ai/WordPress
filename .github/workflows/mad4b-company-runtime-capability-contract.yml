@@ -71,7 +71,7 @@ jobs:
             for mode in presentation commerce disabled conflict missing partial late; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
             done
-            for mode in appearance presentation existing partial disabled commerce conflict; do
+            for mode in appearance presentation existing partial disabled commerce conflict root-portable root-legacy root-partial root-link root-missing root-invalid; do
               php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
             done
             for mode in normal ambiguous portable; do
