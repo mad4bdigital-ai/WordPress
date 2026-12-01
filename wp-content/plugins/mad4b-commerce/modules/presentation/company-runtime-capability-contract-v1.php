@@ -56,6 +56,49 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return self::selected_shared_root($files);
     }
 
+    /**
+     * Reuse the original Form 6 stay and occupancy providers. No quote or
+     * booking authority is granted. Keep stay endpoint registration on the
+     * original Commerce boot lane; occupancy is requested lazily by consumers.
+     */
+    public static function load_form6_stay_provider(bool $withStay = false): bool {
+        $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+        $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+        if ($withStay ? !$commerce : (!$commerce && !$presentation)) return false;
+        $plan = [
+            'adapters/presentation-form6-occupancy-policy-v1.php' => [
+                'shared_form6_verified_rate_parent_v1','shared_form6_stay_ui_contract_v1',
+                'shared_form6_accommodation_policy_v1',
+            ],
+            'adapters/presentation-form6-stay-options-v1.php' => [
+                'shared_form6_stay_stage','shared_form6_stay_catalog','shared_form6_review_stays',
+            ],
+        ];
+        $wanted = [$withStay ? array_key_last($plan) : array_key_first($plan)];
+        $stayLoaded = count(array_filter($plan[array_key_last($plan)], 'function_exists')) > 0;
+        // A presentation-only occupancy consumer does not require the optional
+        // stay endpoint file unless that endpoint is already loaded.
+        $root = self::shared_provider_root($withStay || $stayLoaded ? array_keys($plan) : $wanted);
+        if ($root === null) return false;
+        foreach ($plan as $file => $symbols) {
+            $count = count(array_filter($symbols, 'function_exists'));
+            if ($count !== 0 && $count !== count($symbols)) return false;
+            if ($count) {
+                $expected = realpath($root . $file);
+                foreach ($symbols as $symbol) {
+                    $actual = (new ReflectionFunction($symbol))->getFileName();
+                    if (!$actual || realpath($actual) !== $expected) return false;
+                }
+            }
+        }
+        foreach ($wanted as $file) {
+            if (function_exists($plan[$file][0])) continue;
+            require_once $root . $file;
+            foreach ($plan[$file] as $symbol) if (!function_exists($symbol)) return false;
+        }
+        return true;
+    }
+
     /** File and URL are resolved from one source; existence is not runtime readiness. */
     public static function shared_asset(string $file): ?array {
         if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;

@@ -6,7 +6,8 @@
 defined('ABSPATH') || exit;
 $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
 $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
-if($commerce) require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-stay-options-v1.php';
+require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
+if($commerce) MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider(true);
 add_action('wp_enqueue_scripts',static function():void {
  global $wp_the_query;
  $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
@@ -114,7 +115,7 @@ add_action('wp_enqueue_scripts',static function():void {
    }
   }
  }
- require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php';
+ if(!MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider())return;
  $accommodationPolicy=shared_form6_accommodation_policy_v1($tour);
  $rateSourceTour=$tour;
  if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false)){
