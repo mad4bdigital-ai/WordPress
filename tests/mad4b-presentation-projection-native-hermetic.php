@@ -1,7 +1,57 @@
 <?php
 define('ABSPATH',__DIR__.'/');
-define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 $mode=$argv[1]??'presentation';
+if(str_starts_with($mode,'root-')){
+    $fixture=sys_get_temp_dir().'/mad4b-root-'.bin2hex(random_bytes(8));
+    if(!mkdir($fixture,0700))throw new RuntimeException('fixture root');
+    define('WPMU_PLUGIN_DIR',$fixture);
+    $created=[];
+    $dirs=[];
+    register_shutdown_function(static function()use($fixture,&$created,&$dirs){
+        foreach(array_reverse($created) as $file)if(is_file($file)||is_link($file))unlink($file);
+        foreach(array_reverse($dirs) as $dir)if(is_dir($dir))rmdir($dir);
+        rmdir($fixture);
+    });
+    $root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+    require $root.'/modules/presentation/company-runtime-capability-contract-v1.php';
+    $c=MAD4B_Company_Runtime_Capability_Contract_V1::class;
+    $legacy=$fixture.'/shared-product-core/';
+    $portable=$root.'/legacy-mu-tree/shared-product-core/';
+    $files=['core.php','pricing/currency-provider.php','adapters/form-booking-intent.php'];
+    $write=static function(string $rel,bool $link=false)use($legacy,$portable,&$created,&$dirs){
+        $file=$legacy.$rel;
+        $dir=dirname($file);
+        $pending=[];
+        for($d=$dir;!is_dir($d);$d=dirname($d))$pending[]=$d;
+        foreach(array_reverse($pending) as $d){if(!mkdir($d,0700))throw new RuntimeException('fixture mkdir');$dirs[]=$d;}
+        if($link){if(!symlink($portable.$rel,$file))throw new RuntimeException('fixture link');}
+        elseif(file_put_contents($file,'<?php // inert fixture')===false)throw new RuntimeException('fixture write');
+        $created[]=$file;
+    };
+    $expected=match($mode){
+        'root-portable'=>$portable,
+        'root-legacy'=>$legacy,
+        'root-partial','root-link','root-missing','root-invalid'=>null,
+        default=>throw new RuntimeException('unknown root case')
+    };
+    if($mode==='root-legacy')foreach($files as $file)$write($file);
+    if($mode==='root-partial')$write($files[0]);
+    if($mode==='root-link')foreach($files as $file)$write($file,$file===$files[0]);
+    if($mode==='root-missing')$files[]='absent-fixture.php';
+    if($mode==='root-invalid')$files[]='pricing/../core.php';
+    $actual=$c::shared_provider_root($files);
+    if($actual!==$expected)throw new RuntimeException('root decision mismatch: '.$mode);
+    if($c::shared_provider_root([])!==null||$c::shared_provider_root(['/core.php'])!==null
+        ||$c::shared_provider_root(['https://fixture.invalid/core.php'])!==null
+        ||$c::shared_provider_root(['pricing//currency-provider.php'])!==null
+        ||$c::shared_pricing_root(['adapters/form-booking-intent.php'])!==null)
+        throw new RuntimeException('invalid path admitted');
+    if($c::runtime_mode()!=='disabled'||function_exists('pricing_public_fx_snapshot'))
+        throw new RuntimeException('resolver changed mode or loaded provider');
+    echo 'PASS '.$mode.PHP_EOL;
+    exit(0);
+}
+define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 if(in_array($mode,['presentation','partial','existing','conflict'],true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
 if(in_array($mode,['commerce','conflict'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 $GLOBALS['hooks']=[];

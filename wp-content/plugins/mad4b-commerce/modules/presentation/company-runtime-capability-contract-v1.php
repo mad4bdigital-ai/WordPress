@@ -35,8 +35,26 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         foreach ($files as $file) {
             if (!is_string($file) || !preg_match('/^[a-zA-Z0-9._-]+\.php$/D', $file)) return null;
         }
-        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
-        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/pricing/';
+        $root = self::shared_provider_root(array_map(static fn($file) => 'pricing/' . $file, $files));
+        return $root === null ? null : $root . 'pricing/';
+    }
+
+    /**
+     * Locate a complete, explicitly selected provider group. The caller owns
+     * the file plan and admission; this method neither includes files nor
+     * selects a runtime mode. An incomplete legacy group is not mixed with
+     * the relocated tree.
+     */
+    public static function shared_provider_root(array $files): ?string {
+        if (!$files || !defined('WPMU_PLUGIN_DIR')) return null;
+        foreach ($files as $file) {
+            if (!is_string($file) || !preg_match('~^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*\.php$~D', $file)) return null;
+            foreach (explode('/', $file) as $part) {
+                if ($part === '.' || $part === '..') return null;
+            }
+        }
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
         $legacyPresent = false;
         foreach ($files as $file) {
             if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;
