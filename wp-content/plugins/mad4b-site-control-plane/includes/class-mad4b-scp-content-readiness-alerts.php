@@ -83,6 +83,26 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
+    /** Native graph candidates are not proof of exhaustive display-condition coverage. */
+    public static function browser_impact_candidates($id):array {
+        $id=absint($id);$nodes=[];$pages=[];$blockers=['display_conditions_not_exhaustively_verified'];
+        if(!current_user_can('manage_options'))return ['pages'=>[],'complete'=>false,'blockers'=>['permission_denied']];
+        if($id&&class_exists('MAD4B_SCP_Resource_Dependencies')){
+            $graph=MAD4B_SCP_Resource_Dependencies::inspect(['root'=>'elementor_template:'.$id]);
+            if(!is_wp_error($graph)&&is_array($graph))$nodes=(array)($graph['dependent_nodes']??[]);
+            else $blockers[]='dependency_graph_unavailable';
+        }else $blockers[]='dependency_root_unavailable';
+        foreach($nodes as $node){
+            if(!is_string($node)||!preg_match('/^(?:elementor_template|page|post|elementor_document|wordpress_post):([0-9]+)$/D',$node,$m))continue;
+            $post=get_post((int)$m[1]);if(!$post||$post->post_status!=='publish'||!is_post_type_viewable($post->post_type))continue;
+            $url=get_permalink($post);if(is_string($url)&&$url)$pages[$url]=$url;
+        }
+        // Retest previously observed public surfaces even if their implicit dependencies are opaque.
+        foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row){$url=$row['page']??'';if(is_string($url)&&$url)$pages[$url]=$url;}
+        $home=home_url('/');$pages[$home]=$home;
+        $pages=array_values(array_filter($pages,static function($url){$u=wp_parse_url($url);$h=wp_parse_url(home_url('/'));return is_array($u)&&($u['scheme']??'')==='https'&&($u['host']??'')===($h['host']??'')&&($u['port']??443)===($h['port']??443)&&!isset($u['query'],$u['fragment'])&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['query'])&&!isset($u['fragment']);}));
+        sort($pages,SORT_STRING);return ['pages'=>$pages,'dependent_nodes'=>$nodes,'complete'=>false,'blockers'=>$blockers];
+    }
     public static function browser_queue_status() {
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);
         return ['contract'=>'mad4b.browser-recheck-queue.v1','requests'=>$requests];
@@ -108,6 +128,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     /** Read endpoints plus local-client-only, governed task synchronization. */
     public static function register_rest_routes() {
         $namespace='mad4b-content-readiness/v1';
+        register_rest_route($namespace, '/browser-impact', array(
+            'methods'=>'GET',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static fn($request)=>self::browser_impact_candidates($request->get_param('object_id')),
+            'args'=>['object_id'=>['type'=>'integer','required'=>true]],
+        ));
         register_rest_route($namespace, '/browser-rechecks', array(
             'methods'=>'GET',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
