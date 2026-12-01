@@ -80,3 +80,11 @@ for(const invalid of [
  assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
 }
 console.log('PASS reject false complete impact scopes with unresolved blockers');
+
+// Page-specific queue entries must obey the same origin and URL hygiene as impact pages.
+for(const unsafe of ['https://target.example/page/?preview=1','https://target.example/page/#fragment','https://foreign.example/page/','http://target.example/page/']){
+ let probes=0;
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({contract:'mad4b.browser-recheck-queue.v1',requests:{unsafe:{reason:'public_content_changed',page:unsafe,generation:'g'}}})}),run:async()=>{probes++;return {receipt:{recheck_acknowledged:true}};}});
+ assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
+}
+console.log('PASS reject unsafe page-specific recheck URLs');

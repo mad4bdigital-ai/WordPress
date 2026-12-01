@@ -66,6 +66,6 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
     results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:scopeComplete});
    }catch{results.push({key,status:'retry_required'});}continue;
   }
-  try{const page=new URL(item.page);if(page.origin!==u.origin)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}
+  try{const page=new URL(item.page);if(page.origin!==u.origin||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}
  }return results;
 }
