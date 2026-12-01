@@ -20,6 +20,7 @@ SLICES = SCOPE + "change-slices.json"
 HISTORICAL = PREFIX + "historical-delivery-source-reviews.json"
 CI_SOURCE = PREFIX + "ci-successor-source-reviews.json"
 DIAGNOSTIC = PREFIX + "test_rebind_delivery.py"
+REBINDER = PREFIX + "rebind-delivery.py"
 WF = ".github/workflows/feature-007-spec-ci.yml"
 BUILD = "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt"
 README = "wp-content/plugins/mad4b-site-control-plane/README.md"
@@ -39,7 +40,7 @@ class ReviewedInheritedScope(unittest.TestCase):
         # reimplementation that could silently drift from the CI gate.
         self.base = {}
         self.current = {}
-        self.changed = {SLICES, HISTORICAL, CI_SOURCE, DIAGNOSTIC,
+        self.changed = {SLICES, HISTORICAL, CI_SOURCE, DIAGNOSTIC, REBINDER,
                         WF, BUILD, README, "tests/source-fixture.php"}
         self.context = {
             "base": "a" * 40,
@@ -101,7 +102,7 @@ class ReviewedInheritedScope(unittest.TestCase):
 
     def review_document(self, ci=False):
         name = CI_SOURCE if ci else HISTORICAL
-        paths = [WF] if ci else [BUILD, README]
+        paths = [WF, REBINDER] if ci else [BUILD, README]
         older = {
             "contract": ("feature007.ci-successor-source-reviews.v1" if ci
                          else "feature007.historical-delivery-source-reviews.v1"),
@@ -178,6 +179,18 @@ class ReviewedInheritedScope(unittest.TestCase):
         self.register(name, old, broken)
         with self.assertRaises(SystemExit):
             self.check(name)
+
+    def test_rebind_verifier_accepts_only_exact_certified_file(self):
+        import subprocess
+        self.base[REBINDER] = subprocess.check_output(
+            ["git", "show", "3b6133c38bfe9313329174aa85ed0e65b3044dc8:" + REBINDER],
+            cwd=ROOT,
+        )
+        self.current[REBINDER] = (ROOT / REBINDER).read_bytes()
+        self.check(REBINDER)
+        self.current[REBINDER] += b"\n# unreviewed G9 source change"
+        with self.assertRaises(SystemExit):
+            self.check(REBINDER)
 
     def test_diagnostic_change_cannot_remove_assertion(self):
         old = b'        self.assertEqual(report["drift_count"], 0)\n'
