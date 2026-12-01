@@ -666,7 +666,12 @@ function native_destinations_eligible_children(int $parent_id,string $language):
  // taxonomy translation table instead of accidentally returning AR children.
  global $wpdb;
  if(!array_key_exists($language,$locale_children)){
-   $rows=$wpdb->get_results($wpdb->prepare(
+   $rows=!defined('ICL_SITEPRESS_VERSION')
+     ? $wpdb->get_results(
+       "SELECT tt.term_id,tt.parent FROM {$wpdb->term_taxonomy} tt
+        JOIN {$wpdb->terms} t ON t.term_id=tt.term_id
+        WHERE tt.taxonomy='destinations' ORDER BY t.name",ARRAY_A)
+     : $wpdb->get_results($wpdb->prepare(
      "SELECT tt.term_id,tt.parent FROM {$wpdb->term_taxonomy} tt
        JOIN {$wpdb->terms} t ON t.term_id=tt.term_id
        JOIN {$wpdb->prefix}icl_translations tr
@@ -681,13 +686,18 @@ function native_destinations_eligible_children(int $parent_id,string $language):
    }
  }
  $children=$locale_children[$language]===false
-   ? $wpdb->get_col($wpdb->prepare(
+   ? (!defined('ICL_SITEPRESS_VERSION')
+     ? $wpdb->get_col($wpdb->prepare(
+       "SELECT tt.term_id FROM {$wpdb->term_taxonomy} tt
+        JOIN {$wpdb->terms} t ON t.term_id=tt.term_id
+        WHERE tt.taxonomy='destinations' AND tt.parent=%d ORDER BY t.name",$parent_id))
+     : $wpdb->get_col($wpdb->prepare(
      "SELECT tt.term_id FROM {$wpdb->term_taxonomy} tt
        JOIN {$wpdb->terms} t ON t.term_id=tt.term_id
        JOIN {$wpdb->prefix}icl_translations tr
          ON tr.element_id=tt.term_taxonomy_id AND tr.element_type='tax_destinations'
        WHERE tt.taxonomy='destinations' AND tt.parent=%d AND tr.language_code=%s
-       ORDER BY t.name",$parent_id,$language))
+       ORDER BY t.name",$parent_id,$language)))
    : ($locale_children[$language][$parent_id]??[]);
  if(!$children)return [];
  foreach($children as $child_id){
