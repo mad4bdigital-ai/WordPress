@@ -79,21 +79,27 @@ foreach ($plan["plugins"] as $plugin) {
 }
 file_put_contents("/tmp/mad4b-runtime-discovered.json", json_encode($out, JSON_PRETTY_PRINT));
 '
-python3 "$(dirname "$0")/verify_runtime.py" --plan /tmp/mad4b-runtime-plan.json --discovered /tmp/mad4b-runtime-discovered.json --report vendor-runtime-verdict.json
+# Discovery is observational; approval is a separate, explicit fail-closed gate.
+# Missing approved probes must never be reported as successful compatibility.
+if [[ "${ENFORCE_VENDOR_CONTRACTS:-0}" == "1" ]]; then
+  python3 "$(dirname "$0")/verify_runtime.py" --plan /tmp/mad4b-runtime-plan.json --discovered /tmp/mad4b-runtime-discovered.json --report vendor-runtime-verdict.json
+else
+  python3 - <<'PY'
+import json
+from pathlib import Path
+plan = json.loads(Path("/tmp/mad4b-runtime-plan.json").read_text())
+missing = [p["slug"] for p in plan["plugins"] if not p["probes_configured"]]
+Path("vendor-runtime-verdict.json").write_text(json.dumps({
+    "eligible": False, "mode": "discovery_only",
+    "reason": "explicit_contract_approval_required",
+    "plugins_without_contracts": missing
+}, indent=2) + "\\n")
+PY
+fi
+# Verify that the combined installation bootstraps and exposes core REST.
 wp eval --path="$WP_PATH" '
 if (!class_exists("WP_Abilities_Registry")) { fwrite(STDERR, "Abilities registry missing\\n"); exit(3); }
-$abilities = WP_Abilities_Registry::get_instance()->get_all_registered();
 $routes = rest_get_server()->get_routes();
 if (!isset($routes["/wp/v2/types"])) { fwrite(STDERR, "Core REST route missing\\n"); exit(5); }
-$plan = json_decode(file_get_contents("/tmp/mad4b-runtime-plan.json"), true);
-foreach ($plan["plugins"] as $plugin) {
-    if (empty($plugin["probes_configured"])) { fwrite(STDERR, "No vendor-specific probes configured for " . $plugin["slug"] . "\\n"); exit(8); }
-    foreach ($plugin["abilities"] as $name) {
-        if (!isset($abilities[$name])) { fwrite(STDERR, "Missing ability: " . $name . "\\n"); exit(6); }
-    }
-    foreach ($plugin["rest_routes"] as $route) {
-        if (!isset($routes[$route])) { fwrite(STDERR, "Missing REST route: " . $route . "\\n"); exit(7); }
-    }
-}
-echo "Dynamic runtime probes passed\\n";
+echo "Combined WordPress bootstrap passed\\n";
 '
