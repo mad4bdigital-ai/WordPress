@@ -7,9 +7,12 @@ function mad4b_inventory_emit($kind, $data) {
 global $wpdb;
 $translation_table=$wpdb->prefix.'icl_translations';
 $has_translations=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$translation_table))===$translation_table;
+$GLOBALS['mad4b_inventory_translation_table']=$translation_table;
+$GLOBALS['mad4b_inventory_has_translations']=$has_translations;
 function mad4b_inventory_language($element_id,$element_type) {
-    global $wpdb,$translation_table,$has_translations;
-    if (!$has_translations) return null;
+    global $wpdb;
+    if (empty($GLOBALS['mad4b_inventory_has_translations'])) return null;
+    $translation_table=$GLOBALS['mad4b_inventory_translation_table'];
     return $wpdb->get_var($wpdb->prepare("SELECT language_code FROM `{$translation_table}` WHERE element_id=%d AND element_type=%s LIMIT 1",$element_id,$element_type));
 }
 $types = get_post_types(array(), 'objects');
