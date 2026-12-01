@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Experience
  * Description: Modular presentation, performance and visitor UX for all registered company environments.
- * Version: 1.2.8
+ * Version: 1.2.9
  * Requires PHP: 8.0
  * Text Domain: mad4b-experience
  */
