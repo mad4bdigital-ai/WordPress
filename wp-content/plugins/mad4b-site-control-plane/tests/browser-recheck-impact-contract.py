@@ -69,3 +69,6 @@ assert "'_elementor_css'" not in handler
 
 assert "t.term_id > %d ORDER BY t.term_id ASC LIMIT 250" in s
 assert "'offset'=>$page*250" not in s
+
+for blocker in ("taxonomy_link_resolution_failed:","taxonomy_translation_resolution_failed:","taxonomy_translation_link_failed:"):
+    assert blocker in s, blocker
