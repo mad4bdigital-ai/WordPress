@@ -14,7 +14,7 @@ if (!function_exists('mad4b_experience_emergency_render')) {
         if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) $accent = '#2563eb';
         // Reuse the existing source-owned public appearance contract.
         // The emergency renderer never bootstraps WordPress or reads private settings.
-        $appearanceFile = dirname(__DIR__, 4) . '/mad4b-company-appearance-public.json';
+        $appearanceFile = dirname(__DIR__, 3) . '/mad4b-company-appearance-public.json';
         if (is_file($appearanceFile) && is_readable($appearanceFile)
             && filesize($appearanceFile) > 0 && filesize($appearanceFile) < 8192) {
             $appearance = json_decode((string) file_get_contents($appearanceFile), true);
