@@ -30,3 +30,10 @@ add_action('plugins_loaded', static function (): void {
     require_once $loader;
     MAD4B_Native_Tour_Gallery_Loader_V1::boot();
 }, 30);
+
+add_action('plugins_loaded', static function (): void {
+    $loader=__DIR__.'/includes/class-mad4b-native-destination-activity-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Destination_Activity_Loader_V1::boot();
+}, 31);

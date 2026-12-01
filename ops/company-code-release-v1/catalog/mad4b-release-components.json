@@ -185,6 +185,18 @@
       "capabilities": [
         "native-presentation-module-owner"
       ]
+    },
+    {
+      "id": "mad4b-platform-native-destination-activity-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-destination-activity-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-activity.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-facets.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-activity-count.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
     }
   ]
 }
