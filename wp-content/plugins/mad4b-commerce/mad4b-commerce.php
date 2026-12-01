@@ -94,6 +94,25 @@ add_action('plugins_loaded', static function (): void {
 }, 15);
 
 
+// Restore the source-owned read-only currency display shortcode on tenants
+// without activating booking, checkout or supplier mutation providers.
+// The original renderer returns "Price on request" when no certified quote
+// or FX conversion exists; it must never manufacture a numeric price.
+add_action('plugins_loaded', static function (): void {
+    if (shortcode_exists('pricing_currency_price') || function_exists('pricing_post_currency_display')) return;
+    $root = __DIR__ . '/legacy-mu-tree/shared-product-core/pricing/';
+    $fx = $root . 'currency-provider.php';
+    $presenter = $root . 'price-presenter.php';
+    if (!is_file($presenter) || !is_readable($presenter) || is_link($presenter)) return;
+    if (!function_exists('pricing_public_fx_rate') && is_file($fx) && is_readable($fx) && !is_link($fx)) {
+        require_once $fx;
+    }
+    if (!function_exists('pricing_public_fx_rate')) return;
+    // Source-native presenter is a display-only provider. Never load the
+    // financial runtime, booking modules, or any missing source price data.
+    require_once $presenter;
+}, 30);
+
 // Load the original public price renderer in tenant Presentation-only mode.
 // It owns just the public shortcode and its CSS, never checkout or pricing writes.
 add_action('plugins_loaded', static function (): void {
