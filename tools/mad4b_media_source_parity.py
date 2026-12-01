@@ -137,6 +137,34 @@ def validate_media_rights_schema(cct: dict) -> list[str]:
     return errors
 
 
+def media_rights_binary_evidence_preflight(report: dict) -> dict:
+    """Require exact source/target hashes; distinguish files from WP attachment rows."""
+    if report.get('contract') != 'mad4b.media-rights-binary-evidence.v1':
+        raise ValueError('invalid_binary_evidence_contract')
+    rows = report.get('results')
+    if not isinstance(rows, list) or len(rows) != report.get('count'):
+        raise ValueError('invalid_binary_evidence_count')
+    counters = Counter()
+    for row in rows:
+        if not isinstance(row, dict) or row.get('bucket') not in ('exact_id_and_path', 'unique_path', 'missing'):
+            raise ValueError('invalid_binary_evidence_row')
+        source, target = row.get('source'), row.get('target')
+        if not isinstance(source, dict) or not isinstance(source.get('sha256'), str) or len(source['sha256']) != 64:
+            counters['source_missing_or_invalid'] += 1
+        elif not isinstance(target, dict):
+            counters['destination_file_missing'] += 1
+        elif source['sha256'] != target.get('sha256') or source.get('size') != target.get('size'):
+            counters['destination_binary_mismatch'] += 1
+        elif row['bucket'] == 'missing':
+            counters['file_present_attachment_unresolved'] += 1
+        else:
+            counters['file_and_attachment_matched'] += 1
+    return {'contract': 'mad4b.media-rights-binary-readiness.v1', 'read_only': True,
+            'counts': dict(sorted(counters.items())),
+            'status': 'ready_for_attachment_identity_review' if not (counters['source_missing_or_invalid'] or counters['destination_file_missing'] or counters['destination_binary_mismatch']) else 'hold_for_binary_reconciliation',
+            'binary_equality_does_not_prove_wp_attachment_identity': True}
+
+
 def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
                                     destination_registered: bool) -> dict:
     """Bridge source snapshot and evidence-based identity resolution to import gate."""
@@ -315,6 +343,7 @@ def verify_company_ownership(report: dict, contract_file: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--media-rights-binary-evidence', type=Path, help='read-only source and destination file hashes')
     parser.add_argument('--media-rights-snapshot', type=Path, help='read-only source CCT snapshot')
     parser.add_argument('--attachment-resolution', type=Path, help='read-only identity evidence')
     parser.add_argument('--destination-cct-registered', action='store_true')
@@ -328,6 +357,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--require-company-source', action='store_true', help='exit 6 if company-scope source mapping is not exact')
     parser.add_argument('--require-overlay-match', action='store_true', help='exit 5 if saved company files drift from live')
     args = parser.parse_args(argv)
+    if args.media_rights_binary_evidence:
+        binary = media_rights_binary_evidence_preflight(json.loads(args.media_rights_binary_evidence.read_text()))
+        print(json.dumps(binary, indent=2, ensure_ascii=False))
+        return 8 if binary['status'] != 'ready_for_attachment_identity_review' else 0
     if args.media_rights_snapshot or args.attachment_resolution:
         if not args.media_rights_snapshot or not args.attachment_resolution:
             parser.error('both snapshot and attachment resolution are required')

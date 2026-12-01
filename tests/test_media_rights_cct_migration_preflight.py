@@ -81,6 +81,21 @@ class MediaRightsPreflightTests(unittest.TestCase):
         result = module.media_rights_snapshot_preflight(snapshot, resolution, True)
         self.assertIn('resolution_row_source_mismatch', [x['reason'] for x in result['issues']])
 
+    def test_binary_equality_does_not_imply_attachment_exists(self):
+        binary = {'contract': 'mad4b.media-rights-binary-evidence.v1', 'count': 1,
+                  'results': [{'bucket': 'missing',
+                               'source': {'sha256': 'a' * 64, 'size': 20},
+                               'target': {'sha256': 'a' * 64, 'size': 20}}]}
+        result = module.media_rights_binary_evidence_preflight(binary)
+        self.assertEqual(result['counts']['file_present_attachment_unresolved'], 1)
+
+    def test_missing_destination_file_blocks_binary_readiness(self):
+        binary = {'contract': 'mad4b.media-rights-binary-evidence.v1', 'count': 1,
+                  'results': [{'bucket': 'missing',
+                               'source': {'sha256': 'a' * 64, 'size': 20}, 'target': None}]}
+        result = module.media_rights_binary_evidence_preflight(binary)
+        self.assertEqual(result['status'], 'hold_for_binary_reconciliation')
+
     def test_unknown_status_is_blocked(self):
         result = module.preflight_media_rights_cct(
             [{'credit_key': 'a', 'cct_status': 'trash', 'attachment_id': 1}], {'1': 2}, True)
