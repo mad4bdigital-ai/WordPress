@@ -143,30 +143,34 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if(!is_post_type_viewable($type))continue;
             if(!empty($type->has_archive))$add(get_post_type_archive_link($type->name));
             // Enumerate every published public object in deterministic, bounded SQL pages.
-            $page=1;
+            $page=1;$last_post_id=0;
             do{
                 $posts=get_posts(['post_type'=>$type->name,'post_status'=>'publish','posts_per_page'=>250,'paged'=>$page++,'orderby'=>'ID','order'=>'ASC','fields'=>'ids','suppress_filters'=>true]);
+                if(is_wp_error($posts)||!is_array($posts)){$blockers[]='public_content_inventory_failed:'.$type->name;break;}
+                if($posts&&((int)reset($posts)<=$last_post_id||(int)end($posts)<=$last_post_id)){$blockers[]='public_content_inventory_nonprogress:'.$type->name;break;}
+                if($posts)$last_post_id=(int)end($posts);
                 foreach($posts as $post_id){$add(get_permalink($post_id));
                     if(has_filter('wpml_object_id'))foreach((array)apply_filters('wpml_active_languages',null,['skip_missing'=>0]) as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$post_id,$type->name,false,$lang);
                         if($translated)$add(get_permalink($translated));
                     }
                 }
-                if($page>2000){$blockers[]='public_content_inventory_limit';break;}
             }while(count($posts)===250);
         }
         foreach(get_taxonomies(['public'=>true],'objects') as $taxonomy){
-            $page=0;
+            $page=0;$last_term_id=0;
             do{
                 $terms=get_terms(['taxonomy'=>$taxonomy->name,'hide_empty'=>false,'number'=>250,'offset'=>$page*250,'orderby'=>'term_id','order'=>'ASC']);
                 if(is_wp_error($terms)){$blockers[]='taxonomy_inventory_failed:'.$taxonomy->name;break;}
+                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($terms)$last_term_id=(int)end($terms)->term_id;
                 foreach($terms as $term){$link=get_term_link($term);if(!is_wp_error($link))$add($link);
                     if(has_filter('wpml_object_id'))foreach((array)apply_filters('wpml_active_languages',null,['skip_missing'=>0]) as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$term->term_id,$taxonomy->name,false,$lang);
                         if($translated){$link=get_term_link((int)$translated,$taxonomy->name);if(!is_wp_error($link))$add($link);}
                     }
                 }
-                $page++;if($page>2000){$blockers[]='taxonomy_inventory_limit:'.$taxonomy->name;break;}
+                $page++;
             }while(count($terms)===250);
         }
         if($id){

@@ -28885,6 +28885,26 @@
       "review_rationale": "Browser impact membership traversal follows returned cursors rather than a hidden fixed 250000-item ceiling, with monotonicity and total validation.",
       "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
       "execution_note": "PHP lint and source contract pass; full WordPress integration remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "d709bfe3b66f24a65f439201cc2568f70e3bb8de",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Public content and taxonomy inventory no longer silently stop after 2000 SQL pages; monotonic ID checks fail closed if pagination does not advance.",
+      "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
+      "execution_note": "PHP lint and source contract passed; large-site performance and live Elementor condition evaluation remain pending."
     }
   ],
   "code_change_rules": {

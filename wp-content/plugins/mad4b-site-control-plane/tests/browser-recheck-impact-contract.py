@@ -31,3 +31,5 @@ for token in (
         assert token in s, token
 subprocess.run(['php', '-l', str(source)], check=True, capture_output=True, text=True)
 print('browser-recheck-impact-contract: PASS')
+
+assert "if($page>2000)" not in s, "fixed inventory cap must not truncate silently"
