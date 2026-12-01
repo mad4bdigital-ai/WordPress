@@ -34,6 +34,16 @@ def audit(contracts, discovered):
         expected_category = "mad4b-" + owner
         if category != expected_category:
             failures.append(f"category_mismatch:{name}")
+        adapter = next((item for item in contracts.get("adapters", []) if item["id"] == owner), {})
+        surfaces = adapter.get("ability_names", {})
+        if isinstance(surfaces, dict):
+            expected_surface = next((surface for surface, names in surfaces.items() if name in names), None)
+            if expected_surface is not None and meta.get("surface") != expected_surface:
+                failures.append(f"surface_mismatch:{name}")
+        reversibles = adapter.get("reversible_contracts", {})
+        expected_rollback = reversibles.get(name, "")
+        if meta.get("reversible_contract", "") != expected_rollback:
+            failures.append(f"rollback_metadata_mismatch:{name}")
     for name, meta in actual.items():
         if not isinstance(meta, dict):
             continue
