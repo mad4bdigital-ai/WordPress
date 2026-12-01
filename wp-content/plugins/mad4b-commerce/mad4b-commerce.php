@@ -94,6 +94,12 @@ add_action('plugins_loaded', static function (): void {
 }, 15);
 
 
+// The primary Tour context resolver reads the original main query only.
+add_action('plugins_loaded', static function (): void {
+    $file = __DIR__ . '/legacy-mu-tree/shared-product-core/contracts/primary-tour-query-context-v1.php';
+    if (!function_exists('shared_presentation_primary_tour_post_v1') && is_file($file) && is_readable($file) && !is_link($file)) require_once $file;
+}, 29);
+
 // Restore the existing extras-label provider independently of financial runtime.
 add_action('plugins_loaded', static function (): void {
     if (shortcode_exists('extra_options_field')) return;
