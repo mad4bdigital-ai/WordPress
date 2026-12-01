@@ -9652,7 +9652,8 @@
         "tools/plugin_release_gate.py",
         "tools/test_plugin_release_gate.py",
         "tools/verify_reconcile_package_parity.py",
-        "tools/wpml_external_deployment_drift.py"
+        "tools/wpml_external_deployment_drift.py",
+        "tools/feature007_g9_reviewed_workflow.py"
       ],
       "authorizing": false,
       "production_authorized": false
