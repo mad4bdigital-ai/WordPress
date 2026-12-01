@@ -28834,8 +28834,8 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "tests/admin-surfaces-authorization-original-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-runtime.php"
       ],
       "owner_role": "Technical CI review only",
       "status": "reviewed_for_ci_only",
