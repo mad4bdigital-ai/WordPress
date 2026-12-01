@@ -69,3 +69,23 @@ echo 'PASS equal raw settings with different semantic reference'.PHP_EOL;
 $r=$compare(array('title'=>'same'),array('title'=>'same'),$src,$dst);
 if ($r['items'] || !$r['raw_settings_equal'] || $r['cross_site_identity_verified']) throw new RuntimeException('ordinary equality');
 echo 'PASS ordinary settings equality does not attest identity'.PHP_EOL;
+
+$classification_cases = [
+    ['shared reference language', ['mad4b_reconciliation_policy'=>'shared_presentation'], [], [], true, 'shared_presentation', 'compare_presentation'],
+    ['nondefault source', ['mad4b_reconciliation_policy'=>'shared_presentation'], [], [], false, 'shared_presentation', 'review'],
+    ['preserve translated content', ['mad4b_reconciliation_policy'=>'translatable_content'], [], [], true, 'translatable_content', 'preserve'],
+    ['preserve tenant settings', ['mad4b_reconciliation_policy'=>'site_specific_configuration'], [], [], true, 'site_specific_configuration', 'preserve'],
+    ['preserve native global kit', ['type'=>'color'], ['__globals__'=>['x'=>'color-id']], [], true, 'brand_specific_configuration', 'preserve'],
+    ['language specific requires mapping', ['mad4b_reconciliation_policy'=>'language_specific_reference'], [], [], true, 'language_specific_reference', 'review_mapping'],
+    ['typed dynamic reference', ['type'=>'text'], [], ['source'=>['reference_count'=>1]], true, 'dynamic_resource_reference', 'review_mapping'],
+    ['opaque reference blocks presentation', ['mad4b_reconciliation_policy'=>'shared_presentation'], [], ['source'=>['opaque_count'=>1]], true, 'shared_presentation', 'review'],
+    ['unregistered unknown', null, [], [], true, 'unknown_control', 'review'],
+    ['style type alone not authority', ['tab'=>'style','type'=>'color'], [], [], true, 'unknown_control', 'review'],
+];
+foreach ($classification_cases as [$label,$definition,$values,$refs,$default,$kind,$action]) {
+    $controls = $definition===null ? [] : ['x'=>$definition];
+    $meta = MAD4B_SCP_Elementor_Adapter::describe_native_control('x',$controls,$values,[]);
+    $result = MAD4B_SCP_Elementor_Adapter::classify_reconciliation_control('x',$controls,$meta,$refs,['is_default_language'=>$default],['state'=>'resolved']);
+    if ($result['classification']!==$kind || $result['recommended_action']!==$action || $result['write_qualified']!==false) throw new RuntimeException($label.': '.json_encode($result));
+    echo 'PASS '.$label.PHP_EOL;
+}

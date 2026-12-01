@@ -399,7 +399,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				$type_drift[] = array( 'element_id' => $element_id, 'source_el_type' => $s['el_type'], 'source_widget_type' => $s['widget_type'], 'target_el_type' => $t['el_type'], 'target_widget_type' => $t['widget_type'] );
 			}
 			$changes = self::compare_native_settings( $s['settings'], $t['settings'] );
-			if ( $changes ) $changes = $this->describe_native_changes( $changes, $s, $t );
+			if ( $changes ) $changes = $this->describe_native_changes( $changes, $s, $t, $source_language, $target_language );
 			if ( $changes ) $settings_drift[] = array( 'element_id' => $element_id, 'widget_type' => $s['widget_type'], 'changes' => array_slice( $changes, 0, 100 ), 'change_count' => count( $changes ) );
 			if ( ! hash_equals( (string) $s['dynamic_tag_sha256'], (string) $t['dynamic_tag_sha256'] ) ) {
 				$dynamic_drift[] = array( 'element_id' => $element_id, 'source_settings' => $s['dynamic_settings'], 'target_settings' => $t['dynamic_settings'], 'source_dynamic_tag_sha256' => $s['dynamic_tag_sha256'], 'target_dynamic_tag_sha256' => $t['dynamic_tag_sha256'] );
@@ -861,7 +861,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	/** Provider metadata is advisory; it never establishes mutation or locale authority. */
-	private function describe_native_changes( array $changes, array $source, array $target ) {
+	private function describe_native_changes( array $changes, array $source, array $target, array $source_language, array $target_language ) {
 		$controls = array();
 		$matching_type = $source['widget_type'] === $target['widget_type'] && $source['el_type'] === $target['el_type'];
 		if ( $matching_type && class_exists( '\\Elementor\\Plugin', false ) ) {
@@ -885,6 +885,10 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$key = $change['setting'];
 			$change['native_control'] = self::describe_native_control( $key, $controls, $source['settings'], $target['settings'] );
 			$change['reference_evidence'] = self::describe_setting_references( $key, $source['settings'], $target['settings'], $registry, $tag_manager );
+            $change['translation_policy'] = self::classify_reconciliation_control(
+                $key, $controls, $change['native_control'], $change['reference_evidence'],
+                $source_language, $target_language, $target['widget_type'] ?: $target['el_type']
+            );
 		}
 		unset( $change );
 		return $changes;
@@ -970,6 +974,59 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'write_qualified' => false,
 		);
 	}
+
+    /**
+     * Advisory classification of a registered provider control. Unknown or
+     * contradictory evidence remains review-only; no mutation is authorized.
+     * Providers may publish explicit per-control policy through metadata or
+     * the integration hook. Control names and text/number types are not policy.
+     */
+    public static function classify_reconciliation_control( $key, array $controls, array $meta, array $references, array $source_language, array $target_language, $element_type = '' ): array {
+        $definition = $controls[$key] ?? null;
+        $allowed = array(
+            'shared_presentation', 'translatable_content', 'language_specific_reference',
+            'site_specific_configuration', 'brand_specific_configuration', 'dynamic_resource_reference',
+        );
+        $declared = is_array($definition) ? ($definition['mad4b_reconciliation_policy'] ?? null) : null;
+        $policy = $declared;
+        if (is_array($definition) && function_exists('apply_filters')) {
+            $policy = apply_filters('mad4b_scp_elementor_control_translation_policy', $declared, $key, $definition, $element_type);
+        }
+        $classification = in_array($policy, $allowed, true) ? $policy : 'unknown_control';
+        $basis = $classification === 'unknown_control' ? 'unresolved' : 'registered_provider_policy';
+        if (empty($meta['registered']) || (in_array($declared, $allowed, true) && $policy !== $declared)) {
+            $classification = 'unknown_control';
+            $basis = 'unresolved';
+        }
+        $reference_count = 0;
+        $unresolved_count = 0;
+        foreach (array('source', 'target') as $side) {
+            $reference_count += (int)($references[$side]['reference_count'] ?? 0);
+            $unresolved_count += (int)($references[$side]['opaque_count'] ?? 0) + (int)($references[$side]['unresolved_reference_count'] ?? 0);
+        }
+        if (in_array($classification, array('translatable_content', 'site_specific_configuration', 'brand_specific_configuration'), true)) {
+            $action = 'preserve';
+        } elseif (!empty($meta['global_bound'])) {
+            $action = 'preserve'; // never replace a destination kit binding
+            if ($classification === 'unknown_control') {
+                $classification = 'brand_specific_configuration';
+                $basis = 'global_binding';
+            }
+        } elseif ($unresolved_count > 0 || empty($meta['registered'])) {
+            $action = 'review';
+        } elseif ($reference_count > 0 || !empty($meta['dynamic_bound']) || in_array($classification, array('language_specific_reference', 'dynamic_resource_reference'), true)) {
+            if ($classification === 'unknown_control' && $reference_count > 0) {
+                $classification = 'dynamic_resource_reference';
+                $basis = 'typed_reference_evidence';
+            }
+            $action = 'review_mapping';
+        } elseif ($classification === 'shared_presentation' && ($source_language['is_default_language'] ?? null) === true && ($target_language['state'] ?? '') === 'resolved') {
+            $action = 'compare_presentation';
+        } else {
+            $action = 'review';
+        }
+        return array('classification'=>$classification, 'basis'=>$basis, 'recommended_action'=>$action, 'write_qualified'=>false);
+    }
 
 	private static function canonical_setting( $value ) {
 		if ( ! is_array( $value ) ) return $value;
