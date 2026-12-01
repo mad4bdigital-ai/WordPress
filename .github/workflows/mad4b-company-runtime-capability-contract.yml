@@ -8,6 +8,7 @@ on:
       - 'ops/local-source-mcp-reconciliation-20261124/native-rate-authoring-recovery/test-loader-readiness.php'
       - 'wp-content/plugins/mad4b-commerce/modules/presentation/**'
       - 'wp-content/plugins/mad4b-commerce/modules/commerce/378-mad4b-tour-single-css-stability.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/313-mad4b-rate-departure-governance.php'
       - 'wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php'
       - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.*'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/**'
@@ -64,7 +65,7 @@ jobs:
                 php tests/mad4b-company-runtime-capability-hermetic.php "$mode" "$policy" | grep -q "\"passed\":true"
               done
             done
-            for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect; do
+            for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect canonical_rate_origin; do
               php tests/mad4b-native-presentation-loader-hermetic.php "$mode"
             done
             for mode in presentation commerce disabled conflict missing partial late; do
