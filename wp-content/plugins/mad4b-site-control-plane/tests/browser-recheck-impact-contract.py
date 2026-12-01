@@ -55,3 +55,6 @@ assert (Path(__file__).resolve().parent / "browser-page-receipt-runtime.php").ex
 
 assert "get_post_status((int)$item['object_id'])!=='publish'" in s
 assert "'reason'=>'sitewide_recheck'" in s
+
+assert "ID > %d ORDER BY ID ASC LIMIT 250" in s
+assert "'paged'=>$page++" not in s
