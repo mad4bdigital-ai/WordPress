@@ -29264,6 +29264,24 @@
       "needs_new_control": false,
       "review_rationale": "Reject empty or non-string taxonomy and translated taxonomy URLs as unresolved impact scope, not only WP_Error, to prevent false browser coverage completion.",
       "coverage_reuse_rationale": "Existing taxonomy and localization inventory controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "26ec8762062260ee6b00a0f01f300c86c75d6f21",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Validate every stored page receipt timestamp during final all-pages coverage closure; malformed or future-dated stored receipts cannot satisfy the queue.",
+      "coverage_reuse_rationale": "Existing browser receipt freshness and security controls apply."
     }
   ],
   "code_change_rules": {

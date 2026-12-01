@@ -83,3 +83,6 @@ assert "$captured===false||$requested===false||$captured<$requested||$captured>t
 
 assert "is_wp_error($link)||!is_string($link)||$link===''" in s
 assert "is_wp_error($translated_link)||!is_string($translated_link)||$translated_link===''" in s
+
+assert "$receipt_time===false||$receipt_time<$requested||$receipt_time>time()+300" in s
+assert "strtotime($receipt['captured_at'])<strtotime($item['requested_at'])" not in s

@@ -144,7 +144,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                         if($batch['scope_digest']!==$impact['scope_digest']||!$batch['complete']){$covered=false;break;}
                         foreach($batch['pages'] as $page){
                             $receipt=$queue[$key]['observed_pages'][hash('sha256',$page)]??null;
-                            if(!$receipt||strtotime($receipt['captured_at'])<strtotime($item['requested_at'])){$covered=false;break;}
+                            if(!$receipt||!is_string($receipt['captured_at']??null)){$covered=false;break;}
+                            $receipt_time=strtotime($receipt['captured_at']);
+                            if($receipt_time===false||$receipt_time<$requested||$receipt_time>time()+300){$covered=false;break;}
                         }
                         if(!$covered)break;
                     }
