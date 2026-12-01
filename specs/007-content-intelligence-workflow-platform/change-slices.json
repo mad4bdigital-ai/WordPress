@@ -3679,8 +3679,8 @@
     },
     {
       "id": "pr814-source-cohort-wp-content-plugins-mad4b-commerce-runtime-phases-01",
-      "semantic_unit": "PR #814 plugins mad4b commerce runtime phases source-owner cohort 1: 5 exact changed paths; this is scope accounting, not publication authority.",
-      "revert_boundary": "Revert the 5 listed plugins mad4b commerce runtime phases source artifacts as an explicit cohort, then revalidate dependent owner and runtime tests. No approvals, grants, or live sites are changed by this inventory.",
+      "semantic_unit": "PR #814 plugins mad4b commerce runtime phases source-owner cohort 1: 6 exact changed paths; this is scope accounting, not publication authority.",
+      "revert_boundary": "Revert the 6 listed plugins mad4b commerce runtime phases source artifacts as an explicit cohort, then revalidate dependent owner and runtime tests. No approvals, grants, or live sites are changed by this inventory.",
       "certification": "exact_head",
       "review_state": "source_inventory_only_pending_independent_acceptance",
       "authorizing": false,
@@ -3689,7 +3689,8 @@
         "wp-content/plugins/mad4b-commerce/runtime-phases/10-financial.php",
         "wp-content/plugins/mad4b-commerce/runtime-phases/20-pricing.php",
         "wp-content/plugins/mad4b-commerce/runtime-phases/30-presentation.php",
-        "wp-content/plugins/mad4b-commerce/runtime-phases/40-booking-and-filters.php"
+        "wp-content/plugins/mad4b-commerce/runtime-phases/40-booking-and-filters.php",
+        "wp-content/plugins/mad4b-commerce/runtime-phases/provider-plan.json"
       ]
     },
     {
