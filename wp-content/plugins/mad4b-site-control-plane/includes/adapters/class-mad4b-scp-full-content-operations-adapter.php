@@ -119,7 +119,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		), array( 'object_id', 'taxonomy' ) ) );
 		$this->add_ability( 'mad4b/content-export-post-index', 'Page Source Post IDs for Complete Export', 'content_export_post_index', $read, $this->schema( array(
 			'after_id' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
-			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'default' => 200 ),
+			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 200 ),
 		), array() ) );
 		$this->add_ability( 'mad4b/content-export-bundle', 'Export Content Bundle', 'content_export_bundle', $read, $this->schema( array(
 			'post_ids' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => self::MAX_EXPORT_POSTS, 'uniqueItems' => true, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
@@ -439,7 +439,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 
 	public function content_export_post_index( $input ) {
 		$after = isset( $input['after_id'] ) ? absint( $input['after_id'] ) : 0;
-		$limit = isset( $input['limit'] ) ? max( 1, absint( $input['limit'] ) ) : 200;
+		$limit = isset( $input['limit'] ) ? max( 1, min( 200, absint( $input['limit'] ) ) ) : 200;
 		// Use the WordPress query API, not direct SQL. A cursor avoids OFFSET drift.
 		add_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10, 2 );
 		$query = new WP_Query( array( 'post_type' => array_values( get_post_types() ), 'post_status' => array_values( get_post_stati() ),
