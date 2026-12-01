@@ -5,8 +5,13 @@
  */
 defined('ABSPATH') || exit;
 
+/** Canonical destination identities follow the provider's default locale. */
+function native_destination_source_language(): string {
+	return (string)(apply_filters('wpml_default_language',null) ?: (function_exists('get_locale') ? strtok(get_locale(),'_-') : 'en'));
+}
+
 function native_destination_language(): string {
-	return (string)(apply_filters('wpml_current_language',null) ?: apply_filters('wpml_default_language',null) ?: 'en');
+	return (string)(apply_filters('wpml_current_language',null) ?: native_destination_source_language());
 }
 
 /**
@@ -458,7 +463,7 @@ function native_destinations_term_has_featured_image(WP_Term $term): bool {
  * service with an ACTIVE standalone sales channel. Tour components/extra_trip
  * never make a country appear in a public sale menu.
  *
- * Terms of actual sellable services are promoted through their public WPML EN
+ * Terms of actual sellable services are promoted through their public WPML default-language
  * ancestor chain. An unpublished/disabled descendant cannot qualify its parent.
  * Rates/dates/stock remain later checkout checks, not automatic menu approvals.
  */
@@ -494,7 +499,7 @@ function native_destinations_sale_term_index(string $language):array {
  $rows=$wpdb->get_results($sql);
  $index=[];$skip=[];
  // Request-local only: repeated destination terms from multiple published
- // services inherit their canonical EN mapping and ancestor eligibility.
+ // services inherit their canonical default-language mapping and ancestor eligibility.
  // No persisted sales authorization or cross-language/market sharing.
  $canonicalMemo=[];$ancestorMemo=[];
  foreach((array)$rows as $row){
@@ -507,7 +512,7 @@ function native_destinations_sale_term_index(string $language):array {
    if(!$skip[$product])continue;
    $localized=(int)$row->term_id;
    if(!array_key_exists($localized,$canonicalMemo)){
-     $en_id=(int)apply_filters('wpml_object_id',$localized,'destinations',false,'en');
+     $en_id=(int)native_destination_translation_id($localized,native_destination_source_language());
      $canonicalMemo[$localized]=$en_id?:$localized;
    }
    $term_id=$canonicalMemo[$localized];
@@ -542,7 +547,7 @@ function native_destinations_sale_term_index(string $language):array {
 function native_destinations_sale_term_enabled(int $term_id,string $language):bool {
  $term=WP_Term::get_instance($term_id);
  if(!$term instanceof WP_Term)return false;
- $en_id=(int)apply_filters('wpml_object_id',$term_id,'destinations',false,'en');
+ $en_id=(int)native_destination_translation_id($term_id,native_destination_source_language());
  $canonical=$en_id?:$term_id;
  $index=native_destinations_sale_term_index($language);
  if(!isset($index[$canonical]))return false;
@@ -582,12 +587,12 @@ function native_destinations_eligible_children(int $parent_id,string $language):
  $memo[$key]=[];
  $parent=WP_Term::get_instance($parent_id);
  if(!$parent instanceof WP_Term)return [];
- $en=(int)apply_filters('wpml_object_id',$parent_id,'destinations',false,'en');
+ $en=(int)native_destination_translation_id($parent_id,native_destination_source_language());
  $en=$en?:$parent_id;
  // A term can only inherit sale authority from an approved country.
  // Use the canonical parent chain, not get_ancestors(): WPML can rewrite
- // even an EN source term's ancestors to the current locale (Egypt 665
- // becomes 669 in ES). Activation is keyed by canonical EN IDs.
+ // even a default-language source term's ancestors to the current locale (Egypt 665
+ // becomes 669 in ES). Activation is keyed by canonical default-language IDs.
  global $wpdb;
  if($term_parents===null){
    $term_parents=[];
