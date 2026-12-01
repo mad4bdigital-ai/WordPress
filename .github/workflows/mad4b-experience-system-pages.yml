@@ -35,6 +35,7 @@ jobs:
           php -l wp-content/plugins/mad4b-experience/system-pages/render.php
           php -l wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
           php -l wp-content/plugins/mad4b-experience/system-pages/install-dropins.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php
           for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
       - name: Run isolated system pages contract
         run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
@@ -54,3 +55,14 @@ jobs:
           test -f "$work/php-error.php"
           php -l "$work/db-error.php"
           php -l "$work/php-error.php"
+      - name: Validate origin-aware appearance contract
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_name":"Example","site_origin":"https://example.test","primary":"#102D40","secondary":"#204C50","accent":"#B48A46","warm":"#F9F7F5"}' > "$work/mad4b-company-appearance-public.json"
+          php wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php --wp-content="$work" --expected-origin=https://example.test
+          if php wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php --wp-content="$work" --expected-origin=https://other.test; then
+            echo 'Origin mismatch must fail' >&2
+            exit 1
+          fi
