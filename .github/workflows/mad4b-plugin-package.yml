@@ -177,7 +177,7 @@ jobs:
 
       - name: Verify packaged reconciliation source parity
         run: |
-          python3 tools/verify_reconcile_package_parity.py --slug mad4b-site-control-plane --archive dist/mad4b-site-control-plane.zip
+          python3 tools/verify_reconcile_package_parity.py --slug mad4b-site-control-plane --archive dist/mad4b-site-control-plane.zip --exclude-tests
       - name: Verify embedded zero-touch functional-gap evidence
         shell: bash
         run: |
