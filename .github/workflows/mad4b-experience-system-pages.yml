@@ -32,5 +32,10 @@ jobs:
           php -l wp-content/plugins/mad4b-experience/src/shared/class-mad4b-experience-site-scope.php
           php -l wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php
           php -l wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/render.php
+          php -l wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
+          for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
       - name: Run isolated system pages contract
         run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+      - name: Run emergency renderer contract
+        run: php wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
