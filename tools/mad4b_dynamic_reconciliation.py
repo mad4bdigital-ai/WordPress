@@ -6,10 +6,11 @@ import argparse, collections, json
 
 def analyze(records):
     kinds=collections.Counter(); post_types=set(); taxonomies=set(); meta_keys=collections.defaultdict(set)
-    posts={}; terms={}; relations=[]; errors=[]
+    posts={}; terms={}; relations=[]; errors=[]; complete=0
     for record in records:
         kind=record['kind']; d=record['data']; kinds[kind]+=1
-        if kind=='post_type':post_types.add(d['name'])
+        if kind=='complete':complete+=1
+        elif kind=='post_type':post_types.add(d['name'])
         elif kind=='taxonomy':taxonomies.add(d['name'])
         elif kind=='post':posts[str(d['post_id'])]=d;post_types.add(d['post_type'])
         elif kind=='term':terms[(d['taxonomy'],str(d['term_id']))]=d;taxonomies.add(d['taxonomy'])
@@ -28,10 +29,12 @@ def analyze(records):
     for rel in relations:
         if str(rel['post_id']) not in posts or (rel['taxonomy'],str(rel['term_id'])) not in terms:
             findings.append({'kind':'unresolved_relation','relation':rel})
-    return {'contract':'mad4b.dynamic-reconciliation.v1','mutation_performed':False,
+    return {'contract':'mad4b.dynamic-reconciliation.v1','mutation_performed':False,'inventory_complete':complete==1 and not errors,
+            'completion_markers':complete,
             'inventory_counts':dict(kinds),'discovered_post_types':sorted(post_types),
             'discovered_taxonomies':sorted(taxonomies),'discovered_meta_keys':{k:sorted(v) for k,v in meta_keys.items()},
-            'findings':findings,'source_errors':errors,
+            'findings':findings if complete==1 and not errors else [],
+            'provisional_findings':findings if complete!=1 or errors else [],'source_errors':errors,
             'limitations':['IDs are site-local; cross-site matching requires identity mapping',
                            'value_hash is a comparison fingerprint, not a semantic validation',
                            'plugin-specific metadata relationships require schema discovery']}

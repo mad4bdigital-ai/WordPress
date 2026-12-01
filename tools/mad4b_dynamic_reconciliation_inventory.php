@@ -4,6 +4,7 @@ if (!defined('ABSPATH')) { fwrite(STDERR, "WordPress bootstrap required\n"); exi
 function mad4b_inventory_emit($kind, $data) {
     echo wp_json_encode(array('kind'=>$kind, 'data'=>$data), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), "\n";
 }
+$emitted = 0;
 $types = get_post_types(array(), 'objects');
 $taxonomies = get_taxonomies(array(), 'objects');
 foreach ($types as $type) {
@@ -28,7 +29,7 @@ foreach ($taxonomies as $tax) {
 foreach ($types as $type) {
     $page = 1;
     do {
-        $q = new WP_Query(array('post_type'=>$type->name,'post_status'=>'any','posts_per_page'=>250,'paged'=>$page,'fields'=>'ids','no_found_rows'=>true,'suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC'));
+        $q = new WP_Query(array('post_type'=>$type->name,'post_status'=>array_keys(get_post_stati()),'posts_per_page'=>250,'paged'=>$page,'fields'=>'ids','no_found_rows'=>true,'suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC'));
         $ids = $q->posts;
         foreach ($ids as $id) {
             $post = get_post($id);
@@ -47,3 +48,5 @@ foreach ($types as $type) {
         $page++;
     } while (count($ids) === 250);
 }
+
+mad4b_inventory_emit('complete', array('post_types'=>count($types),'taxonomies'=>count($taxonomies)));
