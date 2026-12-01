@@ -74,7 +74,9 @@
         "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php"
+        "wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/native-tour-layout-loader.php",
+        "wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php"
       ],
       "capabilities": [
         "company-runtime-capability",
