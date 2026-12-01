@@ -65,3 +65,8 @@ for(const inventory of [
  assert.equal(bad[0].status,'retry_required');assert.equal(probed,0);
 }
 console.log('PASS reject incomplete and duplicate impact inventories');
+
+let missingDigestProbes=0;
+const missingDigest=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],total:1,complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{missingDigestProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(missingDigest[0].status,'retry_required');assert.equal(missingDigestProbes,0);
+console.log('PASS reject complete impact inventory without scope digest');

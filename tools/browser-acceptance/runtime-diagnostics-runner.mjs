@@ -36,7 +36,11 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const impact=await response.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
      if(impact.total!==undefined){if(!Number.isSafeInteger(impact.total)||impact.total<0||(total!==null&&impact.total!==total))throw Error('impact_inventory_changed');total=impact.total;}
      if(digest!==null&&impact.scope_digest!==digest)throw Error('impact_inventory_changed');
-     digest=impact.scope_digest??null;scopeComplete=scopeComplete&&impact.complete===true;
+     digest=impact.scope_digest??null;
+     // A complete inventory must have a stable identity; otherwise previously
+     // observed receipts cannot safely be reused across requests.
+     if(impact.complete===true&&(!digest||typeof digest!=='string'))throw Error('impact_digest_missing');
+     scopeComplete=scopeComplete&&impact.complete===true;
      // Cursor pages must be disjoint and the final inventory must match its
      // declared size; otherwise a drifting or duplicated inventory is unsafe.
      for(const raw of impact.pages){
