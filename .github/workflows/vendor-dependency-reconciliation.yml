@@ -119,6 +119,7 @@ jobs:
             --candidate vendor-contract-candidates.json \
             --observed vendor-discovered-capabilities.json \
             --packages vendor-package-report.json \
+            --combined vendor-combined-runtime.json \
             --output vendor-auto-contract-verdict.json
       - name: Upload integration inspection
         if: always()
@@ -132,4 +133,5 @@ jobs:
             vendor-contract-candidates.json
             vendor-auto-contract-verdict.json
             vendor-ability-metadata.json
+            vendor-combined-runtime.json
           if-no-files-found: warn
