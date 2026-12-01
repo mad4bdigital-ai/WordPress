@@ -29140,7 +29140,8 @@
         "PERFORMANCE-01"
       ],
       "regression_tests": [
-        "tests/company-tenant-migration-rollback-hermetic.php"
+        "tests/company-tenant-migration-rollback-hermetic.php",
+        "tests/company-tenant-destination-diagnostic-contract.py"
       ],
       "owner_role": "MAD4B source-only tenant migration diagnostic reviewer; no production release authority",
       "status": "reviewed_for_ci_only",
