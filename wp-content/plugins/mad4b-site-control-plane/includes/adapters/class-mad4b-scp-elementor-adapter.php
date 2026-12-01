@@ -19,7 +19,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $names;
 	}
 	public function reversible_contracts() {
-		return array(
+		$contracts = array(
 			'elementor/update-widget-settings' => 'mad4b.rollback.elementor-widget-settings.v1',
 			'elementor/clone-subtree' => 'mad4b.rollback.elementor-clone-subtree.v1',
 			'elementor/move-element' => 'mad4b.rollback.elementor-move-element.v1',
@@ -27,6 +27,9 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'elementor/set-dynamic-tag' => 'mad4b.rollback.elementor-dynamic-tag.v1',
 			'elementor/set-etg-dynamic-tag' => 'mad4b.rollback.elementor-etg-dynamic-tag.v1',
 		);
+		// Rollback declarations must match abilities actually exposed by this adapter.
+		if ( ! MAD4B_SCP_Elementor_Bridge_Compatibility::available() ) unset( $contracts['elementor/set-etg-dynamic-tag'] );
+		return $contracts;
 	}
 	protected function detect_plugin_version() { return defined( 'ELEMENTOR_VERSION' ) ? ELEMENTOR_VERSION : ''; }
 
