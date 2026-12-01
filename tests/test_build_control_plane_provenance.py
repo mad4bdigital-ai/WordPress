@@ -87,6 +87,55 @@ class PackageBuildProvenanceTest(unittest.TestCase):
             module.restore_missing(self.plugin, archive, SHA, sha, True)
         self.assertFalse((self.plugin / module.FILENAME).exists())
 
+    def catalog_entry(self, archive, sha, source=SHA):
+        manifest = module.build(self.plugin, source, legacy_recovery=True)
+        return {"archive_path": str(archive), "archive_sha256": sha,
+                "source_commit_sha": source, "control_plane_version": manifest["control_plane_version"],
+                "build_fingerprint": manifest["build_fingerprint"],
+                "package_manifest_digest": manifest["package_manifest_digest"]}
+
+    def catalog(self, entries):
+        path = Path(self.temp.name) / "catalog.json"
+        path.write_text(json.dumps({"contract": "mad4b.trusted-provenance-artifacts.v1",
+                                    "artifacts": entries}))
+        return path
+
+    def test_catalog_exact_unique_and_idempotent(self):
+        archive, sha = self.artifact()
+        entry = self.catalog_entry(archive, sha)
+        cat = self.catalog([entry, dict(entry)])
+        self.assertEqual(module.reconcile_from_catalog(self.plugin, cat)["catalog_match"],
+                         "unique_exact_identity")
+        self.assertFalse((self.plugin / module.FILENAME).exists())
+        self.assertEqual(module.reconcile_from_catalog(self.plugin, cat, True)["status"], "RESTORED")
+        with self.assertRaisesRegex(ValueError, "EXISTING_MANIFEST"):
+            module.reconcile_from_catalog(self.plugin, cat, True)
+
+    def test_catalog_unknown_and_ambiguous_fail_closed(self):
+        archive, sha = self.artifact()
+        entry = self.catalog_entry(archive, sha)
+        wrong = dict(entry, archive_sha256="0" * 64)
+        self.assertEqual(module.reconcile_from_catalog(self.plugin, self.catalog([wrong]), True)["reason"],
+                         "NO_VERIFIED_ARTIFACT")
+        other = Path(self.temp.name) / "other.zip"
+        manifest = module.build(self.plugin, "b" * 40)
+        with zipfile.ZipFile(other, "w") as package:
+            for row in manifest["package_files"]:
+                package.write(self.plugin / row["path"], module.PLUGIN + "/" + row["path"])
+            package.writestr(module.PLUGIN + "/" + module.FILENAME, json.dumps(manifest))
+        other_entry = self.catalog_entry(other, hashlib.sha256(other.read_bytes()).hexdigest(), "b" * 40)
+        self.assertEqual(module.reconcile_from_catalog(self.plugin, self.catalog([entry, other_entry]), True)["reason"],
+                         "AMBIGUOUS_TRUSTED_IDENTITY")
+        self.assertFalse((self.plugin / module.FILENAME).exists())
+
+    def test_legacy_stamp_recovery_without_legacy_new_builds(self):
+        (self.plugin / (module.PLUGIN + ".php")).write_text(HEADER.replace("0.4.131", "0.4.0-rc.119"))
+        (self.plugin / "MAD4B-RUNTIME-BUILD.txt").write_text("release=0.4.0-rc.119\\ncontract=test\\n")
+        with self.assertRaisesRegex(ValueError, "INVALID_NUMERIC"):
+            module.build(self.plugin, SHA)
+        manifest = module.build(self.plugin, SHA, legacy_recovery=True)
+        self.assertEqual(manifest["control_plane_version"], "0.4.0-rc.119")
+
     def test_recovery_rejects_extra_installed_file(self):
         archive, sha = self.artifact()
         (self.plugin / "unexpected.php").write_text("<?php")

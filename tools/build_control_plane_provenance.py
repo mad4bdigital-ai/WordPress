@@ -28,7 +28,7 @@ def digest(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
-def build(plugin_dir: Path, source_sha: str) -> dict:
+def build(plugin_dir: Path, source_sha: str, *, legacy_recovery: bool = False) -> dict:
     if not SOURCE_RE.fullmatch(source_sha):
         raise ValueError("SOURCE_SHA_MUST_BE_EXACT_COMMIT")
     if not plugin_dir.is_dir() or plugin_dir.is_symlink() or plugin_dir.name != PLUGIN:
@@ -40,10 +40,13 @@ def build(plugin_dir: Path, source_sha: str) -> dict:
     source = bootstrap.read_text(encoding="utf-8")
     version = re.search(r"(?m)^\s*\*\s*Version:\s*([^\s]+)", source)
     release = version.group(1) if version else ""
-    if not VERSION_RE.fullmatch(release):
+    if not VERSION_RE.fullmatch(release) and not (legacy_recovery and re.fullmatch(r"[0-9]+(?:\.[0-9]+){2,}-rc\.[0-9]+", release)):
         raise ValueError("INVALID_NUMERIC_PLUGIN_VERSION")
     expected_release = "release=" + release
-    if expected_release not in runtime.read_text(encoding="utf-8").splitlines():
+    runtime_stamp = runtime.read_text(encoding="utf-8")
+    if legacy_recovery:
+        runtime_stamp = runtime_stamp.replace("\\n", "\n")
+    if expected_release not in runtime_stamp.splitlines():
         raise ValueError("BUILD_RELEASE_DIFFERS_FROM_PLUGIN_HEADER")
 
     files = []
@@ -109,7 +112,7 @@ def restore_missing(plugin_dir: Path, archive: Path, source_sha: str,
         if hasher.hexdigest() != expected_sha256:
             raise ValueError("ARTIFACT_DIGEST_MISMATCH")
         stream.seek(0)
-        expected = build(plugin_dir, source_sha)
+        expected = build(plugin_dir, source_sha, legacy_recovery=True)
         target = plugin_dir / FILENAME
         if target.exists() or target.is_symlink():
             raise ValueError("EXISTING_MANIFEST_REQUIRES_REVIEW")
@@ -167,7 +170,7 @@ def restore_missing(plugin_dir: Path, archive: Path, source_sha: str,
         # Recheck the installed inventory immediately before the only write.
         # Execute while the host's existing deployment lock is held.
         if apply:
-            if build(plugin_dir, source_sha) != expected:
+            if build(plugin_dir, source_sha, legacy_recovery=True) != expected:
                 raise ValueError("INSTALLED_TREE_CHANGED_DURING_RECOVERY")
             fd, tmp = tempfile.mkstemp(prefix=".mad4b-provenance-", dir=plugin_dir)
             try:
@@ -184,15 +187,81 @@ def restore_missing(plugin_dir: Path, archive: Path, source_sha: str,
                 "status": "RESTORED" if apply else "EXACT_ARTIFACT_MATCH",
                 "source_commit_sha": source_sha,
                 "artifact_sha256": expected_sha256,
+                "build_fingerprint": original["build_fingerprint"],
+                "package_manifest_digest": original["package_manifest_digest"],
+                "artifact_identity": original["artifact_identity"],
                 "verified_files": len(expected_files),
                 "authorizing": False, "production_authorized": False,
                 "mutation_performed": apply}
 
 
+def reconcile_from_catalog(plugin_dir: Path, catalog: Path, apply: bool = False) -> dict:
+    """Select an exact package from an explicitly trusted host-maintained catalog.
+
+    A catalog must be provisioned independently of the installed plugin. A receipt
+    adjacent to an arbitrary ZIP is not, by itself, a trusted catalog entry.
+    The caller holds the deployment lock for apply; this function grants no authority.
+    """
+    if catalog.is_symlink() or not catalog.is_file():
+        raise ValueError("TRUSTED_CATALOG_REQUIRED")
+    data = json.loads(catalog.read_text(encoding="utf-8"))
+    if (not isinstance(data, dict)
+            or data.get("contract") != "mad4b.trusted-provenance-artifacts.v1"
+            or not isinstance(data.get("artifacts"), list)):
+        raise ValueError("TRUSTED_CATALOG_INVALID")
+    if not plugin_dir.is_dir() or plugin_dir.is_symlink() or plugin_dir.name != PLUGIN:
+        raise ValueError("INVALID_PLUGIN_STAGING_ROOT")
+    target = plugin_dir / FILENAME
+    if target.exists() or target.is_symlink():
+        raise ValueError("EXISTING_MANIFEST_REQUIRES_REVIEW")
+    # Inventory once to filter candidates by content, not version alone.
+    observed = build(plugin_dir, "0" * 40, legacy_recovery=True)
+    candidates = {}
+    for entry in data["artifacts"]:
+        if not isinstance(entry, dict):
+            raise ValueError("TRUSTED_CATALOG_ENTRY_INVALID")
+        source, sha = entry.get("source_commit_sha"), entry.get("archive_sha256")
+        path, version = entry.get("archive_path"), entry.get("control_plane_version")
+        fingerprint, manifest = entry.get("build_fingerprint"), entry.get("package_manifest_digest")
+        if (not isinstance(source, str) or not SOURCE_RE.fullmatch(source)
+                or not isinstance(path, str) or not Path(path).is_absolute()
+                or not isinstance(version, str)
+                or any(not isinstance(v, str) or not re.fullmatch(r"[a-f0-9]{64}", v)
+                       for v in (sha, fingerprint, manifest))):
+            raise ValueError("TRUSTED_CATALOG_ENTRY_INVALID")
+        if version == observed["control_plane_version"] and manifest == observed["package_manifest_digest"]:
+            candidates.setdefault((source, sha, fingerprint, manifest), []).append(Path(path))
+    if not candidates:
+        return {"status": "REVIEW_REQUIRED", "reason": "NO_EXACT_TRUSTED_ARTIFACT",
+                "mutation_performed": False, "authorizing": False}
+    verified = {}
+    for (source, sha, fingerprint, manifest), paths in candidates.items():
+        for path in sorted(set(paths)):
+            try:
+                result = restore_missing(plugin_dir, path, source, sha)
+                if result["build_fingerprint"] != fingerprint or result["package_manifest_digest"] != manifest:
+                    continue
+                verified.setdefault((source, fingerprint, manifest, result["artifact_identity"]),
+                                    (path, sha, result))
+            except (ValueError, OSError, zipfile.BadZipFile):
+                continue
+    if len(verified) != 1:
+        return {"status": "REVIEW_REQUIRED",
+                "reason": "AMBIGUOUS_TRUSTED_IDENTITY" if verified else "NO_VERIFIED_ARTIFACT",
+                "matching_identities": len(verified), "mutation_performed": False,
+                "authorizing": False}
+    (source, _, _, _), (path, sha, result) = next(iter(verified.items()))
+    if apply:
+        result = restore_missing(plugin_dir, path, source, sha, True)
+    return {**result, "catalog_match": "unique_exact_identity",
+            "next_action": "reobserve_runtime_without_replaying_old_checkpoint"}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--plugin-root", required=True, type=Path)
-    parser.add_argument("--source-sha", required=True)
+    parser.add_argument("--source-sha")
+    parser.add_argument("--trusted-artifact-catalog", type=Path)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--restore-from-artifact", type=Path)
     parser.add_argument("--expected-artifact-sha256")
@@ -200,6 +269,14 @@ def main() -> int:
                         help="Explicit host-side consent to restore a missing manifest only")
     args = parser.parse_args()
     try:
+        if args.trusted_artifact_catalog is not None:
+            if args.source_sha or args.restore_from_artifact or args.expected_artifact_sha256 or args.verify:
+                raise ValueError("CATALOG_MODE_ARGUMENT_CONFLICT")
+            result = reconcile_from_catalog(args.plugin_root, args.trusted_artifact_catalog, args.apply)
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result["status"] != "REVIEW_REQUIRED" else 3
+        if not args.source_sha:
+            raise ValueError("SOURCE_SHA_MUST_BE_EXACT_COMMIT")
         if args.restore_from_artifact is not None:
             result = restore_missing(args.plugin_root, args.restore_from_artifact,
                                      args.source_sha.lower(), args.expected_artifact_sha256,
