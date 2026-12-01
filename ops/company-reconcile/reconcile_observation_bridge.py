@@ -28,14 +28,22 @@ def bridge(resource, planner):
     if resource.get("target_site_uuid") != target["site_uuid"] or resource.get("target_origin") != target["origin"] or resource.get("target_environment") != target["environment"]:
         raise ValueError("TARGET_IDENTITY_DRIFT")
     checks = resource.get("checks")
-    if not isinstance(checks, dict):
-        raise ValueError("CHECKS_NOT_OBJECT")
+    if not isinstance(checks, (dict, list)):
+        raise ValueError("CHECKS_NOT_COLLECTION")
+    if isinstance(checks, list) and any(not isinstance(row, dict) or not isinstance(row.get("check"), str) for row in checks):
+        raise ValueError("INVALID_CHECK_ROWS")
     if not isinstance(resource.get("source_inventory_sha256"), str) or not isinstance(resource.get("target_inventory_sha256"), str):
         raise ValueError("MISSING_RESOURCE_DIGESTS")
-    # The two tools can use different source bindings; do not assert parity unless both are present.
+    # Resource inventories are Central-sourced; a Wayfa-sourced planner is not a like-for-like comparison.
+    source_uuid = resource.get("source_site_uuid")
+    if not isinstance(source_uuid, str) or not source_uuid.strip():
+        raise ValueError("RESOURCE_SOURCE_UNBOUND")
+    source_aligned = source_uuid == planner["source"]["site_uuid"]
     return {"contract": CONTRACT, "resource_evidence_sha256": canonical_digest(resource),
             "planner_evidence_sha256": canonical_digest(planner),
             "target": target, "resource_check_count": len(checks),
+            "source_identity_aligned": source_aligned,
+            "source_comparison_state": "SAME_SOURCE_IDENTITY" if source_aligned else "DIFFERENT_SOURCE_IDENTITY",
             "planner_candidate_count": planner["candidate_count"],
             "planner_ambiguous_count": planner["ambiguous_count"],
             "planner_unresolved_count": planner["unresolved_count"],
