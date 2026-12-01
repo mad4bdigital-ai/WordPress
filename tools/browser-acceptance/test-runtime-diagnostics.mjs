@@ -15,3 +15,8 @@ assert.deepEqual(compareLayoutContract(baseline,[{id:'a',visible:true,gap:100,ov
 assert.deepEqual(compareLayoutContract(baseline,[]),[]);
 assert.deepEqual(compareLayoutContract(baseline,[{id:'a',visible:true,gap:20,overlap:false}]).map(x=>x.status),['passed','passed','passed']);
 console.log('PASS source-backed layout comparison, missing and intended differences');
+
+import {compareInteractionContract} from './runtime-diagnostics.mjs';
+assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'},{id:'b',kind:'accordion',status:'failed'}],[{id:'a',kind:'tab',status:'failed'},{id:'b',kind:'accordion',status:'passed'}]),[{component:'a',kind:'tab_runtime_regression',status:'failed'}]);
+assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[]);
+console.log('PASS source-backed interaction regression and uncertain evidence');

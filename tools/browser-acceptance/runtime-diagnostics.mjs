@@ -29,7 +29,29 @@ export function compareLayoutContract(expected,actual){
  if(typeof x.overlap==='boolean'&&typeof y.overlap==='boolean'&&!x.overlap)result.push({component:x.id,kind:'layout_overlap',status:y.overlap?'failed':'passed'});
  }return result;
 }
-export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],viewport={width:427,height:952},env=process.env,settleMs=6000}){
+export function compareInteractionContract(expected,actual){
+ const result=[];for(const x of expected){const y=actual.find(v=>v.id===x.id&&v.kind===x.kind);if(!y||x.status!=='passed'||!['passed','failed'].includes(y.status))continue;result.push({component:x.id,kind:x.kind+'_runtime_regression',status:y.status});}return result;
+}
+// Only explicit local UI relationships; never submit forms or click arbitrary links.
+export async function observeLocalInteractions(page){
+ const probes=await page.evaluate(()=>{const result=[];const ids=new Set();for(const e of document.querySelectorAll('[role=tab][aria-controls],button[aria-expanded][aria-controls],summary')){
+  if(!e.getClientRects().length||e.closest('form')||e.matches(':disabled')||e.tagName==='BUTTON'&&e.type==='submit')continue;
+  const owner=e.closest('[data-id]')?.getAttribute('data-id');if(!owner||!/^[a-zA-Z0-9_-]+$/.test(owner))continue;
+  const controls=e.getAttribute('aria-controls');const kind=e.matches('summary')?'accordion':e.getAttribute('role')==='tab'?'tab':'disclosure';
+  if(kind==='accordion'&&e.parentElement?.tagName!=='DETAILS')continue;
+  if(kind!=='accordion'&&(!controls||!document.getElementById(controls)||!e.id||document.querySelectorAll('[id]').length===0))continue;
+  if(kind==='tab'&&e.getAttribute('aria-selected')!=='false')continue;
+  const key=owner+':'+kind;if(ids.has(key))continue;ids.add(key);result.push({id:key,kind,elementId:e.id,owner,controls});if(result.length>=12)break;
+ }return result;});
+ const results=[];for(const p of probes){let status='unknown';try{
+ const locator=p.kind==='accordion'?page.locator(`[data-id="${p.owner}"] details > summary`).first():page.locator('[id='+JSON.stringify(p.elementId)+']');
+ if(await locator.count()!==1)continue;
+ const read=()=>locator.evaluate(e=>{if(e.matches('summary'))return String(e.parentElement.open);const attr=e.getAttribute('role')==='tab'?'aria-selected':'aria-expanded';return e.getAttribute(attr);});
+ const before=await read();if(!['true','false'].includes(before))continue;
+ await locator.click({timeout:2000});await page.waitForTimeout(450);const after=await read();status=after!==before&&['true','false'].includes(after)?'passed':'failed';
+ }catch{/* blocked or detached is not conclusive */}results.push({id:p.id,kind:p.kind,status});}return results;
+}
+export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
@@ -67,6 +89,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   for(const check of compareLayoutContract(expectedLayout,layout))out.add('layout',check.kind,check.component,check.status);
   const checks=await page.evaluate(()=>{const result=[];const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';const component=e=>e.closest('[data-id]')?.getAttribute('data-id')||e.tagName.toLowerCase();for(const e of document.querySelectorAll('input:not([type=hidden]),textarea,select'))if(visible(e))result.push({kind:'form_identity_missing',component:component(e),status:e.id||e.name?'passed':'failed'});for(const e of document.querySelectorAll('img[loading=lazy]'))if(visible(e))result.push({kind:'lazy_image_dimensions_missing',component:component(e),status:e.hasAttribute('width')&&e.hasAttribute('height')?'passed':'failed'});return result.slice(0,500);});
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
-  return {...out.packet(),layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  const interactions=probeInteractions?await observeLocalInteractions(page):[];
+  for(const check of compareInteractionContract(expectedInteractions,interactions))out.add('widget',check.kind,check.component,check.status);
+  return {...out.packet(),interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }
