@@ -39,6 +39,7 @@ $routes = rest_get_server()->get_routes();
 if (!isset($routes["/wp/v2/types"])) { fwrite(STDERR, "Core REST route missing\\n"); exit(5); }
 $plan = json_decode(file_get_contents("/tmp/mad4b-runtime-plan.json"), true);
 foreach ($plan["plugins"] as $plugin) {
+    if (empty($plugin["probes_configured"])) { fwrite(STDERR, "No vendor-specific probes configured for " . $plugin["slug"] . "\\n"); exit(8); }
     foreach ($plugin["abilities"] as $name) {
         if (!isset($abilities[$name])) { fwrite(STDERR, "Missing ability: " . $name . "\\n"); exit(6); }
     }
