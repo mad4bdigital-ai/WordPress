@@ -1,0 +1,39 @@
+<?php
+// Standalone smoke test: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+define('ABSPATH', __DIR__);
+$GLOBALS['hooks'] = [];
+$GLOBALS['settings'] = [];
+$GLOBALS['option'] = [];
+function add_action($name, $callback) { $GLOBALS['hooks'][$name] = $callback; }
+function get_option($name, $default = []) {
+    if ($name === 'home') return 'https://example.test';
+    return $GLOBALS['option'];
+}
+function wp_parse_url($url) { return parse_url($url); }
+function get_theme_mod($name, $default) { return $default; }
+function apply_filters($name, $value) { return $value; }
+function wp_register_style(...$args) { $GLOBALS['registered'][] = $args[0]; }
+function wp_enqueue_style($name) { $GLOBALS['enqueued'][] = $name; }
+function wp_add_inline_style($name, $css) { $GLOBALS['css'][] = $css; }
+function wp_get_environment_type() { return 'production'; }
+function wp_is_uuid($value) { return true; }
+class MAD4B_Experience { const VERSION = '1.2.8'; }
+require __DIR__ . '/../src/shared/class-mad4b-experience-site-scope.php';
+require __DIR__ . '/../src/shared/class-mad4b-experience-system-pages.php';
+foreach (['admin_enqueue_scripts', 'login_enqueue_scripts', 'admin_init', 'admin_menu'] as $hook) {
+    if (!isset($GLOBALS['hooks'][$hook])) throw new RuntimeException('Missing hook '.$hook);
+}
+MAD4B_Experience_System_Pages::admin_styles();
+MAD4B_Experience_System_Pages::login_styles();
+if (!empty($GLOBALS['enqueued'])) throw new RuntimeException('Disabled surfaces must not enqueue');
+if (MAD4B_Experience_System_Pages::sanitize_settings('bad') !== ['admin'=>0,'login'=>0]) {
+    throw new RuntimeException('Invalid settings not normalized');
+}
+$GLOBALS['option'] = ['admin'=>1, 'login'=>1];
+MAD4B_Experience_System_Pages::admin_styles();
+MAD4B_Experience_System_Pages::login_styles();
+if (count($GLOBALS['enqueued']) !== 2) throw new RuntimeException('Enabled surfaces must enqueue');
+foreach ($GLOBALS['css'] as $css) {
+    if (!str_contains($css, '#2563eb')) throw new RuntimeException('Brand color missing');
+}
+echo "System surfaces smoke PASS\n";
