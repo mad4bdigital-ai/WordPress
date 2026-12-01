@@ -72,3 +72,8 @@ assert "'offset'=>$page*250" not in s
 
 for blocker in ("taxonomy_link_resolution_failed:","taxonomy_translation_resolution_failed:","taxonomy_translation_link_failed:"):
     assert blocker in s, blocker
+
+assert "public_permalink_resolution_failed:" in s
+assert "public_translation_permalink_failed:" in s
+
+assert "dependency_permalink_resolution_failed:" in s

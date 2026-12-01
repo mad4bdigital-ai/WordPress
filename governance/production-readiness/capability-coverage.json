@@ -29089,6 +29089,48 @@
       "review_rationale": "Do not silently omit WordPress taxonomy URLs or WPML term translation URLs when resolution fails; flag explicit blockers so browser scope cannot be certified complete.",
       "coverage_reuse_rationale": "Existing browser scope and localization controls apply.",
       "execution_note": "PHP lint, browser impact contract, receipt runtime pass; live WPML evidence still required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "66d1c1418e8f6a147a2580b83d45637c52447ac7",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reject complete browser impact inventory when published WordPress permalink or WPML published translation permalink cannot be resolved.",
+      "coverage_reuse_rationale": "Existing browser scope and localization controls apply.",
+      "execution_note": "PHP lint, source contract, receipt runtime pass; live verification required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "bce396a2669d920b9cd11c277a7c313e618db389",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Mark impact inventory incomplete when a published public Elementor dependent node has no resolvable permalink; do not silently discard affected pages.",
+      "coverage_reuse_rationale": "Existing browser impact and localization controls apply.",
+      "execution_note": "PHP lint and source/runtime contract pass; Elementor Pro context-dependent condition matching remains blocked pending live evidence."
     }
   ],
   "code_change_rules": {

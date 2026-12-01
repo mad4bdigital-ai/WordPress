@@ -161,6 +161,54 @@ if(str_starts_with($case,'shared-asset-')){
 }
 
 
+
+if($case==='canonical_rate_origin'){
+ class WP_Term {
+  public function __construct(public int $term_id,public string $taxonomy,public int $parent,public string $name){}
+ }
+ $GLOBALS['terms']=[11=>new WP_Term(11,'destinations',1,'Cairo'),
+   12=>new WP_Term(12,'location_jet',1,'Legacy Cairo'),
+   13=>new WP_Term(13,'category',1,'Unrelated'),
+   14=>new WP_Term(14,'destinations',0,'Egypt'),
+   15=>new WP_Term(15,'destinations',1,'Country'),
+   16=>new WP_Term(16,'destinations',1,'Le Caire')];
+ function get_term($id,$taxonomy=''){
+  if($taxonomy!=='destinations')throw new RuntimeException('unscoped term lookup');
+  return $GLOBALS['terms'][$id]??null;
+ }
+ function get_term_meta($id,$key,$single){return $id===15?'country':'city';}
+ function get_post_meta($id,$key,$single){
+  return match($key){
+   'related_tour_id'=>100,
+   'tour_origin_location_term'=>$GLOBALS['origin']??11,
+   'tour_origin_address'=>$GLOBALS['address']??0,
+   default=>'',
+  };
+ }
+ function get_post_type($id){return $id===100?'tours-and-activities':'';}
+ function get_post_status($id){return 'publish';}
+ function apply_filters($tag,$value,...$args){
+  return match($tag){
+   'wpml_current_language'=>$GLOBALS['language']??null,
+   'wpml_object_id'=>$GLOBALS['translated']??0,
+   default=>$value,
+  };
+ }
+ require dirname($root).'/mad4b-commerce/modules/commerce/313-mad4b-rate-departure-governance.php';
+ $c='MAD4B_Rate_Departure_Details_V1';
+ if($c::valid_origin_term(11)->term_id!==11)throw new RuntimeException('canonical origin');
+ foreach([0,12,13,14,15,999] as $id)if($c::valid_origin_term($id)!==null)throw new RuntimeException('invalid origin '.$id);
+ if($c::origin(101)!=='Cairo')throw new RuntimeException('native rate origin');
+ $GLOBALS['origin']=12;
+ if($c::origin(101)!=='')throw new RuntimeException('legacy origin rendered');
+ $GLOBALS['address']=11;
+ if($c::origin(101)!=='Cairo')throw new RuntimeException('canonical fallback');
+ $GLOBALS['language']='fr';$GLOBALS['translated']=16;
+ if($c::origin(101)!=='Le Caire')throw new RuntimeException('canonical translation');
+ $GLOBALS['translated']=12;
+ if($c::origin(101)!=='Cairo')throw new RuntimeException('legacy translation accepted');
+ echo 'CANONICAL_RATE_ORIGIN_PASS'.PHP_EOL;exit;
+}
 if($case==='legacy_redirect'){
  class WP_Term {
   public function __construct(public int $term_id, public string $taxonomy='destinations', public int $term_taxonomy_id=900){}
@@ -184,7 +232,14 @@ if($case==='legacy_redirect'){
  function get_term_link($term){return $GLOBALS['url'];}
  require $root.'/modules/compat/destination-compatibility-runtime.php';
  function expect_target($uri,$expected){if(mad4b_legacy_destination_redirect_target_v1($uri)!==$expected)throw new RuntimeException('redirect target '.$uri);}
- if(mad4b_legacy_destination_redirect_map_v1()!==null)throw new RuntimeException('absent map changes existing migration');
+ if(mad4b_legacy_destination_redirect_map_v1()!==null)throw new RuntimeException('unexpected alias map');
+ // No implicit historical target or language handler remains.
+ foreach(['/locations','/locations/east-bank-of-the-nile-river-in-luxor',
+   '/fr/locations/rive-est-du-nil-a-louxor','/ar/locations/مدينة'] as $uri)expect_target($uri,'');
+ if(isset($GLOBALS['hooks']['template_redirect'][0])||
+    isset($GLOBALS['hooks']['template_redirect'][-11000])||
+    isset($GLOBALS['hooks']['init'][50]))throw new RuntimeException('historical fixed redirect still registered');
+ if(count($GLOBALS['hooks']['template_redirect'][-12000]??[])!==1)throw new RuntimeException('optional explicit alias handler absent');
  $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=['/locations'=>912,'/es/locations/ciudad'=>912,'/locations/مدينة'=>912,'/locations/wrong'=>913];
  expect_target('/locations/','https://fixture.invalid/destination/fixture/');
  expect_target('/es/locations/ciudad?x=1','https://fixture.invalid/destination/fixture/');

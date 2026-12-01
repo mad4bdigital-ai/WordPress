@@ -48,10 +48,10 @@ add_filter('rewrite_rules_array',static function($rules){
 
 
 /**
- * Explicit per-installation redirect mapping. Until an administrator migrates
- * the historical aliases, retain the existing compatibility behavior.
- * Once configured, even an empty map is authoritative: no fixed-ID fallback.
- * Resolve only exact location aliases to eligible local destination terms.
+ * Optional explicit per-installation SEO aliases. An absent or empty map
+ * means no redirect. The retired Locations CPT, historical term IDs and
+ * fixed language lists are not runtime dependencies.
+ * Resolve only exact aliases to eligible local destination terms.
  */
 function mad4b_legacy_destination_redirect_map_v1(): ?array {
     $map=get_option('mad4b_legacy_location_redirects_v1',null);
@@ -163,45 +163,6 @@ add_action('template_redirect',static function(){
     if($target!==''&&wp_safe_redirect($target,301,'MAD4B-Local-Destination-Alias'))exit;
 },-12000);
 
-// Migrated from 098-lab-location-legacy-redirect.php
-
-/** LAB-only historical location permalink canonicalization independent of CPT records. */
-add_action('template_redirect',static function(){
- if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)||is_admin())return;
- if(mad4b_legacy_destination_redirect_map_v1()!==null)return;
- $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
- if(!preg_match('~^/(?:(en|fr|de|es|it|ar)/)?locations/([^/]+)/?$~u',$path,$m))return;
- $language=!empty($m[1])?$m[1]:'en';
- $slug=rawurldecode($m[2]);
- $map=[
-  'en'=>['east-bank-of-the-nile-river-in-luxor'=>2308,'west-bank-of-the-nile-river-in-luxor'=>2309],
-  'fr'=>['rive-est-du-nil-a-louxor'=>2746,'rive-ouest-du-nil-a-louxor'=>2747],
-  'de'=>['rive-est-du-nil-a-louxor'=>2749,'westufer-des-nils-in-luxor'=>2750],
-  'es'=>['orilla-oriental-del-rio-nilo-en-luxor'=>2635,'orilla-oeste-del-rio-nilo-en-luxor'=>2645],
-  'ar'=>['الضفة-الشرقية-لنهر-النيل-في-الأقصر'=>2382,'الضفة-الغربية-لنهر-النيل-في-الأقصر'=>2387]
- ];
- $id=$map[$language][$slug]??null;
- if(!$id)return;
- do_action('wpml_switch_language',$language);
- $target=get_term_link($id,'destinations');
- if(is_wp_error($target))return;
- wp_safe_redirect($target,301,'ETG-LAB-Independent-Locations');exit;
-},0);
-/* Handle historic links for WPML-hidden languages before WPML's front-end redirect. */
-add_action('init',static function(){
- if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)||is_admin())return;
- if(mad4b_legacy_destination_redirect_map_v1()!==null)return;
- $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
- if(!preg_match('~^/(fr|de|ar)/locations/([^/]+)/?$~u',$path,$m))return;
- $slug=rawurldecode($m[2]);$lang=$m[1];
- $map=['fr'=>['rive-est-du-nil-a-louxor'=>2746,'rive-ouest-du-nil-a-louxor'=>2747],'de'=>['rive-est-du-nil-a-louxor'=>2749,'westufer-des-nils-in-luxor'=>2750],'ar'=>['الضفة-الشرقية-لنهر-النيل-في-الأقصر'=>2382,'الضفة-الغربية-لنهر-النيل-في-الأقصر'=>2387]];
- $id=$map[$lang][$slug]??null;if(!$id)return;
- do_action('wpml_switch_language',$lang);$target=get_term_link($id,'destinations');
- if(is_wp_error($target))return;
- wp_safe_redirect($target,301,'ETG-LAB-Hidden-Legacy-Locations');exit;
-},50);
-
-
 // Migrated from 099-lab-destinations-archive-router.php
 
 /** Isolated ETG WooCommerce Lab: render destinations archive before Woo product archive selection. */
@@ -218,20 +179,6 @@ add_action('wp_enqueue_scripts', static function() {
     Elementor\Plugin::instance()->frontend->enqueue_styles();
     Elementor\Plugin::instance()->frontend->enqueue_scripts();
 }, 999);
-
-/* Stable legacy Locations archive redirect. Applies to archive root only. */
-add_action('template_redirect', static function () {
-    if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) || is_admin()) return;
-    if(mad4b_legacy_destination_redirect_map_v1()!==null)return;
-    $path = wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-    if (!in_array($path, ['/locations', '/locations/'], true)) return;
-    $term = get_term(665, 'destinations');
-    if (!$term || is_wp_error($term)) return;
-    $url = get_term_link($term, 'destinations');
-    if (is_wp_error($url)) return;
-    wp_safe_redirect($url, 301, 'Lab-Legacy-Geo-Archive');
-    exit;
-}, -11000);
 
 /** Preserve Astra's Elementor full-width archive layout for migrated taxonomy.
  * Previous local-only archive bypassed Theme Builder at template_redirect,
