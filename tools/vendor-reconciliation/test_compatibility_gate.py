@@ -8,13 +8,13 @@ spec.loader.exec_module(gate)
 
 
 def package():
-    return {"packages": [{"slug": "fluent-crm", "sha256": "a" * 64,
+    return {"packages": [{"slug": "fluent-crm", "sha256": "a" * 64, "version": "3.3.5",
                           "approved_for_deployment": False, "comparison": {"status": "compared"}}]}
 
 
 def evidence():
-    return {"environment": {"wordpress_version": "7.1", "php_version": "8.5"},
-            "plugins": {"fluent-crm": {key: True for key in gate.REQUIRED}}}
+    return {"schema_version": 1, "environment": {"wordpress_version": "7.1", "php_version": "8.5"},
+            "plugins": {"fluent-crm": {**{key: True for key in gate.REQUIRED}, "package_sha256": "a" * 64, "version": "3.3.5"}}}
 
 
 class CompatibilityGateTests(unittest.TestCase):
@@ -33,6 +33,11 @@ class CompatibilityGateTests(unittest.TestCase):
         p = package()
         p["packages"][0]["comparison"]["status"] = "local_source_not_supplied"
         self.assertFalse(gate.assess(p, evidence())["eligible"])
+
+    def test_wrong_package_hash_fails(self):
+        e = evidence()
+        e["plugins"]["fluent-crm"]["package_sha256"] = "b" * 64
+        self.assertFalse(gate.assess(package(), e)["eligible"])
 
     def test_empty_report_fails(self):
         self.assertFalse(gate.assess({"packages": []}, evidence())["eligible"])
