@@ -816,10 +816,15 @@ function native_destinations_general_archive_url(string $language):string {
 	// Dedicated published Elementor/WordPress page takes over automatically.
 	foreach(['destinations','destination','explore-destinations'] as $path) {
 		$page=get_page_by_path($path,OBJECT,'page');
-		if(!$page instanceof WP_Post || $page->post_status!=='publish')continue;
+		if(!$page instanceof WP_Post || $page->post_status!=='publish'
+			|| $page->post_password!=='' || !is_post_publicly_viewable($page))continue;
 		$local_id=(int)apply_filters('wpml_object_id',$page->ID,'page',false,$language);
 		if(!$local_id)continue;
-		$url=get_permalink($local_id);
+		$translated=get_post($local_id);
+		if(!$translated instanceof WP_Post || $translated->post_type!=='page'
+			|| $translated->post_status!=='publish' || $translated->post_password!==''
+			|| !is_post_publicly_viewable($translated))continue;
+		$url=get_permalink($translated);
 		if(is_string($url)&&$url)return $url;
 	}
 	// No published dedicated Destinations archive yet. The user's existing
