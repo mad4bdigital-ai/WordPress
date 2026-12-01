@@ -55,4 +55,10 @@ $orphan_adapter = new class extends MAD4B_Test_Adapter {
 };
 $orphan = MAD4B_SCP_Adapter_Ability_Contract_Check::compare( array( $orphan_adapter ), $baseline );
 if ( array_column( $orphan, 'reason' ) !== array( 'orphan_rollback_contract' ) ) throw new RuntimeException( 'Orphan rollback not detected' );
+// The skill read-only MCP endpoint must declare the same non-public surface
+// used by adapter contract introspection; avoid silent metadata drift.
+$skill_source = file_get_contents( dirname( __DIR__ ) . '/includes/class-mad4b-scp-skill-abilities.php' );
+if ( false === $skill_source || false === strpos( $skill_source, "'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' )" ) ) {
+    throw new RuntimeException( 'Skill tool lost explicit private read-only surface' );
+}
 echo "PASS adapter runtime surface and rollback drift negative fixtures\n";
