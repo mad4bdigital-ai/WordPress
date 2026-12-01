@@ -215,7 +215,7 @@ jobs:
               exact_checked_out_git_source(name)
               if name.endswith("/rebind-delivery.py"):
                   old_sha = hashlib.sha1(
-                      b"blob " + str(len(previous)).encode("ascii") + b"\\0" + previous
+                      b"blob " + str(len(previous)).encode("ascii") + b"\0" + previous
                   ).hexdigest()
                   if (old_sha != "339208a6b2a51c235093fa1b8745ec46309cc068" or
                       exact_checked_out_git_source(name) !=
