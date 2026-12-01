@@ -6,7 +6,16 @@
  */
 defined('ABSPATH') || exit;
 
-require_once dirname(__DIR__, 2) . '/mad4b-site-control-plane/includes/trait-mad4b-scp-company-email-routing-preview.php';
+// Compatibility with an independently updated Core. The release mirror
+// is byte-identical to the canonical source and has no registration hooks.
+if (!trait_exists('MAD4B_SCP_Company_Email_Routing_Preview', false)) {
+    $preview_provider = dirname(__DIR__, 2) . '/mad4b-site-control-plane/includes/trait-mad4b-scp-company-email-routing-preview.php';
+    if (!is_file($preview_provider) || !is_readable($preview_provider)) {
+        $preview_provider = __DIR__ . '/release-compat/trait-mad4b-scp-company-email-routing-preview.php';
+    }
+    require_once $preview_provider;
+}
+
 
 final class MAD4B_SCP_Company_Email_Routing {
     use MAD4B_SCP_Company_Email_Routing_Preview;

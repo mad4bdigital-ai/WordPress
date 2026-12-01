@@ -67,13 +67,33 @@ if(!function_exists('str_contains')){function str_contains($s,$n){return strpos(
 if(!function_exists('str_ends_with')){function str_ends_with($s,$n){return substr($s,-strlen($n))===$n;}}
 $GLOBALS['test_env']='production';
 $GLOBALS['opts']=[];$GLOBALS['actions']=[];$GLOBALS['filters']=[];$GLOBALS['routes']=[];
-$addon_preview=($argv[1]??'')==='addon-preview';
+$addon_preview=in_array(($argv[1]??''),['addon-preview','addon-legacy-core'],true);
+$legacy_core=($argv[1]??'')==='addon-legacy-core';
 $owner_root=dirname(__DIR__).'/wp-content/plugins/';
 $owner_file=$owner_root.($addon_preview?'mad4b-company-portfolio-manager':'mad4b-site-control-plane').'/includes/class-mad4b-scp-company-email-routing.php';
+$canonical_preview=MAD4B_SCP_DIR.'includes/trait-mad4b-scp-company-email-routing-preview.php';
+$release_mirror=$owner_root.'mad4b-company-portfolio-manager/includes/release-compat/trait-mad4b-scp-company-email-routing-preview.php';
+email_assert(hash_file('sha256',$canonical_preview)===hash_file('sha256',$release_mirror),
+ 'Release compatibility mirror must exactly match canonical preview');
+$expected_preview=$canonical_preview;
+if ($legacy_core) {
+ // Isolated plugin tree, not a modification of installed WordPress or source.
+ $fixture=sys_get_temp_dir().'/mad4b-preview-'.bin2hex(random_bytes(8));
+ $fixture_addon=$fixture.'/mad4b-company-portfolio-manager/includes';
+ if (!mkdir($fixture_addon.'/release-compat',0700,true)) throw new RuntimeException('Fixture mkdir failed');
+ $local=$fixture_addon.'/class-mad4b-scp-company-email-routing.php';
+ $expected_preview=$fixture_addon.'/release-compat/trait-mad4b-scp-company-email-routing-preview.php';
+ register_shutdown_function(static function()use($fixture,$fixture_addon,$local,$expected_preview){
+  foreach ([$local,$expected_preview] as $file) if(is_file($file)) unlink($file);
+  foreach ([$fixture_addon.'/release-compat',$fixture_addon,dirname($fixture_addon),$fixture] as $dir) if(is_dir($dir)) rmdir($dir);
+ });
+ if (!copy($owner_file,$local)||!copy($release_mirror,$expected_preview))throw new RuntimeException('Fixture copy failed');
+ $owner_file=$local;
+}
 require $owner_file;
 foreach (['identity','resolve'] as $method) {
  email_assert(realpath((new ReflectionMethod('MAD4B_SCP_Company_Email_Routing',$method))->getFileName())===
-  realpath(MAD4B_SCP_DIR.'includes/trait-mad4b-scp-company-email-routing-preview.php'),
+  realpath($expected_preview),
   'Canonical preview method owner mismatch');
 }
 

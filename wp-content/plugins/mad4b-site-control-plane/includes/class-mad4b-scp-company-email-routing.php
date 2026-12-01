@@ -6,7 +6,9 @@
  */
 defined('ABSPATH') || exit;
 
-require_once __DIR__ . '/trait-mad4b-scp-company-email-routing-preview.php';
+if (!trait_exists('MAD4B_SCP_Company_Email_Routing_Preview', false)) {
+    require_once __DIR__ . '/trait-mad4b-scp-company-email-routing-preview.php';
+}
 
 final class MAD4B_SCP_Company_Email_Routing {
     use MAD4B_SCP_Company_Email_Routing_Preview;
