@@ -197,10 +197,17 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if(!is_post_type_viewable($type))continue;
             if(!empty($type->has_archive))$add(get_post_type_archive_link($type->name));
             // Enumerate every published public object in deterministic, bounded SQL pages.
-            $page=1;$last_post_id=0;
+            $last_post_id=0;
             do{
-                $posts=get_posts(['post_type'=>$type->name,'post_status'=>'publish','posts_per_page'=>250,'paged'=>$page++,'orderby'=>'ID','order'=>'ASC','fields'=>'ids','suppress_filters'=>true]);
-                if(is_wp_error($posts)||!is_array($posts)){$blockers[]='public_content_inventory_failed:'.$type->name;break;}
+                // Keyset pagination avoids increasingly expensive OFFSET scans on large sites.
+                // Query the canonical posts table without language filtering; WPML URLs
+                // are expanded explicitly below.
+                global $wpdb;
+                $posts=$wpdb->get_col($wpdb->prepare(
+                    "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND ID > %d ORDER BY ID ASC LIMIT 250",
+                    $type->name,$last_post_id
+                ));
+                if(!is_array($posts)||$wpdb->last_error){$blockers[]='public_content_inventory_failed:'.$type->name;break;}
                 if($posts&&((int)reset($posts)<=$last_post_id||(int)end($posts)<=$last_post_id)){$blockers[]='public_content_inventory_nonprogress:'.$type->name;break;}
                 if($posts)$last_post_id=(int)end($posts);
                 foreach($posts as $post_id){$add(get_permalink($post_id));
