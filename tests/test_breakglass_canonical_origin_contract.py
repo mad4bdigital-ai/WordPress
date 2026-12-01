@@ -40,7 +40,9 @@ def has_exact_enrolled_breakglass_binding(source: str) -> bool:
         "'profile_digest' => $profile_binding['profile_digest']",
         "'origin' => $profile_binding['origin']",
     ]
-    if any(method.count(phrase) != 1 for phrase in matches):
+    if any(method.count(phrase) != (
+        2 if phrase == "$site = $profile_binding['origin'];" else 1
+    ) for phrase in matches):
         return False
     start = method.index("} elseif ( 'breakglass' === $ticket_class")
     end = method.index("\n\t\t$approval_binding = ", start)
