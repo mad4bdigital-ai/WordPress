@@ -10,11 +10,18 @@ define('DB_PASSWORD','');
 define('DB_HOST','localhost:/fixture-socket/db.sock');
 define('DB_CHARSET','utf8mb4');
 define('DB_COLLATE','');
-define('WP_INSTALLING',true);
+$phase = $argv[1] ?? 'content';
+if (!in_array($phase, ['content','portfolio-install','portfolio-activate','portfolio-fresh'], true))
+    throw new RuntimeException('INVALID_FIXTURE_PHASE');
+define('WP_INSTALLING',in_array($phase,['content','portfolio-install'],true));
+if ($phase !== 'content') {
+    define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+    define('WP_HTTP_BLOCK_EXTERNAL',true);
+}
 define('WP_DEBUG',false);
 define('DISABLE_WP_CRON',true);
-define('WP_HOME','http://fixture.invalid');
-define('WP_SITEURL','http://fixture.invalid');
+define('WP_HOME',$phase==='content'?'http://fixture.invalid':'https://fixture.invalid');
+define('WP_SITEURL',WP_HOME);
 $table_prefix='fixture_';
 $_SERVER['HTTP_HOST']='fixture.invalid';
 $_SERVER['REQUEST_URI']='/';
@@ -25,6 +32,54 @@ global $wpdb;
 function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
+if ($phase !== 'content') {
+    if ($phase === 'portfolio-install') {
+        $count=$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()');
+        check(in_array($count,[0,'0'],true)&&!$wpdb->last_error,'empty portfolio database');
+        $result=wp_install('MAD4B fixture','fixtureadmin','fixture@example.invalid',false,'',bin2hex(random_bytes(20)));
+        check(!is_wp_error($result),'portfolio installation');
+        exit;
+    }
+    require_once ABSPATH.'wp-admin/includes/plugin.php';
+    $vendor=['jet-engine/jet-engine.php','sitepress-multilingual-cms/sitepress.php','woocommerce/woocommerce.php'];
+    $first=['mad4b-site-control-plane','mad4b-platform','mad4b-company-portfolio-manager','mad4b-content-creation-control','mad4b-commerce','mad4b-experience'];
+    $all=[];
+    foreach(get_plugins() as $path=>$meta) {
+        $parts=explode('/',$path);
+        if(count($parts)===2&&str_starts_with($parts[0],'mad4b-')&&$parts[1]===$parts[0].'.php')$all[]=$parts[0];
+    }
+    check(count($all)>0,'discovered MAD4B plugin entrypoints');
+    $expected=array_merge($vendor,array_map(static fn($s)=>$s.'/'.$s.'.php',array_unique(array_merge($first,$all))));
+    if ($phase === 'portfolio-activate') {
+        wp_set_current_user(1);
+        check(current_user_can('activate_plugins'),'native fixture administrator');
+        foreach($expected as $path) {
+            explain(validate_plugin_requirements($path));
+            $result=activate_plugin($path,'',false,false);
+            // WordPress reports unexpected output after some activation hooks
+            // have already persisted activation. Retain it as a warning receipt.
+            if(is_wp_error($result)) {
+                if($result->get_error_code()!=='unexpected_output'||!is_plugin_active($path))
+                    explain($result);
+                echo 'ACTIVATION_WARNING '.$path.' unexpected_output'.PHP_EOL;
+            }
+            check(is_plugin_active($path),'activated '.$path);
+        }
+        exit;
+    }
+    $active=get_option('active_plugins',[]);
+    check(!array_diff($expected,$active)&&!array_diff($active,$expected),'exact active portfolio');
+    check(!MAD4B_SCP_Site_Profile::configured(),'no central enrollment');
+    check(!MAD4B_SCP_Skill_Registry::catalog_enabled(),'central catalog remains disabled');
+    check(class_exists('MAD4B_Shared_Social_Rail',false)&&MAD4B_Shared_Social_Rail::scope(),'native social rail');
+    check(class_exists('MAD4B_Tour_Single_CSS_Stability_V1',false)&&has_action('wp',[MAD4B_Tour_Single_CSS_Stability_V1::class,'install'])!==false,'native CSS owner');
+    check(shortcode_exists('extra_select_actions'),'native extra selection');
+    check(class_exists('WooCommerce',false)&&class_exists('MAD4B_Country_Switcher',false)&&shortcode_exists('mad4b_country_switcher'),'native Country Switcher');
+    check(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||!MAD4B_COMMERCE_RUNTIME_ENABLED,'no Commerce execution mode selected');
+    echo 'PORTFOLIO_ACTIVATION_PASS mad4b='.count($all).' total='.count($active).' env='.wp_get_environment_type().PHP_EOL;
+    exit;
+}
+
 $count=$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()');
 if (!in_array($count,[0,'0'],true) || $wpdb->last_error)
     throw new RuntimeException('EMPTY_FIXTURE_DATABASE_REQUIRED');
