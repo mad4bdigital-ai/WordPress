@@ -12,7 +12,7 @@ add_action('wp_enqueue_scripts',static function():void {
  global $wp_the_query;
  $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
  $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
- if ((!$commerce && !$presentation) ||
+ if (!in_array(MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode(),['commerce','presentation'],true) ||
    !$wp_the_query instanceof WP_Query ||
    !$wp_the_query->is_singular('tours-and-activities')) return;
  // Tenant presentation may only project the existing Form 6 when its
