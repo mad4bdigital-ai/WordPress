@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import re
+import runpy
 import subprocess
 import stat
 import sys
@@ -330,6 +331,40 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
     return False
 
 
+def matches_reviewed_ci_delivery_successor(repo: Path, path: str, raw: bytes,
+                                           historic_sha: str, historic_bytes: object) -> bool:
+    """Use the same exact CI successor proof as the delivery fingerprint audit.
+
+    Only existing G6/G9 archive records are eligible for this bridge. The
+    rebinder's proof checks immutable historical bytes, exact current Git
+    identity and non-authorizing reviewed source; it never writes archives.
+    """
+    if repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
+        return False
+    workflow = ".github/workflows/feature-007-spec-ci.yml"
+    g9_test = PLUGIN_PREFIX + "tests/g9-delivery-contract.py"
+    if path not in (workflow, g9_test):
+        return False
+    try:
+        records = [
+            r for manifest, group in (("g6-delivery.json", "workflow_paths"),
+                                      ("g9-delivery.json", "evidence_integrity"))
+            for r in load(ROOT, manifest).get(group, [])
+            if isinstance(r, dict) and r.get("path") == path
+            and r.get("sha256") == historic_sha and r.get("bytes") == historic_bytes
+        ]
+        if not records:
+            return False
+        rebinder = ROOT / "rebind-delivery.py"
+        if not rebinder.is_file() or rebinder.is_symlink():
+            return False
+        proof = runpy.run_path(str(rebinder))["reviewed_ci_successor"]
+        return proof(repo, path, historic_sha, historic_bytes, raw)
+    except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError,
+            subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+
+
 def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
                                       recorded_bytes: object = None) -> bool:
     """Accept exact bytes or a *closed-path*, historical+reviewed successor.
@@ -355,6 +390,8 @@ def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
         return True
     if repo.resolve() != REPO.resolve():
         return False
+    if matches_reviewed_ci_delivery_successor(repo, path, raw, digest_sha, recorded_bytes):
+        return True
     if matches_reviewed_g8_runtime_successor(repo, path, raw, digest_sha, recorded_bytes):
         return True
     if matches_reviewed_g6_workflow_successor(repo, path, raw, digest_sha, recorded_bytes):

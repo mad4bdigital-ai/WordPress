@@ -117,7 +117,7 @@
     },
     {
       "path": ".github/workflows/feature-007-spec-ci.yml",
-      "source_blob_sha": "8d278cc383afda4236546ef66cd8cb6bce06c1e8",
+      "source_blob_sha": "e3767832dfe673b2d099504cbb294c7ed8d7ea3a",
       "regression_tests": [
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
         "tests/test_feature007_inherited_source_review.py"
@@ -130,7 +130,7 @@
         "SECURITY-01",
         "FEATURE007-CI"
       ],
-      "review_rationale": "Current exact Git workflow is tested against the unchanged inherited Feature 007 master metadata, append-only source reviews and negative source mutation fixtures. No owner authorization, deployment or live acceptance."
+      "review_rationale": "Exact current workflow verifies unchanged inherited metadata, append-only base reviews, and reviewed final-validator source. G6/G9 proof parity and negative source mutations are tested. CI only; no owner authority or live acceptance."
     },
     {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",

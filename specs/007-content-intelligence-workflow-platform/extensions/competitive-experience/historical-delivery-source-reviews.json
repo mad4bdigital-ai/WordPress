@@ -184,6 +184,23 @@
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
       "review_rationale": "The Control Plane README changes its displayed current plugin version from 0.4.130 to 0.4.131. Numeric header, runtime evidence and README are cross-tested; the immutable UI delivery snapshot and earlier source reviews remain intact. No Production authority or live acceptance."
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
+      "source_blob_sha": "d8e5e16fbc1b5673de78080be0f152e4d2c82c81",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "review_rationale": "Final Feature 007 validator delegates existing G6/G9 immutable archive records to the same exact CI successor proof as the delivery fingerprint auditor. Historical records remain unchanged. Regression tests cover both entry points, incorrect hashes and lengths, and modified current bytes. CI only; no live or owner authority."
     }
   ]
 }

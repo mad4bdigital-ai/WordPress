@@ -23,6 +23,8 @@ DIAGNOSTIC = PREFIX + "test_rebind_delivery.py"
 REBINDER = PREFIX + "rebind-delivery.py"
 G9_VALIDATOR = "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"
 G9_ARCHIVE = PREFIX + "g9-delivery.json"
+G6_ARCHIVE = PREFIX + "g6-delivery.json"
+VALIDATOR = PREFIX + "validate.py"
 WF = ".github/workflows/feature-007-spec-ci.yml"
 BUILD = "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt"
 README = "wp-content/plugins/mad4b-site-control-plane/README.md"
@@ -44,7 +46,7 @@ class ReviewedInheritedScope(unittest.TestCase):
         self.current = {}
         self.changed = {SLICES, HISTORICAL, CI_SOURCE, DIAGNOSTIC, REBINDER,
                         G9_VALIDATOR,
-                        WF, BUILD, README, "tests/source-fixture.php"}
+                        WF, BUILD, README, VALIDATOR, "tests/source-fixture.php"}
         self.context = {
             "base": "a" * 40,
             "scope": SCOPE,
@@ -105,7 +107,7 @@ class ReviewedInheritedScope(unittest.TestCase):
 
     def review_document(self, ci=False):
         name = CI_SOURCE if ci else HISTORICAL
-        paths = [WF, REBINDER, G9_VALIDATOR] if ci else [BUILD, README]
+        paths = [WF, REBINDER, G9_VALIDATOR] if ci else [BUILD, README, VALIDATOR]
         older = {
             "contract": ("feature007.ci-successor-source-reviews.v1" if ci
                          else "feature007.historical-delivery-source-reviews.v1"),
@@ -197,6 +199,26 @@ class ReviewedInheritedScope(unittest.TestCase):
                 self.assertFalse(admitted(ROOT, path, row["sha256"], row["bytes"] + 1, current))
                 self.assertFalse(admitted(ROOT, path, row["sha256"], row["bytes"], current + b"#tampered"))
                 self.assertFalse(admitted(ROOT, path + ".other", row["sha256"], row["bytes"], current))
+
+    def test_final_validator_and_fingerprint_audit_share_g6_g9_proofs(self):
+        import runpy
+        validate = runpy.run_path(str(ROOT / VALIDATOR))["matches_immutable_delivery_source"]
+        review = runpy.run_path(str(ROOT / REBINDER))["reviewed_ci_successor"]
+        for manifest, group, paths in (
+            (G6_ARCHIVE, "workflow_paths", (WF,)),
+            (G9_ARCHIVE, "evidence_integrity", (WF, G9_VALIDATOR)),
+        ):
+            rows = json.loads((ROOT / manifest).read_text(encoding="utf-8"))[group]
+            for path in paths:
+                row, = [r for r in rows if r["path"] == path]
+                raw = (ROOT / path).read_bytes()
+                with self.subTest(manifest=manifest, path=path):
+                    self.assertTrue(review(ROOT, path, row["sha256"], row["bytes"], raw))
+                    self.assertTrue(validate(ROOT, path, row["sha256"], row["bytes"]))
+                    self.assertFalse(validate(ROOT, path, "0" * 64, row["bytes"]))
+                    self.assertFalse(validate(ROOT, path, row["sha256"], row["bytes"] + 1))
+                    self.assertFalse(review(ROOT, path, row["sha256"], row["bytes"],
+                                            raw + b"#tampered"))
 
     def test_rebind_verifier_accepts_only_exact_certified_file(self):
         import subprocess

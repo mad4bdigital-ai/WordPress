@@ -192,6 +192,7 @@ jobs:
               prefix + "ci-successor-source-reviews.json",
               prefix + "test_rebind_delivery.py",
               prefix + "rebind-delivery.py",
+              prefix + "validate.py",
           }
 
           def git_base_bytes(name):
@@ -213,6 +214,25 @@ jobs:
               previous = git_base_bytes(name)
               current = source_bytes(name, True)
               exact_checked_out_git_source(name)
+              if name == prefix + "validate.py":
+                  review_name = prefix + "historical-delivery-source-reviews.json"
+                  if review_name not in changed_all:
+                      raise SystemExit("FEATURE007_VALIDATOR_REVIEW_MISSING")
+                  rows = json.loads(source_bytes(review_name, True))["reviewed_sources"]
+                  exact = exact_checked_out_git_source(name)
+                  if not any(
+                      r.get("path") == name and r.get("source_blob_sha") == exact
+                      and r.get("status") == "reviewed_for_ci_only"
+                      and r.get("production_authorized") is False
+                      and r.get("live_evidence_required") is True
+                      and "tests/test_feature007_inherited_source_review.py"
+                          in r.get("regression_tests", [])
+                      for r in rows
+                  ):
+                      raise SystemExit("FEATURE007_UNREVIEWED_DELIVERY_VALIDATOR")
+                  # The complete append-only review is checked separately below.
+                  return
+
               if name.endswith("/rebind-delivery.py"):
                   old_sha = hashlib.sha1(
                       b"blob " + str(len(previous)).encode("ascii") + b"\0" + previous
@@ -284,7 +304,8 @@ jobs:
               expected = (
                   {"wp-content/plugins/mad4b-site-control-plane/"
                    "MAD4B-RUNTIME-BUILD.txt",
-                   "wp-content/plugins/mad4b-site-control-plane/README.md"}
+                   "wp-content/plugins/mad4b-site-control-plane/README.md",
+                   prefix + "validate.py"}
                   if name.endswith("/historical-delivery-source-reviews.json")
                   else {workflow, prefix + "rebind-delivery.py",
                         "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"}
