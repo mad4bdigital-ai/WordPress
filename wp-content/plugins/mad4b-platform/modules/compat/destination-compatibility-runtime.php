@@ -47,11 +47,64 @@ add_filter('rewrite_rules_array',static function($rules){
 },PHP_INT_MAX);
 
 
+/**
+ * Explicit per-installation redirect mapping. Until an administrator migrates
+ * the historical aliases, retain the existing compatibility behavior.
+ * Once configured, even an empty map is authoritative: no fixed-ID fallback.
+ * Resolve only exact location aliases to eligible local destination terms.
+ */
+function mad4b_legacy_destination_redirect_map_v1(): ?array {
+    $map=get_option('mad4b_legacy_location_redirects_v1',null);
+    if($map===null)return null;
+    return is_array($map)?$map:[];
+}
+function mad4b_legacy_destination_redirect_target_v1(string $request_uri): string {
+    $map=mad4b_legacy_destination_redirect_map_v1();
+    if($map===null)return '';
+    $path=wp_parse_url($request_uri,PHP_URL_PATH);
+    if(!is_string($path)||$path===''||strlen($path)>2048)return '';
+    $parts=explode('/',trim($path,'/'));
+    foreach($parts as &$part){
+        $part=rawurldecode($part);
+        if($part===''||$part==='.'||$part==='..'||preg_match('~[\x00-\x20/\\?#]~u',$part)!==0)return '';
+    }
+    unset($part);
+    $key='/'.implode('/',$parts);
+    if(!preg_match('~^/(?:[a-zA-Z0-9_-]+/)?locations(?:/[^/]+)?$~uD',$key))return '';
+    $id=$map[$key]??null;
+    if(!(is_int($id)||(is_string($id)&&ctype_digit($id)))||(int)$id<1)return '';
+    $term=WP_Term::get_instance((int)$id,'destinations');
+    if(!$term instanceof WP_Term||$term->taxonomy!=='destinations')return '';
+    if((string)get_term_meta($term->term_id,'is_public',true)!=='1')return '';
+    if(function_exists('native_destination_activation_visible')){
+        if(!native_destination_activation_visible((int)$term->term_id))return '';
+    }elseif(!function_exists('destinations_activation_allowed')||!destinations_activation_allowed((int)$term->term_id))return '';
+    $url=get_term_link($term);
+    if(!is_string($url)||$url==='')return '';
+    $home=wp_parse_url((string)get_option('home'));
+    $target=wp_parse_url($url);
+    if(!is_array($home)||!is_array($target)||!isset($home['scheme'],$home['host'],$target['scheme'],$target['host'])
+        ||!in_array(strtolower($target['scheme']),['http','https'],true)
+        ||strtolower($home['scheme'])!==strtolower($target['scheme'])
+        ||strtolower($home['host'])!==strtolower($target['host'])
+        ||($home['port']??null)!==($target['port']??null)
+        ||isset($target['user'])||isset($target['pass'])||isset($target['fragment']))return '';
+    if(rtrim(rawurldecode((string)($target['path']??'')),'/')===$key)return '';
+    return $url;
+}
+add_action('template_redirect',static function(){
+    if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||!MAD4B_COMMERCE_RUNTIME_ENABLED||is_admin())return;
+    if(!in_array($_SERVER['REQUEST_METHOD']??'',['GET','HEAD'],true))return;
+    $target=mad4b_legacy_destination_redirect_target_v1((string)($_SERVER['REQUEST_URI']??''));
+    if($target!==''&&wp_safe_redirect($target,301,'MAD4B-Local-Destination-Alias'))exit;
+},-12000);
+
 // Migrated from 098-lab-location-legacy-redirect.php
 
 /** LAB-only historical location permalink canonicalization independent of CPT records. */
 add_action('template_redirect',static function(){
  if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)||is_admin())return;
+ if(mad4b_legacy_destination_redirect_map_v1()!==null)return;
  $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
  if(!preg_match('~^/(?:(en|fr|de|es|it|ar)/)?locations/([^/]+)/?$~u',$path,$m))return;
  $language=!empty($m[1])?$m[1]:'en';
@@ -73,6 +126,7 @@ add_action('template_redirect',static function(){
 /* Handle historic links for WPML-hidden languages before WPML's front-end redirect. */
 add_action('init',static function(){
  if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)||is_admin())return;
+ if(mad4b_legacy_destination_redirect_map_v1()!==null)return;
  $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
  if(!preg_match('~^/(fr|de|ar)/locations/([^/]+)/?$~u',$path,$m))return;
  $slug=rawurldecode($m[2]);$lang=$m[1];
@@ -104,6 +158,7 @@ add_action('wp_enqueue_scripts', static function() {
 /* Stable legacy Locations archive redirect. Applies to archive root only. */
 add_action('template_redirect', static function () {
     if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) || is_admin()) return;
+    if(mad4b_legacy_destination_redirect_map_v1()!==null)return;
     $path = wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
     if (!in_array($path, ['/locations', '/locations/'], true)) return;
     $term = get_term(665, 'destinations');
