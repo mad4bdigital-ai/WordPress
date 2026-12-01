@@ -18,6 +18,30 @@ if($case==='navigation'){
 if($case==='partial'){function company_presentation_text_fields(){return [];}}
 if($case==='late')$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
+if(str_starts_with($case,'native-shared-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if($case!=='native-shared-unconfigured')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',$case!=='native-shared-disabled');
+ if($case==='native-shared-commerce')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($case!=='native-shared-inactive-commerce'){final class MAD4B_Commerce_Modules_V1 {}}
+ if($case==='native-shared-late')$GLOBALS['fired']=true;
+ function is_admin(){return false;}
+ function add_shortcode($h,$cb){$GLOBALS['hooks'][$h][10][]=$cb;}
+ function get_option($key,$default=false){return $default;}
+ require $root.'/mad4b-platform.php';
+ foreach($GLOBALS['hooks']['plugins_loaded'][8]??[] as $cb)$cb();
+ $expected=$case==='native-shared-explicit';
+ $loaded=function_exists('pricing_price_amount')&&class_exists('Shared_Product_Date_Service',false);
+ if($loaded!==$expected)throw new \RuntimeException('native entrypoint mismatch');
+ if($expected){
+  if(!function_exists('service_channel_allowed')||!class_exists('Presentation_Policy_Context_v1',false)
+    ||!isset($GLOBALS['hooks']['wp_loaded'][1000]))throw new \RuntimeException('native policy dependency');
+  $hooks=$GLOBALS['hooks'];
+  MAD4B_Native_Presentation_Loader_V1::boot_shared_providers();
+  if($hooks!==$GLOBALS['hooks'])throw new \RuntimeException('duplicate shared registration');
+  if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new \RuntimeException('commercial mode changed');
+ }elseif($case==='native-shared-unconfigured'&&defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new \RuntimeException('implicit activation');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
 if(str_starts_with($case,'shared-provider-')){
  define('WP_PLUGIN_DIR',dirname($root));
  if($case==='shared-provider-commerce')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
