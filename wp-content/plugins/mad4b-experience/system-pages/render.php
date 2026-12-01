@@ -25,7 +25,9 @@ if (!function_exists('mad4b_experience_emergency_render')) {
                 ? rtrim(strtolower($appearance['site_origin']), '/') : '';
             if (is_array($appearance)
                 && ($appearance['contract'] ?? '') === 'mad4b.company-appearance-public.v1'
-                && ($expectedOrigin === '' || $actualOrigin === $expectedOrigin)) {
+                && $actualOrigin !== ''
+                && $actualOrigin !== ''
+            && ($expectedOrigin === '' || $actualOrigin === $expectedOrigin)) {
                 $candidate = $appearance['site_name'] ?? null;
                 if (is_string($candidate) && $candidate !== '' && strlen($candidate) <= 160) {
                     $site = $candidate;
