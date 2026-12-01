@@ -67,3 +67,5 @@ for blocker in ("taxonomy_link_resolution_failed:","taxonomy_translation_resolut
 
 assert "public_permalink_resolution_failed:" in s
 assert "public_translation_permalink_failed:" in s
+
+assert "dependency_permalink_resolution_failed:" in s

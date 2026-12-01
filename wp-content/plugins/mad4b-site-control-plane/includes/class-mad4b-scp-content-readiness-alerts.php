@@ -274,7 +274,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 else $nodes=(array)($graph['dependent_nodes']??[]);
             }else $blockers[]='dependency_graph_unavailable';
             foreach($nodes as $node)if(is_string($node)&&preg_match('/^(?:elementor_template|page|post|elementor_document|wordpress_post):([0-9]+)$/D',$node,$m)){
-                $post=get_post((int)$m[1]);if($post&&$post->post_status==='publish'&&is_post_type_viewable($post->post_type))$add(get_permalink($post));
+                $post=get_post((int)$m[1]);
+                if(!$post||$post->post_status!=='publish'||!is_post_type_viewable($post->post_type))continue;
+                $dependent_permalink=get_permalink($post);
+                if(!is_string($dependent_permalink)||$dependent_permalink==='')$blockers[]='dependency_permalink_resolution_failed:'.$post->post_type;
+                else $add($dependent_permalink);
             }
             // Conditions are reported, never guessed as exhaustively resolved.
             $blockers[]='elementor_display_conditions_not_verified';
