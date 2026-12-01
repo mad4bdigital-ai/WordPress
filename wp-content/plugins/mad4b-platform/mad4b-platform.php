@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Platform
- * Description: Central-only control plane, site services, diagnostics and integrations modules.
+ * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
  * Version: 0.2.6
  * Requires PHP: 8.0
  */

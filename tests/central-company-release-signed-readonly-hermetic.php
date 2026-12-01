@@ -62,7 +62,14 @@ function rcheck($yes,$reason){
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/';
 require $root.'class-mad4b-scp-central-release-registry.php';
 require $root.'class-mad4b-scp-central-company-rollout.php';
-require $root.'class-mad4b-scp-company-release-status.php';
+$owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-release-status.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-release-status.php';
+if (($argv[1]??'')==='compat-first') require_once $owner_compat;
+require_once $owner_core;
+require_once $owner_compat;
+if (realpath((new ReflectionClass('MAD4B_SCP_Company_Release_Status'))->getFileName())!==realpath($owner_core)) {
+    throw new RuntimeException('Canonical Core owner mismatch');
+}
 $registry='MAD4B_SCP_Central_Release_Registry';
 $rollout='MAD4B_SCP_Central_Company_Rollout';
 $status='MAD4B_SCP_Company_Release_Status';
