@@ -1,6 +1,52 @@
 <?php
 define('ABSPATH',__DIR__.'/');
 $mode=$argv[1]??'presentation';
+if(str_starts_with($mode,'diagnostic-')){
+    $root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+    define('WP_PLUGIN_DIR',dirname($root));
+    define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
+    define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+    function get_option($key,$default=[]){return $default;}
+    function wp_get_environment_type(){return 'production';}
+    function plugins_url($path,$file){return 'https://fixture.invalid/plugins/mad4b-commerce/'.$path;}
+    function post_type_exists($name){return false;}
+    function did_action($name){return 0;}
+    function has_filter($name){return false;}
+    function rest_get_server(){return new class {function get_routes(){return [];}};}
+    function wp_script_is($name,$status){return false;}
+    function home_url($path){return 'https://fixture.invalid'.$path;}
+    function untrailingslashit($url){return rtrim($url,'/');}
+    $GLOBALS['hooks']=[];
+    $GLOBALS['wpdb']=new class {public $prefix='fixture_';function prepare($q,...$args){return $q;}function get_var($q){return 1;}};
+    $adapters=$root.'/legacy-mu-tree/shared-product-core/adapters/';
+    require $root.'/modules/presentation/company-runtime-capability-contract-v1.php';
+    require $adapters.'presentation-compatibility-manifest-v1.php';
+    require $adapters.'commerce-suite-release-certification-v1.php';
+    require $root.'/modules/presentation/company-price-preview-reconcile-provider-v1.php';
+    if($mode==='diagnostic-loaded'){
+        // Only declare inert test symbols, never call commercial handlers.
+        function shared_product_global_offer_coupon_context($cart){}
+        function shared_product_global_offer_coupon_code(){}
+    }
+    $m=Shared_Product_Presentation_Compatibility_v1::manifest();
+    $c=shared_commerce_suite_certification_v1();
+    $p=MAD4B_Company_Price_Preview_Reconcile_Provider_V1::inspect();
+    $pass=$m['capabilities']['presentation_selection_v1']['status']==='supported'
+      &&$m['asset_observations']['presentation-selection-state-v1.js']['source']==='packaged_commerce'
+      &&$m['asset_observations']['presentation-selection-state-v1.js']['enqueued']===false
+      &&$c['projection_asset_observation']['present']===true
+      &&$c['projection_provider_loaded']===false
+      &&$c['components']['fluent_forms']['checks']['selection_projection']===false
+      &&$c['components']['offer_engine']['checks']['coupon_bridge']===($mode==='diagnostic-loaded')
+      &&$c['commercial_ready']===false&&$c['writes_performed']===false
+      &&$p['selection_assets_present']===true
+      &&$p['form6_projection_provider_loaded']===false
+      &&$p['price_data_or_date_eligibility_certified']===false
+      &&!in_array('presentation_js_assets_missing',$p['failures'],true);
+    if(!$pass)throw new RuntimeException('diagnostic contract mismatch');
+    echo 'PASS '.$mode.PHP_EOL;
+    exit(0);
+}
 if(str_starts_with($mode,'root-')){
     $fixture=sys_get_temp_dir().'/mad4b-root-'.bin2hex(random_bytes(8));
     if(!mkdir($fixture,0700))throw new RuntimeException('fixture root');
@@ -44,6 +90,19 @@ if(str_starts_with($mode,'root-')){
                 'https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/'.$name;
             if($actual!==['path'=>$path,'url'=>$url,'version'=>(string)filemtime($path),'source'=>$isLegacy?'legacy_mu':'packaged_commerce'])
                 throw new RuntimeException('asset mismatch '.$name);
+        }
+        if($mode==='root-asset-portable'){
+            function wp_script_is($handle,$status){return $handle==='shared-presentation-selection-v1'&&$status==='registered';}
+            function wp_style_is($handle,$status){return false;}
+            $observation=$c::shared_asset_observation($names[0],'shared-presentation-selection-v1');
+            if($observation!==['present'=>true,'source'=>'packaged_commerce','registered'=>true,'enqueued'=>false,'browser_verified'=>false])
+                throw new RuntimeException('registration conflated with browser');
+            $observation=$c::shared_asset_observation('missing-fixture.js','shared-presentation-selection-v1');
+            if($observation['present']!==false||$observation['registered']!==true||$observation['browser_verified']!==false)
+                throw new RuntimeException('stale registration conflated with file');
+            $observation=$c::shared_asset_observation($names[3]);
+            if($observation['present']!==true||$observation['registered']!==null||$observation['enqueued']!==null)
+                throw new RuntimeException('unknown handle conflated with inactive');
         }
         foreach(['missing-fixture.js','../x.js','a.php','https://fixture.invalid/x.js','a.js?x=1'] as $invalid)
             if($c::shared_asset($invalid)!==null)throw new RuntimeException('invalid asset '.$invalid);

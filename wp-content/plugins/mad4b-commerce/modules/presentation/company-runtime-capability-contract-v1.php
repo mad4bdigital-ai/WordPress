@@ -79,6 +79,21 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
     }
 
+    /** Distinguish disk presence from request-local registration and enqueue. */
+    public static function shared_asset_observation(string $file, string $handle = ''): array {
+        $asset = self::shared_asset($file);
+        $isStyle = str_ends_with($file, '.css');
+        $status = $isStyle ? 'wp_style_is' : 'wp_script_is';
+        $observable = $handle !== '' && function_exists($status);
+        return [
+            'present' => $asset !== null,
+            'source' => $asset['source'] ?? null,
+            'registered' => $observable ? $status($handle, 'registered') : null,
+            'enqueued' => $observable ? $status($handle, 'enqueued') : null,
+            'browser_verified' => false,
+        ];
+    }
+
     /** Shared physical resolution only; callers retain their own eligibility. */
     private static function selected_shared_root(array $files): ?string {
         $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
