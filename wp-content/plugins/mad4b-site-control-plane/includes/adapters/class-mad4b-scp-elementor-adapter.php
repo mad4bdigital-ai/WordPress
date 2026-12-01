@@ -4,6 +4,7 @@ require_once __DIR__ . '/../integrations/class-mad4b-scp-elementor-bridge-compat
 require_once __DIR__ . '/../class-mad4b-scp-elementor-native-template-parity.php';
 require_once __DIR__ . '/../class-mad4b-scp-dynamic-expression-intelligence.php';
 require_once __DIR__ . '/../class-mad4b-scp-resource-dependency-identity.php';
+require_once __DIR__ . '/../class-mad4b-scp-language-authority.php';
 
 final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	const ROOT_PARENT = '__root__';
@@ -376,6 +377,9 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$this->validate_elements( $document['elements'], $ids, $errors, 0 );
 			if ( $errors ) return new WP_Error( 'mad4b_elementor_compare_invalid_document', 'Cannot compare an invalid element tree.' );
 		}
+		$authority = MAD4B_SCP_Language_Authority::resolve_default_language();
+		$source_language = MAD4B_SCP_Language_Authority::document_context( $source_id, $authority );
+		$target_language = MAD4B_SCP_Language_Authority::document_context( $target_id, $authority );
 		$source_index = array(); $target_index = array();
 		$this->index_document_elements( $source['elements'], self::ROOT_PARENT, 0, $source_index );
 		$this->index_document_elements( $target['elements'], self::ROOT_PARENT, 0, $target_index );
@@ -407,6 +411,9 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'target_post_id' => $target_id,
 			'source_sha256' => $source['sha256'],
 			'target_sha256' => $target['sha256'],
+			'language_authority' => $authority,
+			'source_document_language' => $source_language,
+			'target_document_language' => $target_language,
 			'source_element_count' => count( $source_index ),
 			'target_element_count' => count( $target_index ),
 			'shared_element_count' => count( $shared ),
