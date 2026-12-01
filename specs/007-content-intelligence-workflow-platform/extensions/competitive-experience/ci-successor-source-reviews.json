@@ -69,7 +69,7 @@
     },
     {
       "path": ".github/workflows/feature-007-spec-ci.yml",
-      "source_blob_sha": "f1ed501dc50686aeff06e39af7d9a020ba8e8248",
+      "source_blob_sha": "df563556966344060bb270eddf16ba41b0efbb98",
       "regression_tests": [
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
       ],
@@ -81,7 +81,7 @@
         "SECURITY-01",
         "FEATURE007-CI"
       ],
-      "review_rationale": "CI-only successor review: original archival SHA and size verified against immutable Git ancestor; current Git blob bound to existing regression suite. No live acceptance or owner authority."
+      "review_rationale": "Source-only exact Git successor proving that Feature 007 inherited-master check accepts scoped additive CI reviews, independently rejects unreviewed paths and preserves G9 immutable delivery fingerprints. No owner or live authority."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
@@ -131,6 +131,23 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "Final exact Git blob of Feature 007 inherited-baseline review, independently exercised by source-only mutation-denial regression fixtures and existing immutable delivery tests. The frozen reviewed Master SHA remains unchanged; this does not authorize owner attestation, publication or live acceptance."
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",
+      "source_blob_sha": "23bbe025248cbf859b9e81f417c6c2b74834b734",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact source-only Git review of G9 workflow fingerprint validator. It tests archived SHA, byte count, actual Git HEAD blob and negative tampering paths without mutating archived delivery manifests. No runtime/Production authority."
     }
   ]
 }
