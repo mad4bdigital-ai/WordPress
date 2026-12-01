@@ -1,0 +1,32 @@
+name: Vendor dependency reconciliation
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'
+  pull_request:
+    paths:
+      - 'tools/vendor-reconciliation/**'
+      - '.github/workflows/vendor-dependency-reconciliation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-vendor-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python -m unittest discover -s tools/vendor-reconciliation -p 'test_*.py'
+      - name: Compare with WordPress.org
+        run: python tools/vendor-reconciliation/reconcile.py --output vendor-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vendor-reconciliation-report
+          path: vendor-report.json
+          if-no-files-found: warn
