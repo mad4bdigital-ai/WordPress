@@ -28,6 +28,28 @@ if(str_starts_with($mode,'root-')){
         elseif(file_put_contents($file,'<?php // inert fixture')===false)throw new RuntimeException('fixture write');
         $created[]=$file;
     };
+    if(str_starts_with($mode,'root-asset-')){
+        define('WPMU_PLUGIN_URL','https://fixture.invalid/custom-mu');
+        function plugins_url($path,$file){return 'https://fixture.invalid/plugins/'.basename(dirname($file)).'/'.$path;}
+        $names=['presentation-selection-state-v1.js','presentation-fluent-projection-v1.js',
+         'presentation-fluent-quote-v1.js','presentation-pricing-basis-v1.css','presentation-tour-price-first-qa.css'];
+        if($mode==='root-asset-legacy')foreach($names as $name)$write('assets/'.$name);
+        if($mode==='root-asset-link')$write('assets/'.$names[0],true);
+        foreach($names as $i=>$name){
+            $actual=$c::shared_asset($name);
+            if($mode==='root-asset-link'&&$i===0){if($actual!==null)throw new RuntimeException('link');continue;}
+            $isLegacy=$mode==='root-asset-legacy';
+            $path=($isLegacy?$legacy:$portable).'assets/'.$name;
+            $url=$isLegacy?WPMU_PLUGIN_URL.'/shared-product-core/assets/'.$name:
+                'https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/'.$name;
+            if($actual!==['path'=>$path,'url'=>$url,'version'=>(string)filemtime($path),'source'=>$isLegacy?'legacy_mu':'packaged_commerce'])
+                throw new RuntimeException('asset mismatch '.$name);
+        }
+        foreach(['missing-fixture.js','../x.js','a.php','https://fixture.invalid/x.js','a.js?x=1'] as $invalid)
+            if($c::shared_asset($invalid)!==null)throw new RuntimeException('invalid asset '.$invalid);
+        echo 'PASS '.$mode.PHP_EOL;
+        exit(0);
+    }
     $expected=match($mode){
         'root-portable'=>$portable,
         'root-legacy'=>$legacy,

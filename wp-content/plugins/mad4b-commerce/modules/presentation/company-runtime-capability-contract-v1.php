@@ -53,6 +53,34 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
                 if ($part === '.' || $part === '..') return null;
             }
         }
+        return self::selected_shared_root($files);
+    }
+
+    /** File and URL are resolved from one source; existence is not runtime readiness. */
+    public static function shared_asset(string $file): ?array {
+        if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
+        if (!defined('WPMU_PLUGIN_DIR')) return null;
+        $relative = 'assets/' . $file;
+        $root = self::selected_shared_root([$relative]);
+        if ($root === null) return null;
+        $path = $root . $relative;
+        if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
+            $url = defined('WPMU_PLUGIN_URL')
+                ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative
+                : content_url('mu-plugins/shared-product-core/' . $relative);
+            $source = 'legacy_mu';
+        } else {
+            $url = plugins_url('legacy-mu-tree/shared-product-core/' . $relative,
+                dirname(__DIR__, 2) . '/mad4b-commerce.php');
+            $source = 'packaged_commerce';
+        }
+        $version = filemtime($path);
+        if ($version === false) return null;
+        return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
+    }
+
+    /** Shared physical resolution only; callers retain their own eligibility. */
+    private static function selected_shared_root(array $files): ?string {
         $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
         $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
         $legacyPresent = false;

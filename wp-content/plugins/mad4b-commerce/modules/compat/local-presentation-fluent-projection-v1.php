@@ -33,8 +33,9 @@ add_action('wp_enqueue_scripts',static function():void {
  if($tour<1||get_post_type($tour)!=='tours-and-activities'
   ||(get_post_status($tour)!=='publish'&&!$editorPreview))return;
  if(!wp_script_is('shared-presentation-selection-v1','enqueued'))return;
- $path=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-projection-v1.js';
- if(!is_readable($path))return;
+ require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
+ $projectionAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-fluent-projection-v1.js');
+ if($projectionAsset===null)return;
  $extraNames=[];$extraDetails=[];
  // Use the exact same native selection-plan IDs that back the Elementor
  // optional-activity listing, rather than a second raw-meta availability rule.
@@ -240,8 +241,8 @@ add_action('wp_enqueue_scripts',static function():void {
  $scopeSelector=implode(',',array_map(
    static fn($id)=>'.elementor-'.$id.' form.fluent_form_6',$tourTemplateIds));
  $name='shared-presentation-fluent-projection-v1';
- wp_register_script($name,content_url('mu-plugins/shared-product-core/assets/presentation-fluent-projection-v1.js'),
-  ['shared-presentation-selection-v1'],(string)filemtime($path),true);
+ wp_register_script($name,$projectionAsset['url'],
+  ['shared-presentation-selection-v1'],$projectionAsset['version'],true);
  wp_add_inline_script($name,'window.SharedPresentationFluentConfigV1='.
   wp_json_encode(['tourId'=>$tour,'schemaVersion'=>'1.0.0','formId'=>6,
     'scope'=>'tour_single_booking','formScopeSelector'=>$scopeSelector,
@@ -265,24 +266,24 @@ add_action('wp_enqueue_scripts',static function():void {
          ?rest_url('shared-product/v1/tour-form-indicative-qa-preview'):null,
     'stayOptionsEndpoint'=>rest_url('shared-product/v1/tour-form-stay-options')],JSON_UNESCAPED_SLASHES).';','before');
  wp_enqueue_script($name);
- $style=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-tour-price-first-qa.css';
- if(is_readable($style)){
+ $styleAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-tour-price-first-qa.css');
+ if($styleAsset!==null){
   wp_enqueue_style('shared-presentation-price-first-qa',
-   content_url('mu-plugins/shared-product-core/assets/presentation-tour-price-first-qa.css'),
-   [],(string)filemtime($style));
+   $styleAsset['url'],
+   [],$styleAsset['version']);
  }
 
- $quotePath=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-quote-v1.js';
- if(is_readable($quotePath)){
+ $quoteAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-fluent-quote-v1.js');
+ if($quoteAsset!==null){
   $handle='shared-presentation-fluent-quote-v1';
-  wp_register_script($handle,content_url('mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js'),
-   [$name],(string)filemtime($quotePath),true);
+  wp_register_script($handle,$quoteAsset['url'],
+   [$name],$quoteAsset['version'],true);
   wp_enqueue_script($handle);
  }
- $pricingCss=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-pricing-basis-v1.css';
- if(is_readable($pricingCss)){
+ $pricingAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-pricing-basis-v1.css');
+ if($pricingAsset!==null){
   wp_enqueue_style('shared-presentation-pricing-basis-v1',
-    content_url('mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css'),
-    [],(string)filemtime($pricingCss));
+    $pricingAsset['url'],
+    [],$pricingAsset['version']);
  }
 },30);
