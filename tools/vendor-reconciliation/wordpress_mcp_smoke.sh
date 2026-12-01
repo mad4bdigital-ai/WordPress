@@ -68,6 +68,12 @@ file_put_contents("vendor-ability-metadata.json", json_encode($out, JSON_PRETTY_
 if [[ -n "${ADAPTER_CONTRACTS:-}" ]]; then
   python3 "$(dirname "$0")/adapter_contract_audit.py" --contracts "$ADAPTER_CONTRACTS" --discovered vendor-ability-metadata.json --output vendor-adapter-contract-verdict.json
 fi
+# Capture a separate combined-runtime snapshot, after all plugins are active.
+wp eval --path="$WP_PATH" --skip-themes '
+$abilities = class_exists("WP_Abilities_Registry") ? array_keys(WP_Abilities_Registry::get_instance()->get_all_registered()) : [];
+$routes = array_keys(rest_get_server()->get_routes());
+echo json_encode(["abilities" => $abilities, "rest_routes" => $routes]);
+' > vendor-combined-runtime.json
 # Compare approved probes against actual full-runtime registration, independent of namespace.
 wp eval --path="$WP_PATH" '
 $abilities = class_exists("WP_Abilities_Registry") ? WP_Abilities_Registry::get_instance()->get_all_registered() : [];
