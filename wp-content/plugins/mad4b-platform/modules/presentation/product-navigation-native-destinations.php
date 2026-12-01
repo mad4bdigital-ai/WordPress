@@ -45,15 +45,14 @@ function native_destination_title(int $id, string $lang): string {
 	if ($id===0) return (string)apply_filters('wpml_translate_single_string', $labels[$lang]??'Destinations', 'Product navigation', 'destinations', $lang);
 	$term=WP_Term::get_instance($id);
 	if (!$term instanceof WP_Term) return '';
-	$translations=['ar'=>[665=>'مصر',2764=>'الأردن',2759=>'السعودية',2769=>'الإمارات العربية المتحدة'],
-		'it'=>[665=>'Egitto',2764=>'Giordania',2759=>'Arabia Saudita',2769=>'Emirati Arabi Uniti']];
+
 	$lang_id=native_destination_translation_id($id,$lang);
 	if ($lang_id) {
 		$translated=WP_Term::get_instance($lang_id);
 		if ($translated instanceof WP_Term && $translated->name!==$term->name)
 			return $translated->name;
 	}
-	return $translations[$lang][$id]??$term->name;
+	return $term->name;
 }
 
 function native_destination_configured(string $language): array {
@@ -127,7 +126,7 @@ add_action('elementor/dynamic_tags/register',static function($manager){
 		public function get_group(){return 'product-navigation';}
 		public function get_categories(){return [\Elementor\Modules\DynamicTags\Module::URL_CATEGORY];}
 		protected function register_controls(){
-			$this->add_control('country_id',['label'=>'Canonical country ID','type'=>\Elementor\Controls_Manager::NUMBER,'default'=>665]);
+			$this->add_control('country_id',['label'=>'Canonical country ID','type'=>\Elementor\Controls_Manager::NUMBER,'default'=>0]);
 		}
 		public function get_value(array $options=[]){
 			return native_destination_detail((int)$this->get_settings('country_id'),'url');
