@@ -41,6 +41,18 @@ MAD4B_Experience_System_Pages::login_styles();
 if (str_contains(MAD4B_Experience_System_Pages::admin_body_class('original'), 'mad4b-design-v2-page')) {
     throw new RuntimeException('Non-workspace pages must not receive design class');
 }
+if (MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeException('Unowned page must not trigger handoff');
+class MAD4B_SCP_Admin_Workspace {
+    public static function current_page() { return 'mad4b-workspace'; }
+}
+$_GET['page'] = 'mad4b-workspace';
+if (!MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeException('Workspace must be owned when enabled');
+if (!str_contains(MAD4B_Experience_System_Pages::admin_body_class('original'), 'mad4b-design-v2-page')) {
+    throw new RuntimeException('Owned workspace must receive design class');
+}
+$_GET['page'] = 'unrelated-plugin';
+if (MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeException('Unrelated plugin page must remain legacy-owned');
+unset($_GET['page']);
 if (count($GLOBALS['enqueued']) !== 2) throw new RuntimeException('Enabled surfaces must enqueue');
 foreach ($GLOBALS['css'] as $css) {
     if (!str_contains($css, '#2563eb')) throw new RuntimeException('Brand color missing');
