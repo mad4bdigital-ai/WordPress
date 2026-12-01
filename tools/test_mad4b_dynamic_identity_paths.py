@@ -10,6 +10,14 @@ class IdentityPaths(unittest.TestCase):
   self.assertIsNone(signatures(a,'post')['2'])
   b={'1':dict(post_type='page',slug='root',parent=0,language='ar')}
   self.assertEqual(compare(({'9':dict(post_type='page',slug='root',parent=0,language='en')},{}),(b,{}))['counts']['post_no_exact_path_match'],1)
+ def test_attachment_cross_type_parent(self):
+  src={'1':dict(post_type='page',slug='root',parent=0,language='en'),'2':dict(post_type='attachment',slug='photo',parent=1,language='en')}
+  dst={'90':dict(post_type='page',slug='root',parent=0,language='en'),'91':dict(post_type='attachment',slug='photo',parent=90,language='en')}
+  self.assertEqual(compare((src,{}),(dst,{}))['counts']['post_candidate_exact_path_language'],2)
+ def test_cross_type_slug_collision_prevented(self):
+  src={'1':dict(post_type='page',slug='root',parent=0,language='en'),'2':dict(post_type='attachment',slug='photo',parent=1,language='en')}
+  dst={'90':dict(post_type='post',slug='root',parent=0,language='en'),'91':dict(post_type='attachment',slug='photo',parent=90,language='en')}
+  self.assertEqual(compare((src,{}),(dst,{}))['counts']['post_no_exact_path_match'],2)
  def test_cycle_rejected(self):
   a={'1':dict(post_type='x',slug='a',parent=2,language='en'),'2':dict(post_type='x',slug='b',parent=1,language='en')}
   self.assertEqual(set(signatures(a,'post').values()),{None})
