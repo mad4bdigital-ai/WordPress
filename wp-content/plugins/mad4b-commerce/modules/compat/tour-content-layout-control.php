@@ -222,7 +222,7 @@ final class MAD4B_Tour_Layout_Control_V1 {
   * The existing DOM script remains only as a fallback for legacy cached HTML.
   */
  static function sort_builder_data($data,$post_id) {
-  if(!mad4b_is_main_tour_singular()||!is_array($data))return $data;
+  if(!(function_exists('mad4b_is_main_tour_singular') && mad4b_is_main_tour_singular())||!is_array($data))return $data;
   $master=absint(get_option('mad4b_tour_content_master_template',24784));
   $post_id=absint($post_id);
   if(!$master||!$post_id)return $data;
@@ -257,7 +257,7 @@ final class MAD4B_Tour_Layout_Control_V1 {
   * Other Elementor templates retain their normal cache behavior.
   */
  static function content_cache_policy($pre) {
-  if(!mad4b_is_main_tour_singular()||!class_exists('\\Elementor\\Plugin')
+  if(!(function_exists('mad4b_is_main_tour_singular') && mad4b_is_main_tour_singular())||!class_exists('\\Elementor\\Plugin')
     ||!isset(\Elementor\Plugin::$instance)
     ||!is_object(\Elementor\Plugin::$instance->documents))return $pre;
   $doc=\Elementor\Plugin::$instance->documents->get_current();
@@ -270,11 +270,11 @@ final class MAD4B_Tour_Layout_Control_V1 {
   return $source===$master?'disable':$pre;
  }
  static function active_order():array {
-  if(!mad4b_is_main_tour_singular())return [];
+  if(!(function_exists('mad4b_is_main_tour_singular') && mad4b_is_main_tour_singular()))return [];
   return self::order_for(absint(get_queried_object_id()));
  }
  static function render_order($element):void {
-  if(!mad4b_is_main_tour_singular())return;
+  if(!(function_exists('mad4b_is_main_tour_singular') && mad4b_is_main_tour_singular()))return;
   $order=self::active_order();if(!$order)return;
   $section=self::sections();$id=(string)$element->get_id();
   if($id===($section['parent']??'')){
