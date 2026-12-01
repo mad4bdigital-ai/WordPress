@@ -94,7 +94,7 @@ final class MAD4B_Tour_Rate_Language_Policy_V1 {
   if(!in_array('tour-rates',(array)($args['post_type']??[]),true))return $args;
   $tour=function_exists('shared_product_verified_presentation_tour_id')
    ?(int)shared_product_verified_presentation_tour_id():0;
-  if($tour<=0 && !wp_doing_ajax() && mad4b_is_main_tour_singular())
+  if($tour<=0 && !wp_doing_ajax() && (function_exists('mad4b_is_main_tour_singular') && mad4b_is_main_tour_singular()))
    $tour=absint(get_queried_object_id());
   if($tour<=0 || get_post_type($tour)!=='tours-and-activities'
    || get_post_status($tour)!=='publish')return $args;
@@ -121,7 +121,7 @@ final class MAD4B_Tour_Rate_Language_Policy_V1 {
  /** Resolve source-owned Rate Archive mode in translated Elementor shells.
   * Operates only when the current tour actually uses the WPML default fallback. */
  static function rate_archive_visibility($nodes,$template_id) {
-  if(!is_array($nodes)||is_admin()||!mad4b_is_main_tour_singular())return $nodes;
+  if(!is_array($nodes)||is_admin()||!(function_exists('mad4b_is_main_tour_singular') && mad4b_is_main_tour_singular()))return $nodes;
   // The hook runs for every Elementor document, but only the Rate Archive
   // document can be altered. Check its WPML document identity FIRST, before
   // querying the Tour's financial-catalog policy. In a nested Tour page,
