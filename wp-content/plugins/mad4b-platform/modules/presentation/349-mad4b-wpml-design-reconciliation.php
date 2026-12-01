@@ -24,14 +24,26 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
         return in_array($type,self::eligible_types(),true);
     }
     private static $busy = false;
-    private static function runtime_site() {
-        return wp_get_environment_type()==='staging'
-            && rtrim(home_url(),'/')==='https://tours.dev.mad4b.com'
-            && defined('ICL_SITEPRESS_VERSION');
+    private static bool $booted=false;
+    private static int $queue_source=0;
+    /** Availability describes the actual local provider, not a company ID or environment. */
+    public static function available():bool {
+        if(!defined('ICL_SITEPRESS_VERSION')||!function_exists('has_filter'))return false;
+        foreach(['wpml_default_language','wpml_post_language_details','wpml_element_trid','wpml_get_element_translations','wpml_object_id'] as $hook)
+            if(has_filter($hook)===false)return false;
+        $default=apply_filters('wpml_default_language',null);
+        return is_string($default)&&preg_match('/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})*$/iD',$default)===1;
     }
 
+    /** An installed provider is not consent to background mutation. Use the original local master setting. */
     public static function enabled() {
-        return self::runtime_site() && mad4b_wpml_auto_sync_allowed_v1();
+        return self::available() && get_option('mad4b_wpml_design_auto_sync_enabled_v1',false)==='yes'
+            && mad4b_wpml_auto_sync_allowed_v1();
+    }
+    private static function can_apply(int $source,int $target=0):bool {
+        if(!self::enabled()||!mad4b_wpml_auto_sync_allowed_v1($source,$target))return false;
+        if(self::$queue_source===$source&&function_exists('wp_doing_cron')&&wp_doing_cron())return true; // exact native scheduled source
+        return current_user_can('edit_post',$source)&&(!$target||current_user_can('edit_post',$target));
     }
     /**
      * Policy is the company's runtime/configured WPML language union, never
@@ -561,7 +573,9 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     }
     private static function translated_object($source_id,$post_type,$lang) {
         $id=(int)apply_filters('wpml_object_id',(int)$source_id,$post_type,false,$lang);
-        return $id && get_post_type($id)===$post_type ? $id : 0;
+        if(!$id||get_post_type($id)!==$post_type||self::language($id)!==$lang)return 0;
+        $trid=(int)apply_filters('wpml_element_trid',null,(int)$source_id,'post_'.$post_type);
+        return $trid>0&&(int)apply_filters('wpml_element_trid',null,$id,'post_'.$post_type)===$trid?$id:0;
     }
     private static function reference_key($key) {
         $key=strtolower((string)$key);
@@ -852,7 +866,7 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
         $expected_source_sha256='',$expected_target_sha256='') {
         $source=(int)$source;$target=(int)$target;
         if(!$source||!$target||$source===$target||
-            !self::enabled()||!self::canonical($source)||
+            !self::available()||!self::canonical($source)||
             get_post_type($source)!==get_post_type($target)||
             !self::eligible_type((string)get_post_type($source))||
             !mad4b_wpml_auto_sync_allowed_v1($source,$target))
@@ -865,15 +879,14 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
             !hash_equals(hash('sha256',$src),$expected_source_sha256)||
             !hash_equals(hash('sha256',$dst),$expected_target_sha256))
             return new WP_Error('mad4b_wpml_exact_target_stale_or_missing');
-        if($apply && (!current_user_can('edit_post',$source)||
-                       !current_user_can('edit_post',$target)))
+        if($apply && !self::can_apply($source,$target))
             return new WP_Error('mad4b_wpml_exact_target_editor_denied');
         return self::reconcile($source,(bool)$apply,$target);
     }
     public static function reconcile($source,$apply=false,$only_target=0) {
         $source=(int)$source;$post=get_post($source);
-        if(!$post||!self::enabled()||!self::canonical($source)||!self::eligible_type((string)$post->post_type))return new WP_Error('mad4b_wpml_design_invalid_source');
-        if(!mad4b_wpml_auto_sync_allowed_v1($source))return new WP_Error('mad4b_wpml_design_source_excluded');
+        if(!$post||!self::available()||!self::canonical($source)||!self::eligible_type((string)$post->post_type))return new WP_Error('mad4b_wpml_design_invalid_source');
+        if($apply&&!self::can_apply($source))return new WP_Error('mad4b_wpml_design_apply_permission_denied');
         $type=$post->post_type;$source_raw=get_post_meta($source,'_elementor_data',true);$src=self::tree($source);
         $pairs=self::translations($source,$type);
         $family_coverage=self::family_coverage_readback($source,$pairs);
@@ -892,7 +905,7 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
                 $results[]=['lang'=>$lang,'target'=>$target,'would_update'=>false,'updated'=>false,'issues'=>[['code'=>'invalid_translation_identity']]];
                 continue;
             }
-            if(!mad4b_wpml_auto_sync_allowed_v1($source,$target)) {
+            if($apply&&!self::can_apply($source,(int)$target)) {
                 $results[]=['lang'=>$lang,'target'=>$target,'skipped'=>'post_excluded','would_update'=>false,'updated'=>false,'issues'=>[]];
                 continue;
             }
@@ -916,7 +929,7 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
                 if(get_post_meta($source,'_elementor_data',true)!==$source_raw
                     ||get_post_meta($target,'_elementor_data',true)!==$target_raw
                     ||!self::canonical($source)||self::language($target)!==$lang
-                    ||!mad4b_wpml_auto_sync_allowed_v1($source,$target))
+                    ||!self::can_apply($source,(int)$target))
                     return new WP_Error('mad4b_wpml_design_preimage_changed');
                 foreach($meta as $k=>$v)if(get_post_meta($target,$k,true)!==$old[$k]['value']
                     ||metadata_exists('post',$target,$k)!==$old[$k]['exists'])
@@ -932,8 +945,12 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
                 } finally {self::$busy=false;}
                 if($out!==$dst && self::tree($target)!==$out)return new WP_Error('mad4b_wpml_design_elementor_readback_failed');
                 foreach($meta as $k=>$v)if(get_post_meta($target,$k,true)!==$v)return new WP_Error('mad4b_wpml_design_provider_readback_failed');
-                if($out!==$dst&&class_exists('Elementor\\Core\\Files\\CSS\\Post')) {
-                    try{ $css=new \Elementor\Core\Files\CSS\Post($target);$css->delete();}catch(\Throwable $e){$row['css_warning']='regeneration_required';}
+                if($out!==$dst) {
+                    try{
+                        if(!class_exists('Elementor\\Core\\Files\\CSS\\Post'))throw new RuntimeException('provider_missing');
+                        $css=new \Elementor\Core\Files\CSS\Post($target);
+                        if($css->delete()===false)throw new RuntimeException('cache_delete_failed');
+                    }catch(\Throwable $e){$row['css_warning']='regeneration_required';}
                 }
                 clean_post_cache($target);
                 $row['updated']=true;$row['rollback_option']=$back;
@@ -1025,6 +1042,7 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
         foreach($result['translations'] as $row){
             if(!is_array($row))return ['state'=>'retry','reason'=>'invalid_provider_result'];
             if(!empty($row['css_warning']))return ['state'=>'review','reason'=>'css_regeneration_required'];
+            if(!empty($row['skipped']))return ['state'=>'review','reason'=>'local_policy_excluded'];
             if(!empty($row['would_update'])&&empty($row['updated']))
                 return ['state'=>'retry','reason'=>'unverified_write'];
         }
@@ -1035,6 +1053,8 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     }
     public static function run_queue() {
         if(!self::enabled())return;
+        if(!(function_exists('wp_doing_cron')&&wp_doing_cron())&&!current_user_can('manage_options'))
+            return new WP_Error('mad4b_design_worker_permission_denied');
         // A separate worker lock prevents concurrent passes. Ledger edits can
         // still enqueue a newer generation while this worker runs.
         return self::queue_lock('worker',static function(){
@@ -1048,8 +1068,10 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
             foreach($subset as $id=>$job){
                 // Re-read the original provider state on every attempt; never
                 // replay a saved mutation payload after an interrupted pass.
+                self::$queue_source=(int)$id;
                 try{$result=self::reconcile((int)$id,true);}
                 catch(Throwable $e){$result=new WP_Error('mad4b_design_provider_exception');}
+                finally{self::$queue_source=0;}
                 $outcome=self::queue_result_state($result);
                 // Do not close a previous CSS failure merely because data is now equal.
                 if(($job['last_error']??null)==='css_regeneration_required')
@@ -1078,11 +1100,35 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
             return self::queue_lock('ledger',static function(){self::schedule_queue(self::read_queue());return true;});
         });
     }
+    /** Cancel only an exact queued generation while no worker owns the queue. */
+    public static function cancel_pending(int $source,string $generation) {
+        if($source<=0||$generation===''||!current_user_can('manage_options'))
+            return new WP_Error('mad4b_design_cancel_denied');
+        return self::queue_lock('worker',static function()use($source,$generation){
+            return self::queue_lock('ledger',static function()use($source,$generation){
+                $queue=self::read_queue();
+                if(($queue[$source]['generation']??null)!==$generation)
+                    return new WP_Error('mad4b_design_cancel_generation_changed');
+                unset($queue[$source]);
+                if(!self::save_queue($queue))return new WP_Error('mad4b_design_queue_write_uncertain');
+                $audit=get_option(self::AUDIT,[]);if(!is_array($audit))$audit=[];
+                $audit[]=['at'=>gmdate('c'),'source'=>$source,'generation'=>$generation,'state'=>'cancelled','result'=>'pending_generation_removed'];
+                update_option(self::AUDIT,array_slice($audit,-50),false);
+                self::schedule_queue($queue);
+                return ['state'=>'cancelled','source'=>$source,'generation'=>$generation,'active_process_terminated'=>false];
+            });
+        });
+    }
     public static function cli($args,$assoc) {
         $mode=$args[0]??'status';
-        if($mode==='status'){ \WP_CLI::line(wp_json_encode(['enabled'=>self::enabled(),'queue'=>get_option(self::QUEUE,[]),'audit'=>array_slice((array)get_option(self::AUDIT,[]),-6)]));return; }
-        if($mode==='run'){self::run_queue();\WP_CLI::success('Queued reconciliation pass complete');return;}
-        if(!in_array($mode,['preview','sync'],true)||empty($args[1]))\WP_CLI::error('Usage: wp mad4b-design-sync status|run|preview <source_id>|sync <source_id>');
+        if($mode==='status'){ \WP_CLI::line(wp_json_encode(['available'=>self::available(),'enabled'=>self::enabled(),'queue'=>get_option(self::QUEUE,[]),'audit'=>array_slice((array)get_option(self::AUDIT,[]),-6)]));return; }
+        if($mode==='cancel'){
+            $result=self::cancel_pending((int)($args[1]??0),(string)($args[2]??''));
+            if(is_wp_error($result))\WP_CLI::error($result->get_error_code());
+            \WP_CLI::line(wp_json_encode($result));return;
+        }
+        if($mode==='run'){$result=self::run_queue();if(is_wp_error($result))\WP_CLI::error($result->get_error_code());\WP_CLI::success('Queued reconciliation pass complete');return;}
+        if(!in_array($mode,['preview','sync'],true)||empty($args[1]))\WP_CLI::error('Usage: wp mad4b-design-sync status|run|cancel <source_id> <generation>|preview <source_id>|sync <source_id>');
         $result=self::reconcile((int)$args[1],$mode==='sync');
         if(is_wp_error($result))\WP_CLI::error($result->get_error_code());
         \WP_CLI::line(wp_json_encode($result,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
@@ -1090,7 +1136,7 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     /** Native WordPress options form: only applies within this WPML site. */
     public static function admin_settings() {
         register_setting('mad4b_wpml_design_settings','mad4b_wpml_design_auto_sync_enabled_v1',[
-            'type'=>'string','default'=>'yes',
+            'type'=>'string',
             'sanitize_callback'=>static fn($v)=>($v==='yes'?'yes':'no'),
         ]);
         register_setting('mad4b_wpml_design_settings','mad4b_wpml_design_excluded_post_types_v1',[
@@ -1108,14 +1154,14 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     }
     public static function settings_page() {
         if(!current_user_can('manage_options'))return;
-        $yes=mad4b_wpml_auto_sync_allowed_v1();
+        $yes=self::enabled();
         echo '<div class="wrap"><h1>WPML Design Sync</h1>';
         echo '<p>Synchronize source designs across linked translations on this WordPress site. No cross-company content distribution.</p>';
         echo '<form method="post" action="options.php">';
         settings_fields('mad4b_wpml_design_settings');
         echo '<input type="hidden" name="mad4b_wpml_design_auto_sync_enabled_v1" value="no">';
         echo '<label style="display:block;margin:18px 0;font-size:17px"><input type="checkbox" name="mad4b_wpml_design_auto_sync_enabled_v1" value="yes" '.checked($yes,true,false).'> <strong>Enable automatic synchronization (Master)</strong></label>';
-        echo '<p>Default: enabled. Turning it off stops automatic design writes by engines 301, 305 and 349. Existing translations remain unchanged.</p>';
+        echo '<p>Automatic design reconciliation requires an explicit local master setting. Turning it off preserves existing translations; diagnostics remain available.</p>';
         echo '<p>Every post, template, Listing and Filter can be excluded individually from the edit screen. Localized text and pricing are never overwritten.</p>';
         echo '<h2>Manually excluded post types</h2><p>New registered post types are included automatically. Checked types are excluded from design synchronization.</p>';
         $excluded=(array)get_option('mad4b_wpml_design_excluded_post_types_v1',[]);
@@ -1150,7 +1196,8 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
         update_post_meta($id,'_mad4b_wpml_auto_sync_excluded',$excluded);
     }
     public static function boot() {
-        if(!self::runtime_site())return;
+        if(self::$booted||!self::available())return;
+        self::$booted=true;
         add_action('admin_init',[__CLASS__,'admin_settings']);
         add_action('admin_menu',[__CLASS__,'admin_menu']);
         add_action('add_meta_boxes',[__CLASS__,'metaboxes']);
@@ -1171,4 +1218,5 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     }
 }
 add_action('plugins_loaded',['MAD4B_WPML_Design_Reconciliation_V1','boot'],75);
+add_action('init',['MAD4B_WPML_Design_Reconciliation_V1','boot'],5);
 require_once __DIR__.'/349-mad4b-wpml-visible-ui-alerts.php';

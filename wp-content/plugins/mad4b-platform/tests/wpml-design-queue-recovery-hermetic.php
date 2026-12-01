@@ -7,10 +7,15 @@ class WP_Error {
     function get_error_code(){return $this->code;}
 }
 function is_wp_error($v){return $v instanceof WP_Error;}
-function add_action(...$args){}
+function add_action($hook,$callback,$priority=10,$accepted=1){$GLOBALS['hooks'][$hook][$priority][]=$callback;}
+function is_admin(){return false;}
+function did_action($hook){return 0;}
 function add_filter(...$args){}
-function wp_get_environment_type(){return 'staging';}
-function home_url(){return 'https://tours.dev.mad4b.com';}
+function wp_get_environment_type(){return $GLOBALS['environment']??'staging';}
+function home_url(){return $GLOBALS['origin']??'https://fixture.invalid';}
+function has_filter($hook){return !in_array($hook,$GLOBALS['missing_hooks']??[],true)?10:false;}
+function current_user_can($cap,...$args){return !empty($GLOBALS['allowed']);}
+function wp_doing_cron(){return !empty($GLOBALS['cron']);}
 function wp_cache_delete(...$args){return true;}
 function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
 function update_option($k,$v,$autoload=false){$GLOBALS['options'][$k]=$v;return true;}
@@ -58,9 +63,31 @@ class FixtureDB {
 $GLOBALS['wpdb']=new FixtureDB;
 $GLOBALS['generation']=0;
 $GLOBALS['options']=['icl_sitepress_settings'=>['active_languages'=>['es']]];
-require __DIR__.'/../modules/presentation/349-mad4b-wpml-design-reconciliation.php';
+$GLOBALS['allowed']=true;
+require __DIR__.'/../mad4b-platform.php';
+foreach($GLOBALS['hooks']['plugins_loaded'][60]??[] as $loader)$loader();
+if(!class_exists('MAD4B_WPML_Design_Reconciliation_V1',false))throw new RuntimeException('native owner not loaded');
 $c='MAD4B_WPML_Design_Reconciliation_V1';
 function ok($label,$condition){if(!$condition)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;}
+ok('native plugin loads original WPML owner without MU bootstrap',class_exists($c,false));
+foreach($GLOBALS['hooks']['plugins_loaded'][60]??[] as $loader)$loader();
+foreach($GLOBALS['hooks']['plugins_loaded'][75]??[] as $boot)$boot();
+$c::boot();
+ok('native and fallback boot register only one worker',count($GLOBALS['hooks'][$c::EVENT][10]??[])===1);
+foreach(['staging','production','development','local'] as $environment){
+    $GLOBALS['environment']=$environment;$GLOBALS['origin']='https://'.$environment.'.fixture.invalid';
+    ok('native diagnostic parity '.$environment,$c::available()&&!$c::enabled()&&!is_wp_error($c::reconcile(1,false)));
+}
+ok('no automatic write on unconfigured site',!$c::enqueue(1)&&is_wp_error($c::reconcile(1,true)));
+$GLOBALS['options']['mad4b_wpml_design_auto_sync_enabled_v1']='yes';
+ok('explicit local policy independent of environment',$c::enabled());
+$GLOBALS['missing_hooks']=['wpml_element_trid'];
+ok('incomplete provider not admitted',!$c::available()&&!$c::enabled());
+$GLOBALS['missing_hooks']=[];
+$GLOBALS['allowed']=false;
+ok('manual apply still requires native editor',is_wp_error($c::reconcile(1,true)));
+ok('unauthorized direct worker denied',is_wp_error($c::run_queue()));
+$GLOBALS['allowed']=true;
 for($i=1;$i<=100;$i++)if($c::enqueue($i)!==true)throw new RuntimeException('enqueue');
 ok('more than 60 source jobs retained',count(get_option($c::QUEUE))===100);
 ok('native event scheduled',wp_next_scheduled($c::EVENT)!==false);
@@ -95,4 +122,20 @@ ok('incomplete family retained',$c::queue_result_state(array_replace($base,['fam
 ok('CSS error retained',$c::queue_result_state(array_replace($base,['translations'=>[['css_warning'=>'regeneration_required']]]))['reason']==='css_regeneration_required');
 ok('unverified write retained',$c::queue_result_state(array_replace($base,['translations'=>[['would_update'=>true,'updated'=>false]]]))['state']==='retry');
 ok('invalid result retained',$c::queue_result_state([])['state']==='retry');
+$GLOBALS['allowed']=false;$GLOBALS['cron']=true;
+$GLOBALS['options'][$c::QUEUE]=[8=>time()-100];
+$c::run_queue();
+ok('explicit local policy permits original native cron worker',get_option($c::QUEUE)===[]);
+$GLOBALS['cron']=false;$GLOBALS['allowed']=true;
+$c::enqueue(9);$generation=get_option($c::QUEUE)[9]['generation'];
+ok('stale cancellation rejected',is_wp_error($c::cancel_pending(9,'obsolete'))&&isset(get_option($c::QUEUE)[9]));
+$worker='mad4b_design_'.substr(hash('sha256',$GLOBALS['wpdb']->options.'|worker'),0,40);
+$GLOBALS['wpdb']->locks[$worker]=true;
+ok('active worker not interrupted',is_wp_error($c::cancel_pending(9,$generation))&&isset(get_option($c::QUEUE)[9]));
+unset($GLOBALS['wpdb']->locks[$worker]);
+$GLOBALS['allowed']=false;
+ok('unauthorized cancellation denied',is_wp_error($c::cancel_pending(9,$generation)));
+$GLOBALS['allowed']=true;
+$receipt=$c::cancel_pending(9,$generation);
+ok('exact pending cancellation',($receipt['state']??'')==='cancelled'&&!isset(get_option($c::QUEUE)[9])&&$receipt['active_process_terminated']===false);
 ok('worker and ledger locks released',$GLOBALS['wpdb']->locks===[]);

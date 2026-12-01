@@ -42,3 +42,12 @@ add_action('plugins_loaded', static function (): void {
     $file = __DIR__.'/modules/compat/local-presentation-selection-registry-v1.php';
     if (is_readable($file)) require_once $file;
 }, 8);
+
+// Load the original WPML reconciliation owner before its plugins_loaded boot.
+// Retain a pre-existing MU owner; discovery is independent of write opt-in.
+add_action('plugins_loaded', static function (): void {
+    if (!defined('ICL_SITEPRESS_VERSION') || class_exists('MAD4B_WPML_Design_Reconciliation_V1', false)
+        || did_action('init')) return;
+    $file=__DIR__.'/modules/presentation/349-mad4b-wpml-design-reconciliation.php';
+    if (is_readable($file)) require_once $file;
+}, 60);

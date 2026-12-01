@@ -74,7 +74,7 @@ final class MAD4B_Locale_Structural_Health_V1 {
     }
     public static function external($out,$cfg=[]) {
         if(!is_array($out)||!class_exists('MAD4B_WPML_Design_Reconciliation_V1')||
-            !MAD4B_WPML_Design_Reconciliation_V1::enabled())return $out;
+            !MAD4B_WPML_Design_Reconciliation_V1::available())return $out;
         $entries=MAD4B_WPML_Visible_UI_Alerts_V1::observed_slice();
         $seen=[];foreach($out as $v)if(is_array($v)&&isset($v['id']))$seen[$v['id']]=true;
         $count=0;
@@ -83,7 +83,7 @@ final class MAD4B_Locale_Structural_Health_V1 {
             if(++$count>12)break;
             $master=absint($entry['source_id']??0);
             if(!$master||get_post_type($master)!=='elementor_library'||
-                get_post_status($master)!=='publish'||!mad4b_wpml_auto_sync_allowed_v1($master))continue;
+                get_post_status($master)!=='publish')continue;
             $page=absint($entry['source_page_id']??0);
             $pageType=$page?get_post_type($page):'';
             $sourceTree=json_decode((string)get_post_meta($master,'_elementor_data',true),true);
@@ -94,7 +94,7 @@ final class MAD4B_Locale_Structural_Health_V1 {
             foreach((array)$refs as $lang=>$ref){
                 if(!in_array($lang,(array)array_keys((array)apply_filters('wpml_active_languages',null,'skip_missing=0')),true))continue;
                 $local=absint($ref->element_id??0);
-                if(!$local||get_post_status($local)!=='publish'||!mad4b_wpml_auto_sync_allowed_v1($master,$local))continue;
+                if(!$local||get_post_status($local)!=='publish')continue;
                 $tree=json_decode((string)get_post_meta($local,'_elementor_data',true),true);
                 $empty=is_array($tree)?self::empty_cards($tree):[];
                 $orphan=is_array($tree)?self::orphan_grids($sourceTree,$tree):[];
