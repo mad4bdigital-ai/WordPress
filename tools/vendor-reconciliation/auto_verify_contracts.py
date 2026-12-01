@@ -11,7 +11,7 @@ import sys
 FIELDS = ("abilities", "rest_routes")
 
 
-def validate(candidate, observed, packages):
+def validate(candidate, observed, packages, combined=None):
     failures = []
     rows = candidate.get("plugins", [])
     runtime = observed.get("plugins", {})
