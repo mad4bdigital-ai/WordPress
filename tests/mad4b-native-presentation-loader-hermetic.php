@@ -23,6 +23,31 @@ if($case==='destinations_partial'){function native_destination_source_language()
 if($case==='partial'){function company_presentation_text_fields(){return [];}}
 if(in_array($case,['late','destinations_late'],true))$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
+if($case==='semantic_activity_style'){
+ define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ function get_option($name,$default=[]){return $GLOBALS['style_option']??$default;}
+ function get_post($id){
+  if(!in_array($id,[67257,67258,67259,67260],true)||in_array($id,$GLOBALS['missing']??[],true))return null;
+  return (object)['post_type'=>'jet-engine','post_status'=>in_array($id,$GLOBALS['draft']??[],true)?'draft':'publish'];
+ }
+ function get_post_meta($id,$key,$single){return ['source'=>'posts','post_type'=>in_array($id,$GLOBALS['legacy']??[],true)?'locations':'tours-and-activities'];}
+ require $root.'/modules/operations/registry-destination-card-style.php';
+ foreach(['15666'=>'hero-image','15672'=>'image-description','hero-image'=>'hero-image','image-description'=>'image-description','bad'=>'hero-image'] as $old=>$name){
+  $GLOBALS['style_option']=['destination_activity_card_primary'=>$old,'destination_activity_card_alternate'=>'15666'];
+  if(registry_destination_card_style()!==['primary'=>$name,'alternate'=>'none'])throw new RuntimeException('semantic style');
+ }
+ foreach(['en'=>[67257,67258],'ar'=>[67259,67260]] as $lang=>$ids){
+  foreach(['hero-image','image-description'] as $i=>$style){
+   if(registry_destination_card_listing_map($lang,['primary'=>$style])!==['primary'=>$ids[$i],'alternate'=>0,'list'=>$ids[$i]])throw new RuntimeException('style listing mapping');
+  }
+ }
+ foreach(['missing','draft','legacy'] as $key){
+  $GLOBALS[$key]=[67257];
+  if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('invalid listing selected');
+  $GLOBALS[$key]=[];
+ }
+ echo 'SEMANTIC_ACTIVITY_STYLE_PASS'.PHP_EOL;exit;
+}
 if($case==='canonical_hub_geography'){
  class WP_Error {
   public function __construct(public string $code,public string $message='',public array $data=[]){}
