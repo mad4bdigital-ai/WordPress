@@ -91,6 +91,32 @@ PROFILE_REFERENCE_RE = re.compile(
 )
 
 
+# Reference dimensions describe the API being used, not a permission decision.
+# Newly added API names are deliberately unclassified until reviewed.
+PROFILE_METHOD_DIMENSIONS = {
+    "identity_metadata": frozenset("agent_slug display_name profile profile_digest revision site_host site_origin site_uuid status observe_cached_record".split()),
+    "origin_binding": frozenset("configured origin_enrolled current_host current_origin related_origin site_urls_match_enrollment deployment_binding_digest deployment_binding_proof verify_deployment_binding_proof diagnostic_mu_proof".split()),
+    "environment": frozenset("current_environment environment_allowed environment_resolution nonproduction_governed suggested_environment wordpress_environment wordpress_environment_explicit".split()),
+    "connection": frozenset("chatgpt_app_id oauth_enabled oauth_user_ids user_is_enrolled".split()),
+    "managed_features": frozenset("acceptance_enabled managed_runtime_enabled provider_isolation_enabled skills_enabled write_enabled governed_write_ready".split()),
+    "profile_lifecycle": frozenset("apply_legacy_migration boot bootstrap commit_record_with_audit disable_authority early_cache_runtime_binding early_managed_runtime_binding legacy_migration_plan persist_record_exact reset_cache save_current_site".split()),
+}
+
+
+def profile_method_dimension(method: str) -> str:
+    for name, methods in PROFILE_METHOD_DIMENSIONS.items():
+        if method in methods:
+            return name
+    return "unclassified_method"
+
+
+def profile_reference_dimensions(methods: dict) -> dict:
+    dimensions = collections.Counter()
+    for name, count in methods.items():
+        dimensions[profile_method_dimension(name)] += count
+    return dict(sorted(dimensions.items())) or {"symbol_only": 0}
+
+
 def profile_reference_inventory(root: Path) -> dict:
     """Discover literal Site Profile references, not execution or permission decisions."""
     root = root.resolve()
@@ -103,6 +129,8 @@ def profile_reference_inventory(root: Path) -> dict:
     symbol_files = collections.Counter()
     all_methods = collections.Counter()
     broad_files = []
+    dimensions_by_plugin = collections.defaultdict(collections.Counter)
+    files_by_dimension = collections.Counter()
     if not plugins.is_dir():
         errors.append({"path": "wp-content/plugins", "error": "missing_directory"})
     for path in sorted(plugins.rglob("*.php")):
@@ -120,11 +148,17 @@ def profile_reference_inventory(root: Path) -> dict:
         if symbols:
             symbol_files[rel.parts[0]] += 1
             all_methods.update(m.group(1) for m in calls)
+            method_counts = dict(sorted(collections.Counter(m.group(1) for m in calls).items()))
+            dimensions = profile_reference_dimensions(method_counts)
+            dimensions_by_plugin[rel.parts[0]].update(dimensions)
+            files_by_dimension.update(dimensions.keys())
             broad_files.append({
                 "path": rel.as_posix(),
                 "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
                 "symbol_lines": sorted({source.count("\n", 0, m.start()) + 1 for m in symbols}),
-                "methods": dict(sorted(collections.Counter(m.group(1) for m in calls).items())),
+                "methods": method_counts,
+                "reference_dimensions": dimensions,
+                "semantic_review_required": True,
             })
         matches = list(PROFILE_REFERENCE_RE.finditer(source))
         if not matches:
@@ -153,6 +187,15 @@ def profile_reference_inventory(root: Path) -> dict:
         ],
         "files_with_profile_symbols": len(broad_files),
         "all_literal_methods": dict(sorted(all_methods.items())),
+        "reference_dimensions": profile_reference_dimensions(dict(all_methods)),
+        "files_by_reference_dimension": dict(sorted(files_by_dimension.items())),
+        "reference_dimensions_by_plugin": {
+            name: dict(sorted(dimensions_by_plugin[name].items()))
+            for name in sorted(scanned)
+        },
+        "unclassified_literal_methods": sorted(
+            name for name in all_methods if profile_method_dimension(name) == "unclassified_method"
+        ),
         "profile_symbol_files": broad_files,
         "files_by_plugin": dict(sorted(by_plugin.items())),
         "references_by_method": dict(sorted(counts.items())),
@@ -163,6 +206,8 @@ def profile_reference_inventory(root: Path) -> dict:
             "Plugin coverage counts directories containing scanned PHP; excluded tests and symlinks are not audited.",
             "Does not resolve aliases, dynamic dispatch or actual runtime dependencies.",
             "References require semantic review; no authorization or runtime readiness inferred.",
+            "API dimensions classify references, not the purpose of their caller; a file can span multiple dimensions.",
+            "No dimension is an instruction to remove a check; symbol-only and new methods remain reviewable.",
         ],
         "read_only": True,
         "mutation_performed": False,
