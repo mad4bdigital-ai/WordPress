@@ -75,10 +75,28 @@ function mad4b_legacy_destination_redirect_target_v1(string $request_uri): strin
     if(!(is_int($id)||(is_string($id)&&ctype_digit($id)))||(int)$id<1)return '';
     $term=WP_Term::get_instance((int)$id,'destinations');
     if(!$term instanceof WP_Term||$term->taxonomy!=='destinations')return '';
-    if((string)get_term_meta($term->term_id,'is_public',true)!=='1')return '';
-    if(function_exists('native_destination_activation_visible')){
-        if(!native_destination_activation_visible((int)$term->term_id))return '';
-    }elseif(!function_exists('destinations_activation_allowed')||!destinations_activation_allowed((int)$term->term_id))return '';
+    $eligible=static function(int $id):bool {
+        if(function_exists('native_destination_activation_visible'))return native_destination_activation_visible($id);
+        return function_exists('destinations_activation_allowed')&&destinations_activation_allowed($id);
+    };
+    if(!$eligible((int)$term->term_id))return '';
+    $public=(string)get_term_meta($term->term_id,'is_public',true);
+    if($public!=='1'){
+        // The original provider stores publication on the default-language
+        // record. Inherit only an absent value and an exact WPML translation.
+        // An explicit localized denial is never replaced.
+        if($public!==''||!defined('ICL_SITEPRESS_VERSION'))return '';
+        $default=apply_filters('wpml_default_language',null);
+        if(!is_string($default)||$default==='')return '';
+        $canonical=(int)apply_filters('wpml_object_id',$term->term_id,'destinations',false,$default);
+        if($canonical<1||$canonical===(int)$term->term_id)return '';
+        $source=WP_Term::get_instance($canonical,'destinations');
+        if(!$source instanceof WP_Term||$source->taxonomy!=='destinations'
+            ||(string)get_term_meta($canonical,'is_public',true)!=='1'||!$eligible($canonical))return '';
+        $source_language=apply_filters('wpml_element_language_code',null,[
+            'element_id'=>(int)$source->term_taxonomy_id,'element_type'=>'tax_destinations']);
+        if($source_language!==$default)return '';
+    }
     $url=get_term_link($term);
     if(!is_string($url)||$url==='')return '';
     $home=wp_parse_url((string)get_option('home'));
