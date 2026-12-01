@@ -10,6 +10,10 @@ $root = isset($args['wp-content']) ? realpath((string)$args['wp-content']) : fal
 if (!$root || !is_dir($root)) { fwrite(STDERR, "Missing wp-content\n"); exit(2); }
 $target = $root . '/maintenance.php';
 $appearancePath = $root . '/mad4b-company-appearance-public.json';
+// Do not follow links outside the selected wp-content directory.
+if (is_link($target) || is_link($appearancePath) || !is_file($target)) {
+    fwrite(STDERR, "Refusing linked or missing migration inputs\\n"); exit(3);
+}
 $expectedHash = '4d1589f2762e5ce833d7895174feb5dc7bfeac066e3ef4c41a7264c3fa64782f';
 if (!is_file($target) || hash_file('sha256', $target) !== $expectedHash) {
     fwrite(STDERR, "Legacy template hash mismatch: refusing migration\n"); exit(3);
