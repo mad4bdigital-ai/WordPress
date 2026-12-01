@@ -61,6 +61,9 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
       break;
      }
      if(!Number.isSafeInteger(impact.next_cursor)||impact.next_cursor<=cursor||(total!==null&&impact.next_cursor>=total))throw Error('impact_cursor_invalid');
+     // The server's cursor is an absolute offset, not an arbitrary continuation token.
+     // Reject skipped ranges before any page can be marked as verified.
+     if(impact.next_cursor!==cursor+impact.pages.length)throw Error('impact_cursor_gap');
      cursor=impact.next_cursor;
     }
     const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;

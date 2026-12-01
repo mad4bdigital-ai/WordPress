@@ -101,3 +101,8 @@ console.log('PASS reject unsafe or malformed observation page URLs');
 await assert.rejects(deliverObservations({packet:{...packet,checks:[{page:'https://target.example/a/'},{page:'https://target.example/b/'}]},endpoint,authorization:'test'}),/diagnostic_delivery_mixed_pages/);
 await assert.rejects(deliverObservations({packet,recheck:{key:'k',generation:'g',page:'https://target.example/other/'},endpoint,authorization:'test'}),/diagnostic_delivery_recheck_page_mismatch/);
 console.log('PASS reject mixed-page observations and mismatched recheck receipts');
+
+let gapProbes=0;
+const gap=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/one/'],total:4,scope_digest:'gap',complete:true,next_cursor:3}:{contract:'mad4b.browser-recheck-queue.v1',requests:{gap:{reason:'template_changed',generation:'g'}}}}),run:async()=>{gapProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(gap[0].status,'retry_required');assert.equal(gapProbes,0);
+console.log('PASS reject impact cursor gaps without probing');
