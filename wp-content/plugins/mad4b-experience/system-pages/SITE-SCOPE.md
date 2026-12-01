@@ -16,3 +16,12 @@ Do not infer a WordPress site's identity from the directory or migration project
 - Run `audit-appearance.php` with the expected canonical origin before installing optional emergency drop-ins.
 - The direct connector's `hosting-3:staging:etg` scope is not enrolled; the pre-existing VPS Registry transport accepts `hosting-3:staging`. Its read-only `site-root` and doctor commands have succeeded. The doctor reports `LIVE_HOTFIX_DRIFT` (103 modified manifest files), so do not treat plugin source as release-clean or apply a deployment.
 - This document is a mapping correction, not a site rename, deployment, or DNS change.
+
+## Remote emergency file inventory (read-only, 2026-12-01)
+
+| Site | WordPress home / blogname | maintenance.php | db-error.php | php-error.php | public appearance JSON |
+| --- | --- | --- | --- | --- | --- |
+| ETG Staging | `https://staging.egypttourgates.com` / Egypt Tour Gates | Present, 7,686 bytes, SHA256 `4d1589f2762e5ce833d7895174feb5dc7bfeac066e3ef4c41a7264c3fa64782f` | Missing | Missing | Missing |
+| All Royal Staging | `https://staging.allroyalegypt.com` / All Royal Egypt | Missing | Missing | Missing | Missing |
+
+ETG's existing maintenance template calls `require_once $wp_load` to retrieve branding and other WordPress options. That approach is **not** guaranteed to work during bootstrap or database failures. It also contains a hardcoded `alt="Dona Tours"` string, inconsistent with the verified ETG WordPress identity. Do not replace this site-owned template blindly: preserve its visual design while moving emergency-safe branding into a validated static public contract, then test without WordPress bootstrap. All Royal requires a separate opt-in deployment plan.
