@@ -11,13 +11,13 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "39034e9042634e348f18268666d04411be52e6fa001e89886fcbe8e7790b34e6",
-      "bytes": 26681
+      "sha256": "2832dddb0b8093fa7915fda3e8f586580706aaedd8f8c1c6bafae1ec73219cf0",
+      "bytes": 29713
     },
     {
       "path": "composition.php",
-      "sha256": "8cd1f9aa5b818c8c289a41ff450bad1a4e5732dfac2cda6f37e4eebd1829f02e",
-      "bytes": 8863
+      "sha256": "d0811b509406de921017449c2adedf385cc34797299b3a09c4e07149830c456d",
+      "bytes": 9630
     },
     {
       "path": "includes/Admin.php",
@@ -101,8 +101,8 @@
     },
     {
       "path": "includes/CompanyCommercePolicy.php",
-      "sha256": "3e68dfbb528a954375abbd4869814a12cc6c6ea0096e81a9e2cdce60c932142f",
-      "bytes": 23398
+      "sha256": "58f67dbcdda460e63560536d939f96f8a3e87d1b5a2b2dbbba1f02de157f6cd6",
+      "bytes": 25855
     },
     {
       "path": "includes/CompanyCommercePolicyRest.php",
@@ -111,8 +111,8 @@
     },
     {
       "path": "includes/CompanyManagementRest.php",
-      "sha256": "6e5ef916483cfb80b1ff7dc0456e5d31361b805d4dec3b26be03ae3e448d1e68",
-      "bytes": 27190
+      "sha256": "61d1f2f6cf8248982f561f3aea25d66c67ccc84c2f489adc555286700252d4a0",
+      "bytes": 38764
     },
     {
       "path": "includes/Composer.php",
@@ -146,8 +146,8 @@
     },
     {
       "path": "includes/FluentBoardsTaskBridge.php",
-      "sha256": "66a281bbd808a8714e55a5fefe7ec5afd2448fdcc831553ff320fe8411290fe2",
-      "bytes": 6456
+      "sha256": "87ee3be5402c2e035f8d96ed189bd2a5ea3ad3e307a5cf9265d5a650f9ec2735",
+      "bytes": 17183
     },
     {
       "path": "includes/FluentCrmFeedBridge.php",
@@ -166,8 +166,8 @@
     },
     {
       "path": "includes/FormRouter.php",
-      "sha256": "420de00a1af003c772f30fd598ea799619c581ed5db3699a8761bb3a01247ef4",
-      "bytes": 4192
+      "sha256": "2e8a50f78fe2d375de858476f735e463fc468ca0312342f636dd9eb46d8c45fa",
+      "bytes": 5841
     },
     {
       "path": "includes/FormSchema.php",
@@ -346,8 +346,8 @@
     },
     {
       "path": "includes/WorkflowActions.php",
-      "sha256": "95b6e454044fc8cc78fa2218913408bd64f67b0f70c88d5728584aeab24186fc",
-      "bytes": 5132
+      "sha256": "e6894a809cbfb5821fcca790a13e55505c51a7b2f284e0ec91ab378df4ce8061",
+      "bytes": 5855
     },
     {
       "path": "includes/WorkflowApi.php",
@@ -356,8 +356,8 @@
     },
     {
       "path": "includes/WorkflowJobs.php",
-      "sha256": "0ea2e7c75d382e9117a65030d4b1f2003fe81e9080aeea39dbc21196d644fd58",
-      "bytes": 13400
+      "sha256": "a191ee6a030963993213b803960d9621bfcf3f5b799d5fee37c3c0c85998438f",
+      "bytes": 14141
     },
     {
       "path": "includes/WorkflowJobsApi.php",
