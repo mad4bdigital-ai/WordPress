@@ -216,6 +216,12 @@ MAD4B_SCP_Native_Recovery::expire( $cron_shadow['job_id'] );
 native_assert( ! isset( $GLOBALS['options'][MAD4B_SCP_Native_Recovery::OPTION] ),
     'successful intent allows expiration of scratch without altering Context' );
 MAD4B_SCP_Site_Profile::$environment = 'production';
+$before=$GLOBALS['options'];
+$unbound=MAD4B_SCP_Native_Recovery::status();
+native_assert(is_array($unbound)&&$unbound['state']==='LOCAL_DIAGNOSTIC_SCOPE_UNBOUND'
+    &&$unbound['active_job']===null&&$unbound['execution_authorized']===false
+    &&$GLOBALS['options']===$before,'diagnostics survive unavailable governed scope without mutation');
+
 native_assert( is_wp_error( MAD4B_SCP_Native_Recovery::plan( array(
     'mode' => 'probe', 'reason' => 'deny production' ) ) ), 'never touch Production' );
 native_assert( MAD4B_SCP_Context_Authority::$mutations === 0,

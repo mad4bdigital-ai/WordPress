@@ -40,7 +40,7 @@ $GLOBALS['mad4b_test_options'] = array();
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-remote-operation-parity.php';
 
 $method = new ReflectionMethod( 'MAD4B_SCP_Remote_Operation_Parity', 'refresh_skills_lock' );
-$method->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 $owner = '11111111-1111-4111-8111-111111111111';
 $lock_option = 'mad4b_scp_remote_skills_reconciliation_lock_v1';
 
@@ -103,3 +103,11 @@ if ( 0 !== $GLOBALS['wpdb']->update_calls ) {
 }
 
 echo "mad4b.managed-skills-heartbeat-runtime.v1: PASS\n";
+
+$GLOBALS['mad4b_test_options'][$lock_option]=array('owner'=>$owner,'expires_at_epoch'=>'invalid');
+$lease=MAD4B_SCP_Managed_Skills_Lease::status($lock_option);
+if ($lease['state']!=='INVALID_LEASE_REVIEW_REQUIRED'||$lease['active']!==null)
+    throw new RuntimeException('corrupt lock reported as idle');
+if (!is_wp_error(MAD4B_SCP_Managed_Skills_Lease::refresh($lock_option,900,$owner)))
+    throw new RuntimeException('corrupt lock heartbeat admitted');
+echo "PASS invalid lease remains review-only\n";
