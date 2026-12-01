@@ -2,6 +2,42 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if(str_starts_with($mode,'rate-parent-')){
+ $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+ define('ABSPATH','/');
+ $portable=$plugin.'/legacy-mu-tree';
+ define('WPMU_PLUGIN_DIR',$mode==='rate-parent-legacy'?$portable:__DIR__.'/missing-fixture-mu');
+ $GLOBALS['callbacks']=[]; $GLOBALS['hook_names']=[];
+ function is_admin(){return false;}
+ function absint($v){return abs((int)$v);}
+ function get_post_type($id){return in_array($id,[10,20,30],true)?'tours-and-activities':(in_array($id,[101,102,103,104],true)?'tour-rates':'post');}
+ function get_post_status($id){return $id===104?'draft':'publish';}
+ function get_post_meta($id,$key,$single=true){return [101=>10,102=>20,103=>30,104=>10][$id]??0;}
+ if($mode!=='rate-parent-no-language'){
+  final class MAD4B_Tour_Rate_Language_Policy_V1 {
+   public static function resolve_context($tour){return ['resolved_source'=>'default_language','query_tour_id'=>20];}
+   public static function eligible_rate($tour,$rate){return $rate===102&&$GLOBALS['allow_rate'];}
+  }
+  final class Travel_Tour_Rate_Display {
+   public static function language_ids($tour){return [10,20];}
+  }
+ }
+ $GLOBALS['allow_rate']=true;
+ $bridge=$portable.'/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php';
+ if($mode==='rate-parent-existing')require_once $bridge;
+ require_once $plugin.'/modules/commerce/362-mad4b-booking-pickup-policy.php';
+ $c=MAD4B_Booking_Pickup_Policy::class;
+ $pass=$c::rateFor(10,101)===101 && $c::rateFor(10,104)===0 && $c::rateFor(10,999)===0;
+ $before=function_exists('shared_form6_verified_rate_parent_v1');
+ $expected=$mode==='rate-parent-no-language'?0:102;
+ $pass=$pass&&$c::rateFor(10,102)===$expected&&$c::rateFor(10,103)===0;
+ $GLOBALS['allow_rate']=false;
+ $pass=$pass&&$c::rateFor(10,102)===0&&function_exists('shared_form6_verified_rate_parent_v1')&&
+  realpath((new ReflectionFunction('shared_form6_verified_rate_parent_v1'))->getFileName())===realpath($bridge)&&
+  ($before===($mode==='rate-parent-existing'))&&!$GLOBALS['hook_names'];
+ echo json_encode(['mode'=>$mode,'passed'=>$pass]).PHP_EOL;
+ exit($pass?0:2);
+}
 if(str_starts_with($mode,'pickup-')){
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
  define('ABSPATH','/');
