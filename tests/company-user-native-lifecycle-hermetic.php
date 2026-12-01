@@ -59,7 +59,17 @@ class MAD4B_SCP_Company_Master_Admin {
 function assert_user($ok,$name){
  if(!$ok)throw new RuntimeException('FAIL USER LIFECYCLE: '.$name);
 }
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-user-lifecycle.php';
+$owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-user-lifecycle.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-user-lifecycle.php';
+if (($argv[1]??'')==='compat-first') { require_once $owner_compat; }
+else { require_once $owner_core; }
+$owner_hooks_before=$GLOBALS['user_hooks'];
+require_once $owner_core;
+require_once $owner_compat;
+if (realpath((new ReflectionClass('MAD4B_SCP_Company_User_Lifecycle'))->getFileName())!==realpath($owner_core)
+    || $owner_hooks_before!==$GLOBALS['user_hooks']) {
+    throw new RuntimeException('Canonical owner or duplicate registration mismatch: company-user-lifecycle');
+}
 $c='MAD4B_SCP_Company_User_Lifecycle';
 assert_user(isset($GLOBALS['user_hooks']['rest_api_init'])
  && isset($GLOBALS['user_hooks']['rest_authentication_errors'])
