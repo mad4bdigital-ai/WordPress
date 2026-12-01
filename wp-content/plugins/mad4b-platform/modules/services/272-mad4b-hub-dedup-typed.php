@@ -30,9 +30,9 @@ final class MAD4B_Hub_Dedup_Typed_V1 {
         $a=$left[$tax]??[];$b=$right[$tax]??[];
         if(!is_array($a)||!is_array($b))return [];
         $ids=[];
-        foreach($a as $t)if(is_array($t)&&isset($t['id']))$ids[]=(int)$t['id'];
+        foreach($a as $t)if(is_array($t)&&is_int($t['id']??null)&&$t['id']>0)$ids[]=$t['id'];
         $target=[];
-        foreach($b as $t)if(is_array($t)&&isset($t['id']))$target[]=(int)$t['id'];
+        foreach($b as $t)if(is_array($t)&&is_int($t['id']??null)&&$t['id']>0)$target[]=$t['id'];
         return array_values(array_intersect(array_unique($ids),array_unique($target)));
     }
     public static function discover(array $context): array {
@@ -98,7 +98,7 @@ final class MAD4B_Hub_Dedup_Typed_V1 {
                 if($x['title']===$y['title'])$titleScore=1.0;
                 if($titleScore<0.73)continue;
                 $signals=['normalized_title_similarity'];
-                $locationShared=self::taxIntersection($x['tax'],$y['tax'],'location_jet');
+                $locationShared=self::taxIntersection($x['tax'],$y['tax'],'destinations');
                 if($locationShared)$signals[]='shared_source_location_term';
                 $typeTax=($x['type']==='properties'?'property-types':
                     ($x['type']==='transportations'?'transportation-types':'tour-types_jet'));

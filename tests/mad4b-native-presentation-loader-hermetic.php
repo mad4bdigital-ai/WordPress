@@ -162,6 +162,41 @@ if(str_starts_with($case,'shared-asset-')){
 
 
 
+
+if($case==='canonical_hub_geography'){
+ class WP_Error {
+  public function __construct(public string $code,public string $message='',public array $data=[]){}
+ }
+ function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
+ function sanitize_text_field($s){return $s;}
+ function sanitize_textarea_field($s){return $s;}
+ require $root.'/modules/authority/260-mad4b-hub-source-import.php';
+ require $root.'/modules/services/272-mad4b-hub-dedup-typed.php';
+ $company='tourism-almallahgroup';
+ $term=['id'=>789,'slug'=>'fixture-city','parent'=>1];
+ foreach(['tours-and-activities'=>'tour','properties'=>'property','transportations'=>'transportation'] as $type=>$kind){
+  $row=['source_company'=>$company,'source_post_type'=>$type,'kind'=>$kind,
+   'source_id'=>123,'language'=>'en','title'=>'Fixture','summary'=>'','body'=>'',
+   'modified_gmt'=>'2026-11-01 00:00:00','reference_only'=>true,'may_publish'=>false,'may_checkout'=>false,
+   'source_slug'=>'fixture','source_url'=>'https://tourism.almallahgroup-mg.com/fixture/',
+   'source_wpml_trid'=>10,'source_text_origin'=>'post_content','source_taxonomy_refs'=>['destinations'=>[$term]],
+   'source_identity_facts'=>[],'source_metadata'=>[]];
+  $result=MAD4B_Hub_Source_Import_V1::validate_item($row,$company,$type);
+  if(!is_array($result)||$result['source_taxonomy_refs']!==['destinations'=>[$term]])throw new RuntimeException('canonical source evidence rejected');
+  $row['source_taxonomy_refs']=['location_jet'=>[$term]];
+  $result=MAD4B_Hub_Source_Import_V1::validate_item($row,$company,$type);
+  if(!$result instanceof WP_Error||$result->code!=='mad4b_hub_pull_extended_taxonomy_invalid')throw new RuntimeException('retired source taxonomy accepted');
+ }
+ $m=new ReflectionMethod(MAD4B_Hub_Dedup_Typed_V1::class,'taxIntersection');
+ $canonical=['destinations'=>[$term]];
+ $legacy=['location_jet'=>[$term]];
+ if($m->invoke(null,$canonical,$canonical,'destinations')!==[789]||
+    $m->invoke(null,$canonical,$legacy,'destinations')!==[]||
+    $m->invoke(null,$legacy,$legacy,'destinations')!==[]||
+    $m->invoke(null,['destinations'=>[['id'=>0],['id'=>'bad']]],['destinations'=>[['id'=>0],['id'=>'bad']]],'destinations')!==[])
+    throw new RuntimeException('invalid geography evidence');
+ echo 'CANONICAL_HUB_GEOGRAPHY_PASS'.PHP_EOL;exit;
+}
 if($case==='canonical_rate_origin'){
  class WP_Term {
   public function __construct(public int $term_id,public string $taxonomy,public int $parent,public string $name){}
