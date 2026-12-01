@@ -99,7 +99,7 @@ jobs:
           fi
           printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.example.test","site_name":"Example"}' > "$work/mad4b-company-appearance-public.json"
           php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test
-      - name: Verify ETG legacy migration refuses unsafe sources
+      - name: Verify legacy maintenance migration refuses unsafe sources
         run: |
           set -eu
           work="$(mktemp -d)"
@@ -113,7 +113,7 @@ jobs:
           fi
           test "$(cat "$work/maintenance.php")" = 'unknown legacy page'
           test -z "$(find "$work" -name '*.bak' -print -quit)"
-      - name: Verify ETG exact legacy migration and backup contract
+      - name: Verify exact legacy maintenance migration and backup contract
         run: |
           set -eu
           work="$(mktemp -d)"
