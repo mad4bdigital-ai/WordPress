@@ -183,7 +183,126 @@ jobs:
                   return source.read_bytes()
               return subprocess.check_output(["git", "show", f"{base}:{name}"])
 
+          # Unlike archival deliveries, source-only Feature 007 amendments
+          # are certified as exact additive deltas to the PR base, not by
+          # silently changing the last-reviewed master SHA.
+          additive_names = {
+              scope + "change-slices.json",
+              prefix + "historical-delivery-source-reviews.json",
+              prefix + "ci-successor-source-reviews.json",
+              prefix + "test_rebind_delivery.py",
+          }
+
+          def git_base_bytes(name):
+              return subprocess.check_output(["git", "show", f"{base}:{name}"])
+
+          def exact_checked_out_git_source(name):
+              data = source_bytes(name, True)
+              blob = hashlib.sha1(
+                  b"blob " + str(len(data)).encode("ascii") + b"\0" + data
+              ).hexdigest()
+              committed = subprocess.check_output(
+                  ["git", "rev-parse", "HEAD:" + name], text=True
+              ).strip()
+              if blob != committed:
+                  raise SystemExit("FEATURE007_ADDITIVE_UNCOMMITTED_SOURCE:" + name)
+              return blob
+
+          def verify_additive_source(name):
+              previous = git_base_bytes(name)
+              current = source_bytes(name, True)
+              exact_checked_out_git_source(name)
+              if name.endswith("/test_rebind_delivery.py"):
+                  old = b'self.assertEqual(report["drift_count"], 0)'
+                  new = (b'self.assertEqual(report["drift_count"], 0, '
+                         b'"Unreviewed exact-source delivery drift: " + '
+                         b'json.dumps([{"manifest": row["manifest"], '
+                         b'"paths": row["drift_paths"]} for row in report["results"] '
+                         b'if row["drift_paths"]], sort_keys=True))')
+                  if previous.count(old) != 1 or previous.replace(old, new) != current:
+                      raise SystemExit("FEATURE007_UNREVIEWED_DIAGNOSTIC_MUTATION")
+                  return
+
+              older = json.loads(previous)
+              newer = json.loads(current)
+              key = "slices" if name.endswith("/change-slices.json") else (
+                  "reviewed_sources")
+              if (set(newer) != set(older) or
+                  any(older[k] != newer[k] for k in older if k != key) or
+                  not isinstance(older[key], list) or
+                  not isinstance(newer[key], list) or
+                  newer[key][:len(older[key])] != older[key]):
+                  raise SystemExit("FEATURE007_UNREVIEWED_ARCHIVE_MUTATION:" + name)
+              added = newer[key][len(older[key]):]
+              if not added:
+                  raise SystemExit("FEATURE007_EMPTY_ADDITIVE_REVIEW:" + name)
+              if name.endswith("/change-slices.json"):
+                  if (newer.get("contract") != "mad4b.change-slices.v2" or
+                      newer.get("authorizing") is not False or
+                      newer.get("exhaustive_ownership_required") is not True or
+                      newer.get("exact_head_binding") != "supplied_by_ci_not_embedded_in_commit"):
+                      raise SystemExit("FEATURE007_UNSAFE_SLICE_POLICY")
+                  all_owners = {}
+                  for row in newer["slices"]:
+                      if (not isinstance(row, dict) or not row.get("semantic_unit") or
+                          not row.get("revert_boundary") or
+                          row.get("certification") != "exact_head" or
+                          not isinstance(row.get("path_globs"), list)):
+                          raise SystemExit("FEATURE007_UNSAFE_SLICE_CONTRACT")
+                      for file in row["path_globs"]:
+                          if not isinstance(file, str) or not file or any(
+                              marker in file for marker in ("*", "?", "[", "]")
+                          ):
+                              raise SystemExit("FEATURE007_WILDCARD_SLICE_SOURCE")
+                          all_owners[file] = all_owners.get(file, 0) + 1
+                  newly = []
+                  for row in added:
+                      pats = row["path_globs"]
+                      if (not row.get("id", "").startswith("pr") or
+                          row.get("authorizing") is not False or
+                          row.get("production_authorized") is not False or
+                          not (1 <= len(pats) <= 35)):
+                          raise SystemExit("FEATURE007_ADDITIVE_SLICE_CONTRACT")
+                      newly.extend(pats)
+                  if (len(newly) != len(set(newly)) or
+                      any(x not in changed_all or all_owners.get(x) != 1
+                          for x in newly)):
+                      raise SystemExit("FEATURE007_UNOWNED_ADDITIVE_SOURCE")
+                  return
+
+              expected = (
+                  {"wp-content/plugins/mad4b-site-control-plane/"
+                   "MAD4B-RUNTIME-BUILD.txt",
+                   "wp-content/plugins/mad4b-site-control-plane/README.md"}
+                  if name.endswith("/historical-delivery-source-reviews.json")
+                  else {workflow}
+              )
+              if {row.get("path") for row in added} != expected or len(added) != len(expected):
+                  raise SystemExit("FEATURE007_UNEXPECTED_ADDITIVE_REVIEW_PATH:" + name)
+              for row in added:
+                  file = row["path"]
+                  if (file not in changed_all or
+                      row.get("source_blob_sha") != exact_checked_out_git_source(file) or
+                      row.get("status") != "reviewed_for_ci_only" or
+                      row.get("production_authorized") is not False or
+                      row.get("live_evidence_required") is not True or
+                      not isinstance(row.get("control_ids"), list) or
+                      len(row["control_ids"]) < 2):
+                      raise SystemExit("FEATURE007_UNPROVEN_ADDITIVE_REVIEW:" + file)
+                  checks = row.get("regression_tests")
+                  if (not isinstance(checks, list) or not checks or
+                      any(not isinstance(test, str) or
+                          not test.startswith(("tests/", "wp-content/plugins/"
+                                               "mad4b-site-control-plane/tests/",
+                                               prefix)) or
+                          not Path(test).is_file() or Path(test).is_symlink()
+                          for test in checks)):
+                      raise SystemExit("FEATURE007_UNTESTED_ADDITIVE_SOURCE:" + file)
+
           for path in changed:
+              if path in additive_names:
+                  verify_additive_source(path)
+                  continue
               if not path.startswith(prefix) or not path.endswith("-delivery.json"):
                   raise SystemExit("FEATURE007_BASELINE_REVIEW_REQUIRED:" + path)
               old = json.loads(subprocess.check_output(
