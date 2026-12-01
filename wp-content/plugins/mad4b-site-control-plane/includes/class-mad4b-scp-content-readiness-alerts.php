@@ -38,6 +38,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        // Direct native metadata writes need not fire save_post. Exclude generated
+        // CSS/cache metadata, otherwise regeneration itself would create a new alert.
+        add_action('added_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('updated_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('deleted_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
         add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
         // Taxonomy archives and term relationships can change without save_post.
         add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
@@ -54,6 +59,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
         if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_elementor_meta_changed($meta_id,$object_id,$meta_key,$value) {
+        if(!in_array($meta_key,array('_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_elementor_edit_mode'),true))return;
+        $post=get_post((int)$object_id);
+        if(!$post)return;
+        self::browser_post_changed((int)$object_id,$post,true);
     }
     public static function browser_post_status_changed($new_status,$old_status,$post) {
         if(!$post instanceof WP_Post||$new_status===$old_status)return;

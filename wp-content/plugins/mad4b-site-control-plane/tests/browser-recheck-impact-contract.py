@@ -58,3 +58,11 @@ assert "'reason'=>'sitewide_recheck'" in s
 
 assert "ID > %d ORDER BY ID ASC LIMIT 250" in s
 assert "'paged'=>$page++" not in s
+
+for hook in ('added_post_meta','updated_post_meta','deleted_post_meta'):
+    assert "add_action('"+hook+"',array(__CLASS__,'browser_elementor_meta_changed'),100,4)" in s
+assert "self::browser_post_changed((int)$object_id,$post,true)" in s
+assert "'_elementor_data','_elementor_page_settings','_elementor_conditions'" in s
+# Generated CSS is not an input to the readiness queue.
+handler=s.split('public static function browser_elementor_meta_changed(',1)[1].split('public static function browser_post_status_changed(',1)[0]
+assert "'_elementor_css'" not in handler

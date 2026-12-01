@@ -715,7 +715,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		}
 		foreach ( $remove as $key ) if ( array_key_exists( $key, $read_target['settings'] ) ) return new WP_Error( 'mad4b_elementor_delete_readback_mismatch', 'Elementor setting removal did not persist.' );
 		MAD4B_SCP_Audit::record( 'elementor/update-widget-settings', array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'set_keys' => array_keys( $settings ), 'removed_keys' => $remove, 'mode' => 'certified_governed_bounded_fallback' ) );
-		return array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'updated' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_bounded_fallback', 'removed_settings' => $remove );
+		return array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_bounded_fallback', 'removed_settings' => $remove );
 	}
 
 
@@ -741,7 +741,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$read = $this->element_target( $after['elements'], (string) $input['source_element_id'] ); if ( is_wp_error( $read ) ) return $read;
 		if ( $parent_id !== $read['parent_id'] || $index !== (int) $read['index'] || $this->hash_value( $source_element['element'] ) !== $this->hash_value( $read['element'] ) ) return new WP_Error( 'mad4b_elementor_clone_readback_mismatch', 'Cloned subtree readback does not match the exact source and requested location.' );
 		MAD4B_SCP_Audit::record( 'elementor/clone-subtree', array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'source_element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'before_sha256' => $target['sha256'], 'after_sha256' => $after['sha256'], 'subtree_sha256' => $this->hash_value( $source_element['element'] ), 'mode' => 'certified_governed_structural_fallback' ) );
-		return array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_structural_fallback' );
+		return array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback' );
 	}
 
 	public function move_element( $input ) {
@@ -762,7 +762,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$read = $this->element_target( $after['elements'], (string) $input['element_id'] ); if ( is_wp_error( $read ) ) return $read;
 		if ( $parent_id !== $read['parent_id'] || $index !== (int) $read['index'] || $this->hash_value( $removed ) !== $this->hash_value( $read['element'] ) ) return new WP_Error( 'mad4b_elementor_move_readback_mismatch', 'Moved element readback does not match the requested final location.' );
 		MAD4B_SCP_Audit::record( 'elementor/move-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'mode' => 'certified_governed_structural_fallback' ) );
-		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_structural_fallback' );
+		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback' );
 	}
 
 	public function delete_element( $input ) {
@@ -778,7 +778,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$read = $this->element_target( $after['elements'], (string) $input['element_id'] );
 		if ( ! is_wp_error( $read ) || 'mad4b_elementor_element_missing' !== $read->get_error_code() ) return new WP_Error( 'mad4b_elementor_delete_readback_mismatch', 'Deleted element is still present after mutation.' );
 		MAD4B_SCP_Audit::record( 'elementor/delete-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'deleted_subtree_sha256' => $this->hash_value( $removed ), 'mode' => 'certified_governed_structural_fallback' ) );
-		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'deleted' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_structural_fallback' );
+		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'deleted' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback' );
 	}
 
 	/** Preview the exact existing source-copy operation without admitting a write. */
@@ -827,7 +827,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$read_tag = $this->dynamic_tag_from_source( $read['element'], $setting );
 		if ( is_wp_error( $read_tag ) || ! hash_equals( $tag, (string) $read_tag ) ) return new WP_Error( 'mad4b_elementor_dynamic_tag_readback_mismatch', 'Dynamic tag readback does not match the exact allowlisted source binding.' );
 		MAD4B_SCP_Audit::record( 'elementor/set-dynamic-tag', array( 'source_post_id' => $source_id, 'source_element_id' => (string) $input['source_element_id'], 'source_setting' => (string) $input['source_setting'], 'target_post_id' => $target_id, 'target_element_id' => (string) $input['target_element_id'], 'target_setting' => $setting, 'dynamic_tag_name' => $tag_name, 'before_sha256' => $target_doc['sha256'], 'after_sha256' => $after['sha256'], 'mode' => 'certified_governed_dynamic_tag_fallback' ) );
-		return array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'target_element_id' => (string) $input['target_element_id'], 'target_setting' => $setting, 'dynamic_tag_name' => $tag_name, 'updated' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_dynamic_tag_fallback' );
+		return array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'target_element_id' => (string) $input['target_element_id'], 'target_setting' => $setting, 'dynamic_tag_name' => $tag_name, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_dynamic_tag_fallback' );
 	}
 
 
@@ -860,7 +860,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'after_sha256' => $after['sha256'],
 			'mode' => 'certified_governed_canonical_etg_tag',
 		) );
-		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'target_setting' => $setting, 'dynamic_tag_name' => $tag_name, 'dynamic_tag_settings' => $settings, 'updated' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_canonical_etg_tag' );
+		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'target_setting' => $setting, 'dynamic_tag_name' => $tag_name, 'dynamic_tag_settings' => $settings, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_canonical_etg_tag' );
 	}
 
 
@@ -1019,10 +1019,19 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( ! empty( $errors ) ) return new WP_Error( 'mad4b_elementor_document_invalid_after_write', 'Bounded structural mutation would make the Elementor document invalid.', array( 'errors' => array_slice( $errors, 0, 20 ) ) );
 		$encoded = wp_json_encode( $elements );
 		if ( false === $encoded || strlen( $encoded ) > 4194304 ) return new WP_Error( 'mad4b_elementor_encode_failed', 'Unable to encode a bounded Elementor document.' );
-		$result = update_post_meta( absint( $post_id ), '_elementor_data', wp_slash( $encoded ) );
+        if ($elements === $before['elements']) {
+            $before['cache_invalidation']=array('state'=>'not_needed','scope'=>'document','global_clear'=>false);
+            return $before;
+        }
+        // WordPress metadata comparison protects the exact preimage at write time.
+        $result = update_post_meta( absint( $post_id ), '_elementor_data', wp_slash( $encoded ), $before['raw'] );
 		if ( false === $result && (string) get_post_meta( absint( $post_id ), '_elementor_data', true ) !== $encoded ) return new WP_Error( 'mad4b_elementor_update_failed', 'Unable to update Elementor document.' );
-		$this->clear_elementor_cache();
-		return $this->load_document( absint( $post_id ) );
+        $after=$this->load_document(absint($post_id));
+        if(is_wp_error($after)) return $after;
+        if(!hash_equals(hash('sha256',$encoded),$after['sha256']))
+            return new WP_Error('mad4b_elementor_update_readback_mismatch','Document changed during persistence.');
+        $after['cache_invalidation']=$this->invalidate_document_css(absint($post_id));
+        return $after;
 	}
 
 	private function structural_observation( $post_id, $element_id ) {
@@ -1542,9 +1551,26 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $matches;
 	}
 
-	private function clear_elementor_cache() {
-		if ( class_exists( '\\Elementor\\Plugin' ) && isset( \Elementor\Plugin::$instance->files_manager ) && method_exists( \Elementor\Plugin::$instance->files_manager, 'clear_cache' ) ) \Elementor\Plugin::$instance->files_manager->clear_cache();
-	}
+    /** Use the original per-document Elementor CSS owner, never clear another site's Kit or all CSS. */
+    private function invalidate_document_css(int $post_id): array {
+        $receipt=array('post_id'=>$post_id,'scope'=>'document','state'=>'provider_unavailable',
+            'global_clear'=>false,'regeneration_verified'=>false,'browser_verification_required'=>true);
+        $class='Elementor\\Core\\Files\\CSS\\Post';
+        if(!class_exists($class)) return $receipt;
+        try {
+            $css=is_callable(array($class,'create'))?$class::create($post_id):new $class($post_id);
+            if(!is_object($css)||!is_callable(array($css,'delete'))) return $receipt;
+            $path=is_callable(array($css,'get_path'))?$css->get_path():null;
+            $deleted=$css->delete();
+            $receipt['state']=$deleted===false?'invalidation_failed':'invalidation_requested';
+            if(is_string($path)&&$path!=='') {
+                clearstatcache(true,$path);
+                if($deleted!==false&&!is_file($path)&&!get_post_meta($post_id,'_elementor_css',true))
+                    $receipt['state']='invalidated_pending_regeneration';
+            }
+        } catch(Throwable $e) {$receipt['state']='invalidation_failed';}
+        return $receipt;
+    }
 
 	private function load_document( $post_id ) {
 		if ( ! $this->is_available() ) return $this->unavailable_error();

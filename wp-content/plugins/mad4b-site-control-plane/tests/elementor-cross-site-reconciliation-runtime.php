@@ -1,6 +1,22 @@
 <?php
 // Hermetic integration of the public adapter snapshot and planning methods.
 namespace Elementor { class Plugin { public static $instance; } }
+namespace Elementor\Core\Files\CSS {
+    class Post {
+        private $id;
+        function __construct($id){$this->id=$id;}
+        static function create($id){return new self($id);}
+        function get_path(){return $GLOBALS['css_dir'].'/post-'.$this->id.'.css';}
+        function delete(){
+            $GLOBALS['css_calls'][]=$this->id;
+            if(!empty($GLOBALS['css_failure']))return false;
+            if(is_file($this->get_path()))unlink($this->get_path());
+            unset($GLOBALS['css_meta'][$this->id]);
+            return true;
+        }
+    }
+}
+
 namespace {
 define('ABSPATH',__DIR__);
 define('ELEMENTOR_VERSION','fixture');
@@ -24,7 +40,14 @@ function get_post_meta($id,$key,$single){
         if(!empty($GLOBALS['drift'])&&++$GLOBALS['reads']>1)return json_encode([]);
         return json_encode($GLOBALS['tree']);
     }
+    if($key==='_elementor_css')return $GLOBALS['css_meta'][$id]??'';
     return '';
+}
+function wp_slash($value){return $value;}
+function update_post_meta($id,$key,$value,$previous=''){
+    $GLOBALS['writes'][]=[$id,$key,$previous];
+    if(!empty($GLOBALS['concurrent_change'])||$previous!==json_encode($GLOBALS['tree']))return false;
+    $GLOBALS['tree']=json_decode($value,true);return true;
 }
 class FixtureWidget {
     function get_controls($key=null){$controls=[
@@ -92,4 +115,30 @@ $p=MAD4B_SCP_Elementor_Adapter::plan_snapshot_pair($source,$target);
 check('ambiguous structural identity remains review',$p['matched_structure_candidates']===0&&$p['items'][0]['reason']==='ambiguous_structure');
 $GLOBALS['drift']=true;$GLOBALS['reads']=0;
 check('document change during capture rejected',is_wp_error($a->reconciliation_snapshot(['post_id'=>7])));
+site('https://target.example','fr',[widget('dst',['margin'=>10])]);
+$GLOBALS['writes']=[];$GLOBALS['css_calls']=[];$GLOBALS['css_failure']=false;$GLOBALS['concurrent_change']=false;
+$GLOBALS['css_dir']=sys_get_temp_dir().'/mad4b-native-css-'.bin2hex(random_bytes(8));
+mkdir($GLOBALS['css_dir'],0700);
+try{
+    foreach([7,8] as $id)file_put_contents($GLOBALS['css_dir'].'/post-'.$id.'.css','fixture');
+    $GLOBALS['css_meta']=[7=>['status'=>'file'],8=>['status'=>'file']];
+    $persist=new \ReflectionMethod(MAD4B_SCP_Elementor_Adapter::class,'persist_elements');
+    $sha=hash('sha256',json_encode($GLOBALS['tree']));
+    $same=$persist->invoke($a,7,$GLOBALS['tree'],$sha);
+    check('no-op persistence avoids write and cache invalidation',!is_wp_error($same)&&$same['cache_invalidation']['state']==='not_needed'&&!$GLOBALS['writes']&&!$GLOBALS['css_calls']);
+    $next=[widget('dst',['margin'=>20])];
+    $GLOBALS['concurrent_change']=true;
+    check('metadata compare-and-set detects concurrent update',is_wp_error($persist->invoke($a,7,$next,$sha))&&!$GLOBALS['css_calls']);
+    $GLOBALS['concurrent_change']=false;
+    $changed=$persist->invoke($a,7,$next,$sha);
+    check('native document CSS invalidated and regeneration pending',!is_wp_error($changed)&&$changed['cache_invalidation']['state']==='invalidated_pending_regeneration'&&!$changed['cache_invalidation']['regeneration_verified']);
+    check('unrelated CSS and metadata preserved',$GLOBALS['css_calls']===[7]&&is_file($GLOBALS['css_dir'].'/post-8.css')&&isset($GLOBALS['css_meta'][8]));
+    $GLOBALS['css_failure']=true;
+    $changed=$persist->invoke($a,7,[widget('dst',['margin'=>30])],$changed['sha256']);
+    check('native cache failure remains explicit',!is_wp_error($changed)&&$changed['cache_invalidation']['state']==='invalidation_failed');
+}finally{
+    foreach(glob($GLOBALS['css_dir'].'/*') as $file)unlink($file);
+    rmdir($GLOBALS['css_dir']);
+}
+
 }
