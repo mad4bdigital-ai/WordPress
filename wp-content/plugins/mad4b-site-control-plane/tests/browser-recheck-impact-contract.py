@@ -69,3 +69,6 @@ assert "public_permalink_resolution_failed:" in s
 assert "public_translation_permalink_failed:" in s
 
 assert "dependency_permalink_resolution_failed:" in s
+
+assert "foreach(get_taxonomies(['public'=>true],'objects') as $taxonomy){\n            // A public taxonomy" in s
+assert "if(!is_taxonomy_viewable($taxonomy))continue;" in s

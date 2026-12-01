@@ -226,6 +226,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }while(count($posts)===250);
         }
         foreach(get_taxonomies(['public'=>true],'objects') as $taxonomy){
+            // A public taxonomy may still be non-viewable at runtime. Only
+            // enumerate taxonomies whose archives WordPress can expose.
+            if(!is_taxonomy_viewable($taxonomy))continue;
             $last_term_id=0;
             do{
                 // Term IDs are globally monotonic; avoid OFFSET-based term scans.
