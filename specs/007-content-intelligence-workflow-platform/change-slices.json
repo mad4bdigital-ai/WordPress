@@ -9807,7 +9807,8 @@
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-capability-blockers-contract.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-bottleneck-hardening-contract.py"
       ],
       "authorizing": false,
       "production_authorized": false
