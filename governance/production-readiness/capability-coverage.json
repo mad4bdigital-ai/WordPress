@@ -28824,6 +28824,27 @@
       "review_rationale": "Browser impact snapshot digest now includes Elementor conditions, dependency nodes and unresolved blockers; candidate URL validation excludes query strings.",
       "coverage_reuse_rationale": "Existing security and localization controls apply.",
       "execution_note": "PHP syntax and source contract passed; Elementor native condition completeness and live WordPress execution remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skills-admin-ui.php",
+      "source_blob_sha": "476791df64062ab9afa31b6db5ec46130eb0c4b0",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/admin-surfaces-authorization-original-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Local Skill editor readiness is independent of optional managed catalog certification; manage_options and non-authorizing readout retained.",
+      "coverage_reuse_rationale": "Existing admin access and security controls apply.",
+      "execution_note": "Original hermetic admin authorization suite 30/30 and source contract pass; live WordPress acceptance remains separate."
     }
   ],
   "code_change_rules": {
