@@ -14,6 +14,10 @@ for token in (
     "'elementor_display_conditions_not_verified'",
     "'scope_digest'=>hash('sha256'",
     "current_user_can('manage_options')",
+    "if($impact['complete'])",
+    "for($offset=0;$offset<$impact['total'];$offset+=250)",
+    "if(isset($item['scope_digest'])",
+    "if($batch['scope_digest']!==$impact['scope_digest']",
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":

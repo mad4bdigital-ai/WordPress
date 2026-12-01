@@ -88,13 +88,22 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     if($batch['next_cursor']===null)break;
                 }
                 if(!$in_scope)return false;
+                // A changing route inventory invalidates receipts collected against the previous snapshot.
+                if(isset($item['scope_digest'])&&!hash_equals((string)$item['scope_digest'],(string)$impact['scope_digest'])){
+                    $queue[$key]['observed_pages']=[];
+                }
                 $queue[$key]['observed_pages'][hash('sha256',$url)]=['page'=>$url,'captured_at'=>$input['captured_at']];
                 $queue[$key]['scope_digest']=$impact['scope_digest'];
-                if($impact['complete']&&$impact['next_cursor']===null){
+                if($impact['complete']){
                     $covered=true;
-                    foreach($impact['pages'] as $page){
-                        $receipt=$queue[$key]['observed_pages'][hash('sha256',$page)]??null;
-                        if(!$receipt||strtotime($receipt['captured_at'])<strtotime($item['requested_at'])){$covered=false;break;}
+                    for($offset=0;$offset<$impact['total'];$offset+=250){
+                        $batch=$offset===0?$impact:self::browser_impact_candidates((int)$item['object_id'],$offset,250);
+                        if($batch['scope_digest']!==$impact['scope_digest']||!$batch['complete']){$covered=false;break;}
+                        foreach($batch['pages'] as $page){
+                            $receipt=$queue[$key]['observed_pages'][hash('sha256',$page)]??null;
+                            if(!$receipt||strtotime($receipt['captured_at'])<strtotime($item['requested_at'])){$covered=false;break;}
+                        }
+                        if(!$covered)break;
                     }
                     if($covered)unset($queue[$key]);
                 }

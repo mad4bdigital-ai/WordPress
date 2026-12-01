@@ -28764,6 +28764,26 @@
       "review_rationale": "Dynamic public post and taxonomy URL inventory with pagination, WPML mapping and generation-bound receipts; Elementor conditions remain explicitly non-exhaustive.",
       "coverage_reuse_rationale": "Existing security and localization controls; no authorization to deploy or assert complete Elementor coverage.",
       "execution_note": "PHP syntax and source regression pass; WordPress integration and end-to-end closure remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "4778f47c7cc09eb2802b3594157ba8fc43b42b21",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review, not production release authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Complete recheck coverage must traverse all impact pages and invalidate stale receipts when the inventory digest changes.",
+      "coverage_reuse_rationale": "Existing source, security and localization controls remain applicable.",
+      "execution_note": "PHP lint and source regression pass; full live Elementor conditions and end-to-end browser acceptance remain unverified."
     }
   ],
   "code_change_rules": {
