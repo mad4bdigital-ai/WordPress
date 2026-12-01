@@ -4,7 +4,8 @@ define('ABSPATH',__DIR__);
 define('ARRAY_A','ARRAY_A');
 function add_action(...$args){}
 function add_filter(...$args){}
-function apply_filters($name,$value,...$args){return $value;}
+function apply_filters($name,$value,...$args){return $name==='wpml_object_id'&&isset($GLOBALS['mapped_term'])?$GLOBALS['mapped_term']:$value;}
+function get_current_blog_id(){return $GLOBALS['blog_id']??1;}
 function get_locale(){return 'fr_FR';}
 function absint($v){return abs((int)$v);}
 function wp_json_encode($v){return json_encode($v);}
@@ -29,7 +30,7 @@ function sanitize_html_class($v){return $v;}
 function product_navigation_tag_markup($name,$settings){return $name.':'.$settings['country_id'];}
 class WP_Term {
  public $term_id,$parent,$name,$taxonomy='destinations';
- static function get_instance($id){global $parents;if(!array_key_exists($id,$parents))return null;$t=new self;$t->term_id=$id;$t->parent=$parents[$id];$t->name='Term '.$id;return $t;}
+ static function get_instance($id){global $parents;if(!array_key_exists($id,$parents))return null;$t=new self;$t->term_id=$id;$t->parent=$parents[$id];$t->name='Term '.$id;$t->taxonomy=$GLOBALS['taxonomies'][$id]??'destinations';return $t;}
 }
 $parents=[901=>0];
 for($id=902;$id<=936;$id++)$parents[$id]=$id-1;
@@ -68,6 +69,18 @@ check(native_destinations_deep_subtabs($grid,901,'fr',1,[901=>true])===null,'ren
 $cursor=$tree;$depth=0;while(isset($cursor['elements'][0]['elements'][1])){$depth++;$cursor=$cursor['elements'][0]['elements'][1];}
 check($depth>30,'deep native tabs');
 check(count(native_destination_approved('fr'))===1,'single eligible country');
+$GLOBALS['parents'][3000]=0;
+$GLOBALS['taxonomies'][3000]='category';
+check(native_destination_translation_id(3000,'es')===0,'reject non-destination source identity');
+$GLOBALS['mapped_term']=3000;
+check(native_destination_translation_id(901,'es')===0,'reject non-destination translation identity');
+$GLOBALS['mapped_term']=999999;
+check(native_destination_translation_id(901,'it')===0,'reject nonexistent translation identity');
+unset($GLOBALS['mapped_term']);
+$GLOBALS['blog_id']=2;
+check(native_destination_translation_id(901,'es')===901,'translation memo isolated by blog');
+$GLOBALS['blog_id']=1;
+
 if(($argv[1]??'')==='portable'){
  check(native_destination_activation_visible(936),'portable deep ancestry');
  check(!native_destination_activation_visible(2000),'portable cycle denied');
