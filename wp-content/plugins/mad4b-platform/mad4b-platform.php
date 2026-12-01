@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Central-only control plane, site services, diagnostics and integrations modules.
- * Version: 0.2.3
+ * Version: 0.2.4
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
