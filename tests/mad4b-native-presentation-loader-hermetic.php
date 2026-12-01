@@ -111,6 +111,7 @@ if(str_starts_with($case,'shared-provider-')){
 if(str_starts_with($case,'shared-asset-')){
  define('WP_PLUGIN_DIR',dirname($root));
  define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($case==='shared-asset-conflict')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
  $GLOBALS['scripts']=[];
  function is_admin(){return false;}
  function is_feed(){return $GLOBALS['case']==='shared-asset-feed';}
@@ -118,6 +119,9 @@ if(str_starts_with($case,'shared-asset-')){
  function get_queried_object_id(){return 10;}
  function get_post_type($id){return 'tours-and-activities';}
  function get_post_status($id){return 'publish';}
+ function get_post($id){return (object)['ID'=>$id,'post_type'=>$id===10?'tours-and-activities':'tour-rates','post_status'=>'publish','post_password'=>$GLOBALS['case']==='shared-asset-protected'&&$id===10?'secret':''];}
+ function get_post_meta($id,$key,$single=true){return $GLOBALS['case']==='shared-asset-qa'&&$id===10&&$key==='_booking_experience_qa_pricing_fixture'?'fixture':'';}
+ function current_user_can($cap,...$args){return false;}
  function get_posts($args){return [];}
  function plugins_url($path,$file){return 'https://fixture.invalid/plugins/'.basename(dirname($file)).'/'.$path;}
  function wp_register_script(...$args){$GLOBALS['scripts']['registration']=$args;}
@@ -125,8 +129,20 @@ if(str_starts_with($case,'shared-asset-')){
  function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
  function wp_add_inline_script(...$args){$GLOBALS['scripts']['inline']=$args;}
  require $root.'/modules/compat/000-shared-presentation-media-v1.php';
- require $root.'/modules/compat/local-presentation-selection-registry-v1.php';
- foreach($GLOBALS['hooks']['wp_enqueue_scripts'] as $callbacks)foreach($callbacks as $cb)$cb();
+ if($case==='shared-asset-native'){
+  final class MAD4B_Commerce_Modules_V1 {}
+  require WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+  require $root.'/mad4b-platform.php';
+  foreach($GLOBALS['hooks']['plugins_loaded'][8]??[] as $cb)$cb();
+ }else require $root.'/modules/compat/local-presentation-selection-registry-v1.php';
+ $selectionOwners=0;
+ foreach($GLOBALS['hooks']['wp_enqueue_scripts'] as $callbacks)foreach($callbacks as $cb){
+  if(!($cb instanceof \Closure))continue;
+  $owner=basename((new \ReflectionFunction($cb))->getFileName());
+  if($owner==='local-presentation-selection-registry-v1.php')$selectionOwners++;
+  if(in_array($owner,['local-presentation-selection-registry-v1.php','000-shared-presentation-media-v1.php'],true))$cb();
+ }
+ if($selectionOwners!==1)throw new \RuntimeException('selection owner count');
  $media='shared-presentation-media-visibility-v1';
  $selection='shared-presentation-selection-v1';
  $base='https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/';
@@ -134,6 +150,7 @@ if(str_starts_with($case,'shared-asset-')){
   &&isset($GLOBALS['scripts'][$selection])
   &&str_contains($GLOBALS['scripts']['inline'][1]??'','"commercialAuthority":false')
   &&($case==='shared-asset-feed'?!isset($GLOBALS['scripts'][$media]):($GLOBALS['scripts'][$media][1]??'')===$base.'presentation-media-visibility-v1.js');
+ if(in_array($case,['shared-asset-conflict','shared-asset-protected','shared-asset-qa'],true))$pass=!isset($GLOBALS['scripts'][$selection])&&!isset($GLOBALS['scripts']['inline']);
  if(!$pass)throw new \RuntimeException('asset registration mismatch');
  echo 'PASS '.$case.PHP_EOL;exit(0);
 }

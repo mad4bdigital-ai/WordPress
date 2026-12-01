@@ -2,7 +2,9 @@
 /** MU Presentation view-state adapter; inherits Shared Product Core Rate policy. */
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts',static function():void {
- if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)||!is_singular('tours-and-activities'))
+ if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)
+   ||(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true)
+   ||!is_singular('tours-and-activities'))
   return;
  $tour=(int)get_queried_object_id();
  $editorPreview=function_exists('mad4b_native_extra_editor_preview')
@@ -13,8 +15,9 @@ add_action('wp_enqueue_scripts',static function():void {
  $visible=static function(int $postId,string $type):bool {
   if(function_exists('native_component_selection_public'))return native_component_selection_public($postId,$type);
   $post=get_post($postId);return $post&&$post->post_type===$type&&$post->post_status==='publish'
-   &&($post->post_password===''||current_user_can('manage_woocommerce'));
+   &&(($post->post_password==='' && get_post_meta($postId,'_booking_experience_qa_pricing_fixture',true)==='')||current_user_can('manage_woocommerce'));
  };
+ if(!$editorPreview && !$visible($tour,'tours-and-activities'))return;
  $rateSourceTour=$tour;
  if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false)){
   $resolved=MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour);
