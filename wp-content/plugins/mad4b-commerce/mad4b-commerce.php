@@ -100,6 +100,31 @@ add_action('plugins_loaded', static function (): void {
     if (!function_exists('shared_presentation_primary_tour_post_v1') && is_file($file) && is_readable($file) && !is_link($file)) require_once $file;
 }, 29);
 
+// Restore the source-owned read-only Tour Rate field presenter. Every quote
+// remains subject to native locale, stop-sale, date and currency validation.
+// This does not load any booking endpoint, cart or payment adapter.
+add_action('init', static function (): void {
+    if (shortcode_exists('pricing_rate_field')) return;
+    $root = __DIR__ . '/legacy-mu-tree/shared-product-core/pricing/';
+    $providers = [
+        'rate-locale-policy.php' => 'shared_product_rate_locale_decision',
+        'rate-date-eligibility-readonly-v1.php' => 'shared_product_booking_v2_rate_covers_date',
+        'audience-resolver.php' => 'pricing_audience_quote',
+    ];
+    foreach ($providers as $file => $symbol) {
+        if (function_exists($symbol)) continue;
+        $path = $root . $file;
+        if (!is_file($path) || !is_readable($path) || is_link($path)) return;
+        require_once $path;
+    }
+    if (!function_exists('pricing_audience_display') ||
+        !function_exists('pricing_display_currency') ||
+        !function_exists('pricing_currency_convert') ||
+        !function_exists('wc_price')) return;
+    $presenter = $root . 'rate-field-presenter.php';
+    if (is_file($presenter) && is_readable($presenter) && !is_link($presenter)) require_once $presenter;
+}, 20);
+
 // Restore the existing extras-label provider independently of financial runtime.
 add_action('plugins_loaded', static function (): void {
     if (shortcode_exists('extra_options_field')) return;
