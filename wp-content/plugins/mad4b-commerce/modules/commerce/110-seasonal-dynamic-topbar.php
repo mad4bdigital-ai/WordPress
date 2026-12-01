@@ -22,9 +22,17 @@ function shared_seasonal_dynamic_topbar_shortcode($atts=[]){
  if(!$copy)return ''; // Hidden/unconfigured language is never translated from default.
  $sel=shared_offer_seasonal_selection();if(!$sel||($sel['state']??'')!==$variant)return '';
  $rules=shared_offer_seasonal_rules();$rule=$rules[$sel['rule_index']]??[];
- $expected=$theme==='winter'?2736:2731;
- if(absint($rule['season_term_id']??0)!==$expected)return '';
- $term=get_term($expected,'season');if(!$term||is_wp_error($term)||get_term_meta($expected,'season_enabled',true)==='0')return '';
+ // Resolve the selected site's assigned season term, not Wayfa's numeric IDs.
+ // A localized season must have an explicit matching theme slug; never infer
+ // eligibility from a foreign installation's term ID.
+ $expected=absint($rule['season_term_id']??0);
+ if(!$expected)return '';
+ $term=get_term($expected,'season');
+ if(!$term||is_wp_error($term)||get_term_meta($expected,'season_enabled',true)==='0')return '';
+ $declared_theme=sanitize_key((string)get_term_meta($expected,'season_display_theme',true));
+ if($declared_theme==='')$declared_theme=sanitize_key((string)($rule['season_display_theme']??''));
+ if($declared_theme==='' && preg_match('/(?:^|-)(winter|summer)(?:-|$)/D',sanitize_title((string)$term->slug),$match))$declared_theme=$match[1];
+ if($declared_theme!==$theme)return '';
  // Public copy contains no discount, limited-time price, market claim, or promise of eligibility.
  $title=$copy[$theme][$variant];$eyebrow=$copy['eyebrow_'.$variant];
  $summary=$variant==='upcoming'?$copy['soon']:$copy['current'];
