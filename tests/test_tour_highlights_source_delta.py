@@ -92,22 +92,22 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         immutable. Any unreviewed bootstrap mutation must fail closed.
         """
         route=(
-            b'// Register destination archive routing before foreign REST zero-touch fastpaths.\\n'
-            b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\\n"
+            b'// Register destination archive routing before foreign REST zero-touch fastpaths.\n'
+            b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\n"
         )
         if route not in actual and b'0.4.131' not in actual:
             return actual
         self.assertEqual(actual.count(route),1)
         self.assertEqual(actual.count(b'0.4.131'),2)
         coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
-        blob=hashlib.sha1(b'blob '+str(len(actual)).encode('ascii')+b'\\0'+actual).hexdigest()
+        blob=hashlib.sha1(b'blob '+str(len(actual)).encode('ascii')+b'\0'+actual).hexdigest()
         matches=[r for r in coverage['reviewed_changes']
                  if r['path']==MAIN and r['source_blob_sha']==blob]
         self.assertEqual(len(matches),1,'Destination route bootstrap lacks exact-source CI review')
         self.assertIs(matches[0]['production_authorized'],False)
         self.assertIn('tests/test_are_destination_taxonomy_query_fix.php',matches[0]['regression_tests'])
         prior=actual.replace(route,b'',1).replace(b'0.4.131',b'0.4.130')
-        predecessor_blob=hashlib.sha1(b'blob '+str(len(prior)).encode('ascii')+b'\\0'+prior).hexdigest()
+        predecessor_blob=hashlib.sha1(b'blob '+str(len(prior)).encode('ascii')+b'\0'+prior).hexdigest()
         self.assertEqual(predecessor_blob,'b7c70815808536de5a9b063c2e6d0889788c42d1')
         return prior
 
