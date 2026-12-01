@@ -116,4 +116,6 @@ jobs:
             vendor-package-report.json
             vendor-discovered-capabilities.json
             vendor-runtime-verdict.json
+            vendor-contract-candidates.json
+            vendor-ability-metadata.json
           if-no-files-found: warn
