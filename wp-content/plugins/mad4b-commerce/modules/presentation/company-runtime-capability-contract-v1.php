@@ -105,6 +105,17 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return 'symbols_available';
     }
 
+    /** Register only the original request-local CSS presentation owner. */
+    public static function load_tour_css_stability(): string {
+        if (!in_array(self::runtime_mode(), ['presentation', 'commerce'], true)) return 'not_applicable';
+        if (class_exists('MAD4B_Tour_Single_CSS_Stability_V1', false)) return 'existing_owner';
+        if (did_action('wp')) return 'registration_already_completed';
+        $file = dirname(__DIR__) . '/commerce/378-mad4b-tour-single-css-stability.php';
+        if (!is_file($file) || !is_readable($file)) return 'provider_missing';
+        require_once $file;
+        return class_exists('MAD4B_Tour_Single_CSS_Stability_V1', false) ? 'loaded' : 'provider_unavailable';
+    }
+
     /** Existing UI-only adapters, fixed paths and original priorities. */
     public static function presentation_ui_load_plan(): array {
         $mode = self::runtime_mode();

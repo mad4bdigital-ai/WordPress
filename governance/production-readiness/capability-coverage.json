@@ -28784,6 +28784,187 @@
       "review_rationale": "Complete recheck coverage must traverse all impact pages and invalidate stale receipts when the inventory digest changes.",
       "coverage_reuse_rationale": "Existing source, security and localization controls remain applicable.",
       "execution_note": "PHP lint and source regression pass; full live Elementor conditions and end-to-end browser acceptance remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "a9efe31585dda1770ebffbd10123e426f9513b0f",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Browser recheck receipt now differentiates accepted page evidence from verified queue closure.",
+      "coverage_reuse_rationale": "Existing security and localization controls apply.",
+      "execution_note": "PHP lint, browser runner and source contract tests passed; live Elementor display condition coverage remains unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "2d200929d74a89041c710e742786c4f62f7b7347",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Browser impact snapshot digest now includes Elementor conditions, dependency nodes and unresolved blockers; candidate URL validation excludes query strings.",
+      "coverage_reuse_rationale": "Existing security and localization controls apply.",
+      "execution_note": "PHP syntax and source contract passed; Elementor native condition completeness and live WordPress execution remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skills-admin-ui.php",
+      "source_blob_sha": "476791df64062ab9afa31b6db5ec46130eb0c4b0",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-runtime.php"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Local Skill editor readiness is independent of optional managed catalog certification; manage_options and non-authorizing readout retained.",
+      "coverage_reuse_rationale": "Existing admin access and security controls apply.",
+      "execution_note": "Original hermetic admin authorization suite 30/30 and source contract pass; live WordPress acceptance remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "f8d3de6c024d5a68a8e322c0a77a0d526d8bdd0b",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "A successful page_probe_complete marker alone cannot acknowledge or close a recheck if any same-page diagnostic check is failed or unknown.",
+      "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
+      "execution_note": "PHP syntax and source contract passed; live browser acceptance remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "8f1c5c47396359bf92939ca98993e770284a338e",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Browser impact membership traversal follows returned cursors rather than a hidden fixed 250000-item ceiling, with monotonicity and total validation.",
+      "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
+      "execution_note": "PHP lint and source contract pass; full WordPress integration remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "d709bfe3b66f24a65f439201cc2568f70e3bb8de",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Public content and taxonomy inventory no longer silently stop after 2000 SQL pages; monotonic ID checks fail closed if pagination does not advance.",
+      "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
+      "execution_note": "PHP lint and source contract passed; large-site performance and live Elementor condition evaluation remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "e16396f33ac79aac54fc0927afff50874163d403",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "WPML active languages are resolved once per inventory; unavailable language metadata fails closed and unpublished translated posts are excluded.",
+      "coverage_reuse_rationale": "Existing localization and browser controls apply.",
+      "execution_note": "PHP lint and source contract passed; runtime WPML and Elementor integration remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "e533ac4bd10451e7f8e8b63798ef7eff031b1a2d",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Cache immutable browser impact URL inventory only within one PHP request for repeated cursor and acknowledgement reads, retaining digest and fail-closed blockers.",
+      "coverage_reuse_rationale": "Existing browser integrity and localization controls apply.",
+      "execution_note": "PHP lint and source contract pass; cross-request persistence and live large-site performance are not claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "a142c7bb1a349366993a6e5bc9d79739d6c1c746",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Public taxonomy create/update/delete and published post term-relationship changes now enqueue browser scope rechecks even without save_post; private taxonomies are excluded.",
+      "coverage_reuse_rationale": "Existing browser integrity and localization controls apply.",
+      "execution_note": "PHP lint and source contract passed; live WordPress hook invocation and Elementor condition resolution remain pending."
     }
   ],
   "code_change_rules": {

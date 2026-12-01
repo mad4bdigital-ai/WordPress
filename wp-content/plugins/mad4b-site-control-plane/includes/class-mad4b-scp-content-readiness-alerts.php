@@ -38,6 +38,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        // Taxonomy archives and term relationships can change without save_post.
+        add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('delete_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('set_object_terms',array(__CLASS__,'browser_object_terms_changed'),100,6);
         add_action('upgrader_process_complete',array(__CLASS__,'browser_upgrade_changed'),100,2);
         add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
@@ -48,6 +53,16 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
         if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_term_changed($term_id,$term_taxonomy_id,$taxonomy) {
+        if(is_string($taxonomy)&&taxonomy_exists($taxonomy)&&is_taxonomy_viewable($taxonomy))
+            self::queue_browser_recheck('taxonomy_changed',0);
+    }
+    public static function browser_object_terms_changed($object_id,$terms,$tt_ids,$taxonomy,$append,$old_tt_ids) {
+        if(!is_string($taxonomy)||!taxonomy_exists($taxonomy)||!is_taxonomy_viewable($taxonomy))return;
+        $post=get_post((int)$object_id);
+        if($post&&$post->post_status==='publish'&&is_post_type_viewable($post->post_type))
+            self::queue_browser_recheck('taxonomy_relationship_changed',0);
     }
     public static function browser_upgrade_changed($upgrader,$extra) {
         if(in_array($extra['type']??'',['plugin','theme','core'],true))self::queue_browser_recheck('runtime_changed',0);
@@ -79,13 +94,23 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
                 $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
                 if(!$covered)return false;
+                // A completed probe is not a passing page: unresolved failed/unknown checks
+                // must never count toward the successful coverage required for closure.
+                foreach($input['checks'] as $check){
+                    if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
+                }
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
                 $in_scope=in_array($url,$impact['pages'],true);
-                for($cursor=250;!$in_scope&&$impact['next_cursor']!==null&&$cursor<250000;$cursor+=250){
+                $cursor=$impact['next_cursor']??null;
+                while(!$in_scope&&$cursor!==null){
+                    if(!is_int($cursor)||$cursor<=0||$cursor>=(int)$impact['total'])return false;
                     $batch=self::browser_impact_candidates((int)$item['object_id'],$cursor,250);
+                    if($batch['scope_digest']!==$impact['scope_digest']||($batch['total']??null)!==$impact['total'])return false;
                     $in_scope=in_array($url,$batch['pages'],true);
-                    if($batch['next_cursor']===null)break;
+                    $next=$batch['next_cursor']??null;
+                    if($next!==null&&(!is_int($next)||$next<=$cursor))return false;
+                    $cursor=$next;
                 }
                 if(!$in_scope)return false;
                 // A changing route inventory invalidates receipts collected against the previous snapshot.
@@ -114,6 +139,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             // A page-specific request needs a completed page probe, not a missing/empty audit.
             $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
             if(!$covered)return false;
+            foreach($input['checks'] as $check){
+                if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
+            }
             unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
@@ -122,38 +150,60 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     public static function browser_impact_candidates($id, $cursor=0, $limit=100):array {
         if(!current_user_can('manage_options'))return ['pages'=>[],'complete'=>false,'blockers'=>['permission_denied']];
         $id=absint($id);$cursor=max(0,(int)$cursor);$limit=max(1,min(250,(int)$limit));
+        // One immutable inventory per template in this PHP request. Cursor reads and
+        // acknowledgement checks must not rescan the whole database repeatedly.
+        // Never persist this across requests: published content may change meanwhile.
+        static $request_snapshots=[];
+        if(isset($request_snapshots[$id])){
+            $snapshot=$request_snapshots[$id];$total=$snapshot['total'];
+            $snapshot['pages']=array_slice($snapshot['all_pages'],$cursor,$limit);
+            unset($snapshot['all_pages']);
+            $snapshot['cursor']=$cursor;
+            $snapshot['next_cursor']=$cursor+$limit<$total?$cursor+$limit:null;
+            return $snapshot;
+        }
         $urls=[];$blockers=[];$nodes=[];$conditions=[];
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
         $add(home_url('/'));
+        // Resolve WPML languages once per inventory, not once for every post and term.
+        // A missing language registry must not silently certify translated coverage.
+        $wpml_enabled=has_filter('wpml_object_id')!==false;
+        $languages=$wpml_enabled?apply_filters('wpml_active_languages',null,['skip_missing'=>0]):[];
+        if($wpml_enabled&&(!is_array($languages)||!$languages))$blockers[]='wpml_language_inventory_unavailable';
+        if(!is_array($languages))$languages=[];
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
             if(!empty($type->has_archive))$add(get_post_type_archive_link($type->name));
             // Enumerate every published public object in deterministic, bounded SQL pages.
-            $page=1;
+            $page=1;$last_post_id=0;
             do{
                 $posts=get_posts(['post_type'=>$type->name,'post_status'=>'publish','posts_per_page'=>250,'paged'=>$page++,'orderby'=>'ID','order'=>'ASC','fields'=>'ids','suppress_filters'=>true]);
+                if(is_wp_error($posts)||!is_array($posts)){$blockers[]='public_content_inventory_failed:'.$type->name;break;}
+                if($posts&&((int)reset($posts)<=$last_post_id||(int)end($posts)<=$last_post_id)){$blockers[]='public_content_inventory_nonprogress:'.$type->name;break;}
+                if($posts)$last_post_id=(int)end($posts);
                 foreach($posts as $post_id){$add(get_permalink($post_id));
-                    if(has_filter('wpml_object_id'))foreach((array)apply_filters('wpml_active_languages',null,['skip_missing'=>0]) as $lang=>$data){
+                    if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$post_id,$type->name,false,$lang);
-                        if($translated)$add(get_permalink($translated));
+                        if($translated&&get_post_status((int)$translated)==='publish')$add(get_permalink((int)$translated));
                     }
                 }
-                if($page>2000){$blockers[]='public_content_inventory_limit';break;}
             }while(count($posts)===250);
         }
         foreach(get_taxonomies(['public'=>true],'objects') as $taxonomy){
-            $page=0;
+            $page=0;$last_term_id=0;
             do{
                 $terms=get_terms(['taxonomy'=>$taxonomy->name,'hide_empty'=>false,'number'=>250,'offset'=>$page*250,'orderby'=>'term_id','order'=>'ASC']);
                 if(is_wp_error($terms)){$blockers[]='taxonomy_inventory_failed:'.$taxonomy->name;break;}
+                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($terms)$last_term_id=(int)end($terms)->term_id;
                 foreach($terms as $term){$link=get_term_link($term);if(!is_wp_error($link))$add($link);
-                    if(has_filter('wpml_object_id'))foreach((array)apply_filters('wpml_active_languages',null,['skip_missing'=>0]) as $lang=>$data){
+                    if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$term->term_id,$taxonomy->name,false,$lang);
                         if($translated){$link=get_term_link((int)$translated,$taxonomy->name);if(!is_wp_error($link))$add($link);}
                     }
                 }
-                $page++;if($page>2000){$blockers[]='taxonomy_inventory_limit:'.$taxonomy->name;break;}
+                $page++;
             }while(count($terms)===250);
         }
         if($id){
@@ -172,12 +222,17 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         }
         foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row)$add($row['page']??null);
         $home=wp_parse_url(home_url('/'));$urls=array_values(array_filter($urls,static function($url)use($home){
-            $u=wp_parse_url($url);return is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment']);
+            $u=wp_parse_url($url);return is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment'])&&!isset($u['query']);
         }));
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
-        return ['pages'=>$pages,'total'=>$total,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null,
+        $snapshot=['all_pages'=>$urls,'total'=>$total,
             'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,
-            'scope_digest'=>hash('sha256',wp_json_encode($urls))];
+            // The snapshot identity must change when the template's rules or dependency graph changes,
+            // even if the resulting public URLs happen to remain identical.
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers]))];
+        $request_snapshots[$id]=$snapshot;
+        unset($snapshot['all_pages']);
+        return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
     }
     public static function browser_queue_status() {
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);
@@ -546,7 +601,13 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if((array)get_option(self::STORE,[])!==$new)return new WP_Error('browser_observation_ledger_readback_failed');
             self::audit('browser_observation_reconcile',['current'=>count($seen),'resolved'=>$resolved]);
             $result=array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
-            if(isset($input['recheck']))$result['recheck_acknowledged']=self::ack_browser_recheck($input);
+            if(isset($input['recheck'])){
+                $result['recheck_acknowledged']=self::ack_browser_recheck($input);
+                $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;
+                $generation=is_array($input['recheck'])?($input['recheck']['generation']??null):null;
+                $queue=(array)get_option(self::BROWSER_QUEUE,[]);
+                $result['recheck_closed']=$result['recheck_acknowledged']&&is_string($key)&&is_string($generation)&&!isset($queue[$key]);
+            }
             return $result;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }

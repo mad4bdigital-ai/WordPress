@@ -28,11 +28,22 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
    if(!['template_changed','runtime_changed','sitewide_recheck'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
    try{
     const impactUrl=new URL(u.href);impactUrl.pathname=impactUrl.pathname.replace(/browser-observations$/,'browser-impact');impactUrl.searchParams.set('object_id',String(item.object_id||0));
-    const impactResponse=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!impactResponse.ok)throw Error('impact_read_failed');
-    const impact=await impactResponse.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
-    const done=new Set(Object.values(item.observed_pages||{}).map(x=>x.page));let completed=0,failed=0;
-    for(const raw of [...new Set(impact.pages)]){if(done.has(raw))continue;try{const page=new URL(raw);if(page.origin!==u.origin||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true)completed++;else failed++;}catch{failed++;}}
-    results.push({key,status:failed?'retry_required':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:false});
+    const pages=new Set();let cursor=0,digest=null,scopeComplete=true,batches=0;
+    for(;;){
+     impactUrl.searchParams.set('cursor',String(cursor));impactUrl.searchParams.set('limit','250');
+     const response=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});
+     if(!response.ok)throw Error('impact_read_failed');
+     const impact=await response.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
+     if(digest!==null&&impact.scope_digest!==digest)throw Error('impact_inventory_changed');
+     digest=impact.scope_digest??null;scopeComplete=scopeComplete&&impact.complete===true;
+     for(const raw of impact.pages)pages.add(raw);
+     if(impact.next_cursor===null||impact.next_cursor===undefined)break;
+     if(!Number.isSafeInteger(impact.next_cursor)||impact.next_cursor<=cursor||++batches>10000)throw Error('impact_cursor_invalid');
+     cursor=impact.next_cursor;
+    }
+    const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;
+    for(const raw of pages){if(done.has(raw))continue;try{const page=new URL(raw);if(page.origin!==u.origin||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
+    results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:scopeComplete});
    }catch{results.push({key,status:'retry_required'});}continue;
   }
   try{const page=new URL(item.page);if(page.origin!==u.origin)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}

@@ -9,7 +9,6 @@ add_action('plugins_loaded',static function():void {
  $profile=MAD4B_SCP_Site_Profile::status();
  if(empty($profile['configured'])||empty($profile['origin_match'])||
     empty($profile['environment_match'])||empty($profile['deployment_binding_match']))return;
- $root=WPMU_PLUGIN_DIR.'/shared-product-core/';
  $files=[
   'pricing/taxonomy-pricing-context.php',
   'pricing/market-price-policy.php',
@@ -23,7 +22,24 @@ add_action('plugins_loaded',static function():void {
   'pricing/booking-configuration-v2.php',
   'adapters/presentation-form6-price-quote-v1.php',
  ];
- foreach($files as $rel){
+ // Keep one complete source tree, including transitive adapter dependencies.
+ $required=array_merge($files,[
+  'pricing/optional-tour-relations-readonly.php',
+  'pricing/rate-date-eligibility-readonly-v1.php',
+  'pricing/extra-source-quote.php',
+  'adapters/presentation-form6-date-normalization-v1.php',
+  'adapters/presentation-form6-source-context-v1.php',
+  'adapters/presentation-form6-occupancy-policy-v1.php',
+ ]);
+ $legacy=WPMU_PLUGIN_DIR.'/shared-product-core/';
+ $portable=dirname(__DIR__,2).'/legacy-mu-tree/shared-product-core/';
+ // A partial legacy installation is not permission to mix source versions.
+ $legacyPresent=false;
+ foreach($required as $rel){
+  if(file_exists($legacy.$rel)||is_link($legacy.$rel)){$legacyPresent=true;break;}
+ }
+ $root=$legacyPresent?$legacy:$portable;
+ foreach($required as $rel){
   $path=$root.$rel;
   if(!is_file($path)||!is_readable($path)||is_link($path))return;
  }

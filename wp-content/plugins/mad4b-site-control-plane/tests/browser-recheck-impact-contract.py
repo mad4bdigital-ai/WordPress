@@ -18,6 +18,11 @@ for token in (
     "for($offset=0;$offset<$impact['total'];$offset+=250)",
     "if(isset($item['scope_digest'])",
     "if($batch['scope_digest']!==$impact['scope_digest']",
+    "'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers",
+    "!isset($u['query'])",
+    "$cursor=$impact['next_cursor']??null",
+    "$next<=$cursor",
+    "($check['status']??'')!=='passed'",
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":
@@ -26,3 +31,15 @@ for token in (
         assert token in s, token
 subprocess.run(['php', '-l', str(source)], check=True, capture_output=True, text=True)
 print('browser-recheck-impact-contract: PASS')
+
+assert "if($page>2000)" not in s, "fixed inventory cap must not truncate silently"
+
+assert s.count("apply_filters('wpml_active_languages'")==1, "WPML language inventory must be resolved once"
+assert "wpml_language_inventory_unavailable" in s
+
+for token in ("static $request_snapshots=[]", "if(isset($request_snapshots[$id]))", "array_slice($snapshot['all_pages'],$cursor,$limit)", "$request_snapshots[$id]=$snapshot"):
+    assert token in s, token
+
+for hook in ("created_term", "edited_term", "delete_term", "set_object_terms"):
+    assert "add_action('"+hook+"'" in s, hook
+assert "is_taxonomy_viewable($taxonomy)" in s

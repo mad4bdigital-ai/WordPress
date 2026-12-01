@@ -80,6 +80,7 @@ if(in_array($mode,['presentation','commerce','disabled','conflict'],true)){
  $GLOBALS['fixture_status']='publish';
  $GLOBALS['fixture_password']=false;
  $GLOBALS['fixture_assets']=[];
+ function did_action($tag){return (int)($GLOBALS['fixture_late']??false);}
  function is_admin(){return $GLOBALS['fixture_admin'];}
  function wp_doing_ajax(){return $GLOBALS['fixture_ajax'];}
  function is_preview(){return $GLOBALS['fixture_preview'];}
@@ -96,7 +97,17 @@ if(in_array($mode,['presentation','commerce','disabled','conflict'],true)){
  function wp_add_inline_script(...$args){}
  function local_check($ok,$label){if(!$ok)throw new RuntimeException($label);}
  local_check(!class_exists('MAD4B_SCP_Site_Profile',false),'fixture unexpectedly enrolled');
- require $root.'/modules/commerce/378-mad4b-tour-single-css-stability.php';
+ $active=in_array($mode,['presentation','commerce'],true);
+ $GLOBALS['fixture_late']=true;
+ local_check(MAD4B_Company_Runtime_Capability_Contract_V1::load_tour_css_stability()===($active?'registration_already_completed':'not_applicable'),'late css registration');
+ $GLOBALS['fixture_late']=false;
+ $before=count($GLOBALS['hooks']);
+ local_check(MAD4B_Company_Runtime_Capability_Contract_V1::load_tour_css_stability()===($active?'loaded':'not_applicable'),'native css owner load');
+ local_check(count($GLOBALS['hooks'])-$before===($active?1:0),'native css hook registration');
+ $before=count($GLOBALS['hooks']);
+ local_check(MAD4B_Company_Runtime_Capability_Contract_V1::load_tour_css_stability()===($active?'existing_owner':'not_applicable'),'native css owner reuse');
+ local_check(count($GLOBALS['hooks'])===$before,'no duplicate CSS hook');
+ if(!$active) require $root.'/modules/commerce/378-mad4b-tour-single-css-stability.php';
  require $root.'/modules/presentation/extra-selection-ui.php';
  require dirname($root).'/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php';
  $active=in_array($mode,['presentation','commerce'],true);
