@@ -31,6 +31,20 @@ final class MAD4B_SCP_Approval_Tickets {
 		if ( self::is_governed_remote_mutation( $ticket_class, $server_id ) ) {
 			$profile_binding = self::profile_snapshot( false );
 			if ( ! empty( $profile_binding['origin'] ) ) $site = $profile_binding['origin'];
+		} elseif ( 'breakglass' === $ticket_class && 'mad4b-breakglass' === $server_id ) {
+			// WP-CLI may render site_url() as HTTP for a stored HTTPS site,
+			// while the real REST request correctly observes HTTPS. Never
+			// bind the approval to the *request* scheme: bind to the enrolled
+			// Site Profile and its revision/digest in both execution contexts.
+			if ( ! class_exists( 'MAD4B_SCP_Site_Profile' )
+				|| ! MAD4B_SCP_Site_Profile::origin_enrolled()
+				|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) {
+				return new WP_Error( 'mad4b_approval_site_profile_drift',
+					'Breakglass approval requires the matching enrolled Site Profile.' );
+			}
+			$profile_binding = self::profile_snapshot( true );
+			if ( is_wp_error( $profile_binding ) ) return $profile_binding;
+			$site = $profile_binding['origin'];
 		}
 		$approval_binding = MAD4B_SCP_Approval_Impact_Binding::build( $ability_name, $provider, $target_fingerprint, is_array( $input ) ? $input : array() );
 		if ( is_wp_error( $approval_binding ) ) return $approval_binding;
