@@ -1,0 +1,36 @@
+name: MAD4B Experience System Pages
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-experience/**'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php'
+      - '.github/workflows/mad4b-experience-system-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  system-pages-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: PHP version
+        run: php -v
+      - name: Lint runtime and legacy handoff
+        run: |
+          php -l wp-content/plugins/mad4b-experience/mad4b-experience.php
+          php -l wp-content/plugins/mad4b-experience/src/shared/class-mad4b-experience-system-pages.php
+          php -l wp-content/plugins/mad4b-experience/src/shared/class-mad4b-experience-site-scope.php
+          php -l wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php
+          php -l wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+      - name: Run isolated system pages contract
+        run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
