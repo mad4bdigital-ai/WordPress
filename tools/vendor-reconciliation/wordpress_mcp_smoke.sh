@@ -52,6 +52,20 @@ for plugin in plan["plugins"]:
     subprocess.run(wp + ["plugin", "activate", plugin["slug"]], check=True)
 PY
 python3 "$(dirname "$0")/discover_capabilities.py" --baseline /tmp/mad4b-core-capabilities.json --snapshots /tmp/mad4b-isolated-snapshots.json --output vendor-discovered-capabilities.json
+# Preserve category metadata for the MAD4B adapter contract audit.
+wp eval --path="$WP_PATH" '
+$out = ["abilities" => []];
+if (class_exists("WP_Abilities_Registry")) {
+    foreach (WP_Abilities_Registry::get_instance()->get_all_registered() as $name => $ability) {
+        $out["abilities"][$name] = ["category" => method_exists($ability, "get_category") ? $ability->get_category() : null];
+    }
+}
+file_put_contents("vendor-ability-metadata.json", json_encode($out, JSON_PRETTY_PRINT));
+'
+# An adapter inventory must be explicitly supplied; never infer or approve one.
+if [[ -n "${ADAPTER_CONTRACTS:-}" ]]; then
+  python3 "$(dirname "$0")/adapter_contract_audit.py" --contracts "$ADAPTER_CONTRACTS" --discovered vendor-ability-metadata.json --output vendor-adapter-contract-verdict.json
+fi
 wp eval --path="$WP_PATH" '
 $abilities = class_exists("WP_Abilities_Registry") ? WP_Abilities_Registry::get_instance()->get_all_registered() : [];
 $routes = rest_get_server()->get_routes();
