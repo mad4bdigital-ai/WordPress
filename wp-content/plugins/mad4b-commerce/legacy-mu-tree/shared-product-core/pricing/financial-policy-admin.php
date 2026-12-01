@@ -19,7 +19,7 @@ function shared_product_validate_financial_rules($rules){
 }
 add_action('admin_menu',static function(){
  add_menu_page('Booking Financial Policies','Pricing Policies','commerce_manage_pricing','shared-product-financial',static function(){
-  if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))wp_die('Forbidden');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))wp_die('Forbidden');
   $saved=get_option('shared_product_payment_offer_rules',null);
   echo '<div class="wrap"><h1>Booking Financial Policies</h1><p>runtime-authorized policy editor. Preview calculations do not authorize payment charges.</p>';
   if(isset($_GET['updated']))echo '<div class="notice notice-success"><p>Validated policy saved.</p></div>';
@@ -29,7 +29,7 @@ add_action('admin_menu',static function(){
  });
 });
 add_action('admin_post_shared_product_financial_save',static function(){
- if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))wp_die('Forbidden',403);
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))wp_die('Forbidden',403);
  check_admin_referer('shared_product_financial_save');
  $raw=wp_unslash($_POST['financial_rules']??'');if(!is_string($raw)||strlen($raw)>100000)wp_die('Invalid policy size',400);
  $rules=json_decode($raw,true);$result=shared_product_validate_financial_rules($rules);

@@ -1,7 +1,234 @@
 <?php
 define('ABSPATH',__DIR__.'/');
-define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 $mode=$argv[1]??'presentation';
+if($mode==='phase-plan-source'){
+    $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+    $phases=$plugin.'/runtime-phases/';
+    $plan=json_decode(file_get_contents($phases.'provider-plan.json'),true,512,JSON_THROW_ON_ERROR);
+    require $plugin.'/modules/presentation/company-runtime-capability-contract-v1.php';
+    if(array_keys($plan['phase_sha256'])!==MAD4B_Company_Runtime_Capability_Contract_V1::commerce_phase_order()
+      ||$plan['files']!==array_keys($plan['provider_sha256']))throw new RuntimeException('plan shape mismatch');
+    foreach($plan['phase_sha256'] as $file=>$sha)if(hash_file('sha256',$phases.$file)!==$sha)throw new RuntimeException('phase drift '.$file);
+    foreach($plan['provider_sha256'] as $file=>$sha)if(hash_file('sha256',$plugin.'/legacy-mu-tree/shared-product-core/'.$file)!==$sha)
+      throw new RuntimeException('provider drift '.$file);
+    echo 'PASS '.$mode.' '.count($plan['files']).' provider fingerprints'.PHP_EOL;
+    exit(0);
+}
+if(str_starts_with($mode,'phase-loader-')){
+    $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+    $fixture=sys_get_temp_dir().'/mad4b-phase-fixture-'.bin2hex(random_bytes(8));
+    if(!mkdir($fixture,0700))throw new RuntimeException('fixture');
+    $created=[];$dirs=[];
+    register_shutdown_function(static function()use($fixture,&$created,&$dirs){
+        foreach(array_reverse($created) as $file)if(is_file($file))unlink($file);
+        foreach(array_reverse($dirs) as $dir)if(is_dir($dir))rmdir($dir);
+        rmdir($fixture);
+    });
+    $write=static function($path,$data)use($fixture,&$created,&$dirs){
+        $file=$fixture.'/'.$path;$pending=[];
+        for($d=dirname($file);!is_dir($d);$d=dirname($d))$pending[]=$d;
+        foreach(array_reverse($pending) as $d){if(!mkdir($d,0700))throw new RuntimeException('fixture mkdir');$dirs[]=$d;}
+        if(file_put_contents($file,$data)===false)throw new RuntimeException('fixture write');
+        $created[]=$file;
+    };
+    define('WPMU_PLUGIN_DIR',$fixture.'/mu');
+    if($mode!=='phase-loader-disabled')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+    if($mode==='phase-loader-conflict')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+    if($mode==='phase-loader-cli')define('WP_CLI',true);
+    function is_admin(){return $GLOBALS['phase_mode']==='phase-loader-admin';}
+    function wp_doing_cron(){return $GLOBALS['phase_mode']==='phase-loader-cron';}
+    $GLOBALS['phase_mode']=$mode;
+    $GLOBALS['phase_trace']=[];
+    $plan=json_decode(file_get_contents($plugin.'/runtime-phases/provider-plan.json'),true,512,JSON_THROW_ON_ERROR);
+    foreach(['modules/compat/shared-product-core-loader.php','modules/presentation/company-runtime-capability-contract-v1.php','runtime-phases/provider-plan.json'] as $path)
+        $write($path,file_get_contents($plugin.'/'.$path));
+    foreach(array_keys($plan['phase_sha256']) as $phase){
+        if($mode==='phase-loader-missing-phase'&&$phase==='40-booking-and-filters.php')continue;
+        $content=file_get_contents($plugin.'/runtime-phases/'.$phase);
+        if($mode==='phase-loader-drift'&&$phase==='40-booking-and-filters.php')$content.="\n// changed fixture\n";
+        $write('runtime-phases/'.$phase,$content);
+    }
+    $portable='legacy-mu-tree/shared-product-core/';
+    $legacy='mu/shared-product-core/';
+    foreach($plan['files'] as $file){
+        $stub='<?php $GLOBALS["phase_trace"][]='.var_export($file,true).';';
+        if($file==='pricing/rate-generation.php')$stub.=' class Shared_Product_Rate_Generation {}';
+        if($file==='pricing/rate-source-batch.php')$stub.=' class Shared_Product_Rate_Source_Batch {}';
+        $write($portable.$file,$stub);
+        if($mode==='phase-loader-legacy')$write($legacy.$file,$stub);
+    }
+    if($mode==='phase-loader-partial')$write($legacy.'core.php','<?php // inert partial legacy');
+    if($mode==='phase-loader-missing-provider')unlink($fixture.'/'.$portable.'pricing/rate-date-eligibility-readonly-v1.php');
+    if($mode==='phase-loader-missing-plan')unlink($fixture.'/runtime-phases/provider-plan.json');
+    if($mode==='phase-loader-legacy-conflict'){
+        foreach($plan['files'] as $file)$write($legacy.$file,'<?php // inert legacy fixture');
+        require $fixture.'/'.$portable.'core.php';
+        $GLOBALS['phase_trace']=[];
+    }
+    $error=match($mode){
+        'phase-loader-partial','phase-loader-missing-provider'=>'MAD4B_COMMERCE_PROVIDER_GROUP_INCOMPLETE',
+        'phase-loader-missing-plan'=>'MAD4B_COMMERCE_PROVIDER_PLAN_INVALID',
+        'phase-loader-missing-phase'=>'MAD4B_COMMERCE_PHASE_MISSING:40-booking-and-filters.php',
+        'phase-loader-drift'=>'MAD4B_COMMERCE_PHASE_PLAN_DRIFT:40-booking-and-filters.php',
+        'phase-loader-legacy-conflict'=>'MAD4B_COMMERCE_PROVIDER_ROOT_CONFLICT:core.php',
+        default=>null
+    };
+    try{
+        require $fixture.'/modules/compat/shared-product-core-loader.php';
+        if($error!==null)throw new LogicException('expected preflight failure');
+    }catch(RuntimeException $e){
+        if($error!==$e->getMessage()||$GLOBALS['phase_trace']!==[])throw $e;
+        echo 'PASS '.$mode.PHP_EOL;
+        exit(0);
+    }
+    if(in_array($mode,['phase-loader-disabled','phase-loader-conflict'],true)){
+        if($GLOBALS['phase_trace']!==[]||isset($root))throw new RuntimeException('disabled mode loaded');
+    }else{
+        $admin=in_array($mode,['phase-loader-admin','phase-loader-cli','phase-loader-cron'],true);
+        $trace=$GLOBALS['phase_trace'];
+        if(count($trace)!==($admin?118:113)||$trace[0]!=='core.php'
+            ||$trace[array_key_last($trace)]!=='adapters/commerce-suite-release-certification-v1.php'
+            ||count($trace)!==count(array_unique($trace))
+            ||class_exists('Shared_Product_Rate_Generation',false))throw new RuntimeException('eager phase trace');
+        if(!class_exists('Shared_Product_Rate_Source_Batch')||array_slice($GLOBALS['phase_trace'],-2)!==['pricing/rate-generation.php','pricing/rate-source-batch.php'])
+            throw new RuntimeException('lazy phase trace');
+        if($root!==$fixture.'/'.($mode==='phase-loader-legacy'?$legacy:$portable))throw new RuntimeException('root mismatch');
+    }
+    echo 'PASS '.$mode.PHP_EOL;
+    exit(0);
+}
+if(str_starts_with($mode,'diagnostic-')){
+    $root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+    define('WP_PLUGIN_DIR',dirname($root));
+    define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
+    define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+    function get_option($key,$default=[]){return $default;}
+    function wp_get_environment_type(){return 'production';}
+    function plugins_url($path,$file){return 'https://fixture.invalid/plugins/mad4b-commerce/'.$path;}
+    function post_type_exists($name){return false;}
+    function did_action($name){return 0;}
+    function has_filter($name){return false;}
+    function rest_get_server(){return new class {function get_routes(){return [];}};}
+    function wp_script_is($name,$status){return false;}
+    function home_url($path){return 'https://fixture.invalid'.$path;}
+    function untrailingslashit($url){return rtrim($url,'/');}
+    $GLOBALS['hooks']=[];
+    $GLOBALS['wpdb']=new class {public $prefix='fixture_';function prepare($q,...$args){return $q;}function get_var($q){return 1;}};
+    $adapters=$root.'/legacy-mu-tree/shared-product-core/adapters/';
+    require $root.'/modules/presentation/company-runtime-capability-contract-v1.php';
+    require $adapters.'presentation-compatibility-manifest-v1.php';
+    require $adapters.'commerce-suite-release-certification-v1.php';
+    require $root.'/modules/presentation/company-price-preview-reconcile-provider-v1.php';
+    if($mode==='diagnostic-loaded'){
+        // Only declare inert test symbols, never call commercial handlers.
+        function shared_product_global_offer_coupon_context($cart){}
+        function shared_product_global_offer_coupon_code(){}
+    }
+    $m=Shared_Product_Presentation_Compatibility_v1::manifest();
+    $c=shared_commerce_suite_certification_v1();
+    $p=MAD4B_Company_Price_Preview_Reconcile_Provider_V1::inspect();
+    $pass=$m['capabilities']['presentation_selection_v1']['status']==='supported'
+      &&$m['asset_observations']['presentation-selection-state-v1.js']['source']==='packaged_commerce'
+      &&$m['asset_observations']['presentation-selection-state-v1.js']['enqueued']===false
+      &&$c['projection_asset_observation']['present']===true
+      &&$c['projection_provider_loaded']===false
+      &&$c['components']['fluent_forms']['checks']['selection_projection']===false
+      &&$c['components']['offer_engine']['checks']['coupon_bridge']===($mode==='diagnostic-loaded')
+      &&$c['commercial_ready']===false&&$c['writes_performed']===false
+      &&$p['selection_assets_present']===true
+      &&$p['form6_projection_provider_loaded']===false
+      &&$p['price_data_or_date_eligibility_certified']===false
+      &&!in_array('presentation_js_assets_missing',$p['failures'],true);
+    if(!$pass)throw new RuntimeException('diagnostic contract mismatch');
+    echo 'PASS '.$mode.PHP_EOL;
+    exit(0);
+}
+if(str_starts_with($mode,'root-')){
+    $fixture=sys_get_temp_dir().'/mad4b-root-'.bin2hex(random_bytes(8));
+    if(!mkdir($fixture,0700))throw new RuntimeException('fixture root');
+    define('WPMU_PLUGIN_DIR',$fixture);
+    $created=[];
+    $dirs=[];
+    register_shutdown_function(static function()use($fixture,&$created,&$dirs){
+        foreach(array_reverse($created) as $file)if(is_file($file)||is_link($file))unlink($file);
+        foreach(array_reverse($dirs) as $dir)if(is_dir($dir))rmdir($dir);
+        rmdir($fixture);
+    });
+    $root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+    require $root.'/modules/presentation/company-runtime-capability-contract-v1.php';
+    $c=MAD4B_Company_Runtime_Capability_Contract_V1::class;
+    $legacy=$fixture.'/shared-product-core/';
+    $portable=$root.'/legacy-mu-tree/shared-product-core/';
+    $files=['core.php','pricing/currency-provider.php','adapters/form-booking-intent.php'];
+    $write=static function(string $rel,bool $link=false)use($legacy,$portable,&$created,&$dirs){
+        $file=$legacy.$rel;
+        $dir=dirname($file);
+        $pending=[];
+        for($d=$dir;!is_dir($d);$d=dirname($d))$pending[]=$d;
+        foreach(array_reverse($pending) as $d){if(!mkdir($d,0700))throw new RuntimeException('fixture mkdir');$dirs[]=$d;}
+        if($link){if(!symlink($portable.$rel,$file))throw new RuntimeException('fixture link');}
+        elseif(file_put_contents($file,'<?php // inert fixture')===false)throw new RuntimeException('fixture write');
+        $created[]=$file;
+    };
+    if(str_starts_with($mode,'root-asset-')){
+        define('WPMU_PLUGIN_URL','https://fixture.invalid/custom-mu');
+        function plugins_url($path,$file){return 'https://fixture.invalid/plugins/'.basename(dirname($file)).'/'.$path;}
+        $names=['presentation-selection-state-v1.js','presentation-fluent-projection-v1.js',
+         'presentation-fluent-quote-v1.js','presentation-pricing-basis-v1.css','presentation-tour-price-first-qa.css'];
+        if($mode==='root-asset-legacy')foreach($names as $name)$write('assets/'.$name);
+        if($mode==='root-asset-link')$write('assets/'.$names[0],true);
+        foreach($names as $i=>$name){
+            $actual=$c::shared_asset($name);
+            if($mode==='root-asset-link'&&$i===0){if($actual!==null)throw new RuntimeException('link');continue;}
+            $isLegacy=$mode==='root-asset-legacy';
+            $path=($isLegacy?$legacy:$portable).'assets/'.$name;
+            $url=$isLegacy?WPMU_PLUGIN_URL.'/shared-product-core/assets/'.$name:
+                'https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/'.$name;
+            if($actual!==['path'=>$path,'url'=>$url,'version'=>(string)filemtime($path),'source'=>$isLegacy?'legacy_mu':'packaged_commerce'])
+                throw new RuntimeException('asset mismatch '.$name);
+        }
+        if($mode==='root-asset-portable'){
+            function wp_script_is($handle,$status){return $handle==='shared-presentation-selection-v1'&&$status==='registered';}
+            function wp_style_is($handle,$status){return false;}
+            $observation=$c::shared_asset_observation($names[0],'shared-presentation-selection-v1');
+            if($observation!==['present'=>true,'source'=>'packaged_commerce','registered'=>true,'enqueued'=>false,'browser_verified'=>false])
+                throw new RuntimeException('registration conflated with browser');
+            $observation=$c::shared_asset_observation('missing-fixture.js','shared-presentation-selection-v1');
+            if($observation['present']!==false||$observation['registered']!==true||$observation['browser_verified']!==false)
+                throw new RuntimeException('stale registration conflated with file');
+            $observation=$c::shared_asset_observation($names[3]);
+            if($observation['present']!==true||$observation['registered']!==null||$observation['enqueued']!==null)
+                throw new RuntimeException('unknown handle conflated with inactive');
+        }
+        foreach(['missing-fixture.js','../x.js','a.php','https://fixture.invalid/x.js','a.js?x=1'] as $invalid)
+            if($c::shared_asset($invalid)!==null)throw new RuntimeException('invalid asset '.$invalid);
+        echo 'PASS '.$mode.PHP_EOL;
+        exit(0);
+    }
+    $expected=match($mode){
+        'root-portable'=>$portable,
+        'root-legacy'=>$legacy,
+        'root-partial','root-link','root-missing','root-invalid'=>null,
+        default=>throw new RuntimeException('unknown root case')
+    };
+    if($mode==='root-legacy')foreach($files as $file)$write($file);
+    if($mode==='root-partial')$write($files[0]);
+    if($mode==='root-link')foreach($files as $file)$write($file,$file===$files[0]);
+    if($mode==='root-missing')$files[]='absent-fixture.php';
+    if($mode==='root-invalid')$files[]='pricing/../core.php';
+    $actual=$c::shared_provider_root($files);
+    if($actual!==$expected)throw new RuntimeException('root decision mismatch: '.$mode);
+    if($c::shared_provider_root([])!==null||$c::shared_provider_root(['/core.php'])!==null
+        ||$c::shared_provider_root(['https://fixture.invalid/core.php'])!==null
+        ||$c::shared_provider_root(['pricing//currency-provider.php'])!==null
+        ||$c::shared_pricing_root(['adapters/form-booking-intent.php'])!==null)
+        throw new RuntimeException('invalid path admitted');
+    if($c::runtime_mode()!=='disabled'||function_exists('pricing_public_fx_snapshot'))
+        throw new RuntimeException('resolver changed mode or loaded provider');
+    echo 'PASS '.$mode.PHP_EOL;
+    exit(0);
+}
+define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 if(in_array($mode,['presentation','partial','existing','conflict'],true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
 if(in_array($mode,['commerce','conflict'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 $GLOBALS['hooks']=[];

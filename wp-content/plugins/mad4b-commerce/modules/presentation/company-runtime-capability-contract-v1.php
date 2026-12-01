@@ -35,8 +35,111 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         foreach ($files as $file) {
             if (!is_string($file) || !preg_match('/^[a-zA-Z0-9._-]+\.php$/D', $file)) return null;
         }
-        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
-        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/pricing/';
+        $root = self::shared_provider_root(array_map(static fn($file) => 'pricing/' . $file, $files));
+        return $root === null ? null : $root . 'pricing/';
+    }
+
+    /**
+     * Locate a complete, explicitly selected provider group. The caller owns
+     * the file plan and admission; this method neither includes files nor
+     * selects a runtime mode. An incomplete legacy group is not mixed with
+     * the relocated tree.
+     */
+    public static function shared_provider_root(array $files): ?string {
+        if (!$files || !defined('WPMU_PLUGIN_DIR')) return null;
+        foreach ($files as $file) {
+            if (!is_string($file) || !preg_match('~^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*\.php$~D', $file)) return null;
+            foreach (explode('/', $file) as $part) {
+                if ($part === '.' || $part === '..') return null;
+            }
+        }
+        return self::selected_shared_root($files);
+    }
+
+    /**
+     * Reuse the original Form 6 stay and occupancy providers. No quote or
+     * booking authority is granted. Keep stay endpoint registration on the
+     * original Commerce boot lane; occupancy is requested lazily by consumers.
+     */
+    public static function load_form6_stay_provider(bool $withStay = false): bool {
+        $mode = self::runtime_mode();
+        if ($withStay ? $mode !== 'commerce' : !in_array($mode, ['commerce','presentation'], true)) return false;
+        $plan = [
+            'adapters/presentation-form6-occupancy-policy-v1.php' => [
+                'shared_form6_verified_rate_parent_v1','shared_form6_stay_ui_contract_v1',
+                'shared_form6_accommodation_policy_v1',
+            ],
+            'adapters/presentation-form6-stay-options-v1.php' => [
+                'shared_form6_stay_stage','shared_form6_stay_catalog','shared_form6_review_stays',
+            ],
+        ];
+        $wanted = [$withStay ? array_key_last($plan) : array_key_first($plan)];
+        $stayLoaded = count(array_filter($plan[array_key_last($plan)], 'function_exists')) > 0;
+        // A presentation-only occupancy consumer does not require the optional
+        // stay endpoint file unless that endpoint is already loaded.
+        $root = self::shared_provider_root($withStay || $stayLoaded ? array_keys($plan) : $wanted);
+        if ($root === null) return false;
+        foreach ($plan as $file => $symbols) {
+            $count = count(array_filter($symbols, 'function_exists'));
+            if ($count !== 0 && $count !== count($symbols)) return false;
+            if ($count) {
+                $expected = realpath($root . $file);
+                foreach ($symbols as $symbol) {
+                    $actual = (new ReflectionFunction($symbol))->getFileName();
+                    if (!$actual || realpath($actual) !== $expected) return false;
+                }
+            }
+        }
+        foreach ($wanted as $file) {
+            if (function_exists($plan[$file][0])) continue;
+            require_once $root . $file;
+            foreach ($plan[$file] as $symbol) if (!function_exists($symbol)) return false;
+        }
+        return true;
+    }
+
+    /** File and URL are resolved from one source; existence is not runtime readiness. */
+    public static function shared_asset(string $file): ?array {
+        if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
+        if (!defined('WPMU_PLUGIN_DIR')) return null;
+        $relative = 'assets/' . $file;
+        $root = self::selected_shared_root([$relative]);
+        if ($root === null) return null;
+        $path = $root . $relative;
+        if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
+            $url = defined('WPMU_PLUGIN_URL')
+                ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative
+                : content_url('mu-plugins/shared-product-core/' . $relative);
+            $source = 'legacy_mu';
+        } else {
+            $url = plugins_url('legacy-mu-tree/shared-product-core/' . $relative,
+                dirname(__DIR__, 2) . '/mad4b-commerce.php');
+            $source = 'packaged_commerce';
+        }
+        $version = filemtime($path);
+        if ($version === false) return null;
+        return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
+    }
+
+    /** Distinguish disk presence from request-local registration and enqueue. */
+    public static function shared_asset_observation(string $file, string $handle = ''): array {
+        $asset = self::shared_asset($file);
+        $isStyle = str_ends_with($file, '.css');
+        $status = $isStyle ? 'wp_style_is' : 'wp_script_is';
+        $observable = $handle !== '' && function_exists($status);
+        return [
+            'present' => $asset !== null,
+            'source' => $asset['source'] ?? null,
+            'registered' => $observable ? $status($handle, 'registered') : null,
+            'enqueued' => $observable ? $status($handle, 'enqueued') : null,
+            'browser_verified' => false,
+        ];
+    }
+
+    /** Shared physical resolution only; callers retain their own eligibility. */
+    private static function selected_shared_root(array $files): ?string {
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
         $legacyPresent = false;
         foreach ($files as $file) {
             if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;

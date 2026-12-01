@@ -186,9 +186,16 @@ add_action('wp_head',static function(){
 add_action('wp_enqueue_scripts', static function(): void {
     if (!is_singular('tours-and-activities')) return;
     $filename = 'mad4b-rate-widget-lifecycle-2.4.0-20261111.js';
+    // Resolve the original asset and its URL together. Platform owns the
+    // relocated file; do not copy it into Commerce or alter widget behavior.
     $path = WPMU_PLUGIN_DIR . '/assets/' . $filename;
-    if (!is_readable($path)) return; // Original widgets remain usable.
-    wp_enqueue_script('mad4b-source-rate-actions',
-        content_url('mu-plugins/assets/' . $filename), [],
+    $url = content_url('mu-plugins/assets/' . $filename);
+    if (!is_file($path) || !is_readable($path)) {
+        $relative = 'mad4b-platform/legacy-mu-tree/assets/' . $filename;
+        $path = WP_PLUGIN_DIR . '/' . $relative;
+        $url = plugins_url($relative);
+    }
+    if (!is_file($path) || !is_readable($path)) return;
+    wp_enqueue_script('mad4b-source-rate-actions', $url, [],
         (string) filemtime($path), true);
 }, 99);
