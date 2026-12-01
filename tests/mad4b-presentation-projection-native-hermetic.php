@@ -5,6 +5,50 @@ $mode=$argv[1]??'presentation';
 if(in_array($mode,['presentation','partial','existing','conflict'],true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
 if(in_array($mode,['commerce','conflict'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 $GLOBALS['hooks']=[];
+if($mode==='appearance'){
+ define('WP_CONTENT_DIR', sys_get_temp_dir().'/mad4b-public-appearance-'.bin2hex(random_bytes(10)));
+ if (!mkdir(WP_CONTENT_DIR,0700)) throw new RuntimeException('Fixture directory unavailable');
+ $GLOBALS['admin']=true;
+ $GLOBALS['multi']=false;
+ $GLOBALS['name']='Fixture Brand';
+ $GLOBALS['origin']='https://fixture.invalid/';
+ function current_user_can($c){return $c==='manage_options'&&$GLOBALS['admin'];}
+ function is_multisite(){return $GLOBALS['multi'];}
+ function get_bloginfo($k){return $GLOBALS['name'];}
+ function wp_strip_all_tags($v){return strip_tags($v);}
+ function untrailingslashit($v){return rtrim($v,'/');}
+ function home_url($x='/'){return $GLOBALS['origin'];}
+ function get_option($k,$d=false){return $d;}
+ function get_theme_mod($k){return false;}
+ function get_site_icon_url($size){return '';}
+ function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+ function wp_generate_password($n,$x,$y){return bin2hex(random_bytes(8));}
+ function check($v,$name){if(!$v)throw new RuntimeException($name);echo "PASS $name\n";}
+ require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/company-system-appearance-v1.php';
+ $c='MAD4B_Company_System_Appearance_V1';
+ $file=WP_CONTENT_DIR.'/mad4b-company-appearance-public.json';
+ try {
+ check(!class_exists('MAD4B_SCP_Site_Profile',false),'no site identity class');
+ check($c::sync_public_appearance(),'native admin snapshot created');
+ $data=json_decode(file_get_contents($file),true);
+ check($data['site_origin']==='https://fixture.invalid'&&$data['site_name']==='Fixture Brand','local public branding');
+ $original=file_get_contents($file);
+ check($c::sync_public_appearance()&&$original===file_get_contents($file),'idempotent write');
+ $GLOBALS['name']='New Brand';$GLOBALS['admin']=false;
+ check(!$c::sync_public_appearance()&&file_get_contents($file)===$original,'unprivileged update rejected');
+ $GLOBALS['admin']=true;$GLOBALS['multi']=true;
+ check(!$c::sync_public_appearance()&&file_get_contents($file)===$original,'shared multisite snapshot rejected');
+ $GLOBALS['multi']=false;$GLOBALS['origin']='http://fixture.invalid/';
+ check(!$c::sync_public_appearance()&&file_get_contents($file)===$original,'invalid origin rejected');
+ $GLOBALS['origin']='https://fixture.invalid/';
+ check($c::sync_public_appearance()&&json_decode(file_get_contents($file),true)['site_name']==='New Brand','local brand refresh');
+ } finally {
+  if(is_file($file))unlink($file);
+  rmdir(WP_CONTENT_DIR);
+ }
+ echo "LOCAL_APPEARANCE_PASS".PHP_EOL;
+ exit(0);
+}
 function add_action($h,$cb,$p=10,$a=1){$GLOBALS['hooks'][]=$h;}
 function add_filter($h,$cb,$p=10,$a=1){$GLOBALS['hooks'][]=$h;}
 function add_shortcode($h,$cb){$GLOBALS['hooks'][]=$h;}
