@@ -98,3 +98,6 @@ for(const page of ['https://target.example/page/?preview=1','https://target.exam
  await assert.rejects(deliverObservations({packet:{...packet,checks:[{page}]},endpoint,authorization:'test'}),/diagnostic_delivery_(scope|packet)_invalid/);
 }
 console.log('PASS reject unsafe or malformed observation page URLs');
+await assert.rejects(deliverObservations({packet:{...packet,checks:[{page:'https://target.example/a/'},{page:'https://target.example/b/'}]},endpoint,authorization:'test'}),/diagnostic_delivery_mixed_pages/);
+await assert.rejects(deliverObservations({packet,recheck:{key:'k',generation:'g',page:'https://target.example/other/'},endpoint,authorization:'test'}),/diagnostic_delivery_recheck_page_mismatch/);
+console.log('PASS reject mixed-page observations and mismatched recheck receipts');

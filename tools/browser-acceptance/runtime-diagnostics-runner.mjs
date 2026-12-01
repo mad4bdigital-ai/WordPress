@@ -8,6 +8,8 @@ export async function deliverObservations({packet, endpoint, authorization, rech
  let pages;
  try{pages=packet.checks.map(x=>new URL(x.page));}catch{throw Error('diagnostic_delivery_packet_invalid');}
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>x.origin!==u.origin||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
+ if(pages.some(x=>x.href!==pages[0].href))throw Error("diagnostic_delivery_mixed_pages");
+ if(recheck?.page!==undefined&&recheck.page!==pages[0].href)throw Error("diagnostic_delivery_recheck_page_mismatch");
  const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');return receipt;
