@@ -107,6 +107,13 @@ jobs:
         run: python tools/vendor-reconciliation/fetch_packages.py --directory "$PACKAGE_DIR" --report vendor-package-report.json
       - name: Bootstrap WordPress and smoke-test MCP
         run: bash tools/vendor-reconciliation/wordpress_mcp_smoke.sh
+      - name: Autonomously verify generated contracts
+        run: |
+          python tools/vendor-reconciliation/auto_verify_contracts.py \
+            --candidate vendor-contract-candidates.json \
+            --observed vendor-discovered-capabilities.json \
+            --packages vendor-package-report.json \
+            --output vendor-auto-contract-verdict.json
       - name: Upload integration inspection
         if: always()
         uses: actions/upload-artifact@v4
@@ -117,5 +124,6 @@ jobs:
             vendor-discovered-capabilities.json
             vendor-runtime-verdict.json
             vendor-contract-candidates.json
+            vendor-auto-contract-verdict.json
             vendor-ability-metadata.json
           if-no-files-found: warn
