@@ -34,13 +34,8 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             ['modules/compat/354-mad4b-jetengine-brand-dynamic-tags.php',
              ['MAD4B_JetEngine_Brand_Dynamic_Tag_Bridge'], 'class'],
         ], ['jet_engine']);
-        // A selected presentation runtime needs the original service policy,
-        // not a second policy or a copy of another company's local options.
-        $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
-        $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
-        self::$results['service_policy']='not_applicable';
-        self::$results['policy_context']='not_applicable';
-        if($presentation && !$commerce) {
+        // Policy registration follows symbols, not environment or commercial mode.
+        {
             self::$results['service_policy']=self::group([
                 ['modules/services/097-service-channel-policy.php',
                  ['service_channel_owner','service_channel_mode','service_channel_allowed','service_visible_in_current_page'],'function'],

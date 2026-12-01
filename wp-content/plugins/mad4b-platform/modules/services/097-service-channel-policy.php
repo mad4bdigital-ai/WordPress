@@ -7,8 +7,7 @@
  * has explicitly been saved. Unit and Rate CPTs inherit their owner service.
  */
 if(!defined('ABSPATH'))return;
-if(!(defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true)
-   && !(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true))return;
+// Registration is independent of commercial mode; missing configuration remains disabled.
 function service_channel_owner($key){
  $types=[
   'tours'=>'tours','tours-and-activities'=>'tours','tour-rates'=>'tours',

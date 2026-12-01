@@ -1,7 +1,7 @@
 <?php
 /** Shared presentation decisions backed by existing company service/destination policies. */
 defined('ABSPATH') || exit;
-if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) && (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') || !MAD4B_PRESENTATION_RUNTIME_ENABLED)) return;
+// Register read-only presentation policy independently of commerce.
 // Keep native registration idempotent during an in-place company rollout.
 if(class_exists('Presentation_Policy_Context_v1',false)) return;
 final class Presentation_Policy_Context_v1 {
@@ -11,7 +11,7 @@ final class Presentation_Policy_Context_v1 {
         $mode = $owner && function_exists('service_channel_mode') ? service_channel_mode($owner) : 'disabled';
         $result = ['allowed'=>false,'state'=>'hidden','reason'=>'invalid_context','service'=>$owner,
             'surface'=>$surface,'action'=>$action,'destination_id'=>$destination,'mode'=>$mode];
-        if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) && (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') || !MAD4B_PRESENTATION_RUNTIME_ENABLED)) { $result['reason']='runtime_disabled';return $result; }
+        if ($action==='offer' && !(defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true) && !(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true)) { $result['reason']='runtime_disabled';return $result; }
         if (!$owner || !in_array($surface,['navigation','archive','destination','tour_component'],true)
             || !in_array($action,['discover','offer'],true) || $destination < 0) return $result;
         if ($mode === 'disabled') { $result['reason']='service_disabled'; return $result; }
