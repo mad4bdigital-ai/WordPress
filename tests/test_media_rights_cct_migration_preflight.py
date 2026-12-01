@@ -10,6 +10,26 @@ spec.loader.exec_module(module)
 
 
 class MediaRightsPreflightTests(unittest.TestCase):
+    @staticmethod
+    def valid_schema():
+        names = ('credit_key', 'subject', 'author', 'source_url', 'license_url',
+                 'license_label', 'source_sha256', 'attachment_id', 'cct_status',
+                 'cct_author_id', 'cct_created', 'cct_modified')
+        args = {'capability': 'manage_options'}
+        args.update({'rest_' + x + '_enabled': False for x in ('get', 'put', 'post', 'delete')})
+        return {'slug': 'media_rights', 'args': args,
+                'fields': [{'name': x} for x in names]}
+
+    def test_rest_enabled_source_schema_is_rejected(self):
+        cct = self.valid_schema()
+        cct['args']['rest_get_enabled'] = True
+        self.assertIn('source_cct_rest_get_not_disabled', module.validate_media_rights_schema(cct))
+
+    def test_missing_field_source_schema_is_rejected(self):
+        cct = self.valid_schema()
+        cct['fields'].pop()
+        self.assertIn('missing_source_cct_fields', module.validate_media_rights_schema(cct))
+
     def test_draft_status_preserved_and_mapped_identity(self):
         result = module.preflight_media_rights_cct(
             [{'credit_key': 'photo-1', 'cct_status': 'draft', 'attachment_id': 12}],
@@ -34,7 +54,7 @@ class MediaRightsPreflightTests(unittest.TestCase):
         self.assertEqual(len(result['issues']), 2)
 
     def test_snapshot_bridge_preserves_source_statuses(self):
-        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1', 'rows': [
+        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1', 'cct': self.valid_schema(), 'rows': [
             {'credit_key': 'one', 'cct_status': 'draft', 'attachment_id': 10},
             {'credit_key': 'two', 'cct_status': 'publish', 'attachment_id': 11}]}
         resolution = {'exact_id_and_path': [{'source_id': 10, 'target_id': 20}],
@@ -44,7 +64,7 @@ class MediaRightsPreflightTests(unittest.TestCase):
         self.assertEqual(result['source_status_counts'], {'draft': 1, 'publish': 1})
 
     def test_snapshot_bridge_conflicting_identity_blocks(self):
-        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1', 'rows': [
+        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1', 'cct': self.valid_schema(), 'rows': [
             {'credit_key': 'one', 'cct_status': 'draft', 'attachment_id': 10}]}
         resolution = {'exact_id_and_path': [{'source_id': 10, 'target_id': 20}],
                       'unique_path': [{'source_id': 10, 'target_id': 21}]}

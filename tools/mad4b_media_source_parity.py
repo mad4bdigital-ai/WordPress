@@ -112,6 +112,31 @@ def preflight_media_rights_cct(source_rows: list[dict], attachment_map: dict,
     }
 
 
+def validate_media_rights_schema(cct: dict) -> list[str]:
+    """Check the actual source CCT definition, never synthesize a replacement."""
+    if not isinstance(cct, dict) or cct.get('slug') != 'media_rights':
+        return ['invalid_source_cct_slug']
+    args = cct.get('args')
+    fields = cct.get('fields')
+    if not isinstance(args, dict) or not isinstance(fields, list):
+        return ['invalid_source_cct_definition']
+    errors = []
+    if args.get('capability') != 'manage_options':
+        errors.append('source_cct_capability_not_manage_options')
+    for action in ('get', 'put', 'post', 'delete'):
+        if args.get('rest_' + action + '_enabled') is not False:
+            errors.append('source_cct_rest_' + action + '_not_disabled')
+    names = [f.get('name') for f in fields if isinstance(f, dict)]
+    if len(names) != len(fields) or len(set(names)) != len(names):
+        errors.append('invalid_or_duplicate_source_field')
+    required = {'credit_key', 'subject', 'author', 'source_url', 'license_url',
+                'license_label', 'source_sha256', 'attachment_id', 'cct_status',
+                'cct_author_id', 'cct_created', 'cct_modified'}
+    if not required.issubset(set(names)):
+        errors.append('missing_source_cct_fields')
+    return errors
+
+
 def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
                                     destination_registered: bool) -> dict:
     """Bridge source snapshot and evidence-based identity resolution to import gate."""
@@ -145,6 +170,11 @@ def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
         result['issues'].append({'reason': 'conflicting_attachment_mapping',
                                  'source_ids': sorted(set(conflicts))})
         result['status'] = 'hold'
+    schema_errors = validate_media_rights_schema(snapshot.get('cct'))
+    if schema_errors:
+        result['issues'].extend({'reason': reason} for reason in schema_errors)
+        result['status'] = 'hold'
+    result['source_cct_schema_verified'] = not schema_errors
     result['source_contract'] = snapshot['contract']
     result['source_status_counts'] = dict(sorted(Counter(str(row.get('cct_status', ''))
                                             for row in rows if isinstance(row, dict)).items()))
