@@ -82,6 +82,60 @@ def inventory(root: Path) -> dict:
     return data
 
 
+
+PROFILE_REFERENCE_RE = re.compile(
+    r"\bMAD4B_SCP_Site_Profile\s*::\s*(configured|origin_enrolled|governed_write_ready|chatgpt_app_id|oauth_user_ids)\s*\("
+)
+
+
+def profile_reference_inventory(root: Path) -> dict:
+    """Discover literal Site Profile references, not execution or permission decisions."""
+    root = root.resolve()
+    plugins = root / "wp-content/plugins"
+    files = []
+    errors = []
+    counts = collections.Counter()
+    by_plugin = collections.Counter()
+    for path in sorted(plugins.rglob("*.php")):
+        rel = path.relative_to(plugins)
+        if "tests" in rel.parts or path.is_symlink() or plugins.resolve() not in path.resolve().parents:
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            errors.append({"path": rel.as_posix(), "error": type(exc).__name__})
+            continue
+        matches = list(PROFILE_REFERENCE_RE.finditer(source))
+        if not matches:
+            continue
+        methods = collections.Counter(m.group(1) for m in matches)
+        counts.update(methods)
+        by_plugin[rel.parts[0]] += 1
+        files.append({
+            "path": rel.as_posix(),
+            "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+            "methods": dict(sorted(methods.items())),
+            "references": [{"method": m.group(1), "line": source.count("\n", 0, m.start()) + 1}
+                           for m in matches],
+        })
+    return {
+        "contract": "mad4b.site-profile-reference-inventory.v1",
+        "source_kind": "static_local_filesystem",
+        "files_with_references": len(files),
+        "files_by_plugin": dict(sorted(by_plugin.items())),
+        "references_by_method": dict(sorted(counts.items())),
+        "files": files,
+        "input_errors": errors,
+        "limitations": [
+            "Literal PHP references only; comments, strings and dead code may match.",
+            "Does not resolve aliases, dynamic dispatch or actual runtime dependencies.",
+            "References require semantic review; no authorization or runtime readiness inferred.",
+        ],
+        "read_only": True,
+        "mutation_performed": False,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -90,7 +144,11 @@ def main():
     ap.add_argument("--baseline", type=Path, default=None,
                     help="Optional prior exact-source JSON, for informational deltas")
     args = ap.parse_args()
+    ap.add_argument("--site-profile-references", action="store_true",
+                    help="Include literal Site Profile reference inventory across plugins")
     current = inventory(args.repository_root)
+    if args.site_profile_references:
+        current["site_profile_references"] = profile_reference_inventory(args.repository_root)
     if args.baseline:
         prior = json.loads(args.baseline.read_text(encoding="utf-8"))
         current["baseline_deltas"] = {
@@ -110,3 +168,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
