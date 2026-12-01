@@ -6,7 +6,7 @@ $GLOBALS['settings'] = [];
 $GLOBALS['option'] = [];
 function add_action($name, $callback) { $GLOBALS['hooks'][$name] = $callback; }
 function get_option($name, $default = []) {
-    if ($name === 'home') return 'https://example.test';
+    if ($name === 'home') return $GLOBALS['home'] ?? 'https://example.test';
     return $GLOBALS['option'];
 }
 function wp_parse_url($url) { return parse_url($url); }
@@ -36,4 +36,9 @@ if (count($GLOBALS['enqueued']) !== 2) throw new RuntimeException('Enabled surfa
 foreach ($GLOBALS['css'] as $css) {
     if (!str_contains($css, '#2563eb')) throw new RuntimeException('Brand color missing');
 }
+$GLOBALS['home'] = 'http://example.test';
+$before = count($GLOBALS['enqueued']);
+MAD4B_Experience_System_Pages::admin_styles();
+MAD4B_Experience_System_Pages::login_styles();
+if (count($GLOBALS['enqueued']) !== $before) throw new RuntimeException('Insecure origin must not enqueue');
 echo "System surfaces smoke PASS\n";
