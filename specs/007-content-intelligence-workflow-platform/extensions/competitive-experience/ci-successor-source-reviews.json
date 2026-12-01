@@ -114,6 +114,23 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only successor review: original archival SHA and size verified against immutable Git ancestor; current Git blob bound to existing regression suite. No live acceptance or owner authority."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "24a1dce4d338ef0c156e5631d4af17f956e230ea",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact current Git blob of Feature 007 baseline guard, preserving the historically reviewed Master parent. The conditional exception accepts only byte-proven additive change-slice ownership, source-review records and a diagnostic-only regression assertion; other Feature 007 changes and historic archive rewrites fail closed. Never a site-owner grant, production publication or deployment approval."
     }
   ]
 }
