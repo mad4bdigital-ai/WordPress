@@ -7,12 +7,12 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
         // The resolver is environment-neutral; validate the taxonomy and ancestry below.
         if (!function_exists('get_term_by') || !taxonomy_exists('destinations')) return $vars;
         $path = trim($vars['destination'], '/');
-        if ($path === '' || str_contains($path, '..')) return $vars;
+        if ($path === '' || false !== strpos($path, '..')) return $vars;
         $slug = basename($path);
         $term = get_term_by('slug', $slug, 'destinations');
         if (!$term || is_wp_error($term)) return $vars;
         // Preserve hierarchical destination URLs; do not map a mismatched parent path.
-        if (str_contains($path, '/') && function_exists('get_term_parents_list')) {
+        if (false !== strpos($path, '/') && function_exists('get_term_parents_list')) {
             $ancestors = get_ancestors((int)$term->term_id, 'destinations', 'taxonomy');
             $expected = [];
             foreach (array_reverse($ancestors) as $ancestor_id) {
