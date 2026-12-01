@@ -286,7 +286,8 @@ jobs:
                    "MAD4B-RUNTIME-BUILD.txt",
                    "wp-content/plugins/mad4b-site-control-plane/README.md"}
                   if name.endswith("/historical-delivery-source-reviews.json")
-                  else {workflow, prefix + "rebind-delivery.py"}
+                  else {workflow, prefix + "rebind-delivery.py",
+                        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"}
               )
               if {row.get("path") for row in added} != expected or len(added) != len(expected):
                   raise SystemExit("FEATURE007_UNEXPECTED_ADDITIVE_REVIEW_PATH:" + name)
