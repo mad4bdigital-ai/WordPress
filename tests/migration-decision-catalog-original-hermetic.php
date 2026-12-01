@@ -57,7 +57,14 @@ $GLOBALS['posts']=[
 $GLOBALS['post_meta']=[
  3=>['_elementor_data'=>'[]','_elementor_edit_mode'=>'builder']
 ];
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-migration-decision-catalog.php';
+$owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-migration-decision-catalog.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-migration-decision-catalog.php';
+if (($argv[1]??'')==='compat-first') require_once $owner_compat;
+require_once $owner_core;
+require_once $owner_compat;
+if (realpath((new ReflectionClass('MAD4B_SCP_Migration_Decision_Catalog'))->getFileName())!==realpath($owner_core)) {
+    throw new RuntimeException('Canonical Core owner mismatch');
+}
 $c='MAD4B_SCP_Migration_Decision_Catalog';
 migration_check(count($c::definitions())>=14 && count($c::choices())===6,
  'Original dynamic provider catalog and explicit human migration decisions are registered');
