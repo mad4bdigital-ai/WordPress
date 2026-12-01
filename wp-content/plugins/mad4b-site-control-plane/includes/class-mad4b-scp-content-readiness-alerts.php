@@ -210,10 +210,17 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(!is_array($posts)||$wpdb->last_error){$blockers[]='public_content_inventory_failed:'.$type->name;break;}
                 if($posts&&((int)reset($posts)<=$last_post_id||(int)end($posts)<=$last_post_id)){$blockers[]='public_content_inventory_nonprogress:'.$type->name;break;}
                 if($posts)$last_post_id=(int)end($posts);
-                foreach($posts as $post_id){$add(get_permalink($post_id));
+                foreach($posts as $post_id){
+                    $permalink=get_permalink($post_id);
+                    if(!is_string($permalink)||$permalink==='')$blockers[]='public_permalink_resolution_failed:'.$type->name;
+                    else $add($permalink);
                     if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$post_id,$type->name,false,$lang);
-                        if($translated&&get_post_status((int)$translated)==='publish')$add(get_permalink((int)$translated));
+                        if(!$translated)continue;
+                        if(get_post_status((int)$translated)!=='publish')continue;
+                        $translated_permalink=get_permalink((int)$translated);
+                        if(!is_string($translated_permalink)||$translated_permalink==='')$blockers[]='public_translation_permalink_failed:'.$type->name;
+                        else $add($translated_permalink);
                     }
                 }
             }while(count($posts)===250);
