@@ -19,7 +19,9 @@ function wp_parse_url($url) { return parse_url($url); }
 function get_theme_mod($name, $default) { return $default; }
 function apply_filters($name, $value) { return $value; }
 function wp_register_style(...$args) { $GLOBALS['registered'][] = $args[0]; }
-function wp_enqueue_style($name) { $GLOBALS['enqueued'][] = $name; }
+function plugin_dir_url($file) { return 'https://example.test/wp-content/plugins/mad4b-experience/'; }
+function wp_enqueue_script($name, $url, $deps, $version, $footer) { $GLOBALS['scripts'][$name] = $url; }
+function wp_enqueue_style($name, ...$args) { $GLOBALS['enqueued'][] = $name; }
 function wp_add_inline_style($name, $css) { $GLOBALS['css'][] = $css; }
 function wp_get_environment_type() { return 'production'; }
 function wp_is_uuid($value) { return true; }
@@ -50,10 +52,18 @@ if (!MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeExcept
 if (!str_contains(MAD4B_Experience_System_Pages::admin_body_class('original'), 'mad4b-design-v2-page')) {
     throw new RuntimeException('Owned workspace must receive design class');
 }
+$beforeOwned = count($GLOBALS['enqueued']);
+MAD4B_Experience_System_Pages::admin_styles();
+if (count($GLOBALS['enqueued']) !== $beforeOwned + 2) {
+    throw new RuntimeException('Owned workspace must load design CSS and accent CSS');
+}
+if (empty($GLOBALS['scripts']['mad4b-experience-admin-design-v2'])) {
+    throw new RuntimeException('Owned workspace must load design JavaScript');
+}
 $_GET['page'] = 'unrelated-plugin';
 if (MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeException('Unrelated plugin page must remain legacy-owned');
 unset($_GET['page']);
-if (count($GLOBALS['enqueued']) !== 2) throw new RuntimeException('Enabled surfaces must enqueue');
+if (count($GLOBALS['enqueued']) !== 4) throw new RuntimeException('Unexpected style enqueue count');
 foreach ($GLOBALS['css'] as $css) {
     if (!str_contains($css, '#2563eb')) throw new RuntimeException('Brand color missing');
 }
