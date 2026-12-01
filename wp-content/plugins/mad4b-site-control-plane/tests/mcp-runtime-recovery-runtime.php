@@ -1,5 +1,5 @@
 <?php
-$cases = array( 'authorized', 'transaction_contention', 'transaction_owner_replaced', 'filesystem_lock_busy', 'persistent_cache_stale', 'cli_generic_refresh', 'cron_generic_refresh', 'cli_direct_recovery_denied', 'cron_direct_recovery_denied', 'cron_conflict_auto_recovery', 'cron_conflict_auto_backup_failed', 'convergence_conflict_auto_recovery', 'production_conflict_auto_denied', 'auto_conflict_schedule', 'nonce', 'build', 'capability', 'post', 'production', 'protocol', 'diagnostic', 'integrity', 'source_unverified', 'audit_unavailable', 'audit_failed', 'lease_busy', 'stale_managed', 'unmanaged', 'receipt_managed', 'receipt_foreign_site', 'receipt_audit_failed', 'conflict_authorized', 'conflict_wrong_hash', 'conflict_wrong_confirmation', 'conflict_backup_failed', 'conflict_audit_failed', 'update_schedule', 'renamed_update_schedule', 'profile_schedule' );
+$cases = array( 'authorized', 'transaction_contention', 'transaction_owner_replaced', 'filesystem_lock_busy', 'persistent_cache_stale', 'cli_generic_refresh', 'cron_generic_refresh', 'cli_direct_recovery_denied', 'cron_direct_recovery_denied', 'cron_conflict_auto_recovery', 'cron_conflict_auto_backup_failed', 'convergence_conflict_auto_recovery', 'production_conflict_auto_denied', 'auto_conflict_schedule', 'nonce', 'build', 'capability', 'post', 'production', 'protocol', 'diagnostic', 'integrity', 'source_unverified', 'audit_unavailable', 'audit_failed', 'lease_busy', 'stale_managed', 'unmanaged', 'receipt_managed', 'receipt_foreign_site', 'receipt_audit_failed', 'conflict_authorized', 'conflict_wrong_hash', 'conflict_wrong_confirmation', 'conflict_backup_failed', 'conflict_audit_failed', 'update_schedule', 'renamed_update_schedule', 'profile_schedule', 'cron_busy_retry', 'cron_failure_preserves_receipt', 'cron_schedule_failure' );
 if ( ! isset( $argv[1] ) ) {
 	foreach ( $cases as $case ) { passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' ' . escapeshellarg( $case ), $code ); if ( $code ) exit( $code ); }
 	echo 'mad4b.mcp-runtime-recovery.v1: ' . count( $cases ) . '/' . count( $cases ) . ' PASS' . PHP_EOL; exit;
@@ -22,10 +22,10 @@ function home_url( $p = '' ) { return 'https://staging.fixture.test' . $p; }
 function wp_parse_url( $v, $part = -1 ) { return parse_url( $v, $part ); }
 function current_user_can( $c ) { return 'capability' !== $GLOBALS['case']; }
 function is_admin() { return true; }
-function wp_doing_cron() { return in_array( $GLOBALS['case'], array( 'cron_generic_refresh', 'cron_direct_recovery_denied', 'cron_conflict_auto_recovery', 'cron_conflict_auto_backup_failed' ), true ); }
+function wp_doing_cron() { return in_array( $GLOBALS['case'], array( 'cron_generic_refresh', 'cron_direct_recovery_denied', 'cron_conflict_auto_recovery', 'cron_conflict_auto_backup_failed', 'cron_busy_retry', 'cron_failure_preserves_receipt' ), true ); }
 function current_filter() {
 	if ( 'cron_direct_recovery_denied' === $GLOBALS['case'] ) return 'foreign_cron_hook';
-	if ( in_array( $GLOBALS['case'], array( 'cron_conflict_auto_recovery', 'cron_conflict_auto_backup_failed' ), true ) ) return MAD4B_SCP_MCP_Runtime_Recovery::HOOK;
+	if ( in_array( $GLOBALS['case'], array( 'cron_conflict_auto_recovery', 'cron_conflict_auto_backup_failed', 'cron_busy_retry', 'cron_failure_preserves_receipt' ), true ) ) return MAD4B_SCP_MCP_Runtime_Recovery::HOOK;
 	return '';
 }
 function wp_verify_nonce( $v, $action ) { return 'nonce' !== $GLOBALS['case'] && 'valid' === $v; }
@@ -47,7 +47,7 @@ function delete_option( $k ) { unset( $GLOBALS['options'][ $k ] ); return true; 
 function wp_mkdir_p( $v ) { return mkdir( $v, 0777, true ); }
 function plugin_basename( $v ) { return 'mad4b-site-control-plane/mad4b-site-control-plane.php'; }
 function wp_next_scheduled( $hook ) { return $GLOBALS['scheduled'][ $hook ] ?? false; }
-function wp_schedule_single_event( $when, $hook ) { $GLOBALS['scheduled'][ $hook ]=$when; return true; }
+function wp_schedule_single_event( $when, $hook ) { if ('cron_schedule_failure'===$GLOBALS['case']) return false; $GLOBALS['scheduled'][ $hook ]=$when; return true; }
 function wp_clear_scheduled_hook( $hook ) { unset( $GLOBALS['scheduled'][ $hook ] ); }
 class MAD4B_SCP_Site_Profile {
 	static function current_environment() { return in_array( $GLOBALS['case'], array( 'production', 'production_conflict_auto_denied' ), true ) ? 'production' : 'staging'; }
@@ -67,14 +67,14 @@ class MAD4B_SCP_Site_Profile {
 class MAD4B_SCP_MCP_Request_Scope { static function current_request_is_protocol_hotpath() { return 'protocol' === $GLOBALS['case']; } static function current_request_is_endpoint_diagnostic_job() { return 'diagnostic' === $GLOBALS['case']; } }
 class MAD4B_SCP_Dependency_Manager { static function mcp_adapter_disk_integrity( $verify_official_release=false ) {
     // Disk-integrity PASS is not independent official source verification.
-    $ready='integrity' !== $GLOBALS['case'];
+    $ready=!in_array($GLOBALS['case'],['integrity','cron_failure_preserves_receipt'],true);
     return array( 'ready'=>$ready,
         'source_verified'=>$ready && 'source_unverified' !== $GLOBALS['case']
             && (bool) $verify_official_release );
 } static function mcp_adapter_plugin_identity( $refresh=false ) { return array( 'plugin_file' => 'renamed-mcp/mcp-adapter.php', 'ambiguous' => false, 'candidate_count' => 1 ); } }
 class MAD4B_SCP_Endpoint_Diagnostic { static function build_fingerprint() { return 'current-build'; } }
 class MAD4B_SCP_Runtime_Maintenance_Lease {
-	static function acquire( $owner ) { $GLOBALS['lease_acquired']=true; return 'lease_busy' === $GLOBALS['case'] ? new WP_Error( 'lease_busy' ) : 'fenced-token'; }
+	static function acquire( $owner ) { $GLOBALS['lease_acquired']=true; return 'cron_busy_retry'===$GLOBALS['case'] ? new WP_Error('mad4b_runtime_maintenance_busy') : ('lease_busy' === $GLOBALS['case'] ? new WP_Error( 'lease_busy' ) : 'fenced-token'); }
 	static function refresh( $token, $owner ) { return true; }
 	static function release( $token, $owner ) { $GLOBALS['lease_released']=true; }
 }
@@ -280,6 +280,28 @@ if ( in_array( $case, array(
     check_recovery( empty( $receipt['ready'] ), 'failed background recovery forged ownership' );
     check_recovery( ! MAD4B_SCP_MCP_Runtime_Recovery::active(), 'background recovery privilege leaked' );
     echo $case . ': PASS' . PHP_EOL; exit;
+}
+if ('cron_schedule_failure'===$case) {
+    check_recovery(false===MAD4B_SCP_MCP_Runtime_Recovery::schedule(),'scheduler failure reported as success');
+    echo $case.': PASS'.PHP_EOL;exit;
+}
+if (in_array($case,['cron_busy_retry','cron_failure_preserves_receipt'],true)) {
+    $prior=['state'=>'armed_for_next_request','receipt'=>'previous-verified-recovery'];
+    $GLOBALS['options'][MAD4B_SCP_MCP_Runtime_Recovery::OPTION]=$prior;
+    $n=$case==='cron_busy_retry'?4:1;
+    for($i=1;$i<=$n;$i++){
+        $GLOBALS['scheduled']=[];
+        MAD4B_SCP_MCP_Runtime_Recovery::run_cron();
+        $status=get_option(MAD4B_SCP_MCP_Runtime_Recovery::CRON_STATUS_OPTION);
+        check_recovery(get_option(MAD4B_SCP_MCP_Runtime_Recovery::OPTION)===$prior,'cron failure erased earlier receipt');
+        check_recovery(!$status['connection_certified']&&!$status['authorizing'],'failure fabricated acceptance');
+        if($case==='cron_busy_retry'){
+            check_recovery($status['busy_attempts']===$i,'retry budget reset');
+            check_recovery($status['retry_scheduled']===($i<=3),'busy retry did not remain bounded');
+        }else check_recovery($status['state']==='blocked'&&!$status['retry_scheduled'],'unverified source was blindly retried');
+    }
+    check_recovery(!file_exists($destination),'failed cron wrote filesystem bytes');
+    echo $case.': PASS'.PHP_EOL;exit;
 }
 if ( in_array( $case, array( 'update_schedule', 'renamed_update_schedule' ), true ) ) {
 	MAD4B_SCP_MCP_Runtime_Recovery::after_upgrade( null, array( 'type'=>'plugin', 'plugins'=>array( 'foreign/foreign.php' ) ) );

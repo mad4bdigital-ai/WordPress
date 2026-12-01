@@ -472,9 +472,29 @@ final class MAD4B_SCP_Automation_SLO {
 		$denominator = $valid ? $state['eligible_workload_count'] : null;
 		$outcomes = $valid ? $state['outcomes'] : array();
 		$completed = array_sum( $outcomes );
-		return array( 'contract' => self::CONTRACT, 'integrity_valid' => $valid, 'state' => $valid ? 'OBSERVED' : 'RECONCILIATION_REQUIRED',
-			'exclusion_reason' => $valid ? '' : $state->get_error_code(), 'eligible_workload_count' => $denominator, 'denominator' => 'admitted_existing_automatic_handoffs',
+        $live = 0; $expired = 0; $clock_uncertain = 0;
+        $pending_scopes = array();
+        $now = time();
+        if ( $valid ) foreach ( $state['tickets'] as $ticket ) {
+            if ( $ticket['started_at'] > $now + 30 || $ticket['expires_at'] > $now + self::TICKET_TTL + 30 ) {
+                ++$clock_uncertain; $phase = 'CLOCK_RECONCILIATION_REQUIRED';
+            } elseif ( $ticket['expires_at'] <= $now ) {
+                ++$expired; $phase = 'OUTCOME_UNCERTAIN';
+            } else {
+                ++$live; $phase = 'LIVE';
+            }
+            $pending_scopes[] = array( 'provider' => $ticket['provider'], 'capability' => $ticket['capability'],
+                'state' => $phase, 'expires_at' => $ticket['expires_at'], 'retry_authorized' => false );
+        }
+        $uncertain = $expired + $clock_uncertain;
+		return array( 'contract' => self::CONTRACT, 'integrity_valid' => $valid, 'state' => $valid && 0 === $uncertain ? 'OBSERVED' : 'RECONCILIATION_REQUIRED',
+			'exclusion_reason' => ! $valid ? $state->get_error_code() : ( $clock_uncertain ? 'clock_skew_requires_reconciliation' : ( $expired ? 'expired_automation_outcome_uncertain' : '' ) ), 'eligible_workload_count' => $denominator, 'denominator' => 'admitted_existing_automatic_handoffs',
 			'outcomes' => $outcomes, 'pending_count' => $valid ? count( $state['tickets'] ) : null,
+            'live_pending_count' => $valid ? $live : null,
+            'expired_pending_count' => $valid ? $expired : null,
+            'clock_uncertain_pending_count' => $valid ? $clock_uncertain : null,
+            'pending_scopes' => $pending_scopes,
+            'blind_retry_allowed' => false,
 			'verified_repair_rate' => $denominator > 0 ? ( $outcomes['verified_repair'] ?? 0 ) / $denominator : null,
 			'failed_workload_rate' => $denominator > 0 ? ( $outcomes['failed'] ?? 0 ) / $denominator : null,
 			'handoff_workload_rate' => $denominator > 0 ? ( $outcomes['handoff'] ?? 0 ) / $denominator : null,
