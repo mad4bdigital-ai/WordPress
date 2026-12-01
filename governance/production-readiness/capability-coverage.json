@@ -28905,6 +28905,26 @@
       "review_rationale": "Public content and taxonomy inventory no longer silently stop after 2000 SQL pages; monotonic ID checks fail closed if pagination does not advance.",
       "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
       "execution_note": "PHP lint and source contract passed; large-site performance and live Elementor condition evaluation remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "e16396f33ac79aac54fc0927afff50874163d403",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "WPML active languages are resolved once per inventory; unavailable language metadata fails closed and unpublished translated posts are excluded.",
+      "coverage_reuse_rationale": "Existing localization and browser controls apply.",
+      "execution_note": "PHP lint and source contract passed; runtime WPML and Elementor integration remain pending."
     }
   ],
   "code_change_rules": {

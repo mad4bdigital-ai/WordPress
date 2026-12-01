@@ -138,6 +138,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $urls=[];$blockers=[];$nodes=[];$conditions=[];
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
         $add(home_url('/'));
+        // Resolve WPML languages once per inventory, not once for every post and term.
+        // A missing language registry must not silently certify translated coverage.
+        $wpml_enabled=has_filter('wpml_object_id')!==false;
+        $languages=$wpml_enabled?apply_filters('wpml_active_languages',null,['skip_missing'=>0]):[];
+        if($wpml_enabled&&(!is_array($languages)||!$languages))$blockers[]='wpml_language_inventory_unavailable';
+        if(!is_array($languages))$languages=[];
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
@@ -150,9 +156,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if($posts&&((int)reset($posts)<=$last_post_id||(int)end($posts)<=$last_post_id)){$blockers[]='public_content_inventory_nonprogress:'.$type->name;break;}
                 if($posts)$last_post_id=(int)end($posts);
                 foreach($posts as $post_id){$add(get_permalink($post_id));
-                    if(has_filter('wpml_object_id'))foreach((array)apply_filters('wpml_active_languages',null,['skip_missing'=>0]) as $lang=>$data){
+                    if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$post_id,$type->name,false,$lang);
-                        if($translated)$add(get_permalink($translated));
+                        if($translated&&get_post_status((int)$translated)==='publish')$add(get_permalink((int)$translated));
                     }
                 }
             }while(count($posts)===250);
@@ -165,7 +171,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
                 if($terms)$last_term_id=(int)end($terms)->term_id;
                 foreach($terms as $term){$link=get_term_link($term);if(!is_wp_error($link))$add($link);
-                    if(has_filter('wpml_object_id'))foreach((array)apply_filters('wpml_active_languages',null,['skip_missing'=>0]) as $lang=>$data){
+                    if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$term->term_id,$taxonomy->name,false,$lang);
                         if($translated){$link=get_term_link((int)$translated,$taxonomy->name);if(!is_wp_error($link))$add($link);}
                     }

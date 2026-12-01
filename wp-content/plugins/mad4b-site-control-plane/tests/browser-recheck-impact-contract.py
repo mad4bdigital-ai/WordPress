@@ -33,3 +33,6 @@ subprocess.run(['php', '-l', str(source)], check=True, capture_output=True, text
 print('browser-recheck-impact-contract: PASS')
 
 assert "if($page>2000)" not in s, "fixed inventory cap must not truncate silently"
+
+assert s.count("apply_filters('wpml_active_languages'")==1, "WPML language inventory must be resolved once"
+assert "wpml_language_inventory_unavailable" in s
