@@ -511,6 +511,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-communication-team.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-communication.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-domain-cloudflare.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-company-email-routing-preview.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-email-routing.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-local-wpcli.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-master-admin.php",

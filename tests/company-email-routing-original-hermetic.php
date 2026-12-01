@@ -67,7 +67,16 @@ if(!function_exists('str_contains')){function str_contains($s,$n){return strpos(
 if(!function_exists('str_ends_with')){function str_ends_with($s,$n){return substr($s,-strlen($n))===$n;}}
 $GLOBALS['test_env']='production';
 $GLOBALS['opts']=[];$GLOBALS['actions']=[];$GLOBALS['filters']=[];$GLOBALS['routes']=[];
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-email-routing.php';
+$addon_preview=($argv[1]??'')==='addon-preview';
+$owner_root=dirname(__DIR__).'/wp-content/plugins/';
+$owner_file=$owner_root.($addon_preview?'mad4b-company-portfolio-manager':'mad4b-site-control-plane').'/includes/class-mad4b-scp-company-email-routing.php';
+require $owner_file;
+foreach (['identity','resolve'] as $method) {
+ email_assert(realpath((new ReflectionMethod('MAD4B_SCP_Company_Email_Routing',$method))->getFileName())===
+  realpath(MAD4B_SCP_DIR.'includes/trait-mad4b-scp-company-email-routing-preview.php'),
+  'Canonical preview method owner mismatch');
+}
+
 $c='MAD4B_SCP_Company_Email_Routing';
 $pending=$c::identity();
 email_assert($pending['valid']===true &&$pending['verified']===false
@@ -109,6 +118,14 @@ $forged=$c::identity();
 email_assert($forged['valid']===false &&$forged['verified']===false,
  'WP_Error from site origin enrollment must not satisfy company sender identity');
 MAD4B_SCP_Site_Profile::$matches=true;
+if ($addon_preview) {
+ email_assert(isset($GLOBALS['actions']['mad4b_company_reconcile_native_booking_notice_v1']),
+  'Existing add-on reconciliation hook must not disappear');
+ echo 'PASS: COMPANY_EMAIL_ROUTING_ADDON_PREVIEW '.($GLOBALS['checks']??0).' shared identity and no-send preview cases'.PHP_EOL;
+ exit(0);
+}
+email_assert(!isset($GLOBALS['actions']['mad4b_company_reconcile_native_booking_notice_v1']),
+ 'Read-only Core must not acquire add-on scheduler');
 $record=json_encode(['enabled'=>true,'name'=>'Booking Request','sendTo'=>['type'=>'email','email'=>'someone@outside.com']]);
 $wpdb->record=$record;
 $GLOBALS['opts'][$c::BINDINGS_OPTION]=[
