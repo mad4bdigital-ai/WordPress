@@ -76,10 +76,12 @@ final class MAD4B_Hub_Source_Import_V1 {
                 count($row['source_taxonomy_refs'])>3 || count($row['source_identity_facts'])>3 ||
                 count($row['source_metadata'])>10)
                 return self::failure('extended_identity_invalid');
+            // Source references must already use canonical geography; never relabel
+            // historical term IDs or infer a destination from a legacy ID.
             $allowedTax=[
-                'tours-and-activities'=>['tour-types_jet','tour_categories_jet','location_jet'],
-                'properties'=>['property-types','location_jet'],
-                'transportations'=>['transportation-types','transport-service-type','location_jet']
+                'tours-and-activities'=>['tour-types_jet','tour_categories_jet','destinations'],
+                'properties'=>['property-types','destinations'],
+                'transportations'=>['transportation-types','transport-service-type','destinations']
             ][$type]??[];
             $allowedFacts=[
                 'tours-and-activities'=>['origin_place_id','origin_location_term'],
