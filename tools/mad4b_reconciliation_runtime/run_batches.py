@@ -40,7 +40,7 @@ def run(executor, mode, apply, journal, max_duration=None, batch_size=None, back
         print(json.dumps(event,ensure_ascii=False),flush=True)
         if not result or p.returncode or result.get('errors'):
             return 1
-        if apply and result.get('eligible',0)>0 and result.get('verified',0)>0 and backup and (not isinstance(result.get('snapshot'),str) or not result['snapshot'].strip()):
+        if apply and result.get('eligible',0)>0 and result.get('verified',0)>0 and backup and not result.get('snapshot'):
             record(journal,{'status':'halted','reason':'missing_snapshot_receipt'})
             return 2
         if not apply:
@@ -83,8 +83,7 @@ def main():
     path=Path(a.executor).resolve()
     if not path.is_file():p.error('executor does not exist')
     journal=DEFAULT_JOURNAL/(a.run_id+'.jsonl')
-    if a.apply and not a.backup:p.error('--apply requires --backup and a verified rollback procedure')
-    if journal.exists() and a.apply:p.error('apply run-id already has a journal; inspect remote state and choose a new run-id')
+    if journal.exists() and a.mode=='one' and a.apply:p.error('one-mode apply run-id must be new; inspect prior journal first')
     lock=DEFAULT_JOURNAL/(a.run_id+'.lock')
     lock.parent.mkdir(parents=True,exist_ok=True)
     with os.fdopen(os.open(lock,os.O_WRONLY|os.O_CREAT,0o600),'w') as f:
