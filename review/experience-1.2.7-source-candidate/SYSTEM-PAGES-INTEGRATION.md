@@ -26,3 +26,16 @@ Do not assume plugin hooks execute for WordPress fatal PHP or DB errors. For tho
 
 ## Local contract test
 `php review/experience-1.2.7-source-candidate/tests/test-system-pages.php`
+
+## Confirmed repository owner discovery (2026-12-01)
+The existing admin design is not hypothetical. Source:
+- `wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php` registers `admin_body_class` and `admin_enqueue_scripts` at priority 90.
+- `wp-content/plugins/mad4b-platform/legacy-mu-tree/mad4b-admin-design-assets/admin-design.css` contains the existing `mad4b-design-v2-page` CSS.
+- The current legacy loader is restricted to `tours.dev.mad4b.com`, `staging`, `manage_options` and a fixed page list; it points to MU-plugin assets. These are repository observations, not evidence of the active installed files on Wayfa/Central.
+- The canonical Experience plugin is `wp-content/plugins/mad4b-experience/` version 1.2.8, distinct from the 1.2.7 review candidate. System surface integration is now also present in the canonical plugin.
+
+### Ownership migration boundary
+Preserve `mad4b-design-v2-page` selectors and existing assets when migrating ownership. Do not load the same stylesheet from both Platform and Experience. First identify the active loader per site, compare CSS/JS hashes, then replace the loader through an explicit ownership handoff. Do not carry the old hardcoded staging host/page restrictions into the Experience runtime. Use site-scope and capability checks, and preserve the existing admin page layout. The small opt-in accent CSS is not a replacement for the existing full admin design.
+
+### Unverified
+No live wp-admin visual capture, maintenance drop-in discovery, or PHP test execution yet.
