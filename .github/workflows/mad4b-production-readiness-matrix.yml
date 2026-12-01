@@ -190,6 +190,25 @@ jobs:
           [[ "$PHP_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "MAD4B_JE_MARIADB_IMAGE_ID=$DB_ID" >> "$GITHUB_ENV"
           echo "MAD4B_JE_PHP_IMAGE_ID=$PHP_ID" >> "$GITHUB_ENV"
+      - name: Verify standalone MAD4B portfolio activation in both environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MAD4B_PORTFOLIO_WOOCOMMERCE_ARCHIVE=/tmp/mad4b-portfolio-woocommerce-11.3.1.zip
+          export MAD4B_PORTFOLIO_WOOCOMMERCE_SHA256=1502600c738840f7f9ebfa2f11e1aaff087221a5fc5a2006c51be2d874ae2a09
+          curl --fail --location --silent --show-error --proto '=https' --max-time 120 \
+            https://downloads.wordpress.org/plugin/woocommerce.11.3.1.zip \
+            -o "$MAD4B_PORTFOLIO_WOOCOMMERCE_ARCHIVE"
+          mkdir -p artifacts/production-readiness
+          for environment in staging production; do
+            receipt="artifacts/production-readiness/portfolio-activation-$environment.log"
+            bash tests/integration/run-content-wordpress-fixture.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$environment" portfolio | tee "$receipt"
+            grep -E "^PORTFOLIO_ACTIVATION_PASS mad4b=[1-9][0-9]* total=[1-9][0-9]* env=$environment$" "$receipt"
+            if grep -q '^ACTIVATION_WARNING ' "$receipt"; then
+              echo "::warning::Portfolio activation warnings in $environment; inspect the exact-head receipt."
+            fi
+          done
+          echo 'Portfolio activation is isolated bootstrap evidence, not functional or production authorization.'
       - name: Setup PHP for mapped WordPress runtime regressions
         uses: shivammathur/setup-php@v2
         with:
