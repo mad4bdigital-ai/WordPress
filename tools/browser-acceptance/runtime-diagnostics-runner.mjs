@@ -69,6 +69,13 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      if(impact.next_cursor!==cursor+impact.pages.length)throw Error('impact_cursor_gap');
      cursor=impact.next_cursor;
     }
+    // Validate the complete discovered URL set before probing any page.
+    // A malformed or foreign route must not cause partial receipt submission.
+    for(const raw of pages){
+     let page;
+     try{page=new URL(raw);}catch{throw Error('impact_page_scope_invalid');}
+     if(page.href!==raw||page.origin!==u.origin||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('impact_page_scope_invalid');
+    }
     const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;
     // Re-probe one previously acknowledged page only when every current page
     // is already covered, so the server can confirm closure after a lost receipt.

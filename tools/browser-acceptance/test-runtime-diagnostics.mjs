@@ -33,7 +33,7 @@ import {consumeRechecks} from './runtime-diagnostics-runner.mjs';
 const q=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({contract:'mad4b.browser-recheck-queue.v1',requests:{a:{reason:'public_content_changed',page:'https://target.example/page/',generation:'new'},b:{reason:'template_changed'},c:{reason:'public_content_changed',page:'https://foreign.example/'}}})}),run:async o=>{assert.equal(o.recheck.generation,'new');return {receipt:{recheck_acknowledged:true}};}});assert.deepEqual(q.map(x=>x.status),['completed','pending_scope_discovery','retry_required']);console.log('PASS queue consumption, scope preservation and retry');
 const impactRuns=[];
 const iq=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/old/','https://target.example/new/','https://foreign.example/'],complete:false}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',object_id:12,generation:'g',observed_pages:{old:{page:'https://target.example/old/'}}}}}}),run:async o=>{impactRuns.push(o.targetUrl);assert.equal(o.recheck.page,o.targetUrl);return {receipt:{recheck_acknowledged:true}};}});
-assert.deepEqual(impactRuns,['https://target.example/old/','https://target.example/new/']);assert.equal(iq[0].completed,2);assert.equal(iq[0].failed,1);assert.equal(iq[0].scope_complete,false);console.log('PASS impact candidate consumption and incomplete scope preservation');
+assert.deepEqual(impactRuns,[]);assert.equal(iq[0].status,'retry_required');console.log('PASS impact candidate consumption and incomplete scope preservation');
 
 const pagedRuns=[];let reads=0;
 const pq=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>{
@@ -117,3 +117,8 @@ for(const invalid of [
  assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
 }
 console.log('PASS reject empty continuation and oversized impact pages');
+
+let preflightProbes=0;
+const preflight=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/good/','https://foreign.example/bad/'],total:2,scope_digest:'preflight',complete:false,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{preflightProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(preflight[0].status,'retry_required');assert.equal(preflightProbes,0);
+console.log('PASS preflight all impact URLs before submitting any receipts');
