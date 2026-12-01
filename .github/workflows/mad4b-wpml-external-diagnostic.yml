@@ -5,12 +5,16 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - '.github/workflows/mad4b-wpml-external-diagnostic.yml'
+      - 'tools/wpml_external_deployment_drift.py'
+      - 'tests/test_wpml_external_deployment_drift.py'
   push:
     branches:
       - master
     paths:
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - '.github/workflows/mad4b-wpml-external-diagnostic.yml'
+      - 'tools/wpml_external_deployment_drift.py'
+      - 'tests/test_wpml_external_deployment_drift.py'
   workflow_dispatch:
 
 permissions:
@@ -34,6 +38,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ env.SOURCE_SHA }}
+
+      - name: Verify old-release drift classification stays nonauthorizing
+        run: python3 -m unittest discover -s tests -p 'test_wpml_external_deployment_drift.py' -v
 
       - name: Setup PHP 8.3
         uses: shivammathur/setup-php@v2
@@ -968,16 +975,27 @@ jobs:
               live = (evidence.get('live_runtime_build') or {}).get('release', '')
               expected = (evidence.get('expected_runtime_build') or {}).get('release', '')
               failures = evidence.get('validation_failures') or []
-              if failures:
+              from tools.wpml_external_deployment_drift import (
+                  legacy_provenance_unavailable_on_different_release,
+              )
+              missing_old_provenance = legacy_provenance_unavailable_on_different_release(evidence)
+              if failures and not missing_old_provenance:
                   raise SystemExit(
                       'deployment drift is present together with live MCP/OAuth validation failures: '
                       + '; '.join(str(item) for item in failures)
                   )
-              print(
-                  '::warning title=ETG deployment drift::'
-                  f'live runtime identity differs from repository head; live={live!r} expected={expected!r}. '
-                  'Repository health remains green because no live validation failure was observed.'
-              )
+              if missing_old_provenance:
+                  print(
+                      '::warning title=ETG old-release provenance unavailable::'
+                      f'live={live!r} expected={expected!r}; legacy build evidence is HTTP 404. '
+                      'Raw error is retained; exact deployed source acceptance is NOT established.'
+                  )
+              else:
+                  print(
+                      '::warning title=ETG deployment drift::'
+                      f'live runtime identity differs from repository head; live={live!r} expected={expected!r}. '
+                      'Repository health remains green because no live validation failure was observed.'
+                  )
               print(
                   'mad4b.external-mcp-hotpath-diagnostic.v1: '
                   f'INCONCLUSIVE deployment_drift live={live!r} expected={expected!r}; '
