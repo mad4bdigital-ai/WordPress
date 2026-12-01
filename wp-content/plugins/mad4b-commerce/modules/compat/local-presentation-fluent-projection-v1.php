@@ -8,6 +8,66 @@ $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_EN
 $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
 require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
 if($commerce) MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider(true);
+// The locally configured Tour Content owner, not source-site numeric IDs,
+// defines the permitted Form 6 widget surfaces. No global Form 6 fallback.
+function mad4b_form6_tour_scope_selector_v1():string {
+ $master=absint(get_option('mad4b_tour_content_master_template',0));
+ if(!$master)return '';
+ $valid=static function(int $id):bool{
+  $post=get_post($id);
+  return $post && $post->post_type==='elementor_library' && $post->post_status==='publish'
+    && $post->post_password==='' && in_array(get_post_meta($id,'_elementor_template_type',true),
+       ['section','container','single','single-post','page'],true);
+ };
+ if(!$valid($master))return '';
+ $language=apply_filters('wpml_current_language',null);
+ $ids=[$master];
+ if(is_string($language)&&$language!==''){
+  $localized=absint(apply_filters('wpml_object_id',$master,'elementor_library',false,$language));
+  if($localized && $localized!==$master){
+   $default=apply_filters('wpml_default_language',null);
+   if(is_string($default)&&$default!=='' &&
+      absint(apply_filters('wpml_object_id',$localized,'elementor_library',false,$default))===$master)
+     $ids=[$localized,$master];
+  }
+ }
+ $selectors=[];
+ foreach($ids as $id){
+  if(!$valid($id))continue;
+  $raw=get_post_meta($id,'_elementor_data',true);
+  if(!is_string($raw)||strlen($raw)>4000000)continue;
+  $tree=json_decode($raw,true,64);
+  if(!is_array($tree))continue;
+  $budget=4000;$widgets=[];$duplicate=false;$seen=[];
+  $walk=static function(array $nodes,int $depth=0)use(&$walk,&$budget,&$widgets,&$duplicate,&$seen):void{
+   if($depth>40){$budget=-1;return;}
+   foreach($nodes as $node){
+    if(--$budget<0)return;
+    if(!is_array($node))continue;
+    $key=$node['id']??null;
+    if(is_string($key)&&preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',$key)){
+     if(isset($seen[$key]))$duplicate=true;
+     $seen[$key]=true;
+     $settings=$node['settings']??[];
+     if(!is_array($settings))$settings=[];
+     $kind=$node['widgetType']??'';
+     $native=$kind==='fluent-form-widget' && in_array($settings['form_list']??null,[6,'6'],true)
+       && empty($settings['__dynamic__']['form_list']);
+     $shortcode=$kind==='shortcode' && is_string($settings['shortcode']??null)
+       && preg_match('/^\s*\[fluentform\s+id\s*=\s*(?:"6"|\'6\'|6)\s*\]\s*$/D',$settings['shortcode'])
+       && empty($settings['__dynamic__']['shortcode']);
+     if(($node['elType']??'')==='widget' && ($native||$shortcode))$widgets[]=$key;
+    }
+    if(is_array($node['elements']??null))$walk($node['elements'],$depth+1);
+   }
+  };
+  $walk($tree);
+  if($budget<0||$duplicate||count($widgets)!==1)continue;
+  $selectors[]='.elementor-'.$id.' .elementor-element-'.$widgets[0].
+   ' form.fluent_form_6:not(.elementor-popup-modal form):not(.jet-popup form)';
+ }
+ return implode(',',array_unique($selectors));
+}
 add_action('wp_enqueue_scripts',static function():void {
  global $wp_the_query;
  $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
@@ -267,9 +327,8 @@ add_action('wp_enqueue_scripts',static function():void {
  // Only the known Tour Content templates own this booking projection.
  // A Form #6 instance inside a popup, property, transport or a generic
  // Elementor template is NOT automatically a Tour booking form.
- $tourTemplateIds=[24784,35119,35121,35123,40121,42179];
- $scopeSelector=implode(',',array_map(
-   static fn($id)=>'.elementor-'.$id.' form.fluent_form_6',$tourTemplateIds));
+ $scopeSelector=mad4b_form6_tour_scope_selector_v1();
+ if($scopeSelector==='')return;
  $name='shared-presentation-fluent-projection-v1';
  wp_register_script($name,$projectionAsset['url'],
   ['shared-presentation-selection-v1'],$projectionAsset['version'],true);

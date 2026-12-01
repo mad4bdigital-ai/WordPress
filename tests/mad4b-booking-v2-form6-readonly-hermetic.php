@@ -2,6 +2,41 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if($mode==='form-scope-discovery'){
+ define('ABSPATH','/');
+ $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+ $GLOBALS['scope_master']=801;
+ $GLOBALS['scope_locale']='es';
+ $GLOBALS['scope_roundtrip']=801;
+ $GLOBALS['scope_type']='section';
+ $GLOBALS['scope_posts']=[801=>true,902=>true];
+ $widget=static fn($id,$form)=>['id'=>$id,'elType'=>'widget','widgetType'=>'fluent-form-widget','settings'=>['form_list'=>$form]];
+ $GLOBALS['scope_data']=[801=>[$widget('alpha',6)],902=>[$widget('beta','6')]];
+ function absint($n){return abs((int)$n);}
+ function get_option($key,$default=false){return $key==='mad4b_tour_content_master_template'?$GLOBALS['scope_master']:$default;}
+ function get_post($id){return isset($GLOBALS['scope_posts'][$id])?(object)['post_type'=>'elementor_library','post_status'=>'publish','post_password'=>'']:null;}
+ function get_post_meta($id,$key,$single){return $key==='_elementor_template_type'?$GLOBALS['scope_type']:json_encode($GLOBALS['scope_data'][$id]??[]);}
+ function apply_filters($name,$value,...$args){
+  return match($name){'wpml_current_language'=>$GLOBALS['scope_locale'],'wpml_default_language'=>'en',
+   'wpml_object_id'=>$value===801?902:$GLOBALS['scope_roundtrip'],default=>$value};
+ }
+ require $plugin.'/modules/compat/local-presentation-fluent-projection-v1.php';
+ $suffix=' form.fluent_form_6:not(.elementor-popup-modal form):not(.jet-popup form)';
+ $master='.elementor-801 .elementor-element-alpha'.$suffix;
+ $local='.elementor-902 .elementor-element-beta'.$suffix;
+ $expect=static function($expected){if(mad4b_form6_tour_scope_selector_v1()!==$expected)throw new RuntimeException('scope mismatch: '.mad4b_form6_tour_scope_selector_v1());};
+ $expect($local.','.$master);
+ $GLOBALS['scope_roundtrip']=999;$expect($master);
+ $GLOBALS['scope_master']=0;$expect('');$GLOBALS['scope_master']=801;
+ $GLOBALS['scope_type']='popup';$expect('');$GLOBALS['scope_type']='section';
+ $GLOBALS['scope_data'][801]=[$widget('alpha',7)];$expect('');
+ $GLOBALS['scope_data'][801]=[$widget('alpha',6),$widget('gamma',6)];$expect('');
+ $GLOBALS['scope_data'][801]=[$widget('alpha',6),$widget('alpha',7)];$expect('');
+ $GLOBALS['scope_data'][801]=[['id'=>'short','elType'=>'widget','widgetType'=>'shortcode','settings'=>['shortcode'=>'[fluentform id="6"]']]];
+ $expect('.elementor-801 .elementor-element-short'.$suffix);
+ $GLOBALS['scope_data'][801][0]['settings']['__dynamic__']['shortcode']='dynamic';$expect('');
+ echo 'FORM_SCOPE_DISCOVERY_PASS 9 cases'.PHP_EOL;exit(0);
+}
 if(str_starts_with($mode,'stay-provider-')){
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
  define('ABSPATH','/');
