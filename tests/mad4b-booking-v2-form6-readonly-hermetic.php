@@ -34,17 +34,23 @@ if(str_starts_with($mode,'stay-provider-')){
  echo json_encode(['mode'=>$mode,'passed'=>$pass]).PHP_EOL;
  exit($pass?0:2);
 }
-if($mode==='selection-asset-portable'){
+if(str_starts_with($mode,'selection-asset-')){
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
  define('ABSPATH','/');
  define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
  define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ if($mode==='selection-asset-conflict')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ $GLOBALS['mode']=$mode;
  $GLOBALS['callbacks']=[];$GLOBALS['hook_names']=[];$GLOBALS['scripts']=[];
  function is_singular($type){return $type==='tours-and-activities';}
  function get_queried_object_id(){return 10;}
- function get_post_type($id){return 'tours-and-activities';}
- function get_post_status($id){return 'publish';}
- function get_posts($args){return [];}
+ function get_post_type($id){return $id===10?'tours-and-activities':'tour-rates';}
+ function get_post_status($id){return $id===14?'draft':'publish';}
+ function get_post($id){return (object)['ID'=>$id,'post_type'=>get_post_type($id),'post_status'=>get_post_status($id),'post_password'=>($id===12||($id===10&&$GLOBALS['mode']==='selection-asset-protected'))?'secret':''];}
+ function get_post_meta($id,$key,$single=true){return $key==='_booking_experience_qa_pricing_fixture'&&($id===13||($id===10&&$GLOBALS['mode']==='selection-asset-qa'))?'fixture':'';}
+ function current_user_can($cap,...$args){return false;}
+ function get_posts($args){return [11,12,13,14,15];}
+ function shared_product_rate_locale_decision($id,$tour){return ['allowed'=>$id!==15];}
  function plugins_url($path,$file){return 'https://fixture.invalid/plugins/'.basename(dirname($file)).'/'.$path;}
  function wp_register_script(...$args){$GLOBALS['scripts']['registration']=$args;}
  function wp_enqueue_script(...$args){$GLOBALS['scripts']['enqueue']=$args;}
@@ -56,7 +62,10 @@ if($mode==='selection-asset-portable'){
  $relative='legacy-mu-tree/shared-product-core/assets/presentation-selection-state-v1.js';
  $pass=($GLOBALS['scripts']['registration']??[])===[$handle,plugins_url($relative,$plugin.'/mad4b-commerce.php'),[],(string)filemtime($plugin.'/'.$relative),true]
    &&($GLOBALS['scripts']['enqueue']??[])===[$handle]
-   &&str_contains($GLOBALS['scripts']['inline'][1]??'','"commercialAuthority":false');
+   &&str_contains($GLOBALS['scripts']['inline'][1]??'','"commercialAuthority":false')
+   &&str_contains($GLOBALS['scripts']['inline'][1]??'','"allowedRateIds":[11]')
+   &&!str_contains($GLOBALS['scripts']['inline'][1]??'','"editorPreviewOnly"');
+ if(in_array($mode,['selection-asset-unadmitted','selection-asset-conflict','selection-asset-protected','selection-asset-qa'],true))$pass=$GLOBALS['scripts']===[];
  echo json_encode(['mode'=>$mode,'passed'=>$pass]).PHP_EOL;
  exit($pass?0:2);
 }
@@ -184,7 +193,7 @@ function add_action(string $name,$callback=null,int $priority=10,...$rest){$GLOB
 function add_filter(string $name,$callback=null,int $priority=10,...$rest){$GLOBALS['callbacks'][$name][$priority][]=$callback;$GLOBALS['hook_names'][]=$name;}
 final class MAD4B_SCP_Site_Profile {
  public static function status():array{
-  $ok=!str_starts_with($GLOBALS['mode']??'','presentation_unadmitted');
+  $ok=!str_starts_with($GLOBALS['mode']??'','presentation_unadmitted') && ($GLOBALS['mode']??'')!=='selection-asset-unadmitted';
   return ['configured'=>$ok,'origin_match'=>$ok,'environment_match'=>$ok,'deployment_binding_match'=>$ok];
  }
 }

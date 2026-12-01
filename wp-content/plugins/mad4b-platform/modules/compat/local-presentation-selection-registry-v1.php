@@ -6,6 +6,12 @@ add_action('wp_enqueue_scripts',static function():void {
    ||(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true)
    ||!is_singular('tours-and-activities'))
   return;
+ $owner=WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php';
+ if(class_exists('MAD4B_Commerce_Modules_V1',false)&&is_readable($owner)){
+  require_once $owner;
+  MAD4B_Shared_Selection_View_Owner_V1::enqueue('commerce');
+  return;
+ }
  $tour=(int)get_queried_object_id();
  $editorPreview=function_exists('mad4b_native_extra_editor_preview')
   &&mad4b_native_extra_editor_preview($tour);

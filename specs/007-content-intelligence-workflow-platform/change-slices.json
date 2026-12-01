@@ -9887,6 +9887,18 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-shared-selection-view-owner",
+      "semantic_unit": "Shared non-commercial selection projection used by the original Commerce and Presentation adapters. Preserve admission and legacy fallback.",
+      "revert_boundary": "Revert shared projection and both callers together; preserve source visibility, identity, and booking authorization. No release authorization asserted.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
