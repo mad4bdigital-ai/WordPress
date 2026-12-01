@@ -117,7 +117,7 @@
     },
     {
       "path": ".github/workflows/feature-007-spec-ci.yml",
-      "source_blob_sha": "5a7200673fca144ec814794339148d2bc8338d05",
+      "source_blob_sha": "8d278cc383afda4236546ef66cd8cb6bce06c1e8",
       "regression_tests": [
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
         "tests/test_feature007_inherited_source_review.py"
@@ -134,7 +134,7 @@
     },
     {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",
-      "source_blob_sha": "23bbe025248cbf859b9e81f417c6c2b74834b734",
+      "source_blob_sha": "69240c4dfb5741baf53e862fb4c004ee49210eb9",
       "regression_tests": [
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
         "tests/test_feature007_inherited_source_review.py"
