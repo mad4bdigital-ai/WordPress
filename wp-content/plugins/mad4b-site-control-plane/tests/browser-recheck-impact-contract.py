@@ -7,7 +7,7 @@ s = source.read_text(encoding='utf-8')
 for token in (
     "private static function ack_browser_recheck(array $input):bool",
     "($item['generation']??'')!==$r['generation']",
-    "strtotime($input['captured_at'])<strtotime($item['requested_at'])",
+    "$captured===false||$requested===false||$captured<$requested",
     "($check['kind']??null)==='page_probe_complete'",
     "($check['status']??null)!=='passed'",
     "public static function browser_impact_candidates($id, $cursor=0, $limit=100):array",
@@ -78,3 +78,5 @@ assert "get_post_type_archive_link($type->name)" in s
 
 assert "public_url_scope_rejected:" in s
 assert "if(!$allowed)$rejected_urls++;" in s
+
+assert "$captured===false||$requested===false||$captured<$requested" in s

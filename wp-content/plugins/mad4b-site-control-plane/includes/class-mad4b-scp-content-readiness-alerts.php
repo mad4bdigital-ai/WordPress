@@ -110,7 +110,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=$r['key'];$item=$queue[$key]??null;
-            if(!$item||($item['generation']??'')!==$r['generation']||strtotime($input['captured_at'])<strtotime($item['requested_at']))return false;
+            if(!$item||($item['generation']??'')!==$r['generation'])return false;
+            $captured=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+            $requested=is_string($item['requested_at']??null)?strtotime($item['requested_at']):false;
+            if($captured===false||$requested===false||$captured<$requested)return false;
             if(($item['reason']??'')!=='public_content_changed'){
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
                 if(!self::browser_page_checks_pass($input,$url))return false;
