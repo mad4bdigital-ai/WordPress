@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import zipfile
 
-def verify(root, archive, slug):
+def verify(root, archive, slug, exclude_tests=False):
     root = Path(root)
     archive = Path(archive)
     prefix = f"{slug}/"
@@ -16,7 +16,7 @@ def verify(root, archive, slug):
     def relevant(path):
         return "reconcil" in path.lower() or "company-start-reconcile" in path.lower()
     expected = {prefix + str(p.relative_to(source_dir)).replace("\\", "/"): hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in source_dir.rglob("*") if p.is_file() and relevant(str(p.relative_to(source_dir)))}
+                for p in source_dir.rglob("*") if p.is_file() and relevant(str(p.relative_to(source_dir))) and not (exclude_tests and p.relative_to(source_dir).parts[0] == "tests")}
     if not expected:
         raise ValueError("NO_RECONCILIATION_FILES_IN_SOURCE")
     with zipfile.ZipFile(archive) as z:
@@ -43,9 +43,10 @@ def main():
     p.add_argument("--root", default=".")
     p.add_argument("--archive", required=True)
     p.add_argument("--slug", required=True)
+    p.add_argument("--exclude-tests", action="store_true")
     args = p.parse_args()
     try:
-        print(json.dumps(verify(args.root, args.archive, args.slug), sort_keys=True))
+        print(json.dumps(verify(args.root, args.archive, args.slug, args.exclude_tests), sort_keys=True))
     except (ValueError, OSError, zipfile.BadZipFile) as exc:
         print(json.dumps({"valid": False, "error": str(exc), "write_admitted": False}))
         raise SystemExit(2)
