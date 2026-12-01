@@ -58,7 +58,7 @@ def fetch_zip(slug, version, destination, opener=urllib.request.urlopen):
                 if total > MAX_UNCOMPRESSED:
                     raise ValueError("uncompressed size exceeds limit")
                 if not info.is_dir():
-                    files[str(path.relative_to(slug))] = {"bytes": info.file_size, "crc32": f"{info.CRC:08x}"}
+                    with archive.open(info) as member:\n                        file_hash = hashlib.sha256()\n                        while chunk := member.read(1024 * 1024):\n                            file_hash.update(chunk)\n                        files[str(path.relative_to(slug))] = {"bytes": info.file_size, "sha256": file_hash.hexdigest()}
         return {"slug": slug, "version": version, "download_url": url,
                 "sha256": digest.hexdigest(), "bytes": size, "files": files}
     except Exception:
@@ -75,9 +75,9 @@ def compare_files(upstream, local_root):
         if path.is_symlink():
             raise ValueError("local symlink forbidden")
         if path.is_file():
-            local[path.relative_to(local_root).as_posix()] = path
+            local[path.relative_to(local_root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     names = set(upstream["files"])
-    return {"status": "comparison_requires_content_hashes",
+    changed = sorted(name for name in names & set(local) if upstream["files"][name]["sha256"] != local[name])\n    return {"status": "compared",
             "upstream_only": sorted(names - set(local)),
             "local_only": sorted(set(local) - names),
             "common_files": len(names & set(local)),
