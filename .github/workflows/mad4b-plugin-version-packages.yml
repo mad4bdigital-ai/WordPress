@@ -65,6 +65,20 @@ jobs:
               plugin['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
           pathlib.Path('dist/plugin-package-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
           PY
+      - name: Verify packaged reconciliation files against exact source
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from tools.verify_reconcile_package_parity import verify
+          manifest=json.loads(Path('dist/plugin-package-manifest.json').read_text())
+          for plugin in manifest['plugins']:
+              slug=plugin['slug']
+              source=Path('wp-content/plugins')/slug
+              if any('reconcil' in str(p.relative_to(source)).lower() for p in source.rglob('*') if p.is_file()):
+                  result=verify('.',Path('dist/plugins')/plugin['archive'],slug)
+                  print(result)
+          PY
       - name: Upload versioned packages and manifest
         uses: actions/upload-artifact@v4
         with:
