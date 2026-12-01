@@ -35,9 +35,17 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--history",default="/opt/mad4b-cloud-cron/health-history.jsonl")
     p.add_argument("--minimum-hours",type=float,default=24)
+    p.add_argument("--since",help="UTC ISO8601 start of acceptance window")
     a=p.parse_args()
     rows=[json.loads(line) for line in Path(a.history).read_text().splitlines() if line.strip()]
-    print(json.dumps(summarize(rows,a.minimum_hours),sort_keys=True))
+    if a.since:
+        cutoff=dt.datetime.fromisoformat(a.since.replace("Z","+00:00"))
+        if cutoff.tzinfo is None:
+            p.error("--since must include timezone")
+        rows=[r for r in rows if dt.datetime.fromisoformat(r["timestamp"])>=cutoff]
+    result=summarize(rows,a.minimum_hours)
+    result["window_since"]=a.since
+    print(json.dumps(result,sort_keys=True))
 
 if __name__=="__main__":
     main()
