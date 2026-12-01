@@ -36,9 +36,24 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const impact=await response.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
      if(impact.total!==undefined){if(!Number.isSafeInteger(impact.total)||impact.total<0||(total!==null&&impact.total!==total))throw Error('impact_inventory_changed');total=impact.total;}
      if(digest!==null&&impact.scope_digest!==digest)throw Error('impact_inventory_changed');
-     digest=impact.scope_digest??null;scopeComplete=scopeComplete&&impact.complete===true;
-     for(const raw of impact.pages)pages.add(raw);
-     if(impact.next_cursor===null||impact.next_cursor===undefined)break;
+     digest=impact.scope_digest??null;
+     // A complete inventory must have a stable identity; otherwise previously
+     // observed receipts cannot safely be reused across requests.
+     if(impact.complete===true&&(!digest||typeof digest!=='string'))throw Error('impact_digest_missing');
+     if(impact.complete===true&&Array.isArray(impact.blockers)&&impact.blockers.length)throw Error('impact_false_completeness');
+     if(impact.inventory_complete===false&&impact.complete===true)throw Error('impact_false_completeness');
+     scopeComplete=scopeComplete&&impact.complete===true;
+     // Cursor pages must be disjoint and the final inventory must match its
+     // declared size; otherwise a drifting or duplicated inventory is unsafe.
+     for(const raw of impact.pages){
+      if(typeof raw!=='string'||pages.has(raw))throw Error('impact_inventory_duplicate_or_invalid');
+      pages.add(raw);
+     }
+     if(total!==null&&pages.size>total)throw Error('impact_inventory_overflow');
+     if(impact.next_cursor===null||impact.next_cursor===undefined){
+      if(total!==null&&pages.size!==total)throw Error('impact_inventory_incomplete');
+      break;
+     }
      if(!Number.isSafeInteger(impact.next_cursor)||impact.next_cursor<=cursor||(total!==null&&impact.next_cursor>=total))throw Error('impact_cursor_invalid');
      cursor=impact.next_cursor;
     }

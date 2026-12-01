@@ -160,6 +160,78 @@ if(str_starts_with($case,'shared-asset-')){
  echo 'PASS '.$case.PHP_EOL;exit(0);
 }
 
+
+if($case==='legacy_redirect'){
+ class WP_Term {
+  public function __construct(public int $term_id, public string $taxonomy='destinations', public int $term_taxonomy_id=900){}
+  public static function get_instance($id,$taxonomy){return $GLOBALS['terms'][$id]??null;}
+ }
+ $GLOBALS['terms']=[912=>new WP_Term(912),913=>new WP_Term(913,'category')];
+ $GLOBALS['opts']=['home'=>'https://fixture.invalid'];
+ $GLOBALS['public']='1';$GLOBALS['eligible']=true;$GLOBALS['url']='https://fixture.invalid/destination/fixture/';
+ function get_option($key,$default=null){return $GLOBALS['opts'][$key]??$default;}
+ function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+ function get_term_meta($id,$key,$single){return $GLOBALS['term_public'][$id]??$GLOBALS['public'];}
+ function apply_filters($tag,$value,...$args){
+  return match($tag){
+   'wpml_default_language'=>'es',
+   'wpml_object_id'=>$GLOBALS['canonical']??0,
+   'wpml_element_language_code'=>$GLOBALS['source_language']??'es',
+   default=>$value,
+  };
+ }
+ function native_destination_activation_visible(int $id):bool{return $GLOBALS['eligible']&&!in_array($id,$GLOBALS['denied_terms']??[],true);}
+ function get_term_link($term){return $GLOBALS['url'];}
+ require $root.'/modules/compat/destination-compatibility-runtime.php';
+ function expect_target($uri,$expected){if(mad4b_legacy_destination_redirect_target_v1($uri)!==$expected)throw new RuntimeException('redirect target '.$uri);}
+ if(mad4b_legacy_destination_redirect_map_v1()!==null)throw new RuntimeException('absent map changes existing migration');
+ $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=['/locations'=>912,'/es/locations/ciudad'=>912,'/locations/مدينة'=>912,'/locations/wrong'=>913];
+ expect_target('/locations/','https://fixture.invalid/destination/fixture/');
+ expect_target('/es/locations/ciudad?x=1','https://fixture.invalid/destination/fixture/');
+ expect_target('/locations/%D9%85%D8%AF%D9%8A%D9%86%D8%A9/','https://fixture.invalid/destination/fixture/');
+ foreach(['/locations/unknown','/locations/wrong','/locations/a%2Fb','/locations/%2e%2e','/unrelated/ciudad','/locations/a%5Cb'] as $uri)expect_target($uri,'');
+ $GLOBALS['eligible']=false;expect_target('/locations','');$GLOBALS['eligible']=true;
+ $GLOBALS['public']='0';expect_target('/locations','');$GLOBALS['public']='1';
+ foreach(['https://elsewhere.invalid/destination/','http://fixture.invalid/destination/','https://fixture.invalid/locations/','https://fixture.invalid:8443/destination/'] as $url){
+  $GLOBALS['url']=$url;expect_target('/locations','');
+ }
+ $GLOBALS['url']='https://fixture.invalid/destination/fixture/';
+ $GLOBALS['public']='';expect_target('/locations','');
+ define('ICL_SITEPRESS_VERSION','fixture');
+ $GLOBALS['terms'][914]=new WP_Term(914,'destinations',914);
+ $GLOBALS['canonical']=914;
+ $GLOBALS['term_public']=[914=>'1'];
+ expect_target('/locations','https://fixture.invalid/destination/fixture/');
+ foreach(['0','false','no','disabled'] as $denial){
+  $GLOBALS['term_public'][912]=$denial;expect_target('/locations','');
+ }
+ unset($GLOBALS['term_public'][912]);
+ $GLOBALS['denied_terms']=[914];expect_target('/locations','');$GLOBALS['denied_terms']=[];
+ $GLOBALS['term_public'][914]='0';expect_target('/locations','');$GLOBALS['term_public'][914]='1';
+ $GLOBALS['source_language']='en';expect_target('/locations','');$GLOBALS['source_language']='es';
+ foreach([0,912,913,99999] as $bad){$GLOBALS['canonical']=$bad;expect_target('/locations','');}
+ $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=[];
+ if(mad4b_legacy_destination_redirect_map_v1()!==[])throw new RuntimeException('explicit empty mapping');
+ expect_target('/locations','');
+ $GLOBALS['canonical']=914;
+ $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=['/locations/existing'=>914];
+ $before=$GLOBALS['opts'];
+ $plan=mad4b_legacy_destination_redirect_plan_v1([
+  ['alias'=>'/locations/new','term_id'=>912],
+  ['alias'=>'/locations/new/','term_id'=>912],
+  ['alias'=>'/locations/ambiguous','term_id'=>912],
+  ['alias'=>'/locations/ambiguous/','term_id'=>914],
+  ['alias'=>'/locations/existing','term_id'=>912],
+  ['alias'=>'/locations/missing','term_id'=>99999],
+  ['alias'=>'/other/invalid','term_id'=>912],
+ ]);
+ if($plan['proposed_map']!==['/locations/existing'=>914,'/locations/new'=>912]||
+    count($plan['verified'])!==1||count($plan['issues'])!==4||
+    $plan['mutation_performed']!==false||$plan['authorizing']!==false||
+    $GLOBALS['opts']!==$before)throw new RuntimeException('read-only alias plan '.json_encode($plan));
+ echo 'LEGACY_DESTINATION_REDIRECT_PLAN_PASS'.PHP_EOL;
+ echo 'LEGACY_DESTINATION_REDIRECT_MAP_PASS'.PHP_EOL;exit;
+}
 require $root.'/includes/class-mad4b-native-presentation-loader.php';
 MAD4B_Native_Presentation_Loader_V1::boot();
 $s=MAD4B_Native_Presentation_Loader_V1::status();

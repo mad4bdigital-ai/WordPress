@@ -66,3 +66,6 @@ assert "'_elementor_data','_elementor_page_settings','_elementor_conditions'" in
 # Generated CSS is not an input to the readiness queue.
 handler=s.split('public static function browser_elementor_meta_changed(',1)[1].split('public static function browser_post_status_changed(',1)[0]
 assert "'_elementor_css'" not in handler
+
+assert "t.term_id > %d ORDER BY t.term_id ASC LIMIT 250" in s
+assert "'offset'=>$page*250" not in s
