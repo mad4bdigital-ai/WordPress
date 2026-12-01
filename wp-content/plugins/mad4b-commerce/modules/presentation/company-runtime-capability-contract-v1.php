@@ -64,7 +64,9 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     /** Existing UI-only adapters, fixed paths and original priorities. */
     public static function presentation_ui_load_plan(): array {
         $mode = self::runtime_mode();
-        if (!in_array($mode, ['presentation', 'commerce'], true)) return [];
+        // The currency selector is read-only UI and must remain available even
+        // when financial Commerce execution is disabled on a tenant.
+        if ($mode === 'conflict_hold') return [];
         $plan = [
             ['file' => 'pricing-header-switcher.php', 'priority' => 15, 'symbols' => ['pricing_render_currency_header'], 'shortcode' => 'pricing_header_switcher'],
         ];
