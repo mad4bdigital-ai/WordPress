@@ -73,6 +73,45 @@ def audit(live: Path, tracked: Path, source: Path | None) -> dict:
 
 
 
+def preflight_media_rights_cct(source_rows: list[dict], attachment_map: dict,
+                               destination_registered: bool) -> dict:
+    """Read-only gate: never import credits before CCT and attachment identity resolve.
+
+    This intentionally does not infer target attachment IDs from source numeric IDs,
+    and never upgrades a draft credit to published status.
+    """
+    issues = []
+    keys = set()
+    mapped = 0
+    for index, row in enumerate(source_rows):
+        key = row.get('credit_key') if isinstance(row, dict) else None
+        status = row.get('cct_status') if isinstance(row, dict) else None
+        source_id = row.get('attachment_id') if isinstance(row, dict) else None
+        if not isinstance(key, str) or not key.strip() or key in keys:
+            issues.append({'row': index, 'reason': 'invalid_or_duplicate_credit_key'})
+        else:
+            keys.add(key)
+        if not isinstance(status, str) or not status.strip():
+            issues.append({'row': index, 'reason': 'missing_source_status'})
+        if source_id not in (None, '', 0, '0'):
+            target_id = attachment_map.get(str(source_id))
+            if not isinstance(target_id, int) or isinstance(target_id, bool) or target_id <= 0:
+                issues.append({'row': index, 'reason': 'unresolved_attachment_identity'})
+            else:
+                mapped += 1
+    if not destination_registered:
+        issues.append({'reason': 'destination_cct_not_registered'})
+    return {
+        'contract': 'mad4b.media-rights-cct-migration-preflight.v1',
+        'read_only': True, 'source_rows': len(source_rows),
+        'mapped_attachment_references': mapped,
+        'status': 'ready_for_reviewed_import' if not issues else 'hold',
+        'preserve_source_cct_status': True,
+        'never_assume_attachment_id_parity': True,
+        'issues': issues,
+    }
+
+
 def verify_company_overlay(live: Path, overlay: Path) -> dict:
     """Verify every mirrored file against both its manifest and live bytes.
 
