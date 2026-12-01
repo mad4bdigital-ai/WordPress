@@ -89,9 +89,13 @@ final class MAD4B_Experience_System_Pages {
         $raw = $_GET['page'] ?? '';
         if (!is_string($raw) || strlen($raw) > 128) return false;
         $page = sanitize_key(wp_unslash($raw));
-        return $page !== '' && class_exists('MAD4B_SCP_Admin_Workspace', false)
+        if ($page === '') return false;
+        $workspace = class_exists('MAD4B_SCP_Admin_Workspace', false)
             && method_exists('MAD4B_SCP_Admin_Workspace', 'current_page')
             && MAD4B_SCP_Admin_Workspace::current_page() === $page;
+        // Extend the design to other company admin pages through a site-owned
+        // allow decision, never through a global wildcard or fixed host list.
+        return (bool) apply_filters('mad4b_experience_admin_design_page_allowed', $workspace, $page);
     }
 
     public static function admin_styles(): void {
