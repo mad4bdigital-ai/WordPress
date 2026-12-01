@@ -17,6 +17,18 @@ final class MAD4B_Platform_Modules_V1 {
 // Read-only operational inventory, no write or module-disable endpoints.
 require_once __DIR__ . '/includes/class-mad4b-module-registry-admin.php';
 
+// Transitional native owner of the original local lifecycle protection.
+// Existing MU deployments retain the early owner and its original order.
+add_action('plugins_loaded', static function (): void {
+    if (class_exists('MAD4B_Lifecycle_Access', false) || did_action('init')) return;
+    if (!class_exists('MAD4B_Commerce_Modules_V1', false)
+        || !class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)
+        || MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
+    if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+    $file = __DIR__.'/modules/authority/003-mad4b-lifecycle-access.php';
+    if (is_file($file) && is_readable($file)) require_once $file;
+}, 6);
+
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
