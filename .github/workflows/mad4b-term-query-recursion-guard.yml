@@ -1,0 +1,29 @@
+name: MAD4B Term Query Recursion Guard
+on:
+  pull_request:
+    paths:
+      - 'tools/test_pre_get_terms_recursion_guard.py'
+      - 'wp-content/plugins/**'
+      - '.github/workflows/mad4b-term-query-recursion-guard.yml'
+  push:
+    paths:
+      - 'tools/test_pre_get_terms_recursion_guard.py'
+      - 'wp-content/plugins/**'
+      - '.github/workflows/mad4b-term-query-recursion-guard.yml'
+  workflow_dispatch:
+jobs:
+  term-query-recursion-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test guard parser
+        run: python3 tools/test_pre_get_terms_recursion_guard.py
+      - name: Check plugin source for recursive term hooks
+        run: python3 tools/test_pre_get_terms_recursion_guard.py wp-content/plugins
+      - name: Check destination resolver PHP syntax
+        run: php -l wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php
+      - name: Reject environment-gated destination resolver
+        run: '! grep -E "wp_get_environment_type|WP_ENVIRONMENT_TYPE" wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php'
