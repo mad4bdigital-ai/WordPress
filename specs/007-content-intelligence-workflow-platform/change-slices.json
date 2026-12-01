@@ -9828,7 +9828,50 @@
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-passive-connection-identity-projection.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-identity-optional-admin-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-browser-diagnostic-recheck-inventory",
+      "semantic_unit": "Browser diagnostic runner, bounded impact-page inventory, generation-bound recheck acknowledgement and paired regression fixtures.",
+      "revert_boundary": "Review and revert the runner, route inventory and matching recheck contract together; this inventory does not certify delivery, browser acceptance or release.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tools/browser-acceptance/run-runtime-diagnostics.mjs",
+        "tools/browser-acceptance/runtime-diagnostics-runner.mjs",
+        "tools/browser-acceptance/runtime-diagnostics.mjs",
+        "tools/browser-acceptance/test-runtime-diagnostics.mjs",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-mcp-runtime-dependency-inventory",
+      "semantic_unit": "Static portable dependency and bootstrap bottleneck inventory with isolated source regression.",
+      "revert_boundary": "Revert the advisory inventory independently; preserve existing boot, authority and release decisions. Source review is not a runtime performance claim.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tools/mad4b_mcp_bottleneck_inventory.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-assistant-local-registration-diagnostic",
+      "semantic_unit": "Read-only assistant entrypoint registration diagnostic and corresponding local registration regression.",
+      "revert_boundary": "Revert the diagnostic and paired registration test together; retain administrator read permissions and separate enrollment and mutation authorization.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-assistant-bootstrap-diagnostic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/assistant-entrypoint-registration-runtime.php"
       ],
       "authorizing": false,
       "production_authorized": false
