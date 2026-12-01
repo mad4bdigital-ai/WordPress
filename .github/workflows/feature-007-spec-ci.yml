@@ -191,6 +191,7 @@ jobs:
               prefix + "historical-delivery-source-reviews.json",
               prefix + "ci-successor-source-reviews.json",
               prefix + "test_rebind_delivery.py",
+              prefix + "rebind-delivery.py",
           }
 
           def git_base_bytes(name):
@@ -212,6 +213,16 @@ jobs:
               previous = git_base_bytes(name)
               current = source_bytes(name, True)
               exact_checked_out_git_source(name)
+              if name.endswith("/rebind-delivery.py"):
+                  old_sha = hashlib.sha1(
+                      b"blob " + str(len(previous)).encode("ascii") + b"\\0" + previous
+                  ).hexdigest()
+                  if (old_sha != "339208a6b2a51c235093fa1b8745ec46309cc068" or
+                      exact_checked_out_git_source(name) !=
+                      "23bbe025248cbf859b9e81f417c6c2b74834b734"):
+                      raise SystemExit("FEATURE007_UNREVIEWED_G9_DRIFT_VERIFIER")
+                  return
+
               if name.endswith("/test_rebind_delivery.py"):
                   old = b'self.assertEqual(report["drift_count"], 0)'
                   new = (b'self.assertEqual(report["drift_count"], 0, '
