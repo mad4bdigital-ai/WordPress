@@ -41,7 +41,15 @@ if ( 'passed' !== (string) $result['status'] ) {
 		|| empty( $result['mcp_adapter'] )
 		|| empty( $result['provider_certification_ok'] )
 		|| empty( $result['custom_server_registration_ok'] );
-	$check( $has_non_isolation_blocker, 'Runtime self-test is degraded without a non-isolation blocker.' );
+	$check( $has_non_isolation_blocker, 'Runtime self-test is degraded without a recognized non-isolation blocker: ' . wp_json_encode( array(
+		'status' => $result['status'] ?? null,
+		'failed_checks' => array_keys( array_filter( $result, static function ( $value, $key ) {
+			return ( false === $value || 'failed' === $value || 'degraded' === $value ) && preg_match( '/(?:_ok|_healthy|_status|_drift)$/', (string) $key );
+		}, ARRAY_FILTER_USE_BOTH ) ),
+		'provider_certification_ok' => $result['provider_certification_ok'] ?? null,
+		'mcp_adapter' => $result['mcp_adapter'] ?? null,
+		'custom_server_registration_ok' => $result['custom_server_registration_ok'] ?? null,
+	) ) );
 }
 
 echo "mad4b.site-control-plane.runtime-self-test-provider-isolation.v1: PASS\n";
