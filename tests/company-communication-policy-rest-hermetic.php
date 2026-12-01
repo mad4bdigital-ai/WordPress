@@ -50,7 +50,16 @@ if (realpath((new ReflectionClass('MAD4B_SCP_Company_Communication_Team'))->getF
     || $owner_hooks_before!==$GLOBALS['tenant_hooks']) {
     throw new RuntimeException('Canonical owner or duplicate registration mismatch: company-communication-team');
 }
-require $inc.'class-mad4b-scp-company-sender-policy.php';
+$owner_core=$inc.'class-mad4b-scp-company-sender-policy.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-sender-policy.php';
+if (($argv[1]??'')==='compat-first') { require_once $owner_compat; }
+else { require_once $owner_core; }
+$owner_hooks_before=$GLOBALS['tenant_hooks'];
+require_once $owner_core;
+require_once $owner_compat;
+check_company_rest(realpath((new ReflectionClass('MAD4B_SCP_Company_Sender_Policy'))->getFileName())===realpath($owner_core)
+    && $owner_hooks_before===$GLOBALS['tenant_hooks'], 'Sender policy owner or registration changed');
+check_company_rest(count($GLOBALS['tenant_hooks']['pre_wp_mail']??[])===1, 'Mail guard not registered exactly once');
 $owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-operations-policy.php';
 $owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-operations-policy.php';
 if (($argv[1]??'')==='compat-first') { require_once $owner_compat; }
