@@ -90,6 +90,7 @@ jobs:
       WP_DB_USER: wordpress
       WP_DB_PASSWORD: integration-only
       PACKAGE_DIR: /tmp/mad4b-vendor-zips
+      VENDOR_MANIFEST: tools/vendor-reconciliation/vendor-manifest.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
