@@ -117,6 +117,21 @@ add_action('wp_enqueue_scripts',static function():void {
  }
  if(!MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider())return;
  $accommodationPolicy=shared_form6_accommodation_policy_v1($tour);
+ // The existing source-owned stay plan contains IDs, not browser labels.
+ // Project only public Property labels; never synthesize room availability.
+ foreach($accommodationPolicy['plans_by_rate'] as &$rateStayPlan){
+  foreach($rateStayPlan['stages'] as &$stage){
+   $stage['options']=[];
+   foreach($stage['properties'] as $property){
+    $post=get_post((int)$property);
+    if(!$post||$post->post_type!=='properties'||$post->post_status!=='publish'||$post->post_password!=='')continue;
+    $name=wp_strip_all_tags(get_the_title((int)$property));
+    if($name!=='')$stage['options'][]=['id'=>(int)$property,'name'=>$name];
+   }
+  }
+  unset($stage);
+ }
+ unset($rateStayPlan);
  $rateSourceTour=$tour;
  if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false)){
   $resolved=MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour);
