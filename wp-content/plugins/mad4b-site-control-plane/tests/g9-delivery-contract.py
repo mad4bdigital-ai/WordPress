@@ -109,11 +109,11 @@ for record in records:
     data = source_bytes(path)
     require(path in inventory and path not in fingerprinted, "G9_FINGERPRINT_INVENTORY_DRIFT:" + path)
     fingerprinted.add(path)
-    reviewed_g9_workflow = path == WORKFLOW and workflow_proof(
+    reviewed_g9_source = path in (WORKFLOW, VALIDATOR) and workflow_proof(
         ROOT, path, record["sha256"], record.get("bytes"), data
     )
     reviewed_successor = (
-        reviewed_g9_workflow or
+        reviewed_g9_source or
         is_exact_reviewed_successor(ROOT, path, data) or
         is_exact_historical_test_successor(ROOT, path, data, record["sha256"], record.get("bytes")) or
         is_exact_ci_history_checkout_successor(ROOT, path, data, record["sha256"], record.get("bytes"))
@@ -124,7 +124,7 @@ for record in records:
     require(type(record["bytes"]) is int and record["bytes"] > 0
             and (record["bytes"] == len(data) or reviewed_successor),
             "G9_SOURCE_BYTES_DRIFT:" + path)
-    if reviewed_g9_workflow:
+    if reviewed_g9_source:
         require(not workflow_proof(ROOT, path, record["sha256"], record["bytes"], data + b"unreviewed"),
                 "G9_REVIEWED_WORKFLOW_TAMPER_ACCEPTED")
         require(not workflow_proof(ROOT, path, "0" * 64, record["bytes"], data),
