@@ -21,9 +21,10 @@ wp plugin install --path="$WP_PATH" "$PACKAGE_DIR"/fluent-crm.*.zip --activate
 wp plugin install --path="$WP_PATH" "$PACKAGE_DIR"/fluent-boards.*.zip --activate
 wp plugin list --path="$WP_PATH" --format=json
 wp eval --path="$WP_PATH" '
-if (!function_exists("wp_get_ability")) { fwrite(STDERR, "Abilities API missing\n"); exit(3); }
-$all = function_exists("wp_get_abilities") ? wp_get_abilities() : [];
-if (empty($all)) { fwrite(STDERR, "No abilities registered\n"); exit(4); }
+if (!class_exists("WP_Abilities_Registry")) { fwrite(STDERR, "Abilities API missing\\n"); exit(3); }
+$registry = WP_Abilities_Registry::get_instance();
+$all = $registry->get_all_registered();
+if (empty($all)) { fwrite(STDERR, "No abilities registered\\n"); exit(4); }
 echo "Abilities registered: " . count($all) . "\n";
 '
 wp eval --path="$WP_PATH" '
