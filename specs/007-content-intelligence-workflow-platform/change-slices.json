@@ -9875,6 +9875,18 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-original-lifecycle-local-owner-candidate",
+      "semantic_unit": "Byte-identical transitional local lifecycle access owner; original MU source remains available for legacy installations.",
+      "revert_boundary": "Revert the packaged compatibility owner and its native entrypoint together; preserve existing role grants, metadata guards and authorization. No deployment approval asserted.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/authority/003-mad4b-lifecycle-access.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

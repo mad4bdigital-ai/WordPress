@@ -148,6 +148,42 @@ if($case==='legacy_redirect'){
  echo 'LEGACY_DESTINATION_REDIRECT_PLAN_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_MAP_PASS'.PHP_EOL;exit;
 }
+if(str_starts_with($case,'native-lifecycle-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if(!in_array($case,['native-lifecycle-disabled','native-lifecycle-presentation'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if(in_array($case,['native-lifecycle-presentation','native-lifecycle-conflict'],true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ if($case!=='native-lifecycle-inactive-commerce'){final class MAD4B_Commerce_Modules_V1 {}}
+ if($case==='native-lifecycle-router'){final class MAD4B_MU_File_Resolver_V1 {}}
+ if($case==='native-lifecycle-late')$GLOBALS['fired']=true;
+ $GLOBALS['caps']=[];
+ function is_admin(){return false;}
+ function current_user_can($cap,...$args){return in_array($cap,$GLOBALS['caps'],true);}
+ function get_option($key,$default=false){return $default;}
+ function get_post_type($id){return 'tour-rates';}
+ require WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+ $legacy=dirname(__DIR__).'/wp-content/mu-plugins/003-mad4b-lifecycle-access.php';
+ $native=$root.'/modules/authority/003-mad4b-lifecycle-access.php';
+ if(hash_file('sha256',$legacy)!==hash_file('sha256',$native))throw new \RuntimeException('legacy policy drift');
+ if($case==='native-lifecycle-existing')require $legacy;
+ require $root.'/mad4b-platform.php';
+ foreach($GLOBALS['hooks']['plugins_loaded'][6]??[] as $cb)$cb();
+ $expected=in_array($case,['native-lifecycle-explicit','native-lifecycle-existing'],true);
+ if(class_exists('MAD4B_Lifecycle_Access',false)!==$expected)throw new \RuntimeException('native lifecycle admission mismatch');
+ if($expected){
+  $c='MAD4B_Lifecycle_Access';
+  if(realpath((new \ReflectionClass($c))->getFileName())!==realpath($case==='native-lifecycle-existing'?$legacy:$native))throw new \RuntimeException('wrong owner');
+  if(count($GLOBALS['hooks']['register_post_type_args'][100]??[])!==1||count($GLOBALS['hooks']['update_post_metadata'][9]??[])!==1)throw new \RuntimeException('duplicate or missing original guards');
+  if($c::can('commerce_manage_pricing')||$c::financialMeta(null,1,'double_price')!==false||$c::financialMeta(null,1,'ordinary')!==null)throw new \RuntimeException('negative permission regression');
+  $GLOBALS['caps']=['commerce_manage_pricing'];
+  if(!$c::can('commerce_manage_pricing')||$c::financialMeta(null,1,'double_price')!==null)throw new \RuntimeException('original granted-capability behavior mismatch');
+  $GLOBALS['caps']=[];
+  if($c::roleSchemaStatus()['wordpress_role_grants_modified']!==false)throw new \RuntimeException('role mutation claim');
+  $before=$GLOBALS['hooks'];
+  foreach($GLOBALS['hooks']['plugins_loaded'][6]??[] as $cb)$cb();
+  if($before!==$GLOBALS['hooks'])throw new \RuntimeException('duplicate registration');
+ }
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
 if(str_starts_with($case,'native-shared-')){
  define('WP_PLUGIN_DIR',dirname($root));
  if($case!=='native-shared-unconfigured')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',$case!=='native-shared-disabled');
