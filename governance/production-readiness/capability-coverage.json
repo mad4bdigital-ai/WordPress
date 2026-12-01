@@ -28313,10 +28313,9 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-chatgpt-breakglass-independent-http.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/approval-console-v2-contract.py"
+        "tests/test_breakglass_canonical_origin_contract.py"
       ],
-      "review_rationale": "Breakglass ticket payloads use the exact enrolled canonical Site Profile origin and bind its revision/digest, not WP-CLI's request-dependent site_url HTTP/HTTPS scheme. The isolated full OAuth/PKCE/refresh/one-time-ticket HTTP fixture proves both valid cross-context execution and foreign origin denial. Site enrollment and profile-write readiness remain mandatory; no bypass of grants or approval.",
+      "review_rationale": "Breakglass ticket payloads use the exact enrolled canonical Site Profile origin and bind its revision/digest, not WP-CLI's request-dependent site_url HTTP/HTTPS scheme. The isolated full OAuth/PKCE/refresh/one-time-ticket HTTP fixture proves both valid cross-context execution and foreign origin denial. Site enrollment and profile-write readiness remain mandatory; no bypass of grants or approval. Readiness executes the separate hermetic source-bound negative test; the mandatory Local OAuth matrix independently executes full PHP/WordPress/MCP/PKCE/one-time HTTP proof.",
       "coverage_reuse_rationale": "Existing Ticket, OAuth and governed runtime exact-source controls apply. This source review does not authorize live execution or Owner acceptance.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
