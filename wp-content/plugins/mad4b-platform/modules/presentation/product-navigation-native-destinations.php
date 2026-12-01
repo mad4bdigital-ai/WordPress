@@ -5,6 +5,49 @@
  */
 defined('ABSPATH') || exit;
 
+/**
+ * Menu-only read projection of the Destinations Compatibility provider.
+ * An existing provider remains authoritative; never replace its global API,
+ * register archive/SEO hooks, or change activation options.
+ */
+function native_destination_service_enabled(string $owner): bool {
+ if(!in_array($owner,['tours','properties','transportations','visas'],true))return false;
+ if(!function_exists('service_channel_allowed')||!service_channel_allowed($owner,'standalone'))return false;
+ if(function_exists('service_activation_enabled'))return (bool)service_activation_enabled($owner);
+ $selected=get_option('service-activation',null);
+ // Without the original provider, require an explicitly selected service.
+ return is_array($selected)&&is_array($selected['active_services']??null)
+   && in_array($owner,$selected['active_services'],true);
+}
+function native_destination_activation_visible(int $id): bool {
+ if($id<1)return false;
+ if(function_exists('destinations_activation_allowed'))return (bool)destinations_activation_allowed($id);
+ // The original provider uses exact persisted taxonomy ancestry and a
+ // negative visibility veto. Keep the veto, require explicit root approval,
+ // and reject malformed/cyclic ancestry without a fixed depth ceiling.
+ $settings=get_option('destination-activation',null);
+ if(!is_array($settings)||!is_array($settings['active_countries']??null))return false;
+ $seen=[];$countrySeen=false;
+ while($id>0){
+  if(isset($seen[$id]))return false;
+  $seen[$id]=true;
+  $term=WP_Term::get_instance($id,'destinations');
+  if(!$term instanceof WP_Term||$term->taxonomy!=='destinations')return false;
+  $public=(string)get_term_meta($id,'is_public',true);
+  if(in_array($public,['0','false','no','disabled'],true))return false;
+  $kind=(string)get_term_meta($id,'destination_type',true);
+  $field=['continent'=>'active_continents','country'=>'active_countries','state_governorate'=>'active_governorates'][$kind]??null;
+  if($field!==null){
+   $canonical=native_destination_translation_id($id,native_destination_source_language());
+   if($canonical<1||!is_array($settings[$field]??null)
+      || !in_array($canonical,array_map('intval',$settings[$field]),true))return false;
+   if($kind==='country')$countrySeen=true;
+  }
+  $id=(int)$term->parent;
+ }
+ return $id===0&&$countrySeen;
+}
+
 /** Canonical destination identities follow the provider's default locale. */
 function native_destination_source_language(): string {
 	return (string)(apply_filters('wpml_default_language',null) ?: (function_exists('get_locale') ? strtok(get_locale(),'_-') : 'en'));
@@ -20,13 +63,16 @@ function native_destination_language(): string {
  */
 function native_destination_translation_id(int $canonical_id,string $language):int {
 	static $memo=[];
-	$key=$canonical_id.'|'.$language;
+	$blog=function_exists('get_current_blog_id')?(int)get_current_blog_id():0;
+	$key=$blog.'|'.$canonical_id.'|'.$language;
 	if(isset($memo[$key]))return $memo[$key];
-	$term=WP_Term::get_instance($canonical_id);
-	if(!$term instanceof WP_Term)return $memo[$key]=0;
+	$term=WP_Term::get_instance($canonical_id,'destinations');
+	if(!$term instanceof WP_Term || $term->taxonomy!=='destinations')return $memo[$key]=0;
 	if(!defined('ICL_SITEPRESS_VERSION')) {
 		$id=(int)apply_filters('wpml_object_id',$canonical_id,'destinations',false,$language);
-		return $memo[$key]=$id?:$canonical_id;
+		if(!$id)return $memo[$key]=$canonical_id;
+		$target=WP_Term::get_instance($id,'destinations');
+		return $memo[$key]=($target instanceof WP_Term&&$target->taxonomy==='destinations')?$id:0;
 	}
 	global $wpdb;
 	$id=$wpdb->get_var($wpdb->prepare(
@@ -35,10 +81,12 @@ function native_destination_translation_id(int $canonical_id,string $language):i
 		    ON translation.trid=source.trid AND translation.element_type='tax_destinations'
 		  JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=translation.element_id
 		  WHERE source.element_id=%d AND source.element_type='tax_destinations'
-		    AND translation.language_code=%s LIMIT 1",
+		    AND tt.taxonomy='destinations' AND translation.language_code=%s LIMIT 1",
 		(int)$term->term_taxonomy_id,$language
 	));
-	return $memo[$key]=($id?absint($id):$canonical_id);
+	if(!$id)return $memo[$key]=$canonical_id;
+	$target=WP_Term::get_instance(absint($id),'destinations');
+	return $memo[$key]=($target instanceof WP_Term&&$target->taxonomy==='destinations')?absint($id):0;
 }
 function native_destination_title(int $id, string $lang): string {
 	$labels=['en'=>'Destinations','ar'=>'الوجهات','fr'=>'Destinations','de'=>'Reiseziele','es'=>'Destinos','it'=>'Destinazioni'];
@@ -71,8 +119,9 @@ function native_destination_configured(string $language): array {
 			|| !in_array((string)get_term_meta($id,'is_featured',true),['1','true'],true)
 			|| !native_destinations_term_has_featured_image($term))continue;
 		$translated_id=native_destination_translation_id($id,$language);
-		$target=$translated_id?WP_Term::get_instance($translated_id):$term;
-		if (!$target instanceof WP_Term || (function_exists('destinations_activation_allowed')&&!destinations_activation_allowed($target->term_id)))continue;
+		if(!$translated_id)continue;
+		$target=WP_Term::get_instance($translated_id,'destinations');
+		if (!$target instanceof WP_Term || $target->taxonomy!=='destinations' || !native_destination_activation_visible((int)$target->term_id))continue;
 		$link=get_term_link($target);
 		if (is_wp_error($link)||!$link)continue;
 		$out[]=['id'=>$id,'translated_id'=>(int)$target->term_id,'label'=>native_destination_title($id,$language),
@@ -519,8 +568,7 @@ function native_destinations_sale_term_index(string $language):array {
  $owners=['tours'=>'tours-and-activities','properties'=>'properties','transportations'=>'transportations'];
  $types=[];
  foreach($owners as $owner=>$cpt){
-   if(!function_exists('service_activation_enabled')||!service_activation_enabled($owner))continue;
-   if(!function_exists('service_channel_allowed')||!service_channel_allowed($owner,'standalone'))continue;
+   if(!native_destination_service_enabled($owner))continue;
    $types[]=$cpt;
  }
  if(!$types)return $cache[$key]=[];
@@ -568,8 +616,7 @@ function native_destinations_sale_term_index(string $language):array {
        $t=WP_Term::get_instance($term_id);
        $isAllowed=$t instanceof WP_Term
          && !in_array((string)get_term_meta($term_id,'is_public',true),['0','false','no','disabled'],true)
-         && (!function_exists('destinations_activation_allowed')
-             || destinations_activation_allowed($term_id));
+         && native_destination_activation_visible($term_id);
        $ancestorMemo[$term_id]=[
          'allowed'=>$isAllowed,
          'parent'=>$t instanceof WP_Term?(int)$t->parent:0
@@ -604,7 +651,7 @@ function native_destinations_sale_term_enabled(int $term_id,string $language):bo
  if(!in_array((string)get_term_meta($term_id,'is_featured',true),['1','true'],true)
    || $effective_public!=='1'
    || !native_destinations_term_has_featured_image($term))return false;
- if(function_exists('destinations_activation_allowed')&&!destinations_activation_allowed($term_id))return false;
+ if(!native_destination_activation_visible($term_id))return false;
  $kind=(string)get_term_meta($canonical,'destination_type',true);
  if($kind==='state_governorate'){
    $active=get_option('destination-activation',[]);

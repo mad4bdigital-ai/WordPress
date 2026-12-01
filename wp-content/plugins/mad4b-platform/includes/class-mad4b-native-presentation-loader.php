@@ -64,12 +64,12 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             ['modules/presentation/product-navigation-tags.php',
              ['product_navigation_tag_value','product_navigation_tag_markup'], 'function'],
         ], ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
-        // The destination projection must not replace or infer the provider's
-        // activation policy. Retain a legacy owner, or load the complete
-        // native owner only when the original activation providers are present.
+        // The native menu can read explicit local activation settings without
+        // installing legacy archive/write hooks. Existing providers still veto.
         self::$results['native_destinations'] = self::group([
             ['modules/presentation/product-navigation-native-destinations.php',
-             ['native_destination_source_language', 'native_destination_language', 'native_destination_translation_id',
+             ['native_destination_service_enabled', 'native_destination_activation_visible',
+              'native_destination_source_language', 'native_destination_language', 'native_destination_translation_id',
               'native_destination_title', 'native_destination_configured', 'native_destination_approved',
               'native_destination_detail', 'native_destination_clone_ids', 'native_destination_tag',
               'native_destination_tabs_panel', 'native_destination_project', 'native_destination_read_panel',
@@ -78,8 +78,7 @@ final class MAD4B_Native_Presentation_Loader_V1 {
               'native_destination_authorized_menu', 'native_destinations_term_has_featured_image', 'native_destinations_sale_term_index',
               'native_destinations_sale_term_enabled', 'native_destinations_eligible_children', 'native_destinations_deep_subtabs',
               'native_destination_listing_ids', 'native_destinations_general_archive_url'], 'function'],
-        ], ['jet_engine','product_navigation_tag_markup','service_channel_allowed',
-            'service_activation_enabled','destinations_activation_allowed']);
+        ], ['jet_engine','product_navigation_tag_markup','service_channel_allowed']);
 
     }
     /** Explicit native presentation lane; the historical router keeps its own order. */

@@ -38,6 +38,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
         // Taxonomy archives and term relationships can change without save_post.
         add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
         add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
@@ -53,6 +54,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
         if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_post_status_changed($new_status,$old_status,$post) {
+        if(!$post instanceof WP_Post||$new_status===$old_status)return;
+        // save_post handles edits to already published content. Transitions cover
+        // deletion/unpublishing and newly public routes that alter archive coverage.
+        if($new_status!=='publish'&&$old_status!=='publish')return;
+        if($post->post_type==='elementor_library')self::queue_browser_recheck('template_status_changed',(int)$post->ID);
+        elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_status_changed',0);
     }
     public static function browser_term_changed($term_id,$term_taxonomy_id,$taxonomy) {
         if(is_string($taxonomy)&&taxonomy_exists($taxonomy)&&is_taxonomy_viewable($taxonomy))
@@ -83,6 +92,18 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
+    // A receipt is successful only when every check belongs to the probed page,
+    // all checks passed, and the browser emitted an explicit completion marker.
+    private static function browser_page_checks_pass(array $input,string $url):bool {
+        $checks=$input['checks']??null;
+        if(!is_array($checks)||!$checks||!array_is_list($checks))return false;
+        $complete=false;
+        foreach($checks as $check){
+            if(!is_array($check)||($check['page']??null)!==$url||($check['status']??null)!=='passed')return false;
+            if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete')$complete=true;
+        }
+        return $complete;
+    }
     private static function ack_browser_recheck(array $input):bool {
         $r=$input['recheck'];if(!is_array($r)||!is_string($r['key']??null)||!is_string($r['generation']??null))return false;
         global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
@@ -92,13 +113,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if(!$item||($item['generation']??'')!==$r['generation']||strtotime($input['captured_at'])<strtotime($item['requested_at']))return false;
             if(($item['reason']??'')!=='public_content_changed'){
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
-                $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
-                if(!$covered)return false;
-                // A completed probe is not a passing page: unresolved failed/unknown checks
-                // must never count toward the successful coverage required for closure.
-                foreach($input['checks'] as $check){
-                    if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
-                }
+                if(!self::browser_page_checks_pass($input,$url))return false;
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
                 $in_scope=in_array($url,$impact['pages'],true);
@@ -135,13 +150,19 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 update_option(self::BROWSER_QUEUE,$queue,false);
                 return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
             }
-            $url=get_permalink((int)$item['object_id']);if(!$url||get_post_status((int)$item['object_id'])!=='publish')return false;
-            // A page-specific request needs a completed page probe, not a missing/empty audit.
-            $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
-            if(!$covered)return false;
-            foreach($input['checks'] as $check){
-                if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
+            $url=get_permalink((int)$item['object_id']);
+            // A page can be unpublished after the request was queued. Do not keep an
+            // impossible page-specific receipt pending forever: require a fresh
+            // site-wide inventory and browser verification instead.
+            if(!$url||get_post_status((int)$item['object_id'])!=='publish'){
+                unset($queue[$key]);
+                $queue['sitewide']= ['reason'=>'sitewide_recheck','object_id'=>0,
+                    'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+                update_option(self::BROWSER_QUEUE,$queue,false);
+                return false;
             }
+            // A page-specific request needs a completed page probe, not a missing/empty audit.
+            if(!self::browser_page_checks_pass($input,$url))return false;
             unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}

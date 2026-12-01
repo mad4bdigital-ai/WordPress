@@ -8,8 +8,8 @@ for token in (
     "private static function ack_browser_recheck(array $input):bool",
     "($item['generation']??'')!==$r['generation']",
     "strtotime($input['captured_at'])<strtotime($item['requested_at'])",
-    "($check['kind']??'')==='page_probe_complete'",
-    "($check['status']??'')==='passed'",
+    "($check['kind']??null)==='page_probe_complete'",
+    "($check['status']??null)!=='passed'",
     "public static function browser_impact_candidates($id, $cursor=0, $limit=100):array",
     "'elementor_display_conditions_not_verified'",
     "'scope_digest'=>hash('sha256'",
@@ -22,7 +22,7 @@ for token in (
     "!isset($u['query'])",
     "$cursor=$impact['next_cursor']??null",
     "$next<=$cursor",
-    "($check['status']??'')!=='passed'",
+    "browser_page_checks_pass($input,$url)",
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":
@@ -43,3 +43,15 @@ for token in ("static $request_snapshots=[]", "if(isset($request_snapshots[$id])
 for hook in ("created_term", "edited_term", "delete_term", "set_object_terms"):
     assert "add_action('"+hook+"'" in s, hook
 assert "is_taxonomy_viewable($taxonomy)" in s
+
+assert "add_action('transition_post_status'" in s
+assert "browser_post_status_changed($new_status,$old_status,$post)" in s
+assert "public_status_changed" in s
+
+assert "($check['page']??null)!==$url" in s
+assert "array_is_list($checks)" in s
+
+assert (Path(__file__).resolve().parent / "browser-page-receipt-runtime.php").exists()
+
+assert "get_post_status((int)$item['object_id'])!=='publish'" in s
+assert "'reason'=>'sitewide_recheck'" in s

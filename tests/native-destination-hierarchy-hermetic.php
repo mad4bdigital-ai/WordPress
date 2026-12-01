@@ -4,22 +4,24 @@ define('ABSPATH',__DIR__);
 define('ARRAY_A','ARRAY_A');
 function add_action(...$args){}
 function add_filter(...$args){}
-function apply_filters($name,$value,...$args){return $value;}
+function apply_filters($name,$value,...$args){return $name==='wpml_object_id'&&isset($GLOBALS['mapped_term'])?$GLOBALS['mapped_term']:$value;}
+function get_current_blog_id(){return $GLOBALS['blog_id']??1;}
 function get_locale(){return 'fr_FR';}
 function absint($v){return abs((int)$v);}
 function wp_json_encode($v){return json_encode($v);}
-function get_option($key,$default=[]){return $key==='destination-activation'?['active_countries'=>[901]]:$default;}
+function get_option($key,$default=[]){return $GLOBALS['options'][$key]??$default;}
+$options=['destination-activation'=>['active_countries'=>[901]],'service-activation'=>['active_services'=>['tours']]];
 function get_post_type($id){return 'elementor_library';}
 function get_post_status($id){return 'draft';}
 function get_posts($args){return $GLOBALS['candidates'];}
 function get_post_meta($id,$key,$single){return $key==='_elementor_template_type'?'section':json_encode([$GLOBALS['panel']]);}
-function get_term_meta($id,$key,$single){return ['destination_type'=>$id===901?'country':'city','is_public'=>'1','is_featured'=>'1','featured_image'=>'https://example.invalid/img.jpg'][$key]??'';}
+function get_term_meta($id,$key,$single){if($key==='is_public'&&isset($GLOBALS['visibility'][$id]))return $GLOBALS['visibility'][$id];return ['destination_type'=>$id===901?'country':'city','is_public'=>'1','is_featured'=>'1','featured_image'=>'https://example.invalid/img.jpg'][$key]??'';}
 function wp_parse_url($url,$part){return parse_url($url,$part);}
 function esc_url_raw($url){return $url;}
 function esc_sql($v){return $v;}
-function service_activation_enabled($owner){return $owner==='tours';}
+if(($argv[1]??'')!=='portable'){function service_activation_enabled($owner){return $owner==='tours';}}
 function service_channel_allowed($owner,$channel){return $channel==='standalone';}
-function destinations_activation_allowed($id){return true;}
+if(($argv[1]??'')!=='portable'){function destinations_activation_allowed($id){return true;}}
 function get_term_link($term){return 'https://example.invalid/'.$term->term_id;}
 function is_wp_error($v){return false;}
 function is_admin(){return false;}
@@ -28,7 +30,7 @@ function sanitize_html_class($v){return $v;}
 function product_navigation_tag_markup($name,$settings){return $name.':'.$settings['country_id'];}
 class WP_Term {
  public $term_id,$parent,$name,$taxonomy='destinations';
- static function get_instance($id){global $parents;if(!array_key_exists($id,$parents))return null;$t=new self;$t->term_id=$id;$t->parent=$parents[$id];$t->name='Term '.$id;return $t;}
+ static function get_instance($id){global $parents;if(!array_key_exists($id,$parents))return null;$t=new self;$t->term_id=$id;$t->parent=$parents[$id];$t->name='Term '.$id;$t->taxonomy=$GLOBALS['taxonomies'][$id]??'destinations';return $t;}
 }
 $parents=[901=>0];
 for($id=902;$id<=936;$id++)$parents[$id]=$id-1;
@@ -67,3 +69,28 @@ check(native_destinations_deep_subtabs($grid,901,'fr',1,[901=>true])===null,'ren
 $cursor=$tree;$depth=0;while(isset($cursor['elements'][0]['elements'][1])){$depth++;$cursor=$cursor['elements'][0]['elements'][1];}
 check($depth>30,'deep native tabs');
 check(count(native_destination_approved('fr'))===1,'single eligible country');
+$GLOBALS['parents'][3000]=0;
+$GLOBALS['taxonomies'][3000]='category';
+check(native_destination_translation_id(3000,'es')===0,'reject non-destination source identity');
+$GLOBALS['mapped_term']=3000;
+check(native_destination_translation_id(901,'es')===0,'reject non-destination translation identity');
+$GLOBALS['mapped_term']=999999;
+check(native_destination_translation_id(901,'it')===0,'reject nonexistent translation identity');
+unset($GLOBALS['mapped_term']);
+$GLOBALS['blog_id']=2;
+check(native_destination_translation_id(901,'es')===901,'translation memo isolated by blog');
+$GLOBALS['blog_id']=1;
+
+if(($argv[1]??'')==='portable'){
+ check(native_destination_activation_visible(936),'portable deep ancestry');
+ check(!native_destination_activation_visible(2000),'portable cycle denied');
+ $GLOBALS['visibility'][910]='0';
+ check(!native_destination_activation_visible(936),'portable disabled ancestor denied');
+ unset($GLOBALS['visibility'][910]);
+ check(native_destination_service_enabled('tours')&&!native_destination_service_enabled('properties'),'explicit local services only');
+ $GLOBALS['options']['service-activation']=[];
+ check(!native_destination_service_enabled('tours'),'missing service activation denied');
+ $GLOBALS['options']['destination-activation']=[];
+ check(!native_destination_activation_visible(936),'missing country activation denied');
+ check(!function_exists('destinations_activation_allowed')&&!function_exists('service_activation_enabled'),'legacy global APIs not fabricated');
+}
