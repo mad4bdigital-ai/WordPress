@@ -9,7 +9,8 @@ final class MAD4B_Experience_System_Pages {
     private const OPTION = 'mad4b_experience_system_pages';
 
     public static function boot(): void {
-        add_action('admin_enqueue_scripts', [__CLASS__, 'admin_styles']);
+        add_filter('admin_body_class', [__CLASS__, 'admin_body_class'], 50);
+        add_action('admin_enqueue_scripts', [__CLASS__, 'admin_styles'], 90);
         add_action('login_enqueue_scripts', [__CLASS__, 'login_styles']);
         add_action('admin_init', [__CLASS__, 'register_settings']);
         add_action('admin_menu', [__CLASS__, 'settings_menu']);
@@ -70,8 +71,38 @@ final class MAD4B_Experience_System_Pages {
         return ['primary' => $primary];
     }
 
+    public static function admin_body_class($classes) {
+        if (!self::enabled('admin') || !self::admin_design_allowed()) return $classes;
+        return $classes . ' mad4b-design-v2-page';
+    }
+
+    private static function admin_design_allowed(): bool {
+        if (!is_admin() || wp_doing_ajax() || !current_user_can('manage_options')) return false;
+        // Preserve the original design's restricted admin workspace surface;
+        // let the canonical workspace determine its pages without a fixed slug list.
+        $raw = $_GET['page'] ?? '';
+        if (!is_string($raw) || strlen($raw) > 128) return false;
+        $page = sanitize_key(wp_unslash($raw));
+        return $page !== '' && class_exists('MAD4B_SCP_Admin_Workspace')
+            && MAD4B_SCP_Admin_Workspace::current_page() === $page;
+    }
+
     public static function admin_styles(): void {
         if (!self::enabled('admin')) return;
+        if (self::admin_design_allowed()) {
+            $root = __DIR__ . '/assets/';
+            $base = plugin_dir_url(dirname(__DIR__, 2) . '/mad4b-experience.php') . 'src/shared/assets/';
+            foreach (['css', 'js'] as $extension) {
+                $file = 'admin-design.' . $extension;
+                if (!is_readable($root . $file)) continue;
+                $url = $base . $file;
+                if ($extension === 'css') {
+                    wp_enqueue_style('mad4b-experience-admin-design-v2', $url, [], MAD4B_Experience::VERSION);
+                } else {
+                    wp_enqueue_script('mad4b-experience-admin-design-v2', $url, [], MAD4B_Experience::VERSION, true);
+                }
+            }
+        }
         $color = self::palette()['primary'];
         // Use a separate handle and opt-in CSS; never dequeue a site-owned stylesheet.
         wp_register_style('mad4b-experience-system-admin', false, [], MAD4B_Experience::VERSION);
