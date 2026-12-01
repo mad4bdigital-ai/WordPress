@@ -162,7 +162,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
                 self.assertTrue(nextfile.is_relative_to(COM.resolve()))
                 queue.append(nextfile)
         # Validate BOTH historical dependency graph and current additive
-        # source. Six additive Presentation modules are present
+        # source. Seven additive Presentation modules are present
         # after the immutable 23-node Commerce ancestor.
         historical_seen=set()
         historical_queue=['wp-content/plugins/mad4b-commerce/mad4b-commerce.php']
@@ -184,10 +184,11 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
-        self.assertEqual(len(seen),29)
+        self.assertEqual(len(seen),30)
         bootstrap=(COM/'mad4b-commerce.php').read_text()
         historical_bootstrap=historic_git_blob(
             'wp-content/plugins/mad4b-commerce/mad4b-commerce.php').decode()
