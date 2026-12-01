@@ -20,6 +20,8 @@ on:
       - 'wp-content/plugins/mad4b-platform/modules/compat/product-navigation.php'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-native-destinations.php'
       - 'wp-content/plugins/mad4b-platform/modules/compat/destination-compatibility-runtime.php'
+      - 'wp-content/plugins/mad4b-platform/modules/authority/260-mad4b-hub-source-import.php'
+      - 'wp-content/plugins/mad4b-platform/modules/services/272-mad4b-hub-dedup-typed.php'
       - 'tests/native-destination-hierarchy-hermetic.php'
       - 'tests/mad4b-native-presentation-loader-hermetic.php'
       - 'tests/mad4b-native-component-price-loader-hermetic.php'
@@ -65,7 +67,7 @@ jobs:
                 php tests/mad4b-company-runtime-capability-hermetic.php "$mode" "$policy" | grep -q "\"passed\":true"
               done
             done
-            for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect canonical_rate_origin; do
+            for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect canonical_rate_origin canonical_hub_geography; do
               php tests/mad4b-native-presentation-loader-hermetic.php "$mode"
             done
             for mode in presentation commerce disabled conflict missing partial late; do
