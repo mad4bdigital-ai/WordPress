@@ -1,0 +1,68 @@
+name: MAD4B Plugin Version and Packages
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-release-gate:
+    name: Verify changed plugin versions and package ZIPs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Resolve exact comparison
+        id: scope
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$EVENT_BASE" =~ ^[0-9a-f]{40}$ ]] || [[ "$EVENT_BASE" =~ ^0{40}$ ]]; then
+            echo 'Invalid base SHA; refusing unverified release scope' >&2
+            exit 1
+          fi
+          git cat-file -e "$EVENT_BASE^{commit}"
+          git cat-file -e "$EVENT_HEAD^{commit}"
+          echo "base=$EVENT_BASE" >> "$GITHUB_OUTPUT"
+          echo "head=$EVENT_HEAD" >> "$GITHUB_OUTPUT"
+      - name: Enforce numeric version increase for changed plugin sources
+        run: |
+          python3 tools/plugin_release_gate.py --base "${{ steps.scope.outputs.base }}" --head "${{ steps.scope.outputs.head }}" --output plugin-release-manifest.json
+      - name: Package each changed plugin from exact head
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,subprocess,zipfile
+          manifest=json.loads(pathlib.Path('plugin-release-manifest.json').read_text())
+          out=pathlib.Path('dist/plugins')
+          out.mkdir(parents=True,exist_ok=True)
+          for plugin in manifest['plugins']:
+              slug=plugin['slug']
+              version=plugin['version']
+              prefix=f'wp-content/plugins/{slug}/'
+              paths=subprocess.check_output(['git','ls-tree','-r','--name-only',manifest['head'],'--',prefix],text=True).splitlines()
+              archive=out/f'{slug}-{version}.zip'
+              with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
+                  for path in paths:
+                      if not path.startswith(prefix) or path.endswith('/'):
+                          continue
+                      data=subprocess.check_output(['git','show',f"{manifest['head']}:{path}"])
+                      z.writestr(path[len('wp-content/plugins/'):],data)
+              plugin['archive']=archive.name
+              plugin['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
+          pathlib.Path('dist/plugin-package-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          PY
+      - name: Upload versioned packages and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-changed-plugin-packages-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
