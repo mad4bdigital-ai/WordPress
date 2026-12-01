@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Allocate Elementor destination post IDs via enrolled SSH, leaving content unpublished until references resolve."""
-import argparse,base64,importlib.util,json,os,pathlib,shlex,subprocess
+import argparse,base64,fcntl,importlib.util,json,os,pathlib,shlex,subprocess
 ROOT=pathlib.Path('/opt/mad4b-company-transport')
 def main():
  p=argparse.ArgumentParser();p.add_argument('--manifest',required=True);p.add_argument('--identity',required=True);p.add_argument('--journal',required=True);p.add_argument('--apply',action='store_true');a=p.parse_args()
  m=json.loads(pathlib.Path(a.manifest).read_text());identity=json.loads(pathlib.Path(a.identity).read_text());journal=pathlib.Path(a.journal)
+ lock_fd=os.open(str(journal)+'.lock',os.O_CREAT|os.O_RDWR,0o600)
+ try:fcntl.flock(lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ except BlockingIOError:raise RuntimeError('ALLOCATION_ALREADY_RUNNING')
  existing=json.loads(journal.read_text()) if journal.exists() else {'contract':'mad4b.elementor.allocation.v1','source_to_target':{},'status':'in_progress'}
  spec=importlib.util.spec_from_file_location('transport',ROOT/'registry-remote-v1/registry_remote.py');remote=importlib.util.module_from_spec(spec);spec.loader.exec_module(remote)
  base,host,_,_=remote.ssh_base('hosting-2:staging');root=remote.TARGETS['hosting-2:staging']['root']
