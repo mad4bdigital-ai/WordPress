@@ -33,7 +33,7 @@ class PluginNumericVersionTests(unittest.TestCase):
         expected = header.group(1)
         self.assertRegex(expected, NUMERIC)
         constant = re.search(
-            r"define\\(\\s*['\\\"]MAD4B_SCP_VERSION['\\\"]\\s*,\\s*['\\\"]([^'\\\"]+)['\\\"]\\s*\\)",
+            r"define\(\s*['\"]MAD4B_SCP_VERSION['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)",
             bootstrap,
         )
         self.assertIsNotNone(constant)
