@@ -44,6 +44,14 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # 12 positive/negative canonical-origin checks, PHP 7.4-compatible and
     # source-only: no network, cookies, database, grants or Production change.
     "tests/visitor-session-wpml-origin-hermetic.php",
+    # Exact CI-only, no-WordPress fixtures mapping the newly reviewed source:
+    # destination hierarchy, optional staging safeguards, adapter metadata
+    # integrity and reversible full-content Ability inventory. Each fails on
+    # assertion, emits an anchored PASS, and cannot touch a live provider/site.
+    "tests/test_are_destination_taxonomy_query_fix.php",
+    "tests/runtime/site-environment-safety.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
     # Exact source-reviewed PHP CLI contracts with isolated WordPress stubs
     # and negative site/provider grant checks. These scripts are not PHPUnit
     # suites. No real WordPress, external API, owner approval or site write.
@@ -1114,6 +1122,17 @@ def self_test():
     exact_kernel = "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-live-parity-runtime.php"
     assert command_for(exact_kernel) == ["php", str((ROOT / exact_kernel).resolve())]
     assert has_assertion_pass("PASS private execution flag index 8 denied\nPUBLIC_DOCUMENT_KERNEL_LIVE_PARITY_PASS 31\n")
+    # New standalone source regressions require explicit, reviewed admission
+    # and must still prove actual positive assertions, not lint-only output.
+    for reviewed in (
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/runtime/site-environment-safety.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+    ):
+        assert command_for(reviewed) == ["php", str((ROOT / reviewed).resolve())]
+        assert has_assertion_pass("PASS exact hermetic regression\n", reviewed)
+        assert not has_assertion_pass("No syntax errors detected in fixture.php", reviewed)
     # No wildcard admission: unknown PHP still requires a trusted PHPUnit runner.
     try:
         command_for("wp-content/plugins/mad4b-site-control-plane/tests/private-operations-foreign-smoke.php")
