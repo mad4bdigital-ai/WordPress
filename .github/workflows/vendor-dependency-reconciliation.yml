@@ -41,10 +41,23 @@ jobs:
       - name: Fetch and inspect vendor ZIPs
         if: github.event_name == 'workflow_dispatch' && inputs.fetch_packages
         run: python tools/vendor-reconciliation/fetch_packages.py --directory /tmp/mad4b-vendor-zips --report vendor-package-report.json
-      - name: Upload package inspection report
+      - name: Verify compatibility evidence (fail closed)
         if: github.event_name == 'workflow_dispatch' && inputs.fetch_packages
+        run: |
+          if [ ! -f tools/vendor-reconciliation/compatibility-evidence.json ]; then
+            echo 'Compatibility evidence absent: packages remain unapproved'
+            exit 1
+          fi
+          python tools/vendor-reconciliation/compatibility_gate.py \
+            --package-report vendor-package-report.json \
+            --evidence tools/vendor-reconciliation/compatibility-evidence.json \
+            --output vendor-compatibility-verdict.json
+      - name: Upload package inspection report
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.fetch_packages
         uses: actions/upload-artifact@v4
         with:
           name: vendor-package-inspection
-          path: vendor-package-report.json
+          path: |
+            vendor-package-report.json
+            vendor-compatibility-verdict.json
           if-no-files-found: error
