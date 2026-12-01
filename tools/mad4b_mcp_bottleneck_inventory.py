@@ -83,6 +83,9 @@ def inventory(root: Path) -> dict:
 
 
 
+PROFILE_SYMBOL_RE = re.compile(r"\b(?:MAD4B_SCP_Site_Profile|mad4b_scp_site_profile[A-Za-z0-9_]*)\b")
+PROFILE_METHOD_RE = re.compile(r"\bMAD4B_SCP_Site_Profile\s*::\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+
 PROFILE_REFERENCE_RE = re.compile(
     r"\bMAD4B_SCP_Site_Profile\s*::\s*(configured|origin_enrolled|governed_write_ready|chatgpt_app_id|oauth_user_ids)\s*\("
 )
@@ -96,6 +99,12 @@ def profile_reference_inventory(root: Path) -> dict:
     errors = []
     counts = collections.Counter()
     by_plugin = collections.Counter()
+    scanned = collections.Counter()
+    symbol_files = collections.Counter()
+    all_methods = collections.Counter()
+    broad_files = []
+    if not plugins.is_dir():
+        errors.append({"path": "wp-content/plugins", "error": "missing_directory"})
     for path in sorted(plugins.rglob("*.php")):
         rel = path.relative_to(plugins)
         if "tests" in rel.parts or path.is_symlink() or plugins.resolve() not in path.resolve().parents:
@@ -105,6 +114,18 @@ def profile_reference_inventory(root: Path) -> dict:
         except (OSError, UnicodeError) as exc:
             errors.append({"path": rel.as_posix(), "error": type(exc).__name__})
             continue
+        scanned[rel.parts[0]] += 1
+        symbols = list(PROFILE_SYMBOL_RE.finditer(source))
+        calls = list(PROFILE_METHOD_RE.finditer(source))
+        if symbols:
+            symbol_files[rel.parts[0]] += 1
+            all_methods.update(m.group(1) for m in calls)
+            broad_files.append({
+                "path": rel.as_posix(),
+                "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                "symbol_lines": sorted({source.count("\n", 0, m.start()) + 1 for m in symbols}),
+                "methods": dict(sorted(collections.Counter(m.group(1) for m in calls).items())),
+            })
         matches = list(PROFILE_REFERENCE_RE.finditer(source))
         if not matches:
             continue
@@ -122,12 +143,24 @@ def profile_reference_inventory(root: Path) -> dict:
         "contract": "mad4b.site-profile-reference-inventory.v1",
         "source_kind": "static_local_filesystem",
         "files_with_references": len(files),
+        "php_files_scanned": sum(scanned.values()),
+        "plugin_directories_scanned": len(scanned),
+        "plugins": [
+            {"plugin": name, "php_files_scanned": count,
+             "files_with_profile_symbols": symbol_files[name],
+             "files_with_selected_methods": by_plugin[name]}
+            for name, count in sorted(scanned.items())
+        ],
+        "files_with_profile_symbols": len(broad_files),
+        "all_literal_methods": dict(sorted(all_methods.items())),
+        "profile_symbol_files": broad_files,
         "files_by_plugin": dict(sorted(by_plugin.items())),
         "references_by_method": dict(sorted(counts.items())),
         "files": files,
         "input_errors": errors,
         "limitations": [
             "Literal PHP references only; comments, strings and dead code may match.",
+            "Plugin coverage counts directories containing scanned PHP; excluded tests and symlinks are not audited.",
             "Does not resolve aliases, dynamic dispatch or actual runtime dependencies.",
             "References require semantic review; no authorization or runtime readiness inferred.",
         ],
@@ -143,9 +176,9 @@ def main():
                     help="Optional output JSON; leave absent to print without writing anything")
     ap.add_argument("--baseline", type=Path, default=None,
                     help="Optional prior exact-source JSON, for informational deltas")
-    args = ap.parse_args()
     ap.add_argument("--site-profile-references", action="store_true",
                     help="Include literal Site Profile reference inventory across plugins")
+    args = ap.parse_args()
     current = inventory(args.repository_root)
     if args.site_profile_references:
         current["site_profile_references"] = profile_reference_inventory(args.repository_root)
@@ -162,6 +195,8 @@ def main():
         args.output.write_text(payload, encoding="utf-8")
     else:
         print(payload, end="")
+    if args.site_profile_references and current["site_profile_references"]["input_errors"]:
+        raise SystemExit("Site Profile reference inventory is incomplete")
     if current["input_errors"]:
         raise SystemExit("Required literal imports are missing or unsafe")
 
