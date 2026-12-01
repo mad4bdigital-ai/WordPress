@@ -15,3 +15,15 @@ foreach ($cases as [$name,$source,$target,$expected]) {
  if (MAD4B_SCP_Elementor_Adapter::compare_native_settings($source,$target)!==$expected) { fwrite(STDERR,'FAIL '.$name.PHP_EOL); exit(1); }
  echo 'PASS '.$name.PHP_EOL;
 }
+$controls = array('spacing_tablet'=>array('type'=>'dimensions','responsive'=>array('max'=>'tablet'),'condition'=>array('layout'=>'grid')), 'title'=>array('type'=>'text'));
+$source = array('__dynamic__'=>array('title'=>'source-binding'));
+$target = array('__globals__'=>array('title'=>'target-binding'));
+$meta = MAD4B_SCP_Elementor_Adapter::describe_native_control('spacing_tablet',$controls,$source,$target);
+if (!$meta['registered'] || !$meta['responsive'] || !$meta['conditional'] || $meta['type']!=='dimensions' || $meta['write_qualified']) exit(1);
+echo 'PASS registered responsive conditional control'.PHP_EOL;
+$meta = MAD4B_SCP_Elementor_Adapter::describe_native_control('title',$controls,$source,$target);
+if (!$meta['dynamic_bound'] || !$meta['global_bound'] || $meta['authority']!=='unresolved') exit(1);
+echo 'PASS source and target bindings'.PHP_EOL;
+$meta = MAD4B_SCP_Elementor_Adapter::describe_native_control('unknown',array(),$source,$target);
+if ($meta['registered'] || $meta['responsive']!==null || $meta['conditional']!==null || $meta['write_qualified']) exit(1);
+echo 'PASS unavailable provider remains unknown'.PHP_EOL;

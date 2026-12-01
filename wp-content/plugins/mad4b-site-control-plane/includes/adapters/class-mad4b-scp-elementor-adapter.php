@@ -393,6 +393,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				$type_drift[] = array( 'element_id' => $element_id, 'source_el_type' => $s['el_type'], 'source_widget_type' => $s['widget_type'], 'target_el_type' => $t['el_type'], 'target_widget_type' => $t['widget_type'] );
 			}
 			$changes = self::compare_native_settings( $s['settings'], $t['settings'] );
+			if ( $changes ) $changes = $this->describe_native_changes( $changes, $s, $t );
 			if ( $changes ) $settings_drift[] = array( 'element_id' => $element_id, 'widget_type' => $s['widget_type'], 'changes' => array_slice( $changes, 0, 100 ), 'change_count' => count( $changes ) );
 			if ( ! hash_equals( (string) $s['dynamic_tag_sha256'], (string) $t['dynamic_tag_sha256'] ) ) {
 				$dynamic_drift[] = array( 'element_id' => $element_id, 'source_settings' => $s['dynamic_settings'], 'target_settings' => $t['dynamic_settings'], 'source_dynamic_tag_sha256' => $s['dynamic_tag_sha256'], 'target_dynamic_tag_sha256' => $t['dynamic_tag_sha256'] );
@@ -848,6 +849,48 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$changes[] = array( 'setting' => $key, 'kind' => ! $has_source ? 'target_only' : ( ! $has_target ? 'source_only' : 'value_drift' ) );
 		}
 		return $changes;
+	}
+
+	/** Provider metadata is advisory; it never establishes mutation or locale authority. */
+	private function describe_native_changes( array $changes, array $source, array $target ) {
+		$controls = array();
+		$matching_type = $source['widget_type'] === $target['widget_type'] && $source['el_type'] === $target['el_type'];
+		if ( $matching_type && class_exists( '\\Elementor\\Plugin', false ) ) {
+			$plugin = \Elementor\Plugin::$instance;
+			$provider = null;
+			if ( '' !== $target['widget_type'] ) {
+				$manager = $plugin->widgets_manager ?? null;
+				if ( is_object( $manager ) && is_callable( array( $manager, 'get_widget_types' ) ) ) $provider = $manager->get_widget_types( $target['widget_type'] );
+			} else {
+				$manager = $plugin->elements_manager ?? null;
+				if ( is_object( $manager ) && is_callable( array( $manager, 'get_element_types' ) ) ) $provider = $manager->get_element_types( $target['el_type'] );
+			}
+			if ( is_object( $provider ) && is_callable( array( $provider, 'get_controls' ) ) ) {
+				$registered = $provider->get_controls();
+				if ( is_array( $registered ) ) $controls = $registered;
+			}
+		}
+		foreach ( $changes as &$change ) {
+			$key = $change['setting'];
+			$change['native_control'] = self::describe_native_control( $key, $controls, $source['settings'], $target['settings'] );
+		}
+		unset( $change );
+		return $changes;
+	}
+
+	public static function describe_native_control( $key, array $controls, array $source, array $target ) {
+		$definition = $controls[$key] ?? null;
+		$registered = is_array( $definition );
+		return array(
+			'registered' => $registered,
+			'type' => $registered && is_string( $definition['type'] ?? null ) ? $definition['type'] : null,
+			'responsive' => $registered ? ! empty( $definition['responsive'] ) : null,
+			'conditional' => $registered ? isset( $definition['condition'] ) || isset( $definition['conditions'] ) : null,
+			'dynamic_bound' => '__dynamic__' === $key || isset( $source['__dynamic__'][$key] ) || isset( $target['__dynamic__'][$key] ),
+			'global_bound' => '__globals__' === $key || isset( $source['__globals__'][$key] ) || isset( $target['__globals__'][$key] ),
+			'authority' => 'unresolved',
+			'write_qualified' => false,
+		);
 	}
 
 	private static function canonical_setting( $value ) {
