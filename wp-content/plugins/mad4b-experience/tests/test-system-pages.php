@@ -4,6 +4,12 @@ define('ABSPATH', __DIR__);
 $GLOBALS['hooks'] = [];
 $GLOBALS['settings'] = [];
 $GLOBALS['option'] = [];
+function add_filter($name, $callback) { $GLOBALS['hooks'][$name] = $callback; }
+function is_admin() { return true; }
+function wp_doing_ajax() { return false; }
+function current_user_can($cap) { return true; }
+function sanitize_key($value) { return strtolower(preg_replace('/[^a-z0-9_-]/i', '', $value)); }
+function wp_unslash($value) { return $value; }
 function add_action($name, $callback) { $GLOBALS['hooks'][$name] = $callback; }
 function get_option($name, $default = []) {
     if ($name === 'home') return $GLOBALS['home'] ?? 'https://example.test';
@@ -20,7 +26,7 @@ function wp_is_uuid($value) { return true; }
 class MAD4B_Experience { const VERSION = '1.2.8'; }
 require __DIR__ . '/../src/shared/class-mad4b-experience-site-scope.php';
 require __DIR__ . '/../src/shared/class-mad4b-experience-system-pages.php';
-foreach (['admin_enqueue_scripts', 'login_enqueue_scripts', 'admin_init', 'admin_menu'] as $hook) {
+foreach (['admin_body_class', 'admin_enqueue_scripts', 'login_enqueue_scripts', 'admin_init', 'admin_menu'] as $hook) {
     if (!isset($GLOBALS['hooks'][$hook])) throw new RuntimeException('Missing hook '.$hook);
 }
 MAD4B_Experience_System_Pages::admin_styles();
@@ -32,6 +38,9 @@ if (MAD4B_Experience_System_Pages::sanitize_settings('bad') !== ['admin'=>0,'log
 $GLOBALS['option'] = ['admin'=>1, 'login'=>1];
 MAD4B_Experience_System_Pages::admin_styles();
 MAD4B_Experience_System_Pages::login_styles();
+if (str_contains(MAD4B_Experience_System_Pages::admin_body_class('original'), 'mad4b-design-v2-page')) {
+    throw new RuntimeException('Non-workspace pages must not receive design class');
+}
 if (count($GLOBALS['enqueued']) !== 2) throw new RuntimeException('Enabled surfaces must enqueue');
 foreach ($GLOBALS['css'] as $css) {
     if (!str_contains($css, '#2563eb')) throw new RuntimeException('Brand color missing');
