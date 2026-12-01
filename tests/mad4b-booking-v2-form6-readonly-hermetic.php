@@ -2,6 +2,40 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if(str_starts_with($mode,'rate-asset-')){
+ $plugins=dirname(__DIR__).'/wp-content/plugins';
+ define('ABSPATH','/');
+ define('WP_PLUGIN_DIR',$plugins);
+ $fixture=sys_get_temp_dir().'/mad4b-rate-asset-'.bin2hex(random_bytes(8));
+ if(!mkdir($fixture,0700))throw new RuntimeException('fixture root');
+ define('WPMU_PLUGIN_DIR',$fixture);
+ define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ $name='mad4b-rate-widget-lifecycle-2.4.0-20261111.js';
+ $relative='mad4b-platform/legacy-mu-tree/assets/'.$name;
+ if($mode==='rate-asset-legacy'){
+  mkdir($fixture.'/assets',0700);
+  copy($plugins.'/'.$relative,$fixture.'/assets/'.$name);
+ }
+ register_shutdown_function(static function()use($fixture,$name){
+  if(is_file($fixture.'/assets/'.$name))unlink($fixture.'/assets/'.$name);
+  if(is_dir($fixture.'/assets'))rmdir($fixture.'/assets');
+  rmdir($fixture);
+ });
+ $GLOBALS['callbacks']=[]; $GLOBALS['hook_names']=[]; $GLOBALS['scripts']=[];
+ function is_singular($type){return $GLOBALS['mode']!=='rate-asset-unrelated'&&$type==='tours-and-activities';}
+ function content_url($p){return 'https://fixture.invalid/content/'.$p;}
+ function plugins_url($p){return 'https://fixture.invalid/plugins/'.$p;}
+ function wp_enqueue_script(...$args){$GLOBALS['scripts'][]=$args;}
+ $GLOBALS['mode']=$mode;
+ require $plugins.'/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/rate-actions-styles.php';
+ foreach($GLOBALS['callbacks']['wp_enqueue_scripts'][99]??[] as $callback)$callback();
+ $expected=$mode==='rate-asset-legacy'?content_url('mu-plugins/assets/'.$name):plugins_url($relative);
+ $path=$mode==='rate-asset-legacy'?$fixture.'/assets/'.$name:$plugins.'/'.$relative;
+ $pass=$mode==='rate-asset-unrelated'?!$GLOBALS['scripts']:
+  $GLOBALS['scripts']===[['mad4b-source-rate-actions',$expected,[],(string)filemtime($path),true]];
+ echo json_encode(['mode'=>$mode,'passed'=>$pass]).PHP_EOL;
+ exit($pass?0:2);
+}
 if(str_starts_with($mode,'rate-parent-')){
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
  define('ABSPATH','/');
