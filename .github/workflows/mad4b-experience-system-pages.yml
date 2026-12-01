@@ -38,6 +38,7 @@ jobs:
           php -l wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php
           php -l wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php
           php -l wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/migrate-legacy-maintenance.php
           for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
       - name: Run isolated system pages contract
         run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
@@ -142,3 +143,34 @@ jobs:
             exit 1
           fi
           echo 'ETG_MIGRATION_END_TO_END_PASS'
+      - name: Verify generic migration with exact origin and source hash
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tool=wp-content/plugins/mad4b-experience/system-pages/migrate-legacy-maintenance.php
+          fixture=wp-content/plugins/mad4b-experience/tests/fixtures/etg-legacy-maintenance.php.b64
+          base64 -d "$fixture" > "$work/maintenance.php"
+          expected=4d1589f2762e5ce833d7895174feb5dc7bfeac066e3ef4c41a7264c3fa64782f
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.egypttourgates.com","site_name":"Egypt Tour Gates"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$tool" --wp-content="$work" --expected-origin=https://other.example --expected-sha256="$expected" --apply; then
+            echo 'Cross-site migration must fail' >&2
+            exit 1
+          fi
+          if php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$(printf '0%.0s' {1..64})" --apply; then
+            echo 'Unknown source hash must fail' >&2
+            exit 1
+          fi
+          test ! -e "$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$expected"
+          php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$expected" --apply
+          backup="$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          echo "$expected  $backup" | sha256sum -c -
+          php -l "$work/maintenance.php"
+          php "$work/maintenance.php" > "$work/rendered.html"
+          grep -q 'Egypt Tour Gates is updating' "$work/rendered.html"
+          if php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$expected" --apply; then
+            echo 'Generic migration replay must fail' >&2
+            exit 1
+          fi
+          echo 'GENERIC_MIGRATION_CI_PASS'
