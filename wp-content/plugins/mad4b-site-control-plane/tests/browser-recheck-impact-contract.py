@@ -80,3 +80,6 @@ assert "public_url_scope_rejected:" in s
 assert "if(!$allowed)$rejected_urls++;" in s
 
 assert "$captured===false||$requested===false||$captured<$requested||$captured>time()+300" in s
+
+assert "is_wp_error($link)||!is_string($link)||$link===''" in s
+assert "is_wp_error($translated_link)||!is_string($translated_link)||$translated_link===''" in s

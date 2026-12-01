@@ -29246,6 +29246,24 @@
       "needs_new_control": false,
       "review_rationale": "Reject browser recheck receipts dated more than five minutes in the future, preventing future timestamps from satisfying later queued verification requests.",
       "coverage_reuse_rationale": "Existing browser receipt freshness and security controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "314c5f03decb537ada2602cf83294f2e1ffb29a4",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reject empty or non-string taxonomy and translated taxonomy URLs as unresolved impact scope, not only WP_Error, to prevent false browser coverage completion.",
+      "coverage_reuse_rationale": "Existing taxonomy and localization inventory controls apply."
     }
   ],
   "code_change_rules": {

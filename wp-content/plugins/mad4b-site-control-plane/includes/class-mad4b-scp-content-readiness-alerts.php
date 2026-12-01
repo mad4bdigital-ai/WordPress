@@ -258,7 +258,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if($terms)$last_term_id=(int)end($terms)->term_id;
                 foreach($terms as $term){
                     $link=get_term_link($term);
-                    if(is_wp_error($link))$blockers[]='taxonomy_link_resolution_failed:'.$taxonomy->name;
+                    if(is_wp_error($link)||!is_string($link)||$link==='')$blockers[]='taxonomy_link_resolution_failed:'.$taxonomy->name;
                     else $add($link);
                     if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$term->term_id,$taxonomy->name,false,$lang);
@@ -269,7 +269,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                             continue;
                         }
                         $translated_link=get_term_link($translated_term);
-                        if(is_wp_error($translated_link))$blockers[]='taxonomy_translation_link_failed:'.$taxonomy->name;
+                        if(is_wp_error($translated_link)||!is_string($translated_link)||$translated_link==='')$blockers[]='taxonomy_translation_link_failed:'.$taxonomy->name;
                         else $add($translated_link);
                     }
                 }
