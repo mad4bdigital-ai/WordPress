@@ -76,6 +76,31 @@ if ($phase !== 'content') {
     check(shortcode_exists('extra_select_actions'),'native extra selection');
     check(class_exists('WooCommerce',false)&&class_exists('MAD4B_Country_Switcher',false)&&shortcode_exists('mad4b_country_switcher'),'native Country Switcher');
     check(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||!MAD4B_COMMERCE_RUNTIME_ENABLED,'no Commerce execution mode selected');
+    // Exercise existing local functions, not just class and hook presence.
+    check(MAD4B_Experience_Site_Scope_V1::bound(),'native HTTPS presentation scope');
+    $age=MAD4B_Age_Occupancy_Registry::normalize_age('7.25');
+    check($age===7.25,'native age normalization');
+    check(is_wp_error(MAD4B_Age_Occupancy_Registry::normalize_age('1e2')),'invalid age rejected');
+    $policy=MAD4B_Age_Occupancy_Registry::policy();
+    check(!is_wp_error($policy)&&$policy['pricing_authorized']===false,'native age policy is non-authorizing');
+    $registry=MAD4B_Pricing_Source_Registry::snapshot('tour');
+    check($registry['source_count']>0&&$registry['mutation_performed']===false&&$registry['quote_authorized']===false,'local pricing registry observation');
+    check(is_wp_error(MAD4B_Pricing_Quote_Dispatch::preview('not_a_provider',[])),'unknown quote provider rejected');
+    $country=MAD4B_Country_Switcher::context();
+    check(is_array($country)&&$country['contract']===MAD4B_Country_Switcher::CONTRACT&&$country['explicit']===false,'native country context without fabricated selection');
+    $workspace=MAD4B_SCP_Skills_Admin_UI::workspace_readiness(MAD4B_SCP_Skill_Registry::status(),[]);
+    check($workspace['managed_catalog']==='not_enabled'&&$workspace['authorizing']===false,'local and central skill readiness remain distinct');
+    $routes=rest_get_server()->get_routes();
+    check(isset($routes['/mad4b-pricing/v1/sources']),'local pricing REST registered');
+    wp_set_current_user(0);
+    $response=rest_do_request(new WP_REST_Request('GET','/mad4b-pricing/v1/sources'));
+    check(in_array($response->get_status(),[401,403],true),'anonymous pricing registry access denied');
+    wp_set_current_user(1);
+    check(current_user_can('manage_woocommerce'),'native administrator pricing capability');
+    $response=rest_do_request(new WP_REST_Request('GET','/mad4b-pricing/v1/sources'));
+    check($response->get_status()===200&&$response->get_data()['quote_authorized']===false,'local administrator pricing registry read without enrollment');
+    wp_set_current_user(0);
+    echo 'PORTFOLIO_LOCAL_FUNCTIONS_PASS env='.wp_get_environment_type().PHP_EOL;
     echo 'PORTFOLIO_ACTIVATION_PASS mad4b='.count($all).' total='.count($active).' env='.wp_get_environment_type().PHP_EOL;
     exit;
 }
