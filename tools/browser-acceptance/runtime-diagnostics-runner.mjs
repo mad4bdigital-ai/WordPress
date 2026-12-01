@@ -43,7 +43,11 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      cursor=impact.next_cursor;
     }
     const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;
-    for(const raw of pages){if(done.has(raw)&&!(scopeComplete&&done.size===pages.size&&raw===[...pages].at(-1)))continue;try{const page=new URL(raw);if(page.origin!==u.origin||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
+    // Re-probe one previously acknowledged page only when every current page
+    // is already covered, so the server can confirm closure after a lost receipt.
+    const lastPage=[...pages].at(-1);
+    const retryClosure=scopeComplete&&pages.size>0&&[...pages].every(page=>done.has(page));
+    for(const raw of pages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(page.origin!==u.origin||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
     results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:scopeComplete});
    }catch{results.push({key,status:'retry_required'});}continue;
   }
