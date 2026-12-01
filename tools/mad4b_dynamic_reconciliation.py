@@ -37,6 +37,7 @@ def analyze(records):
             'provisional_findings':findings if complete!=1 or errors else [],'source_errors':errors,
             'limitations':['IDs are site-local; cross-site matching requires identity mapping',
                            'value_hash is a comparison fingerprint, not a semantic validation',
+                           'missing inventory parents are candidates until verified against raw WordPress tables',
                            'plugin-specific metadata relationships require schema discovery']}
 
 def read_jsonl(path):
