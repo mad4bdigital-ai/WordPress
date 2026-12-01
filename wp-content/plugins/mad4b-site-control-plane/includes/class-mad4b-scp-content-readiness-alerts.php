@@ -64,7 +64,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         register_rest_route($namespace, '/browser-observations', array(
             'methods'=>'POST',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
-            'callback'=>static fn($request)=>MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($request->get_json_params()),
+            'callback'=>static fn($request)=>self::ingest_browser_observations($request->get_json_params()),
         ));
         register_rest_route($namespace, '/browser-observations', array(
             'methods'=>'GET',
@@ -365,6 +365,34 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         update_option(self::POLICY,$settings,false);
         self::audit('rule_update',array('post_types'=>$settings['post_types']));
         wp_safe_redirect(admin_url('admin.php?page='.self::PAGE));exit;
+    }
+    /** Browser-only intake; serialize observations and shared ledger under the existing lock. */
+    public static function ingest_browser_observations($input) {
+        if(!current_user_can('manage_options'))return new WP_Error('browser_observation_permission_denied');
+        global $wpdb;$lock='mad4b_wpml_url_jobs_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('browser_observation_ledger_busy');
+        try {
+            $receipt=MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($input);
+            if(is_wp_error($receipt))return $receipt;
+            $old=(array)get_option(self::STORE,[]);$new=$old;$now=gmdate('c');
+            $archive=(array)get_option(self::RESOLVED_ARCHIVE,[]);$seen=[];$resolved=0;
+            foreach(MAD4B_SCP_Locale_Experience_Alerts::browser_discover()['issues'] as $row){
+                $key=$row['id'];$before=$old[$key]??$archive[$key]??[];
+                if($before&&($before['source']??'')!=='mad4b-browser-experience')return new WP_Error('browser_observation_scope_collision');
+                $seen[$key]=true;
+                $new[$key]=array_merge($before,$row,['status'=>($before['status']??'')==='resolved'?'open':($before['status']??'open'),'first_seen'=>$before['first_seen']??$now,'last_seen'=>$now,'resolved_at'=>null,'reopens'=>(int)($before['reopens']??0)+(($before['status']??'')==='resolved'?1:0)]);
+            }
+            foreach($new as $key=>$row){
+                if(($row['source']??'')!=='mad4b-browser-experience'||isset($seen[$key])||($row['status']??'')==='resolved')continue;
+                if(!MAD4B_SCP_Locale_Experience_Alerts::browser_can_resolve($row))continue;
+                $new[$key]['status']='resolved';$new[$key]['resolved_at']=$now;$resolved++;
+            }
+            if(count($new)>self::MAX_ISSUES)return new WP_Error('browser_observation_ledger_capacity');
+            if($new!==$old)update_option(self::STORE,$new,false);
+            if((array)get_option(self::STORE,[])!==$new)return new WP_Error('browser_observation_ledger_readback_failed');
+            self::audit('browser_observation_reconcile',['current'=>count($seen),'resolved'=>$resolved]);
+            return array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
     /** Provider-scoped reconciliation: never resolves another source or an unexamined Tour. */
     public static function reconcile_rate_plan(array $rows,array $covered,string $scope) {
