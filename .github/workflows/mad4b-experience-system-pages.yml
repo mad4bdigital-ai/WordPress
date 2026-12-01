@@ -112,3 +112,33 @@ jobs:
           fi
           test "$(cat "$work/maintenance.php")" = 'unknown legacy page'
           test -z "$(find "$work" -name '*.bak' -print -quit)"
+      - name: Verify ETG exact legacy migration and backup contract
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tool=wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
+          fixture=wp-content/plugins/mad4b-experience/tests/fixtures/etg-legacy-maintenance.php.b64
+          base64 -d "$fixture" > "$work/maintenance.php"
+          expected=4d1589f2762e5ce833d7895174feb5dc7bfeac066e3ef4c41a7264c3fa64782f
+          echo "$expected  $work/maintenance.php" | sha256sum -c -
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.egypttourgates.com","site_name":"Egypt Tour Gates"}' > "$work/mad4b-company-appearance-public.json"
+          php "$tool" --wp-content="$work"
+          test ! -e "$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          php "$tool" --wp-content="$work" --apply
+          backup="$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          test -f "$backup"
+          echo "$expected  $backup" | sha256sum -c -
+          php -l "$work/maintenance.php"
+          php "$work/maintenance.php" > "$work/rendered.html"
+          grep -q 'Egypt Tour Gates is updating' "$work/rendered.html"
+          grep -q 'maintenance-shell' "$work/rendered.html"
+          if grep -Eiq 'Dona Tours|donatours|wp-load.php|Fatal error|Warning:' "$work/rendered.html"; then
+            echo 'Unsafe legacy output' >&2
+            exit 1
+          fi
+          if php "$tool" --wp-content="$work" --apply; then
+            echo 'Reapplying migration must fail' >&2
+            exit 1
+          fi
+          echo 'ETG_MIGRATION_END_TO_END_PASS'
