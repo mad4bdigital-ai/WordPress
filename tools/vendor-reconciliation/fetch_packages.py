@@ -12,7 +12,7 @@ import re
 import urllib.request
 import zipfile
 
-from reconcile import read_manifest, latest, VERSION
+from reconcile import read_manifest, latest, VERSION, key
 
 MAX_BYTES = 80 * 1024 * 1024
 MAX_ENTRIES = 20000
@@ -107,8 +107,12 @@ def main():
         for item in read_manifest(args.manifest):
             slug = item["slug"]
             version = latest(slug)
+            if key(version) < key(item["version"]):
+                raise ValueError(f"upstream version older than baseline: {slug}")
             zip_path = args.directory / f"{slug}.{version}.zip"
             artifact = fetch_zip(slug, version, zip_path)
+            if not artifact["files"]:
+                raise ValueError(f"empty upstream package: {slug}")
             local = args.local_source_root / slug if args.local_source_root else None
             comparison = compare_files(artifact, local)
             report["packages"].append({k: v for k, v in artifact.items() if k != "files"} |
