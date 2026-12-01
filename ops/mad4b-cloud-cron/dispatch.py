@@ -70,6 +70,7 @@ def dispatch(environment, dry_run=False, base=BASE, runner=subprocess.run):
                 print(json.dumps({"site": name, "state": "SKIPPED_LOCKED"}), flush=True)
                 continue
             started = time.monotonic()
+            attempts = 0
             try:
                 result = runner(
                     ["/usr/bin/curl", "--fail", "--silent", "--show-error",
@@ -78,12 +79,24 @@ def dispatch(environment, dry_run=False, base=BASE, runner=subprocess.run):
                      "--write-out", "%{http_code}", url],
                     capture_output=True, text=True, timeout=50, check=False,
                 )
+                attempts = 1
                 code, http, error = result.returncode, result.stdout.strip(), result.stderr.strip()[:300]
+                if code == 0 and http == "307":
+                    time.sleep(1)
+                    result = runner(
+                        ["/usr/bin/curl", "--fail", "--silent", "--show-error",
+                         "--proto", "=https", "--connect-timeout", "8",
+                         "--max-time", "20", "--output", "/dev/null",
+                         "--write-out", "%{http_code}", url],
+                        capture_output=True, text=True, timeout=25, check=False,
+                    )
+                    attempts = 2
+                    code, http, error = result.returncode, result.stdout.strip(), result.stderr.strip()[:300]
             except subprocess.TimeoutExpired:
                 code, http, error = 124, "", "DISPATCH_TIMEOUT"
             print(json.dumps({
                 "site": name, "state": "DELIVERED" if code == 0 and http == "200" else "FAILED",
-                "http": http, "exit_code": code,
+                "http": http, "exit_code": code, "attempts": attempts,
                 "seconds": round(time.monotonic() - started, 2),
                 "error": error,
             }), flush=True)
