@@ -32,6 +32,27 @@ for plugin in plan["plugins"]:
                     str(matches[0]), "--activate"], check=True)
     subprocess.run(["wp", "plugin", "is-active", "--path=" + __import__("os").environ["WP_PATH"], slug], check=True)
 PY
+# Export real capabilities before checking the approved baseline.
+wp eval --path="$WP_PATH" '
+$abilities = class_exists("WP_Abilities_Registry") ? WP_Abilities_Registry::get_instance()->get_all_registered() : [];
+$routes = rest_get_server()->get_routes();
+$plan = json_decode(file_get_contents("/tmp/mad4b-runtime-plan.json"), true);
+$out = ["plugins" => []];
+foreach ($plan["plugins"] as $plugin) {
+    $slug = $plugin["slug"];
+    $matchedAbilities = [];
+    $matchedRoutes = [];
+    foreach (array_keys($abilities) as $name) {
+        if (stripos($name, $slug) !== false) { $matchedAbilities[] = $name; }
+    }
+    foreach (array_keys($routes) as $route) {
+        if (stripos($route, $slug) !== false) { $matchedRoutes[] = $route; }
+    }
+    $out["plugins"][$slug] = ["abilities" => $matchedAbilities, "rest_routes" => $matchedRoutes];
+}
+file_put_contents("/tmp/mad4b-runtime-discovered.json", json_encode($out, JSON_PRETTY_PRINT));
+'
+python3 "$(dirname "$0")/verify_runtime.py" --plan /tmp/mad4b-runtime-plan.json --discovered /tmp/mad4b-runtime-discovered.json --report vendor-runtime-verdict.json
 wp eval --path="$WP_PATH" '
 if (!class_exists("WP_Abilities_Registry")) { fwrite(STDERR, "Abilities registry missing\\n"); exit(3); }
 $abilities = WP_Abilities_Registry::get_instance()->get_all_registered();
