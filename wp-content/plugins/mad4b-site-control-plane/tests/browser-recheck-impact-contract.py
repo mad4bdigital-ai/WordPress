@@ -20,6 +20,7 @@ for token in (
     "if($batch['scope_digest']!==$impact['scope_digest']",
     "'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers",
     "!isset($u['query'])",
+    "($check['status']??'')!=='passed'",
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":

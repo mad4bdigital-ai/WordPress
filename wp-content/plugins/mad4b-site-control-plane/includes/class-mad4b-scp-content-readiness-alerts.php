@@ -79,6 +79,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
                 $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
                 if(!$covered)return false;
+                // A completed probe is not a passing page: unresolved failed/unknown checks
+                // must never count toward the successful coverage required for closure.
+                foreach($input['checks'] as $check){
+                    if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
+                }
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
                 $in_scope=in_array($url,$impact['pages'],true);
@@ -115,6 +120,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             // A page-specific request needs a completed page probe, not a missing/empty audit.
             $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
             if(!$covered)return false;
+            foreach($input['checks'] as $check){
+                if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
+            }
             unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}

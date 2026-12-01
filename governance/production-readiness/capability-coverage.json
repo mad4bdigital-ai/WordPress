@@ -28845,6 +28845,26 @@
       "review_rationale": "Local Skill editor readiness is independent of optional managed catalog certification; manage_options and non-authorizing readout retained.",
       "coverage_reuse_rationale": "Existing admin access and security controls apply.",
       "execution_note": "Original hermetic admin authorization suite 30/30 and source contract pass; live WordPress acceptance remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "f8d3de6c024d5a68a8e322c0a77a0d526d8bdd0b",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "A successful page_probe_complete marker alone cannot acknowledge or close a recheck if any same-page diagnostic check is failed or unknown.",
+      "coverage_reuse_rationale": "Existing browser integrity and security controls apply.",
+      "execution_note": "PHP syntax and source contract passed; live browser acceptance remains pending."
     }
   ],
   "code_change_rules": {
