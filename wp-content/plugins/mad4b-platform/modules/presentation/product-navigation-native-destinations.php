@@ -63,13 +63,16 @@ function native_destination_language(): string {
  */
 function native_destination_translation_id(int $canonical_id,string $language):int {
 	static $memo=[];
-	$key=$canonical_id.'|'.$language;
+	$blog=function_exists('get_current_blog_id')?(int)get_current_blog_id():0;
+	$key=$blog.'|'.$canonical_id.'|'.$language;
 	if(isset($memo[$key]))return $memo[$key];
-	$term=WP_Term::get_instance($canonical_id);
-	if(!$term instanceof WP_Term)return $memo[$key]=0;
+	$term=WP_Term::get_instance($canonical_id,'destinations');
+	if(!$term instanceof WP_Term || $term->taxonomy!=='destinations')return $memo[$key]=0;
 	if(!defined('ICL_SITEPRESS_VERSION')) {
 		$id=(int)apply_filters('wpml_object_id',$canonical_id,'destinations',false,$language);
-		return $memo[$key]=$id?:$canonical_id;
+		if(!$id)return $memo[$key]=$canonical_id;
+		$target=WP_Term::get_instance($id,'destinations');
+		return $memo[$key]=($target instanceof WP_Term&&$target->taxonomy==='destinations')?$id:0;
 	}
 	global $wpdb;
 	$id=$wpdb->get_var($wpdb->prepare(
@@ -78,10 +81,12 @@ function native_destination_translation_id(int $canonical_id,string $language):i
 		    ON translation.trid=source.trid AND translation.element_type='tax_destinations'
 		  JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=translation.element_id
 		  WHERE source.element_id=%d AND source.element_type='tax_destinations'
-		    AND translation.language_code=%s LIMIT 1",
+		    AND tt.taxonomy='destinations' AND translation.language_code=%s LIMIT 1",
 		(int)$term->term_taxonomy_id,$language
 	));
-	return $memo[$key]=($id?absint($id):$canonical_id);
+	if(!$id)return $memo[$key]=$canonical_id;
+	$target=WP_Term::get_instance(absint($id),'destinations');
+	return $memo[$key]=($target instanceof WP_Term&&$target->taxonomy==='destinations')?absint($id):0;
 }
 function native_destination_title(int $id, string $lang): string {
 	$labels=['en'=>'Destinations','ar'=>'الوجهات','fr'=>'Destinations','de'=>'Reiseziele','es'=>'Destinos','it'=>'Destinazioni'];
@@ -114,8 +119,9 @@ function native_destination_configured(string $language): array {
 			|| !in_array((string)get_term_meta($id,'is_featured',true),['1','true'],true)
 			|| !native_destinations_term_has_featured_image($term))continue;
 		$translated_id=native_destination_translation_id($id,$language);
-		$target=$translated_id?WP_Term::get_instance($translated_id):$term;
-		if (!$target instanceof WP_Term || !native_destination_activation_visible((int)$target->term_id))continue;
+		if(!$translated_id)continue;
+		$target=WP_Term::get_instance($translated_id,'destinations');
+		if (!$target instanceof WP_Term || $target->taxonomy!=='destinations' || !native_destination_activation_visible((int)$target->term_id))continue;
 		$link=get_term_link($target);
 		if (is_wp_error($link)||!$link)continue;
 		$out[]=['id'=>$id,'translated_id'=>(int)$target->term_id,'label'=>native_destination_title($id,$language),
