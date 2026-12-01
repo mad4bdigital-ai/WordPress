@@ -36,6 +36,17 @@ if (!function_exists('mad4b_experience_emergency_render')) {
                 }
             }
         }
+        $logo = '';
+        if (isset($appearance) && is_array($appearance)
+            && ($appearance['contract'] ?? '') === 'mad4b.company-appearance-public.v1'
+            && ($expectedOrigin === '' || $actualOrigin === $expectedOrigin)) {
+            $candidateLogo = $appearance['logo_url'] ?? null;
+            if (is_string($candidateLogo) && strlen($candidateLogo) <= 1200
+                && filter_var($candidateLogo, FILTER_VALIDATE_URL)
+                && strtolower((string) parse_url($candidateLogo, PHP_URL_SCHEME)) === 'https') {
+                $logo = $candidateLogo;
+            }
+        }
         $lang = defined('MAD4B_EMERGENCY_LANG') && MAD4B_EMERGENCY_LANG === 'ar' ? 'ar' : 'en';
         $messages = [
             'en' => [
@@ -67,9 +78,11 @@ if (!function_exists('mad4b_experience_emergency_render')) {
         echo '<style>:root{color-scheme:light;--accent:' . $accent . '}*{box-sizing:border-box}';
         echo 'body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f5f7fb;color:#17243b;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}';
         echo 'main{width:min(100%,600px);padding:clamp(28px,6vw,64px);background:white;border:1px solid #e4e9f1;border-radius:24px;box-shadow:0 20px 70px rgba(18,34,59,.07)}';
-        echo '.brand{font-weight:750;letter-spacing:.02em;overflow-wrap:anywhere}.line{width:52px;height:5px;background:var(--accent);border-radius:9px;margin:28px 0}';
+        echo '.brand-logo{display:block;max-width:180px;max-height:84px;object-fit:contain;margin-bottom:20px}.brand{font-weight:750;letter-spacing:.02em;overflow-wrap:anywhere}.line{width:52px;height:5px;background:var(--accent);border-radius:9px;margin:28px 0}';
         echo 'h1{font-size:clamp(28px,5vw,42px);line-height:1.2;margin:0 0 18px}p{color:#526176;line-height:1.75;font-size:17px;margin:0}';
-        echo '</style></head><body><main role="main"><div class="brand">' . $escape($site) . '</div>';
+        echo '</style></head><body><main role="main">';
+        if ($logo !== '') echo '<img class="brand-logo" src="' . $escape($logo) . '" alt="' . $escape($site) . '">';
+        echo '<div class="brand">' . $escape($site) . '</div>';
         echo '<div class="line" aria-hidden="true"></div><h1>' . $escape($heading) . '</h1><p>' . $escape($description) . '</p>';
         echo '</main></body></html>';
     }
