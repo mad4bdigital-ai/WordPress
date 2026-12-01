@@ -59,12 +59,26 @@ if (!isset($args['apply'])) {
     exit(0);
 }
 $backup = $target . '.pre-mad4b-' . substr($expectedHash, 0, 12) . '.bak';
-if (file_exists($backup) || !copy($target, $backup)) {
-    fwrite(STDERR, "Cannot safely create exclusive backup\n"); exit(6);
+// Exclusive creation prevents replacing a previous backup. Recheck the live
+// source immediately before writing; a concurrent edit must fail closed.
+if (hash_file('sha256', $target) !== $expectedHash) {
+    fwrite(STDERR, "Source changed during preparation\n"); exit(6);
+}
+$backupHandle = @fopen($backup, 'x');
+if ($backupHandle === false) {
+    fwrite(STDERR, "Cannot create exclusive backup\n"); exit(6);
+}
+$backupBytes = fwrite($backupHandle, $source);
+$backupSynced = fflush($backupHandle);
+fclose($backupHandle);
+if ($backupBytes !== strlen($source) || !$backupSynced) {
+    fwrite(STDERR, "Backup incomplete; refusing replacement\n"); exit(7);
 }
 $tmp = tempnam($root, '.etg-maintenance-');
-if (!$tmp || file_put_contents($tmp, $document) !== strlen($document) || !rename($tmp, $target)) {
+if (!$tmp || file_put_contents($tmp, $document) !== strlen($document)
+    || hash_file('sha256', $target) !== $expectedHash
+    || !rename($tmp, $target)) {
     if ($tmp) @unlink($tmp);
-    fwrite(STDERR, "Migration write failed; backup preserved\n"); exit(7);
+    fwrite(STDERR, "Migration write failed or source changed; backup preserved\n"); exit(7);
 }
 echo "APPLIED: original preserved at " . $backup . "\n";
