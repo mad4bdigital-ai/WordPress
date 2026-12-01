@@ -28368,6 +28368,50 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing recovery, MCP, governance, execution and security controls cover the bounded read-only diagnostic changes without adding grants or registered capabilities.",
       "execution_note": "New exact-source Python contract fixtures are required in the current PR by the readiness matrix. Runtime and live-site acceptance are not inferred; CI execution still pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-convergence.php",
+      "source_blob_sha": "4fbb8364c67c63df1938d87dd30f0ac2569fc139",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-capability-blockers-contract.py"
+      ],
+      "review_rationale": "Capability projection keeps every required blocker for write/release and rejects invalid graph/unknown phases. Independent historical read classification requires exact current and persisted older checkpoint identities, strictly newer version, schema/OAuth readiness and explicit no replay. No execution or site grant is created.",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "RECOVERY-01"
+      ],
+      "owner_role": "Repository source reviewer — CI-only, no site owner or live authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, governance, execution, security and recovery controls cover the exact historical read lane and unchanged mutation barriers.",
+      "execution_note": "Exact Git blobs were reproduced in a temporary VPS fixture; PHP 8.5.12 lint and executable projection/transport tests passed, including negative identity, graph, authentication, scope and mutation cases. Full CI and live site acceptance remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reconnect-hardening.php",
+      "source_blob_sha": "4114d1b8aeb6ae3c7a1840da5712f2f8067d92b2",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py"
+      ],
+      "review_rationale": "A capability-scoped historical read request may pass the stale restart transport barrier only for an authenticated enrolled subject with matching site URLs, verified bearer/client, exact full package provenance, expired quiet window and explicit read/protocol tool name. Existing maintenance and tool dispatch gates remain mandatory; write, enrollment and unknown tools are denied by this new lane.",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "RECOVERY-01"
+      ],
+      "owner_role": "Repository source reviewer — CI-only, no site owner or live authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, governance, execution, security and recovery controls cover the exact historical read lane and unchanged mutation barriers.",
+      "execution_note": "Exact Git blobs were reproduced in a temporary VPS fixture; PHP 8.5.12 lint and executable projection/transport tests passed, including negative identity, graph, authentication, scope and mutation cases. Full CI and live site acceptance remain required."
     }
   ],
   "code_change_rules": {

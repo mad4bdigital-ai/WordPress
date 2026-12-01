@@ -2,6 +2,8 @@
 from __future__ import annotations
 import importlib.util
 import json
+import hashlib
+import zipfile
 from pathlib import Path
 import tempfile
 import unittest
@@ -35,6 +37,61 @@ class PackageBuildProvenanceTest(unittest.TestCase):
         self.assertIs(first["authorizing"], False)
         self.assertEqual(len(first["build_fingerprint"]), 64)
         self.assertEqual(len(first["package_manifest_digest"]), 64)
+
+    def test_runtime_consumer_contract(self):
+        manifest = module.build(self.plugin, SHA)
+        self.assertEqual(manifest["control_plane_version"], "0.4.131")
+        self.assertTrue(manifest["artifact_identity"].endswith("-" + SHA))
+        rows = manifest["package_files"]
+        material = b"".join(sorted(
+            f"{r['path']}\0{r['bytes']}\0{r['sha256']}\n".encode() for r in rows))
+        self.assertEqual(hashlib.sha256(material).hexdigest(), manifest["package_manifest_digest"])
+        self.assertEqual(len(rows), manifest["file_count"])
+
+    def artifact(self, legacy=False):
+        manifest = module.build(self.plugin, SHA)
+        if legacy:
+            manifest.pop("release")
+            manifest.pop("file_count")
+            manifest["build_fingerprint"] = "b" * 64
+        archive = Path(self.temp.name) / "trusted.zip"
+        with zipfile.ZipFile(archive, "w") as package:
+            for row in manifest["package_files"]:
+                package.write(self.plugin / row["path"], module.PLUGIN + "/" + row["path"])
+            package.writestr(module.PLUGIN + "/" + module.FILENAME, json.dumps(manifest))
+        return archive, hashlib.sha256(archive.read_bytes()).hexdigest()
+
+    def test_exact_artifact_restores_missing_manifest_only_on_apply(self):
+        archive, sha = self.artifact()
+        self.assertEqual(module.restore_missing(self.plugin, archive, SHA, sha)["status"],
+                         "EXACT_ARTIFACT_MATCH")
+        self.assertFalse((self.plugin / module.FILENAME).exists())
+        self.assertEqual(module.restore_missing(self.plugin, archive, SHA, sha, True)["status"],
+                         "RESTORED")
+        with self.assertRaisesRegex(ValueError, "EXISTING_MANIFEST"):
+            module.restore_missing(self.plugin, archive, SHA, sha, True)
+
+    def test_recovery_preserves_trusted_legacy_fingerprint(self):
+        archive, sha = self.artifact(legacy=True)
+        module.restore_missing(self.plugin, archive, SHA, sha, True)
+        restored = json.loads((self.plugin / module.FILENAME).read_text())
+        self.assertEqual(restored["build_fingerprint"], "b" * 64)
+        self.assertNotIn("release", restored)
+
+    def test_recovery_rejects_wrong_artifact_or_modified_install(self):
+        archive, sha = self.artifact()
+        with self.assertRaisesRegex(ValueError, "ARTIFACT_DIGEST"):
+            module.restore_missing(self.plugin, archive, SHA, "0" * 64, True)
+        (self.plugin / "includes/module.php").write_text("tampered")
+        with self.assertRaisesRegex(ValueError, "MISMATCH"):
+            module.restore_missing(self.plugin, archive, SHA, sha, True)
+        self.assertFalse((self.plugin / module.FILENAME).exists())
+
+    def test_recovery_rejects_extra_installed_file(self):
+        archive, sha = self.artifact()
+        (self.plugin / "unexpected.php").write_text("<?php")
+        with self.assertRaisesRegex(ValueError, "INVENTORY_MISMATCH"):
+            module.restore_missing(self.plugin, archive, SHA, sha, True)
 
     def test_output_file_is_not_self_referential(self):
         previous = module.build(self.plugin, SHA)
