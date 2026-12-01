@@ -29047,6 +29047,27 @@
       "review_rationale": "Replace OFFSET pagination of published public WordPress posts with monotonic primary-key pagination; retain explicit WPML translation expansion and inventory error blockers.",
       "coverage_reuse_rationale": "Existing browser scope and localization controls apply.",
       "execution_note": "PHP lint and source/runtime contracts pass; live performance benchmark remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "a27b34d0a8051d5a47a8db8368a24f63005d9293",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Replace taxonomy OFFSET scans with monotonic term ID pagination, retain WordPress term resolution and WPML translation expansion, block on missing term.",
+      "coverage_reuse_rationale": "Existing browser scope and localization controls apply.",
+      "execution_note": "PHP lint, source and runtime contracts pass; live taxonomy benchmark remains pending."
     }
   ],
   "code_change_rules": {

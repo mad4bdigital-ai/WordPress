@@ -58,3 +58,6 @@ assert "'reason'=>'sitewide_recheck'" in s
 
 assert "ID > %d ORDER BY ID ASC LIMIT 250" in s
 assert "'paged'=>$page++" not in s
+
+assert "t.term_id > %d ORDER BY t.term_id ASC LIMIT 250" in s
+assert "'offset'=>$page*250" not in s

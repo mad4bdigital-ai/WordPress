@@ -219,10 +219,24 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }while(count($posts)===250);
         }
         foreach(get_taxonomies(['public'=>true],'objects') as $taxonomy){
-            $page=0;$last_term_id=0;
+            $last_term_id=0;
             do{
-                $terms=get_terms(['taxonomy'=>$taxonomy->name,'hide_empty'=>false,'number'=>250,'offset'=>$page*250,'orderby'=>'term_id','order'=>'ASC']);
-                if(is_wp_error($terms)){$blockers[]='taxonomy_inventory_failed:'.$taxonomy->name;break;}
+                // Term IDs are globally monotonic; avoid OFFSET-based term scans.
+                // Restrict the SQL to the registered taxonomy, then resolve the
+                // public term object through WordPress for link and WPML handling.
+                global $wpdb;
+                $term_ids=$wpdb->get_col($wpdb->prepare(
+                    "SELECT t.term_id FROM {$wpdb->terms} t INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = t.term_id WHERE tt.taxonomy = %s AND t.term_id > %d ORDER BY t.term_id ASC LIMIT 250",
+                    $taxonomy->name,$last_term_id
+                ));
+                if(!is_array($term_ids)||$wpdb->last_error){$blockers[]='taxonomy_inventory_failed:'.$taxonomy->name;break;}
+                $terms=[];
+                foreach($term_ids as $term_id){
+                    $term=get_term((int)$term_id,$taxonomy->name);
+                    if(is_wp_error($term)||!$term){$blockers[]='taxonomy_term_resolution_failed:'.$taxonomy->name;break;}
+                    $terms[]=$term;
+                }
+                if(count($terms)!==count($term_ids))break;
                 if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
                 if($terms)$last_term_id=(int)end($terms)->term_id;
                 foreach($terms as $term){$link=get_term_link($term);if(!is_wp_error($link))$add($link);
@@ -231,8 +245,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                         if($translated){$link=get_term_link((int)$translated,$taxonomy->name);if(!is_wp_error($link))$add($link);}
                     }
                 }
-                $page++;
-            }while(count($terms)===250);
+            }while(count($term_ids)===250);
         }
         if($id){
             $conditions=get_post_meta($id,'_elementor_conditions',true);
