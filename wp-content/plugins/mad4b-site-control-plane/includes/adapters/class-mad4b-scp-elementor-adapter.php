@@ -2,6 +2,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 require_once __DIR__ . '/../integrations/class-mad4b-scp-elementor-bridge-compatibility.php';
 require_once __DIR__ . '/../class-mad4b-scp-elementor-native-template-parity.php';
+require_once __DIR__ . '/../class-mad4b-scp-dynamic-expression-intelligence.php';
 
 final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	const ROOT_PARENT = '__root__';
@@ -870,12 +871,33 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				if ( is_array( $registered ) ) $controls = $registered;
 			}
 		}
+		$registry = MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+		$tag_manager = $plugin->dynamic_tags ?? null;
 		foreach ( $changes as &$change ) {
 			$key = $change['setting'];
 			$change['native_control'] = self::describe_native_control( $key, $controls, $source['settings'], $target['settings'] );
+			$change['reference_evidence'] = self::describe_setting_references( $key, $source['settings'], $target['settings'], $registry, $tag_manager );
 		}
 		unset( $change );
 		return $changes;
+	}
+
+	/** Retain typed reference evidence separately for each document, without assuming ID equivalence. */
+	public static function describe_setting_references( $key, array $source, array $target, array $registry, $manager = null ) {
+		$result = array( 'identity_state' => 'unresolved', 'complete_coverage' => false, 'write_qualified' => false );
+		foreach ( array( 'source' => $source, 'target' => $target ) as $side => $settings ) {
+			$values = array();
+			if ( array_key_exists( $key, $settings ) ) $values[$key] = $settings[$key];
+			if ( '__dynamic__' !== $key && is_array( $settings['__dynamic__'] ?? null ) && array_key_exists( $key, $settings['__dynamic__'] ) ) $values['__dynamic__'][$key] = $settings['__dynamic__'][$key];
+			$scan = MAD4B_SCP_Dynamic_Expression_Intelligence::scan( $values, $registry, $manager );
+			$result[$side] = array(
+				'references' => array_slice( $scan['references'], 0, 50 ),
+				'reference_count' => count( $scan['references'] ),
+				'opaque_count' => $scan['opaque_count'],
+				'unresolved_reference_count' => $scan['unresolved_reference_count'],
+			);
+		}
+		return $result;
 	}
 
 	public static function describe_native_control( $key, array $controls, array $source, array $target ) {
