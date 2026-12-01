@@ -33,6 +33,25 @@ class MediaRightsPreflightTests(unittest.TestCase):
         self.assertEqual(result['status'], 'hold')
         self.assertEqual(len(result['issues']), 2)
 
+    def test_snapshot_bridge_preserves_source_statuses(self):
+        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1', 'rows': [
+            {'credit_key': 'one', 'cct_status': 'draft', 'attachment_id': 10},
+            {'credit_key': 'two', 'cct_status': 'publish', 'attachment_id': 11}]}
+        resolution = {'exact_id_and_path': [{'source_id': 10, 'target_id': 20}],
+                      'unique_path': [{'source_id': 11, 'target_id': 21}], 'missing': []}
+        result = module.media_rights_snapshot_preflight(snapshot, resolution, True)
+        self.assertEqual(result['status'], 'ready_for_reviewed_import')
+        self.assertEqual(result['source_status_counts'], {'draft': 1, 'publish': 1})
+
+    def test_snapshot_bridge_conflicting_identity_blocks(self):
+        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1', 'rows': [
+            {'credit_key': 'one', 'cct_status': 'draft', 'attachment_id': 10}]}
+        resolution = {'exact_id_and_path': [{'source_id': 10, 'target_id': 20}],
+                      'unique_path': [{'source_id': 10, 'target_id': 21}]}
+        result = module.media_rights_snapshot_preflight(snapshot, resolution, True)
+        self.assertEqual(result['status'], 'hold')
+        self.assertIn('conflicting_attachment_mapping', [x['reason'] for x in result['issues']])
+
     def test_boolean_and_zero_are_not_attachment_ids(self):
         rows = [{'credit_key': 'x', 'cct_status': 'publish', 'attachment_id': 4}]
         for target in (True, 0, -1):
