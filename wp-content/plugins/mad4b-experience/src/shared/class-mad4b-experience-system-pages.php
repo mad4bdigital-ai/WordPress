@@ -72,8 +72,12 @@ final class MAD4B_Experience_System_Pages {
     }
 
     public static function admin_body_class($classes) {
-        if (!self::enabled('admin') || !self::admin_design_allowed()) return $classes;
+        if (!self::owns_admin_design()) return $classes;
         return $classes . ' mad4b-design-v2-page';
+    }
+
+    public static function owns_admin_design(): bool {
+        return self::enabled('admin') && self::admin_design_allowed();
     }
 
     private static function admin_design_allowed(): bool {
@@ -89,7 +93,7 @@ final class MAD4B_Experience_System_Pages {
 
     public static function admin_styles(): void {
         if (!self::enabled('admin')) return;
-        if (self::admin_design_allowed()) {
+        if (self::owns_admin_design()) {
             $root = __DIR__ . '/assets/';
             $base = plugin_dir_url(dirname(__DIR__, 2) . '/mad4b-experience.php') . 'src/shared/assets/';
             foreach (['css', 'js'] as $extension) {
