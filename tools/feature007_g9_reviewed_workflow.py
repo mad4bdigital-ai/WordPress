@@ -110,7 +110,8 @@ def admitted(root: Path, path: str, archived_sha: object,
         )
         if (not isinstance(regressions, list) or required_test not in regressions
                 or any(not isinstance(x, str) or not x.startswith(
-                    ("tests/", "specs/007-content-intelligence-workflow-platform/"
+                    ("tests/", "wp-content/plugins/mad4b-site-control-plane/tests/",
+                     "specs/007-content-intelligence-workflow-platform/"
                      "extensions/competitive-experience/"))
                     or not (root / x).is_file() or (root / x).is_symlink()
                     for x in regressions)):
