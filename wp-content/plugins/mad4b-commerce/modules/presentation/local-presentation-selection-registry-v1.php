@@ -43,11 +43,11 @@ add_action('wp_enqueue_scripts',static function():void {
      $allowedTransportGroups[$group['key']]=array_values(array_unique(array_map('intval',(array)($group['ids']??[]))));
   }
  }
- $file=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js';
- if(!is_readable($file))return;
+ require_once __DIR__.'/company-runtime-capability-contract-v1.php';
+ $asset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-selection-state-v1.js');
+ if($asset===null)return;
  $handle='shared-presentation-selection-v1';
- wp_register_script($handle,content_url('mu-plugins/shared-product-core/assets/presentation-selection-state-v1.js'),
-   [],(string)filemtime($file),true);
+ wp_register_script($handle,$asset['url'],[],$asset['version'],true);
  wp_add_inline_script($handle,'window.SharedPresentationSelectionConfigV1='.
    wp_json_encode(['tourId'=>$tour,'schemaVersion'=>'1.0.0','allowedRateIds'=>$allowedRateIds,'allowedExtraTourIds'=>$allowedExtras,'allowedTransportGroups'=>$allowedTransportGroups,'commercialAuthority'=>false],JSON_UNESCAPED_SLASHES).';','before');
  wp_enqueue_script($handle);

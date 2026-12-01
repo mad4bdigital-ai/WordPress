@@ -2,6 +2,32 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if($mode==='selection-asset-portable'){
+ $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
+ define('ABSPATH','/');
+ define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
+ define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ $GLOBALS['callbacks']=[];$GLOBALS['hook_names']=[];$GLOBALS['scripts']=[];
+ function is_singular($type){return $type==='tours-and-activities';}
+ function get_queried_object_id(){return 10;}
+ function get_post_type($id){return 'tours-and-activities';}
+ function get_post_status($id){return 'publish';}
+ function get_posts($args){return [];}
+ function plugins_url($path,$file){return 'https://fixture.invalid/plugins/'.basename(dirname($file)).'/'.$path;}
+ function wp_register_script(...$args){$GLOBALS['scripts']['registration']=$args;}
+ function wp_enqueue_script(...$args){$GLOBALS['scripts']['enqueue']=$args;}
+ function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+ function wp_add_inline_script(...$args){$GLOBALS['scripts']['inline']=$args;}
+ require $plugin.'/modules/presentation/local-presentation-selection-registry-v1.php';
+ foreach($GLOBALS['callbacks']['wp_enqueue_scripts'][25]??[] as $callback)$callback();
+ $handle='shared-presentation-selection-v1';
+ $relative='legacy-mu-tree/shared-product-core/assets/presentation-selection-state-v1.js';
+ $pass=($GLOBALS['scripts']['registration']??[])===[$handle,plugins_url($relative,$plugin.'/mad4b-commerce.php'),[],(string)filemtime($plugin.'/'.$relative),true]
+   &&($GLOBALS['scripts']['enqueue']??[])===[$handle]
+   &&str_contains($GLOBALS['scripts']['inline'][1]??'','"commercialAuthority":false');
+ echo json_encode(['mode'=>$mode,'passed'=>$pass]).PHP_EOL;
+ exit($pass?0:2);
+}
 if(str_starts_with($mode,'rate-asset-')){
  $plugins=dirname(__DIR__).'/wp-content/plugins';
  define('ABSPATH','/');
