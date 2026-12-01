@@ -19,27 +19,7 @@ if (!function_exists('mad4b_shared_extra_locale_value_v1')) {
  * Preserve that gate for all remaining Commerce operations below.
  */
 require_once __DIR__.'/tour-content-layout-control.php';
-if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)) return;
-require_once __DIR__.'/tour-rate-language-policy.php';
-add_action('init',static function(){
- foreach([
-  'Explore more experiences',
-  'Discover optional activities and services available for this tour.',
-  'Explore extras',
- ] as $text){
-  do_action('wpml_register_single_string','MAD4B Extra Options',$text,$text);
- }
-},65);
-add_filter('body_class',static function($classes){
- $tour_post=function_exists('shared_presentation_primary_tour_post_v1') ? shared_presentation_primary_tour_post_v1() : null;
- if(!($tour_post instanceof WP_Post))return $classes;
- $tour=(int)$tour_post->ID;$mode=mad4b_shared_extra_locale_value_v1($tour,'extra_options_display_mode');
- $classes[]=$mode==='carousel'?'shared-extras-mode-carousel':'shared-extras-mode-listing';
- return $classes;
-});
-add_action('wp_head',static function(){
- echo '<style id="shared-extras-visibility">.shared-extra-feature-carousel{display:none!important}body.shared-extras-mode-carousel .shared-extra-feature-carousel{display:flex!important}body.shared-extras-mode-carousel .shared-extra-standard-listing{display:none!important}</style>';
-},50);
+// Read-only extras labels are safe without Commerce financial execution.
 add_shortcode('extra_options_field',static function($atts){
  $a=shortcode_atts(['field'=>'title'],$atts);
  $map=['title'=>'extra_options_feature_title','description'=>'extra_options_feature_description','link_label'=>'extra_options_feature_link_label'];
@@ -66,6 +46,28 @@ add_shortcode('extra_options_field',static function($atts){
  }
  return $a['field']==='description'?wpautop(esc_html($value)):esc_html($value);
 });
+
+if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)) return;
+require_once __DIR__.'/tour-rate-language-policy.php';
+add_action('init',static function(){
+ foreach([
+  'Explore more experiences',
+  'Discover optional activities and services available for this tour.',
+  'Explore extras',
+ ] as $text){
+  do_action('wpml_register_single_string','MAD4B Extra Options',$text,$text);
+ }
+},65);
+add_filter('body_class',static function($classes){
+ $tour_post=function_exists('shared_presentation_primary_tour_post_v1') ? shared_presentation_primary_tour_post_v1() : null;
+ if(!($tour_post instanceof WP_Post))return $classes;
+ $tour=(int)$tour_post->ID;$mode=mad4b_shared_extra_locale_value_v1($tour,'extra_options_display_mode');
+ $classes[]=$mode==='carousel'?'shared-extras-mode-carousel':'shared-extras-mode-listing';
+ return $classes;
+});
+add_action('wp_head',static function(){
+ echo '<style id="shared-extras-visibility">.shared-extra-feature-carousel{display:none!important}body.shared-extras-mode-carousel .shared-extra-feature-carousel{display:flex!important}body.shared-extras-mode-carousel .shared-extra-standard-listing{display:none!important}</style>';
+},50);
 /** Elementor-native server-side rendering guard; also works without CSS/JavaScript. */
 add_filter('elementor/frontend/container/should_render',static function($render,$element){
  if(!$render)return $render;

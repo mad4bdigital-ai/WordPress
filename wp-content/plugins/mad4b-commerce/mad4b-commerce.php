@@ -94,6 +94,13 @@ add_action('plugins_loaded', static function (): void {
 }, 15);
 
 
+// Restore the existing extras-label provider independently of financial runtime.
+add_action('plugins_loaded', static function (): void {
+    if (shortcode_exists('extra_options_field')) return;
+    $file = __DIR__ . '/modules/compat/shared-extra-display-mode.php';
+    if (is_file($file) && is_readable($file) && !is_link($file)) require_once $file;
+}, 30);
+
 // Restore the source-owned read-only currency display shortcode on tenants
 // without activating booking, checkout or supplier mutation providers.
 // The original renderer returns "Price on request" when no certified quote
