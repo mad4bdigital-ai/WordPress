@@ -111,6 +111,39 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertEqual(predecessor_blob,'b7c70815808536de5a9b063c2e6d0889788c42d1')
         return prior
 
+    def peel_reviewed_environment_admission_successor(self, actual):
+        """Reverse only the byte-certified environment admission change.
+
+        Historical Firecrawl/PR813/814 certificates are not repinned; their
+        original source bytes must still be reconstructed exactly.
+        """
+        additions = (
+            (
+                b"            || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )",
+                b"            || ( 'staging' === wp_get_environment_type() && 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' ) )",
+            ),
+            (
+                b"// Readiness routes are registered across environments; each endpoint retains\n// its existing capability checks and external-delivery policy.\n{",
+                b"// Readiness Pre-Activation is staged as an additive capability only.\nif ( 'staging' === wp_get_environment_type() ) {",
+            ),
+            (
+                b"if ( class_exists('MAD4B_Company_Portfolio_Manager_V1', false)\n    && MAD4B_Company_Portfolio_Manager_V1::staging() ) {\n\t// Company Management verifies enrolled identity and host-ledger authority.",
+                b"if ( 'staging' === wp_get_environment_type() ) {\n\t// Company Communication is loaded by the Company Management Add-on.\n",
+            ),
+            (
+                b"if ( class_exists('MAD4B_SCP_Readiness_Integrations', false) ) {",
+                b"if ( 'staging' === wp_get_environment_type() ) {",
+            ),
+        )
+        for current, historic in additions:
+            self.assertEqual(actual.count(current), 1, 'Environment admission delta not exact')
+            actual = actual.replace(current, historic, 1)
+        self.assertEqual(
+            actual, self.git_source('f81263d3a4f2931d75316e7cdec4576b54da3d26', MAIN),
+            'Environment admission reconstruction differs from reviewed predecessor',
+        )
+        return actual
+
     def peel_reviewed_firecrawl_bootstrap(self, actual):
         """Verify the exact newer Firecrawl insertion before historical PR814 checks.
 
@@ -133,6 +166,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertIn('wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php',
                       records[0]['regression_tests'])
         historical=actual.replace(insertion,b'',1)
+        historical=self.peel_reviewed_environment_admission_successor(historical)
         self.assertEqual(historical,self.git_source(
             'f81263d3a4f2931d75316e7cdec4576b54da3d26',MAIN),
             'Firecrawl bootstrap differs from the exact reviewed predecessor')
