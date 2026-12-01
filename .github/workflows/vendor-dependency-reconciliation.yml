@@ -61,3 +61,55 @@ jobs:
             vendor-package-report.json
             vendor-compatibility-verdict.json
           if-no-files-found: error
+
+  wordpress-mcp-integration:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: integration-only
+          MARIADB_DATABASE: wordpress
+          MARIADB_USER: wordpress
+          MARIADB_PASSWORD: integration-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      WP_PATH: /tmp/mad4b-wordpress-integration
+      WP_URL: http://localhost:8080
+      WP_ADMIN_USER: integration
+      WP_ADMIN_PASSWORD: integration-only
+      WP_ADMIN_EMAIL: integration@example.invalid
+      WP_DB_HOST: 127.0.0.1:3306
+      WP_DB_NAME: wordpress
+      WP_DB_USER: wordpress
+      WP_DB_PASSWORD: integration-only
+      PACKAGE_DIR: /tmp/mad4b-vendor-zips
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install WP-CLI and PHP extensions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php-cli php-mysql php-xml php-mbstring php-curl unzip
+          curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/wp-cli.phar
+          php /tmp/wp-cli.phar --info
+          sudo install -m 0755 /tmp/wp-cli.phar /usr/local/bin/wp
+      - name: Fetch real vendor packages
+        run: python tools/vendor-reconciliation/fetch_packages.py --directory "$PACKAGE_DIR" --report vendor-package-report.json
+      - name: Bootstrap WordPress and smoke-test MCP
+        run: bash tools/vendor-reconciliation/wordpress_mcp_smoke.sh
+      - name: Upload integration inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wordpress-mcp-integration-report
+          path: vendor-package-report.json
+          if-no-files-found: warn
