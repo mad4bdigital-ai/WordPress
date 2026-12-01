@@ -1,6 +1,11 @@
 name: Vendor dependency reconciliation
 on:
   workflow_dispatch:
+    inputs:
+      fetch_packages:
+        description: 'Fetch official ZIPs for isolated inspection (no deployment)'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 5 * * 1'
   pull_request:
@@ -30,3 +35,14 @@ jobs:
           name: vendor-reconciliation-report
           path: vendor-report.json
           if-no-files-found: warn
+
+      - name: Fetch and inspect vendor ZIPs
+        if: github.event_name == 'workflow_dispatch' && inputs.fetch_packages
+        run: python tools/vendor-reconciliation/fetch_packages.py --directory /tmp/mad4b-vendor-zips --report vendor-package-report.json
+      - name: Upload package inspection report
+        if: github.event_name == 'workflow_dispatch' && inputs.fetch_packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-package-inspection
+          path: vendor-package-report.json
+          if-no-files-found: error
