@@ -56,3 +56,16 @@ $duplicate=$evidence;$duplicate['target']['references'][]=$duplicate['target']['
 $check('ambiguous reference path',$duplicate,$matches,'ambiguous_reference_path');
 $missing=$evidence;$missing['target']['references']=array();
 $check('missing target reference',$missing,$matches,'target_reference_missing');
+$resource = static function($id,$key) { return array('family'=>'query','local_id'=>$id,'candidate_key'=>$key,'state'=>'unique_dependency_candidate','dependency_review_required'=>false,'opaque_dynamic_configuration'=>false); };
+$src = array('query:16'=>$resource('16','semantic-a'));
+$dst = array('query:83'=>$resource('83','semantic-a'));
+$compare = static function($source,$target,$src,$dst) use ($registry) { return MAD4B_SCP_Elementor_Adapter::compare_cross_site_settings($source,$target,$src,$dst,$registry); };
+$r=$compare(array('text'=>'%query_results|16|ids%'),array('text'=>'%query_results|83|ids%'),$src,$dst);
+if ($r['items'][0]['reference_correlation']['items'][0]['state']!=='semantic_candidate_aligned' || $r['raw_settings_equal'] || $r['write_qualified']) throw new RuntimeException('cross site alignment');
+echo 'PASS cross-site reference alignment'.PHP_EOL;
+$r=$compare(array('text'=>'%query_results|16|ids%'),array('text'=>'%query_results|16|ids%'),$src,$dst+array('query:16'=>$resource('16','semantic-b')));
+if (!$r['raw_settings_equal'] || $r['items'][0]['reference_correlation']['items'][0]['state']!=='semantic_candidate_differs') throw new RuntimeException('same ID drift');
+echo 'PASS equal raw settings with different semantic reference'.PHP_EOL;
+$r=$compare(array('title'=>'same'),array('title'=>'same'),$src,$dst);
+if ($r['items'] || !$r['raw_settings_equal'] || $r['cross_site_identity_verified']) throw new RuntimeException('ordinary equality');
+echo 'PASS ordinary settings equality does not attest identity'.PHP_EOL;

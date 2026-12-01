@@ -3,6 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 require_once __DIR__ . '/../integrations/class-mad4b-scp-elementor-bridge-compatibility.php';
 require_once __DIR__ . '/../class-mad4b-scp-elementor-native-template-parity.php';
 require_once __DIR__ . '/../class-mad4b-scp-dynamic-expression-intelligence.php';
+require_once __DIR__ . '/../class-mad4b-scp-resource-dependency-identity.php';
 
 final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	const ROOT_PARENT = '__root__';
@@ -925,6 +926,27 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$rows[] = array( 'family' => $ref['family'], 'path' => $ref['path'], 'source_local_id' => $ref['local_id'], 'target_candidate_id' => $candidate, 'observed_target_ids' => array_column( $observed, 'local_id' ), 'state' => $state, 'write_qualified' => false );
 		}
 		return array( 'items' => $rows, 'complete_coverage' => false, 'cross_site_identity_verified' => false, 'write_qualified' => false );
+	}
+
+	/** Compare independently collected settings and resource projections without local-ID assumptions. */
+	public static function compare_cross_site_settings( array $source, array $target, array $source_resources, array $target_resources, array $registry, $manager = null ) {
+		$matches = MAD4B_SCP_Resource_Dependency_Identity::match_candidates( $source_resources, $target_resources );
+		$changes = self::compare_native_settings( $source, $target );
+		$by_key = array_column( $changes, null, 'setting' );
+		$keys = array_unique( array_merge( array_keys( $source ), array_keys( $target ) ) );
+		sort( $keys, SORT_STRING );
+		$rows = array();
+		foreach ( $keys as $key ) {
+			$evidence = self::describe_setting_references( $key, $source, $target, $registry, $manager );
+			$correlation = self::correlate_reference_candidates( $evidence, $matches );
+			$has_evidence = false;
+			foreach ( array( 'source', 'target' ) as $side ) {
+				foreach ( array( 'reference_count', 'opaque_count', 'unresolved_reference_count' ) as $count ) if ( $evidence[$side][$count] > 0 ) $has_evidence = true;
+			}
+			if ( ! isset( $by_key[$key] ) && ! $has_evidence ) continue;
+			$rows[] = array( 'setting' => $key, 'kind' => $by_key[$key]['kind'] ?? 'reference_review', 'reference_evidence' => $evidence, 'reference_correlation' => $correlation );
+		}
+		return array( 'contract' => 'mad4b.elementor-cross-site-settings-comparison.v1', 'items' => $rows, 'raw_settings_equal' => ! $changes, 'complete_coverage' => false, 'cross_site_identity_verified' => false, 'write_qualified' => false );
 	}
 
 	public static function describe_native_control( $key, array $controls, array $source, array $target ) {
