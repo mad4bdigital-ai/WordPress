@@ -70,6 +70,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 			&& ! $identity_match && self::superseded_restart_checkpoint_ready( $checkpoint, $current, $not_before, $historical_read_safe );
 		$active = $convergence_pending && ! $historical_audit_only;
 		$quiet_period_active = $active && $not_before > $now;
+		$missing_build_provenance = $active && ! $identity_match && empty( $current['source_commit_sha'] );
 		$operator_action_required = $active && in_array( $state, array( 'pending_manual_resume', 'blocked' ), true );
 		$retryable = $active && ! $operator_action_required;
 		$retry_after = $retryable ? ( $quiet_period_active ? max( 1, $not_before - $now ) : 5 ) : 0;
@@ -95,6 +96,8 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'checkpoint_update_age_seconds' => false !== $updated && $updated > 0 ? max( 0, $now - $updated ) : null,
 			'quiet_period_elapsed_but_pending' => $active && ! $quiet_period_active,
 			'operator_action_required' => $operator_action_required,
+			'missing_build_provenance' => $missing_build_provenance,
+			'remediation_hint' => $missing_build_provenance ? 'install_verified_build_provenance_and_recheck_independent_phase_gates' : '',
 			'resume_blocker' => is_array( $checkpoint ) ? sanitize_key( (string) ( $checkpoint['resume_blocker'] ?? '' ) ) : '',
 			'last_error_code' => is_array( $checkpoint ) ? sanitize_key( (string) ( $checkpoint['last_error_code'] ?? '' ) ) : '',
 			'transient_retry_count' => is_array( $checkpoint ) ? absint( $checkpoint['transient_retry_count'] ?? 0 ) : 0,
