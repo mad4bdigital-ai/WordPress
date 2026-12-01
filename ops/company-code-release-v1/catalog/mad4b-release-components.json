@@ -199,6 +199,16 @@
       "capabilities": [
         "native-presentation-module-owner"
       ]
+    },
+    {
+      "id": "mad4b-platform-native-contact-presentation-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-contact-presentation-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/contact/premium-fields.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
     }
   ]
 }
