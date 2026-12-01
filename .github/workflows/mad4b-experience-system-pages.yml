@@ -37,6 +37,7 @@ jobs:
           php -l wp-content/plugins/mad4b-experience/system-pages/install-dropins.php
           php -l wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php
           php -l wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
           for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
       - name: Run isolated system pages contract
         run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
@@ -97,3 +98,17 @@ jobs:
           fi
           printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.example.test","site_name":"Example"}' > "$work/mad4b-company-appearance-public.json"
           php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test
+      - name: Verify ETG legacy migration refuses unsafe sources
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tool=wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
+          printf '%s' 'unknown legacy page' > "$work/maintenance.php"
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.egypttourgates.com","site_name":"Egypt Tour Gates"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$tool" --wp-content="$work" --apply; then
+            echo 'Unknown legacy source must not be replaced' >&2
+            exit 1
+          fi
+          test "$(cat "$work/maintenance.php")" = 'unknown legacy page'
+          test -z "$(find "$work" -name '*.bak' -print -quit)"
