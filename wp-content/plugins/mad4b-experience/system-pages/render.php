@@ -12,6 +12,24 @@ if (!function_exists('mad4b_experience_emergency_render')) {
         $accent = defined('MAD4B_EMERGENCY_ACCENT') && is_string(MAD4B_EMERGENCY_ACCENT)
             ? MAD4B_EMERGENCY_ACCENT : '#2563eb';
         if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) $accent = '#2563eb';
+        // Reuse the existing source-owned public appearance contract.
+        // The emergency renderer never bootstraps WordPress or reads private settings.
+        $appearanceFile = dirname(__DIR__, 4) . '/mad4b-company-appearance-public.json';
+        if (is_file($appearanceFile) && is_readable($appearanceFile)
+            && filesize($appearanceFile) > 0 && filesize($appearanceFile) < 8192) {
+            $appearance = json_decode((string) file_get_contents($appearanceFile), true);
+            if (is_array($appearance)
+                && ($appearance['contract'] ?? '') === 'mad4b.company-appearance-public.v1') {
+                $candidate = $appearance['site_name'] ?? null;
+                if (is_string($candidate) && $candidate !== '' && strlen($candidate) <= 160) {
+                    $site = $candidate;
+                }
+                $candidate = $appearance['accent'] ?? ($appearance['primary'] ?? null);
+                if (is_string($candidate) && preg_match('/^#[0-9a-fA-F]{6}$/', $candidate)) {
+                    $accent = $candidate;
+                }
+            }
+        }
         $lang = defined('MAD4B_EMERGENCY_LANG') && MAD4B_EMERGENCY_LANG === 'ar' ? 'ar' : 'en';
         $messages = [
             'en' => [
