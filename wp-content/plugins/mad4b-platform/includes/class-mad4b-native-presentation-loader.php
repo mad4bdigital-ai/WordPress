@@ -24,7 +24,17 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         }
         return 'loaded';
     }
+    private static function social_rail(): string {
+        // A legacy MU owner may already have registered this same class.
+        if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';
+        if (did_action('init')) return 'registration_already_completed';
+        $path = dirname(__DIR__) . '/modules/compat/345-mad4b-shared-social-rail.php';
+        if (!is_file($path) || !is_readable($path)) return 'file_missing';
+        require_once $path;
+        return class_exists('MAD4B_Shared_Social_Rail', false) ? 'loaded' : 'symbol_missing_after_load';
+    }
     public static function boot(): void {
+        self::$results['social_rail'] = self::social_rail();
         // These original modules are independent of the financial runtime.
         self::$results['company_text'] = self::group([
             ['modules/operations/company-presentation-dynamic-tags.php',
