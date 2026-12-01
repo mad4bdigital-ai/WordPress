@@ -9,6 +9,8 @@ on:
       - 'wp-content/plugins/*.zip'
       - 'tools/capture-functional-gap-contract-evidence.py'
       - 'tools/verify_reconcile_package_parity.py'
+      - 'tools/build_control_plane_provenance.py'
+      - 'tests/test_build_control_plane_provenance.py'
       - 'wp-content/plugins/mad4b-site-control-plane/config/functional-gap-policy.json'
   workflow_dispatch:
 
@@ -30,6 +32,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify deterministic package provenance and tamper failures
+        run: python3 -m unittest discover -s tests -p 'test_build_control_plane_provenance.py' -v
 
       - name: Verify certified MCP dependency disk integrity contract
         shell: bash
@@ -167,10 +172,16 @@ jobs:
           embedded_sha="$(sha256sum dist/stage/mad4b-site-control-plane/dependencies/mcp-adapter.zip | awk '{print $1}')"
           test "$expected_sha" = "$embedded_sha"
 
+          # Provenance belongs to exact staged package bytes, never to Git
+          # source or a manually pinned release version.
+          python3 tools/build_control_plane_provenance.py --plugin-root dist/stage/mad4b-site-control-plane --source-sha "$SOURCE_SHA"
+          python3 tools/build_control_plane_provenance.py --plugin-root dist/stage/mad4b-site-control-plane --source-sha "$SOURCE_SHA" --verify
           (
             cd dist/stage
             zip -qr ../mad4b-site-control-plane.zip mad4b-site-control-plane
           )
+          unzip -p dist/mad4b-site-control-plane.zip mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json > dist/CONTROL_PLANE_BUILD_PROVENANCE.json
+          cmp dist/CONTROL_PLANE_BUILD_PROVENANCE.json dist/stage/mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json
           sha256sum dist/mad4b-site-control-plane.zip > dist/mad4b-site-control-plane.zip.sha256
           printf '%s\n' '${{ github.event.pull_request.head.sha || github.sha }}' > dist/SOURCE_HEAD.txt
           printf '%s\n' "$embedded_sha" > dist/MCP_ADAPTER_SHA256.txt
@@ -206,5 +217,6 @@ jobs:
             dist/mad4b-site-control-plane.zip.sha256
             dist/SOURCE_HEAD.txt
             dist/MCP_ADAPTER_SHA256.txt
+            dist/CONTROL_PLANE_BUILD_PROVENANCE.json
           if-no-files-found: error
           retention-days: 14
