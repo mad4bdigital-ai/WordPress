@@ -28,7 +28,7 @@ MAD4B_Native_Presentation_Loader_V1::boot();
 $s=MAD4B_Native_Presentation_Loader_V1::status();
 $expected=['social_rail'=>$case==='late'?'registration_already_completed':'loaded','company_text'=>$case==='partial'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'brand_options'=>$case==='late'?'registration_already_completed':'loaded','service_policy'=>$case==='navigation'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'policy_context'=>$case==='navigation'?'dependency_missing':($case==='late'?'dependency_missing':'loaded'),'navigation'=>$case==='navigation'?'loaded':($case==='late'?'dependency_missing':'loaded')];
 if($case==='destinations_late')$expected=['social_rail'=>'registration_already_completed','company_text'=>'registration_already_completed','brand_options'=>'registration_already_completed','service_policy'=>'registration_already_completed','policy_context'=>'dependency_missing','navigation'=>'dependency_missing'];
-$expected['native_destinations']=match($case){'destinations'=>'loaded','destinations_partial'=>'partial_existing_owner',default=>'dependency_missing'};
+$expected['native_destinations']=match($case){'independent','navigation','partial','destinations'=>'loaded','destinations_partial'=>'partial_existing_owner',default=>'dependency_missing'};
 if($s!==$expected)throw new \RuntimeException(json_encode($s));
 if(!in_array($case,['late','destinations_late'],true)){
  if(!class_exists('MAD4B_Shared_Social_Rail',false))throw new \RuntimeException('social rail absent');
@@ -42,10 +42,10 @@ if(in_array($case,['independent','navigation','destinations'],true)){
  foreach($hooks as $items)foreach($items as $cb)$cb($m);
  foreach(['company-presentation-option','mad4b-jetengine-option-text','mad4b-jetengine-option-image'] as $tag)if(!isset($m->tags[$tag]))throw new \RuntimeException('missing '.$tag);
  if(!isset($m->tags['product-navigation-url'],$m->tags['product-navigation-label']))throw new \RuntimeException('navigation tags missing');
- if($case==='destinations'){
+ if(in_array($case,['independent','navigation','destinations'],true)){
   if(!isset($m->tags['native-selling-destinations-label'],$m->tags['native-selling-destinations-url']))throw new RuntimeException('destination tags missing');
   if(MAD4B_Native_Presentation_Loader_V1::status()['native_destinations']!=='existing_owner')throw new RuntimeException('duplicate destination owner');
- }elseif(function_exists('native_destination_approved'))throw new RuntimeException('destination owner without providers');
+ }
  if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new \RuntimeException('mode changed');
 }
 if($case==='independent'){
@@ -64,7 +64,7 @@ if($case==='independent'){
  function home_url($path='/'){return 'https://fixture.invalid/';}
  function trailingslashit($s){return rtrim($s,'/').'/';}
  function get_permalink($p){return 'https://fixture.invalid/es/destinos/';}
- require $root.'/modules/presentation/product-navigation-native-destinations.php';
+ require_once $root.'/modules/presentation/product-navigation-native-destinations.php';
  $fallback='https://fixture.invalid/?s=&from=destinations';
  if(native_destinations_general_archive_url('es')!=='https://fixture.invalid/es/destinos/')throw new RuntimeException('published translated archive');
  foreach([new WP_Post(2,'draft'),new WP_Post(2,'private'),new WP_Post(2,'publish','page','secret'),new WP_Post(2,'publish','post'),null] as $p){
