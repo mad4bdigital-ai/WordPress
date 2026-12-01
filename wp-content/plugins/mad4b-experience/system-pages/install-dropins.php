@@ -18,6 +18,11 @@ if ($target === false || !is_dir($target)) {
 $sourceRoot = __DIR__ . '/dropins';
 $apply = array_key_exists('apply', $options);
 $pending = [];
+$renderer = $target . '/plugins/mad4b-experience/system-pages/render.php';
+if ($apply && (!is_file($renderer) || !is_readable($renderer))) {
+    fwrite(STDERR, "REFUSED: target site does not have the MAD4B Experience emergency renderer.\n");
+    exit(6);
+}
 foreach (['maintenance.php', 'db-error.php', 'php-error.php'] as $name) {
     $source = $sourceRoot . '/' . $name;
     $destination = $target . DIRECTORY_SEPARATOR . $name;
