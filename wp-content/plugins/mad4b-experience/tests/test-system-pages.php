@@ -17,7 +17,7 @@ function get_option($name, $default = []) {
 }
 function wp_parse_url($url) { return parse_url($url); }
 function get_theme_mod($name, $default) { return $default; }
-function apply_filters($name, $value) { return $value; }
+function apply_filters($name, $value, ...$args) { return isset($GLOBALS['filter_overrides'][$name]) ? $GLOBALS['filter_overrides'][$name]($value, ...$args) : $value; }
 function wp_register_style(...$args) { $GLOBALS['registered'][] = $args[0]; }
 function plugin_dir_url($file) { return 'https://example.test/wp-content/plugins/mad4b-experience/'; }
 function wp_enqueue_script($name, $url, $deps, $version, $footer) { $GLOBALS['scripts'][$name] = $url; }
@@ -60,6 +60,12 @@ if (count($GLOBALS['enqueued']) !== $beforeOwned + 2) {
 if (empty($GLOBALS['scripts']['mad4b-experience-admin-design-v2'])) {
     throw new RuntimeException('Owned workspace must load design JavaScript');
 }
+$_GET['page'] = 'company-custom-page';
+$GLOBALS['filter_overrides']['mad4b_experience_admin_design_page_allowed'] = static function ($allowed, $page) {
+    return $page === 'company-custom-page';
+};
+if (!MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeException('Site-approved page must be owned');
+unset($GLOBALS['filter_overrides']['mad4b_experience_admin_design_page_allowed']);
 $_GET['page'] = 'unrelated-plugin';
 if (MAD4B_Experience_System_Pages::owns_admin_design()) throw new RuntimeException('Unrelated plugin page must remain legacy-owned');
 unset($_GET['page']);
