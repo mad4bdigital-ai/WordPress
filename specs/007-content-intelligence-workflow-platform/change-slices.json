@@ -9950,6 +9950,18 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-wpml-native-design-queue-recovery",
+      "semantic_unit": "Native WPML design queue recovery, non-lossy generation-based scheduling and provider readback regression.",
+      "revert_boundary": "Revert native queue changes and their test together; retain legacy queue compatibility and existing mutation authority.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/tests/wpml-design-queue-recovery-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

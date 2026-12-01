@@ -544,7 +544,8 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     private static function canonical($id) {
         $post=get_post((int)$id);
         if(!$post||!self::eligible_type((string)$post->post_type))return false;
-        return self::language($id)===(string)apply_filters('wpml_default_language',null);
+        $default=(string)apply_filters('wpml_default_language',null);
+        return $default!==''&&self::language($id)===$default;
     }
     private static function tree($id) {
         $raw=get_post_meta((int)$id,'_elementor_data',true);
@@ -871,9 +872,9 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     }
     public static function reconcile($source,$apply=false,$only_target=0) {
         $source=(int)$source;$post=get_post($source);
-        if(!self::enabled()||!self::canonical($source)||!self::eligible_type((string)$post->post_type))return new WP_Error('mad4b_wpml_design_invalid_source');
+        if(!$post||!self::enabled()||!self::canonical($source)||!self::eligible_type((string)$post->post_type))return new WP_Error('mad4b_wpml_design_invalid_source');
         if(!mad4b_wpml_auto_sync_allowed_v1($source))return new WP_Error('mad4b_wpml_design_source_excluded');
-        $type=$post->post_type;$src=self::tree($source);
+        $type=$post->post_type;$source_raw=get_post_meta($source,'_elementor_data',true);$src=self::tree($source);
         $pairs=self::translations($source,$type);
         $family_coverage=self::family_coverage_readback($source,$pairs);
         $only_target=(int)$only_target;
@@ -883,12 +884,20 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
         foreach($pairs as $lang=>$target) {
             if($lang===self::language($source)||!get_post($target)||
                ($only_target && (int)$target!==$only_target))continue;
+            $target_post=get_post($target);
+            if(!$target_post||$target_post->post_type!==$type||self::language($target)!==$lang
+                ||(int)apply_filters('wpml_element_trid',null,$target,'post_'.$type)!==(int)apply_filters('wpml_element_trid',null,$source,'post_'.$type)
+                ||!(int)apply_filters('wpml_element_trid',null,$source,'post_'.$type)){
+                $unresolved++;
+                $results[]=['lang'=>$lang,'target'=>$target,'would_update'=>false,'updated'=>false,'issues'=>[['code'=>'invalid_translation_identity']]];
+                continue;
+            }
             if(!mad4b_wpml_auto_sync_allowed_v1($source,$target)) {
                 $results[]=['lang'=>$lang,'target'=>$target,'skipped'=>'post_excluded','would_update'=>false,'updated'=>false,'issues'=>[]];
                 continue;
             }
             $issues=[];$changes=0;$meta=self::provider_plan($source,$target,$type);
-            $dst=self::tree($target);$out=$dst;
+            $target_raw=get_post_meta($target,'_elementor_data',true);$dst=self::tree($target);$out=$dst;
             if($src&&$dst) {
                 if(class_exists('MAD4B_WPML_Structural_Sync_V2') && get_option('mad4b_wpml_structural_sync_v2_enabled','no')==='yes')
                     $out=MAD4B_WPML_Structural_Sync_V2::plan($src,$dst,(string)$lang,$source,(int)$target,$issues,$changes);
@@ -904,9 +913,21 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
                 foreach($meta as $k=>$v)$old[$k]=['exists'=>metadata_exists('post',$target,$k),'value'=>get_post_meta($target,$k,true)];
                 $back=self::backup($source,$target,'reconcile',$old);
                 if(!$back)return new WP_Error('mad4b_wpml_design_backup_failed');
+                if(get_post_meta($source,'_elementor_data',true)!==$source_raw
+                    ||get_post_meta($target,'_elementor_data',true)!==$target_raw
+                    ||!self::canonical($source)||self::language($target)!==$lang
+                    ||!mad4b_wpml_auto_sync_allowed_v1($source,$target))
+                    return new WP_Error('mad4b_wpml_design_preimage_changed');
+                foreach($meta as $k=>$v)if(get_post_meta($target,$k,true)!==$old[$k]['value']
+                    ||metadata_exists('post',$target,$k)!==$old[$k]['exists'])
+                    return new WP_Error('mad4b_wpml_design_provider_preimage_changed');
                 self::$busy=true;
                 try {
-                    if($out!==$dst)update_post_meta($target,'_elementor_data',wp_slash(wp_json_encode($out,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)));
+                    if($out!==$dst){
+                        $encoded=wp_json_encode($out,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+                        if(!is_string($encoded)||!update_post_meta($target,'_elementor_data',wp_slash($encoded),$target_raw))
+                            return new WP_Error('mad4b_wpml_design_elementor_write_conflict');
+                    }
                     foreach($meta as $k=>$v)update_post_meta($target,$k,$v);
                 } finally {self::$busy=false;}
                 if($out!==$dst && self::tree($target)!==$out)return new WP_Error('mad4b_wpml_design_elementor_readback_failed');
@@ -920,6 +941,8 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
             }
             $results[]=$row;
         }
+        // Read the provider again after writes; the pre-write family report is not a completion receipt.
+        if($apply)$family_coverage=self::family_coverage_readback($source,self::translations($source,$type));
         return ['contract'=>'mad4b.wpml.design-reconciliation.v1',
             'source'=>$source,'type'=>$type,'apply'=>(bool)$apply,
             'updated_translations'=>$affected,'unresolved_refs_or_widgets'=>$unresolved,
@@ -931,15 +954,53 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
             'missing_locales_create_content_job_candidates_only'=>true,
             'localized_text_overwritten'=>false,'rates_overwritten'=>false];
     }
+    /** Serialize queue mutations without holding the queue lock during provider work. */
+    private static function queue_lock(string $kind,callable $callback) {
+        global $wpdb;
+        $name='mad4b_design_'.substr(hash('sha256',$wpdb->options.'|'.$kind),0,40);
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$name))!==1)
+            return new WP_Error('mad4b_design_queue_lock_busy');
+        try{return $callback();}
+        finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));}
+    }
+    private static function read_queue():array {
+        // Refresh the request-local cache after acquiring the ledger lock.
+        wp_cache_delete(self::QUEUE,'options');
+        wp_cache_delete('notoptions','options');
+        $raw=get_option(self::QUEUE,[]);
+        if(!is_array($raw))return [];
+        $out=[];
+        foreach($raw as $id=>$row){
+            if((int)$id<=0)continue;
+            // Older releases stored only an enqueue timestamp.
+            if(is_numeric($row))$row=['generation'=>'legacy-'.(int)$row,'queued_at'=>(int)$row,'attempts'=>0,'next_at'=>0];
+            if(!is_array($row)||!is_string($row['generation']??null))continue;
+            $out[(int)$id]=$row;
+        }
+        return $out;
+    }
+    private static function save_queue(array $queue):bool {
+        update_option(self::QUEUE,$queue,false);
+        return get_option(self::QUEUE,[])===$queue;
+    }
+    private static function schedule_queue(array $queue):void {
+        if(!$queue)return;
+        $due=min(array_map(static fn($row)=>max(time()+1,(int)($row['next_at']??0)),$queue));
+        $next=wp_next_scheduled(self::EVENT);
+        if($next===false)wp_schedule_single_event($due,self::EVENT);
+        // An earlier event is harmless; it will reschedule outstanding work.
+        elseif($next>$due){wp_unschedule_event($next,self::EVENT);wp_schedule_single_event($due,self::EVENT);}
+    }
     public static function enqueue($id) {
         if(self::$busy||!self::enabled()||!self::canonical($id)
-            ||!mad4b_wpml_auto_sync_allowed_v1($id))return;
-        $queue=get_option(self::QUEUE,[]);
-        if(!is_array($queue))$queue=[];
-        $queue[(int)$id]=time();
-        if(count($queue)>60)$queue=array_slice($queue,-60,null,true);
-        update_option(self::QUEUE,$queue,false);
-        if(!wp_next_scheduled(self::EVENT))wp_schedule_single_event(time()+25,self::EVENT);
+            ||!mad4b_wpml_auto_sync_allowed_v1($id))return false;
+        return self::queue_lock('ledger',static function()use($id){
+            $queue=self::read_queue();
+            $queue[(int)$id]=['generation'=>wp_generate_uuid4(),'queued_at'=>time(),'attempts'=>0,'next_at'=>time()+25];
+            if(!self::save_queue($queue))return new WP_Error('mad4b_design_queue_write_uncertain');
+            self::schedule_queue($queue);
+            return true;
+        });
     }
     /** Reconcile any newly registered type after a canonical source is edited. */
     public static function on_save($id,$post,$update) {
@@ -955,20 +1016,67 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
            ||str_starts_with((string)$key,'_filter_')||str_starts_with((string)$key,'_source_')
            ||in_array($key,['_query_var','_is_custom_query_var','_custom_query_var'],true))self::enqueue($id);
     }
+    /** A result with unresolved work is not a completed queue item. */
+    public static function queue_result_state($result):array {
+        if(is_wp_error($result))return ['state'=>'retry','reason'=>$result->get_error_code()];
+        if(!is_array($result)||!array_key_exists('unresolved_refs_or_widgets',$result)
+            ||!array_key_exists('unmet_language_count',$result)||!is_array($result['translations']??null))
+            return ['state'=>'retry','reason'=>'invalid_provider_result'];
+        foreach($result['translations'] as $row){
+            if(!is_array($row))return ['state'=>'retry','reason'=>'invalid_provider_result'];
+            if(!empty($row['css_warning']))return ['state'=>'review','reason'=>'css_regeneration_required'];
+            if(!empty($row['would_update'])&&empty($row['updated']))
+                return ['state'=>'retry','reason'=>'unverified_write'];
+        }
+        if((int)$result['unresolved_refs_or_widgets']>0||(int)$result['unmet_language_count']>0
+            ||($result['family_coverage']['structural_readback_pass']??false)!==true)
+            return ['state'=>'review','reason'=>'unresolved_language_or_reference'];
+        return ['state'=>'reconciled','reason'=>null];
+    }
     public static function run_queue() {
         if(!self::enabled())return;
-        $queue=get_option(self::QUEUE,[]);
-        if(!is_array($queue)||!$queue)return;
-        $subset=array_slice($queue,0,8,true);$audit=get_option(self::AUDIT,[]);
-        if(!is_array($audit))$audit=[];
-        foreach($subset as $id=>$time) {
-            $result=self::reconcile((int)$id,true);
-            $audit[]=['at'=>gmdate('c'),'source'=>(int)$id,'result'=>is_wp_error($result)?$result->get_error_code():['updated'=>$result['updated_translations'],'issues'=>$result['unresolved_refs_or_widgets']]];
-            unset($queue[$id]);
-        }
-        update_option(self::QUEUE,$queue,false);
-        update_option(self::AUDIT,array_slice($audit,-50),false);
-        if($queue&&!wp_next_scheduled(self::EVENT))wp_schedule_single_event(time()+25,self::EVENT);
+        // A separate worker lock prevents concurrent passes. Ledger edits can
+        // still enqueue a newer generation while this worker runs.
+        return self::queue_lock('worker',static function(){
+            $snapshot=self::queue_lock('ledger',static fn()=>self::read_queue());
+            if(is_wp_error($snapshot))return $snapshot;
+            if(!$snapshot)return;
+            $batch=(int)apply_filters('mad4b_wpml_design_queue_batch_size',8);
+            $batch=max(1,$batch);
+            $ready=array_filter($snapshot,static fn($row)=>(int)($row['next_at']??0)<=time());
+            $subset=array_slice($ready,0,$batch,true);
+            foreach($subset as $id=>$job){
+                // Re-read the original provider state on every attempt; never
+                // replay a saved mutation payload after an interrupted pass.
+                try{$result=self::reconcile((int)$id,true);}
+                catch(Throwable $e){$result=new WP_Error('mad4b_design_provider_exception');}
+                $outcome=self::queue_result_state($result);
+                // Do not close a previous CSS failure merely because data is now equal.
+                if(($job['last_error']??null)==='css_regeneration_required')
+                    $outcome=['state'=>'review','reason'=>'css_regeneration_required'];
+                $saved=self::queue_lock('ledger',static function()use($id,$job,$result,$outcome){
+                    $queue=self::read_queue();
+                    if(($queue[$id]['generation']??null)!==$job['generation'])return true;
+                    $attempt=(int)($job['attempts']??0)+1;
+                    if($outcome['state']==='reconciled')unset($queue[$id]);
+                    else{
+                        $queue[$id]['attempts']=$attempt;
+                        $queue[$id]['state']=$outcome['state'];
+                        $queue[$id]['last_error']=$outcome['reason'];
+                        $queue[$id]['next_at']=time()+min(3600,30*(2**min(7,$attempt)));
+                    }
+                    if(!self::save_queue($queue))return new WP_Error('mad4b_design_queue_write_uncertain');
+                    $audit=get_option(self::AUDIT,[]);if(!is_array($audit))$audit=[];
+                    $audit[]=['at'=>gmdate('c'),'source'=>(int)$id,'generation'=>$job['generation'],'attempt'=>$attempt,
+                        'state'=>$outcome['state'],'result'=>is_wp_error($result)?$result->get_error_code():[
+                        'updated'=>$result['updated_translations']??null,'issues'=>$result['unresolved_refs_or_widgets']??null]];
+                    update_option(self::AUDIT,array_slice($audit,-50),false);
+                    return true;
+                });
+                if(is_wp_error($saved))break;
+            }
+            return self::queue_lock('ledger',static function(){self::schedule_queue(self::read_queue());return true;});
+        });
     }
     public static function cli($args,$assoc) {
         $mode=$args[0]??'status';
@@ -1049,13 +1157,14 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
         add_action('save_post',[__CLASS__,'save_exclusion'],95);
         add_action('added_post_meta',[__CLASS__,'on_meta'],95,4);
         add_action('updated_post_meta',[__CLASS__,'on_meta'],95,4);
+        add_action('deleted_post_meta',[__CLASS__,'on_meta'],95,4);
         add_action('save_post',[__CLASS__,'on_save'],95,3);
         add_action('elementor/editor/after_save',static function($id){self::enqueue((int)$id);},95,2);
         add_action('save_post_jet-smart-filters',static function($id){self::enqueue((int)$id);},100);
         add_action('save_post_jet-engine',static function($id){self::enqueue((int)$id);},100);
         add_action('init',static function(){
             if(self::enabled()&&get_option(self::QUEUE,[])&&!wp_next_scheduled(self::EVENT))
-                wp_schedule_single_event(time()+20,self::EVENT);
+                self::queue_lock('ledger',static function(){self::schedule_queue(self::read_queue());});
         },85);
         add_action(self::EVENT,[__CLASS__,'run_queue']);
         if(defined('WP_CLI')&&WP_CLI)\WP_CLI::add_command('mad4b-design-sync',[__CLASS__,'cli']);
