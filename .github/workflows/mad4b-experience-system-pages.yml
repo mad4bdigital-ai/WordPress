@@ -90,5 +90,10 @@ jobs:
             echo 'Mismatched site identity must fail' >&2
             exit 1
           fi
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_name":"Missing origin"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test; then
+            echo 'Missing site origin must fail' >&2
+            exit 1
+          fi
           printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.example.test","site_name":"Example"}' > "$work/mad4b-company-appearance-public.json"
           php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test
