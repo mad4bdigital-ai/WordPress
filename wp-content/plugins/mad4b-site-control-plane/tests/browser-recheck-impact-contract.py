@@ -50,3 +50,5 @@ assert "public_status_changed" in s
 
 assert "($check['page']??null)!==$url" in s
 assert "array_is_list($checks)" in s
+
+assert (Path(__file__).resolve().parent / "browser-page-receipt-runtime.php").exists()
