@@ -534,8 +534,27 @@ final class MAD4B_SCP_OAuth_Resource_Bridge {
 		return self::normalize_subjects( constant( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS' ) );
 	}
 
+	/** Dynamic only for this site's locally signed delegated subjects. */
+	public static function dynamic_local_subject_policy( $issuer ) {
+		$local = self::local_issuer();
+		return '' !== $local && is_string( $issuer ) && hash_equals( $local, $issuer )
+			&& class_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', false )
+			&& method_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', 'dynamic_subject_policy' )
+			&& MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy();
+	}
+
+	private static function native_subject_user_id( $issuer, $subject ) {
+		if ( ! self::dynamic_local_subject_policy( $issuer ) || ! is_string( $subject )
+			|| ! preg_match( '/^user:([1-9][0-9]*)$/D', $subject, $match ) ) return 0;
+		$id = (int) $match[1];
+		if ( (string) $id !== $match[1] || ! class_exists( 'MAD4B_SCP_Policy', false )
+			|| true !== MAD4B_SCP_Policy::can_connect_user( $id ) ) return 0;
+		return $id;
+	}
+
 	public static function subject_allowed( $issuer, $subject ) {
 		if ( ! is_string( $subject ) || '' === $subject || strlen( $subject ) > self::MAX_SUBJECT_BYTES || preg_match( '/[\s,]/', $subject ) ) return false;
+		if ( self::dynamic_local_subject_policy( $issuer ) ) return self::native_subject_user_id( $issuer, $subject ) > 0;
 		foreach ( self::allowed_subjects_for_issuer( $issuer ) as $allowed ) if ( hash_equals( $allowed, $subject ) ) return true;
 		return false;
 	}
@@ -693,9 +712,10 @@ final class MAD4B_SCP_OAuth_Resource_Bridge {
 			return self::unauthorized_response( $verified->get_error_code(), $verified->get_error_message(), $status_code, $resource );
 		}
 
-		$user_id = self::configured_user_id( $verified['issuer'] );
+		$dynamic_subject = self::dynamic_local_subject_policy( $verified['issuer'] );
+		$user_id = $dynamic_subject ? self::native_subject_user_id( $verified['issuer'], $verified['subject'] ) : self::configured_user_id( $verified['issuer'] );
 		$user = $user_id > 0 ? get_userdata( $user_id ) : false;
-		if ( ! $user || ! user_can( $user, 'manage_options' ) ) return self::unauthorized_response( 'mad4b_oauth_wp_subject_invalid', 'Configured OAuth WordPress subject is missing required capability.', 403 );
+		if ( ! $user || ( $dynamic_subject ? ! user_can( $user, 'read' ) : ! user_can( $user, 'manage_options' ) ) ) return self::unauthorized_response( 'mad4b_oauth_wp_subject_invalid', 'Configured OAuth WordPress subject is missing required capability.', 403 );
 		wp_set_current_user( $user_id );
 		$developer_resource = hash_equals( self::resource_identifier( 'mad4b-developer' ), $resource )
 			|| hash_equals( self::resource_identifier( 'mad4b-developer-breakglass' ), $resource );
@@ -1154,13 +1174,14 @@ final class MAD4B_SCP_OAuth_Resource_Bridge {
 
 	private static function subject_policy_ready( array $issuers ) {
 		if ( empty( $issuers ) ) return false;
-		foreach ( $issuers as $issuer ) if ( empty( self::allowed_subjects_for_issuer( $issuer ) ) ) return false;
+		foreach ( $issuers as $issuer ) if ( ! self::dynamic_local_subject_policy( $issuer ) && empty( self::allowed_subjects_for_issuer( $issuer ) ) ) return false;
 		return true;
 	}
 
 	private static function authority_users_ready( array $issuers ) {
 		if ( empty( $issuers ) ) return false;
 		foreach ( $issuers as $issuer ) {
+			if ( self::dynamic_local_subject_policy( $issuer ) ) continue;
 			$user_id = self::configured_user_id( $issuer );
 			$user = $user_id > 0 ? get_userdata( $user_id ) : false;
 			if ( ! $user || ! user_can( $user, 'manage_options' ) ) return false;

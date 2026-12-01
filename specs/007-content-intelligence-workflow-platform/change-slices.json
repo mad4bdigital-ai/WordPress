@@ -9818,6 +9818,19 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-native-oauth-connection-identity",
+      "semantic_unit": "Separate Site Profile UI from ordinary delegated local OAuth subject identity; preserve explicit host policy and existing privileged authorization",
+      "revert_boundary": "Revert the UI, native OAuth policy projection, subject resolution and paired regression together; do not weaken token, capability or site binding checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

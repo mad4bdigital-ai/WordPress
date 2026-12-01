@@ -28433,6 +28433,137 @@
       "coverage_reuse_rationale": "Existing update, recovery and rollout controls cover exact metadata-only restoration; no release admission, write grant or update replay is introduced.",
       "review_rationale": "Local WordPress lifecycle uses the immutable channel, exact installed inventory, archive SHA and the existing shared maintenance fence to restore a missing original manifest only. Existing manifest, invalid source, changed inventory and lost fence fail closed. No dependency on a VPS timer. PHP inventory/matcher fixtures and hotpath/post-update contracts passed in an isolated source fixture; network worker and live deployment acceptance remain unverified.",
       "execution_note": "PHP 8.5 lint, runtime-provenance-diagnostic-contract, post-update-bottleneck-hardening-contract and chatgpt-refresh-hotpath-contract passed on the candidate source."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php",
+      "source_blob_sha": "fdda73e5cf4c3ff75c6761681b0b85b4fd7c046c",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-02",
+        "SECURITY-01",
+        "TICKETS-01",
+        "UPDATES-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Exact-source CI reviewer — no independent site or release authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Remove editable legacy app/user inputs from Site Profile, preserve stored compatibility metadata and save authorization.",
+      "coverage_reuse_rationale": "Existing OAuth, site identity, admin and execution controls cover this bounded source change. Signature, issuer, audience, resource, scope, account and operation-specific authority remain required.",
+      "execution_note": "Exact source fixture on VPS passed PHP syntax, native dynamic/explicit host subject tests, original multi-user tenant and exact-client contracts, and OAuth autoconfiguration source contract. Live authentication and full CI not yet demonstrated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php",
+      "source_blob_sha": "61aaba54a5e31e47640933fafbeb398300834ca8",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Exact-source CI reviewer — no independent site or release authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Native delegated local OAuth configuration needs no compatibility owner or static allowlist when explicit host bindings are absent; existing explicit configurations and independent mode are retained.",
+      "coverage_reuse_rationale": "Existing OAuth, site identity, admin and execution controls cover this bounded source change. Signature, issuer, audience, resource, scope, account and operation-specific authority remain required.",
+      "execution_note": "Exact source fixture on VPS passed PHP syntax, native dynamic/explicit host subject tests, original multi-user tenant and exact-client contracts, and OAuth autoconfiguration source contract. Live authentication and full CI not yet demonstrated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
+      "source_blob_sha": "f09c87b5aac7efc540c054331b3588994ab89396",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Exact-source CI reviewer — no independent site or release authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Local consent and token refresh recheck actual WordPress account connection capability in native delegated mode; all existing OAuth protocol and privileged scope checks remain.",
+      "coverage_reuse_rationale": "Existing OAuth, site identity, admin and execution controls cover this bounded source change. Signature, issuer, audience, resource, scope, account and operation-specific authority remain required.",
+      "execution_note": "Exact source fixture on VPS passed PHP syntax, native dynamic/explicit host subject tests, original multi-user tenant and exact-client contracts, and OAuth autoconfiguration source contract. Live authentication and full CI not yet demonstrated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-oauth-resource-bridge.php",
+      "source_blob_sha": "7de52a976dd31b9f1344d805601fe60d6ce71c82",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Exact-source CI reviewer — no independent site or release authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Locally issued verified subject selects its exact WordPress user instead of a compatibility administrator. Strict numeric subject parsing, local issuer and native account checks, and original cryptographic verification remain.",
+      "coverage_reuse_rationale": "Existing OAuth, site identity, admin and execution controls cover this bounded source change. Signature, issuer, audience, resource, scope, account and operation-specific authority remain required.",
+      "execution_note": "Exact source fixture on VPS passed PHP syntax, native dynamic/explicit host subject tests, original multi-user tenant and exact-client contracts, and OAuth autoconfiguration source contract. Live authentication and full CI not yet demonstrated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-oauth-subject-user-bridge.php",
+      "source_blob_sha": "44d1540219fa842ec15ad5acededc02fbc957d68",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Exact-source CI reviewer — no independent site or release authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Verified subject mapper uses native delegated account eligibility only for the local dynamic policy, retaining existing external issuer, exact site and token checks.",
+      "coverage_reuse_rationale": "Existing OAuth, site identity, admin and execution controls cover this bounded source change. Signature, issuer, audience, resource, scope, account and operation-specific authority remain required.",
+      "execution_note": "Exact source fixture on VPS passed PHP syntax, native dynamic/explicit host subject tests, original multi-user tenant and exact-client contracts, and OAuth autoconfiguration source contract. Live authentication and full CI not yet demonstrated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-policy.php",
+      "source_blob_sha": "9e54e8ac57209fe8a6b808b311f99140f5ad1c44",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Exact-source CI reviewer — no independent site or release authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Native delegated connection policy uses actual WordPress capability, site origin and multisite membership; no privilege or operation-specific permission is granted.",
+      "coverage_reuse_rationale": "Existing OAuth, site identity, admin and execution controls cover this bounded source change. Signature, issuer, audience, resource, scope, account and operation-specific authority remain required.",
+      "execution_note": "Exact source fixture on VPS passed PHP syntax, native dynamic/explicit host subject tests, original multi-user tenant and exact-client contracts, and OAuth autoconfiguration source contract. Live authentication and full CI not yet demonstrated."
     }
   ],
   "code_change_rules": {

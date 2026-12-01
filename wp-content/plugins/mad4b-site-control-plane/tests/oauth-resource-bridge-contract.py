@@ -282,3 +282,66 @@ if "MAD4B_SCP_Local_OAuth_Server::status()" in runtime_identity:
     raise SystemExit("OAuth transport identity readiness must not call deep Local OAuth status")
 if "wp_safe_remote_get(" in runtime_identity:
     raise SystemExit("OAuth transport identity readiness must not perform outbound discovery")
+
+
+# Execute the actual local delegated account resolution and preserve explicit host restrictions.
+import subprocess
+php = r"""<?php
+define('ABSPATH', '/fixture/');
+function wp_parse_url($v,$c=-1){return parse_url($v,$c);}
+function sanitize_key($v){return strtolower(preg_replace('/[^a-z0-9_-]/i','',(string)$v));}
+function absint($v){return abs((int)$v);}
+function get_option($key,$default=false){return $default;}
+function apply_filters($hook,$value){return $value;}
+function has_filter($hook){return false;}
+function is_multisite(){return $GLOBALS['multisite']??false;}
+function is_user_member_of_blog($id){return $id!==8;}
+function get_userdata($id){return in_array($id,array(7,8,9),true)?(object)array('ID'=>$id):false;}
+function user_can($u,$cap){return $cap==='read' ? $u->ID!==9 : ($cap==='manage_options' && $u->ID===7);}
+function home_url($path=''){return 'https://fixture.example'.$path;}
+function untrailingslashit($s){return rtrim($s,'/');}
+function is_wp_error($v){return $v instanceof WP_Error;}
+class WP_Error {}
+class MAD4B_SCP_Site_Profile {
+ static function configured(){return true;}
+ static function origin_enrolled(){return $GLOBALS['origin']??true;}
+ static function site_urls_match_enrollment(){return $GLOBALS['urls']??true;}
+ static function oauth_enabled(){return true;}
+ static function user_is_enrolled($id){return $id===7;}
+ static function current_environment(){return 'staging';}
+}
+function check($v,$label){if(!$v){fwrite(STDERR,$label.PHP_EOL);exit(1);}}
+require $argv[1].'/class-mad4b-scp-policy.php';
+require $argv[1].'/class-mad4b-scp-staging-oauth-autoconfig.php';
+require $argv[1].'/class-mad4b-scp-local-oauth-server.php';
+require $argv[1].'/class-mad4b-scp-oauth-resource-bridge.php';
+if(($argv[2]??'')==='explicit') define('MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS',array('user:7'));
+$a=new ReflectionMethod('MAD4B_SCP_Staging_OAuth_Autoconfig','native_subject_policy_available');
+if(PHP_VERSION_ID<80100)$a->setAccessible(true);
+if(($argv[2]??'')==='explicit'){check($a->invoke(null)===false,'explicit host allowlist must win');echo 'explicit host policy: PASS'.PHP_EOL;exit;}
+check($a->invoke(null)===true,'native default');
+$apply=new ReflectionMethod('MAD4B_SCP_Staging_OAuth_Autoconfig','apply_local_oauth_configuration');
+if(PHP_VERSION_ID<80100)$apply->setAccessible(true);
+$issuer='https://fixture.example/oauth/mcp';
+check($apply->invoke(null,$issuer,array(),0,false)===true,'no owner ID bootstrap');
+check(!defined('MAD4B_MCP_OAUTH_WP_USER_ID') && !defined('MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS'),'no artificial owner or subject list');
+$b='MAD4B_SCP_OAuth_Resource_Bridge';
+check($b::dynamic_local_subject_policy($issuer),'local dynamic mode');
+check(!$b::dynamic_local_subject_policy('https://external.example/oauth'),'external issuer remains separate');
+check($b::subject_allowed($issuer,'user:7') && $b::subject_allowed($issuer,'user:8'),'different actual WP subjects');
+foreach(array('user:9','user:10','user:0','user:08','user:99999999999999999999999999','tenant:7') as $id)check(!$b::subject_allowed($issuer,$id),'denied '.$id);
+$m=new ReflectionMethod($b,'native_subject_user_id');if(PHP_VERSION_ID<80100)$m->setAccessible(true);
+check($m->invoke(null,$issuer,'user:8')===8,'no administrator remapping');
+$auth=new ReflectionMethod('MAD4B_SCP_Local_OAuth_Server','user_authorized');if(PHP_VERSION_ID<80100)$auth->setAccessible(true);
+check($auth->invoke(null,8)===true && $auth->invoke(null,9)===false,'consent/token authorization follows capability');
+$GLOBALS['multisite']=true;check(!$b::subject_allowed($issuer,'user:8'),'foreign multisite member denied');$GLOBALS['multisite']=false;
+$GLOBALS['urls']=false;check(!$b::subject_allowed($issuer,'user:8'),'site origin mismatch denied');$GLOBALS['urls']=true;
+$GLOBALS['origin']=false;check(!$b::subject_allowed($issuer,'user:8'),'unbound site denied');
+echo 'native dynamic OAuth subjects: PASS'.PHP_EOL;
+"""
+for mode in ("native","explicit"):
+    subprocess.run(["php","--",str(root/"includes"),mode],input=php,text=True,check=True)
+admin = (root / "includes/class-mad4b-scp-site-profile-admin.php").read_text(encoding="utf-8")
+assert 'name="chatgpt_app_id"' not in admin
+assert 'name="oauth_user_ids"' not in admin
+assert "Verified OAuth client and WordPress account" in admin
