@@ -40,6 +40,8 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const response=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});
      if(!response.ok)throw Error('impact_read_failed');
      const impact=await response.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
+     if(impact.pages.length>250)throw Error('impact_page_limit_exceeded');
+     if(impact.next_cursor!=null&&impact.pages.length===0)throw Error('impact_empty_continuation');
      if(impact.total!==undefined){if(!Number.isSafeInteger(impact.total)||impact.total<0||(total!==null&&impact.total!==total))throw Error('impact_inventory_changed');total=impact.total;}
      if(digest!==null&&impact.scope_digest!==digest)throw Error('impact_inventory_changed');
      digest=impact.scope_digest??null;
@@ -58,6 +60,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      if(total!==null&&pages.size>total)throw Error('impact_inventory_overflow');
      if(impact.next_cursor===null||impact.next_cursor===undefined){
       if(total!==null&&pages.size!==total)throw Error('impact_inventory_incomplete');
+      if(total!==null&&cursor+impact.pages.length!==total)throw Error('impact_terminal_cursor_gap');
       break;
      }
      if(!Number.isSafeInteger(impact.next_cursor)||impact.next_cursor<=cursor||(total!==null&&impact.next_cursor>=total))throw Error('impact_cursor_invalid');

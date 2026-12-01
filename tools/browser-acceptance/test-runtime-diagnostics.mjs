@@ -106,3 +106,14 @@ let gapProbes=0;
 const gap=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/one/'],total:4,scope_digest:'gap',complete:true,next_cursor:3}:{contract:'mad4b.browser-recheck-queue.v1',requests:{gap:{reason:'template_changed',generation:'g'}}}}),run:async()=>{gapProbes++;return {receipt:{recheck_acknowledged:true}};}});
 assert.equal(gap[0].status,'retry_required');assert.equal(gapProbes,0);
 console.log('PASS reject impact cursor gaps without probing');
+
+for(const invalid of [
+ {pages:[],total:2,scope_digest:'d',complete:true,next_cursor:1},
+ {pages:['https://target.example/one/'],total:2,scope_digest:'d',complete:true,next_cursor:2},
+ {pages:Array.from({length:251},(_,i)=>`https://target.example/${i}/`),total:251,scope_digest:'d',complete:true,next_cursor:null},
+]){
+ let probes=0;
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?invalid:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{probes++;return {receipt:{recheck_acknowledged:true}};}});
+ assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
+}
+console.log('PASS reject empty continuation and oversized impact pages');
