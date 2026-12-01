@@ -195,7 +195,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
-            if(!empty($type->has_archive))$add(get_post_type_archive_link($type->name));
+            if(!empty($type->has_archive)){
+                $archive_link=get_post_type_archive_link($type->name);
+                if(!is_string($archive_link)||$archive_link==='')$blockers[]='public_archive_link_resolution_failed:'.$type->name;
+                else $add($archive_link);
+            }
             // Enumerate every published public object in deterministic, bounded SQL pages.
             $last_post_id=0;
             do{

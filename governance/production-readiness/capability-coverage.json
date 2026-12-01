@@ -29170,6 +29170,26 @@
       "review_rationale": "Restrict browser taxonomy enumeration to WordPress viewable public taxonomies to avoid non-routable taxonomy URLs in impact scope; retain dynamic taxonomy discovery.",
       "coverage_reuse_rationale": "Existing browser impact and localization controls apply.",
       "execution_note": "PHP lint, impact contract and receipt runtime pass; live integration remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "519b2f1f613471dd64fdf18716be4510c0428a45",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Do not silently skip public viewable post-type archives when WordPress fails to resolve their archive links. Keep impact scope incomplete until link resolution is restored.",
+      "coverage_reuse_rationale": "Existing browser impact and localization controls apply.",
+      "execution_note": "PHP lint, impact contract, nine runtime receipt cases, browser runner tests pass; live WordPress integration remains required."
     }
   ],
   "code_change_rules": {
