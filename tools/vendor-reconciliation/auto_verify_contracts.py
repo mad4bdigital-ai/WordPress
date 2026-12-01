@@ -18,6 +18,15 @@ def validate(candidate, observed, packages):
     downloaded = {p["slug"]: p for p in packages.get("packages", [])}
     if not rows or len(rows) != len(downloaded) or set(runtime) != set(downloaded):
         failures.append("inventory_mismatch")
+    if combined is not None:
+        all_abilities = set(combined.get("abilities", []))
+        all_routes = set(combined.get("rest_routes", []))
+        for row in rows:
+            slug = row.get("slug", "")
+            for field, present in (("abilities", all_abilities), ("rest_routes", all_routes)):
+                missing = set(row.get("probes", {}).get(field, [])) - present
+                if missing:
+                    failures.append(f"combined_runtime_missing:{slug}:{field}:{len(missing)}")
     seen = set()
     for row in rows:
         slug = row.get("slug")
@@ -53,10 +62,11 @@ def main():
     p = argparse.ArgumentParser()
     for name in ("candidate", "observed", "packages", "output"):
         p.add_argument("--" + name, type=pathlib.Path, required=True)
+    p.add_argument("--combined", type=pathlib.Path, required=True)
     a = p.parse_args()
     try:
         result = validate(json.loads(a.candidate.read_text()), json.loads(a.observed.read_text()),
-                          json.loads(a.packages.read_text()))
+                          json.loads(a.packages.read_text()), json.loads(a.combined.read_text()))
     except (OSError, ValueError, TypeError, KeyError) as exc:
         result = {"schema_version": 1, "runtime_verified": False,
                   "approved_for_deployment": False, "failures": ["invalid_input:" + str(exc)]}
