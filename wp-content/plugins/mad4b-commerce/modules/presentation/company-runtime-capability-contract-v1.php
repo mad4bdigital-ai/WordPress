@@ -62,9 +62,8 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
      * original Commerce boot lane; occupancy is requested lazily by consumers.
      */
     public static function load_form6_stay_provider(bool $withStay = false): bool {
-        $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
-        $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
-        if ($withStay ? !$commerce : (!$commerce && !$presentation)) return false;
+        $mode = self::runtime_mode();
+        if ($withStay ? $mode !== 'commerce' : !in_array($mode, ['commerce','presentation'], true)) return false;
         $plan = [
             'adapters/presentation-form6-occupancy-policy-v1.php' => [
                 'shared_form6_verified_rate_parent_v1','shared_form6_stay_ui_contract_v1',

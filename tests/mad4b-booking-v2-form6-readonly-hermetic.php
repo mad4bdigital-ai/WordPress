@@ -8,7 +8,7 @@ if(str_starts_with($mode,'stay-provider-')){
  $portable=$plugin.'/legacy-mu-tree';
  define('WPMU_PLUGIN_DIR',$mode==='stay-provider-legacy'?$portable:__DIR__.'/missing-fixture-mu');
  if(!in_array($mode,['stay-provider-presentation','stay-provider-disabled'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
- if($mode==='stay-provider-presentation')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ if(in_array($mode,['stay-provider-presentation','stay-provider-conflict'],true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
  $GLOBALS['callbacks']=[];$GLOBALS['hook_names']=[];
  require $plugin.'/modules/presentation/company-runtime-capability-contract-v1.php';
  $c=MAD4B_Company_Runtime_Capability_Contract_V1::class;
