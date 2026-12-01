@@ -23,7 +23,6 @@ $originalPolicy = MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-conte
 if (is_readable($originalPolicy) && !class_exists('Presentation_Policy_Context_v1', false)) {
     require_once $originalPolicy;
 }
-$root = WPMU_PLUGIN_DIR . '/shared-product-core/';
 $modules = [
     'core.php',
     'adapters/presentation-context-registry-v2.php',
@@ -43,7 +42,25 @@ $modules = [
     'pricing/price-presenter.php',
     'pricing/price-resolver.php',
 ];
-foreach ($modules as $relative) {
+// Commerce owns the shared provider tree. Resolve a single complete group,
+// including the two source-native nested includes, without changing admission.
+$dependencies = ['adapters/company-term-eligibility-v1.php','admin/pricing-policy-readiness.php'];
+$group = array_merge($modules, $dependencies);
+$contract = WP_PLUGIN_DIR . '/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+if (!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false) && is_readable($contract)) require_once $contract;
+$root = is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_provider_root'])
+    ? MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root($group)
+    : WPMU_PLUGIN_DIR . '/shared-product-core/';
+if ($root === null) return;
+$alternate = $root === WPMU_PLUGIN_DIR . '/shared-product-core/'
+    ? WP_PLUGIN_DIR . '/mad4b-commerce/legacy-mu-tree/shared-product-core/'
+    : WPMU_PLUGIN_DIR . '/shared-product-core/';
+$included = array_fill_keys(get_included_files(), true);
+foreach ($group as $relative) {
+    $other = realpath($alternate . $relative);
+    if ($other !== false && $other !== realpath($root . $relative) && isset($included[$other])) return;
+}
+foreach ($group as $relative) {
     $file = $root . $relative;
     if (!is_file($file) || !is_readable($file)) {
         // Keep the original WordPress site alive if a company bundle is

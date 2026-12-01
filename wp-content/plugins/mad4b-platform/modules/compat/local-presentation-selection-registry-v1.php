@@ -71,11 +71,18 @@ add_action('wp_enqueue_scripts',static function():void {
  $pricingMode=class_exists('Shared_Tour_Pricing_Entry_v1')
   ?(Shared_Tour_Pricing_Entry_v1::inspect($rateSourceTour)['effective_mode']??'inquiry')
   :($allowedRateIds?'existing_rates':'inquiry');
- $file=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js';
- if(!is_readable($file))return;
+ $contract=WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+ if(!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)&&is_readable($contract))require_once $contract;
+ if(is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_asset'])){
+  $asset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-selection-state-v1.js');
+ }else{
+  $path=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js';
+  $asset=is_file($path)&&is_readable($path)?['url'=>content_url('mu-plugins/shared-product-core/assets/presentation-selection-state-v1.js'),'version'=>(string)filemtime($path)]:null;
+ }
+ if($asset===null)return;
  $handle='shared-presentation-selection-v1';
- wp_register_script($handle,content_url('mu-plugins/shared-product-core/assets/presentation-selection-state-v1.js'),
-   [],(string)filemtime($file),true);
+ wp_register_script($handle,$asset['url'],
+   [],$asset['version'],true);
  wp_add_inline_script($handle,'window.SharedPresentationSelectionConfigV1='.
    wp_json_encode(['tourId'=>$tour,'schemaVersion'=>'1.0.0','allowedRateIds'=>$allowedRateIds,'allowedExtraTourIds'=>$allowedExtras,
     'allowedTransportGroups'=>$allowedTransportGroups,
