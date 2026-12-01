@@ -46,7 +46,14 @@ if($case==='legacy_redirect'){
  function get_term_link($term){return $GLOBALS['url'];}
  require $root.'/modules/compat/destination-compatibility-runtime.php';
  function expect_target($uri,$expected){if(mad4b_legacy_destination_redirect_target_v1($uri)!==$expected)throw new RuntimeException('redirect target '.$uri);}
- if(mad4b_legacy_destination_redirect_map_v1()!==null)throw new RuntimeException('absent map changes existing migration');
+ if(mad4b_legacy_destination_redirect_map_v1()!==null)throw new RuntimeException('unexpected alias map');
+ // No implicit historical target or language handler remains.
+ foreach(['/locations','/locations/east-bank-of-the-nile-river-in-luxor',
+   '/fr/locations/rive-est-du-nil-a-louxor','/ar/locations/مدينة'] as $uri)expect_target($uri,'');
+ if(isset($GLOBALS['hooks']['template_redirect'][0])||
+    isset($GLOBALS['hooks']['template_redirect'][-11000])||
+    isset($GLOBALS['hooks']['init'][50]))throw new RuntimeException('historical fixed redirect still registered');
+ if(count($GLOBALS['hooks']['template_redirect'][-12000]??[])!==1)throw new RuntimeException('optional explicit alias handler absent');
  $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=['/locations'=>912,'/es/locations/ciudad'=>912,'/locations/مدينة'=>912,'/locations/wrong'=>913];
  expect_target('/locations/','https://fixture.invalid/destination/fixture/');
  expect_target('/es/locations/ciudad?x=1','https://fixture.invalid/destination/fixture/');
