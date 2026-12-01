@@ -29210,25 +29210,6 @@
       "review_rationale": "Fail closed on filtered public URLs, including WPML cross-domain language URLs, rather than falsely completing browser scope after silently dropping non-same-origin routes.",
       "coverage_reuse_rationale": "Existing browser scope, security and localization controls apply.",
       "execution_note": "PHP lint, impact contract, runtime receipts and Node browser tests pass. Multi-origin browser delivery requires explicit future trust design."
-    },
-    {
-      "path": "tools/browser-acceptance/runtime-diagnostics-runner.mjs",
-      "source_blob_sha": "60afe39a65b2ff7a4061a3fc48d5cd10376c4498",
-      "control_ids": [
-        "AI-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "tools/browser-acceptance/test-runtime-diagnostics.mjs"
-      ],
-      "owner_role": "Technical CI review only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Apply the same URL hygiene to page-specific recheck queue entries as paginated impact URLs, rejecting cross-origin, query, fragment, credentials and insecure protocol before browser navigation.",
-      "coverage_reuse_rationale": "Existing browser acceptance and security controls apply.",
-      "execution_note": "Node browser runtime regression tests pass; live integration pending."
     }
   ],
   "code_change_rules": {
