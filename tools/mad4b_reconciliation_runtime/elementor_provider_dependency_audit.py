@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Read-only provider readiness: do not equate shortcode registration with rendering readiness."""
+import json,importlib.util,subprocess,shlex,pathlib
+R=pathlib.Path('/opt/mad4b-company-transport/reconciliation-runtime-v1/runs')
+sp=importlib.util.spec_from_file_location('transport','/opt/mad4b-company-transport/registry-remote-v1/registry_remote.py');t=importlib.util.module_from_spec(sp);sp.loader.exec_module(t)
+b,h,_,_=t.ssh_base('hosting-2:staging');root=t.TARGETS['hosting-2:staging']['root']
+php='''$groups=["currency_price"=>["pricing_post_currency_display","pricing_public_fx_rate"],"rate_field"=>["pricing_audience_quote","pricing_audience_display"],"booking_preview"=>["shared_product_booking_modes_from_taxonomy"],"seasonal"=>["shared_offer_seasonal_selection"],"global_offer"=>["global_offer_resolved","global_offer_product_eligible"],"extra_labels"=>["shared_presentation_primary_tour_post_v1"]];$out=[];foreach($groups as $name=>$functions){$present=[];$missing=[];foreach($functions as $f){$present[$f]=function_exists($f);if(!$present[$f])$missing[]=$f;}$out[$name]=["functions"=>$present,"ready"=>!$missing,"missing"=>$missing];}$m=class_exists("Jet_Engine\\\\Modules\\\\Custom_Content_Types\\\\Module",false)?\\Jet_Engine\\Modules\\Custom_Content_Types\\Module::instance()->manager:null;$c=$m?$m->get_content_types("media_rights"):false;$out["media_rights"]=["shortcode_registered"=>shortcode_exists("mad4b_media_credits"),"cct_registered"=>(bool)$c,"ready"=>shortcode_exists("mad4b_media_credits")&&(bool)$c];$out["runtime_mode"]=class_exists("MAD4B_Company_Runtime_Capability_Contract_V1")?MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode():"unknown";echo "DEPENDENCY_AUDIT:".wp_json_encode($out);'''
+z=subprocess.run(b+[h,'wp --path='+shlex.quote(root)+' eval '+shlex.quote(php)],capture_output=True,text=True,timeout=100)
+line=next((x.split('DEPENDENCY_AUDIT:',1)[1] for x in z.stdout.splitlines() if 'DEPENDENCY_AUDIT:' in x),None)
+if z.returncode or line is None:raise RuntimeError(z.stdout[-1500:]+z.stderr[-500:])
+result=json.loads(line);(R/'elementor-provider-dependency-audit-20261201.json').write_text(json.dumps(result,indent=2,ensure_ascii=False));print(json.dumps(result,ensure_ascii=False))
