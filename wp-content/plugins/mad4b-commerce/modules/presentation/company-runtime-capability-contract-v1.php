@@ -26,6 +26,47 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         ];
     }
 
+    /**
+     * Resolve the existing selected pricing group without mixing legacy and
+     * relocated trees. Path resolution never selects a runtime mode.
+     */
+    public static function shared_pricing_root(array $files): ?string {
+        if (!$files) return null;
+        foreach ($files as $file) {
+            if (!is_string($file) || !preg_match('/^[a-zA-Z0-9._-]+\.php$/D', $file)) return null;
+        }
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/pricing/';
+        $legacyPresent = false;
+        foreach ($files as $file) {
+            if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;
+        }
+        $root = $legacyPresent ? $legacy : $portable;
+        foreach ($files as $file) {
+            if (!is_file($root . $file) || !is_readable($root . $file) || is_link($root . $file)) return null;
+        }
+        return $root;
+    }
+
+    /** Original read-only price projection providers, owned by Commerce. */
+    public static function presentation_projection_load_plan(): array {
+        if (self::runtime_mode() !== 'presentation') return [];
+        return [
+            ['file'=>'currency-provider.php','symbols'=>['pricing_public_fx_snapshot','pricing_public_fx_rate']],
+            ['file'=>'rate-locale-policy.php','symbols'=>['shared_product_rate_locale_decision']],
+            ['file'=>'jetengine-policy-provider.php','symbols'=>['shared_product_jet_policy_raw','shared_product_jet_policy_raw_uncached','shared_product_jet_policy_json','shared_product_financial_policies','shared_product_mode_policy_defaults_v1','shared_product_apply_mode_defaults_v1','shared_product_mode_policies','shared_product_mode_policies_uncached','shared_product_structured_policy_rows','shared_product_structured_mode_policies','shared_product_structured_financial_policies','shared_product_validate_policy_contract']],
+            ['file'=>'source-resolution-policy.php','symbols'=>['shared_product_price_source_policy','shared_product_price_source_policy_uncached','shared_product_resolve_price_sources']],
+            ['file'=>'group-tier-policy.php','symbols'=>['shared_product_group_tier_preview','shared_product_group_tier_from_taxonomy']],
+            ['file'=>'price-presenter.php','symbols'=>['pricing_display_currency','pricing_currency_convert','pricing_currency_markup','pricing_post_currency_display']],
+            ['file'=>'rate-date-eligibility-readonly-v1.php','symbols'=>['shared_product_booking_v2_rate_iso','shared_product_booking_v2_rate_effective_window','shared_product_booking_v2_rate_covers_date','shared_product_booking_v2_rate_covers_window']],
+            ['file'=>'price-resolver.php','symbols'=>['pricing_price_amount','shared_product_card_date_policy','pricing_rate_presentation','pricing_price_html','pricing_tour_price_projection']],
+        ];
+    }
+
+    public static function load_presentation_projection_group(): string {
+        return self::load_function_group(self::presentation_projection_load_plan());
+    }
+
     /** Existing presentation-only preview group. Preserve original include order. */
     public static function presentation_preview_load_plan(): array {
         if (self::runtime_mode() !== 'presentation') return [];
@@ -40,18 +81,21 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
 
     /** Preflight the whole existing group before including any absent provider. */
     public static function load_presentation_preview_group(): string {
-        $plan = self::presentation_preview_load_plan();
+        return self::load_function_group(self::presentation_preview_load_plan());
+    }
+
+    private static function load_function_group(array $plan): string {
         if (!$plan) return 'not_applicable';
-        $root = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
         $pending = [];
         foreach ($plan as $provider) {
             $count = count(array_filter($provider['symbols'], 'function_exists'));
             if ($count === count($provider['symbols'])) continue;
             if ($count !== 0) return 'partial_provider_conflict';
-            $file = $root . $provider['file'];
-            if (!is_readable($file) || !is_file($file)) return 'provider_missing';
             $pending[] = $provider;
         }
+        if (!$pending) return 'symbols_available';
+        $root = self::shared_pricing_root(array_column($pending, 'file'));
+        if ($root === null) return 'provider_missing';
         foreach ($pending as $provider) {
             require_once $root . $provider['file'];
             foreach ($provider['symbols'] as $symbol) {

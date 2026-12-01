@@ -56,8 +56,18 @@ final class MAD4B_JetEngine_Brand_Dynamic_Tag_Bridge {
         if(!self::ready()||
             !class_exists('Elementor\Core\DynamicTags\Tag')||
             !class_exists('Elementor\Modules\DynamicTags\Module'))return;
-        require_once WPMU_PLUGIN_DIR . '/brand-options-tags/elementor-tags.php';
-        if(!class_exists('MAD4B_JetEngine_Option_Text_Tag'))return;
+        // The portable module owns its relocated definitions. Retain the
+        // original MU path for installations that still use the legacy layout.
+        if(!class_exists('MAD4B_JetEngine_Option_Text_Tag', false) &&
+            !class_exists('MAD4B_JetEngine_Option_Image_Tag', false)) {
+            $portable=dirname(__DIR__,2).'/legacy-mu-tree/brand-options-tags/elementor-tags.php';
+            $legacy=WPMU_PLUGIN_DIR.'/brand-options-tags/elementor-tags.php';
+            $file=is_readable($portable)?$portable:(is_readable($legacy)?$legacy:null);
+            if(!$file)return;
+            require_once $file;
+        }
+        if(!class_exists('MAD4B_JetEngine_Option_Text_Tag',false)||
+            !class_exists('MAD4B_JetEngine_Option_Image_Tag',false))return;
         $manager->register_group('mad4b-jetengine-options',[
             'title'=>'MAD4B · JetEngine Options Pages'
         ]);

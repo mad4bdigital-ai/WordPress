@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.5
+ * Version: 0.1.6
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -24,14 +24,15 @@ require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
 // It must remain available even when checkout/supplier Commerce Runtime is
 // disabled. Never load a financial mutation adapter from this boot path.
 add_action('plugins_loaded', static function (): void {
-    $root = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
+    $pending = [];
     foreach (MAD4B_Company_Runtime_Capability_Contract_V1::shared_preview_load_plan() as $provider) {
         $loaded = $provider['kind'] === 'function'
             ? function_exists($provider['symbol']) : class_exists($provider['symbol'], false);
-        if (!$loaded && is_readable($root . $provider['file'])) {
-            require_once $root . $provider['file'];
-        }
+        if (!$loaded) $pending[] = $provider;
     }
+    $root = MAD4B_Company_Runtime_Capability_Contract_V1::shared_pricing_root(array_column($pending, 'file'));
+    if ($root === null) return;
+    foreach ($pending as $provider) require_once $root . $provider['file'];
 }, 10);
 
 require_once __DIR__ . '/modules/presentation/extra-selection-ui.php';
@@ -48,6 +49,7 @@ require_once __DIR__ . '/modules/presentation/company-system-appearance-v1.php';
 require_once __DIR__ . '/modules/presentation/company-admin-ui-translation-contentjobs-v1.php';
 require_once __DIR__ . '/modules/presentation/local-presentation-selection-registry-v1.php';
 add_action('plugins_loaded', static function (): void {
+    MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_projection_group();
     MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_preview_group();
 }, 12);
 // The native Fluent Forms and Woo travel-logistics adapter is part of the
@@ -101,8 +103,11 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.4';
+ public const VERSION='0.1.6';
  public static function installed():bool {return true;}
 }
 
 require_once __DIR__.'/modules/presentation/company-mode-pricing-defaults-v1.php';
+
+require_once __DIR__.'/modules/presentation/native-component-price-loader.php';
+add_action('plugins_loaded', [MAD4B_Native_Component_Price_Loader_V1::class,'boot'], 26);

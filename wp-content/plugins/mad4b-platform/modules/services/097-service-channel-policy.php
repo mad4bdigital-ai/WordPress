@@ -6,7 +6,9 @@
  * `active_services` retains its historical public+tour behavior until a mode
  * has explicitly been saved. Unit and Rate CPTs inherit their owner service.
  */
-if(!defined('ABSPATH')||(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED))return;
+if(!defined('ABSPATH'))return;
+if(!(defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true)
+   && !(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true))return;
 function service_channel_owner($key){
  $types=[
   'tours'=>'tours','tours-and-activities'=>'tours','tour-rates'=>'tours',

@@ -9,6 +9,15 @@ on:
       - 'wp-content/plugins/mad4b-commerce/modules/presentation/**'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/**'
       - 'tests/mad4b-company-runtime-capability-hermetic.php'
+      - 'wp-content/plugins/mad4b-platform/mad4b-platform.php'
+      - 'wp-content/plugins/mad4b-platform/includes/class-mad4b-native-presentation-loader.php'
+      - 'wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/354-mad4b-jetengine-brand-dynamic-tags.php'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/product-navigation.php'
+      - 'tests/mad4b-native-presentation-loader-hermetic.php'
+      - 'tests/mad4b-native-component-price-loader-hermetic.php'
+      - 'tests/mad4b-native-service-policy-hermetic.php'
+      - 'tests/mad4b-presentation-projection-native-hermetic.php'
       - 'tests/mad4b-booking-v2-form6-readonly-hermetic.php'
       - 'tests/test_company_core_parity.py'
       - 'tools/verify-company-core-parity.py'
@@ -49,6 +58,16 @@ jobs:
                 php tests/mad4b-company-runtime-capability-hermetic.php "$mode" "$policy" | grep -q "\"passed\":true"
               done
             done
+            for mode in independent navigation partial late; do
+              php tests/mad4b-native-presentation-loader-hermetic.php "$mode"
+            done
+            for mode in presentation commerce disabled conflict missing partial late; do
+              php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
+            done
+            for mode in presentation existing partial disabled commerce conflict; do
+              php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
+            done
+            php tests/mad4b-native-service-policy-hermetic.php
             for mode in commerce presentation presentation_unadmitted disabled; do
               php tests/mad4b-booking-v2-form6-readonly-hermetic.php "$mode" | grep -q "\"passed\":true"
             done
