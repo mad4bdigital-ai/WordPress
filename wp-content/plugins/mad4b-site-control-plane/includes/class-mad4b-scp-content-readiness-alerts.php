@@ -38,6 +38,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
         // Taxonomy archives and term relationships can change without save_post.
         add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
         add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
@@ -53,6 +54,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
         if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_post_status_changed($new_status,$old_status,$post) {
+        if(!$post instanceof WP_Post||$new_status===$old_status)return;
+        // save_post handles edits to already published content. Transitions cover
+        // deletion/unpublishing and newly public routes that alter archive coverage.
+        if($new_status!=='publish'&&$old_status!=='publish')return;
+        if($post->post_type==='elementor_library')self::queue_browser_recheck('template_status_changed',(int)$post->ID);
+        elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_status_changed',0);
     }
     public static function browser_term_changed($term_id,$term_taxonomy_id,$taxonomy) {
         if(is_string($taxonomy)&&taxonomy_exists($taxonomy)&&is_taxonomy_viewable($taxonomy))

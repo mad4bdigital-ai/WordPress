@@ -28965,6 +28965,26 @@
       "review_rationale": "Public taxonomy create/update/delete and published post term-relationship changes now enqueue browser scope rechecks even without save_post; private taxonomies are excluded.",
       "coverage_reuse_rationale": "Existing browser integrity and localization controls apply.",
       "execution_note": "PHP lint and source contract passed; live WordPress hook invocation and Elementor condition resolution remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "9eda5e7b154cb6609cf55a1b1ba4e48a9b1072ff",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "WordPress publication state transitions invalidate browser scope when public routes are added or removed, including Elementor template unpublishing.",
+      "coverage_reuse_rationale": "Existing browser integrity and localization controls apply.",
+      "execution_note": "PHP lint and source contract pass; WordPress runtime transition integration remains pending."
     }
   ],
   "code_change_rules": {

@@ -43,3 +43,7 @@ for token in ("static $request_snapshots=[]", "if(isset($request_snapshots[$id])
 for hook in ("created_term", "edited_term", "delete_term", "set_object_terms"):
     assert "add_action('"+hook+"'" in s, hook
 assert "is_taxonomy_viewable($taxonomy)" in s
+
+assert "add_action('transition_post_status'" in s
+assert "browser_post_status_changed($new_status,$old_status,$post)" in s
+assert "public_status_changed" in s
