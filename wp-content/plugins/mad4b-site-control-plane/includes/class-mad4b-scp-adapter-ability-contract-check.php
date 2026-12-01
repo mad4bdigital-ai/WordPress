@@ -27,7 +27,19 @@ final class MAD4B_SCP_Adapter_Ability_Contract_Check {
 					$meta = method_exists( $ability, 'get_meta' ) ? $ability->get_meta() : array();
 					$meta = is_array( $meta ) ? $meta : array();
 					$actual_surface = isset( $meta['mcp']['surface'] ) ? (string) $meta['mcp']['surface'] : '';
-					if ( $actual_surface !== (string) $surface ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'surface_mismatch', 'declared' => $surface, 'registered' => $actual_surface );
+					// A native provider may expose a bounded read-only WordPress Ability
+					// without MAD4B-specific MCP metadata. Accept its declared read
+					// projection only when the provider owns the Ability and both
+					// immutable WordPress annotations prove the read-only boundary.
+					$annotations = isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : array();
+					$category = method_exists( $ability, 'get_category' ) ? $ability->get_category() : null;
+					$native_read_projection = 'read' === (string) $surface
+						&& '' === $actual_surface
+						&& is_string( $category ) && '' !== $category
+						&& 'mad4b-' . $adapter->id() !== $category
+						&& true === ( $annotations['readonly'] ?? null )
+						&& false === ( $annotations['destructive'] ?? null );
+					if ( $actual_surface !== (string) $surface && ! $native_read_projection ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'surface_mismatch', 'declared' => $surface, 'registered' => $actual_surface );
 					$expected_rollback = isset( $contracts[ $name ] ) ? (string) $contracts[ $name ] : '';
 					$actual_rollback = isset( $meta['mcp']['mad4b_reversible_contract'] ) ? (string) $meta['mcp']['mad4b_reversible_contract'] : '';
 					if ( $expected_rollback !== $actual_rollback ) $adapter_ability_contract_drift[] = array( 'adapter' => $adapter->id(), 'ability' => $name, 'reason' => 'rollback_metadata_mismatch', 'declared' => $expected_rollback, 'registered' => $actual_rollback );
