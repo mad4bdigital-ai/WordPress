@@ -495,6 +495,40 @@ final class MAD4B_SCP_Self_Update {
 		return $status;
 	}
 
+    /**
+     * Local metadata observation only. Presence is not package integrity,
+     * release trust, recovery eligibility or authority to replace files.
+     * Shared by live and cached update diagnostics without network activity.
+     */
+    private static function local_package_observation() {
+        $state = 'root_unavailable';
+        if ( defined( 'MAD4B_SCP_DIR' ) ) {
+            $root = rtrim( MAD4B_SCP_DIR, '/\\' );
+            if ( is_dir( $root ) && ! is_link( $root ) ) {
+                $target = $root . '/MAD4B-BUILD-PROVENANCE.json';
+                clearstatcache( true, $target );
+                if ( is_link( $target ) ) $state = 'unexpected_link';
+                elseif ( ! file_exists( $target ) ) $state = 'missing';
+                elseif ( ! is_file( $target ) || ! is_readable( $target ) ) $state = 'unreadable_or_invalid_type';
+                else $state = 'present_unverified';
+            }
+        }
+        $history = function_exists( 'get_option' ) ? get_option( self::PROVENANCE_RECOVERY_STATUS, array() ) : array();
+        $history_state = is_array( $history ) && is_string( $history['state'] ?? null )
+            ? substr( sanitize_key( $history['state'] ), 0, 96 ) : '';
+        return array(
+            'contract' => 'mad4b.local-package-observation.v1',
+            'provenance_file_state' => $state,
+            'last_recovery_state' => '' !== $history_state ? $history_state : 'not_recorded',
+            'site_profile_required_for_observation' => false,
+            'integrity_verified' => false,
+            'outbound_network_performed' => false,
+            'read_only' => true,
+            'mutation_performed' => false,
+            'authorizing' => false,
+        );
+    }
+
 	private static function recovery_status_projection() {
 		$status = function_exists( 'get_option' ) ? get_option( self::RECOVERY_STATUS_OPTION, array() ) : array();
 		if ( ! is_array( $status ) ) return array();
@@ -994,6 +1028,7 @@ final class MAD4B_SCP_Self_Update {
 			'production_remote_native_pull_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
 			'last_update_attempt' => self::last_update_attempt_projection(),
 			'recovery_update' => self::recovery_status_projection(),
+			'local_package_observation' => self::local_package_observation(),
 			'mutation_performed' => false,
 			'authorizing' => false,
 		);
@@ -1064,6 +1099,7 @@ final class MAD4B_SCP_Self_Update {
 			'production_remote_native_pull_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
 			'last_update_attempt' => self::last_update_attempt_projection(),
 			'recovery_update' => self::recovery_status_projection(),
+			'local_package_observation' => self::local_package_observation(),
 			'mutation_performed' => false,
 			'authorizing' => false,
 		);
