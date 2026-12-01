@@ -2,6 +2,30 @@
 /** Compatibility adapter for existing module activation, not an authority or feature registry. */
 defined('ABSPATH') || exit;
 final class MAD4B_Portable_Module_Scope_V1 {
+    /** Local presentation needs a valid WordPress origin, not enrollment. */
+    public static function local_origin(): string {
+        $home=get_option('home','');
+        if(!is_string($home)||$home==='')return '';
+        $parts=wp_parse_url($home);
+        if(!is_array($parts)||empty($parts['host'])||!in_array($parts['scheme']??'',['http','https'],true)
+            ||isset($parts['user'])||isset($parts['pass'])||isset($parts['query'])||isset($parts['fragment']))return '';
+        return rtrim($home,'/');
+    }
+    public static function local_available():bool {return self::local_origin()!=='';}
+    /** Imported evidence must match a real existing site identity; never invent one. */
+    public static function evidence_site_uuid(string $module):string {
+        if(!self::local_available())return '';
+        if(class_exists('MAD4B_SCP_Site_Profile',false)&&MAD4B_SCP_Site_Profile::configured()){
+            $uuid=MAD4B_SCP_Site_Profile::site_uuid();
+            if(wp_is_uuid($uuid)&&rtrim(MAD4B_SCP_Site_Profile::current_origin(),'/')===self::local_origin()){
+                if(defined('MAD4B_TENANT_SITE_UUID')&&(string)MAD4B_TENANT_SITE_UUID!==$uuid)return '';
+                if(defined('MAD4B_TENANT_ORIGIN')&&rtrim((string)MAD4B_TENANT_ORIGIN,'/')!==self::local_origin())return '';
+                return $uuid;
+            }
+            return '';
+        }
+        return self::site_uuid($module);
+    }
     public static function site_uuid(string $module): string {
         // Reuse the already deployed tenant feature owner. Do not infer activation
         // merely from an HTTPS home, module presence or runtime mode.

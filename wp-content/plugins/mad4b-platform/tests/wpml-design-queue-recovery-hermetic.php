@@ -1,6 +1,7 @@
 <?php
 /** Exercise the original native WPML queue, not a substitute worker. */
 define('ABSPATH',__DIR__);
+define('WP_CONTENT_DIR',dirname(__DIR__,2));
 define('ICL_SITEPRESS_VERSION','fixture');
 class WP_Error {
     function __construct(private string $code){}
@@ -27,8 +28,13 @@ function get_post_types(...$args){return ['page'=>'page','new_fixture_type'=>'ne
 function post_type_exists($type){return in_array($type,['page','elementor_library','new_fixture_type'],true);}
 function is_post_type_viewable($type){return true;}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
-function get_post_meta($id,$key,$single){return $key==='_elementor_data'&&!empty($GLOBALS['section_fixture'])?'[{"id":"a","elType":"container","settings":[],"elements":[]}]':'';}
-function get_post_type($id){return 'page';}
+function get_post_meta($id,$key,$single){if($key==='_elementor_data'&&isset($GLOBALS['archive_trees'][$id]))return json_encode($GLOBALS['archive_trees'][$id]);return $key==='_elementor_data'&&!empty($GLOBALS['section_fixture'])?'[{"id":"a","elType":"container","settings":[],"elements":[]}]':'';}
+function get_post_type($id){return isset($GLOBALS['archive_trees'][$id])?'elementor_library':'page';}
+function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
+function wp_is_uuid($v){return is_string($v)&&preg_match('/^[0-9a-f-]{36}$/D',$v)===1;}
+function is_preview(){return false;}
+function is_post_type_archive($type){return $type==='tours-and-activities';}
+function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES);}
 function get_post_status($id){return 'publish';}
 function get_post($id){
     if(!empty($GLOBALS['reenqueue'])&&$GLOBALS['reenqueue']===$id){
@@ -40,11 +46,13 @@ function get_post($id){
 }
 function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
 function apply_filters($tag,$value,...$args){
+    if($tag==='wpml_object_id')return $GLOBALS['archive_map'][(int)$value]??0;
     return match($tag){
         'wpml_default_language'=>$GLOBALS['default_language']??'es',
+        'wpml_current_language'=>$GLOBALS['current_language']??'es',
         'wpml_post_language_details'=>['language_code'=>'es'],
         'wpml_active_languages'=>['es'=>['code'=>'es']],
-        'wpml_element_trid'=>(int)$args[0],
+        'wpml_element_trid'=>(int)($GLOBALS['archive_trids'][$args[0]]??$args[0]),
         'wpml_get_element_translations'=>['es'=>(object)['element_id'=>(int)$args[0]]],
         'mad4b_wpml_design_queue_batch_size'=>$GLOBALS['batch']??8,
         default=>$value,
@@ -166,3 +174,29 @@ $GLOBALS['missing']=[];$GLOBALS['options'][$key][2]['next_at']=0;
 $sections::drain();
 ok('section drain resumes after provider readback',get_option($key)===[]);
 ok('worker and ledger locks released',$GLOBALS['wpdb']->locks===[]);
+$GLOBALS['options']['home']='http://local.fixture.invalid';
+$GLOBALS['environment']='local';
+$scope=MAD4B_Portable_Module_Scope_V1::class;
+ok('local modules do not require UUID or HTTPS enrollment',$scope::local_available()&&$scope::evidence_site_uuid('338-mad4b-js-cpu-intelligence')==='');
+ok('CPU diagnostics available without imported identity',MAD4B_JS_CPU_Intelligence::scope()&&!MAD4B_JS_CPU_Intelligence::report());
+ok('critical frontend changes retain explicit local opt-in',!MAD4B_Critical_Front_Scripts_V1::scope());
+$GLOBALS['options']['mad4b_critical_front_scripts_enabled_v1']='yes';
+ok('critical frontend explicit local opt-in independent of environment',MAD4B_Critical_Front_Scripts_V1::scope());
+$GLOBALS['current_language']='pt-br';
+ok('passport locale not limited to original six languages',MAD4B_Fluent_Passport_Locale_V1::language()==='pt-br');
+$GLOBALS['options']['mad4b_explore_global_contrast_v1']=['enabled'=>true,'widget_id'=>'local-cta'];
+ob_start();foreach($GLOBALS['hooks']['wp_head'][90]??[] as $callback)$callback();$markup=ob_get_clean();
+ok('contrast targets locally configured widget',str_contains($markup,'elementor-element-local-cta')&&!str_contains($markup,'40a11b6b'));
+$archive=MAD4B_Archive_Hero_Price_V1::class;
+$node=['id'=>'local-price','widgetType'=>'text-editor','settings'=>['editor'=>'old']];
+$GLOBALS['archive_trees']=[71=>[$node],72=>[$node],73=>[$node]];
+$GLOBALS['archive_map']=[72=>71,73=>71];$GLOBALS['archive_trids']=[71=>10,72=>10,73=>20];
+ok('archive without local binding stays inactive',!$archive::scope());
+$GLOBALS['options']['mad4b_archive_hero_price_binding_v1']=['template_id'=>71,'widget_id'=>'local-price'];
+ok('archive local template binding verified',$archive::scope()&&$archive::binding()['legacy_geometry']===false);
+ok('archive canonical widget rewritten by exact local binding',str_contains($archive::patch_elementor([$node],71)[0]['settings']['editor'],'mad4b-archive-price-value'));
+ok('archive translated family recognized dynamically',str_contains($archive::patch_elementor([$node],72)[0]['settings']['editor'],'mad4b-archive-price-value'));
+ok('archive unrelated translation family not modified',$archive::patch_elementor([$node],73)===[$node]);
+ok('duplicate translated widget not modified',$archive::patch_elementor([$node,$node],72)===[$node,$node]);
+$GLOBALS['archive_trees'][71]=[$node,$node];
+ok('ambiguous archive widget binding rejected',!$archive::scope());

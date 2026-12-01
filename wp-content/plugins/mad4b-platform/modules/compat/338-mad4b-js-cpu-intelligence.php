@@ -10,7 +10,7 @@ final class MAD4B_JS_CPU_Intelligence {
  const OPTION='mad4b_js_cpu_dirty_routes_v1';
  const REPORT=WP_CONTENT_DIR.'/mu-plugins/mad4b-js-cpu-intelligence.json';
  public static function scope():bool {
-  return MAD4B_Portable_Module_Scope_V1::enabled('338-mad4b-js-cpu-intelligence');
+  return MAD4B_Portable_Module_Scope_V1::local_available();
  }
  public static function valid_path($path):bool {
   return is_string($path)&&strlen($path)<=240&&preg_match('#^/[A-Za-z0-9/_~.\-]*$#D',$path)
@@ -33,8 +33,10 @@ final class MAD4B_JS_CPU_Intelligence {
  public static function report():array {
   if(!self::scope()||!is_readable(self::REPORT))return [];
   $size=@filesize(self::REPORT);if($size===false||$size>160000)return [];
+  $uuid=MAD4B_Portable_Module_Scope_V1::evidence_site_uuid('338-mad4b-js-cpu-intelligence');
+  if($uuid==='')return [];
   $v=json_decode((string)@file_get_contents(self::REPORT),true);
-  if(!is_array($v)||($v['contract']??'')!=='mad4b.js.cpu-plans.v1'||($v['site_uuid']??'')!==MAD4B_Portable_Module_Scope_V1::site_uuid('338-mad4b-js-cpu-intelligence')||!is_array($v['pages']??null))return [];
+  if(!is_array($v)||($v['contract']??'')!=='mad4b.js.cpu-plans.v1'||($v['site_uuid']??'')!==$uuid||!is_array($v['pages']??null))return [];
   return $v;
  }
  public static function summary():array {
@@ -50,7 +52,7 @@ final class MAD4B_JS_CPU_Intelligence {
    }
   }
   return ['contract'=>'mad4b.js.cpu-intelligence.v1','runtime_mode'=>'native',
-   'automatic_js_changes'=>false,'last_updated'=>(int)($report['updated_at']??0),
+   'automatic_js_changes'=>false,'imported_evidence_available'=>(bool)$report,'last_updated'=>(int)($report['updated_at']??0),
    'pending_routes'=>count(self::queue()),'rows'=>array_slice($rows,0,80)];
  }
  public static function rest():void {

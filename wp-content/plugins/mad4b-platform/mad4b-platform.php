@@ -66,3 +66,19 @@ add_action('plugins_loaded', static function (): void {
         if (!class_exists($owner,false)&&is_readable($file))require_once $file;
     }
 }, 15);
+
+// Local UI owners do not require a portable tenant MU bootstrap.
+add_action('plugins_loaded',static function():void {
+    if(did_action('init'))return;
+    foreach([
+        'MAD4B_Fluent_Passport_Locale_V1'=>'presentation/327-mad4b-fluent-passport-locale.php',
+        'MAD4B_JS_CPU_Intelligence'=>'compat/338-mad4b-js-cpu-intelligence.php',
+        'MAD4B_Critical_Front_Scripts_V1'=>'compat/340-mad4b-critical-front-scripts.php',
+        'MAD4B_Archive_Hero_Price_V1'=>'compat/342-mad4b-archive-compact-hero-price.php',
+    ] as $owner=>$relative){
+        $file=__DIR__.'/modules/'.$relative;
+        if(!class_exists($owner,false)&&is_readable($file))require_once $file;
+    }
+    $file=__DIR__.'/modules/services/311-mad4b-explore-global-contrast.php';
+    if(is_readable($file))require_once $file;
+},15);
