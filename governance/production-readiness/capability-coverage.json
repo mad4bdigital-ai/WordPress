@@ -28644,6 +28644,86 @@
       "review_rationale": "Site Identity admin changes must remain optional for ordinary delegated tenant connections, preserving WordPress permissions and explicit privileged-operation checks.",
       "coverage_reuse_rationale": "Existing security, governance, OAuth and platform controls apply to this source change; this review grants no deployment or site authorization.",
       "execution_note": "Exact-source CI review; source contracts require independent WordPress runtime and release checks."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "f5530c6ad045c79c080dff50ab7c730bf87825a7",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/locale-experience-alerts-owned-observations-hermetic.php"
+      ],
+      "owner_role": "Exact-source repository technical reviewer; CI only, not deployment approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Browser observations are accepted only for administrators, guarded by a scoped lock, bounded ledger and source-collision rejection.",
+      "coverage_reuse_rationale": "Existing localization, governance, provider and security controls apply; source review does not grant privileged access or release authority.",
+      "execution_note": "Native hermetic browser and locale test passed on VPS; full CI and live WordPress validation remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php",
+      "source_blob_sha": "7ab6274fec528d0ced61617f2b1e6f0d4c68ece9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/locale-experience-alerts-owned-observations-hermetic.php"
+      ],
+      "owner_role": "Exact-source repository technical reviewer; CI only, not deployment approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Browser evidence is scoped by site, locale and freshness; no automatic translation or cross-site promotion is permitted.",
+      "coverage_reuse_rationale": "Existing localization, governance, provider and security controls apply; source review does not grant privileged access or release authority.",
+      "execution_note": "Native hermetic browser and locale test passed on VPS; full CI and live WordPress validation remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php",
+      "source_blob_sha": "3d04afdc655417531223b3e8631c19f467321a88",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/locale-experience-alerts-owned-observations-hermetic.php"
+      ],
+      "owner_role": "Exact-source repository technical reviewer; CI only, not deployment approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reconciliation preserves source ownership and explicit resolution evidence rather than closing unrelated findings.",
+      "coverage_reuse_rationale": "Existing localization, governance, provider and security controls apply; source review does not grant privileged access or release authority.",
+      "execution_note": "Native hermetic browser and locale test passed on VPS; full CI and live WordPress validation remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php",
+      "source_blob_sha": "64470e25023cf0efdb1fa8772d0d0e400bf02385",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/locale-experience-alerts-owned-observations-hermetic.php"
+      ],
+      "owner_role": "Exact-source repository technical reviewer; CI only, not deployment approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Scanning includes browser findings without issuing full-page requests during GET/bootstrap or granting mutation authority.",
+      "coverage_reuse_rationale": "Existing localization, governance, provider and security controls apply; source review does not grant privileged access or release authority.",
+      "execution_note": "Native hermetic browser and locale test passed on VPS; full CI and live WordPress validation remain separate."
     }
   ],
   "code_change_rules": {
