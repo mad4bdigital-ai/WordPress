@@ -900,6 +900,33 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $result;
 	}
 
+	/** Join independently observed reference paths to semantic candidates. No mutation. */
+	public static function correlate_reference_candidates( array $evidence, array $matches ) {
+		$targets = array();
+		foreach ( $evidence['target']['references'] ?? array() as $ref ) {
+			$path = serialize( array( $ref['family'], $ref['path'] ) );
+			$targets[$path][] = $ref;
+		}
+		$rows = array();
+		foreach ( $evidence['source']['references'] ?? array() as $ref ) {
+			$key = $ref['family'] . ':' . $ref['local_id'];
+			$path = serialize( array( $ref['family'], $ref['path'] ) );
+			$observed = $targets[$path] ?? array();
+			$match = $matches[$key] ?? array();
+			$candidate = null;
+			$state = $match['state'] ?? 'identity_evidence_missing';
+			if ( 'unique_semantic_candidate' === $state ) {
+				$candidate = $match['target_candidate_id'] ?? null;
+				if ( count( $observed ) > 1 ) $state = 'ambiguous_reference_path';
+				elseif ( ! $observed ) $state = 'target_reference_missing';
+				elseif ( (string) $candidate === (string) $observed[0]['local_id'] ) $state = 'semantic_candidate_aligned';
+				else $state = 'semantic_candidate_differs';
+			}
+			$rows[] = array( 'family' => $ref['family'], 'path' => $ref['path'], 'source_local_id' => $ref['local_id'], 'target_candidate_id' => $candidate, 'observed_target_ids' => array_column( $observed, 'local_id' ), 'state' => $state, 'write_qualified' => false );
+		}
+		return array( 'items' => $rows, 'complete_coverage' => false, 'cross_site_identity_verified' => false, 'write_qualified' => false );
+	}
+
 	public static function describe_native_control( $key, array $controls, array $source, array $target ) {
 		$definition = $controls[$key] ?? null;
 		$registered = is_array( $definition );
