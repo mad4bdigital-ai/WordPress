@@ -75,6 +75,23 @@ if($case==='legacy_redirect'){
  $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=[];
  if(mad4b_legacy_destination_redirect_map_v1()!==[])throw new RuntimeException('explicit empty mapping');
  expect_target('/locations','');
+ $GLOBALS['canonical']=914;
+ $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=['/locations/existing'=>914];
+ $before=$GLOBALS['opts'];
+ $plan=mad4b_legacy_destination_redirect_plan_v1([
+  ['alias'=>'/locations/new','term_id'=>912],
+  ['alias'=>'/locations/new/','term_id'=>912],
+  ['alias'=>'/locations/ambiguous','term_id'=>912],
+  ['alias'=>'/locations/ambiguous/','term_id'=>914],
+  ['alias'=>'/locations/existing','term_id'=>912],
+  ['alias'=>'/locations/missing','term_id'=>99999],
+  ['alias'=>'/other/invalid','term_id'=>912],
+ ]);
+ if($plan['proposed_map']!==['/locations/existing'=>914,'/locations/new'=>912]||
+    count($plan['verified'])!==1||count($plan['issues'])!==4||
+    $plan['mutation_performed']!==false||$plan['authorizing']!==false||
+    $GLOBALS['opts']!==$before)throw new RuntimeException('read-only alias plan '.json_encode($plan));
+ echo 'LEGACY_DESTINATION_REDIRECT_PLAN_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_MAP_PASS'.PHP_EOL;exit;
 }
 require $root.'/includes/class-mad4b-native-presentation-loader.php';
