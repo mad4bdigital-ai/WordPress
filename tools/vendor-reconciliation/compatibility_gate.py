@@ -30,9 +30,15 @@ def assess(report, evidence):
         if package.get("comparison", {}).get("status") != "compared":
             failures.append(f"{slug}:source_comparison_missing")
         tests = evidence.get("plugins", {}).get(slug, {})
+        if tests.get("package_sha256") != package.get("sha256"):
+            failures.append(f"{slug}:evidence_package_hash_mismatch")
+        if tests.get("version") != package.get("version"):
+            failures.append(f"{slug}:evidence_version_mismatch")
         for check in REQUIRED:
             if tests.get(check) is not True:
                 failures.append(f"{slug}:{check}_not_passed")
+    if evidence.get("schema_version") != 1:
+        failures.append("evidence_schema_missing")
     if not evidence.get("environment", {}).get("wordpress_version"):
         failures.append("wordpress_version_missing")
     if not evidence.get("environment", {}).get("php_version"):
