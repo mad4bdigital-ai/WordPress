@@ -25,7 +25,7 @@ if(in_array($case,['late','destinations_late'],true))$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
 if($case==='legacy_redirect'){
  class WP_Term {
-  public function __construct(public int $term_id, public string $taxonomy='destinations'){}
+  public function __construct(public int $term_id, public string $taxonomy='destinations', public int $term_taxonomy_id=900){}
   public static function get_instance($id,$taxonomy){return $GLOBALS['terms'][$id]??null;}
  }
  $GLOBALS['terms']=[912=>new WP_Term(912),913=>new WP_Term(913,'category')];
@@ -33,8 +33,16 @@ if($case==='legacy_redirect'){
  $GLOBALS['public']='1';$GLOBALS['eligible']=true;$GLOBALS['url']='https://fixture.invalid/destination/fixture/';
  function get_option($key,$default=null){return $GLOBALS['opts'][$key]??$default;}
  function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
- function get_term_meta($id,$key,$single){return $GLOBALS['public'];}
- function native_destination_activation_visible(int $id):bool{return $GLOBALS['eligible'];}
+ function get_term_meta($id,$key,$single){return $GLOBALS['term_public'][$id]??$GLOBALS['public'];}
+ function apply_filters($tag,$value,...$args){
+  return match($tag){
+   'wpml_default_language'=>'es',
+   'wpml_object_id'=>$GLOBALS['canonical']??0,
+   'wpml_element_language_code'=>$GLOBALS['source_language']??'es',
+   default=>$value,
+  };
+ }
+ function native_destination_activation_visible(int $id):bool{return $GLOBALS['eligible']&&!in_array($id,$GLOBALS['denied_terms']??[],true);}
  function get_term_link($term){return $GLOBALS['url'];}
  require $root.'/modules/compat/destination-compatibility-runtime.php';
  function expect_target($uri,$expected){if(mad4b_legacy_destination_redirect_target_v1($uri)!==$expected)throw new RuntimeException('redirect target '.$uri);}
@@ -49,6 +57,21 @@ if($case==='legacy_redirect'){
  foreach(['https://elsewhere.invalid/destination/','http://fixture.invalid/destination/','https://fixture.invalid/locations/','https://fixture.invalid:8443/destination/'] as $url){
   $GLOBALS['url']=$url;expect_target('/locations','');
  }
+ $GLOBALS['url']='https://fixture.invalid/destination/fixture/';
+ $GLOBALS['public']='';expect_target('/locations','');
+ define('ICL_SITEPRESS_VERSION','fixture');
+ $GLOBALS['terms'][914]=new WP_Term(914,'destinations',914);
+ $GLOBALS['canonical']=914;
+ $GLOBALS['term_public']=[914=>'1'];
+ expect_target('/locations','https://fixture.invalid/destination/fixture/');
+ foreach(['0','false','no','disabled'] as $denial){
+  $GLOBALS['term_public'][912]=$denial;expect_target('/locations','');
+ }
+ unset($GLOBALS['term_public'][912]);
+ $GLOBALS['denied_terms']=[914];expect_target('/locations','');$GLOBALS['denied_terms']=[];
+ $GLOBALS['term_public'][914]='0';expect_target('/locations','');$GLOBALS['term_public'][914]='1';
+ $GLOBALS['source_language']='en';expect_target('/locations','');$GLOBALS['source_language']='es';
+ foreach([0,912,913,99999] as $bad){$GLOBALS['canonical']=$bad;expect_target('/locations','');}
  $GLOBALS['opts']['mad4b_legacy_location_redirects_v1']=[];
  if(mad4b_legacy_destination_redirect_map_v1()!==[])throw new RuntimeException('explicit empty mapping');
  expect_target('/locations','');
