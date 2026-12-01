@@ -87,11 +87,15 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
                 $in_scope=in_array($url,$impact['pages'],true);
-                for($cursor=250;!$in_scope&&$impact['next_cursor']!==null&&$cursor<250000;$cursor+=250){
+                $cursor=$impact['next_cursor']??null;
+                while(!$in_scope&&$cursor!==null){
+                    if(!is_int($cursor)||$cursor<=0||$cursor>=(int)$impact['total'])return false;
                     $batch=self::browser_impact_candidates((int)$item['object_id'],$cursor,250);
-                    if($batch['scope_digest']!==$impact['scope_digest'])return false;
+                    if($batch['scope_digest']!==$impact['scope_digest']||($batch['total']??null)!==$impact['total'])return false;
                     $in_scope=in_array($url,$batch['pages'],true);
-                    if($batch['next_cursor']===null)break;
+                    $next=$batch['next_cursor']??null;
+                    if($next!==null&&(!is_int($next)||$next<=$cursor))return false;
+                    $cursor=$next;
                 }
                 if(!$in_scope)return false;
                 // A changing route inventory invalidates receipts collected against the previous snapshot.
