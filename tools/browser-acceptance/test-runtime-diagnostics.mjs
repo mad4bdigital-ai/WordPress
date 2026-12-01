@@ -93,3 +93,8 @@ for(const invalid of [{checks:[]},{checks:[{}]},{checks:[null]},{checks:'invalid
  await assert.rejects(deliverObservations({packet:invalid,endpoint,authorization:'test'}),/diagnostic_delivery_packet_invalid/);
 }
 console.log('PASS reject empty and malformed observation delivery packets');
+
+for(const page of ['https://target.example/page/?preview=1','https://target.example/page/#section','https://target.example:bad/page/','not-a-url']){
+ await assert.rejects(deliverObservations({packet:{...packet,checks:[{page}]},endpoint,authorization:'test'}),/diagnostic_delivery_(scope|packet)_invalid/);
+}
+console.log('PASS reject unsafe or malformed observation page URLs');
