@@ -205,6 +205,12 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 				'mad4b/properties-r1-create-apply' => 'core',
 				'mad4b/properties-r1-publish-apply' => 'core',
 				'mad4b/properties-r1-update-apply' => 'core',
+				// Term Meta mutations use the same core provider and reversible
+				// term-meta contract as the reviewed taxonomy update lane.
+				// This is grant eligibility only; exact site grants and the
+				// runtime write confirmation remain mandatory.
+				'mad4b/taxonomy-delete-term-meta' => 'core',
+				'mad4b/taxonomy-set-term-meta' => 'core',
 				'mad4b/taxonomy-update-term' => 'core',
 				'mad4b/tours-and-activities-r1-create-apply' => 'core',
 				'mad4b/tours-and-activities-r1-publish-apply' => 'core',
