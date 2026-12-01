@@ -37,8 +37,39 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('admin_bar_menu', array(__CLASS__, 'admin_bar'), 95);
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
+        add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        add_action('upgrader_process_complete',array(__CLASS__,'browser_upgrade_changed'),100,2);
+        add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
         MAD4B_SCP_Content_Completeness::boot();
+    }
+    const BROWSER_QUEUE='mad4b_browser_recheck_queue_v1';
+    public static function browser_post_changed($id,$post,$update) {
+        if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
+        if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
+        elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_upgrade_changed($upgrader,$extra) {
+        if(in_array($extra['type']??'',['plugin','theme','core'],true))self::queue_browser_recheck('runtime_changed',0);
+    }
+    public static function queue_browser_recheck($reason='manual',$object_id=0) {
+        $reason=sanitize_key($reason);$object_id=absint($object_id);
+        if(!$reason)return false;
+        // Each event has its own generation; an old worker cannot acknowledge a newer event.
+        global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
+        try {
+            $queue=(array)get_option(self::BROWSER_QUEUE,[]);
+            $key=hash('sha256',$reason.'|'.$object_id);
+            $queue[$key]=['reason'=>$reason,'object_id'=>$object_id,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+            // Retain a site-wide invalidation rather than silently dropping work on overflow.
+            if(count($queue)>500)$queue=['sitewide'=>['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')]];
+            update_option(self::BROWSER_QUEUE,$queue,false);
+            return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
+    public static function browser_queue_status() {
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','requests'=>(array)get_option(self::BROWSER_QUEUE,[])];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
@@ -61,6 +92,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     /** Read endpoints plus local-client-only, governed task synchronization. */
     public static function register_rest_routes() {
         $namespace='mad4b-content-readiness/v1';
+        register_rest_route($namespace, '/browser-rechecks', array(
+            'methods'=>'GET',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>array(__CLASS__,'browser_queue_status'),
+        ));
         register_rest_route($namespace, '/browser-observations', array(
             'methods'=>'POST',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
