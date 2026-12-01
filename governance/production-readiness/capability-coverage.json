@@ -28724,6 +28724,26 @@
       "review_rationale": "Scanning includes browser findings without issuing full-page requests during GET/bootstrap or granting mutation authority.",
       "coverage_reuse_rationale": "Existing localization, governance, provider and security controls apply; source review does not grant privileged access or release authority.",
       "execution_note": "Native hermetic browser and locale test passed on VPS; full CI and live WordPress validation remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "8a70c12968bb685ae77d6879732ee98ce2c61dab",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Exact-source technical reviewer for CI only, not site or production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Generation-bound browser rechecks require fresh completed probes; impact graph candidates are explicitly incomplete and permission scoped.",
+      "coverage_reuse_rationale": "Existing security, localization and provider controls apply; source review grants no privileged execution or deployment authority.",
+      "execution_note": "Source contract and PHP syntax verified on VPS; full WordPress browser execution and release acceptance remain separate."
     }
   ],
   "code_change_rules": {
