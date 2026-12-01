@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PHP_TESTS = (
+    "tests/runtime/site-environment-safety.php",
     "tests/runtime/company-environment-admission.php",
     "tests/runtime/company-owner-activation-environments.php",
     "tests/runtime/content-creation-environment-boot.php",
