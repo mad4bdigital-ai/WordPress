@@ -10,9 +10,9 @@ for token in (
     "strtotime($input['captured_at'])<strtotime($item['requested_at'])",
     "($check['kind']??'')==='page_probe_complete'",
     "($check['status']??'')==='passed'",
-    "public static function browser_impact_candidates($id):array",
-    "'display_conditions_not_exhaustively_verified'",
-    "'complete'=>false",
+    "public static function browser_impact_candidates($id, $cursor=0, $limit=100):array",
+    "'elementor_display_conditions_not_verified'",
+    "'scope_digest'=>hash('sha256'",
     "current_user_can('manage_options')",
     "'recheck_acknowledged'=>(",
 ):

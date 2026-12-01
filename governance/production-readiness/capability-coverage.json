@@ -28744,6 +28744,26 @@
       "review_rationale": "Generation-bound browser rechecks require fresh completed probes; impact graph candidates are explicitly incomplete and permission scoped.",
       "coverage_reuse_rationale": "Existing security, localization and provider controls apply; source review grants no privileged execution or deployment authority.",
       "execution_note": "Source contract and PHP syntax verified on VPS; full WordPress browser execution and release acceptance remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "c61486e765e9eeecb62f113c0a8cc2d82cb3ef22",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Repository technical review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Dynamic public post and taxonomy URL inventory with pagination, WPML mapping and generation-bound receipts; Elementor conditions remain explicitly non-exhaustive.",
+      "coverage_reuse_rationale": "Existing security and localization controls; no authorization to deploy or assert complete Elementor coverage.",
+      "execution_note": "PHP syntax and source regression pass; WordPress integration and end-to-end closure remain unverified."
     }
   ],
   "code_change_rules": {
