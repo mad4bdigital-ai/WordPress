@@ -19,3 +19,6 @@ require_once __DIR__ . '/includes/class-mad4b-module-registry-admin.php';
 
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'], 8);
+
+require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
+add_action('plugins_loaded', [MAD4B_Native_Tour_Navigation_Loader_V1::class, 'boot'], 8);

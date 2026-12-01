@@ -2011,6 +2011,32 @@ class CodeReleaseTests(unittest.TestCase):
 
 
 class NativeLoaderCatalogClosureTests(unittest.TestCase):
+    def test_native_tour_navigation_boots_from_exact_component_files(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-presentation-module-owner")
+        def read(path):
+            local = root / path
+            return local.read_bytes() if local.is_file() else subprocess.check_output(
+                ["git", "-C", str(root), "show", "HEAD:" + path])
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-tour-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-tour-navigation-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read(path))
+            for case in ("native", "existing", "partial", "late"):
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+        for path in component["files"]:
+            if "/modules/presentation/tour-navigation/" in path:
+                self.assertEqual(read(path), read("wp-content/mu-plugins/" + Path(path).name),
+                                 "native and existing MU owners diverged: " + path)
+
     def test_native_presentation_component_includes_relocated_tag_definitions(self):
         import re
         root = MODULE.parents[2]
