@@ -32,7 +32,9 @@ final class MAD4B_Staging_Admin_Design {
             && class_exists('MAD4B_Experience_Site_Scope_V1', false)
             && MAD4B_Experience_Site_Scope_V1::bound()) {
             $settings = get_option('mad4b_experience_system_pages', []);
-            if (is_array($settings) && !empty($settings['admin'])) return false;
+            if (is_array($settings) && !empty($settings['admin'])
+                && method_exists('MAD4B_Experience_System_Pages', 'owns_admin_design')
+                && MAD4B_Experience_System_Pages::owns_admin_design()) return false;
         }
         if (!is_admin() || wp_doing_ajax() || !current_user_can('manage_options')
             || wp_get_environment_type() !== 'staging'
