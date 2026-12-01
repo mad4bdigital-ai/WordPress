@@ -47,6 +47,7 @@ def fetch_zip(slug, version, destination, opener=urllib.request.urlopen):
                 raise ValueError("too many ZIP entries")
             total = 0
             files = {}
+            seen_paths = set()
             for info in entries:
                 path = pathlib.PurePosixPath(info.filename)
                 if (path.is_absolute() or ".." in path.parts or "\\" in info.filename
@@ -54,6 +55,11 @@ def fetch_zip(slug, version, destination, opener=urllib.request.urlopen):
                     raise ValueError("unsafe ZIP entry")
                 if (info.external_attr >> 16) & 0o170000 == 0o120000:
                     raise ValueError("ZIP symlink forbidden")
+                if info.filename in seen_paths:
+                    raise ValueError("duplicate ZIP entry")
+                seen_paths.add(info.filename)
+                if info.file_size > 0 and info.compress_size == 0:
+                    raise ValueError("invalid ZIP compression size")
                 total += info.file_size
                 if total > MAX_UNCOMPRESSED:
                     raise ValueError("uncompressed size exceeds limit")
