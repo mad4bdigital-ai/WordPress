@@ -26,9 +26,21 @@ $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
 if($case==='semantic_activity_style'){
  define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
  function get_option($name,$default=[]){return $GLOBALS['style_option']??$default;}
+ $GLOBALS['fixture_slugs']=[91=>'destination-activity-hero-image-card-en',92=>'destination-activity-image-description-list-card-en',93=>'destination-activity-hero-image-card-ar',94=>'destination-activity-image-description-list-card-ar',95=>'destination-explore-activities-masonry-en',96=>'unrelated-template',97=>'destination-activity-hero-image-card-fr'];
+ define('ICL_SITEPRESS_VERSION','fixture');
+ function get_posts($args){
+  if(!isset($args['name']))return [95,96];
+  $ids=array_keys($GLOBALS['fixture_slugs'],$args['name'],true);
+  return !empty($GLOBALS['ambiguous'])&&$ids?[$ids[0],999]:$ids;
+ }
  function get_post($id){
-  if(!in_array($id,[67257,67258,67259,67260],true)||in_array($id,$GLOBALS['missing']??[],true))return null;
-  return (object)['post_type'=>'jet-engine','post_status'=>in_array($id,$GLOBALS['draft']??[],true)?'draft':'publish'];
+  if(!isset($GLOBALS['fixture_slugs'][$id])||in_array($id,$GLOBALS['missing']??[],true))return null;
+  return (object)['post_name'=>$GLOBALS['fixture_slugs'][$id],'post_type'=>in_array($id,[95,96],true)?'elementor_library':'jet-engine','post_status'=>in_array($id,$GLOBALS['draft']??[],true)?'draft':'publish'];
+ }
+ function apply_filters($tag,$value,...$args){
+  $id=$args[0]['element_id']??0;
+  if($tag==='wpml_element_language_code')return ($GLOBALS['wrong_lang']??0)===$id?'de':substr($GLOBALS['fixture_slugs'][$id]??'',-2);
+  return $value;
  }
  function get_post_meta($id,$key,$single){return ['source'=>'posts','post_type'=>in_array($id,$GLOBALS['legacy']??[],true)?'locations':'tours-and-activities'];}
  require $root.'/modules/operations/registry-destination-card-style.php';
@@ -36,16 +48,25 @@ if($case==='semantic_activity_style'){
   $GLOBALS['style_option']=['destination_activity_card_primary'=>$old,'destination_activity_card_alternate'=>'15666'];
   if(registry_destination_card_style()!==['primary'=>$name,'alternate'=>'none'])throw new RuntimeException('semantic style');
  }
- foreach(['en'=>[67257,67258],'ar'=>[67259,67260]] as $lang=>$ids){
+ foreach(['en'=>[91,92],'ar'=>[93,94],'fr'=>[97]] as $lang=>$ids){
   foreach(['hero-image','image-description'] as $i=>$style){
+   if(!isset($ids[$i]))continue;
    if(registry_destination_card_listing_map($lang,['primary'=>$style])!==['primary'=>$ids[$i],'alternate'=>0,'list'=>$ids[$i]])throw new RuntimeException('style listing mapping');
   }
  }
  foreach(['missing','draft','legacy'] as $key){
-  $GLOBALS[$key]=[67257];
+  $GLOBALS[$key]=[91];
   if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('invalid listing selected');
   $GLOBALS[$key]=[];
  }
+ if(registry_destination_card_document_language(95)!=='en'||registry_destination_card_document_language(96)!=='')throw new RuntimeException('document identity');
+ if(registry_destination_card_listing_map('it',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('fabricated translation');
+ $GLOBALS['wrong_lang']=91;
+ if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('wrong listing language');
+ $GLOBALS['wrong_lang']=95;
+ if(registry_destination_card_document_language(95)!=='')throw new RuntimeException('wrong document language');
+ $GLOBALS['wrong_lang']=0;$GLOBALS['ambiguous']=true;
+ if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('ambiguous listing');
  echo 'SEMANTIC_ACTIVITY_STYLE_PASS'.PHP_EOL;exit;
 }
 if($case==='canonical_hub_geography'){
