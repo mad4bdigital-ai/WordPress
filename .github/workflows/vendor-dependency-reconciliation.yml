@@ -107,6 +107,12 @@ jobs:
         run: python tools/vendor-reconciliation/fetch_packages.py --directory "$PACKAGE_DIR" --report vendor-package-report.json
       - name: Bootstrap WordPress and smoke-test MCP
         run: bash tools/vendor-reconciliation/wordpress_mcp_smoke.sh
+      - name: Generate review-only contracts from observed capabilities
+        run: |
+          python tools/vendor-reconciliation/generate_contract_candidates.py \
+            --discovered vendor-discovered-capabilities.json \
+            --packages vendor-package-report.json \
+            --output vendor-contract-candidates.json
       - name: Autonomously verify generated contracts
         run: |
           python tools/vendor-reconciliation/auto_verify_contracts.py \
