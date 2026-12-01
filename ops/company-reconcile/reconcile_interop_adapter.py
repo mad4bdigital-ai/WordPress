@@ -27,11 +27,13 @@ def normalize(plan, source, target, producer="vps.one_pass_plan"):
     candidates = sum(measure(section, "candidate_map") for section in ("posts", "terms"))
     ambiguous = sum(measure(section, "ambiguous") for section in ("posts", "terms"))
     unresolved = sum(measure(section, "unresolved") for section in ("posts", "terms"))
-    # Digest the exact planner evidence, not a guessed underlying inventory hash.
+    missing = sum(measure(section, "missing_on_target") for section in ("posts", "terms"))
+    # Digest the exact planner evidence; this is not an inventory digest.
     evidence_hash = hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     result = {"contract": CONTRACT, "producer": producer, "source": binding(source), "target": binding(target),
               "inventory_sha256": evidence_hash, "candidate_count": candidates,
               "ambiguous_count": ambiguous, "unresolved_count": unresolved,
+              "missing_on_target_count": missing,
               "mutation_performed": False, "write_admitted": False,
               "evidence_kind": "planner_report_sha256", "planner_contract": plan["contract"],
               "evidence_sha256": plan.get("evidence_sha256")}
