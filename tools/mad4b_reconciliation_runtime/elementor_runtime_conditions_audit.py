@@ -6,11 +6,17 @@ s=json.loads((R/'elementor-full-wayfa-20261201/full.json').read_text())
 i=json.loads((R/'wayfa-allroyal-elementor-identity-resolution-20261201.json').read_text())
 a=json.loads((R/'wayfa-allroyal-elementor-allocation-journal-20261201.json').read_text())
 mp={**i['existing_identity_map'],**a['source_to_target']}
+page_mapping={}
+repair=R/'elementor-contact-page-repair-20261201.json'
+if repair.exists():
+ for x in json.loads(repair.read_text()):page_mapping[str(x['source_id'])]=str(x['target_id'])
 rows=[]
 for sid,t in s['templates'].items():
  if sid not in mp or 'kit' in (t['meta'].get('_elementor_template_type') or []):continue
  c=t['meta'].get('_elementor_conditions') or []
- if c:rows.append({'source_id':sid,'target_id':int(mp[sid]),'conditions':c,'type':t['meta'].get('_elementor_template_type',[]),'title':t['post']['title']})
+ if c:
+  c=[[('include/singular/page/'+page_mapping[v.split('/')[-1]]) if v.startswith('include/singular/page/') and v.split('/')[-1] in page_mapping else v for v in group] for group in c]
+  rows.append({'source_id':sid,'target_id':int(mp[sid]),'conditions':c,'type':t['meta'].get('_elementor_template_type',[]),'title':t['post']['title']})
 sp=importlib.util.spec_from_file_location('transport','/opt/mad4b-company-transport/registry-remote-v1/registry_remote.py');t=importlib.util.module_from_spec(sp);sp.loader.exec_module(t)
 b,h,_,_=t.ssh_base('hosting-2:staging');root=t.TARGETS['hosting-2:staging']['root'];remote='/tmp/mad4b-elementor-conditions-audit.json'
 u=subprocess.run(b+[h,'cat > '+remote],input=json.dumps(rows),text=True,capture_output=True,timeout=60);assert u.returncode==0,u.stderr
