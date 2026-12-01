@@ -9841,8 +9841,7 @@
         "AUTOMATION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-auto-update-state-runtime.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py"
       ],
       "review_rationale": "Provenance recovery scheduling is bounded to the installed plugin and must not fabricate build identity, grant write authority, or promote an unverified release.",
       "coverage_reuse_rationale": "Existing automation, integrity, security and platform controls cover scheduling and recovery without creating new authorization capabilities.",
@@ -28620,7 +28619,6 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-auto-update-state-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py"
       ],
       "review_rationale": "Self-update recovery now schedules provenance reconciliation; verify exact package identity and never manufacture provenance from a historical checkpoint.",
