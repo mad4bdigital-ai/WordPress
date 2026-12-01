@@ -9,7 +9,7 @@
 defined('ABSPATH')||exit;
 final class MAD4B_Experience {
  const VERSION='1.2.10';
- const MODULE_GROUPS=['presentation'=>13,'performance'=>5,'visitor'=>2];
+ const MODULE_GROUPS=['presentation'=>15,'performance'=>5,'visitor'=>2];
  public static function boot():void {
   require_once __DIR__.'/src/shared/class-mad4b-experience-site-scope.php';
   require_once __DIR__.'/src/shared/class-mad4b-experience-system-pages.php';

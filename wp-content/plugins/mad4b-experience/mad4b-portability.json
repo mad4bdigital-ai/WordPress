@@ -26,10 +26,12 @@
     "newsletter-image-css-sync",
     "fluent-phone-brand-and-dial",
     "visitor-switchers-locale",
-    "company-brand-context"
+    "company-brand-context",
+    "header-context-assets",
+    "elementor-css-revision"
   ],
   "groups": {
-    "presentation": 13,
+    "presentation": 15,
     "performance": 5,
     "visitor": 2
   },

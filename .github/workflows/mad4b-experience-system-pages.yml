@@ -48,6 +48,12 @@ jobs:
           for mode in inactive active_missing existing disabled; do
             php wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php "$mode"
           done
+      - name: Verify native header assets and selective Elementor CSS revision
+        run: |
+          php wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php
+          php wp-content/plugins/mad4b-experience/tests/test-elementor-css-revision.php
+          node --check wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.js
+          node --check wp-content/plugins/mad4b-experience/src/presentation/assets/header-market-country-search.js
       - name: Run emergency renderer contract
         run: php wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
       - name: Verify non-overwriting drop-in installation

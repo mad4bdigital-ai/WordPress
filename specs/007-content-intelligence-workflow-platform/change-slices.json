@@ -9902,6 +9902,41 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-native-header-and-css-revision",
+      "semantic_unit": "Tenant Experience header assets and document-scoped CSS revision; preserve native preference authorization and local routing.",
+      "revert_boundary": "Revert the portable presentation modules, their assets and tests together; retain native REST authority.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-market-country-search.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/mobile-native-navigation.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/376-mad4b-header-context-assets.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/377-mad4b-elementor-css-revision.php",
+        "wp-content/plugins/mad4b-experience/tests/test-elementor-css-revision.php",
+        "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-language-aware-elementor-reconciliation-evidence",
+      "semantic_unit": "Native translation authority and Elementor reconciliation evidence, without mutation authority.",
+      "revert_boundary": "Revert provider language evidence and comparison contracts together; preserve original translation data.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-translation-bridge-adapter.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-language-authority.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
