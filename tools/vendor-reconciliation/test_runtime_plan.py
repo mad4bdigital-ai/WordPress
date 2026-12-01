@@ -15,10 +15,15 @@ class DynamicPlanTests(unittest.TestCase):
         self.assertEqual(len(result["plugins"]), 2)
         self.assertEqual(result["plugins"][0]["abilities"], ["one/do"])
         self.assertEqual(result["plugins"][1]["rest_routes"], [])
+        self.assertFalse(result["plugins"][1]["probes_configured"])
 
     def test_reject_invalid_probe(self):
         with self.assertRaises(ValueError):
             module.plan({"plugins": [{"slug": "one", "probes": {"abilities": [42]}}]})
+
+    def test_duplicate_slug_fails(self):
+        with self.assertRaises(ValueError):
+            module.plan({"plugins": [{"slug": "one"}, {"slug": "one"}]})
 
     def test_reject_empty_inventory(self):
         with self.assertRaises(ValueError):
