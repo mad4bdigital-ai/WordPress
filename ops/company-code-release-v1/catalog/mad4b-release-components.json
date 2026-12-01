@@ -155,7 +155,8 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-listings.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-native-destinations.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-tags.php",
-        "wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php"
+        "wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php"
       ],
       "capabilities": [
         "native-presentation-module-owner"

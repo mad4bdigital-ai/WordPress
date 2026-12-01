@@ -2011,6 +2011,26 @@ class CodeReleaseTests(unittest.TestCase):
 
 
 class NativeLoaderCatalogClosureTests(unittest.TestCase):
+    def test_native_presentation_component_includes_relocated_tag_definitions(self):
+        import re
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-presentation-module-owner")
+        files = set(component["files"])
+        prefix = "wp-content/plugins/mad4b-platform/"
+        dependencies = set()
+        for path in sorted(files):
+            if not path.startswith(prefix + "modules/") or not path.endswith(".php"):
+                continue
+            file = root / path
+            text = file.read_text() if file.is_file() else subprocess.check_output(
+                ["git", "-C", str(root), "show", "HEAD:" + path], text=True)
+            dependencies.update(prefix + rel.lstrip("/") for rel in re.findall(
+                r"""['"]/((?:legacy-mu-tree)/[A-Za-z0-9_./-]+[.]php)['"]""", text))
+        self.assertTrue(dependencies, "relocated tag definitions not discovered")
+        self.assertFalse(dependencies - files, sorted(dependencies - files))
+
     def test_catalogued_native_loaders_include_declared_module_paths(self):
         # The loader selects module paths through variables at runtime, so the
         # ordinary literal require(__DIR__) scanner cannot discover them.
