@@ -106,7 +106,13 @@ final class MAD4B_Customer_Policy_Control {
         if(!isset(self::types()[$type]))return '';$id=self::source($id);
         $p=\Commerce\Composition\RequestAdvancePayments::policy($id);
         $n=self::narrative($type,$id);$l=self::labels();$html=$n['html']!==''?self::expand($n['html'],$p,$id):'<p>'.esc_html($l[13]).'</p>';
-        if($type==='accommodation'&&!str_contains($n['html'],'[mad4b_accommodation'))$html.=MAD4B_Accommodation_Policy_Component::shortcode(['tour_id'=>$id]);
+        if($type==='accommodation'&&!str_contains($n['html'],'[mad4b_accommodation')) {
+            if(!class_exists('MAD4B_Accommodation_Policy_Component',false)) {
+                $component=__DIR__.'/AccommodationPolicyComponent.php';
+                if(is_readable($component))require_once $component;
+            }
+            if(class_exists('MAD4B_Accommodation_Policy_Component',false))$html.=MAD4B_Accommodation_Policy_Component::shortcode(['tour_id'=>$id]);
+        }
         if($controls&&$type==='booking')$html=self::summary($p).$html;
         return '<div class="mad4b-customer-policy" data-policy-type="'.esc_attr($type).'" data-policy-source="'.esc_attr($n['source']).'">'.$html.'</div>';
     }
