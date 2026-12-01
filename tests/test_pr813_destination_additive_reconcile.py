@@ -18,22 +18,37 @@ class DestinationAdditiveReview(unittest.TestCase):
         cls.review = json.loads(REVIEW.read_text())
 
     def reviewed_bootstrap_before_firecrawl(self, deployed, path):
-        """Peel only the exact CI-reviewed Firecrawl hook; retain PR813 proofs."""
-        addition=(
-            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-firecrawl-enrollment-client.php';\n"
-            b"add_action('plugins_loaded', ['MAD4B_SCP_Firecrawl_Enrollment_Client','boot'], 5);\n"
+        """Reuse the exact current-successor proof before frozen PR813 checks.
+
+        PR813's historical SHA and additions stay immutable. This method
+        delegates only to the independently executed Tour Highlights ancestry
+        check for later environment, destination, and Firecrawl successors.
+        """
+        from test_tour_highlights_source_delta import (
+            TourHighlightsReviewedSource, MAIN as REVIEWED_MAIN,
         )
-        self.assertEqual(deployed.count(addition),1)
-        blob=hashlib.sha1(b'blob '+str(len(deployed)).encode()+b'\0'+deployed).hexdigest()
-        coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
-        matching=[x for x in coverage['reviewed_changes']
-                  if x['path']==path and x['source_blob_sha']==blob]
-        self.assertEqual(len(matching),1)
-        self.assertIs(matching[0]['production_authorized'],False)
-        self.assertTrue(matching[0]['live_evidence_required'])
-        historical=deployed.replace(addition,b'',1)
-        self.assertEqual(historical,self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4',path))
-        return historical
+        self.assertEqual(path, REVIEWED_MAIN)
+        checker = TourHighlightsReviewedSource()
+        predecessor = checker.peel_reviewed_firecrawl_bootstrap(deployed)
+        self.assertEqual(
+            predecessor,
+            self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4', path),
+            'PR813 bootstrap must reconstruct its exact reviewed predecessor',
+        )
+        return predecessor
+
+    def test_later_bootstrap_successors_reject_unreviewed_mutations(self):
+        path = self.review["original_plugin_entry"]["path"]
+        current = (ROOT / path).read_bytes()
+        self.reviewed_bootstrap_before_firecrawl(current, path)
+        for changed in (
+            current + b'\n',
+            current.replace(b'0.4.131', b'0.4.999', 1),
+            current.replace(b'foreign_admin_ajax', b'unguarded_ajax', 1),
+        ):
+            with self.subTest(modified_bytes=len(changed)):
+                with self.assertRaises(AssertionError):
+                    self.reviewed_bootstrap_before_firecrawl(changed, path)
 
     def test_selected_pr813_files_exact_and_non_authorizing(self):
         x = self.review
