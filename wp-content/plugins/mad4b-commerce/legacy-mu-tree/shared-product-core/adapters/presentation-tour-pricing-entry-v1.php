@@ -121,7 +121,7 @@ add_filter('jet-engine/options-pages/raw-fields',static function($fields,$page){
  return $fields;
 },35,2);
 add_action('add_meta_boxes_tours-and-activities',static function(){
- if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return;
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return;
  add_meta_box('shared-tour-price-entry-v1','Pricing Entry · Per-person / Seed Rate',
  static function($post){
   $mode=Shared_Tour_Pricing_Entry_v1::chosen((int)$post->ID);
@@ -155,14 +155,14 @@ add_action('add_meta_boxes_tours-and-activities',static function(){
   if(!empty($inspect['seed_rate_id']))
     echo '<p>Linked seed Rate: <a href="'.esc_url(get_edit_post_link($inspect['seed_rate_id'])).
          '">#'.(int)$inspect['seed_rate_id'].'</a></p>';
-  if(\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))
+  if((class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))
     echo '<p><a href="'.esc_url(admin_url('admin.php?page=wc-settings&tab=rate_generation&source_tour_id='.(int)$post->ID)).
        '">Continue into native Rate Generator — preview or manually create Draft Variations</a></p>';
   echo '<p><small>Simulation factors follow the existing native Tour Rate Generator. Draft variations require explicit user action. This box does not publish Rates, confirm availability or enable checkout.</small></p>';
  },'tours-and-activities','normal','default');
 });
 add_action('save_post_tours-and-activities',static function($id){
- if(wp_is_post_revision($id)||!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing')||!current_user_can('edit_post',$id))return;
+ if(wp_is_post_revision($id)||!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))||!current_user_can('edit_post',$id))return;
  $nonce=$_POST['shared_tour_price_entry_nonce']??'';
  if(!is_string($nonce)||
     !wp_verify_nonce(sanitize_text_field(wp_unslash($nonce)),'shared_tour_price_entry_'.$id))return;
@@ -183,7 +183,7 @@ add_action('save_post_tours-and-activities',static function($id){
 add_action('rest_api_init',static function(){
  register_rest_route('shared-product/v1','/tour-pricing-entry/(?P<id>\d+)',[
    'methods'=>WP_REST_Server::READABLE,
-   'permission_callback'=>static fn($request)=>\MAD4B_Lifecycle_Access::can('commerce_manage_pricing')&&current_user_can('edit_post',absint($request['id'])),
+   'permission_callback'=>static fn($request)=>(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))&&current_user_can('edit_post',absint($request['id'])),
    'callback'=>static fn($request)=>rest_ensure_response(Shared_Tour_Pricing_Entry_v1::inspect(absint($request['id']))),
  ]);
 });
