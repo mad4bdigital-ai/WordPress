@@ -9661,6 +9661,171 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing provider scope, administrative permission, WordPress identity, and security controls apply to opt-in installation-specific Firecrawl enrollment.",
       "review_rationale": "New WordPress Firecrawl enrollment client: admin-only Ed25519 installation identity and challenge signatures, HTTPS-only provider and scoped credential claim, AES-GCM storage, expiry checks and bounded scrape response. Regression exercises enrollment, proof, credential and restricted use; no live external verification or Production grant."
+    },
+    {
+      "id": "ability:mad4b/content-export-post-index",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-export-index-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php"
+      ],
+      "review_rationale": "Keyset WP_Query export index pages all post types/statuses by ID, applies read_post to each returned ID and now clamps page size to 200. No direct SQL mutation, elevated read grant or implicit export authority.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "ability:mad4b/taxonomy-get-term-meta",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-governed-content-operations-contract.py"
+      ],
+      "review_rationale": "Term metadata get is scoped by taxonomy manage_terms permission, rejects sensitive/protected metadata by key policy and multivalue ambiguity. Write actions additionally require expected SHA state, recorded reversible state and the existing write-grant confirmation; no authorization is created by this review.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "ability:mad4b/taxonomy-list-term-meta",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-governed-content-operations-contract.py"
+      ],
+      "review_rationale": "Term metadata list is scoped by taxonomy manage_terms permission, rejects sensitive/protected metadata by key policy and multivalue ambiguity. Write actions additionally require expected SHA state, recorded reversible state and the existing write-grant confirmation; no authorization is created by this review.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "ability:mad4b/taxonomy-set-term-meta",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-governed-content-operations-contract.py"
+      ],
+      "review_rationale": "Term metadata set is scoped by taxonomy manage_terms permission, rejects sensitive/protected metadata by key policy and multivalue ambiguity. Write actions additionally require expected SHA state, recorded reversible state and the existing write-grant confirmation; no authorization is created by this review.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "ability:mad4b/taxonomy-delete-term-meta",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-governed-content-operations-contract.py"
+      ],
+      "review_rationale": "Term metadata delete is scoped by taxonomy manage_terms permission, rejects sensitive/protected metadata by key policy and multivalue ambiguity. Write actions additionally require expected SHA state, recorded reversible state and the existing write-grant confirmation; no authorization is created by this review.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-ability-contract-check.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php"
+      ],
+      "review_rationale": "New read-only adapter/Ability contract inspector validates registered names, MCP surfaces, rollback contracts, duplicates and foreign-provider isolation without invoking mutation callbacks.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/test_capability_driven_runtime_policy.py"
+      ],
+      "review_rationale": "Canonical destination query resolver enforces existing taxonomy, checks slug and WPML ambiguity, preserves term-id filtering and descendant inheritance, and rejects mismatched parent paths with regression fixtures.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/mad4b-site-environment-runtime.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/runtime/site-environment-safety.php",
+        "tests/runtime/test_environment_admission_regressions.py"
+      ],
+      "review_rationale": "Staging-only operational mail/payment suppression and plugin lifecycle allowlist retain explicit opt-in. Production functional admission is unaffected; safety fixture executes under both environments.",
+      "coverage_reuse_rationale": "Existing named security, provider, execution, taxonomy and environment controls apply; no extra write or release authority is introduced by the coverage record.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
     }
   ],
   "lifecycle": [],
@@ -27925,6 +28090,218 @@
       "needs_new_control": false,
       "review_rationale": "Exact current bootstrap blob b7c70815808536de5a9b063c2e6d0889788c42d1 compared with the PR base. The delta removes hard-coded staging-only admission for Company Management and Content Readiness bootstrap while retaining exact site UUID, canonical origin, environment match, enrolled central-host scope, and host-principal ledger checks in MAD4B_Company_Portfolio_Manager_V1::staging(). Readiness endpoints retain their endpoint-level capabilities and external-delivery policy. The CI-only source review does not create grants, promote an unregistered host, authorize production mutation, or replace live Staging/Production acceptance and owner attestation.",
       "execution_note": "The environment-admission wrapper executes four exact PHP source fixtures under both staging and production, then executes the isolated real WordPress + MariaDB multi-plugin fixture in both environments. Existing Firecrawl hermetic regression fixtures remain part of the exact-source proof. CI-only; no live site or Production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "64cbeefe6db663f1e10b48c9ac1596b9aaecc6c4",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php"
+      ],
+      "review_rationale": "Native Elementor bridge rollback contract is only declared when its provider is available. The change keeps declared ability surfaces aligned with registered providers; it does not grant writes.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php",
+      "source_blob_sha": "71a6d6c1951edfe74b3a5a4b0c36669acbbe57d1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-export-index-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-governed-content-operations-contract.py"
+      ],
+      "review_rationale": "Reviews complete export keyset cursor, explicit 200-row maximum, term-meta read/write inventory, CAS and rollback. Per-object/term WordPress capabilities and sensitive-meta exclusions remain applicable.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-ability-contract-check.php",
+      "source_blob_sha": "88587afa0578416c9a4ba4f78ab3772ee3477513",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php"
+      ],
+      "review_rationale": "Read-only checker compares adapter inventories to WordPress registrations, metadata surfaces and rollback contracts; negative fixtures assert mismatch detection and exclusion of unrelated providers.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php",
+      "source_blob_sha": "ecb23889c98e699618777b0718c994814290264a",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php"
+      ],
+      "review_rationale": "Runtime self-test now incorporates the separate read-only adapter contract checker into its pass/fail decision; no privileged callback executes during evidence collection.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-execution-context.php",
+      "source_blob_sha": "23dac8b36b12f0575a67338f957dd658f750eb16",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-cli-context-and-company-inventory-hermetic.php"
+      ],
+      "review_rationale": "Removes environment-label-only prohibition of Production while retaining exact enrolled environment membership, site identity and execution context checks. Isolated CLI fixtures cover production admission without a host write.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skill-abilities.php",
+      "source_blob_sha": "cf0dadab92fc4a411de76b440fd92d824c904841",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php"
+      ],
+      "review_rationale": "Adds explicit private read MCP surface metadata for the existing skill tool, matching cross-adapter introspection. The regression asserts it remains private read-only rather than advertising a write surface.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
+      "source_blob_sha": "97497f23108c424c559a26596c2bf26c943f638c",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-governed-content-operations-contract.py"
+      ],
+      "review_rationale": "Adds term-meta set/delete abilities to existing core-provider eligibility and rollback lane. Scoped grant and runtime confirmation remain mandatory; no new automatic grants or owner authorization.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php",
+      "source_blob_sha": "e242a95fd032deef7c5c7c41b8a8ee9014dced85",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/test_capability_driven_runtime_policy.py"
+      ],
+      "review_rationale": "Corrects invalid parent-path suffix predicate and adds an executing standalone DB-stub regression. WPML ambiguity and canonical taxonomy ID remain guarded without hardcoded site/environment identity.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-site-environment-runtime.php",
+      "source_blob_sha": "5bd25368a84506898cc9cf76f6253399e1c1453c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/runtime/site-environment-safety.php",
+        "tests/runtime/test_environment_admission_regressions.py"
+      ],
+      "review_rationale": "Preserves optional staging operational safety gates for outbound email, payment gateways and plugin lifecycle, tested in both staging and production; separate from capability-driven site admission.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "acd6462bfbdd8c723e22160d5dd6e2618b5ba1c6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "DATABASE-01"
+      ],
+      "regression_tests": [
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/runtime/test_environment_admission_regressions.py"
+      ],
+      "review_rationale": "The exact current bootstrap differs from reviewed b7c708 by only a two-line early destination resolver require and numeric version 0.4.130 to 0.4.131 in two locations. Ancestry test proves byte-exact reconstruction of b7c708 before applying unchanged historical Firecrawl, public-kernel and PR813/814 reviews.",
+      "coverage_reuse_rationale": "Existing control coverage remains in force with a new exact-source technical review. No CI permission, deployment grant or live acceptance is inferred.",
+      "owner_role": "MAD4B repository source and safety technical review for CI only; separate site owner attestation and release decision required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source-only CI review; run exact-head regression gates before approval. No live-site execution, site-owner grant or Production publication."
     }
   ],
   "code_change_rules": {
