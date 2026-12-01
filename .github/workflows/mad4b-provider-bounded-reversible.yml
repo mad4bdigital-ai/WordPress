@@ -11,6 +11,14 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-bounded-reversible-contract.py'
       - 'wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt'
       - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-language-authority.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependency-identity.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-template-parity-contract.php'
       - '.github/workflows/mad4b-provider-bounded-reversible.yml'
   workflow_dispatch:
 
@@ -70,3 +78,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 wp-content/plugins/mad4b-site-control-plane/tests/provider-bounded-reversible-contract.py
+
+      - name: Verify provider language, resource mapping and cross-site native planning
+        shell: bash
+        run: |
+          set -euo pipefail
+          root='wp-content/plugins/mad4b-site-control-plane'
+          for test in language-authority-contract elementor-native-settings-comparison-contract resource-dependency-candidate-match-contract elementor-native-template-parity-contract elementor-cross-site-reconciliation-runtime; do
+            php "$root/tests/$test.php"
+          done

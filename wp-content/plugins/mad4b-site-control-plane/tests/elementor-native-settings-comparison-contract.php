@@ -89,3 +89,25 @@ foreach ($classification_cases as [$label,$definition,$values,$refs,$default,$ki
     if ($result['classification']!==$kind || $result['recommended_action']!==$action || $result['write_qualified']!==false) throw new RuntimeException($label.': '.json_encode($result));
     echo 'PASS '.$label.PHP_EOL;
 }
+
+$scanner = 'MAD4B_SCP_Dynamic_Expression_Intelligence';
+$r = $scanner::scan('[listing_grid id="83"]',['shortcodes'=>['listing_grid']]);
+if ($r['opaque_count']!==1 || ($r['shortcodes']['registered:listing_grid']??0)!==1 || $r['references']) throw new RuntimeException('shortcode evidence');
+echo 'PASS registered shortcode retained for review'.PHP_EOL;
+$r = $scanner::scan('[unknown_provider id="83"]',[]);
+if ($r['opaque_count']!==1 || ($r['shortcodes']['unregistered:unknown_provider']??0)!==1) throw new RuntimeException('unknown shortcode');
+echo 'PASS unknown shortcode retained for review'.PHP_EOL;
+$r = $scanner::scan('%unknown_macro|83|ids%',[]);
+if ($r['opaque_count']!==1 || $r['references']) throw new RuntimeException('unknown macro');
+echo 'PASS unknown parameterized macro retained'.PHP_EOL;
+$r = $scanner::scan(['jedv_condition'=>'unknown-condition','query_id'=>83],[]);
+if ($r['opaque_count']!==1 || $r['references']) throw new RuntimeException('unknown condition');
+echo 'PASS unknown visibility condition retained'.PHP_EOL;
+$targetOnly=MAD4B_SCP_Elementor_Adapter::describe_setting_references('text',[],['text'=>'%query_results|83|ids%'],$registry);
+$r=MAD4B_SCP_Elementor_Adapter::correlate_reference_candidates($targetOnly,[]);
+if ($r['items'][0]['state']!=='target_only_reference') throw new RuntimeException('target only');
+echo 'PASS target-only reference correlation'.PHP_EOL;
+$duplicate=$evidence;$duplicate['source']['references'][]=$duplicate['source']['references'][0];
+$r=MAD4B_SCP_Elementor_Adapter::correlate_reference_candidates($duplicate,['query:16'=>['state'=>'unique_semantic_candidate','target_candidate_id'=>'83']]);
+if ($r['items'][0]['state']!=='ambiguous_reference_path') throw new RuntimeException('source duplicate');
+echo 'PASS ambiguous source reference path'.PHP_EOL;

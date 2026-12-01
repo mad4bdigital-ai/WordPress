@@ -14,7 +14,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function is_available() { return defined( 'ELEMENTOR_VERSION' ) || class_exists( '\\Elementor\\Plugin' ); }
 	public function ability_names() {
 		$names = array(
-			'read' => array( 'elementor/status', 'elementor/get-document', 'elementor/list-widgets', 'elementor/get-dynamic-tags', 'elementor/validate-document', 'elementor/compare-documents', 'elementor/font-css-origin-audit', 'elementor/plan-widget-settings', 'elementor/plan-dynamic-tag' ),
+			'read' => array( 'elementor/status', 'elementor/get-document', 'elementor/list-widgets', 'elementor/get-dynamic-tags', 'elementor/validate-document', 'elementor/compare-documents', 'elementor/reconciliation-snapshot', 'elementor/plan-cross-site-reconciliation', 'elementor/font-css-origin-audit', 'elementor/plan-widget-settings', 'elementor/plan-dynamic-tag' ),
 			'content' => array( 'elementor/update-widget-settings', 'elementor/clone-subtree', 'elementor/move-element', 'elementor/delete-element', 'elementor/set-dynamic-tag', 'elementor/set-etg-dynamic-tag' ),
 			'admin' => array(),
 		);
@@ -49,6 +49,11 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'widget_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 100 ), 'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'settings' => array( 'type' => 'object' ), 'remove_settings' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'maxItems' => 20 ),
 		), array( 'post_id', 'widget_id', 'expected_sha256', 'settings' ) ) );
 		$post_schema = $this->schema( array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ) ), array( 'post_id' ) );
+        $this->add_ability('elementor/reconciliation-snapshot','Capture Native Reconciliation Snapshot','reconciliation_snapshot',array($this,'can_reconciliation_snapshot'),$post_schema);
+        $this->add_ability('elementor/plan-cross-site-reconciliation','Plan Cross-site Elementor Reconciliation','plan_cross_site_reconciliation',array($this,'can_reconciliation_snapshot'),$this->schema(array(
+            'post_id'=>array('type'=>'integer','minimum'=>1),
+            'source_snapshot'=>array('type'=>'object','additionalProperties'=>true),
+        ),array('post_id','source_snapshot')));
 		$this->add_ability( 'elementor/get-document', 'Get Elementor Document', 'get_document', array( $this, 'can_read_post' ), $post_schema );
 		$this->add_ability( 'elementor/list-widgets', 'List Elementor Widgets', 'list_widgets', array( $this, 'can_read_post' ), $post_schema );
 		$this->add_ability( 'elementor/get-dynamic-tags', 'Get Elementor Dynamic Tags', 'get_dynamic_tags', array( $this, 'can_read_post' ), $post_schema );
@@ -320,6 +325,11 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $source > 0 && $target > 0 && current_user_can( 'read_post', $source ) && current_user_can( 'read_post', $target );
 	}
 
+    public function can_reconciliation_snapshot($input) {
+        $id=absint($input['post_id']??0);
+        return $id>0 && current_user_can('manage_options') && current_user_can('read_post',$id);
+    }
+
 	public function status() {
 		$status = parent::status();
 		$status['native_abilities'] = array(
@@ -348,6 +358,218 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$document = $this->load_document( absint( $input['post_id'] ) ); if ( is_wp_error( $document ) ) return $document;
 		return array( 'post_id' => absint( $input['post_id'] ), 'edit_mode' => get_post_meta( absint( $input['post_id'] ), '_elementor_edit_mode', true ), 'template_type' => get_post_meta( absint( $input['post_id'] ), '_elementor_template_type', true ), 'version' => get_post_meta( absint( $input['post_id'] ), '_elementor_version', true ), 'page_settings' => get_post_meta( absint( $input['post_id'] ), '_elementor_page_settings', true ), 'sha256' => $document['sha256'], 'elements' => $document['elements'] );
 	}
+
+    /** Capture on the owning site. No remote URLs, enrollment or credentials are consumed. */
+    public function reconciliation_snapshot($input) {
+        if (!$this->can_reconciliation_snapshot($input)) return new WP_Error('mad4b_reconcile_snapshot_denied','Document read and native inventory permission required.');
+        $id=absint($input['post_id']);
+        $document=$this->load_document($id);
+        if (is_wp_error($document)) return $document;
+        $ids=array();$errors=array();
+        $this->validate_elements($document['elements'],$ids,$errors,0);
+        if ($errors) return new WP_Error('mad4b_reconcile_snapshot_invalid','Invalid document tree.');
+        $authority=MAD4B_SCP_Language_Authority::resolve_default_language();
+        $language=MAD4B_SCP_Language_Authority::document_context($id,$authority);
+        $resources=MAD4B_SCP_Resource_Dependency_Identity::collect_native_projection();
+        $inventory_error=is_wp_error($resources)?$resources->get_error_code():null;
+        $resources=$inventory_error===null?$resources:array();
+        try {
+            $registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+            $policies=$this->snapshot_control_policies($document['elements'],$language,$registry);
+        } catch (Throwable $e) {
+            return new WP_Error('mad4b_reconcile_registry_unavailable','Native control registry capture failed.');
+        }
+        $observed=$this->load_document($id);
+        if (is_wp_error($observed)||$observed['sha256']!==$document['sha256']
+            || MAD4B_SCP_Language_Authority::resolve_default_language()!==$authority
+            || MAD4B_SCP_Language_Authority::document_context($id,$authority)!==$language)
+            return new WP_Error('mad4b_reconcile_snapshot_stale','Document or language changed during capture.');
+        $payload=array('contract'=>'mad4b.elementor-reconciliation-snapshot.v1','origin'=>untrailingslashit((string)get_option('home')),
+            'post_id'=>$id,'document_sha256'=>$document['sha256'],'elements'=>$document['elements'],
+            'language_authority'=>$authority,'document_language'=>$language,'registry'=>$registry,'resources'=>$resources,
+            'inventory_error'=>$inventory_error,'control_policies'=>$policies,'complete_dependency_coverage'=>false,'authorizing'=>false);
+        $payload['snapshot_sha256']=self::reconciliation_digest($payload);
+        return $payload;
+    }
+
+    private function snapshot_control_policies(array $elements,array $language,array $registry): array {
+        $out=array();$cached=array();
+        $manager=class_exists('\\Elementor\\Plugin',false)?(\Elementor\Plugin::$instance->dynamic_tags??null):null;
+        $this->walk_elements($elements,function($e) use (&$out,&$cached,$language,$registry,$manager) {
+            $widget=(string)($e['widgetType']??'');$type=(string)($e['elType']??'');
+            $key=$type.':'.$widget;
+            if(!array_key_exists($key,$cached)) $cached[$key]=$this->native_control_definitions($widget,$type);
+            $controls=$cached[$key];$settings=is_array($e['settings']??null)?$e['settings']:array();
+            foreach(array_keys($settings) as $name) {
+                $meta=self::describe_native_control($name,$controls,$settings,array());
+                $refs=self::describe_setting_references($name,$settings,array(),$registry,$manager);
+                $out[$e['id']][$name]=self::classify_reconciliation_control($name,$controls,$meta,$refs,$language,$language,$widget?:$type);
+                $out[$e['id']][$name]['reference_observation']=$refs['source'];
+            }
+        });
+        return $out;
+    }
+
+    public function plan_cross_site_reconciliation($input) {
+        if (!$this->can_reconciliation_snapshot($input)) return new WP_Error('mad4b_reconcile_snapshot_denied','Document read and native inventory permission required.');
+        $target=$this->reconciliation_snapshot($input);
+        if (is_wp_error($target)) return $target;
+        if(!is_array($input['source_snapshot']??null)) return new WP_Error('mad4b_reconcile_snapshot_invalid','Source snapshot required.');
+        try {
+            $source=$input['source_snapshot'];
+            $plan=self::plan_snapshot_pair($source,$target);
+            if(is_wp_error($plan)) return $plan;
+            $ids=array();$errors=array();
+            $this->validate_elements($source['elements'],$ids,$errors,0);
+            if($errors) return new WP_Error('mad4b_reconcile_snapshot_invalid','Invalid source document structure.');
+            $plan['native_previews']=$this->preview_cross_site_candidates($plan,$source,$target);
+            $plan['native_execution_performed']=false;
+            unset($plan['plan_sha256']);
+            $plan['plan_sha256']=self::reconciliation_digest($plan);
+            return $plan;
+        } catch(Throwable $e) { return new WP_Error('mad4b_reconcile_snapshot_invalid','Invalid source snapshot evidence.'); }
+    }
+
+    /** Reuse the existing bounded native preview; never dispatch an imported write. */
+    private function preview_cross_site_candidates(array $plan,array $source,array $target): array {
+        $groups=array();$previews=array();
+        foreach($plan['items'] as $item) {
+            if(($item['action']??null)!=='update_candidate') continue;
+            $source_widget=$this->widget_target($source['elements'],$item['source_element_id']);
+            if(is_wp_error($source_widget)||!array_key_exists($item['setting'],$source_widget['settings'])) continue;
+            $groups[$item['target_element_id']][$item['setting']]=$source_widget['settings'][$item['setting']];
+        }
+        foreach($groups as $widget_id=>$settings) {
+            $input=array('post_id'=>$target['post_id'],'widget_id'=>(string)$widget_id,
+                'expected_sha256'=>$target['document_sha256'],'settings'=>$settings);
+            $native=$this->plan_widget_settings($input);
+            if(is_wp_error($native)) {
+                $previews[]=array('widget_id'=>$widget_id,'state'=>'review','reason'=>$native->get_error_code(),'write_qualified'=>false);
+            } else {
+                $previews[]=array('widget_id'=>$widget_id,
+                    'state'=>!empty($native['bounded_policy_allows'])?'native_preview_available':'review',
+                    'native_plan'=>$native,'write_qualified'=>false);
+            }
+        }
+        return $previews;
+    }
+
+    private static function reconciliation_digest(array $payload) {
+        $encoded=json_encode(self::canonical_setting($payload),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+        return is_string($encoded)?hash('sha256',$encoded):'';
+    }
+
+    /** Supplied snapshots are evidence only, never trusted authorization or a write payload. */
+    public static function plan_snapshot_pair(array $source,array $target) {
+        foreach (array($source,$target) as $snapshot) {
+            $digest=$snapshot['snapshot_sha256']??null;
+            unset($snapshot['snapshot_sha256']);
+            if (($snapshot['contract']??null)!=='mad4b.elementor-reconciliation-snapshot.v1'
+                || !is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D',$digest)
+                || !hash_equals($digest,self::reconciliation_digest($snapshot))
+                || !is_array($snapshot['elements']??null)||!is_array($snapshot['resources']??null)||!is_array($snapshot['registry']??null)
+                || !is_array($snapshot['document_language']??null)||!is_array($snapshot['language_authority']??null)
+                || !is_string($snapshot['document_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$snapshot['document_sha256'])
+                || !is_string($snapshot['origin']??null)||$snapshot['origin']===''
+                || ($snapshot['authorizing']??null)!==false)
+                return new WP_Error('mad4b_reconcile_snapshot_invalid','Snapshot integrity or shape invalid.');
+            foreach ($snapshot['resources'] as $key=>$resource) {
+                if (!is_array($resource)||!is_string($resource['family']??null)||!is_string($resource['local_id']??null)
+                    || $key!==$resource['family'].':'.$resource['local_id']
+                    || (!empty($resource['candidate_key'])&&!is_string($resource['candidate_key'])))
+                    return new WP_Error('mad4b_reconcile_snapshot_invalid','Resource projection shape invalid.');
+            }
+        }
+        $items=array();$matched=0;$review=0;
+        $matches=MAD4B_SCP_Resource_Dependency_Identity::match_candidates($source['resources'],$target['resources']);
+        $walk=static function(array $left,array $right,array $path,$depth=0) use (&$walk,&$items,&$matched,&$review,$source,$target,$matches) {
+            if ($depth>50) { $items[]=array('action'=>'review','reason'=>'depth_unresolved','path'=>$path);++$review;return; }
+            $groups=static function(array $elements) {
+                $out=array();
+                foreach ($elements as $element) {
+                    if (!is_array($element)||!is_string($element['id']??null)||!is_string($element['elType']??null)) {
+                        $out['__invalid__'][]=array();continue;
+                    }
+                    $type=$element['elType'].':'.(is_string($element['widgetType']??null)?$element['widgetType']:'');
+                    $out[$type][]=$element;
+                }
+                return $out;
+            };
+            $l=$groups($left);$r=$groups($right);
+            $types=array_unique(array_merge(array_keys($l),array_keys($r)));sort($types,SORT_STRING);
+            foreach ($types as $type) {
+                $a=$l[$type]??array();$b=$r[$type]??array();$branch=array_merge($path,array($type));
+                if ($type==='__invalid__'||count($a)!==1||count($b)!==1) {
+                    $items[]=array('action'=>'review','reason'=>!$a?'target_only':(!$b?'source_only':'ambiguous_structure'),
+                        'path'=>$branch,'source_count'=>count($a),'target_count'=>count($b));++$review;continue;
+                }
+                $s=$a[0];$t=$b[0];++$matched;
+                $ss=is_array($s['settings']??null)?$s['settings']:array();
+                $ts=is_array($t['settings']??null)?$t['settings']:array();
+                $comparison=self::compare_cross_site_settings($ss,$ts,$source['resources'],$target['resources'],$source['registry'],null,$target['registry'],null,$matches);
+                // Preserve structural ordering as an independent review signal.
+                if (array_search($s,$left,true)!==array_search($t,$right,true)) {
+                    $items[]=array('path'=>$branch,'action'=>'review','reason'=>'sibling_order_drift','write_qualified'=>false);
+                    ++$review;
+                }
+                foreach ($comparison['items'] as $row) {
+                    $action='review';
+                    $reason='native_control_policy_required';
+                    $key=$row['setting'];
+                    $sp=$source['control_policies'][$s['id']][$key]??array();
+                    $tp=$target['control_policies'][$t['id']][$key]??array();
+                    // Prefer the provider's own reference parsing captured at each origin.
+                    // Imported evidence remains advisory even when its digest matches.
+                    foreach(array('source'=>$sp,'target'=>$tp) as $side=>$policy) {
+                        $obs=$policy['reference_observation']??null;
+                        if(is_array($obs)&&is_array($obs['references']??null)) {
+                            // Only replace evidence produced by the same registered contract.
+                            $valid=true;
+                            foreach($obs['references'] as $ref) {
+                                if(!is_array($ref)||!is_string($ref['family']??null)||!is_string($ref['local_id']??null)||!is_array($ref['path']??null)) {$valid=false;break;}
+                            }
+                            if($valid) $row['reference_evidence'][$side]=$obs;
+                        }
+                    }
+                    $row['reference_correlation']=self::correlate_reference_candidates($row['reference_evidence'],$matches);
+                    $correlations=$row['reference_correlation']['items']??array();
+                    $unsafe=false;
+                    if(!empty($ss['__dynamic__'][$key])||!empty($ts['__dynamic__'][$key])||$key==='__dynamic__') $unsafe=true;
+                    foreach(array('source','target') as $side) {
+                        $e=$row['reference_evidence'][$side];
+                        if(($e['opaque_count']??0)>0||($e['unresolved_reference_count']??0)>0||($e['reference_count']??0)>0) $unsafe=true;
+                    }
+                    if ($correlations||$unsafe) $reason='semantic_mapping_review';
+                    if (in_array($tp['classification']??null,array('translatable_content','site_specific_configuration','brand_specific_configuration'),true)
+                        || in_array($sp['classification']??null,array('translatable_content','site_specific_configuration','brand_specific_configuration'),true)) {
+                        $action='preserve';$reason='provider_content_or_local_configuration';
+                    } elseif (!$unsafe && ($sp['recommended_action']??null)==='compare_presentation'
+                        && ($tp['classification']??null)==='shared_presentation'
+                        && ($source['document_language']['is_default_language']??null)===true
+                        && ($target['document_language']['state']??null)==='resolved'
+                        && $row['kind']!=='target_only') {
+                        $action='update_candidate';$reason='shared_presentation_requires_native_plan';
+                    }
+                    if ($key==='__globals__'||isset($ts['__globals__'][$key])) {$action='preserve';$reason='target_global_binding';}
+                    $items[]=array('path'=>$branch,'source_element_id'=>$s['id'],'target_element_id'=>$t['id'],
+                        'setting'=>$row['setting'],'action'=>$action,'reason'=>$reason,'comparison'=>$row,'write_qualified'=>false);
+                    if($action!=='preserve')++$review;
+                }
+                $walk(is_array($s['elements']??null)?$s['elements']:array(),is_array($t['elements']??null)?$t['elements']:array(),$branch,$depth+1);
+            }
+        };
+        $walk($source['elements'],$target['elements'],array());
+        $plan=array('contract'=>'mad4b.elementor-cross-site-reconciliation-plan.v1',
+            'source_snapshot_sha256'=>$source['snapshot_sha256'],'target_snapshot_sha256'=>$target['snapshot_sha256'],
+            'source_document_sha256'=>$source['document_sha256'],'target_document_sha256'=>$target['document_sha256'],
+            'source_language_authority'=>$source['language_authority'],'source_document_language'=>$source['document_language'],
+            'target_document_language'=>$target['document_language'],'matched_structure_candidates'=>$matched,'review_count'=>$review,
+            'inventory_errors'=>array('source'=>$source['inventory_error']??null,'target'=>$target['inventory_error']??null),
+            'items'=>$items,'complete_coverage'=>false,'write_qualified'=>false,'authorizing'=>false,
+            'next_action'=>'resolve_provider_policy_and_verify_dependencies_before_native_plan');
+        $plan['plan_sha256']=self::reconciliation_digest($plan);
+        return $plan;
+    }
 
 	public function list_widgets( $input ) {
 		$document = $this->load_document( absint( $input['post_id'] ) ); if ( is_wp_error( $document ) ) return $document; $widgets = array();
@@ -860,25 +1082,23 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $changes;
 	}
 
+    private function native_control_definitions(string $widget,string $element): array {
+        if (!class_exists('\\Elementor\\Plugin',false)) return array();
+        $plugin=\Elementor\Plugin::$instance;
+        $manager=$widget!==''?($plugin->widgets_manager??null):($plugin->elements_manager??null);
+        $method=$widget!==''?'get_widget_types':'get_element_types';
+        if (!is_object($manager)||!is_callable(array($manager,$method))) return array();
+        $provider=$manager->$method($widget!==''?$widget:$element);
+        if (!is_object($provider)||!is_callable(array($provider,'get_controls'))) return array();
+        $controls=$provider->get_controls();
+        return is_array($controls)?$controls:array();
+    }
+
 	/** Provider metadata is advisory; it never establishes mutation or locale authority. */
 	private function describe_native_changes( array $changes, array $source, array $target, array $source_language, array $target_language ) {
-		$controls = array();
-		$matching_type = $source['widget_type'] === $target['widget_type'] && $source['el_type'] === $target['el_type'];
-		if ( $matching_type && class_exists( '\\Elementor\\Plugin', false ) ) {
-			$plugin = \Elementor\Plugin::$instance;
-			$provider = null;
-			if ( '' !== $target['widget_type'] ) {
-				$manager = $plugin->widgets_manager ?? null;
-				if ( is_object( $manager ) && is_callable( array( $manager, 'get_widget_types' ) ) ) $provider = $manager->get_widget_types( $target['widget_type'] );
-			} else {
-				$manager = $plugin->elements_manager ?? null;
-				if ( is_object( $manager ) && is_callable( array( $manager, 'get_element_types' ) ) ) $provider = $manager->get_element_types( $target['el_type'] );
-			}
-			if ( is_object( $provider ) && is_callable( array( $provider, 'get_controls' ) ) ) {
-				$registered = $provider->get_controls();
-				if ( is_array( $registered ) ) $controls = $registered;
-			}
-		}
+        $controls = ($source['widget_type']===$target['widget_type'] && $source['el_type']===$target['el_type'])
+            ? $this->native_control_definitions($target['widget_type'],$target['el_type']) : array();
+        $plugin=class_exists('\\Elementor\\Plugin',false)?\Elementor\Plugin::$instance:null;
 		$registry = MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
 		$tag_manager = $plugin->dynamic_tags ?? null;
 		foreach ( $changes as &$change ) {
@@ -895,13 +1115,13 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	/** Retain typed reference evidence separately for each document, without assuming ID equivalence. */
-	public static function describe_setting_references( $key, array $source, array $target, array $registry, $manager = null ) {
+	public static function describe_setting_references( $key, array $source, array $target, array $registry, $manager = null, ?array $target_registry = null, $target_manager = null ) {
 		$result = array( 'identity_state' => 'unresolved', 'complete_coverage' => false, 'write_qualified' => false );
 		foreach ( array( 'source' => $source, 'target' => $target ) as $side => $settings ) {
 			$values = array();
 			if ( array_key_exists( $key, $settings ) ) $values[$key] = $settings[$key];
 			if ( '__dynamic__' !== $key && is_array( $settings['__dynamic__'] ?? null ) && array_key_exists( $key, $settings['__dynamic__'] ) ) $values['__dynamic__'][$key] = $settings['__dynamic__'][$key];
-			$scan = MAD4B_SCP_Dynamic_Expression_Intelligence::scan( $values, $registry, $manager );
+			$scan = MAD4B_SCP_Dynamic_Expression_Intelligence::scan( $values, $side === 'target' && $target_registry !== null ? $target_registry : $registry, $side === 'target' && $target_registry !== null ? $target_manager : $manager );
 			$result[$side] = array(
 				'references' => array_slice( $scan['references'], 0, 50 ),
 				'reference_count' => count( $scan['references'] ),
@@ -919,8 +1139,13 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$path = serialize( array( $ref['family'], $ref['path'] ) );
 			$targets[$path][] = $ref;
 		}
-		$rows = array();
-		foreach ( $evidence['source']['references'] ?? array() as $ref ) {
+        $source_paths=array();
+        foreach($evidence['source']['references']??array() as $ref) {
+            $path=serialize(array($ref['family'],$ref['path']));
+            $source_paths[$path]=($source_paths[$path]??0)+1;
+        }
+        $rows=array();
+        foreach ( $evidence['source']['references'] ?? array() as $ref ) {
 			$key = $ref['family'] . ':' . $ref['local_id'];
 			$path = serialize( array( $ref['family'], $ref['path'] ) );
 			$observed = $targets[$path] ?? array();
@@ -929,26 +1154,31 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$state = $match['state'] ?? 'identity_evidence_missing';
 			if ( 'unique_semantic_candidate' === $state ) {
 				$candidate = $match['target_candidate_id'] ?? null;
-				if ( count( $observed ) > 1 ) $state = 'ambiguous_reference_path';
+				if ( count( $observed ) > 1 || ($source_paths[$path]??0)>1 ) $state = 'ambiguous_reference_path';
 				elseif ( ! $observed ) $state = 'target_reference_missing';
 				elseif ( (string) $candidate === (string) $observed[0]['local_id'] ) $state = 'semantic_candidate_aligned';
 				else $state = 'semantic_candidate_differs';
 			}
 			$rows[] = array( 'family' => $ref['family'], 'path' => $ref['path'], 'source_local_id' => $ref['local_id'], 'target_candidate_id' => $candidate, 'observed_target_ids' => array_column( $observed, 'local_id' ), 'state' => $state, 'write_qualified' => false );
 		}
+        foreach($targets as $path=>$refs) if(!isset($source_paths[$path])) {
+            $ref=$refs[0];
+            $rows[]=array('family'=>$ref['family'],'path'=>$ref['path'],'source_local_id'=>null,'target_candidate_id'=>null,
+                'observed_target_ids'=>array_column($refs,'local_id'),'state'=>'target_only_reference','write_qualified'=>false);
+        }
 		return array( 'items' => $rows, 'complete_coverage' => false, 'cross_site_identity_verified' => false, 'write_qualified' => false );
 	}
 
 	/** Compare independently collected settings and resource projections without local-ID assumptions. */
-	public static function compare_cross_site_settings( array $source, array $target, array $source_resources, array $target_resources, array $registry, $manager = null ) {
-		$matches = MAD4B_SCP_Resource_Dependency_Identity::match_candidates( $source_resources, $target_resources );
+	public static function compare_cross_site_settings( array $source, array $target, array $source_resources, array $target_resources, array $registry, $manager = null, ?array $target_registry = null, $target_manager = null, ?array $candidate_matches = null ) {
+		$matches = $candidate_matches ?? MAD4B_SCP_Resource_Dependency_Identity::match_candidates( $source_resources, $target_resources );
 		$changes = self::compare_native_settings( $source, $target );
 		$by_key = array_column( $changes, null, 'setting' );
 		$keys = array_unique( array_merge( array_keys( $source ), array_keys( $target ) ) );
 		sort( $keys, SORT_STRING );
 		$rows = array();
 		foreach ( $keys as $key ) {
-			$evidence = self::describe_setting_references( $key, $source, $target, $registry, $manager );
+			$evidence = self::describe_setting_references( $key, $source, $target, $registry, $manager, $target_registry, $target_manager );
 			$correlation = self::correlate_reference_candidates( $evidence, $matches );
 			$has_evidence = false;
 			foreach ( array( 'source', 'target' ) as $side ) {

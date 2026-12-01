@@ -116,14 +116,30 @@ final class MAD4B_SCP_Resource_Dependency_Identity {
 	private static function usable_candidate(array $row) {
 		return ($row['state'] ?? '') === 'unique_dependency_candidate' && !empty($row['candidate_key']) && ($row['dependency_review_required'] ?? true) === false && ($row['opaque_dynamic_configuration'] ?? true) === false;
 	}
-	public static function inventory(array $input) {
-		if(!current_user_can('manage_options'))return new WP_Error('dependency_identity_denied','Administrator required.');
-		if(!function_exists('jet_engine')||!class_exists('Jet_Engine\\Query_Builder\\Manager',false))return new WP_Error('dependency_identity_unavailable','Native providers required.');
-		$j=jet_engine();$providers=array('query'=>\Jet_Engine\Query_Builder\Manager::instance()->data,'glossary'=>$j->glossaries->data,'relation'=>$j->relations->data,'meta_box'=>$j->meta_boxes->data);
-		$all=array();foreach($providers as $family=>$d)$all[$family]=array_values($d->get_raw());
-		$rows=self::project($all);if(is_wp_error($rows))return $rows;
+    /** One native capture for all supported families; never treat an unavailable provider as an empty inventory. */
+    public static function collect_native_projection() {
+        if(!current_user_can('manage_options')) return new WP_Error('dependency_identity_denied','Administrator required.');
+        if(!function_exists('jet_engine')||!class_exists('Jet_Engine\\Query_Builder\\Manager',false)) return new WP_Error('dependency_identity_unavailable','Native providers required.');
+        try {
+            $j=jet_engine();
+            $providers=array('query'=>\Jet_Engine\Query_Builder\Manager::instance()->data ?? null,
+                'glossary'=>$j->glossaries->data ?? null,'relation'=>$j->relations->data ?? null,'meta_box'=>$j->meta_boxes->data ?? null);
+            $all=array();
+            foreach($providers as $family=>$provider) {
+                if(!is_object($provider)||!is_callable(array($provider,'get_raw'))) return new WP_Error('dependency_identity_provider_missing','Native resource provider unavailable: '.$family);
+                $raw=$provider->get_raw();
+                if(!is_array($raw)) return new WP_Error('dependency_identity_provider_invalid','Native resource inventory invalid: '.$family);
+                $all[$family]=array_values($raw);
+            }
+            return self::project($all);
+        } catch(Throwable $e) {
+            return new WP_Error('dependency_identity_capture_failed','Unable to capture native resource inventory.');
+        }
+    }
+    public static function inventory(array $input) {
+        $rows=self::collect_native_projection();if(is_wp_error($rows))return $rows;
 		$family=$input['family']??null;
-		if(!isset($providers[$family]))return new WP_Error('dependency_identity_family_invalid','Exact family required.');
+		if(!in_array($family,array('query','glossary','relation','meta_box'),true))return new WP_Error('dependency_identity_family_invalid','Exact family required.');
 		$profile=class_exists('MAD4B_SCP_Site_Profile')?array('site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),'origin'=>untrailingslashit(home_url()),'environment'=>wp_get_environment_type(),'profile_digest'=>MAD4B_SCP_Site_Profile::profile_digest(),'enrolled'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment()):null;
 		$sha=self::hash_value(array($profile,$rows));
 		$offset=$input['offset']??0;$limit=$input['limit']??100;

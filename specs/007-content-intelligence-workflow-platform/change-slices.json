@@ -9937,6 +9937,19 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-native-cross-site-reconciliation-plan",
+      "semantic_unit": "Native Elementor snapshot comparison and advisory planning, source and target registry evidence, bounded native preview, and exact regression tests.",
+      "revert_boundary": "Revert the cross-site plan entrypoints and tests together; no mutation authority or independent release approval asserted.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        ".github/workflows/mad4b-provider-bounded-reversible.yml",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
