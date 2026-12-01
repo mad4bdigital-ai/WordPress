@@ -9753,7 +9753,8 @@
         "tests/test_mad4b_plugin_numeric_versions.py",
         "tests/test_media_rights_cct_migration_preflight.py",
         "tests/test_wpml_external_deployment_drift.py",
-        "wp-content/mu-plugins/061-mad4b-destination-taxonomy-query-fix.php"
+        "wp-content/mu-plugins/061-mad4b-destination-taxonomy-query-fix.php",
+        "tests/test_feature007_inherited_source_review.py"
       ],
       "authorizing": false,
       "production_authorized": false
