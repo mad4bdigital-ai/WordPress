@@ -90,8 +90,27 @@ add_action('rest_api_init', static function() {
    $key=(string)$request->get_param('stage_key');
    if(!preg_match('/^[a-z0-9_-]{2,45}$/D',$key))
     return new WP_Error('invalid_stage','Stay options unavailable',['status'=>422]);
+   // Public catalog exposure is narrower than the internal review resolver.
+   // Do not expose protected or QA records through an anonymous REST read.
+   $visible=static function(int $id,string $type):bool{
+    $post=get_post($id);
+    return $post && $post->post_type===$type && $post->post_status==='publish'
+      && $post->post_password===''
+      && get_post_meta($id,'_booking_experience_qa_pricing_fixture',true)==='';
+   };
+   if(!$visible($tour,'tours-and-activities')||!$visible($rate,'tour-rates')
+      ||!$visible($property,'properties'))
+    return new WP_Error('stay_source_unavailable','Stay options unavailable',['status'=>404]);
    $data=shared_form6_stay_catalog($tour,$rate,$key,$property);
    if(is_wp_error($data)) return $data;
+   foreach($data['units'] as $index=>&$unit){
+    if(!$visible((int)$unit['id'],'units')){unset($data['units'][$index]);continue;}
+    $unit['boards']=array_values(array_filter($unit['boards'],static fn($board)=>
+     $visible((int)$board['rate_id'],'property-rates')));
+    if(!$unit['boards'])unset($data['units'][$index]);
+   }
+   unset($unit);
+   $data['units']=array_values($data['units']);
    do_action('litespeed_control_set_nocache','Local QA room and board choices');
    $response=rest_ensure_response($data);
    $response->header('Cache-Control','private, no-store, max-age=0');
