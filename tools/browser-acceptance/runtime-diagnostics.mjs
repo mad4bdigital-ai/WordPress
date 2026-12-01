@@ -20,7 +20,16 @@ export function compareCarouselContract(expected,actual){
  if(x.enabled&&y.enabled&&x.delay>0&&y.delay>0)result.push({component:x.id,kind:'carousel_delay_drift',status:x.delay===y.delay?'passed':'failed'});
  }return result;
 }
-export async function observeRuntime({browser,url,expectedCarousels=[],viewport={width:427,height:952},env=process.env,settleMs=6000}){
+// Geometry is a candidate unless the source establishes the intended layout.
+export function compareLayoutContract(expected,actual){
+ const result=[];for(const x of expected){const y=actual.find(v=>v.id===x.id);if(!y||x.ambiguous||y.ambiguous)continue;
+ if(typeof x.visible==='boolean'&&typeof y.visible==='boolean')result.push({component:x.id,kind:'responsive_visibility_drift',status:x.visible===y.visible?'passed':'failed'});
+ if(!x.visible||!y.visible)continue;
+ if(Number.isFinite(x.gap)&&Number.isFinite(y.gap))result.push({component:x.id,kind:'excessive_layout_gap',status:y.gap>x.gap+32&&y.gap>Math.max(64,x.gap*1.5)?'failed':'passed'});
+ if(typeof x.overlap==='boolean'&&typeof y.overlap==='boolean'&&!x.overlap)result.push({component:x.id,kind:'layout_overlap',status:y.overlap?'failed':'passed'});
+ }return result;
+}
+export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],viewport={width:427,height:952},env=process.env,settleMs=6000}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
@@ -45,8 +54,19 @@ export async function observeRuntime({browser,url,expectedCarousels=[],viewport=
   for(const check of compareCarouselContract(expectedCarousels,after))out.add('widget',check.kind,check.component,check.status);
   for(const x of before){const y=after.find(v=>v.id===x.id);if(!y||!x.enabled||x.slides<2||x.locked||x.paused||y.paused||x.stop&&x.end||x.delay+1000>wait)continue;out.add('widget','carousel_runtime_stalled',x.id,x.index!==y.index?'passed':!y.running?'failed':'unknown');}
 
+  const layout=await page.evaluate(()=>{
+    const nodes=[...document.querySelectorAll('.elementor-element[data-id]')];const counts=new Map();for(const e of nodes){const id=e.dataset.id;counts.set(id,(counts.get(id)||0)+1);}
+    const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible';};
+    const rows=[];for(const e of nodes){const id=e.dataset.id;if(counts.get(id)!==1)continue;const v=visible(e),r=e.getBoundingClientRect();const style=getComputedStyle(e);const row={id,visible:v};
+      if(v&&style.display==='flex'&&style.flexDirection==='column'&&style.flexWrap==='nowrap'&&!e.closest('.swiper,.swiper-container,.jet-listing-grid__items')){
+       const inner=e.querySelector(':scope > .e-con-inner')||e;const children=[...inner.children].filter(c=>c.matches('.elementor-element')&&visible(c)&&['static','relative'].includes(getComputedStyle(c).position));
+       if(children.length>1){const rects=children.map(c=>c.getBoundingClientRect()).sort((a,b)=>a.top-b.top);row.gap=Math.round(Math.max(0,...rects.slice(1).map((b,i)=>b.top-rects[i].bottom)));row.overlap=rects.slice(1).some((b,i)=>{const a=rects[i];return a.bottom-b.top>8&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>8;});}
+      }rows.push(row);if(rows.length>=500)break;
+    }return rows;
+  });
+  for(const check of compareLayoutContract(expectedLayout,layout))out.add('layout',check.kind,check.component,check.status);
   const checks=await page.evaluate(()=>{const result=[];const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';const component=e=>e.closest('[data-id]')?.getAttribute('data-id')||e.tagName.toLowerCase();for(const e of document.querySelectorAll('input:not([type=hidden]),textarea,select'))if(visible(e))result.push({kind:'form_identity_missing',component:component(e),status:e.id||e.name?'passed':'failed'});for(const e of document.querySelectorAll('img[loading=lazy]'))if(visible(e))result.push({kind:'lazy_image_dimensions_missing',component:component(e),status:e.hasAttribute('width')&&e.hasAttribute('height')?'passed':'failed'});return result.slice(0,500);});
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
-  return {...out.packet(),carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

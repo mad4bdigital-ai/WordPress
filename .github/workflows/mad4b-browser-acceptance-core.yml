@@ -18,6 +18,10 @@ on:
       - 'wp-content/plugins/jet-engine.zip'
       - 'wp-content/plugins/jet-smart-filters.zip'
       - 'tools/normalize-premium-provider-package.py'
+      - 'tools/browser-acceptance/runtime-diagnostics.mjs'
+      - 'tools/browser-acceptance/test-runtime-diagnostics.mjs'
+      - 'tests/locale-experience-alerts-owned-observations-hermetic.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php'
       - '.github/workflows/mad4b-browser-acceptance-core.yml'
   push:
     branches: [master]
@@ -37,6 +41,10 @@ on:
       - 'wp-content/plugins/jet-engine.zip'
       - 'wp-content/plugins/jet-smart-filters.zip'
       - 'tools/normalize-premium-provider-package.py'
+      - 'tools/browser-acceptance/runtime-diagnostics.mjs'
+      - 'tools/browser-acceptance/test-runtime-diagnostics.mjs'
+      - 'tests/locale-experience-alerts-owned-observations-hermetic.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php'
       - '.github/workflows/mad4b-browser-acceptance-core.yml'
   workflow_dispatch:
 
@@ -98,6 +106,25 @@ jobs:
           node-version: '24'
       - name: Run exact observer contract smoke
         run: node wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-browser-acceptance-observer-smoke.js
+
+  runtime-diagnostics:
+    name: Browser Runtime Diagnostics contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - run: node tools/browser-acceptance/test-runtime-diagnostics.mjs
+      - run: php tests/locale-experience-alerts-owned-observations-hermetic.php
 
   exact-etg-runtime:
     name: Exact Bridge Browser Acceptance Provider runtime

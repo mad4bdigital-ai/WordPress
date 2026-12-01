@@ -8,3 +8,10 @@ assert.deepEqual(compareCarouselContract(expected,[{id:'one',enabled:false,delay
 assert.deepEqual(compareCarouselContract(expected,[{id:'one',enabled:true,delay:3000}]).map(x=>x.status),['passed','failed']);
 assert.deepEqual(compareCarouselContract(expected,[]),[]);
 console.log('PASS carousel expected configuration parity and missing evidence');
+
+import {compareLayoutContract} from './runtime-diagnostics.mjs';
+const baseline=[{id:'a',visible:true,gap:16,overlap:false},{id:'b',visible:false}];
+assert.deepEqual(compareLayoutContract(baseline,[{id:'a',visible:true,gap:100,overlap:true},{id:'b',visible:true}]).map(x=>x.status),['passed','failed','failed','failed']);
+assert.deepEqual(compareLayoutContract(baseline,[]),[]);
+assert.deepEqual(compareLayoutContract(baseline,[{id:'a',visible:true,gap:20,overlap:false}]).map(x=>x.status),['passed','passed','passed']);
+console.log('PASS source-backed layout comparison, missing and intended differences');
