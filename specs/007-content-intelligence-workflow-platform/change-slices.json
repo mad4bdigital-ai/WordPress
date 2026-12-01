@@ -4993,7 +4993,13 @@
         "tests/mad4b-company-runtime-capability-hermetic.php",
         "tests/test_company_core_parity.py",
         "tools/verify-company-core-parity.py",
-        "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php"
+        "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+        "tests/mad4b-native-component-price-loader-hermetic.php",
+        "tests/mad4b-native-presentation-loader-hermetic.php",
+        "tests/mad4b-native-service-policy-hermetic.php",
+        "tests/mad4b-presentation-projection-native-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-presentation-loader.php"
       ]
     },
     {

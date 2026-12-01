@@ -6,7 +6,8 @@
   "environment_policy": "any_registered_wordpress_environment",
   "features": [
     "company-adaptive-policy-owner",
-    "managed-search-context"
+    "managed-search-context",
+    "native-presentation-module-owner"
   ],
   "release_scope": "explicit_catalogued_components_only",
   "whole_plugin_portable": false,
