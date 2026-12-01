@@ -29228,6 +29228,24 @@
       "needs_new_control": false,
       "review_rationale": "Reject invalid and missing browser receipt timestamps before queue acknowledgement rather than allowing false strtotime comparisons.",
       "coverage_reuse_rationale": "Existing browser receipt and security controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "54be4aac8f6271396ee5547b4980f2943d3220e6",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reject browser recheck receipts dated more than five minutes in the future, preventing future timestamps from satisfying later queued verification requests.",
+      "coverage_reuse_rationale": "Existing browser receipt freshness and security controls apply."
     }
   ],
   "code_change_rules": {

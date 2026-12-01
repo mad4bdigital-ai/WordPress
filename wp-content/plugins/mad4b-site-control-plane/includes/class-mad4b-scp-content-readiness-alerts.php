@@ -113,7 +113,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if(!$item||($item['generation']??'')!==$r['generation'])return false;
             $captured=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
             $requested=is_string($item['requested_at']??null)?strtotime($item['requested_at']):false;
-            if($captured===false||$requested===false||$captured<$requested)return false;
+            if($captured===false||$requested===false||$captured<$requested||$captured>time()+300)return false;
             if(($item['reason']??'')!=='public_content_changed'){
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
                 if(!self::browser_page_checks_pass($input,$url))return false;
