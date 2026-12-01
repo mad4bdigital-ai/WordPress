@@ -667,6 +667,21 @@ final class MAD4B_SCP_Runtime_Convergence {
 			if ( empty( $phase['required'] ) ) continue;
 			if ( 'ready' !== $phase['state'] ) $required_blockers[] = $phase_id . ':' . $phase['state'];
 		}
+		// Read-only diagnostics and feature availability are not release/write admission.
+		// Keep the original required_blockers untouched for update and mutation gates.
+		$capability_blockers = array( 'read' => array(), 'managed_skills' => array(), 'write' => array(), 'release' => array() );
+		if ( ! $graph_valid ) $capability_blockers['release'][] = 'phase_graph:invalid';
+		foreach ( $required_blockers as $blocker ) {
+			$phase_name = explode( ':', $blocker, 2 )[0];
+			if ( 'managed_skills' === $phase_name ) $capability_blockers['managed_skills'][] = $blocker;
+			elseif ( 'authority_binding' === $phase_name ) $capability_blockers['write'][] = $blocker;
+			elseif ( 'deployment' === $phase_name ) $capability_blockers['release'][] = $blocker;
+			else {
+				$capability_blockers['read'][] = $blocker;
+				$capability_blockers['write'][] = $blocker;
+				$capability_blockers['release'][] = $blocker;
+			}
+		}
 		$checkpoint = get_option( self::CHECKPOINT_OPTION, array() );
 		$checkpoint_state = is_array( $checkpoint ) && isset( $checkpoint['state'] ) ? sanitize_key( (string) $checkpoint['state'] ) : '';
 		$checkpoint_source = is_array( $checkpoint ) && isset( $checkpoint['source'] ) ? sanitize_key( (string) $checkpoint['source'] ) : '';
@@ -701,6 +716,8 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'phase_graph_error' => $graph_valid ? '' : $order_result->get_error_code(),
 			'phases' => $phases,
 			'required_blockers' => $required_blockers,
+			'capability_blockers' => $capability_blockers,
+			'capability_diagnostics_only' => true,
 			'checkpoint' => is_array( $checkpoint ) ? $checkpoint : array(),
 			'checkpoint_operator_state' => self::checkpoint_operator_state( $checkpoint, $identity, $required_blockers ),
 			'optional_diagnostic_incidents' => $optional_incidents,
