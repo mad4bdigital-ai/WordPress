@@ -49,6 +49,12 @@ jobs:
           printf '%s' 'site-owned maintenance' > "$work/maintenance.php"
           php wp-content/plugins/mad4b-experience/system-pages/install-dropins.php --wp-content="$work" > "$work/dry-run.log"
           test ! -e "$work/db-error.php"
+          if php wp-content/plugins/mad4b-experience/system-pages/install-dropins.php --wp-content="$work" --apply; then
+            echo 'Installer must reject missing renderer' >&2
+            exit 1
+          fi
+          mkdir -p "$work/plugins/mad4b-experience/system-pages"
+          cp wp-content/plugins/mad4b-experience/system-pages/render.php "$work/plugins/mad4b-experience/system-pages/render.php"
           php wp-content/plugins/mad4b-experience/system-pages/install-dropins.php --wp-content="$work" --apply
           test "$(cat "$work/maintenance.php")" = 'site-owned maintenance'
           test -f "$work/db-error.php"
