@@ -380,6 +380,14 @@ final class MAD4B_SCP_Site_Profile_Admin {
 		exit;
 	}
 
+	/** Presentation only: an enrolled identity is not a local runtime health check. */
+	public static function identity_display_state( array $status ) {
+		if ( empty( $status['configured'] ) ) return 'not_configured';
+		if ( empty( $status['origin_match'] ) || empty( $status['environment_match'] )
+			|| empty( $status['deployment_binding_match'] ) ) return 'binding_unverified';
+		return 'binding_verified';
+	}
+
 	public static function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) return;
 		$status = MAD4B_SCP_Site_Profile::status();
@@ -417,7 +425,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 		?>
 		<div class="wrap" id="mad4b-site-profile-workspace">
 			<h1><?php echo esc_html__( 'MAD4B Site Profile', 'mad4b-site-control-plane' ); ?></h1>
-			<p><?php echo esc_html__( 'Enroll this exact WordPress origin before remote OAuth or governed write authority can become active. Unknown sites remain fail-closed after installation.', 'mad4b-site-control-plane' ); ?></p>
+			<p><?php echo esc_html__( 'Site Identity is used for enrolled-site integrations and centrally managed capabilities. Configure it when those capabilities are needed. Local WordPress operations have their own authentication and capability requirements; this page does not certify their runtime readiness.', 'mad4b-site-control-plane' ); ?></p>
 			<?php MAD4B_SCP_WordPress_Native_Opt_In::render_admin( $status ); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Governed_Runtime_Gates' ) ) MAD4B_SCP_Governed_Runtime_Gates::render_admin_policy(); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Production_Automation' ) ) MAD4B_SCP_Production_Automation::render_admin(); ?>
@@ -520,7 +528,12 @@ final class MAD4B_SCP_Site_Profile_Admin {
 				<tr><th><?php esc_html_e( 'Enrolled origin', 'mad4b-site-control-plane' ); ?></th><td><code><?php echo esc_html( (string) $status['canonical_origin'] ); ?></code></td></tr>
 				<tr><th><?php esc_html_e( 'Site UUID', 'mad4b-site-control-plane' ); ?></th><td><code><?php echo esc_html( (string) $status['site_uuid'] ); ?></code></td></tr>
 				<tr><th><?php esc_html_e( 'Revision', 'mad4b-site-control-plane' ); ?></th><td><?php echo esc_html( (string) $status['revision'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Origin binding', 'mad4b-site-control-plane' ); ?></th><td><?php echo ! empty( $status['origin_match'] ) && ! empty( $status['environment_match'] ) && ! empty( $status['deployment_binding_match'] ) ? 'PASS' : 'BLOCKED'; ?></td></tr>
+				<tr><th><?php esc_html_e( 'Enrolled identity binding', 'mad4b-site-control-plane' ); ?></th><td><?php
+                    $identity_display = self::identity_display_state( $status );
+                    if ( 'not_configured' === $identity_display ) esc_html_e( 'Not configured', 'mad4b-site-control-plane' );
+                    elseif ( 'binding_verified' === $identity_display ) esc_html_e( 'Binding verified', 'mad4b-site-control-plane' );
+                    else esc_html_e( 'Binding unverified', 'mad4b-site-control-plane' );
+                    ?><p class="description"><?php esc_html_e( 'This status describes enrolled identity only. It is not a global plugin health or permission verdict.', 'mad4b-site-control-plane' ); ?></p></td></tr>
 				<tr><th><?php esc_html_e( 'Deployment binding', 'mad4b-site-control-plane' ); ?></th><td><?php echo ! empty( $status['deployment_binding_configured'] ) ? esc_html__( 'Configured', 'mad4b-site-control-plane' ) : esc_html__( 'Not configured', 'mad4b-site-control-plane' ); ?> Â· <?php echo ! empty( $status['same_origin_clone_protection'] ) ? esc_html__( 'same-origin clone protection active', 'mad4b-site-control-plane' ) : esc_html__( 'database/origin binding only', 'mad4b-site-control-plane' ); ?></td></tr>
 				</tbody>
 			</table>
