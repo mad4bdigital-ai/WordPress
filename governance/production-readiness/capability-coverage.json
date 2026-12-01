@@ -28412,6 +28412,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing MCP, governance, execution, security and recovery controls cover the exact historical read lane and unchanged mutation barriers.",
       "execution_note": "Exact Git blobs were reproduced in a temporary VPS fixture; PHP 8.5.12 lint and executable projection/transport tests passed, including negative identity, graph, authentication, scope and mutation cases. Full CI and live site acceptance remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "9e1a0b3dd88f61b9ef8db1c5a179a9003463b396",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source CI reviewer; non-authorizing",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing update, recovery and rollout controls cover exact metadata-only restoration; no release admission, write grant or update replay is introduced.",
+      "review_rationale": "Local WordPress lifecycle uses the immutable channel, exact installed inventory, archive SHA and the existing shared maintenance fence to restore a missing original manifest only. Existing manifest, invalid source, changed inventory and lost fence fail closed. No dependency on a VPS timer. PHP inventory/matcher fixtures and hotpath/post-update contracts passed in an isolated source fixture; network worker and live deployment acceptance remain unverified.",
+      "execution_note": "PHP 8.5 lint, runtime-provenance-diagnostic-contract, post-update-bottleneck-hardening-contract and chatgpt-refresh-hotpath-contract passed on the candidate source."
     }
   ],
   "code_change_rules": {
