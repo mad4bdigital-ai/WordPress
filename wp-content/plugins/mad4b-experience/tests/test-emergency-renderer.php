@@ -20,4 +20,15 @@ foreach ($headings as $type => $heading) {
         throw new RuntimeException('Emergency output must not depend on runtime assets');
     }
 }
-echo "Emergency renderer smoke PASS\n";
+// Contract guard: the emergency renderer must never bootstrap WordPress.
+$source = file_get_contents(__DIR__ . '/../system-pages/render.php');
+if ($source === false || str_contains($source, 'require_once $wp_load')
+    || str_contains($source, 'get_option(') || str_contains($source, 'wp_get_attachment_image_url(')) {
+    throw new RuntimeException('Emergency renderer must remain independent of WordPress bootstrap');
+}
+if (!str_contains($source, 'FILTER_VALIDATE_URL')
+    || !str_contains($source, "'logo_url'")
+    || !str_contains($source, 'MAD4B_EMERGENCY_SITE_ORIGIN')) {
+    throw new RuntimeException('Emergency renderer must validate site-scoped logo and origin');
+}
+echo "Emergency renderer smoke PASS\\n";
