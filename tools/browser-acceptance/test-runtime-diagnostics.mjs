@@ -88,3 +88,8 @@ for(const unsafe of ['https://target.example/page/?preview=1','https://target.ex
  assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
 }
 console.log('PASS reject unsafe page-specific recheck URLs');
+
+for(const invalid of [{checks:[]},{checks:[{}]},{checks:[null]},{checks:'invalid'},{}]){
+ await assert.rejects(deliverObservations({packet:invalid,endpoint,authorization:'test'}),/diagnostic_delivery_packet_invalid/);
+}
+console.log('PASS reject empty and malformed observation delivery packets');
