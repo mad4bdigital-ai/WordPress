@@ -117,7 +117,7 @@
     },
     {
       "path": ".github/workflows/feature-007-spec-ci.yml",
-      "source_blob_sha": "24a1dce4d338ef0c156e5631d4af17f956e230ea",
+      "source_blob_sha": "838b9096ca999c09a2281805fbc03271cd8baac8",
       "regression_tests": [
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
         "tests/test_feature007_inherited_source_review.py"
@@ -130,7 +130,7 @@
         "SECURITY-01",
         "FEATURE007-CI"
       ],
-      "review_rationale": "Exact current Git blob of Feature 007 baseline guard, preserving the historically reviewed Master parent. The conditional exception accepts only byte-proven additive change-slice ownership, source-review records and a diagnostic-only regression assertion; other Feature 007 changes and historic archive rewrites fail closed. Never a site-owner grant, production publication or deployment approval."
+      "review_rationale": "Final exact Git blob of Feature 007 inherited-baseline review, independently exercised by source-only mutation-denial regression fixtures and existing immutable delivery tests. The frozen reviewed Master SHA remains unchanged; this does not authorize owner attestation, publication or live acceptance."
     }
   ]
 }
