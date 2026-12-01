@@ -58,7 +58,11 @@ def fetch_zip(slug, version, destination, opener=urllib.request.urlopen):
                 if total > MAX_UNCOMPRESSED:
                     raise ValueError("uncompressed size exceeds limit")
                 if not info.is_dir():
-                    with archive.open(info) as member:\n                        file_hash = hashlib.sha256()\n                        while chunk := member.read(1024 * 1024):\n                            file_hash.update(chunk)\n                        files[str(path.relative_to(slug))] = {"bytes": info.file_size, "sha256": file_hash.hexdigest()}
+                    with archive.open(info) as member:
+                        file_hash = hashlib.sha256()
+                        while chunk := member.read(1024 * 1024):
+                            file_hash.update(chunk)
+                        files[str(path.relative_to(slug))] = {"bytes": info.file_size, "sha256": file_hash.hexdigest()}
         return {"slug": slug, "version": version, "download_url": url,
                 "sha256": digest.hexdigest(), "bytes": size, "files": files}
     except Exception:
@@ -77,11 +81,12 @@ def compare_files(upstream, local_root):
         if path.is_file():
             local[path.relative_to(local_root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     names = set(upstream["files"])
-    changed = sorted(name for name in names & set(local) if upstream["files"][name]["sha256"] != local[name])\n    return {"status": "compared",
+    changed = sorted(name for name in names & set(local) if upstream["files"][name]["sha256"] != local[name])
+    return {"status": "compared",
             "upstream_only": sorted(names - set(local)),
             "local_only": sorted(set(local) - names),
             "common_files": len(names & set(local)),
-            "note": "CRC metadata alone is not a trusted byte-for-byte comparison"}
+            "changed_files": changed}
 
 
 def main():
