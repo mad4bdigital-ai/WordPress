@@ -291,9 +291,17 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $blockers[]='elementor_display_conditions_not_verified';
         }
         foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row)$add($row['page']??null);
-        $home=wp_parse_url(home_url('/'));$urls=array_values(array_filter($urls,static function($url)use($home){
-            $u=wp_parse_url($url);return is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment'])&&!isset($u['query']);
+        $home=wp_parse_url(home_url('/'));$rejected_urls=0;
+        $urls=array_values(array_filter($urls,static function($url)use($home,&$rejected_urls){
+            $u=wp_parse_url($url);
+            $allowed=is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment'])&&!isset($u['query']);
+            if(!$allowed)$rejected_urls++;
+            return $allowed;
         }));
+        // WPML can use language-specific domains. Until browser delivery has an
+        // explicit trusted-origin contract, excluding those routes is necessary,
+        // but it must never certify an incomplete translated impact scope.
+        if($rejected_urls)$blockers[]='public_url_scope_rejected:'.$rejected_urls;
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
         $snapshot=['all_pages'=>$urls,'total'=>$total,
             'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,

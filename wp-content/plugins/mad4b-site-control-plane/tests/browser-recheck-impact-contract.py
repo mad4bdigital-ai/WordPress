@@ -75,3 +75,6 @@ assert "if(!is_taxonomy_viewable($taxonomy))continue;" in s
 
 assert "public_archive_link_resolution_failed:" in s
 assert "get_post_type_archive_link($type->name)" in s
+
+assert "public_url_scope_rejected:" in s
+assert "if(!$allowed)$rejected_urls++;" in s
