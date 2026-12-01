@@ -58,9 +58,7 @@ function mad4b_legacy_destination_redirect_map_v1(): ?array {
     if($map===null)return null;
     return is_array($map)?$map:[];
 }
-function mad4b_legacy_destination_redirect_target_v1(string $request_uri): string {
-    $map=mad4b_legacy_destination_redirect_map_v1();
-    if($map===null)return '';
+function mad4b_legacy_destination_alias_key_v1(string $request_uri): string {
     $path=wp_parse_url($request_uri,PHP_URL_PATH);
     if(!is_string($path)||$path===''||strlen($path)>2048)return '';
     $parts=explode('/',trim($path,'/'));
@@ -71,7 +69,15 @@ function mad4b_legacy_destination_redirect_target_v1(string $request_uri): strin
     unset($part);
     $key='/'.implode('/',$parts);
     if(!preg_match('~^/(?:[a-zA-Z0-9_-]+/)?locations(?:/[^/]+)?$~uD',$key))return '';
-    $id=$map[$key]??null;
+    return $key;
+}
+function mad4b_legacy_destination_redirect_target_v1(string $request_uri): string {
+    $map=mad4b_legacy_destination_redirect_map_v1();
+    if($map===null)return '';
+    $key=mad4b_legacy_destination_alias_key_v1($request_uri);
+    return $key===''?'':mad4b_legacy_destination_alias_target_v1($key,$map[$key]??null);
+}
+function mad4b_legacy_destination_alias_target_v1(string $key,$id): string {
     if(!(is_int($id)||(is_string($id)&&ctype_digit($id)))||(int)$id<1)return '';
     $term=WP_Term::get_instance((int)$id,'destinations');
     if(!$term instanceof WP_Term||$term->taxonomy!=='destinations')return '';
@@ -109,6 +115,46 @@ function mad4b_legacy_destination_redirect_target_v1(string $request_uri): strin
         ||isset($target['user'])||isset($target['pass'])||isset($target['fragment']))return '';
     if(rtrim(rawurldecode((string)($target['path']??'')),'/')===$key)return '';
     return $url;
+}
+/**
+ * Review-only migration planner. Input rows are explicit historical alias
+ * evidence, not inferred from similar names. Existing local entries are
+ * preserved, including ones that now fail validation. No option is written.
+ */
+function mad4b_legacy_destination_redirect_plan_v1(array $rows): array {
+    $current=mad4b_legacy_destination_redirect_map_v1()??[];
+    $proposed=$current;$groups=[];$issues=[];$verified=[];
+    foreach($rows as $i=>$row){
+        if(!is_array($row)||!is_string($row['alias']??null)){
+            $issues[]=['row'=>$i,'reason'=>'invalid_evidence'];continue;
+        }
+        $key=mad4b_legacy_destination_alias_key_v1($row['alias']);
+        $id=$row['term_id']??null;
+        if($key===''||!(is_int($id)||(is_string($id)&&ctype_digit($id)))||(int)$id<1){
+            $issues[]=['row'=>$i,'reason'=>'invalid_alias_or_term'];continue;
+        }
+        $groups[$key][(int)$id]=true;
+    }
+    foreach($groups as $key=>$ids){
+        if(count($ids)!==1){
+            $issues[]=['alias'=>$key,'reason'=>'ambiguous_target'];continue;
+        }
+        $id=(int)array_key_first($ids);
+        if(array_key_exists($key,$current)&&(string)$current[$key]!==(string)$id){
+            $issues[]=['alias'=>$key,'reason'=>'existing_target_conflict'];continue;
+        }
+        $url=mad4b_legacy_destination_alias_target_v1($key,$id);
+        if($url===''){
+            $issues[]=['alias'=>$key,'term_id'=>$id,'reason'=>'target_not_eligible'];continue;
+        }
+        $proposed[$key]=$id;
+        $verified[]=['alias'=>$key,'term_id'=>$id,'url'=>$url];
+    }
+    ksort($proposed,SORT_STRING);
+    return ['contract'=>'mad4b.legacy-destination-redirect-plan.v1',
+        'proposed_map'=>$proposed,'verified'=>$verified,'issues'=>$issues,
+        'existing_map_present'=>mad4b_legacy_destination_redirect_map_v1()!==null,
+        'mutation_performed'=>false,'authorizing'=>false];
 }
 add_action('template_redirect',static function(){
     if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||!MAD4B_COMMERCE_RUNTIME_ENABLED||is_admin())return;
