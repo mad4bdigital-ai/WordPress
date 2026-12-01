@@ -29131,6 +29131,25 @@
       "review_rationale": "Mark impact inventory incomplete when a published public Elementor dependent node has no resolvable permalink; do not silently discard affected pages.",
       "coverage_reuse_rationale": "Existing browser impact and localization controls apply.",
       "execution_note": "PHP lint and source/runtime contract pass; Elementor Pro context-dependent condition matching remains blocked pending live evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-tenant-migration.php",
+      "source_blob_sha": "8e4e6e4a210d91f89d355e09a4978b4f533bf5db",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/company-tenant-migration-rollback-hermetic.php"
+      ],
+      "owner_role": "MAD4B source-only tenant migration diagnostic reviewer; no production release authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reviewed exact source delta: legacy location_jet taxonomy readiness diagnostic is replaced with canonical destinations taxonomy and an explicit location_taxonomy descriptor. No migration writes or permission changes in this delta. Hermetic tenant migration rollback and PHP lint pass; live taxonomy registration must be verified separately.",
+      "coverage_reuse_rationale": "Existing tenant migration and database lifecycle controls apply.",
+      "execution_note": "PHP lint and hermetic tenant migration rollback PASS. Not a live WordPress or Production authorization."
     }
   ],
   "code_change_rules": {
