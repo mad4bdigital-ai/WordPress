@@ -435,6 +435,12 @@ jobs:
           )
           PY
 
+      - name: Prove inherited Feature 007 source-only exception denies mutations
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_feature007_inherited_source_review.py' -v
+
       - name: Preserve cross-feature global metadata
         shell: bash
         run: |
