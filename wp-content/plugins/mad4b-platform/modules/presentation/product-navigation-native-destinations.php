@@ -722,7 +722,7 @@ function native_destinations_deep_subtabs(array $source_grid,int $parent_id,stri
    $grid['settings']['terms_hide_empty']='false';
    $grid['settings']['posts_num']=12;
    // Keep the root listing immediate. Only collapsed descendant grids defer.
-   if(wp_get_environment_type()==='staging' && !is_admin() && !wp_doing_ajax()){
+   if(!is_admin() && !wp_doing_ajax()){
      $grid['settings']['lazy_load']='yes';
      $grid['settings']['lazy_load_offset']=['unit'=>'px','size'=>0];
    }
@@ -848,9 +848,10 @@ add_filter('elementor/frontend/builder_content_data',static function($data,$post
 // handler. Use the publicly viewed page as request context, not the source
 // elementor_library document, which is deliberately not publicly viewable.
 add_filter('jet-engine/listing/grid/lazy-load/post-id',static function($postId,$settings){
- if(wp_get_environment_type()!=='staging' || is_admin() || wp_doing_ajax()
+ if(is_admin() || wp_doing_ajax()
    || !str_contains((string)($settings['_css_classes']??''),'navigation-editor-grid')
-   || empty($settings['terms_parent']) )return $postId;
+   || empty($settings['terms_parent'])
+   || !isset(native_destination_listing_ids()[(int)($settings['lisitng_id']??$settings['listing_id']??0)]))return $postId;
  $obj=get_queried_object();
  if($obj instanceof WP_Post && is_post_publicly_viewable($obj))return $obj->ID;
  return 0;
