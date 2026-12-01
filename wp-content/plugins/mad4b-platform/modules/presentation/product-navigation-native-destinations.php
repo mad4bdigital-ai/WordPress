@@ -244,17 +244,57 @@ function native_destination_project(array $node,string $lang): array {
  * Strictly native Elementor menu projection. All visual structure is read from
  * an independently editable Elementor section, not manufactured markup.
  */
-function native_destination_saved_panel(): ?array {
- static $cache=null;
- if($cache!==null)return $cache;
- $template_id = (int) get_option('_native_destinations_elementor_source_id',0);
- if(!$template_id || get_post_type($template_id) !== 'elementor_library'
+function native_destination_read_panel(int $template_id): ?array {
+ if(!$template_id || get_post_type($template_id)!=='elementor_library'
+  || !in_array(get_post_status($template_id),['publish','draft','private'],true)
   || get_post_meta($template_id,'_elementor_template_type',true)!=='section')return null;
- $a=json_decode((string)get_post_meta($template_id,'_elementor_data',true),true);
- $panel=$a[0]??null;
+ $data=json_decode((string)get_post_meta($template_id,'_elementor_data',true),true);
+ $panel=$data[0]??null;
  if(!is_array($panel) || ($panel['elType']??'')!=='container'
-   || ($panel['elements'][0]['widgetType']??'')!=='nested-tabs')return null;
- return $cache=$panel;
+  || ($panel['elements'][0]['widgetType']??'')!=='nested-tabs')return null;
+ return $panel;
+}
+
+/** Resolve a unique local authored source; an ambiguous discovery never wins. */
+function native_destination_source_id():int {
+ static $resolved=null;
+ if($resolved!==null)return $resolved;
+ $resolved=0;
+ $configured=absint(get_option('_native_destinations_elementor_source_id',0));
+ if($configured && native_destination_read_panel($configured))return $resolved=$configured;
+ $ids=get_posts([
+  'post_type'=>'elementor_library','post_status'=>['publish','draft','private'],
+  'posts_per_page'=>-1,'fields'=>'ids','no_found_rows'=>true,
+  'suppress_filters'=>true,
+  'meta_query'=>[
+   ['key'=>'_elementor_template_type','value'=>'section'],
+   ['key'=>'_elementor_data','value'=>'country_source_id','compare'=>'LIKE']
+  ]
+ ]);
+ $matches=[];
+ foreach($ids as $id){
+  $panel=native_destination_read_panel((int)$id);
+  if(!$panel)continue;
+  $tabs=$panel['elements'][0];
+  $children=(array)($tabs['elements']??[]);
+  if(!$children || count($children)!==count((array)($tabs['settings']['tabs']??[])))continue;
+  foreach($children as $child){
+   $country=absint($child['settings']['country_source_id']??0);
+   if(!$country || get_term_meta($country,'destination_type',true)!=='country')continue 2;
+  }
+  $matches[]=(int)$id;
+  if(count($matches)>1)return 0;
+ }
+ return $resolved=$matches[0]??0;
+}
+
+function native_destination_saved_panel(): ?array {
+ static $loaded=false,$cache=null;
+ if(!$loaded){
+  $loaded=true;
+  $cache=native_destination_read_panel(native_destination_source_id());
+ }
+ return $cache;
 }
 function native_destination_country_id_from_panel(array $panel): int {
  return absint($panel['settings']['country_source_id']??0);
@@ -416,7 +456,7 @@ add_action('updated_option',static function($name){
 // defaults (large gold square buttons, incorrect fonts and borders).
 add_action('wp_enqueue_scripts',static function(){
  if(is_admin() || !class_exists('\\Elementor\\Core\\Files\\CSS\\Post'))return;
- $source=(int)get_option('_native_destinations_elementor_source_id',0);
+ $source=native_destination_source_id();
  if(!$source || get_post_meta($source,'_elementor_template_type',true)!=='section')return;
  \Elementor\Core\Files\CSS\Post::create($source)->enqueue();
 },32);
