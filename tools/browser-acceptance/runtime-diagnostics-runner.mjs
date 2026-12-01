@@ -69,6 +69,9 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      if(impact.next_cursor!==cursor+impact.pages.length)throw Error('impact_cursor_gap');
      cursor=impact.next_cursor;
     }
+    // An empty complete inventory cannot produce a browser completion receipt.
+    // Keep it pending instead of reporting that all affected pages were checked.
+    if(scopeComplete&&pages.size===0)throw Error('impact_complete_scope_empty');
     // Validate the complete discovered URL set before probing any page.
     // A malformed or foreign route must not cause partial receipt submission.
     for(const raw of pages){

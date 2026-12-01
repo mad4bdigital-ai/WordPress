@@ -122,3 +122,8 @@ let preflightProbes=0;
 const preflight=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/good/','https://foreign.example/bad/'],total:2,scope_digest:'preflight',complete:false,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{preflightProbes++;return {receipt:{recheck_acknowledged:true}};}});
 assert.equal(preflight[0].status,'retry_required');assert.equal(preflightProbes,0);
 console.log('PASS preflight all impact URLs before submitting any receipts');
+
+let emptyScopeProbes=0;
+const emptyScope=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:[],total:0,scope_digest:'empty',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{emptyScopeProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(emptyScope[0].status,'retry_required');assert.equal(emptyScopeProbes,0);
+console.log('PASS reject empty complete impact scope without browser evidence');
