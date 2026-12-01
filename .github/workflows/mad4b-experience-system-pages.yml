@@ -42,6 +42,12 @@ jobs:
           for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
       - name: Run isolated system pages contract
         run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+      - name: Verify native brand display ownership
+        run: |
+          set -eu
+          for mode in inactive active_missing existing disabled; do
+            php wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php "$mode"
+          done
       - name: Run emergency renderer contract
         run: php wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
       - name: Verify non-overwriting drop-in installation

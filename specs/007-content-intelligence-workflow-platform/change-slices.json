@@ -9733,6 +9733,7 @@
         "wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php",
         "wp-content/plugins/mad4b-experience/tests/fixtures/etg-legacy-maintenance.php.b64",
         "wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php",
+        "wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php",
         "wp-content/plugins/mad4b-experience/tests/test-system-pages.php"
       ],
       "authorizing": false,
