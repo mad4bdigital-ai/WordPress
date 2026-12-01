@@ -112,5 +112,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wordpress-mcp-integration-report
-          path: vendor-package-report.json
+          path: |
+            vendor-package-report.json
+            vendor-discovered-capabilities.json
+            vendor-runtime-verdict.json
           if-no-files-found: warn
