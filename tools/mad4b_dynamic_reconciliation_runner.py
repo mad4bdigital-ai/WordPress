@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run inventory + validation on an explicitly chosen WP-CLI runtime; never mutates WP."""
-import argparse,fcntl,json,os,pathlib,subprocess,sys,tempfile,time
+import argparse,base64,fcntl,json,os,pathlib,subprocess,sys,tempfile,time,shlex,shlex
 HERE=pathlib.Path(__file__).resolve().parent
 ROOT=pathlib.Path(os.environ.get('MAD4B_RECONCILIATION_RUN_ROOT',str(HERE.parent/'artifacts'/'dynamic-reconciliation-runs')))
 
@@ -12,12 +12,13 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--wp-command',nargs='+',help='Executable and fixed WP-CLI args')
     p.add_argument('--docker-container',help='Docker container with wp in PATH')
+    p.add_argument('--remote-target',help='Exact enrolled Hostinger staging target')
     p.add_argument('--resume-run',help='Validate an existing complete inventory run, without repeating the inventory')
     p.add_argument('--timeout',type=int,default=900)
     p.add_argument('--label',required=True)
     a=p.parse_args()
     if a.timeout<1: p.error('timeout must be positive')
-    if bool(a.wp_command)==bool(a.docker_container):p.error('choose exactly one of --wp-command and --docker-container')
+    if sum(bool(x) for x in (a.wp_command,a.docker_container,a.remote_target))!=1:p.error('choose exactly one runtime')
     label=''.join(c if c.isalnum() or c in '-_' else '_' for c in a.label)
     if not label.strip('_'):p.error('invalid label')
     directory=ROOT/'runs'/label
@@ -30,14 +31,27 @@ def main():
         if a.resume_run and directory.resolve() not in run.parents:raise SystemExit('resume-run must belong to the selected label')
         inventory=run/'inventory.jsonl'
         script=str(HERE/'mad4b_dynamic_reconciliation_inventory.php')
-        if a.docker_container:
+        if a.remote_target:
+            sys.path.insert(0,'/opt/mad4b-company-transport/registry-remote-v1')
+            import registry_remote as remote
+            if a.remote_target not in remote.TARGETS:raise SystemExit('unknown enrolled target')
+            base,host,_,_=remote.ssh_base(a.remote_target)
+            wp_root=remote.TARGETS[a.remote_target]['root']
+            remote_command='cd '+shlex.quote(wp_root)+' && wp eval-file -'
+            cmd=base+[host,remote_command]
+        elif a.docker_container:
             copied=subprocess.run(['docker','cp',script,a.docker_container+':/tmp/mad4b-dynamic-inventory.php'],capture_output=True,text=True)
             if copied.returncode:raise SystemExit('docker copy failed: '+copied.stderr)
             cmd=['docker','exec',a.docker_container,'wp','eval-file','/tmp/mad4b-dynamic-inventory.php','--allow-root']
         else:
             cmd=a.wp_command+['eval-file',script,'--allow-root']
         # Custom WP command requires the script to be accessible in that runtime.
-        result=execute(cmd,inventory,a.timeout) if not a.resume_run else subprocess.CompletedProcess(cmd,0,stderr='resumed existing inventory')
+        if a.remote_target and not a.resume_run:
+            with open(inventory,'w') as output:
+                with open(script) as source:
+                    result=subprocess.run(cmd,stdin=source,stdout=output,stderr=subprocess.PIPE,text=True,timeout=a.timeout)
+        else:
+            result=execute(cmd,inventory,a.timeout) if not a.resume_run else subprocess.CompletedProcess(cmd,0,stderr='resumed existing inventory')
         if not a.resume_run:(run/'inventory.stderr').write_text(result.stderr)
         if result.returncode:
             (run/'status.json').write_text(json.dumps({'complete':False,'exit_code':result.returncode,'stage':'inventory'}))
@@ -55,9 +69,18 @@ def main():
                 subprocess.run(['docker','cp',script,a.docker_container+':/tmp/mad4b-dynamic-reference-validation.php'],check=True)
                 subprocess.run(['docker','cp',str(run/'report.json'),a.docker_container+':/tmp/mad4b-dynamic-reconciliation-report.json'],check=True)
                 validation_cmd=['docker','exec',a.docker_container,'wp','eval-file','/tmp/mad4b-dynamic-reference-validation.php','/tmp/mad4b-dynamic-reconciliation-report.json','--allow-root']
+            elif a.remote_target:
+                # Send report as an in-memory literal over SSH stdin, never store it on remote disk.
+                php=pathlib.Path(script).read_text()
+                php=php.replace("if (!isset($args[0]) || !is_readable($args[0])) { fwrite(STDERR,\"Pass findings JSON path\\n\"); exit(2); }",'')
+                php=php.replace("$report=json_decode(file_get_contents($args[0]),true);",'$report=json_decode(base64_decode("'+base64.b64encode((run/'report.json').read_bytes()).decode()+'"),true);')
+                if 'file_get_contents($args[0])' in php:raise RuntimeError('remote validation script injection failed')
+                with open(run/'validation.json','w') as output:
+                    validated=subprocess.run(cmd,input=php,stdout=output,stderr=subprocess.PIPE,text=True,timeout=a.timeout)
+                validation_cmd=None
             else:
                 validation_cmd=a.wp_command+['eval-file',script,str(run/'report.json'),'--allow-root']
-            validated=execute(validation_cmd,run/'validation.json',a.timeout)
+            if validation_cmd is not None:validated=execute(validation_cmd,run/'validation.json',a.timeout)
             (run/'validation.stderr').write_text(validated.stderr)
             if validated.returncode:
                 status['validation_complete']=False;status['validation_exit_code']=validated.returncode
