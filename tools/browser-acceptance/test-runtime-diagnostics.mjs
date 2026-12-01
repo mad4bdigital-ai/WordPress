@@ -70,3 +70,13 @@ let missingDigestProbes=0;
 const missingDigest=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],total:1,complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{missingDigestProbes++;return {receipt:{recheck_acknowledged:true}};}});
 assert.equal(missingDigest[0].status,'retry_required');assert.equal(missingDigestProbes,0);
 console.log('PASS reject complete impact inventory without scope digest');
+
+for(const invalid of [
+ {pages:['https://target.example/'],total:1,scope_digest:'d',complete:true,blockers:['elementor_display_conditions_not_verified'],next_cursor:null},
+ {pages:['https://target.example/'],total:1,scope_digest:'d',complete:true,inventory_complete:false,next_cursor:null},
+]){
+ let probes=0;
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?invalid:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{probes++;return {receipt:{recheck_acknowledged:true}};}});
+ assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
+}
+console.log('PASS reject false complete impact scopes with unresolved blockers');
