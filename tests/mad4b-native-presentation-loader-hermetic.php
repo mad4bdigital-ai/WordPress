@@ -37,5 +37,36 @@ if($case==='independent'||$case==='navigation'){
  if(!isset($m->tags['product-navigation-url'],$m->tags['product-navigation-label']))throw new \RuntimeException('navigation tags missing');
  if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new \RuntimeException('mode changed');
 }
+if($case==='independent'){
+ class WP_Post {
+  public function __construct(public int $ID,public string $post_status='publish',
+    public string $post_type='page',public string $post_password=''){}
+ }
+ define('OBJECT','OBJECT');
+ $GLOBALS['source_page']=new WP_Post(1);
+ $GLOBALS['translated_page']=new WP_Post(2);
+ $GLOBALS['translation_id']=2;
+ function get_page_by_path($path,$output,$type){return $path==='destinations'?$GLOBALS['source_page']:null;}
+ function get_post($id){return $id===2?$GLOBALS['translated_page']:null;}
+ function is_post_publicly_viewable($p){return $p->post_status==='publish'&&$p->post_type==='page';}
+ function apply_filters($tag,$value,...$args){return $tag==='wpml_object_id'?$GLOBALS['translation_id']:$value;}
+ function home_url($path='/'){return 'https://fixture.invalid/';}
+ function trailingslashit($s){return rtrim($s,'/').'/';}
+ function get_permalink($p){return 'https://fixture.invalid/es/destinos/';}
+ require $root.'/modules/presentation/product-navigation-native-destinations.php';
+ $fallback='https://fixture.invalid/?s=&from=destinations';
+ if(native_destinations_general_archive_url('es')!=='https://fixture.invalid/es/destinos/')throw new RuntimeException('published translated archive');
+ foreach([new WP_Post(2,'draft'),new WP_Post(2,'private'),new WP_Post(2,'publish','page','secret'),new WP_Post(2,'publish','post'),null] as $p){
+  $GLOBALS['translated_page']=$p;
+  if(native_destinations_general_archive_url('es')!==$fallback)throw new RuntimeException('nonpublic translated archive');
+ }
+ $GLOBALS['translated_page']=new WP_Post(2);
+ $GLOBALS['source_page']->post_password='secret';
+ if(native_destinations_general_archive_url('es')!==$fallback)throw new RuntimeException('protected source archive');
+ $GLOBALS['source_page']->post_password='';
+ $GLOBALS['translation_id']=0;
+ if(native_destinations_general_archive_url('es')!==$fallback)throw new RuntimeException('missing translation');
+ echo 'DESTINATION_ARCHIVE_VISIBILITY_PASS'.PHP_EOL;
+}
 echo 'PASS '.$case.PHP_EOL;
 }
