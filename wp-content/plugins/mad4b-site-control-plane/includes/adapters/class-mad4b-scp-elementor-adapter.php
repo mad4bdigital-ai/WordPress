@@ -369,6 +369,11 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$target_id = absint( $input['target_post_id'] );
 		$source = $this->load_document( $source_id ); if ( is_wp_error( $source ) ) return $source;
 		$target = $this->load_document( $target_id ); if ( is_wp_error( $target ) ) return $target;
+		foreach ( array( $source, $target ) as $document ) {
+			$ids = array(); $errors = array();
+			$this->validate_elements( $document['elements'], $ids, $errors, 0 );
+			if ( $errors ) return new WP_Error( 'mad4b_elementor_compare_invalid_document', 'Cannot compare an invalid element tree.' );
+		}
 		$source_index = array(); $target_index = array();
 		$this->index_document_elements( $source['elements'], self::ROOT_PARENT, 0, $source_index );
 		$this->index_document_elements( $target['elements'], self::ROOT_PARENT, 0, $target_index );
@@ -378,7 +383,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$extra = array_values( array_diff( $target_ids, $source_ids ) );
 		sort( $missing, SORT_STRING ); sort( $extra, SORT_STRING );
 		$shared = array_values( array_intersect( $source_ids, $target_ids ) );
-		$location_drift = array(); $dynamic_drift = array(); $type_drift = array();
+		$location_drift = array(); $dynamic_drift = array(); $type_drift = array(); $settings_drift = array();
 		foreach ( $shared as $element_id ) {
 			$s = $source_index[ $element_id ]; $t = $target_index[ $element_id ];
 			if ( (string) $s['parent_id'] !== (string) $t['parent_id'] || (int) $s['index'] !== (int) $t['index'] ) {
@@ -387,6 +392,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			if ( (string) $s['el_type'] !== (string) $t['el_type'] || (string) $s['widget_type'] !== (string) $t['widget_type'] ) {
 				$type_drift[] = array( 'element_id' => $element_id, 'source_el_type' => $s['el_type'], 'source_widget_type' => $s['widget_type'], 'target_el_type' => $t['el_type'], 'target_widget_type' => $t['widget_type'] );
 			}
+			$changes = self::compare_native_settings( $s['settings'], $t['settings'] );
+			if ( $changes ) $settings_drift[] = array( 'element_id' => $element_id, 'widget_type' => $s['widget_type'], 'changes' => array_slice( $changes, 0, 100 ), 'change_count' => count( $changes ) );
 			if ( ! hash_equals( (string) $s['dynamic_tag_sha256'], (string) $t['dynamic_tag_sha256'] ) ) {
 				$dynamic_drift[] = array( 'element_id' => $element_id, 'source_settings' => $s['dynamic_settings'], 'target_settings' => $t['dynamic_settings'], 'source_dynamic_tag_sha256' => $s['dynamic_tag_sha256'], 'target_dynamic_tag_sha256' => $t['dynamic_tag_sha256'] );
 			}
@@ -405,7 +412,9 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'location_drift' => array_slice( $location_drift, 0, 500 ),
 			'type_drift' => array_slice( $type_drift, 0, 500 ),
 			'dynamic_tag_drift' => array_slice( $dynamic_drift, 0, 500 ),
-			'parity' => empty( $missing ) && empty( $extra ) && empty( $location_drift ) && empty( $type_drift ) && empty( $dynamic_drift ),
+			'settings_drift' => array_slice( $settings_drift, 0, 500 ),
+			'settings_drift_element_count' => count( $settings_drift ),
+			'parity' => empty( $missing ) && empty( $extra ) && empty( $location_drift ) && empty( $type_drift ) && empty( $dynamic_drift ) && empty( $settings_drift ),
 			'read_only' => true,
 		);
 	}
@@ -827,6 +836,28 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		}
 	}
 
+	/** Compare stored definitions without exposing their values or authorizing writes. */
+	public static function compare_native_settings( array $source, array $target ) {
+		$keys = array_unique( array_merge( array_keys( $source ), array_keys( $target ) ) );
+		sort( $keys, SORT_STRING );
+		$changes = array();
+		foreach ( $keys as $key ) {
+			$has_source = array_key_exists( $key, $source );
+			$has_target = array_key_exists( $key, $target );
+			if ( $has_source && $has_target && self::canonical_setting( $source[$key] ) === self::canonical_setting( $target[$key] ) ) continue;
+			$changes[] = array( 'setting' => $key, 'kind' => ! $has_source ? 'target_only' : ( ! $has_target ? 'source_only' : 'value_drift' ) );
+		}
+		return $changes;
+	}
+
+	private static function canonical_setting( $value ) {
+		if ( ! is_array( $value ) ) return $value;
+		if ( array_values( $value ) !== $value ) ksort( $value, SORT_STRING );
+		foreach ( $value as &$item ) $item = self::canonical_setting( $item );
+		unset( $item );
+		return $value;
+	}
+
 	private function index_document_elements( array $elements, $parent_id, $depth, array &$index ) {
 		if ( $depth > 50 ) return;
 		foreach ( $elements as $position => $element ) {
@@ -840,6 +871,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				'index' => (int) $position,
 				'el_type' => isset( $element['elType'] ) ? (string) $element['elType'] : '',
 				'widget_type' => isset( $element['widgetType'] ) ? (string) $element['widgetType'] : '',
+				'settings' => isset( $element['settings'] ) && is_array( $element['settings'] ) ? $element['settings'] : array(),
 				'dynamic_settings' => array_slice( $dynamic_settings, 0, 50 ),
 				'dynamic_tag_sha256' => $this->hash_value( $dynamic ),
 			);
