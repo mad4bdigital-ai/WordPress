@@ -24,4 +24,61 @@ if($s==='symbols_available'){
  if(MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_projection_group()!=='symbols_available'||$hooks!==$GLOBALS['hooks'])throw new RuntimeException('duplicate registration');
  if(pricing_price_amount('12.5')!==12.5||pricing_price_amount(-1)!==null)throw new RuntimeException('native amount contract');
 }elseif(function_exists('pricing_tour_price_projection'))throw new RuntimeException('unexpected projection');
+// Existing native providers remain authoritative; these fixtures exercise only
+// local presentation registration and request-scoped CSS, never checkout.
+if(in_array($mode,['presentation','commerce','disabled','conflict'],true)){
+ define('LSCWP_V','fixture');
+ define('WP_CONTENT_DIR',dirname(__DIR__).'/wp-content');
+ $GLOBALS['fixture_route']='tour';
+ $GLOBALS['fixture_admin']=false;
+ $GLOBALS['fixture_ajax']=false;
+ $GLOBALS['fixture_preview']=false;
+ $GLOBALS['fixture_status']='publish';
+ $GLOBALS['fixture_password']=false;
+ $GLOBALS['fixture_assets']=[];
+ function is_admin(){return $GLOBALS['fixture_admin'];}
+ function wp_doing_ajax(){return $GLOBALS['fixture_ajax'];}
+ function is_preview(){return $GLOBALS['fixture_preview'];}
+ function is_front_page(){return false;}
+ function is_singular($type){return $GLOBALS['fixture_route']==='tour'&&$type==='tours-and-activities';}
+ function get_queried_object_id(){return 1;}
+ function get_post_status($id){return $GLOBALS['fixture_status'];}
+ function post_password_required($id){return $GLOBALS['fixture_password'];}
+ function do_action(...$args){}
+ function content_url($s){return 'https://fixture.invalid/wp-content/'.$s;}
+ function plugins_url($s,$f){return 'https://fixture.invalid/wp-content/plugins/'.basename(dirname($f)).'/'.$s;}
+ function wp_enqueue_style($h,$url,...$args){$GLOBALS['fixture_assets'][$h.'-css']=$url;}
+ function wp_enqueue_script($h,$url,...$args){$GLOBALS['fixture_assets'][$h.'-js']=$url;}
+ function wp_add_inline_script(...$args){}
+ function local_check($ok,$label){if(!$ok)throw new RuntimeException($label);}
+ local_check(!class_exists('MAD4B_SCP_Site_Profile',false),'fixture unexpectedly enrolled');
+ require $root.'/modules/commerce/378-mad4b-tour-single-css-stability.php';
+ require $root.'/modules/presentation/extra-selection-ui.php';
+ require dirname($root).'/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php';
+ $active=in_array($mode,['presentation','commerce'],true);
+ $c=MAD4B_Tour_Single_CSS_Stability_V1::class;
+ local_check($c::eligible()===$active,'local css eligibility');
+ $before=count($GLOBALS['hooks']);
+ $c::install();
+ local_check(count($GLOBALS['hooks'])-$before===($active?2:0),'local css filters');
+ if($active){
+  foreach(['fixture_route'=>'archive','fixture_admin'=>true,'fixture_ajax'=>true,'fixture_status'=>'draft','fixture_password'=>true] as $key=>$value){
+   $old=$GLOBALS[$key];$GLOBALS[$key]=$value;
+   local_check(!$c::eligible(),'css excluded '.$key);$GLOBALS[$key]=$old;
+  }
+ }
+ local_check($c::readback()['global_options_mutated']===false,'global options unchanged');
+ MAD4B_Extra_Selection_Presentation_V1::init();
+ local_check(in_array('extra_select_actions',$GLOBALS['hooks'],true)===$active,'local extra registration');
+ MAD4B_Shared_Social_Rail::boot();
+ local_check(MAD4B_Shared_Social_Rail::scope(),'local social asset pair');
+ MAD4B_Shared_Social_Rail::assets();
+ local_check(count($GLOBALS['fixture_assets'])===2,'local social assets enqueued');
+ local_check(str_contains($GLOBALS['fixture_assets']['mad4b-shared-social-rail-js'],'/mad4b-platform/legacy-mu-tree/assets/'),'plugin asset fallback');
+ $GLOBALS['fixture_admin']=true;
+ local_check(!MAD4B_Shared_Social_Rail::frontend(),'social admin excluded');
+ $GLOBALS['fixture_admin']=false;$GLOBALS['fixture_preview']=true;
+ local_check(!MAD4B_Shared_Social_Rail::frontend(),'social preview excluded');
+ echo 'LOCAL_UI_PASS '.$mode.PHP_EOL;
+}
 echo 'PASS '.$mode.PHP_EOL;
