@@ -57,7 +57,9 @@ wp eval --path="$WP_PATH" '
 $out = ["abilities" => []];
 if (class_exists("WP_Abilities_Registry")) {
     foreach (WP_Abilities_Registry::get_instance()->get_all_registered() as $name => $ability) {
-        $out["abilities"][$name] = ["category" => method_exists($ability, "get_category") ? $ability->get_category() : null];
+        $meta = method_exists($ability, "get_meta") ? $ability->get_meta() : [];
+        $mcp = is_array($meta) && isset($meta["mcp"]) && is_array($meta["mcp"]) ? $meta["mcp"] : [];
+        $out["abilities"][$name] = ["category" => method_exists($ability, "get_category") ? $ability->get_category() : null, "surface" => $mcp["surface"] ?? null, "reversible_contract" => $mcp["mad4b_reversible_contract"] ?? ""];
     }
 }
 file_put_contents("vendor-ability-metadata.json", json_encode($out, JSON_PRETTY_PRINT));
@@ -66,22 +68,14 @@ file_put_contents("vendor-ability-metadata.json", json_encode($out, JSON_PRETTY_
 if [[ -n "${ADAPTER_CONTRACTS:-}" ]]; then
   python3 "$(dirname "$0")/adapter_contract_audit.py" --contracts "$ADAPTER_CONTRACTS" --discovered vendor-ability-metadata.json --output vendor-adapter-contract-verdict.json
 fi
+# Compare approved probes against actual full-runtime registration, independent of namespace.
 wp eval --path="$WP_PATH" '
 $abilities = class_exists("WP_Abilities_Registry") ? WP_Abilities_Registry::get_instance()->get_all_registered() : [];
 $routes = rest_get_server()->get_routes();
 $plan = json_decode(file_get_contents("/tmp/mad4b-runtime-plan.json"), true);
 $out = ["plugins" => []];
 foreach ($plan["plugins"] as $plugin) {
-    $slug = $plugin["slug"];
-    $matchedAbilities = [];
-    $matchedRoutes = [];
-    foreach (array_keys($abilities) as $name) {
-        if (stripos($name, $slug) !== false) { $matchedAbilities[] = $name; }
-    }
-    foreach (array_keys($routes) as $route) {
-        if (stripos($route, $slug) !== false) { $matchedRoutes[] = $route; }
-    }
-    $out["plugins"][$slug] = ["abilities" => $matchedAbilities, "rest_routes" => $matchedRoutes];
+    $out["plugins"][$plugin["slug"]] = ["abilities" => array_keys($abilities), "rest_routes" => array_keys($routes)];
 }
 file_put_contents("/tmp/mad4b-runtime-discovered.json", json_encode($out, JSON_PRETTY_PRINT));
 '
