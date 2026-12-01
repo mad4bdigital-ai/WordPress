@@ -25,6 +25,25 @@ class PluginNumericVersionTests(unittest.TestCase):
                 self.assertIsNotNone(match, f"{plugin}: missing Version header")
                 self.assertRegex(match.group(1), NUMERIC, f"{plugin}: version must be numeric MAJOR.MINOR.PATCH")
 
+    def test_control_plane_header_runtime_build_and_readme_share_exact_version(self):
+        plugin = PLUGIN_ROOT / "mad4b-site-control-plane"
+        bootstrap = (plugin / "mad4b-site-control-plane.php").read_text(encoding="utf-8")
+        header = VERSION.search(bootstrap)
+        self.assertIsNotNone(header)
+        expected = header.group(1)
+        self.assertRegex(expected, NUMERIC)
+        constant = re.search(
+            r"define\\(\\s*['\\\"]MAD4B_SCP_VERSION['\\\"]\\s*,\\s*['\\\"]([^'\\\"]+)['\\\"]\\s*\\)",
+            bootstrap,
+        )
+        self.assertIsNotNone(constant)
+        self.assertEqual(constant.group(1), expected)
+        build = (plugin / "MAD4B-RUNTIME-BUILD.txt").read_text(encoding="utf-8")
+        self.assertEqual([line for line in build.splitlines() if line.startswith("release=")],
+                         ["release=" + expected])
+        readme = (plugin / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Current plugin version: **" + expected + "**.", readme)
+
     def test_rejects_environment_suffixes_and_leading_zeroes(self):
         for invalid in ("0.2.8-environment-neutral", "0.2.9-staging", "0.02.9", "v0.2.9", "0.2"):
             with self.subTest(invalid=invalid):
