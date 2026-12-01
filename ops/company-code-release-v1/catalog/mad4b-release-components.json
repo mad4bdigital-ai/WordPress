@@ -171,6 +171,20 @@
       "capabilities": [
         "native-presentation-module-owner"
       ]
+    },
+    {
+      "id": "mad4b-platform-native-tour-gallery-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-tour-gallery-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-gallery-resolution-engine.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-media-visual-lineage-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
     }
   ]
 }

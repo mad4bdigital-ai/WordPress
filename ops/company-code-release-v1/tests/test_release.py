@@ -2011,6 +2011,34 @@ class CodeReleaseTests(unittest.TestCase):
 
 
 class NativeLoaderCatalogClosureTests(unittest.TestCase):
+    def test_native_gallery_owner_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-tour-gallery-owner")
+        def read(path):
+            local = root / path
+            return local.read_bytes() if local.is_file() else subprocess.check_output(
+                ["git", "-C", str(root), "show", "HEAD:" + path])
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-tour-gallery-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read(path))
+            for case in ("native", "existing", "without_layout", "late", "missing"):
+                if case == "missing":
+                    (fixture / next(f for f in component["files"] if f.endswith("/frames.js"))).unlink()
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+        for path in component["files"]:
+            if "/modules/presentation/tour-gallery/" in path:
+                rel = path.split("/tour-gallery/", 1)[1]
+                self.assertEqual(read(path), read("wp-content/mu-plugins/" + rel))
+
     def test_native_tour_navigation_boots_from_exact_component_files(self):
         root = MODULE.parents[2]
         catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())

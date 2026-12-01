@@ -22,3 +22,11 @@ add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'
 
 require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
 add_action('plugins_loaded', [MAD4B_Native_Tour_Navigation_Loader_V1::class, 'boot'], 8);
+
+// Optional separately catalogued gallery component.
+add_action('plugins_loaded', static function (): void {
+    $loader = __DIR__.'/includes/class-mad4b-native-tour-gallery-loader.php';
+    if (!is_readable($loader)) return;
+    require_once $loader;
+    MAD4B_Native_Tour_Gallery_Loader_V1::boot();
+}, 30);
