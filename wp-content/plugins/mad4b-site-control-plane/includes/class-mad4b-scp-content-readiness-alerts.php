@@ -206,7 +206,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
-            if(!empty($type->has_archive))$add(get_post_type_archive_link($type->name));
+            if(!empty($type->has_archive)){
+                $archive_link=get_post_type_archive_link($type->name);
+                if(!is_string($archive_link)||$archive_link==='')$blockers[]='public_archive_link_resolution_failed:'.$type->name;
+                else $add($archive_link);
+            }
             // Enumerate every published public object in deterministic, bounded SQL pages.
             $last_post_id=0;
             do{
@@ -237,6 +241,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }while(count($posts)===250);
         }
         foreach(get_taxonomies(['public'=>true],'objects') as $taxonomy){
+            // A public taxonomy may still be non-viewable at runtime. Only
+            // enumerate taxonomies whose archives WordPress can expose.
+            if(!is_taxonomy_viewable($taxonomy))continue;
             $last_term_id=0;
             do{
                 // Term IDs are globally monotonic; avoid OFFSET-based term scans.

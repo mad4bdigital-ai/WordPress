@@ -28,4 +28,19 @@ $etg=$c->sanitizeForStorage(['enabled'=>false,'migration_resolution'=>'use_alpha
 $future=['schema_version'=>99,'migration_state'=>'current','compatibility_profile'=>'','data_retention'=>'delete_on_uninstall','enabled'=>true,'profiles_json'=>$generic,'custom_future_key'=>'keep'];setopt($future);$a=$c->all();need($a['schema_version']===99,'future schema retained at runtime');need($a['enabled']===false&&$a['migration_state']==='future_schema_unsupported','future runtime fail closed');$saved=$c->sanitizeForStorage(['enabled'=>false,'profiles_json'=>'[]']);need($saved===$future,'future storage immutable');
 $GLOBALS['filter_mutator']=static function($cfg){$cfg['schema_version']=1;$cfg['migration_state']='current';$cfg['compatibility_profile']='alpha13';$cfg['data_retention']='preserve';$cfg['enabled']=true;return $cfg;};$a=$c->all();need($a['schema_version']===99&&$a['migration_state']==='future_schema_unsupported'&&$a['enabled']===false,'filter cannot downgrade future lifecycle');need($a['data_retention']==='delete_on_uninstall','filter cannot change retention lifecycle');
 
+// Explicit migration scaffolding uses canonical geography without copying old approvals.
+$GLOBALS['filter_mutator']=null;
+setopt(['enabled'=>true,'diagnostics_enabled'=>true]);
+$scaffold=$c->sanitizeForStorage(['enabled'=>false,'migration_resolution'=>'use_alpha13']);
+$profiles=json_decode($scaffold['profiles_json'],true);
+$p=$profiles[0];
+need($p['enabled']===false&&$p['inherit_global_defaults']===false,'canonical migration scaffold inert');
+need(isset($p['taxonomy_rules']['destinations'])&&!isset($p['taxonomy_rules']['location_jet']),'canonical taxonomy scaffold');
+need($p['taxonomy_rules']['destinations']['required_meta_key']==='destination_type','canonical metadata schema');
+need($p['taxonomy_rules']['destinations']['index_single']===false&&$p['allowed_taxonomy_sets']===[]&&$p['indexable_combinations']===[],'no copied indexing approvals');
+foreach(['metadata','sitemap','multilingual','hreflang','schema','social','include_images_in_sitemap'] as $k)need($p['publication'][$k]===false,'no implicit publication '.$k);
+$old='[{"id":"tours","enabled":false,"composition_mode":"travel","taxonomy_rules":{"location_jet":{"role":"location"}},"indexable_combinations":["legacy-evidence"]}]';
+setopt(['schema_version'=>1,'enabled'=>false,'compatibility_profile'=>'alpha13','profiles_json'=>$old]);
+need(json_decode($c->all()['profiles_json'],true)===json_decode($old,true),'existing historical profile not silently relabelled');
+echo "CANONICAL_SEO_SCAFFOLD_PASS\n";
 echo "CONFIG_MIGRATION_MATRIX=PASS\n";
