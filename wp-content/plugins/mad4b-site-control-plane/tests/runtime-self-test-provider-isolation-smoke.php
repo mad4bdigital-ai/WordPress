@@ -11,6 +11,7 @@ $check( wp_has_ability( 'etg-dfsb/evidence-query' ), 'Native ETG evidence-query 
 $result = wp_get_ability( 'mad4b/runtime-self-test' )->execute();
 $check( ! is_wp_error( $result ), 'Runtime self-test execution failed.' );
 $check( 'mad4b.runtime-self-test.v2' === (string) $result['contract'], 'Runtime self-test contract drifted.' );
+$check( empty( $result['adapter_ability_contract_drift'] ), 'Adapter ability metadata drift remains: ' . wp_json_encode( $result['adapter_ability_contract_drift'] ?? array() ) );
 $check( ! empty( $result['custom_server_isolation'] ), 'Custom-server isolation was not proven.' );
 $check( ! empty( $result['default_server_suppressed'] ), 'Default MCP server suppression was not reflected in self-test.' );
 $check( ! empty( $result['mcp_peer_governance_ok'] ), 'MCP peer governance is not healthy.' );
