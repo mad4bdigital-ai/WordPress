@@ -13,9 +13,9 @@ def planner():
 
 def resource():
     return {"contract": "mad4b.company.resource.reconcile.observation.v1",
-            "target_site_uuid": TARGET["site_uuid"], "target_origin": TARGET["origin"],
+            "source_site_uuid": SOURCE["site_uuid"], "target_site_uuid": TARGET["site_uuid"], "target_origin": TARGET["origin"],
             "target_environment": TARGET["environment"], "source_inventory_sha256": "b" * 64,
-            "target_inventory_sha256": "c" * 64, "checks": {"a": {}},
+            "target_inventory_sha256": "c" * 64, "checks": [{"check": "identity", "state": "PARTIAL_INVENTORY_ONLY"}],
             "read_only": True, "authorizing": False, "mutation_performed": False,
             "reconcile_closure_accepted": False}
 
@@ -25,11 +25,13 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(r["resource_check_count"], 1)
         self.assertEqual(r["planner_missing_on_target_count"], 4)
         self.assertFalse(r["semantic_parity_verified"])
+        self.assertTrue(r["source_identity_aligned"])
+        self.assertFalse(bridge({**resource(), "source_site_uuid": "different"}, planner())["source_identity_aligned"])
         self.assertFalse(r["write_admitted"])
 
     def test_fail_closed(self):
         for update in ({"target_origin": "https://wrong.example"}, {"authorizing": True},
-                       {"reconcile_closure_accepted": True}, {"checks": []}):
+                       {"reconcile_closure_accepted": True}, {"checks": ["invalid"]}):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 bridge({**resource(), **update}, planner())
 
