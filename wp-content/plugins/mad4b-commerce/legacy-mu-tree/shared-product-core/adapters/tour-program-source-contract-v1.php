@@ -205,7 +205,7 @@ function shared_product_tour_rate_program_audit_v1(int $tourId):array {
 add_action('rest_api_init',static function(){
     register_rest_route('shared-product/v1','/tour-program-source',[
         'methods'=>WP_REST_Server::READABLE,
-        'permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_pricing')&&mad4b_rate_authoring_enabled(),
+        'permission_callback'=>static fn()=>(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))&&mad4b_rate_authoring_enabled(),
         'args'=>['tour_id'=>['required'=>true,'type'=>'integer','minimum'=>1]],
         'callback'=>static function(WP_REST_Request $request){
             $id=absint($request['tour_id']);
