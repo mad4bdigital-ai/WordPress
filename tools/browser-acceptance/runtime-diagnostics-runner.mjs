@@ -24,7 +24,17 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
  const queueUrl=new URL(u.href);queueUrl.pathname=queueUrl.pathname.replace(/browser-observations$/,'browser-rechecks');
  const res=await fetchImpl(queueUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error('queue_read_failed');const queue=await res.json();if(queue.contract!=='mad4b.browser-recheck-queue.v1')throw Error('queue_contract_invalid');
  const results=[];for(const [key,item] of Object.entries(queue.requests||{})){
-  if(item.reason!=='public_content_changed'||!item.page){results.push({key,status:'pending_scope_discovery'});continue;}
+  if(item.reason!=='public_content_changed'||!item.page){
+   if(!['template_changed','runtime_changed','sitewide_recheck'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
+   try{
+    const impactUrl=new URL(u.href);impactUrl.pathname=impactUrl.pathname.replace(/browser-observations$/,'browser-impact');impactUrl.searchParams.set('object_id',String(item.object_id||0));
+    const impactResponse=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!impactResponse.ok)throw Error('impact_read_failed');
+    const impact=await impactResponse.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
+    const done=new Set(Object.values(item.observed_pages||{}).map(x=>x.page));let completed=0,failed=0;
+    for(const raw of [...new Set(impact.pages)]){if(done.has(raw))continue;try{const page=new URL(raw);if(page.origin!==u.origin||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true)completed++;else failed++;}catch{failed++;}}
+    results.push({key,status:failed?'retry_required':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:false});
+   }catch{results.push({key,status:'retry_required'});}continue;
+  }
   try{const page=new URL(item.page);if(page.origin!==u.origin)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}
  }return results;
 }

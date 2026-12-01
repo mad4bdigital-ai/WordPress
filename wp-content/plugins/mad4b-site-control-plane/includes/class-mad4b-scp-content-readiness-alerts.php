@@ -74,7 +74,16 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=$r['key'];$item=$queue[$key]??null;
-            if(!$item||($item['generation']??'')!==$r['generation']||($item['reason']??'')!=='public_content_changed'||strtotime($input['captured_at'])<strtotime($item['requested_at']))return false;
+            if(!$item||($item['generation']??'')!==$r['generation']||strtotime($input['captured_at'])<strtotime($item['requested_at']))return false;
+            if(($item['reason']??'')!=='public_content_changed'){
+                $url=$r['page']??'';if(!is_string($url)||!$url)return false;
+                $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
+                if(!$covered)return false;
+                // Only record local evidence progress; never close an unresolved impact scope.
+                $queue[$key]['observed_pages'][hash('sha256',$url)]=['page'=>$url,'captured_at'=>$input['captured_at']];
+                update_option(self::BROWSER_QUEUE,$queue,false);
+                return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
+            }
             $url=get_permalink((int)$item['object_id']);if(!$url||get_post_status((int)$item['object_id'])!=='publish')return false;
             // A page-specific request needs a completed page probe, not a missing/empty audit.
             $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
