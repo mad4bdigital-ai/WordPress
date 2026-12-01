@@ -10,6 +10,7 @@ import collections
 import hashlib
 import json
 import re
+import tempfile
 from pathlib import Path
 
 IMPORT_RE = re.compile(r"require_once\s+MAD4B_SCP_DIR\s*\.\s*['\"]([^'\"]+)['\"]\s*;")
@@ -214,6 +215,41 @@ def profile_reference_inventory(root: Path) -> dict:
     }
 
 
+def profile_inventory_self_test():
+    with tempfile.TemporaryDirectory(prefix="mad4b-profile-inventory-test-") as tmp:
+        root = Path(tmp)
+        plugins = root / "wp-content/plugins"
+        fixtures = {
+            "one/runtime.php": "<?php\nMAD4B_SCP_Site_Profile::site_uuid();\nMAD4B_SCP_Site_Profile::future_method();\n",
+            "two/runtime.php": "<?php\nMAD4B_SCP_Site_Profile::origin_enrolled();\n",
+            "three/runtime.php": "<?php\nclass_exists('MAD4B_SCP_Site_Profile');\n",
+            "four/runtime.php": "<?php\n",
+            "four/tests/test.php": "<?php\nMAD4B_SCP_Site_Profile::status();\n",
+        }
+        for rel, source in fixtures.items():
+            path = plugins / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source, encoding="utf-8")
+        first = profile_reference_inventory(root)
+        assert first == profile_reference_inventory(root), "Non-deterministic report"
+        assert first["php_files_scanned"] == 4
+        assert first["plugin_directories_scanned"] == 4
+        assert first["files_with_profile_symbols"] == 3
+        assert first["files_with_references"] == 1
+        assert first["unclassified_literal_methods"] == ["future_method"]
+        assert first["files_by_reference_dimension"]["symbol_only"] == 1
+        assert first["reference_dimensions"]["origin_binding"] == 1
+        assert first["reference_dimensions"]["identity_metadata"] == 1
+        assert first["reference_dimensions_by_plugin"]["four"] == {}
+        assert not first["input_errors"]
+        assert all(row["semantic_review_required"] for row in first["profile_symbol_files"])
+        assert not first["mutation_performed"] and first["read_only"]
+        (plugins / "four/bad.php").write_bytes(b"\xff")
+        second = profile_reference_inventory(root)
+        assert second["input_errors"] == [{"path": "four/bad.php", "error": "UnicodeDecodeError"}]
+    print("PROFILE_INVENTORY_SELF_TEST_PASS")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -223,7 +259,11 @@ def main():
                     help="Optional prior exact-source JSON, for informational deltas")
     ap.add_argument("--site-profile-references", action="store_true",
                     help="Include literal Site Profile reference inventory across plugins")
+    ap.add_argument("--self-test", action="store_true", help="Run isolated profile inventory regressions and exit")
     args = ap.parse_args()
+    if args.self_test:
+        profile_inventory_self_test()
+        return
     current = inventory(args.repository_root)
     if args.site_profile_references:
         current["site_profile_references"] = profile_reference_inventory(args.repository_root)
