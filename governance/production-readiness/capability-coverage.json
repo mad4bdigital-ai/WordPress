@@ -28323,6 +28323,51 @@
       "needs_new_control": false,
       "owner_role": "MAD4B repository source/safety technical review; distinct site owner attestation required",
       "execution_note": "CI-only source review. Exact-head OAuth matrix and governed approval regressions must complete before release."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reconnect-hardening.php",
+      "source_blob_sha": "6a14640e778c15c5a4d9bd16724ec2a411f74d24",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py"
+      ],
+      "review_rationale": "Exact source review of restricted post-auth recovery diagnostics. Requires active pending_manual_resume, missing build provenance, authenticated WordPress read capability and exact JSON-RPC diagnostic method/tool admission. Contract checks the diagnostic-only list and excludes execution names. Existing write and release gates remain in force.",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "RECOVERY-01"
+      ],
+      "owner_role": "Repository source reviewer — CI-only, no live or owner authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing recovery, MCP, governance, execution and security controls cover the bounded read-only diagnostic changes without adding grants or registered capabilities.",
+      "execution_note": "New exact-source Python contract fixtures are required in the current PR by the readiness matrix. Runtime and live-site acceptance are not inferred; CI execution still pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-convergence.php",
+      "source_blob_sha": "eb9b248a394a6d3dea0f630a4724060a967da87f",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-capability-blockers-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py"
+      ],
+      "review_rationale": "Exact source review of missing provenance reporting and capability-specific diagnostic blocker projection. Original required_blockers and ready predicate remain unchanged; diagnostic flags do not certify deployment, skills, or mutation readiness. Paired source contracts check independent blockers and operator remediation.",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "RECOVERY-01"
+      ],
+      "owner_role": "Repository source reviewer — CI-only, no live or owner authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing recovery, MCP, governance, execution and security controls cover the bounded read-only diagnostic changes without adding grants or registered capabilities.",
+      "execution_note": "New exact-source Python contract fixtures are required in the current PR by the readiness matrix. Runtime and live-site acceptance are not inferred; CI execution still pending."
     }
   ],
   "code_change_rules": {

@@ -9798,6 +9798,19 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-runtime-recovery-diagnostics-contracts",
+      "semantic_unit": "Exact-source read-only recovery diagnostic contracts: capability-specific blocker reporting, missing build provenance and post-auth diagnostic admission.",
+      "revert_boundary": "Revert the three paired diagnostic regression fixtures only with their corresponding runtime recovery changes; preserve existing authenticated mutation and release barriers.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-capability-blockers-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-provenance-diagnostic-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
