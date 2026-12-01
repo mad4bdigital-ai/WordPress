@@ -379,6 +379,10 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         } catch (Throwable $e) {
             return new WP_Error('mad4b_reconcile_registry_unavailable','Native control registry capture failed.');
         }
+        $resource_readback=MAD4B_SCP_Resource_Dependency_Identity::collect_native_projection();
+        $readback_error=is_wp_error($resource_readback)?$resource_readback->get_error_code():null;
+        if($inventory_error!==$readback_error||($inventory_error===null&&self::reconciliation_digest($resources)!==self::reconciliation_digest($resource_readback)))
+            return new WP_Error('mad4b_reconcile_snapshot_stale','Native resource inventory changed during capture.');
         $observed=$this->load_document($id);
         if (is_wp_error($observed)||$observed['sha256']!==$document['sha256']
             || MAD4B_SCP_Language_Authority::resolve_default_language()!==$authority
@@ -387,7 +391,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         $payload=array('contract'=>'mad4b.elementor-reconciliation-snapshot.v1','origin'=>untrailingslashit((string)get_option('home')),
             'post_id'=>$id,'document_sha256'=>$document['sha256'],'elements'=>$document['elements'],
             'language_authority'=>$authority,'document_language'=>$language,'registry'=>$registry,'resources'=>$resources,
-            'inventory_error'=>$inventory_error,'control_policies'=>$policies,'complete_dependency_coverage'=>false,'authorizing'=>false);
+            'inventory_error'=>$inventory_error,'inventory_readback_verified'=>$inventory_error===null,'control_policies'=>$policies,'complete_dependency_coverage'=>false,'authorizing'=>false);
         $payload['snapshot_sha256']=self::reconciliation_digest($payload);
         return $payload;
     }
@@ -423,6 +427,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             $this->validate_elements($source['elements'],$ids,$errors,0);
             if($errors) return new WP_Error('mad4b_reconcile_snapshot_invalid','Invalid source document structure.');
             $plan['native_previews']=$this->preview_cross_site_candidates($plan,$source,$target);
+            $plan['execution_handoff']=self::next_native_handoff($plan['native_previews'],$source,$target);
             $plan['native_execution_performed']=false;
             unset($plan['plan_sha256']);
             $plan['plan_sha256']=self::reconciliation_digest($plan);
@@ -448,10 +453,47 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             } else {
                 $previews[]=array('widget_id'=>$widget_id,
                     'state'=>!empty($native['bounded_policy_allows'])?'native_preview_available':'review',
-                    'native_plan'=>$native,'write_qualified'=>false);
+                    'native_plan'=>$native,'native_input'=>$input,'write_qualified'=>false);
             }
         }
         return $previews;
+    }
+
+    /**
+     * Return at most one original Ability candidate for the observed revision.
+     * The caller must use its original execution lane, then re-capture both
+     * sites. A digest is an integrity key, not an approval or execution permit.
+     */
+    private static function next_native_handoff(array $previews,array $source,array $target): array {
+        $out=array('contract'=>'mad4b.elementor-reconciliation-handoff.v1',
+            'state'=>'no_qualified_candidate','next'=>null,'remaining_previews'=>count($previews),
+            'authorizing'=>false,'mutation_performed'=>false,'requires_fresh_source_and_target'=>true,
+            'browser_verification_required'=>true);
+        if(($source['inventory_readback_verified']??false)!==true||($target['inventory_readback_verified']??false)!==true){
+            $out['state']='inventory_unverified';return $out;
+        }
+        foreach($previews as $preview){
+            $native=$preview['native_plan']??null;$input=$preview['native_input']??null;
+            if(!is_array($native)||!is_array($input)||($preview['state']??null)!=='native_preview_available'
+                ||($native['bounded_policy_allows']??false)!==true||($native['provider_certified']??false)!==true
+                ||($native['changed']??false)!==true||($native['definition_sha256']??null)!==$target['document_sha256']
+                ||($input['expected_sha256']??null)!==$target['document_sha256'])continue;
+            $ability='elementor/update-widget-settings';
+            $step=array('ability_name'=>$ability,'input'=>$input,
+                'source_origin'=>$source['origin'],'source_post_id'=>$source['post_id'],
+                'source_snapshot_sha256'=>$source['snapshot_sha256'],'source_document_sha256'=>$source['document_sha256'],
+                'target_origin'=>$target['origin'],'target_post_id'=>$target['post_id'],
+                'target_snapshot_sha256'=>$target['snapshot_sha256'],'target_document_sha256'=>$target['document_sha256'],
+                'native_plan_sha256'=>$native['plan_sha256'],
+                'expected_candidate_sha256'=>$native['candidate_sha256'],
+                'execution_authority'=>'original_registered_ability',
+                'write_qualified'=>false,'authorizing'=>false);
+            $step['step_sha256']=self::reconciliation_digest($step);
+            $out['state']='candidate_requires_original_execution_authority';
+            $out['next']=$step;
+            break;
+        }
+        return $out;
     }
 
     private static function reconciliation_digest(array $payload) {

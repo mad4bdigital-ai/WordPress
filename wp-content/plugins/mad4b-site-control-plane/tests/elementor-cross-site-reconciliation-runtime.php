@@ -1,6 +1,10 @@
 <?php
 // Hermetic integration of the public adapter snapshot and planning methods.
 namespace Elementor { class Plugin { public static $instance; } }
+namespace Jet_Engine\Query_Builder {
+    class Manager { public static $fixture; static function instance(){return self::$fixture;} }
+}
+
 namespace Elementor\Core\Files\CSS {
     class Post {
         private $id;
@@ -21,6 +25,10 @@ namespace {
 define('ABSPATH',__DIR__);
 define('ELEMENTOR_VERSION','fixture');
 class MAD4B_SCP_Adapter_Base {}
+class MAD4B_SCP_Provider_Contracts {
+    static function mutation_guard($provider,$available){return !empty($GLOBALS['certified'])&&$available;}
+}
+
 class WP_Error { private $code; function __construct($code,$message=''){$this->code=$code;} function get_error_code(){return $this->code;} }
 function is_wp_error($v){return $v instanceof WP_Error;}
 function absint($v){return abs((int)$v);}
@@ -55,6 +63,7 @@ class FixtureWidget {
         'margin'=>['type'=>'dimensions','mad4b_reconciliation_policy'=>'shared_presentation'],
         'query'=>['type'=>'text','mad4b_reconciliation_policy'=>'dynamic_resource_reference'],
         'unknown'=>['type'=>'text'],
+        'custom_post_types'=>['type'=>'select','mad4b_reconciliation_policy'=>'shared_presentation'],
     ];return $key===null?$controls:($controls[$key]??null);}
 }
 class FixtureManager {
@@ -92,6 +101,7 @@ check('shared presentation candidate across different IDs',$rows['margin']['acti
 check('unknown controls review',$rows['unknown']['action']==='review');
 check('no mutation authority',$plan['authorizing']===false&&$plan['write_qualified']===false&&$plan['complete_coverage']===false);
 check('existing native bounded preview invoked',$plan['native_execution_performed']===false&&count($plan['native_previews'])===1&&$plan['native_previews'][0]['state']==='review'&&$plan['native_previews'][0]['native_plan']['bounded_policy_allows']===false);
+check('unverified inventory blocks native handoff',$plan['execution_handoff']['state']==='inventory_unverified'&&$plan['execution_handoff']['next']===null);
 check('deterministic plan',$plan===$a->plan_cross_site_reconciliation(['post_id'=>7,'source_snapshot'=>$source]));
 $tampered=$source;$tampered['elements'][0]['settings']['title']='tampered';
 check('tampered snapshot rejected',is_wp_error($a->plan_cross_site_reconciliation(['post_id'=>7,'source_snapshot'=>$tampered])));
@@ -115,6 +125,40 @@ $p=MAD4B_SCP_Elementor_Adapter::plan_snapshot_pair($source,$target);
 check('ambiguous structural identity remains review',$p['matched_structure_candidates']===0&&$p['items'][0]['reason']==='ambiguous_structure');
 $GLOBALS['drift']=true;$GLOBALS['reads']=0;
 check('document change during capture rejected',is_wp_error($a->reconciliation_snapshot(['post_id'=>7])));
+if(true){
+    function jet_engine(){return $GLOBALS['jet_fixture'];}
+}
+class FixtureResourceProvider {
+    function get_raw(){
+        if(!empty($GLOBALS['inventory_drift'])&&++$GLOBALS['inventory_reads']>4)return false;
+        return [];
+    }
+}
+$provider=new FixtureResourceProvider();
+\Jet_Engine\Query_Builder\Manager::$fixture=(object)['data'=>$provider];
+$GLOBALS['jet_fixture']=(object)['glossaries'=>(object)['data'=>$provider],'relations'=>(object)['data'=>$provider],'meta_boxes'=>(object)['data'=>$provider]];
+$GLOBALS['certified']=true;
+site('https://source.example','es',[widget('src',['custom_post_types'=>'tours'],'jet-listing-grid')]);
+$source=$a->reconciliation_snapshot(['post_id'=>7]);
+check('native inventory readback verified',$source['inventory_readback_verified']===true);
+site('https://target.example','fr',[widget('dst',['custom_post_types'=>'activities'],'jet-listing-grid')]);
+$plan=$a->plan_cross_site_reconciliation(['post_id'=>7,'source_snapshot'=>$source]);
+$handoff=$plan['execution_handoff'];
+check('exact original ability handoff',$handoff['state']==='candidate_requires_original_execution_authority'&&$handoff['next']['ability_name']==='elementor/update-widget-settings'
+    &&$handoff['next']['input']['widget_id']==='dst'&&$handoff['next']['input']['settings']===['custom_post_types'=>'tours']
+    &&$handoff['next']['input']['expected_sha256']===$plan['target_document_sha256']);
+check('handoff never issues mutation authority',$handoff['authorizing']===false&&$handoff['mutation_performed']===false&&$handoff['next']['write_qualified']===false);
+$GLOBALS['certified']=false;
+$blocked=$a->plan_cross_site_reconciliation(['post_id'=>7,'source_snapshot'=>$source]);
+check('uncertified native writer not handed off',$blocked['execution_handoff']['next']===null);
+$GLOBALS['certified']=true;
+// Simulate a completed original write through a fresh fixture observation.
+site('https://target.example','fr',[widget('dst',['custom_post_types'=>'tours'],'jet-listing-grid')]);
+$afterPlan=$a->plan_cross_site_reconciliation(['post_id'=>7,'source_snapshot'=>$source]);
+check('fresh checkpoint does not repeat matched control',$afterPlan['native_previews']===[]&&$afterPlan['execution_handoff']['next']===null);
+$GLOBALS['inventory_drift']=true;$GLOBALS['inventory_reads']=0;
+check('resource inventory change during capture rejected',is_wp_error($a->reconciliation_snapshot(['post_id'=>7])));
+$GLOBALS['inventory_drift']=false;
 site('https://target.example','fr',[widget('dst',['margin'=>10])]);
 $GLOBALS['writes']=[];$GLOBALS['css_calls']=[];$GLOBALS['css_failure']=false;$GLOBALS['concurrent_change']=false;
 $GLOBALS['css_dir']=sys_get_temp_dir().'/mad4b-native-css-'.bin2hex(random_bytes(8));
