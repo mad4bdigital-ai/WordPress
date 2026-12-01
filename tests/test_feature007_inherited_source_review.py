@@ -21,6 +21,8 @@ HISTORICAL = PREFIX + "historical-delivery-source-reviews.json"
 CI_SOURCE = PREFIX + "ci-successor-source-reviews.json"
 DIAGNOSTIC = PREFIX + "test_rebind_delivery.py"
 REBINDER = PREFIX + "rebind-delivery.py"
+G9_VALIDATOR = "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"
+G9_ARCHIVE = PREFIX + "g9-delivery.json"
 WF = ".github/workflows/feature-007-spec-ci.yml"
 BUILD = "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt"
 README = "wp-content/plugins/mad4b-site-control-plane/README.md"
@@ -41,6 +43,7 @@ class ReviewedInheritedScope(unittest.TestCase):
         self.base = {}
         self.current = {}
         self.changed = {SLICES, HISTORICAL, CI_SOURCE, DIAGNOSTIC, REBINDER,
+                        G9_VALIDATOR,
                         WF, BUILD, README, "tests/source-fixture.php"}
         self.context = {
             "base": "a" * 40,
@@ -102,7 +105,7 @@ class ReviewedInheritedScope(unittest.TestCase):
 
     def review_document(self, ci=False):
         name = CI_SOURCE if ci else HISTORICAL
-        paths = [WF, REBINDER] if ci else [BUILD, README]
+        paths = [WF, REBINDER, G9_VALIDATOR] if ci else [BUILD, README]
         older = {
             "contract": ("feature007.ci-successor-source-reviews.v1" if ci
                          else "feature007.historical-delivery-source-reviews.v1"),
@@ -179,6 +182,21 @@ class ReviewedInheritedScope(unittest.TestCase):
         self.register(name, old, broken)
         with self.assertRaises(SystemExit):
             self.check(name)
+
+    def test_g9_archive_successors_are_exact_and_non_authorizing(self):
+        import runpy
+        admitted = runpy.run_path(str(ROOT / "tools/feature007_g9_reviewed_workflow.py"))["admitted"]
+        archive = json.loads((ROOT / G9_ARCHIVE).read_text(encoding="utf-8"))
+        for path in (WF, G9_VALIDATOR):
+            row, = [x for x in archive["evidence_integrity"]
+                    if x["path"] == path]
+            current = (ROOT / path).read_bytes()
+            with self.subTest(path=path):
+                self.assertTrue(admitted(ROOT, path, row["sha256"], row["bytes"], current))
+                self.assertFalse(admitted(ROOT, path, "0" * 64, row["bytes"], current))
+                self.assertFalse(admitted(ROOT, path, row["sha256"], row["bytes"] + 1, current))
+                self.assertFalse(admitted(ROOT, path, row["sha256"], row["bytes"], current + b"#tampered"))
+                self.assertFalse(admitted(ROOT, path + ".other", row["sha256"], row["bytes"], current))
 
     def test_rebind_verifier_accepts_only_exact_certified_file(self):
         import subprocess
