@@ -174,7 +174,6 @@ function native_destination_tabs_panel(array $panel,array $countries,string $lan
 				unset($widget['settings']['product_navigation_service'], $widget['settings']['product_navigation_channel']);
 				$widget['settings']['terms_parent']=(string)$country['translated_id'];
 				$widget['settings']['terms_hide_empty']='false';
-				$widget['settings']['posts_num']=min((int)($widget['settings']['posts_num']??12),12);
 			}
 			if(($widget['widgetType']??'')==='button' && str_contains((string)($widget['settings']['_css_classes']??''),'navigation-editor-see-all')) {
 				$widget['settings']['link']=['url'=>$country['url'],'is_external'=>'','nofollow'=>''];
@@ -562,7 +561,7 @@ function native_destinations_sale_term_index(string $language):array {
    $term_id=$canonicalMemo[$localized];
    $seen=[];
    // Only promote along an entirely public, valid ancestor path.
-   while($term_id && count($seen)<30){
+   while($term_id){
      if(isset($seen[$term_id]))break;
      $seen[$term_id]=1;
      if(!array_key_exists($term_id,$ancestorMemo)){
@@ -646,7 +645,7 @@ function native_destinations_eligible_children(int $parent_id,string $language):
       $term_parents[(int)$row['term_id']]=(int)$row['parent'];
  }
  $path=[$en];$cursor=$en;$seen=[$en=>true];
- for($depth=0;$depth<30;$depth++){
+ while($cursor>0){
    // Retain original SQL fallback for a term missing from the snapshot.
    $parent=array_key_exists($cursor,$term_parents)
       ? $term_parents[$cursor]
@@ -654,7 +653,8 @@ function native_destinations_eligible_children(int $parent_id,string $language):
         "SELECT parent FROM {$wpdb->term_taxonomy}
          WHERE term_id=%d AND taxonomy=%s LIMIT 1",
         $cursor,'destinations'));
-   if($parent<1 || isset($seen[$parent]))break;
+   if($parent<1)break;
+   if(isset($seen[$parent]))return [];
    $path[]=$parent;$seen[$parent]=true;$cursor=$parent;
  }
  $countries=native_destination_configured($language);
@@ -701,17 +701,18 @@ function native_destinations_eligible_children(int $parent_id,string $language):
 /**
  * Native Elementor Nested Tabs for sale-qualified descendant branches.
  * No custom markup or stylesheet. A branch without eligible children never
- * receives a tab. Stop at a safe maximum Elementor navigation depth.
+ * receives a tab. Traverse the finite taxonomy tree with path-local cycle detection.
  */
-function native_destinations_deep_subtabs(array $source_grid,int $parent_id,string $lang,int $depth=1):?array {
- if($depth>5)return null;
+function native_destinations_deep_subtabs(array $source_grid,int $parent_id,string $lang,int $depth=1,array $ancestors=[]):?array {
+ if($parent_id<1 || isset($ancestors[$parent_id]))return null;
+ $ancestors[$parent_id]=true;
  // Tabs are for a NEXT deeper level: do not create a governorate
  // tab unless its city/zone subgrid actually has sale-qualified children.
  $child_ids=array_values(array_filter(native_destinations_eligible_children($parent_id,$lang),
-   static fn($id)=>count(native_destinations_eligible_children((int)$id,$lang))>0));
+   static fn($id)=>!isset($ancestors[(int)$id]) && count(native_destinations_eligible_children((int)$id,$lang))>0));
  if(!$child_ids)return null;
  $tabs=[];$contents=[];
- foreach(array_slice($child_ids,0,24) as $child_id){
+ foreach($child_ids as $child_id){
    $term=WP_Term::get_instance($child_id);
    if(!$term instanceof WP_Term)continue;
    $key=substr(md5('menu-depth-'.$depth.'-'.$lang.'-'.$child_id),0,7);
@@ -720,14 +721,13 @@ function native_destinations_deep_subtabs(array $source_grid,int $parent_id,stri
    unset($grid['settings']['product_navigation_service'],$grid['settings']['product_navigation_channel']);
    $grid['settings']['terms_parent']=(string)$child_id;
    $grid['settings']['terms_hide_empty']='false';
-   $grid['settings']['posts_num']=12;
    // Keep the root listing immediate. Only collapsed descendant grids defer.
    if(!is_admin() && !wp_doing_ajax()){
      $grid['settings']['lazy_load']='yes';
      $grid['settings']['lazy_load_offset']=['unit'=>'px','size'=>0];
    }
    $children=[$grid];
-   $nested=native_destinations_deep_subtabs($source_grid,$child_id,$lang,$depth+1);
+   $nested=native_destinations_deep_subtabs($source_grid,$child_id,$lang,$depth+1,$ancestors);
    if($nested)$children[]=$nested;
    $contents[]=[
      'id'=>substr(md5('deep-content-'.$lang.'-'.$child_id),0,7),
