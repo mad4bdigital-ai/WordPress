@@ -84,6 +84,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 $in_scope=in_array($url,$impact['pages'],true);
                 for($cursor=250;!$in_scope&&$impact['next_cursor']!==null&&$cursor<250000;$cursor+=250){
                     $batch=self::browser_impact_candidates((int)$item['object_id'],$cursor,250);
+                    if($batch['scope_digest']!==$impact['scope_digest'])return false;
                     $in_scope=in_array($url,$batch['pages'],true);
                     if($batch['next_cursor']===null)break;
                 }
@@ -172,12 +173,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         }
         foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row)$add($row['page']??null);
         $home=wp_parse_url(home_url('/'));$urls=array_values(array_filter($urls,static function($url)use($home){
-            $u=wp_parse_url($url);return is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment']);
+            $u=wp_parse_url($url);return is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment'])&&!isset($u['query']);
         }));
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
         return ['pages'=>$pages,'total'=>$total,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null,
             'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,
-            'scope_digest'=>hash('sha256',wp_json_encode($urls))];
+            // The snapshot identity must change when the template's rules or dependency graph changes,
+            // even if the resulting public URLs happen to remain identical.
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers]))];
     }
     public static function browser_queue_status() {
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);

@@ -18,6 +18,8 @@ for token in (
     "for($offset=0;$offset<$impact['total'];$offset+=250)",
     "if(isset($item['scope_digest'])",
     "if($batch['scope_digest']!==$impact['scope_digest']",
+    "'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers",
+    "!isset($u['query'])",
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":
