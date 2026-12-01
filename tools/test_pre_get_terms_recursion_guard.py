@@ -35,8 +35,8 @@ def scan(source: str) -> list[tuple[int, str]]:
             end += 1
         body = source[begin:end-1]
         # Ignore comments while preserving offsets and line numbers.
-        body = re.sub(r"/\\*.*?\\*/|//[^\\n]*|\\#[^\\n]*",
-                      lambda m: re.sub(r"[^\\n]", " ", m.group()),
+        body = re.sub(r"/\*.*?\*/|//[^\n]*|#[^\n]*",
+                      lambda m: re.sub(r"[^\n]", " ", m.group()),
                       body, flags=re.DOTALL)
         for unsafe in UNSAFE.finditer(body):
             lineno = source.count("\n", 0, begin + unsafe.start()) + 1
