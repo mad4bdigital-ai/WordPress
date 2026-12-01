@@ -546,7 +546,13 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if((array)get_option(self::STORE,[])!==$new)return new WP_Error('browser_observation_ledger_readback_failed');
             self::audit('browser_observation_reconcile',['current'=>count($seen),'resolved'=>$resolved]);
             $result=array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
-            if(isset($input['recheck']))$result['recheck_acknowledged']=self::ack_browser_recheck($input);
+            if(isset($input['recheck'])){
+                $result['recheck_acknowledged']=self::ack_browser_recheck($input);
+                $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;
+                $generation=is_array($input['recheck'])?($input['recheck']['generation']??null):null;
+                $queue=(array)get_option(self::BROWSER_QUEUE,[]);
+                $result['recheck_closed']=$result['recheck_acknowledged']&&is_string($key)&&is_string($generation)&&!isset($queue[$key]);
+            }
             return $result;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }

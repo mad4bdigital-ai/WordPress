@@ -28784,6 +28784,26 @@
       "review_rationale": "Complete recheck coverage must traverse all impact pages and invalidate stale receipts when the inventory digest changes.",
       "coverage_reuse_rationale": "Existing source, security and localization controls remain applicable.",
       "execution_note": "PHP lint and source regression pass; full live Elementor conditions and end-to-end browser acceptance remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "a9efe31585dda1770ebffbd10123e426f9513b0f",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Browser recheck receipt now differentiates accepted page evidence from verified queue closure.",
+      "coverage_reuse_rationale": "Existing security and localization controls apply.",
+      "execution_note": "PHP lint, browser runner and source contract tests passed; live Elementor display condition coverage remains unverified."
     }
   ],
   "code_change_rules": {

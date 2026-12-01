@@ -42,3 +42,6 @@ const pq=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async ur
 }}),run:async o=>{pagedRuns.push(o.targetUrl);return {receipt:{recheck_acknowledged:true}};}});
 assert.equal(reads,2);assert.deepEqual(pagedRuns,['https://target.example/one/','https://target.example/two/']);assert.equal(pq[0].scope_complete,true);assert.equal(pq[0].status,'coverage_submitted');
 console.log('PASS paginated impact inventory and all-page submission');
+
+const closed=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],scope_digest:'one',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',object_id:7,generation:'fresh'}}}}),run:async()=>({receipt:{recheck_acknowledged:true,recheck_closed:true}})});
+assert.equal(closed[0].status,'completed');console.log('PASS server-confirmed recheck closure');
