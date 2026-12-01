@@ -92,6 +92,18 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
+    // A receipt is successful only when every check belongs to the probed page,
+    // all checks passed, and the browser emitted an explicit completion marker.
+    private static function browser_page_checks_pass(array $input,string $url):bool {
+        $checks=$input['checks']??null;
+        if(!is_array($checks)||!$checks||!array_is_list($checks))return false;
+        $complete=false;
+        foreach($checks as $check){
+            if(!is_array($check)||($check['page']??null)!==$url||($check['status']??null)!=='passed')return false;
+            if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete')$complete=true;
+        }
+        return $complete;
+    }
     private static function ack_browser_recheck(array $input):bool {
         $r=$input['recheck'];if(!is_array($r)||!is_string($r['key']??null)||!is_string($r['generation']??null))return false;
         global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
@@ -101,13 +113,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if(!$item||($item['generation']??'')!==$r['generation']||strtotime($input['captured_at'])<strtotime($item['requested_at']))return false;
             if(($item['reason']??'')!=='public_content_changed'){
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
-                $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
-                if(!$covered)return false;
-                // A completed probe is not a passing page: unresolved failed/unknown checks
-                // must never count toward the successful coverage required for closure.
-                foreach($input['checks'] as $check){
-                    if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
-                }
+                if(!self::browser_page_checks_pass($input,$url))return false;
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
                 $in_scope=in_array($url,$impact['pages'],true);
@@ -146,11 +152,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }
             $url=get_permalink((int)$item['object_id']);if(!$url||get_post_status((int)$item['object_id'])!=='publish')return false;
             // A page-specific request needs a completed page probe, not a missing/empty audit.
-            $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
-            if(!$covered)return false;
-            foreach($input['checks'] as $check){
-                if(($check['page']??'')===$url&&($check['status']??'')!=='passed')return false;
-            }
+            if(!self::browser_page_checks_pass($input,$url))return false;
             unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
