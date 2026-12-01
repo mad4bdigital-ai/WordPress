@@ -37,8 +37,17 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      if(impact.total!==undefined){if(!Number.isSafeInteger(impact.total)||impact.total<0||(total!==null&&impact.total!==total))throw Error('impact_inventory_changed');total=impact.total;}
      if(digest!==null&&impact.scope_digest!==digest)throw Error('impact_inventory_changed');
      digest=impact.scope_digest??null;scopeComplete=scopeComplete&&impact.complete===true;
-     for(const raw of impact.pages)pages.add(raw);
-     if(impact.next_cursor===null||impact.next_cursor===undefined)break;
+     // Cursor pages must be disjoint and the final inventory must match its
+     // declared size; otherwise a drifting or duplicated inventory is unsafe.
+     for(const raw of impact.pages){
+      if(typeof raw!=='string'||pages.has(raw))throw Error('impact_inventory_duplicate_or_invalid');
+      pages.add(raw);
+     }
+     if(total!==null&&pages.size>total)throw Error('impact_inventory_overflow');
+     if(impact.next_cursor===null||impact.next_cursor===undefined){
+      if(total!==null&&pages.size!==total)throw Error('impact_inventory_incomplete');
+      break;
+     }
      if(!Number.isSafeInteger(impact.next_cursor)||impact.next_cursor<=cursor||(total!==null&&impact.next_cursor>=total))throw Error('impact_cursor_invalid');
      cursor=impact.next_cursor;
     }
