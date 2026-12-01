@@ -4,7 +4,14 @@ if (!defined('ABSPATH')) { fwrite(STDERR, "WordPress bootstrap required\n"); exi
 function mad4b_inventory_emit($kind, $data) {
     echo wp_json_encode(array('kind'=>$kind, 'data'=>$data), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), "\n";
 }
-$emitted = 0;
+global $wpdb;
+$translation_table=$wpdb->prefix.'icl_translations';
+$has_translations=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$translation_table))===$translation_table;
+function mad4b_inventory_language($element_id,$element_type) {
+    global $wpdb,$translation_table,$has_translations;
+    if (!$has_translations) return null;
+    return $wpdb->get_var($wpdb->prepare("SELECT language_code FROM `{$translation_table}` WHERE element_id=%d AND element_type=%s LIMIT 1",$element_id,$element_type));
+}
 $types = get_post_types(array(), 'objects');
 $taxonomies = get_taxonomies(array(), 'objects');
 foreach ($types as $type) {
@@ -17,7 +24,7 @@ foreach ($taxonomies as $tax) {
         $terms = get_terms(array('taxonomy'=>$tax->name, 'hide_empty'=>false, 'number'=>250, 'offset'=>$offset, 'suppress_filter'=>true));
         if (is_wp_error($terms)) { mad4b_inventory_emit('error', array('scope'=>'taxonomy', 'name'=>$tax->name, 'message'=>$terms->get_error_message())); break; }
         foreach ($terms as $term) {
-            mad4b_inventory_emit('term', array('taxonomy'=>$tax->name,'term_id'=>(int)$term->term_id,'parent'=>(int)$term->parent,'slug'=>$term->slug,'name'=>$term->name));
+            mad4b_inventory_emit('term', array('taxonomy'=>$tax->name,'term_id'=>(int)$term->term_id,'parent'=>(int)$term->parent,'slug'=>$term->slug,'name'=>$term->name,'language'=>mad4b_inventory_language($term->term_taxonomy_id,'tax_'.$tax->name)));
             $meta = get_metadata('term', $term->term_id);
             foreach ((array)$meta as $key=>$values) {
                 mad4b_inventory_emit('meta', array('owner_type'=>'term','owner_id'=>(int)$term->term_id,'taxonomy'=>$tax->name,'key'=>$key,'value_count'=>count((array)$values),'value_hash'=>hash('sha256', wp_json_encode($values))));
@@ -34,7 +41,7 @@ foreach ($types as $type) {
         foreach ($ids as $id) {
             $post = get_post($id);
             if (!$post) continue;
-            mad4b_inventory_emit('post', array('post_type'=>$post->post_type,'post_id'=>(int)$id,'parent'=>(int)$post->post_parent,'slug'=>$post->post_name,'status'=>$post->post_status));
+            mad4b_inventory_emit('post', array('post_type'=>$post->post_type,'post_id'=>(int)$id,'parent'=>(int)$post->post_parent,'slug'=>$post->post_name,'status'=>$post->post_status,'language'=>mad4b_inventory_language($id,'post_'.$post->post_type)));
             $meta = get_metadata('post', $id);
             foreach ((array)$meta as $key=>$values) {
                 mad4b_inventory_emit('meta', array('owner_type'=>'post','owner_id'=>(int)$id,'post_type'=>$post->post_type,'key'=>$key,'value_count'=>count((array)$values),'value_hash'=>hash('sha256', wp_json_encode($values))));
@@ -49,4 +56,4 @@ foreach ($types as $type) {
     } while (count($ids) === 250);
 }
 
-mad4b_inventory_emit('complete', array('post_types'=>count($types),'taxonomies'=>count($taxonomies)));
+mad4b_inventory_emit('complete', array('post_types'=>count($types),'taxonomies'=>count($taxonomies),'wpml_language_available'=>$has_translations));
