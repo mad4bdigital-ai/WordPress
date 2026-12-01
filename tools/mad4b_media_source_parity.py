@@ -91,7 +91,7 @@ def preflight_media_rights_cct(source_rows: list[dict], attachment_map: dict,
             issues.append({'row': index, 'reason': 'invalid_or_duplicate_credit_key'})
         else:
             keys.add(key)
-        if not isinstance(status, str) or not status.strip():
+        if status not in ('draft', 'publish'):
             issues.append({'row': index, 'reason': 'missing_source_status'})
         if source_id not in (None, '', 0, '0'):
             target_id = attachment_map.get(str(source_id))
@@ -149,6 +149,16 @@ def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
         raise ValueError('invalid_attachment_resolution')
     mapping = {}
     conflicts = []
+    evidence_errors = []
+    by_row = {}
+    for index, row in enumerate(rows):
+        if isinstance(row, dict):
+            try:
+                source_row_id = int(row.get('_ID', index + 1))
+            except (TypeError, ValueError):
+                source_row_id = -1
+            if source_row_id > 0:
+                by_row[source_row_id] = row
     for bucket in ('exact_id_and_path', 'unique_path'):
         entries = resolution.get(bucket, [])
         if not isinstance(entries, list):
@@ -157,6 +167,11 @@ def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
             if not isinstance(entry, dict):
                 raise ValueError('invalid_resolution_entry')
             source_id, target_id = entry.get('source_id'), entry.get('target_id')
+            row_index = entry.get('row')
+            if row_index is not None:
+                original = by_row.get(row_index) if isinstance(row_index, int) and not isinstance(row_index, bool) else None
+                if not original or str(original.get('attachment_id')) != str(source_id):
+                    evidence_errors.append({'reason': 'resolution_row_source_mismatch', 'row': row_index})
             if isinstance(source_id, bool) or not isinstance(source_id, int) or source_id <= 0:
                 raise ValueError('invalid_source_attachment_id')
             if isinstance(target_id, bool) or not isinstance(target_id, int) or target_id <= 0:
@@ -166,6 +181,9 @@ def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
                 conflicts.append(key)
             mapping[key] = target_id
     result = preflight_media_rights_cct(rows, mapping, destination_registered)
+    if evidence_errors:
+        result['issues'].extend(evidence_errors)
+        result['status'] = 'hold'
     if conflicts:
         result['issues'].append({'reason': 'conflicting_attachment_mapping',
                                  'source_ids': sorted(set(conflicts))})

@@ -72,6 +72,20 @@ class MediaRightsPreflightTests(unittest.TestCase):
         self.assertEqual(result['status'], 'hold')
         self.assertIn('conflicting_attachment_mapping', [x['reason'] for x in result['issues']])
 
+    def test_resolution_row_must_match_source_attachment(self):
+        snapshot = {'contract': 'mad4b.media-rights.source-snapshot.v1',
+                    'cct': self.valid_schema(),
+                    'rows': [{'_ID': '1', 'credit_key': 'a', 'cct_status': 'draft', 'attachment_id': 7}]}
+        resolution = {'exact_id_and_path': [{'row': 1, 'source_id': 8, 'target_id': 9}],
+                      'unique_path': [], 'missing': []}
+        result = module.media_rights_snapshot_preflight(snapshot, resolution, True)
+        self.assertIn('resolution_row_source_mismatch', [x['reason'] for x in result['issues']])
+
+    def test_unknown_status_is_blocked(self):
+        result = module.preflight_media_rights_cct(
+            [{'credit_key': 'a', 'cct_status': 'trash', 'attachment_id': 1}], {'1': 2}, True)
+        self.assertEqual(result['status'], 'hold')
+
     def test_boolean_and_zero_are_not_attachment_ids(self):
         rows = [{'credit_key': 'x', 'cct_status': 'publish', 'attachment_id': 4}]
         for target in (True, 0, -1):
