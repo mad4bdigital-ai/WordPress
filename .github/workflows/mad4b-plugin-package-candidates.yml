@@ -6,6 +6,8 @@ on:
       - 'wp-content/plugins/mad4b-*/**'
       - '.github/workflows/mad4b-plugin-package-candidates.yml'
       - 'tests/test_mad4b_plugin_numeric_versions.py'
+      - 'tools/build_control_plane_provenance.py'
+      - 'tests/test_build_control_plane_provenance.py'
   workflow_dispatch:
 
 concurrency:
@@ -25,6 +27,8 @@ jobs:
           persist-credentials: false
       - name: Validate numeric plugin versions
         run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
+      - name: Verify packaged provenance algorithm
+        run: python3 -m unittest discover -s tests -p 'test_build_control_plane_provenance.py' -v
       - name: Build isolated candidate ZIPs
         shell: bash
         run: |
@@ -37,8 +41,20 @@ jobs:
             version="$(awk '$2 == "Version:" { print $3; exit }' "wp-content/plugins/$plugin/$plugin.php")"
             test -n "$version"
             printf '%s,%s,%s\\n' "$plugin" "$version" "$(cat dist/SOURCE_HEAD.txt)" >> dist/PLUGIN_VERSIONS.csv
-            (cd wp-content/plugins && zip -q -r "../../dist/${plugin}.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
-            unzip -t "dist/${plugin}.zip" >/dev/null
+            if [[ "$plugin" == mad4b-site-control-plane ]]; then
+              mkdir -p dist/stage
+              cp -R "wp-content/plugins/$plugin" "dist/stage/$plugin"
+              rm -rf "dist/stage/$plugin/tests"
+              python3 tools/build_control_plane_provenance.py --plugin-root "dist/stage/$plugin" --source-sha "$(cat dist/SOURCE_HEAD.txt)"
+              python3 tools/build_control_plane_provenance.py --plugin-root "dist/stage/$plugin" --source-sha "$(cat dist/SOURCE_HEAD.txt)" --verify
+              (cd dist/stage && zip -q -r "../$plugin.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
+              unzip -p "dist/$plugin.zip" "$plugin/MAD4B-BUILD-PROVENANCE.json" > dist/CONTROL_PLANE_BUILD_PROVENANCE.json
+              cmp "dist/CONTROL_PLANE_BUILD_PROVENANCE.json" "dist/stage/$plugin/MAD4B-BUILD-PROVENANCE.json"
+              rm -rf dist/stage
+            else
+              (cd wp-content/plugins && zip -q -r "../../dist/$plugin.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
+            fi
+            unzip -t "dist/$plugin.zip" >/dev/null
           done
           sha256sum dist/*.zip > dist/SHA256SUMS
       - name: Upload candidate packages (not a production release)
