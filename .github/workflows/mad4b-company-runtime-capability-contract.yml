@@ -72,7 +72,7 @@ jobs:
             for mode in appearance presentation existing partial disabled commerce conflict; do
               php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
             done
-            for mode in normal ambiguous; do
+            for mode in normal ambiguous portable; do
               php tests/native-destination-hierarchy-hermetic.php "$mode"
             done
             php tests/mad4b-native-service-policy-hermetic.php
