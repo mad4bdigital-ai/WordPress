@@ -91,6 +91,7 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
   const interactions=probeInteractions?await observeLocalInteractions(page):[];
   for(const check of compareInteractionContract(expectedInteractions,interactions))out.add('widget',check.kind,check.component,check.status);
+  out.add('observer','page_probe_complete','page','passed');
   return {...out.packet(),interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

@@ -1,20 +1,30 @@
 import { observeRuntime } from './runtime-diagnostics.mjs';
 import { connectWithFallback } from './providers.mjs';
 import { originHostname } from './network-policy.mjs';
-export async function deliverObservations({packet, endpoint, authorization, fetchImpl=fetch}) {
+export async function deliverObservations({packet, endpoint, authorization, recheck, fetchImpl=fetch}) {
  const u=new URL(endpoint);const pages=packet.checks.map(x=>new URL(x.page));
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>x.origin!==u.origin)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
- const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks}),signal:AbortSignal.timeout(30000)});
+ const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');return receipt;
 }
-export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch}){
+export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch}){
  for(const url of [sourceUrl,targetUrl].filter(Boolean))originHostname(url);
  const scan=async(url,expected={})=>{let connection;
  try{if(provider==='local'){const browser=await chromium.launch();connection={browser,release:()=>browser.close()};}else connection=(await connect({chromium,env,origin:new URL(url).origin,requested:provider})).connection;
  return await observe({browser:connection.browser,url,viewport,env,probeInteractions,...expected});}finally{if(connection)await connection.release();}};
  const source=sourceUrl?await scan(sourceUrl):null;
  const target=await scan(targetUrl,{expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedInteractions:source?.interaction_contract||[]});
- const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,fetchImpl}):null;
+ const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,fetchImpl}):null;
  return {source,target,receipt};
+}
+
+export async function consumeRechecks({endpoint,authorization,run=runDiagnostics,fetchImpl=fetch,...options}){
+ const u=new URL(endpoint);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||!authorization)throw Error('queue_endpoint_invalid');
+ const queueUrl=new URL(u.href);queueUrl.pathname=queueUrl.pathname.replace(/browser-observations$/,'browser-rechecks');
+ const res=await fetchImpl(queueUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error('queue_read_failed');const queue=await res.json();if(queue.contract!=='mad4b.browser-recheck-queue.v1')throw Error('queue_contract_invalid');
+ const results=[];for(const [key,item] of Object.entries(queue.requests||{})){
+  if(item.reason!=='public_content_changed'||!item.page){results.push({key,status:'pending_scope_discovery'});continue;}
+  try{const page=new URL(item.page);if(page.origin!==u.origin)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}
+ }return results;
 }

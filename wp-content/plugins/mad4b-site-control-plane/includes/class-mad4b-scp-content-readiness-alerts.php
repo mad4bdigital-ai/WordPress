@@ -68,8 +68,24 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
+    private static function ack_browser_recheck(array $input):bool {
+        $r=$input['recheck'];if(!is_array($r)||!is_string($r['key']??null)||!is_string($r['generation']??null))return false;
+        global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
+        try {
+            $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=$r['key'];$item=$queue[$key]??null;
+            if(!$item||($item['generation']??'')!==$r['generation']||($item['reason']??'')!=='public_content_changed'||strtotime($input['captured_at'])<strtotime($item['requested_at']))return false;
+            $url=get_permalink((int)$item['object_id']);if(!$url||get_post_status((int)$item['object_id'])!=='publish')return false;
+            // A page-specific request needs a completed page probe, not a missing/empty audit.
+            $covered=false;foreach($input['checks'] as $check)if(($check['page']??'')===$url&&($check['channel']??'')==='observer'&&($check['kind']??'')==='page_probe_complete'&&($check['status']??'')==='passed')$covered=true;
+            if(!$covered)return false;
+            unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
+            return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
     public static function browser_queue_status() {
-        return ['contract'=>'mad4b.browser-recheck-queue.v1','requests'=>(array)get_option(self::BROWSER_QUEUE,[])];
+        $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','requests'=>$requests];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
@@ -427,7 +443,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if($new!==$old)update_option(self::STORE,$new,false);
             if((array)get_option(self::STORE,[])!==$new)return new WP_Error('browser_observation_ledger_readback_failed');
             self::audit('browser_observation_reconcile',['current'=>count($seen),'resolved'=>$resolved]);
-            return array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
+            $result=array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
+            if(isset($input['recheck']))$result['recheck_acknowledged']=self::ack_browser_recheck($input);
+            return $result;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
     /** Provider-scoped reconciliation: never resolves another source or an unexamined Tour. */
