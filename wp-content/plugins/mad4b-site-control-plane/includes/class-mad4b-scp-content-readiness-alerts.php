@@ -135,6 +135,18 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     public static function browser_impact_candidates($id, $cursor=0, $limit=100):array {
         if(!current_user_can('manage_options'))return ['pages'=>[],'complete'=>false,'blockers'=>['permission_denied']];
         $id=absint($id);$cursor=max(0,(int)$cursor);$limit=max(1,min(250,(int)$limit));
+        // One immutable inventory per template in this PHP request. Cursor reads and
+        // acknowledgement checks must not rescan the whole database repeatedly.
+        // Never persist this across requests: published content may change meanwhile.
+        static $request_snapshots=[];
+        if(isset($request_snapshots[$id])){
+            $snapshot=$request_snapshots[$id];$total=$snapshot['total'];
+            $snapshot['pages']=array_slice($snapshot['all_pages'],$cursor,$limit);
+            unset($snapshot['all_pages']);
+            $snapshot['cursor']=$cursor;
+            $snapshot['next_cursor']=$cursor+$limit<$total?$cursor+$limit:null;
+            return $snapshot;
+        }
         $urls=[];$blockers=[];$nodes=[];$conditions=[];
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
         $add(home_url('/'));
@@ -198,11 +210,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $u=wp_parse_url($url);return is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment'])&&!isset($u['query']);
         }));
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
-        return ['pages'=>$pages,'total'=>$total,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null,
+        $snapshot=['all_pages'=>$urls,'total'=>$total,
             'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,
             // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
             'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers]))];
+        $request_snapshots[$id]=$snapshot;
+        unset($snapshot['all_pages']);
+        return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
     }
     public static function browser_queue_status() {
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);

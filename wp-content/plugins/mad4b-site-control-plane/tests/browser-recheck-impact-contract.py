@@ -36,3 +36,6 @@ assert "if($page>2000)" not in s, "fixed inventory cap must not truncate silentl
 
 assert s.count("apply_filters('wpml_active_languages'")==1, "WPML language inventory must be resolved once"
 assert "wpml_language_inventory_unavailable" in s
+
+for token in ("static $request_snapshots=[]", "if(isset($request_snapshots[$id]))", "array_slice($snapshot['all_pages'],$cursor,$limit)", "$request_snapshots[$id]=$snapshot"):
+    assert token in s, token
