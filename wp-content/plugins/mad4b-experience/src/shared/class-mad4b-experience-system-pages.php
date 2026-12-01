@@ -77,7 +77,9 @@ final class MAD4B_Experience_System_Pages {
     }
 
     public static function owns_admin_design(): bool {
-        return self::enabled('admin') && self::admin_design_allowed();
+        return self::enabled('admin') && self::admin_design_allowed()
+            && is_readable(__DIR__ . '/assets/admin-design.css')
+            && is_readable(__DIR__ . '/assets/admin-design.js');
     }
 
     private static function admin_design_allowed(): bool {
