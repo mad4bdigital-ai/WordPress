@@ -19,12 +19,15 @@ function wp_doing_cron(){return !empty($GLOBALS['cron']);}
 function wp_cache_delete(...$args){return true;}
 function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
 function update_option($k,$v,$autoload=false){$GLOBALS['options'][$k]=$v;return true;}
-function wp_generate_uuid4(){return 'fixture-generation-'.++$GLOBALS['generation'];}
+function wp_generate_uuid4(){return 'fixture-generation-'.++$GLOBALS['fixture_generation_counter'];}
 function wp_next_scheduled($event){return $GLOBALS['scheduled']??false;}
 function wp_schedule_single_event($ts,$event){$GLOBALS['scheduled']=$ts;return true;}
 function wp_unschedule_event($ts,$event){unset($GLOBALS['scheduled']);return true;}
-function get_post_types(...$args){return ['page'=>'page'];}
-function get_post_meta($id,$key,$single){return '';}
+function get_post_types(...$args){return ['page'=>'page','new_fixture_type'=>'new_fixture_type'];}
+function post_type_exists($type){return in_array($type,['page','elementor_library','new_fixture_type'],true);}
+function is_post_type_viewable($type){return true;}
+function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+function get_post_meta($id,$key,$single){return $key==='_elementor_data'&&!empty($GLOBALS['section_fixture'])?'[{"id":"a","elType":"container","settings":[],"elements":[]}]':'';}
 function get_post_type($id){return 'page';}
 function get_post_status($id){return 'publish';}
 function get_post($id){
@@ -61,7 +64,7 @@ class FixtureDB {
     }
 }
 $GLOBALS['wpdb']=new FixtureDB;
-$GLOBALS['generation']=0;
+$GLOBALS['fixture_generation_counter']=0;
 $GLOBALS['options']=['icl_sitepress_settings'=>['active_languages'=>['es']]];
 $GLOBALS['allowed']=true;
 require __DIR__.'/../mad4b-platform.php';
@@ -70,6 +73,12 @@ if(!class_exists('MAD4B_WPML_Design_Reconciliation_V1',false))throw new RuntimeE
 $c='MAD4B_WPML_Design_Reconciliation_V1';
 function ok($label,$condition){if(!$condition)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;}
 ok('native plugin loads original WPML owner without MU bootstrap',class_exists($c,false));
+foreach($GLOBALS['hooks']['plugins_loaded'][15]??[] as $loader)$loader();
+$owners=['MAD4B_Elementor_Localization_V1','MAD4B_Elementor_Style_Parity_V1','MAD4B_WPML_ContentJob_Adapter','MAD4B_WPML_Translation_Need_V1','MAD4B_WPML_Technical_Copy_V1','MAD4B_WPML_Section_Content_Jobs'];
+foreach($owners as $owner)ok('native owner loaded '.$owner,class_exists($owner,false));
+foreach($GLOBALS['hooks']['plugins_loaded'][15]??[] as $loader)$loader();
+ok('native loader idempotent',count($GLOBALS['hooks']['plugins_loaded'][30]??[])===1);
+
 foreach($GLOBALS['hooks']['plugins_loaded'][60]??[] as $loader)$loader();
 foreach($GLOBALS['hooks']['plugins_loaded'][75]??[] as $boot)$boot();
 $c::boot();
@@ -79,6 +88,12 @@ foreach(['staging','production','development','local'] as $environment){
     ok('native diagnostic parity '.$environment,$c::available()&&!$c::enabled()&&!is_wp_error($c::reconcile(1,false)));
 }
 ok('no automatic write on unconfigured site',!$c::enqueue(1)&&is_wp_error($c::reconcile(1,true)));
+ok('localization and style discovery independent of site identity',MAD4B_Elementor_Localization_V1::enabled()&&MAD4B_Elementor_Style_Parity_V1::enabled());
+ok('technical classifier and sections independent of site identity',MAD4B_WPML_Translation_Need_V1::ready()&&MAD4B_WPML_Section_Content_Jobs::enabled());
+ok('portable design write opt-in retained',!MAD4B_Portable_Module_Scope_V1::design_sync_allowed());
+ok('new registered post type included',in_array('new_fixture_type',(new ReflectionMethod(MAD4B_Elementor_Localization_V1::class,'types'))->invoke(null),true));
+ok('ContentJob executor still requires actual provider',!MAD4B_WPML_ContentJob_Adapter::ready());
+
 $GLOBALS['options']['mad4b_wpml_design_auto_sync_enabled_v1']='yes';
 ok('explicit local policy independent of environment',$c::enabled());
 $GLOBALS['missing_hooks']=['wpml_element_trid'];
@@ -138,4 +153,16 @@ ok('unauthorized cancellation denied',is_wp_error($c::cancel_pending(9,$generati
 $GLOBALS['allowed']=true;
 $receipt=$c::cancel_pending(9,$generation);
 ok('exact pending cancellation',($receipt['state']??'')==='cancelled'&&!isset(get_option($c::QUEUE)[9])&&$receipt['active_process_terminated']===false);
+$GLOBALS['section_fixture']=true;
+$sections=MAD4B_WPML_Section_Content_Jobs::class;
+$key='mad4b_wpml_section_jobs_queue_v1';
+for($i=1;$i<=100;$i++)$sections::request($i);
+ok('section queue retains more than 80 sources',count(get_option($key))===100);
+$GLOBALS['options'][$key]=[1=>time()-100,2=>time()-100];
+$GLOBALS['missing']=[2];
+$sections::drain();
+ok('section drain preserves unavailable source',!isset(get_option($key)[1])&&get_option($key)[2]['attempts']===1);
+$GLOBALS['missing']=[];$GLOBALS['options'][$key][2]['next_at']=0;
+$sections::drain();
+ok('section drain resumes after provider readback',get_option($key)===[]);
 ok('worker and ledger locks released',$GLOBALS['wpdb']->locks===[]);

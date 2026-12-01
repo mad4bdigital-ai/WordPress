@@ -51,3 +51,18 @@ add_action('plugins_loaded', static function (): void {
     $file=__DIR__.'/modules/presentation/349-mad4b-wpml-design-reconciliation.php';
     if (is_readable($file)) require_once $file;
 }, 60);
+
+add_action('plugins_loaded', static function (): void {
+    if (!defined('ICL_SITEPRESS_VERSION') || did_action('init')) return;
+    foreach ([
+        'MAD4B_Elementor_Localization_V1'=>'301-mad4b-elementor-localization.php',
+        'MAD4B_Elementor_Style_Parity_V1'=>'305-mad4b-elementor-style-parity.php',
+        'MAD4B_WPML_ContentJob_Adapter'=>'350-wpml-job-adapter.php',
+        'MAD4B_WPML_Translation_Need_V1'=>'351-mad4b-wpml-translation-need.php',
+        'MAD4B_WPML_Technical_Copy_V1'=>'352-mad4b-wpml-technical-copy.php',
+        'MAD4B_WPML_Section_Content_Jobs'=>'355-mad4b-wpml-section-content-jobs.php',
+    ] as $owner=>$relative) {
+        $file=__DIR__.'/modules/presentation/'.$relative;
+        if (!class_exists($owner,false)&&is_readable($file))require_once $file;
+    }
+}, 15);

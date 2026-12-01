@@ -5,6 +5,7 @@
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__,2).'/includes/wpml-design-sync-policy.php';
 final class MAD4B_WPML_Section_Content_Jobs {
     const OUTBOX = 'mad4b_wpml_section_jobs_outbox_v1';
     const EVENT = 'mad4b_wpml_section_jobs_reconcile_v1';
@@ -15,15 +16,14 @@ final class MAD4B_WPML_Section_Content_Jobs {
     public static function enabled(): bool {
         // On ordinary company sites the local outbox remains active even when
         // native central ContentJobs are delegated to a separate host.
-        return defined('ICL_SITEPRESS_VERSION') &&
-            function_exists('wpml_get_language_information');
+        return mad4b_wpml_native_available_v1();
     }
     private static function language(int $id): string {
         $details=apply_filters('wpml_post_language_details',null,$id);
         return is_array($details)?(string)($details['language_code']??''):'';
     }
     private static function default_language(): string {
-        return (string)apply_filters('wpml_default_language','en');
+        return (string)apply_filters('wpml_default_language',null);
     }
     private static function active_languages(): array {
         $rows=apply_filters('wpml_active_languages',null,'skip_missing=0');
@@ -138,7 +138,7 @@ final class MAD4B_WPML_Section_Content_Jobs {
         $p=get_post($id);
         $shared_templates=['elementor_library','elementor-hf','jet-engine',
             'jet-smart-filters','jet-woo-builder'];
-        if(!$p||$p->post_status!=='publish'||
+        if(!self::enabled()||!$p||$p->post_status!=='publish'||
             (!is_post_type_viewable($p->post_type)&&
              !in_array($p->post_type,$shared_templates,true)))return false;
         if(self::language($id)!==self::default_language())return false;
@@ -190,6 +190,7 @@ final class MAD4B_WPML_Section_Content_Jobs {
         return is_array($map)?$map:[];
     }
     public static function reconcile(int $id,bool $store=false): array {
+        if(!self::enabled()||!self::source($id))return ['source_id'=>$id,'stored'=>false,'reason'=>'source_or_provider_unavailable'];
         $fresh=self::analyze($id);
         $prior=self::outbox();$changed=false;$resolved=0;
         foreach($prior as $token=>$job){
@@ -244,8 +245,9 @@ final class MAD4B_WPML_Section_Content_Jobs {
             }
         }
         if($store&&$changed){
-            if(count($prior)>1500) $prior=array_slice($prior,-1500,null,true);
+            // Preserve pending and previously linked job identities.
             update_option(self::OUTBOX,$prior,false);
+            if(self::outbox()!==$prior)return ['source_id'=>$id,'stored'=>false,'reason'=>'outbox_readback_unverified'];
         }
         return ['source_id'=>$id,'new'=>$new,'resolved'=>$resolved,
             'issues'=>count($fresh),'pending_text'=>count(array_filter($fresh,
@@ -265,6 +267,7 @@ final class MAD4B_WPML_Section_Content_Jobs {
         return is_wp_error($scope)?$scope:(array)($scope['scope']??[]);
     }
     public static function dispatch(int $limit=2) {
+        if(!mad4b_wpml_native_auto_sync_v1())return new WP_Error('content_job_local_sync_disabled');
         $scope=self::native_scope();
         if(is_wp_error($scope))return $scope;
         if(empty($scope['site_uuid'])||empty($scope['brand_ref']))
@@ -717,30 +720,70 @@ final class MAD4B_WPML_Section_Content_Jobs {
             if(!$original||!self::source($original))return;
             $id=$original;
         }
-        $queue=get_option('mad4b_wpml_section_jobs_queue_v1',[]);
-        if(!is_array($queue))$queue=[];
-        $queue[$id]=time();
-        if(count($queue)>self::LIMIT)$queue=array_slice($queue,-self::LIMIT,null,true);
-        update_option('mad4b_wpml_section_jobs_queue_v1',$queue,false);
-        if(!wp_next_scheduled(self::EVENT))wp_schedule_single_event(time()+125,self::EVENT);
+        self::queue_lock('ledger',static function()use($id){
+            $queue=self::read_queue();
+            $queue[$id]=['generation'=>wp_generate_uuid4(),'queued_at'=>time(),'next_at'=>time(),'attempts'=>0];
+            self::save_queue($queue);
+            if(!wp_next_scheduled(self::EVENT))wp_schedule_single_event(time()+125,self::EVENT);
+        });
     }
     public static function meta_change($mid,$post_id,$key): void {
         if($key==='_elementor_data')self::request($post_id);
     }
+    private static function queue_lock(string $kind,callable $callback){
+        global $wpdb;
+        $name='mad4b_section_'.substr(hash('sha256',$wpdb->options.'|'.$kind),0,40);
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$name))!==1)return false;
+        try{return $callback();}
+        finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));}
+    }
+    private static function read_queue():array {
+        $key='mad4b_wpml_section_jobs_queue_v1';
+        wp_cache_delete($key,'options');wp_cache_delete('notoptions','options');
+        $raw=get_option($key,[]);$out=[];
+        foreach((array)$raw as $id=>$row){
+            if((int)$id<=0)continue;
+            if(is_numeric($row))$row=['generation'=>'legacy-'.(int)$row,'queued_at'=>(int)$row,'next_at'=>0,'attempts'=>0];
+            if(is_array($row)&&is_string($row['generation']??null))$out[(int)$id]=$row;
+        }
+        return $out;
+    }
+    private static function save_queue(array $queue):bool {
+        update_option('mad4b_wpml_section_jobs_queue_v1',$queue,false);
+        return get_option('mad4b_wpml_section_jobs_queue_v1',[])===$queue;
+    }
     public static function drain(): void {
         if(!self::enabled())return;
-        $queue=get_option('mad4b_wpml_section_jobs_queue_v1',[]);
-        if(!is_array($queue)||!$queue)return;
-        $batch=array_slice($queue,0,8,true);
-        foreach($batch as $id=>$at){
-            self::reconcile((int)$id,true);
-            unset($queue[$id]);
-        }
-        update_option('mad4b_wpml_section_jobs_queue_v1',$queue,false);
-        if($queue&&!wp_next_scheduled(self::EVENT))
-            wp_schedule_single_event(time()+60,self::EVENT);
-        // Normal WP-Cron does not impersonate the site owner.
-        // Dispatch happens only for a genuinely authorized principal.
+        self::queue_lock('worker',static function(){
+            $snapshot=self::queue_lock('ledger',static fn()=>self::read_queue());
+            if(!is_array($snapshot)||!$snapshot)return;
+            $ready=array_filter($snapshot,static fn($job)=>(int)($job['next_at']??0)<=time());
+            $limit=max(1,(int)apply_filters('mad4b_wpml_section_queue_batch_size',8));
+            foreach(array_slice($ready,0,$limit,true) as $id=>$job){
+                try{$result=self::reconcile((int)$id,true);}
+                catch(Throwable $e){$result=['stored'=>false,'reason'=>'provider_exception'];}
+                self::queue_lock('ledger',static function()use($id,$job,$result){
+                    $queue=self::read_queue();
+                    if(($queue[$id]['generation']??null)!==$job['generation'])return;
+                    if(!empty($result['stored']))unset($queue[$id]);
+                    else{
+                        $n=(int)($job['attempts']??0)+1;
+                        $queue[$id]['attempts']=$n;
+                        $queue[$id]['last_error']=$result['reason']??'readback_unverified';
+                        $queue[$id]['next_at']=time()+min(3600,30*(2**min($n,7)));
+                    }
+                    self::save_queue($queue);
+                });
+            }
+            self::queue_lock('ledger',static function(){
+                $queue=self::read_queue();
+                if($queue&&!wp_next_scheduled(self::EVENT)){
+                    $due=min(array_map(static fn($r)=>max(time()+1,(int)($r['next_at']??0)),$queue));
+                    wp_schedule_single_event($due,self::EVENT);
+                }
+            });
+        });
+        // Preserve the original native actor admission.
         if(class_exists('MAD4B_SCP_Policy')&&MAD4B_SCP_Policy::can_mutate()===true)
             self::dispatch(2);
     }
@@ -807,7 +850,8 @@ final class MAD4B_WPML_Section_Content_Jobs {
         add_action('init',static function(){
             // Do not schedule a cron record into an uninstalled tenant.
             if(function_exists('is_blog_installed') && !is_blog_installed())return;
-            if(!wp_next_scheduled(self::SCAN_EVENT))
+            if(self::enabled()&&get_option('mad4b_wpml_section_jobs_queue_v1',[])&&!wp_next_scheduled(self::EVENT))wp_schedule_single_event(time()+60,self::EVENT);
+            if(self::enabled()&&!wp_next_scheduled(self::SCAN_EVENT))
                 wp_schedule_event(time()+1200,'hourly',self::SCAN_EVENT);
         });
         add_action('admin_init',[__CLASS__,'admin_authorized'],90);

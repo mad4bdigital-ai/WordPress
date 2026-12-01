@@ -28,17 +28,12 @@ final class MAD4B_WPML_Design_Reconciliation_V1 {
     private static int $queue_source=0;
     /** Availability describes the actual local provider, not a company ID or environment. */
     public static function available():bool {
-        if(!defined('ICL_SITEPRESS_VERSION')||!function_exists('has_filter'))return false;
-        foreach(['wpml_default_language','wpml_post_language_details','wpml_element_trid','wpml_get_element_translations','wpml_object_id'] as $hook)
-            if(has_filter($hook)===false)return false;
-        $default=apply_filters('wpml_default_language',null);
-        return is_string($default)&&preg_match('/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})*$/iD',$default)===1;
+        return mad4b_wpml_native_available_v1();
     }
 
     /** An installed provider is not consent to background mutation. Use the original local master setting. */
     public static function enabled() {
-        return self::available() && get_option('mad4b_wpml_design_auto_sync_enabled_v1',false)==='yes'
-            && mad4b_wpml_auto_sync_allowed_v1();
+        return mad4b_wpml_native_auto_sync_v1();
     }
     private static function can_apply(int $source,int $target=0):bool {
         if(!self::enabled()||!mad4b_wpml_auto_sync_allowed_v1($source,$target))return false;

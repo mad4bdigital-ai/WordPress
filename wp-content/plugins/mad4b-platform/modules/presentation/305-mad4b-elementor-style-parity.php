@@ -6,22 +6,15 @@
  */
 defined('ABSPATH') || exit;
 require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
+require_once dirname(__DIR__,2).'/includes/wpml-design-sync-policy.php';
 final class MAD4B_Elementor_Style_Parity_V1 {
     const CONTRACT='mad4b.elementor-interaction-parity.v1';
     const HEALTH='mad4b_elementor_style_parity_health_v1';
     const CRON='mad4b_elementor_style_parity_scan_v1';
     const FAST='mad4b_elementor_style_parity_after_edit_v1';
     private static function types(): array {
-        // Preserve the original tenant post-type boundary until the wider
-        // native design owner has been qualified on that installation.
-        if(MAD4B_Portable_Module_Scope_V1::tenant_context()){
-            $types=['page','elementor_library','tours-and-activities','product'];
-            $excluded=get_option('mad4b_wpml_design_excluded_post_types_v1',[]);
-            return array_values(array_diff($types,is_array($excluded)?$excluded:[]));
-        }
         if(class_exists('MAD4B_WPML_Design_Reconciliation_V1'))return MAD4B_WPML_Design_Reconciliation_V1::eligible_types();
-        $excluded=get_option('mad4b_wpml_design_excluded_post_types_v1',[]);
-        if(!is_array($excluded))$excluded=[];
+        $excluded=(array)get_option('mad4b_wpml_design_excluded_post_types_v1',[]);
         return array_values(array_diff(array_values(get_post_types([], 'names')),$excluded));
     }
     const WIDGETS=['button','form','call-to-action','jet-ajax-search'];
@@ -31,8 +24,8 @@ final class MAD4B_Elementor_Style_Parity_V1 {
         'button_box_shadow_box_shadow_hover','button_text_shadow_text_shadow','button_text_shadow_text_shadow_hover',
         'box_shadow_box_shadow_hover','button_hover_animation'];
     private static $locked=false;
-    private static function enabled(){
-        return MAD4B_Portable_Module_Scope_V1::enabled('305-mad4b-elementor-style-parity');
+    public static function enabled(){
+        return mad4b_wpml_native_available_v1();
     }
     private static function lang($id){$d=apply_filters('wpml_post_language_details',null,(int)$id);return is_array($d)?(string)($d['language_code']??''):'';}
     private static function source_lang(){return (string)apply_filters('wpml_default_language',null);}
@@ -92,7 +85,7 @@ final class MAD4B_Elementor_Style_Parity_V1 {
     public static function scan($apply=false){
         if(!self::enabled())return new WP_Error('style_parity_wrong_site');
         if(!class_exists('MAD4B_Elementor_Localization_V1',false))return new WP_Error('style_parity_language_policy_unavailable');
-        if($apply&&!MAD4B_Portable_Module_Scope_V1::design_sync_allowed())return new WP_Error('mad4b_wpml_design_master_disabled');
+        if($apply&&(!(function_exists('wp_doing_cron')&&wp_doing_cron())&&!current_user_can('manage_options')||!MAD4B_Portable_Module_Scope_V1::design_sync_allowed()))return new WP_Error('mad4b_wpml_design_master_disabled');
         // Refuse an oversized batch before ANY content is changed.
         if($apply){$pre=self::scan(false);if(is_wp_error($pre))return $pre;
             if(($pre['documents_with_style_drift']??0)>35)return new WP_Error('style_parity_change_budget');}
@@ -101,7 +94,7 @@ final class MAD4B_Elementor_Style_Parity_V1 {
             $ids=get_posts(['post_type'=>$type,'post_status'=>'publish','numberposts'=>-1,'fields'=>'ids','suppress_filters'=>true,'meta_query'=>[['key'=>'_elementor_data','compare'=>'EXISTS']]]);
             foreach($ids as $id){if(self::lang($id)!==$origin)continue;
                 if($apply&&!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id))continue;
-                $original=self::tree($id);if(!$original)continue;
+                $source_raw=get_post_meta($id,'_elementor_data',true);$original=self::tree($id);if(!$original)continue;
                 $trid=apply_filters('wpml_element_trid',null,$id,'post_'.$type);
                 if(!$trid)continue;
                 $translations=(array)apply_filters('wpml_get_element_translations',null,$trid,'post_'.$type);
@@ -136,14 +129,18 @@ final class MAD4B_Elementor_Style_Parity_V1 {
                             if(!get_option($name) && !add_option($name,$backup,'','no'))return new WP_Error('style_parity_backup_failed');
                             if(!is_array(get_option($name))||hash('sha256',(string)(get_option($name)['old']??''))!==hash('sha256',$raw))
                                 return new WP_Error('style_parity_backup_readback_failed');
-                            if((string)get_post_meta($target,'_elementor_data',true)!==$raw)
+                            if((string)get_post_meta($target,'_elementor_data',true)!==$raw
+                                ||get_post_meta($id,'_elementor_data',true)!==$source_raw
+                                ||!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id,$target)
+                                ||(!(function_exists('wp_doing_cron')&&wp_doing_cron())
+                                    &&(!current_user_can('edit_post',$id)||!current_user_can('edit_post',$target))))
                                 return new WP_Error('style_parity_target_changed');
                             self::$locked=true;
-                            try{$written=update_post_meta($target,'_elementor_data',wp_slash(wp_json_encode($new,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)));}
+                            try{$written=update_post_meta($target,'_elementor_data',wp_slash(wp_json_encode($new,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)),$raw);}
                             finally{self::$locked=false;}
                             if(!$written||self::tree($target)!==$new)return new WP_Error('style_parity_write_readback_failed');
                             if(class_exists('Elementor\Core\Files\CSS\Post')){
-                                try{$css=new \Elementor\Core\Files\CSS\Post($target);$css->delete();}
+                                try{$css=new \Elementor\Core\Files\CSS\Post($target);if($css->delete()===false)throw new RuntimeException('css_delete_failed');}
                                 catch(\Throwable $e){$errors[]=['css_regeneration_required'=>$target];}
                             }
                             $row['updated']=true;$row['rollback_option']=$name;
@@ -184,8 +181,10 @@ final class MAD4B_Elementor_Style_Parity_V1 {
         if(is_wp_error($r))WP_CLI::error($r->get_error_code());
         WP_CLI::line(wp_json_encode($r,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
     }
+    private static bool $booted=false;
     public static function boot(){
-        if(!self::enabled())return;
+        if(self::$booted||!self::enabled())return;
+        self::$booted=true;
         add_filter('mad4b/content_readiness/external_issues',[__CLASS__,'external'],75,2);
         add_action('updated_post_meta',[__CLASS__,'changed'],60,4);
         add_action('added_post_meta',[__CLASS__,'changed'],60,4);
@@ -196,3 +195,5 @@ final class MAD4B_Elementor_Style_Parity_V1 {
     }
 }
 add_action('plugins_loaded',['MAD4B_Elementor_Style_Parity_V1','boot'],65);
+
+add_action('init',['MAD4B_Elementor_Style_Parity_V1','boot'],5);
