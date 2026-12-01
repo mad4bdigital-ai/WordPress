@@ -21,7 +21,13 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
                 $expected[] = $ancestor->slug;
             }
             $expected[] = $term->slug;
-            if (implode('/', $expected) !== $path) return $vars;
+            $canonical_path = implode('/', $expected);
+            // Preserve valid trailing ancestor paths used by live installations.
+            if ($canonical_path !== $path && substr($canonical_path, -strlen('/' . $path)) !== '/' . $path) {
+                unset($vars['destination']);
+                $vars['error'] = '404';
+                return $vars;
+            }
         }
         unset($vars['destination']);
         $vars['tax_query'][] = [
