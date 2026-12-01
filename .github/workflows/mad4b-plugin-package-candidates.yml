@@ -1,0 +1,45 @@
+name: MAD4B Plugin Package Candidates
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-*/**'
+      - '.github/workflows/mad4b-plugin-package-candidates.yml'
+      - 'tests/test_mad4b_plugin_numeric_versions.py'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package-candidates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate numeric plugin versions
+        run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
+      - name: Build isolated candidate ZIPs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for plugin in mad4b-site-control-plane mad4b-commerce mad4b-company-portfolio-manager mad4b-content-creation-control mad4b-tenant-sync; do
+            test -d "wp-content/plugins/$plugin"
+            (cd wp-content/plugins && zip -q -r "../../dist/${plugin}.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
+            unzip -t "dist/${plugin}.zip" >/dev/null
+          done
+          sha256sum dist/*.zip > dist/SHA256SUMS
+      - name: Upload candidate packages (not a production release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-plugin-candidates-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
