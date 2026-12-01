@@ -58,5 +58,42 @@ class CloudCronTests(unittest.TestCase):
             self.assertIn("--proto", argv)
             self.assertTrue(argv[-1].endswith("/wp-cron.php?doing_wp_cron"))
 
+    def test_transient_307_retries_same_origin_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            (base / "sites.json").write_text(json.dumps({
+                "contract": "mad4b.cloud-cron-sites.v1", "sites": [site()]}))
+            runner = Mock(side_effect=[
+                Mock(returncode=0, stdout="307", stderr=""),
+                Mock(returncode=0, stdout="200", stderr="")])
+            with unittest.mock.patch.object(mod.time, "sleep") as sleep:
+                self.assertEqual(mod.dispatch("staging", base=base, runner=runner), 0)
+            self.assertEqual(runner.call_count, 2)
+            self.assertEqual(runner.call_args_list[0].args[0][-1],
+                             runner.call_args_list[1].args[0][-1])
+            self.assertNotIn("--location", runner.call_args_list[1].args[0])
+            sleep.assert_called_once_with(1)
+
+    def test_persistent_307_fails_without_following_redirect(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            (base / "sites.json").write_text(json.dumps({
+                "contract": "mad4b.cloud-cron-sites.v1", "sites": [site()]}))
+            runner = Mock(return_value=Mock(returncode=0, stdout="307", stderr=""))
+            with unittest.mock.patch.object(mod.time, "sleep"):
+                self.assertEqual(mod.dispatch("staging", base=base, runner=runner), 1)
+            self.assertEqual(runner.call_count, 2)
+            self.assertTrue(all("--location" not in call.args[0]
+                                for call in runner.call_args_list))
+
+    def test_non_redirect_failure_does_not_retry(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            (base / "sites.json").write_text(json.dumps({
+                "contract": "mad4b.cloud-cron-sites.v1", "sites": [site()]}))
+            runner = Mock(return_value=Mock(returncode=22, stdout="503", stderr="error"))
+            self.assertEqual(mod.dispatch("staging", base=base, runner=runner), 1)
+            runner.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
