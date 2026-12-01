@@ -108,6 +108,9 @@ jobs:
           # release: all pinned immutable navigation bytes must match source.
           python3 tests/destination-demand-ranking/test_navigation_immutable_contract.py
           python3 tests/destination-demand-ranking/test_portability_catalog.py
+          php -l wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-native-destinations.php
+          php tests/native-destination-hierarchy-hermetic.php
+          php tests/native-destination-hierarchy-hermetic.php ambiguous
           php -l wp-content/mu-plugins/mad4b-navigation-lazy-listings.php
           node --check "$(find wp-content/mu-plugins/mad4b-navigation-lazy-listings -maxdepth 1 -name 'navigation.*.js' -print -quit)"
           python3 -m unittest discover -s tests -p 'test_tour_highlights_source_delta.py' -v
