@@ -5,7 +5,10 @@ add_filter('jet-engine/query-builder/query/items', static function($items,$query
     if (!is_object($query) || (int)($query->id ?? 0)!==288 || ($query->query_type ?? '')!=='terms' || !is_array($items)) return $items;
     static $has_published = [];
     $eligible = [];
+    $observe=count($items)<=1000&&function_exists('has_action')&&has_action('mad4b/native_query_policy/transformation');
+    $decisions=[];
     foreach ($items as $term) {
+        if($observe)$decisions[]=false;
         if (!($term instanceof WP_Term) || $term->taxonomy!=='destinations') continue;
         $id=(int)$term->term_id;
         if (!filter_var(get_term_meta($id,'is_public',true),FILTER_VALIDATE_BOOLEAN)) continue;
@@ -21,7 +24,13 @@ add_filter('jet-engine/query-builder/query/items', static function($items,$query
             ]);
             $has_published[$id]=!empty($probe->posts);
         }
-        if ($has_published[$id]) $eligible[]=$term;
+        if ($has_published[$id]) {
+            $eligible[]=$term;
+            if($observe)$decisions[count($decisions)-1]=true;
+        }
+    }
+    if($observe){
+        try{do_action('mad4b/native_query_policy/transformation',$query,'destination_featured_tour_eligibility.v1',$items,$eligible,$decisions);}catch(Throwable $e){}
     }
     return $eligible;
 }, 40, 2);
