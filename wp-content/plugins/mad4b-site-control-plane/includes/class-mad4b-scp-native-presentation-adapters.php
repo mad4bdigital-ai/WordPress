@@ -397,28 +397,45 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(!is_object($query)||self::$query_results===null)return;
         $row=self::$query_results[$query]??null;
         if(!is_array($row)||$row['state']!=='PENDING'||$row['depth']!==1||$row['cached']||$row['ambiguous'])return;
-        if(array_key_exists('policy_transformation',$row)){
-            $row['policy_transformation']=null;
-        }else{
-            $input=self::public_post_result_ids($before);$output=self::public_post_result_ids($after);
-            $valid=$policy==='service_channel_visibility.v1'&&$input!==null&&$output!==null&&is_array($decisions)&&
-                array_is_list($decisions)&&count($decisions)===count($input)&&!array_filter($decisions,static fn($v)=>!is_bool($v));
-            $expected=[];
-            if($valid)foreach($input as $i=>$id)if($decisions[$i])$expected[]=$id;
-            $row['policy_transformation']=$valid?['input'=>$input,'output'=>$output,'expected'=>$expected,'policy'=>$policy]:null;
+        // The protocol is bounded by execution, not a fixed query ID or
+        // site. Only explicit owner contracts qualify; a hook name alone
+        // is not sufficient evidence of a supported transformation.
+        $chain=$row['policy_transformation']??[];
+        if(array_key_exists('policy_transformation',$row)&&$row['policy_transformation']===null)return;
+        $input=self::public_post_result_ids($before);$output=self::public_post_result_ids($after);
+        $valid=in_array($policy,['service_channel_visibility.v1','recommendation_audience_visibility.v1'],true)&&
+            count($chain)<16&&$input!==null&&$output!==null&&is_array($decisions)&&
+            array_is_list($decisions)&&count($decisions)===count($input)&&!array_filter($decisions,static fn($v)=>!is_bool($v))&&
+            !in_array($policy,array_column($chain,'policy'),true);
+        $expected=[];
+        if($valid){
+            foreach($input as $i=>$id)if($decisions[$i])$expected[]=$id;
+            if($chain&&$chain[count($chain)-1]['output']!==$input)$valid=false;
         }
+        if($valid){
+            $chain[]=['input'=>$input,'output'=>$output,'expected'=>$expected,'policy'=>$policy];
+            $row['policy_transformation']=$chain;
+        }else $row['policy_transformation']=null;
         self::$query_results[$query]=$row;
     }
 
     private static function qualify_policy_transformation(array $row,?array $final):?array {
         if(!array_key_exists('policy_transformation',$row))return null;
         $unknown=['state'=>'UNRESOLVED','policy'=>null,'input_count'=>null,'output_count'=>null,'removed'=>null,
-            'certifies_result_universe'=>false,'certifies_pagination'=>false];
-        $receipt=$row['policy_transformation'];$native=$row['native_page_ids']??null;
-        if(!is_array($receipt)||$native===null||$final===null||$receipt['input']!==$native||$receipt['output']!==$final)return $unknown;
-        return ['state'=>$receipt['expected']===$receipt['output']?'OWNER_POLICY_MATCH':'OWNER_POLICY_MISMATCH',
-            'policy'=>$receipt['policy'],'input_count'=>count($native),'output_count'=>count($final),
-            'removed'=>count($native)-count($receipt['expected']),'certifies_result_universe'=>false,'certifies_pagination'=>false];
+            'stages'=>[],'certifies_result_universe'=>false,'certifies_pagination'=>false];
+        $chain=$row['policy_transformation'];$native=$row['native_page_ids']??null;
+        if(!is_array($chain)||!$chain||$native===null||$final===null||$chain[0]['input']!==$native||$chain[count($chain)-1]['output']!==$final)return $unknown;
+        $stages=[];$matched=true;$removed=0;
+        foreach($chain as $receipt){
+            $match=$receipt['expected']===$receipt['output'];
+            $matched=$matched&&$match;
+            $denied=count($receipt['input'])-count($receipt['expected']);$removed+=$denied;
+            $stages[]=['policy'=>$receipt['policy'],'state'=>$match?'OWNER_POLICY_MATCH':'OWNER_POLICY_MISMATCH',
+                'input_count'=>count($receipt['input']),'output_count'=>count($receipt['output']),'removed'=>$denied];
+        }
+        return ['state'=>$matched?'OWNER_POLICY_MATCH':'OWNER_POLICY_MISMATCH',
+            'policy'=>count($chain)===1?$chain[0]['policy']:null,'input_count'=>count($native),'output_count'=>count($final),
+            'removed'=>$removed,'stages'=>$stages,'certifies_result_universe'=>false,'certifies_pagination'=>false];
     }
 
     public static function query_finished($items,$query) {

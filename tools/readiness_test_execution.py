@@ -528,6 +528,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "tests/gateway-singular-preparation-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/capability-atlas-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php",
@@ -789,7 +790,7 @@ def has_assertion_pass(stdout, test=None):
 
 
 
-def run_tests(impact, head, timeout):
+def run_tests(impact, head, timeout, *, child_environment=None):
     ensure(SHA.fullmatch(head or "") and impact.get("exact_head_sha") == head,
            "Exact HEAD mismatch in regression test plan")
     ensure(impact.get("contract") == "mad4b.dynamic-readiness-capability-impact.v1"
@@ -821,7 +822,7 @@ def run_tests(impact, head, timeout):
         ensure(isinstance(name, str), "Regression path must be string")
         cmd = command_for(name)
         try:
-            child_env = os.environ.copy()
+            child_env = os.environ.copy() if child_environment is None else dict(child_environment)
             if name == "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php":
                 # Materialize real OAuth/MCP tools only in this isolated process.
                 child_env["MAD4B_SCP_MCP_CLI_REQUEST"] = "1"
@@ -866,6 +867,83 @@ def run_tests(impact, head, timeout):
         "tests": results, "authorizing": False,
         "live_evidence_verified": False, "production_authorized": False,
     }
+
+
+def admitted_candidate_paths(plan):
+    """Previously reviewed standalone fixture identities only."""
+    eligible = STANDALONE_PHP_REGRESSIONS - HOST_ROOT_HERMETIC_REGRESSIONS - WORDPRESS_RUNTIME_REGRESSIONS - set(JE_PAIRED_TESTS)
+    eligible -= {
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-official-required-preflight-runtime.php",
+    }
+    return {t["path"] for item in plan["items"] for t in item["test_candidates"]
+            if t["changed_in_pr"] and t["path"] in eligible}
+
+
+def candidate_execution_selection(plan, maximum):
+    """Only reviewed standalone PHP fixtures, never arbitrary search matches."""
+    ensure(type(maximum) is int and 1 <= maximum <= 64, "Invalid candidate execution budget")
+    eligible = admitted_candidate_paths(plan)
+    selected = set()
+    queues = [[t["path"] for t in item["test_candidates"]
+               if t["changed_in_pr"] and t["path"] in eligible]
+              for item in plan["items"]]
+    while any(queues) and len(selected) < maximum:
+        for queue in queues:
+            if queue and len(selected) < maximum:
+                selected.add(queue.pop(0))
+    return sorted(selected)
+
+
+def run_incremental_candidates(plan, head, timeout, maximum):
+    import production_readiness_registry as registry
+    ensure(plan.get("contract") == "mad4b.incremental-source-review-plan.v1"
+           and plan.get("exact_head_sha") == head and plan.get("authorizing") is False
+           and plan.get("production_authorized") is False, "Untrusted candidate plan")
+    ensure(registry.git("rev-parse", "HEAD").stdout.decode().strip() == head
+           and registry.git("diff", "--quiet", "HEAD", "--", checked=False).returncode == 0,
+           "Candidate execution requires clean exact tracked HEAD")
+    fresh = registry.evaluate(plan["base_sha"], head)["incremental_source_review"]
+    ensure(plan == fresh, "Candidate plan differs from current exact-source discovery")
+    names = candidate_execution_selection(fresh, maximum)
+    source_paths = sorted({row["path"] for row in fresh["items"]} | set(names))
+    blobs = registry.review_source_tree(head, *source_paths) if source_paths else {}
+    def verify_checkout():
+        ensure(registry.git("rev-parse", "HEAD").stdout.decode().strip() == head
+               and registry.git("diff", "--quiet", "HEAD", "--", checked=False).returncode == 0,
+               "Candidate execution changed tracked checkout")
+        for path in source_paths:
+            ensure((ROOT/path).is_file() and not (ROOT/path).is_symlink()
+                   and registry.git("hash-object", "--no-filters", "--", path).stdout.decode().strip() == blobs.get(path),
+                   "Candidate source or test blob mismatch: " + path)
+    verify_checkout()
+    # Strip inherited provider credentials. Not a new OS/network sandbox.
+    environment = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TZ", "HOME", "TMPDIR") if k in os.environ}
+    run = run_tests({"contract": "mad4b.dynamic-readiness-capability-impact.v1",
+                     "exact_head_sha": head, "authorizing": False, "production_authorized": False,
+                     "required_regression_tests": names}, head, timeout, child_environment=environment)
+    verify_checkout()
+    results = {x["path"]: {k: v for k, v in x.items() if k != "reason"} for x in run["tests"]}
+    for name, row in results.items():
+        row["test_blob"] = blobs[name]
+    sources = []
+    admitted = admitted_candidate_paths(fresh)
+    for item in fresh["items"]:
+        evidence = [results[t["path"]] for t in item["test_candidates"] if t["path"] in results]
+        deferred = sorted(t["path"] for t in item["test_candidates"] if t["path"] in admitted - set(names))
+        sources.append({"path": item["path"], "source_blob": item["head_blob"],
+                        "deferred_tests": deferred,
+                        "state": "CANDIDATE_FAILED" if any(t["result"] != "PASS" for t in evidence) else
+                                 "CANDIDATE_PASS_REVIEW_REQUIRED" if evidence else
+                                 "DEFERRED_BY_BUDGET" if deferred else "NO_ADMITTED_CANDIDATE",
+                        "tests": evidence, "review_record_created": False})
+    return {"contract": "mad4b.incremental-source-regression-evidence.v1",
+            "exact_head_sha": head, "base_sha": fresh["base_sha"],
+            "plan_sha256": hashlib.sha256(json.dumps(fresh, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "selected_count": len(names), "admitted_count": len(admitted), "passed_count": run["passed_count"],
+            "candidate_budget": maximum, "review_records_created": 0,
+            "authorizing": False, "production_authorized": False, "live_evidence_verified": False,
+            "sources": sources, "tests": list(results.values())}
 
 
 def self_test():
@@ -1288,17 +1366,28 @@ def self_test():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("self-test", "evaluate"))
+    parser.add_argument("command", choices=("self-test", "evaluate", "candidates"))
     parser.add_argument("--head-sha", default="")
     parser.add_argument("--impact", default="artifacts/production-readiness/capability-impact.json")
     parser.add_argument("--out", default="artifacts/production-readiness")
     parser.add_argument("--timeout-seconds", type=int, default=120)
+    parser.add_argument("--candidate-plan", default="artifacts/production-readiness/incremental-source-review-plan.json")
+    parser.add_argument("--max-candidates", type=int, default=12)
     args = parser.parse_args()
     try:
         if args.command == "self-test":
             self_test()
             return 0
         ensure(1 <= args.timeout_seconds <= 300, "Bounded test timeout needed")
+        if args.command == "candidates":
+            plan = json.loads(Path(args.candidate_plan).read_text(encoding="utf-8"))
+            report = run_incremental_candidates(plan, args.head_sha, args.timeout_seconds, args.max_candidates)
+            target = Path(args.out)
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "incremental-source-regression-evidence.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print("READINESS_CANDIDATE_REGRESSIONS:", report["passed_count"], "/", report["selected_count"], "REVIEW_REQUIRED")
+            return 0 if report["passed_count"] == report["selected_count"] else 1
         plan = json.loads(Path(args.impact).read_text(encoding="utf-8"))
         report = run_tests(plan, args.head_sha, args.timeout_seconds)
         target = Path(args.out)

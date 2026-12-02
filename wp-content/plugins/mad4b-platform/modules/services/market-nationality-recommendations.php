@@ -150,13 +150,19 @@ add_filter('jet-engine/query-builder/query/items',static function($items,$query)
    if($post_id)$term_map[$post_id][]=(int)$association->term_id;
   }
  }
- $out=[];
+ $observe=count($items)<=1000&&has_action('mad4b/native_query_policy/transformation');
+ $decisions=[];$out=[];
  foreach($items as $item){
   $post_id=$item instanceof WP_Post?$item->ID:
     (is_object($item)&&isset($item->ID)?absint($item->ID):0);
-  if(!$post_id){$out[]=$item;continue;}
+  if(!$post_id){$out[]=$item;if($observe)$decisions[]=true;continue;}
   $assigned=$page==='destination'?($term_map[$post_id]??[]):null;
-  if(recommendation_eligible_post($post_id,$context,$assigned))$out[]=$item;
+  $keep=recommendation_eligible_post($post_id,$context,$assigned);
+  if($observe)$decisions[]=(bool)$keep;
+  if($keep)$out[]=$item;
+ }
+ if($observe){
+  try{do_action('mad4b/native_query_policy/transformation',$query,'recommendation_audience_visibility.v1',$items,$out,$decisions);}catch(Throwable $e){}
  }
  return $out;
 },1700,2);
