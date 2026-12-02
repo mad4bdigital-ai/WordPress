@@ -222,3 +222,33 @@ class LegacyFileRetirementTest(unittest.TestCase):
         self.assertIn('SOURCE_EXTRACTION_GAPS',row['blockers'])
         self.assertIn({'resource':'php_function:unique','role':'implementation'},row['unmatched_responsibilities'])
         with self.assertRaises(ValueError):m.review_legacy_file_retirement(graph,{**own,'source_commit':'b'*40})
+
+    def test_shared_hook_does_not_match_different_callbacks(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for edge in graph['edges']:
+            if edge['target']==native and edge['relation']=='CONTAINS':edge['evidence']['blob']='distinct'
+        graph['edges']=[e for e in graph['edges'] if e['target'] not in ('php_function:unique','option:local','style_handle:legacy')]
+        graph['callable_sites']=[{'path':p.removeprefix('source_file:'),'call_kind':'SUBSCRIPTION','hook':'init','hook_kind':'add_action','literal':cb} for p,cb in [(old,'old_boot'),(native,'new_boot')]]
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def hook_row():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            return next(x for x in row['responsibilities'] if x['resource']=='hook:init')
+        row=hook_row();self.assertEqual(row['native_peer_candidates'],[]);self.assertEqual(row['shared_surface_only_count'],1)
+        graph['callable_sites'][1]['literal']='old_boot'
+        row=hook_row();self.assertEqual(row['peer_match_basis'],{native:'NAMED_CALLBACK_IDENTITY'})
+        graph['callable_sites'].append({**graph['callable_sites'][0],'literal':None})
+        self.assertEqual(hook_row()['native_peer_candidates'],[])
+
+    def test_shared_emission_and_writer_not_proof_of_replacement(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for edge in graph['edges']:
+            if edge['target']==native and edge['relation']=='CONTAINS':edge['evidence']['blob']='different'
+        for file in (old,native):
+            graph['edges'].append({'source':file,'target':'filter:wpml_current_language','relation':'EMITS'})
+            graph['edges'].append({'source':file,'target':'option:shared','relation':'WRITES'})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+        for resource in ('filter:wpml_current_language','option:shared'):
+            res=next(x for x in row['responsibilities'] if x['resource']==resource)
+            self.assertEqual(res['native_peer_candidates'],[]);self.assertEqual(res['shared_surface_only_count'],1)
+        self.assertFalse(row['removal_authorized'])

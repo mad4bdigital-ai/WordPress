@@ -417,6 +417,28 @@ def review_legacy_file_retirement(graph, ownership):
         for f in files:
             if is_legacy(f) and not is_test(f):
                 identical[f].update(p for p in files-{f} if native_peer(p))
+    # A shared event is not an implementation identity. Named callback
+    # identities are only lexical candidates; closures/dynamic callbacks need
+    # exact source evidence or independent semantic review.
+    subscriptions = defaultdict(list)
+    for site in graph.get('callable_sites', []):
+        if site.get('call_kind') != 'SUBSCRIPTION' or site.get('hook_kind') not in ('add_action','add_filter'):
+            continue
+        path = site.get('path'); hook = site.get('hook')
+        if not isinstance(path,str) or not isinstance(hook,str): continue
+        resource = ('hook:' if site['hook_kind']=='add_action' else 'filter:') + hook
+        subscriptions[('source_file:'+path,resource)].append(site.get('literal'))
+    def callback_identity(file,resource):
+        values=subscriptions[(file,resource)]
+        if not values or any(not isinstance(v,str) or not v for v in values):return None
+        return tuple(sorted(values))
+    def peer_basis(file, peer, resource, role):
+        if meta[file]['blob'] and meta[file]['blob']==meta[peer]['blob']:return 'IDENTICAL_SOURCE_BLOB'
+        if role=='implementation' and resource.startswith(('php_function:','php_class:','php_method:')):return 'SYMBOL_IDENTITY'
+        if role=='subscription':
+            a=callback_identity(file,resource);b=callback_identity(peer,resource)
+            if a is not None and a==b:return 'NAMED_CALLBACK_IDENTITY'
+        return None
     claims = {r['capability_identity']:r.get('declared_owners',{}) for r in ownership['registry']['entries']}
     rows=[]
     for file, info in sorted(meta.items()):
@@ -425,12 +447,15 @@ def review_legacy_file_retirement(graph, ownership):
         roles=effects[file]; responsibilities=[]; candidate_files=set(); unique=[]; referenced=set()
         for role in ('implementation','registration','data_write','subscription','emission'):
             for resource in sorted(roles[role]):
-                peers=sorted(p for p in providers[(resource,role)]-{file} if native_peer(p))
+                shared=sorted(p for p in providers[(resource,role)]-{file} if native_peer(p))
+                matches={p:basis for p in shared if (basis:=peer_basis(file,p,resource,role)) is not None}
+                peers=sorted(matches)
                 candidate_files.update(peers)
                 if not peers: unique.append({'resource':resource,'role':role})
                 callers=sorted(consumers[resource]-{file});referenced.update(callers)
                 responsibilities.append({'resource':resource,'role':role,'native_peer_candidates':peers,
-                    'declared_owners':claims.get(resource,{}),'consumer_candidates':callers})
+                    'declared_owners':claims.get(resource,{}),'consumer_candidates':callers,
+                    'peer_match_basis':matches,'shared_surface_only_count':len(shared)-len(peers)})
         blockers={'RUNTIME_LOAD_ORDER_UNVERIFIED','FUNCTIONAL_PARITY_UNVERIFIED','PACKAGE_PARITY_UNVERIFIED',
                   'DYNAMIC_DEPENDENCIES_UNVERIFIED','RETIREMENT_NOT_AUTHORIZED'}
         if unique: blockers.add('RESPONSIBILITIES_WITHOUT_NATIVE_PEER')
