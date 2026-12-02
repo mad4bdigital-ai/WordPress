@@ -11,7 +11,8 @@ in this fixture directory.
    both WordPress URLs to the fixture origin.
 2. Copy observer.php into wp-content/mu-plugins. Copy the current
    native-presentation-adapters, trait-mad4b-scp-native-responsive-observation,
-   trait-mad4b-scp-native-wp-policy-observation, native-query-consumers,
+   trait-mad4b-scp-native-wp-policy-observation,
+   trait-mad4b-scp-native-visibility-observation, native-query-consumers,
    locale-experience-alerts and presentation-browser-evidence PHP classes
    from Site Control Plane into the fixture's observer directory.
 3. From the WordPress root run
