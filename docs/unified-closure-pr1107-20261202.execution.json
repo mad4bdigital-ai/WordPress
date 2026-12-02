@@ -1044,6 +1044,20 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-d1d273f3.sFbE4P",
           "independent_readback": "Exact base/head, no uncovered; GitHub workflows queued/pending/in progress on this candidate, no final CI acceptance or owner approval."
+        },
+        {
+          "candidate_sha": "bcc6714e5f974d99d335f89aa7f0858596f20ee8",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head source coverage after native presentation fixture",
+          "receipt_ids": [
+            "922891fe764c4ac18c4bad6c51da2138"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-bcc6714e.XdkS8l",
+          "independent_readback": "Exact candidate/base evaluator exit 0, no production authorization or independent owner approval."
         }
       ],
       "blocker": null,
@@ -1424,6 +1438,37 @@
           },
           "independent_readback": "Actual loaders register all versions and select same native style module before JFB after_setup_theme initialization, then JE init. Intermediate runs exposed premature native Maps Listings handler calls; final order corrects without disabling hooks or changing vendor code. Final suite on 5a78e4d exit 0 with no runtime warnings. Shared helper supports presentation/all profiles, mixed remains default for resource fixture. New disposable root materialized four presentation archives, repeated preparation did not extract again, all profile six packages, unknown profile rejected. Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6, String Translation 3.5.3 extracted but native boot not yet tested. Local cache only in full mixed runtime.",
           "next_action": "Build and run actual isolated Elementor/WPML fixture with native document and translation resources; integrate into original CI. Shared custom storage and LSMCD remain open."
+        },
+        {
+          "candidate_sha": "bcc6714e5f974d99d335f89aa7f0858596f20ee8",
+          "scope": "Native Elementor/WPML isolated installation, admin schema and six-language document save",
+          "receipt_ids": [
+            "ca58ac0d98e146d592e236be4f506da1",
+            "c3a09584463a452dbcd6f07168be7a0c",
+            "2e148e6aadd84f0ab3330b1f99e2a216",
+            "b73e37db3c84438b8f8b32c0b12caa6e",
+            "d992970ae57a438e9e4678734e634813",
+            "aa27019c72f1478da9b5dbaab6c4ab01"
+          ],
+          "fix_commits": [
+            "ab1492728a5622bc67746d81dabba2803fb87b37",
+            "46fe651f393c76727a6f32a69f4881f9a59bfb29",
+            "a1bd135b87bcdd87af15d2e5861a129dc231f2ca",
+            "669d4e47902b0104b4cf79d952d684cc195bbb67",
+            "818c9304d924716900acc975d77ddd3c1712b932",
+            "bcc6714e5f974d99d335f89aa7f0858596f20ee8"
+          ],
+          "result_counts": {
+            "assertions_pass": 66,
+            "native_providers_activated": 4,
+            "active_languages": 6,
+            "localized_documents_saved": 6,
+            "physical_translation_rows": 6,
+            "string_schema_tables_verified": 3,
+            "final_php_warnings": 0
+          },
+          "independent_readback": "Original packaged Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6 and ST 3.5.3 installed/activated through native WordPress on a fresh isolated MariaDB. Native WPML initial language migration, active language configuration and original subscription capability discovery; no entitlement override. Native admin setup creates String Translation tables. Per-control lookup observes modern split style controls; responsive metadata is_responsive or legacy responsive. Six native draft pages saved with localized heading and align_mobile, joined to one actual trid and physically verified. Earlier failures identified missing setup, schema and 128 MiB PHP memory; bounded 384 MiB PHP/512 MiB container final run exits 0 without PHP diagnostics. Dynamic capability only (not actual dynamic tag save/render); no production adapter changes or full browser/CSS acceptance, no live mutation.",
+          "next_action": "Extend native fixture to actual dynamic tag storage/render, CSS generation/readback and separate-process persistence; review MAD4B adapter split style and responsive metadata handling, wire original CI, and test presentation plus JetEngine in a shared lifecycle."
         }
       ],
       "blocker": null,
