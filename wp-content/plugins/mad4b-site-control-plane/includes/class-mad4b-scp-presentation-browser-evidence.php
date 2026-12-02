@@ -147,7 +147,23 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_filter_event_sequence'&&
                 ($row['component']??null)==='page')$observed[]=$row['status']??null;
         if($observed!==($status==='not_observed'?[]:[$status]))$result['complete']=false;
-        return $result+['status'=>$status,'certifies_filter_behavior'=>false];
+        $dom_status='unknown';
+        if(array_key_exists('dom_changed',$raw)||array_key_exists('dom_unchanged',$raw)||array_key_exists('dom_unresolved',$raw)){
+            foreach(['dom_changed','dom_unchanged','dom_unresolved'] as $field){
+                $v=$raw[$field]??null;
+                if(!is_int($v)||$v<0||$v>$result['completed'])return null;
+                $result[$field]=$v;
+            }
+            if($result['dom_changed']+$result['dom_unchanged']+$result['dom_unresolved']!==$result['completed'])return null;
+            if($status==='not_observed')$dom_status='not_observed';
+            elseif($status==='passed'&&$result['dom_changed']===$result['completed'])$dom_status='passed';
+            $dom_checks=[];
+            foreach($checks as $row)
+                if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_filter_dom_transition'&&
+                    ($row['component']??null)==='page')$dom_checks[]=$row['status']??null;
+            if($dom_checks!==($dom_status==='not_observed'?[]:[$dom_status]))$result['complete']=false;
+        }
+        return $result+['status'=>$status,'dom_status'=>$dom_status,'certifies_filter_behavior'=>false];
     }
 
     private static function normalize_listing_results($raw,array $checks): ?array {
