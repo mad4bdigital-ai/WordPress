@@ -1,5 +1,7 @@
 # MAD4B Lifecycle Orchestrator — Central Staging
 
+Current source candidate version: 0.4.1. Numeric version normalization only; release approval and deployment status are unchanged.
+
 Version: 0.2.0-staging. This is an **additive, non-authorizing control-plane coordinator**, not a second provider executor.
 
 ## Roles
