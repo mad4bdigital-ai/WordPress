@@ -14,6 +14,38 @@ final class MAD4B_Query_Definition_Epochs_V1 {
         ksort($nodes,SORT_STRING);
         return ['contract'=>1,'nodes'=>$nodes,'coverage_complete'=>false];
     }
+
+    /** Refresh positive evidence without replacing previously saved targets.
+     * Expiry or removal of an edge is not proof that its cache entry expired. */
+    public static function refresh_plan(array $plan,array $rows):?array {
+        if(($plan['contract']??null)!==1||!is_array($plan['nodes']??null))return null;
+        $fresh=self::plan($rows);
+        if($fresh===null)return null;
+        foreach($plan['nodes'] as $hash=>$intent){
+            if(!is_string($hash)||!is_array($intent)||!in_array($intent['kind']??null,['query','fragment'],true))return null;
+            if(isset($fresh['nodes'][$hash])){
+                $current=$fresh['nodes'][$hash];
+                if($current['kind']!==$intent['kind'])return null;
+                // A recreated graph row may restart its epoch at one.
+                // Never certify it from the previous incarnation's receipt.
+                if($current['before']<($intent['before']??PHP_INT_MAX)){
+                    $intent=$current;
+                }elseif(($intent['state']??null)==='epoch_observed'&&
+                    $current['before']<($intent['target']??PHP_INT_MAX)){
+                    $intent['state']='pending';unset($intent['observed_epoch']);
+                }
+                unset($intent['edge_missing']);
+            }else{
+                $intent['edge_missing']=true;
+            }
+            $plan['nodes'][$hash]=$intent;
+        }
+        foreach($fresh['nodes'] as $hash=>$intent)
+            if(!isset($plan['nodes'][$hash]))$plan['nodes'][$hash]=$intent;
+        ksort($plan['nodes'],SORT_STRING);
+        return $plan;
+    }
+
     public static function decision(array $intent,?int $current):string {
         if(!is_int($intent['before']??null)||!is_int($intent['target']??null)||
             $intent['before']<1||$intent['before']>=PHP_INT_MAX||$intent['target']!==$intent['before']+1||
@@ -67,7 +99,7 @@ final class MAD4B_Query_Definition_Epochs_V1 {
     public static function status(array $plan):array {
         $nodes=$plan['nodes']??null;
         if(($plan['contract']??null)!==1||!is_array($nodes))return ['complete_observed_nodes'=>false,'coverage_complete'=>false];
-        $done=count(array_filter($nodes,static fn($n)=>is_array($n)&&($n['state']??null)==='epoch_observed'&&
+        $done=count(array_filter($nodes,static fn($n)=>is_array($n)&&($n['state']??null)==='epoch_observed'&&empty($n['edge_missing'])&&
             is_int($n['observed_epoch']??null)&&is_int($n['target']??null)&&$n['observed_epoch']>=$n['target']));
         return ['complete_observed_nodes'=>$done===count($nodes),'observed'=>$done,'total'=>count($nodes),'coverage_complete'=>false];
     }
@@ -102,9 +134,17 @@ final class MAD4B_Query_Definition_Epochs_V1 {
                     return ['state'=>'epoch_plan_saved','query_id'=>$id,'nodes'=>count($plan['nodes']),'coverage_complete'=>false];
                 }
                 if(($plan['contract']??null)!==1||!is_array($plan['nodes']??null))continue;
+                $rows=self::rows($id);if($rows===null)continue;
+                $refreshed=self::refresh_plan($plan,$rows);if($refreshed===null)continue;
+                if($refreshed!==$plan){
+                    // Save newly discovered targets before advancing any of them.
+                    $next['pending'][$id]['epoch_plan']=$refreshed;
+                    if(!self::save($raw,$next))return ['state'=>'concurrent_epoch_plan_retry','coverage_complete'=>false];
+                    return ['state'=>'epoch_plan_refreshed','query_id'=>$id,'nodes'=>count($refreshed['nodes']),'coverage_complete'=>false];
+                }
                 foreach($plan['nodes'] as $hash=>$intent){
                     if(microtime(true)-$started>=2.0)break;
-                    if(!is_string($hash)||!is_array($intent)||($intent['state']??null)!=='pending')continue;
+                    if(!is_string($hash)||!is_array($intent)||($intent['state']??null)!=='pending'||!empty($intent['edge_missing']))continue;
                     $result=self::apply_node($id,$hash,$intent);
                     if($result!==$intent){$plan['nodes'][$hash]=$result;++$observed;}
                 }
