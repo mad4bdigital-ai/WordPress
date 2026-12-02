@@ -406,7 +406,7 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
 
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus} from './filter-event-observation.mjs';
 function filterEventFixture(){
  const listeners=new Map(),channels=new Map();
  const group={provider:'jet-engine',queryId:'default'};
@@ -414,7 +414,7 @@ function filterEventFixture(){
  globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':group}}};
  globalThis.document={addEventListener:(name,cb)=>listeners.set(name,cb)};
  installFilterEventObserver();
- const emit=(name,queryId='default',options={})=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,{private:'not-exported'},options);
+ const emit=(name,queryId='default',options={},response={private:'not-exported'})=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,response,options);
  const init=()=>{listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();};
  return {emit,init,group,bus};
 }
@@ -683,3 +683,42 @@ try{
  assert.equal(filterIndexerEffectStatus(observed),'unknown');
 }finally{delete globalThis.window;delete globalThis.document;delete globalThis.getComputedStyle;}
 console.log('PASS indexer CSS suppression, pointer override, inherited visibility, select control and unresolved marker');
+
+function generationFixture(){
+ const f=filterEventFixture(),ajax=new Map();
+ window.jQuery=()=>({on:(name,cb)=>ajax.set(name,cb)});
+ f.init();
+ const send=(response,route='action=jet_smart_filters&provider=jet-engine%2Fdefault',status=200)=>{
+  const xhr={status,responseJSON:response};
+  ajax.get('ajaxSend.mad4bPresentation')({},xhr,{data:route});
+  return xhr;
+ };
+ const complete=xhr=>ajax.get('ajaxComplete.mad4bPresentation')({},xhr);
+ const update=response=>{f.emit('updated','default',{},response);f.emit('end-loading');};
+ return {...f,send,complete,update};
+}
+try{
+ let f=generationFixture();
+ const first={pagination:{page:1},content:'private-html'};
+ f.emit('start-loading');f.complete(f.send(first));f.update({...first});
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'passed');
+ f.emit('start-loading');f.send({pagination:{page:2}});f.update({...first});
+ assert.equal(collectFilterEvents().generation.stale,1);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'failed');
+ assert(!JSON.stringify(collectFilterEvents()).includes('private-html'));
+ f=generationFixture();f.emit('start-loading');
+ const copied={pagination:{page:1}};f.complete(f.send(copied));f.update({pagination:{page:1}});
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');
+ f.complete(f.send({content:'same'}));f.update({content:'same'});
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first,'action=jet_smart_filters&provider=jet-engine%2Fforeign'));f.update(first);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first));f.complete(f.send(copied));f.update(copied);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first,undefined,500));f.update(first);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first));f.emit('start-loading');f.complete(f.send(copied));f.update(first);f.update(copied);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native transport generation identity, stale responses, ambiguous overlap, foreign route and privacy');

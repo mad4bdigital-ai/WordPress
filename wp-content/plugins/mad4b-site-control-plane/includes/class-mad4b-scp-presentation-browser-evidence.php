@@ -314,7 +314,30 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                     ($row['component']??null)==='page')$listing_checks[]=$row['status']??null;
             if($listing_checks!==(in_array($listing_status,['not_observed','not_applicable'],true)?[]:[$listing_status]))$result['complete']=false;
         }
-        return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,'certifies_filter_behavior'=>false];
+        $generation_status='unknown';
+        if(array_key_exists('generation',$raw)){
+            $g=$raw['generation'];
+            if(!is_array($g)||!is_bool($g['attached']??null))return null;
+            $clean=['attached'=>$g['attached']];
+            foreach(['verified','stale','unresolved'] as $field){
+                $v=$g[$field]??null;
+                if(!is_int($v)||$v<0||$v>$result['completed'])return null;
+                $clean[$field]=$v;
+            }
+            if($clean['verified']+$clean['stale']+$clean['unresolved']!==$result['completed']||
+               (!$clean['attached']&&($clean['verified']||$clean['stale'])))return null;
+            if($status==='not_observed')$generation_status='not_observed';
+            elseif($status==='passed'&&$clean['attached'])
+                $generation_status=$clean['stale']?'failed':(!$clean['unresolved']&&$clean['verified']===$result['completed']?'passed':'unknown');
+            $generation_checks=[];
+            foreach($checks as $check)
+                if(($check['channel']??null)==='filter'&&($check['kind']??null)==='native_filter_generation_binding'&&
+                    ($check['component']??null)==='page')$generation_checks[]=$check['status']??null;
+            if($generation_checks!==($generation_status==='not_observed'?[]:[$generation_status]))$result['complete']=false;
+            $result['generation']=$clean;
+        }
+        return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,
+            'generation_status'=>$generation_status,'certifies_filter_behavior'=>false];
     }
 
     /** Verify the bounded DOM fragment inventory independently of the browser's verdict. */

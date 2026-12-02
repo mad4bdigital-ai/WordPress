@@ -151,6 +151,27 @@ $events['checks'][2]['status']='passed';
 $events['checks'][]=array_replace($events['checks'][1],['kind'=>'native_filter_listing_binding','status'=>'passed']);
 $r=$c::normalize_component_observation($events)['filter_events'];
 expect($r['complete']&&$r['listing_status']==='passed'&&!$r['certifies_filter_behavior'],'append evidence validated without semantic certification');
+$generation=$events;
+$generation['component_instances']['filter_events']['generation']=['attached'=>true,'verified'=>1,'stale'=>0,'unresolved'=>0];
+$generation['checks'][]=array_replace($generation['checks'][1],['kind'=>'native_filter_generation_binding','status'=>'passed']);
+$gr=$c::normalize_component_observation($generation)['filter_events'];
+expect($gr['complete']&&$gr['generation_status']==='passed'&&!$gr['certifies_filter_behavior'],'transport generation is not semantic proof');
+foreach(['stale'=>'failed','unresolved'=>'unknown'] as $field=>$expected){
+ $bad=$generation;
+ $bad['component_instances']['filter_events']['generation']['verified']=0;
+ $bad['component_instances']['filter_events']['generation'][$field]=1;
+ $gr=$c::normalize_component_observation($bad)['filter_events'];
+ expect(!$gr['complete']&&$gr['generation_status']===$expected,'generation verdict independently checked');
+ $bad['checks'][4]['status']=$expected;
+ expect($c::normalize_component_observation($bad)['filter_events']['complete'],'consistent diagnostic accepted');
+}
+$bad=$generation;$bad['component_instances']['filter_events']['generation']['attached']=false;
+expect($c::normalize_component_observation($bad)===null,'unattached transport cannot prove generation');
+$bad=$generation;$bad['component_instances']['filter_events']['generation']['stale']=1;
+expect($c::normalize_component_observation($bad)===null,'generation count conservation');
+$bad=$generation;$bad['component_instances']['filter_events']['generation']['private']='secret-response';
+expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'secret-response'),'response contents excluded');
+echo "PRESENTATION_FILTER_GENERATION: PASS independent verdict, stale, unresolved, count conservation and privacy\n";
 $events['component_instances']['filter_events']['append_verified']=0;
 $events['component_instances']['filter_events']['listing_unresolved']=1;
 $r=$c::normalize_component_observation($events)['filter_events'];
