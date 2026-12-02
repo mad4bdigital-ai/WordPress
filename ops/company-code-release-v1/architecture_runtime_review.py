@@ -435,3 +435,57 @@ def review_declared_transition_observations(recovery, observations):
     return {'contract':'mad4b.architecture.declared-transition-observation-review.v1',
             'source_commit':recovery['source_commit'],'counts':dict(sorted(counts.items())),
             'cases':rows,'coverage_complete':False,'removal_authorized':False}
+
+
+def review_transition_package_evidence(transitions, inventories, packages):
+    """Compare separate recorded plugin and package observations, not live state.
+
+    Package entries are evidence of archive membership only. A same-version
+    installed plugin does not prove that its installed bytes match that archive.
+    """
+    from collections import Counter
+    if transitions.get('contract')!='mad4b.architecture.declared-transition-observation-review.v1':
+        raise ValueError('INVALID_TRANSITION_REVIEW')
+    inventory_index={}; package_index={}
+    for packet in inventories:
+        key=(packet['site'].rstrip('/'),packet['environment'])
+        if key in inventory_index or not _match(DIGEST,packet.get('observation_sha256')):
+            raise ValueError('INVALID_PLUGIN_INVENTORY_IDENTITY')
+        entries={}
+        for plugin in packet['plugins']:
+            slug=plugin['name']
+            if slug in entries:raise ValueError('DUPLICATE_PLUGIN_INVENTORY_ENTRY')
+            entries[slug]=plugin
+        inventory_index[key]=(packet,entries)
+    for package in packages:
+        slug=package['slug']; version=package['version']
+        if slug in package_index or not _match(DIGEST,package.get('archive_sha256')) or package.get('archive_digest_verified') is not True:
+            raise ValueError('INVALID_PACKAGE_EVIDENCE')
+        if any(not _match(PATH,p) or not p.startswith('wp-content/plugins/'+slug+'/') or '..' in p.split('/') for p in package['php_members']):
+            raise ValueError('INVALID_PACKAGE_MEMBER')
+        package_index[slug]=package
+    rows=[];counts=Counter()
+    for case in transitions['cases']:
+        key=(case['site'].rstrip('/'),case['environment']);packet,entries=inventory_index.get(key,({},{}))
+        for target in case['declared_targets']:
+            if not _match(PATH,target) or not target.startswith('wp-content/plugins/'):raise ValueError('INVALID_TRANSITION_TARGET')
+            slug=target.split('/')[2]; plugin=entries.get(slug); package=package_index.get(slug)
+            member=target in package['php_members'] if package else None
+            if case['classification']=='LEGACY_AND_REPLACEMENT_COOBSERVED':state='COOBSERVED_OWNER_REVIEW'
+            elif case['classification']!='REPLACEMENT_NOT_OBSERVED':state='TRANSITION_OBSERVATION_REVIEW'
+            elif package is None:state='PACKAGE_EVIDENCE_UNAVAILABLE'
+            elif not member:state='REPLACEMENT_NOT_IN_VERIFIED_ARCHIVE'
+            elif not packet:state='PLUGIN_INVENTORY_UNAVAILABLE'
+            elif plugin is None:state='OWNER_NOT_LISTED_IN_INVENTORY'
+            elif plugin.get('status') not in ('active','active-network'):state='OWNER_ACTIVATION_REVIEW'
+            elif plugin.get('version')!=package['version']:state='OWNER_VERSION_DIFFERENCE_REVIEW'
+            else:state='MATCHING_VERSION_LOAD_PATH_REVIEW'
+            counts[state]+=1
+            rows.append({'site':key[0],'environment':key[1],'legacy_path':case['legacy_path'],'replacement':target,
+                'classification':state,'owner_plugin':slug,'recorded_version':plugin.get('version') if plugin else None,
+                'recorded_status':plugin.get('status') if plugin else None,'archive_version':package['version'] if package else None,
+                'archive_member_observed':member,'archive_sha256':package['archive_sha256'] if package else None,
+                'inventory_sha256':packet.get('observation_sha256'),'runtime_observation_sha256':case.get('observation_sha256'),
+                'observations_same_request_verified':False,'installed_bytes_verified':False,'functional_parity_verified':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.transition-package-evidence.v1','source_commit':transitions['source_commit'],
+            'counts':dict(sorted(counts.items())),'rows':rows,'coverage_complete':False,'removal_authorized':False}

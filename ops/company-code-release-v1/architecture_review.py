@@ -5,7 +5,7 @@ import sys
 import subprocess
 from pathlib import Path
 from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
-from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths, review_declared_transition_observations
+from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths, review_declared_transition_observations, review_transition_package_evidence
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
 from architecture_impact import analyze, review_ajax_effects
@@ -180,8 +180,9 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--repo',required=True,type=Path); p.add_argument('--commit',required=True); p.add_argument('--claims-path'); p.add_argument('--output',required=True,type=Path); p.add_argument('--cache-dir',type=Path)
     p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path); p.add_argument('--runtime-stacks',type=Path); p.add_argument('--runtime-effects',type=Path)
-    p.add_argument('--legacy-runtime-observations',type=Path); p.add_argument('--runtime-policies',type=Path); p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
+    p.add_argument('--legacy-runtime-observations',type=Path); p.add_argument('--transition-package-evidence',type=Path); p.add_argument('--runtime-policies',type=Path); p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
     args=p.parse_args()
+    if args.transition_package_evidence and not args.legacy_runtime_observations:raise ValueError('LEGACY_RUNTIME_OBSERVATIONS_REQUIRED')
     if bool(args.configuration_snapshot)!=bool(args.configuration_identity) or (args.configuration_snapshot and args.focus_symbol):raise ValueError('FULL_CONFIGURATION_SNAPSHOT_AND_IDENTITY_REQUIRED')
     if (args.observed_callables or args.runtime_stacks or args.runtime_effects) and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
     if args.focus_symbol:
@@ -195,6 +196,9 @@ if __name__=='__main__':
             result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
             result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
             result['declared_transition_observation_review']=review_declared_transition_observations(result['unmatched_legacy_source_review'],json.loads(args.legacy_runtime_observations.read_text()))
+            if args.transition_package_evidence:
+                evidence=json.loads(args.transition_package_evidence.read_text())
+                result['transition_package_evidence']=review_transition_package_evidence(result['declared_transition_observation_review'],evidence['inventories'],evidence['packages'])
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
@@ -207,6 +211,9 @@ if __name__=='__main__':
         result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
     if args.legacy_runtime_observations:
         result['declared_transition_observation_review']=review_declared_transition_observations(result['unmatched_legacy_source_review'],json.loads(args.legacy_runtime_observations.read_text()))
+        if args.transition_package_evidence:
+            evidence=json.loads(args.transition_package_evidence.read_text())
+            result['transition_package_evidence']=review_transition_package_evidence(result['declared_transition_observation_review'],evidence['inventories'],evidence['packages'])
     if args.configuration_snapshot:
         result['configuration_ownership']=review_configuration(result['graph'],json.loads(args.configuration_snapshot.read_text()),json.loads(args.configuration_identity.read_text()))
     args.output.write_text(json.dumps(result,ensure_ascii=True))

@@ -109,3 +109,20 @@ class UnknownSourceRecoveryTest(unittest.TestCase):
         observation['included'].append(old);recovery['files'][0]['declared_replacements'].append({'path':'wp-content/plugins/owner/alternative.php'})
         self.assertEqual(row()['classification'],'DECLARATION_CONFLICT_REVIEW')
         with self.assertRaises(ValueError):review_declared_transition_observations(recovery,[observation,observation])
+
+    def test_transition_package_evidence_does_not_certify_installed_bytes(self):
+        from architecture_runtime_review import review_transition_package_evidence
+        old='wp-content/mu-plugins/old.php';new='wp-content/plugins/owner/new.php'
+        site={'site':'https://fixture.invalid','environment':'staging'}
+        review={'contract':'mad4b.architecture.declared-transition-observation-review.v1','source_commit':'a'*40,'cases':[{**site,'legacy_path':old,'declared_targets':[new],'classification':'REPLACEMENT_NOT_OBSERVED','observation_sha256':'b'*64}]}
+        inv={**site,'observation_sha256':'c'*64,'plugins':[{'name':'owner','version':'1.0','status':'active'}]}
+        package={'slug':'owner','version':'1.1','archive_sha256':'d'*64,'archive_digest_verified':True,'php_members':[new]}
+        def row():return review_transition_package_evidence(review,[inv],[package])['rows'][0]
+        self.assertEqual(row()['classification'],'OWNER_VERSION_DIFFERENCE_REVIEW')
+        inv['plugins'][0]['version']='1.1';self.assertEqual(row()['classification'],'MATCHING_VERSION_LOAD_PATH_REVIEW');self.assertFalse(row()['installed_bytes_verified'])
+        inv['plugins'][0]['status']='inactive';self.assertEqual(row()['classification'],'OWNER_ACTIVATION_REVIEW')
+        inv['plugins']=[];self.assertEqual(row()['classification'],'OWNER_NOT_LISTED_IN_INVENTORY')
+        package['php_members']=[];self.assertEqual(row()['classification'],'REPLACEMENT_NOT_IN_VERIFIED_ARCHIVE')
+        review['cases'][0]['classification']='LEGACY_AND_REPLACEMENT_COOBSERVED';self.assertEqual(row()['classification'],'COOBSERVED_OWNER_REVIEW');self.assertFalse(row()['removal_authorized'])
+        package['archive_digest_verified']=False
+        with self.assertRaises(ValueError):row()
