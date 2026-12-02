@@ -30134,6 +30134,23 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+      "source_blob_sha": "cc9c3b2051e8287a51e9d3b082963af1906b495c",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01",
+        "RECOVERY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed current lease validation and read-only status, strict typed expiry and nonempty owner, no exposed owner in valid status, malformed state cannot be reclaimed or renewed, exact CAS fencing, active acquisition denial, expired takeover and stale-owner release denial. Executed expanded direct in-memory WordPress regression with exact source and test blobs. No live database or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
