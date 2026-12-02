@@ -19,8 +19,15 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     /** Native provider decisions and observations are deliberately separate inputs. */
     public static function evaluate_runtime_behavior(array $component,array $context,array $actual): array {
         $expected=MAD4B_SCP_Presentation_Runtime_Behavior::resolve($component,$context);
-        if(array_key_exists('visibility_layers',$component)){
-            $layers=$component['visibility_layers'];
+        if(array_key_exists('visibility_layers',$component)||array_key_exists('native_element_lineage',$component)){
+            $layers=$component['visibility_layers']??[];
+            if(array_key_exists('native_element_lineage',$component)){
+                $native=MAD4B_SCP_Native_Presentation_Adapters::responsive_lineage($component);
+                // A missing/mismatched ancestor chain cannot be replaced by a
+                // same-ID instance from another listing or document.
+                if(!is_array($native)||!is_array($layers))$layers=null;
+                else $layers=array_merge($layers,$native);
+            }
             if(!is_array($layers))$expected=['complete'=>false];
             else {
                 $gate=MAD4B_SCP_Presentation_Runtime_Behavior::resolve_visibility_layers($component,$context,$layers);

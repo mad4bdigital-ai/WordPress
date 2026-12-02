@@ -155,6 +155,32 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         }catch(Throwable $e){return self::state($base,'UNRESOLVED');}
     }
 
+    /** Verify ancestry through native child objects, never matching IDs alone.
+     * A listing can instantiate the same template/element ID repeatedly.
+     * The supplied path is root-to-target and belongs to this request. */
+    public static function responsive_lineage(array $component): ?array {
+        $lineage=$component['native_element_lineage']??null;
+        $target=$component['binding']['element_instance']??null;
+        if(!is_array($lineage)||!array_is_list($lineage)||!$lineage||
+            !is_object($target)||end($lineage)!==$target)return null;
+        $seen=new SplObjectStorage;$layers=[];$parent=null;
+        try {
+            foreach($lineage as $depth=>$element){
+                if(!is_object($element)||isset($seen[$element]))return null;
+                if($parent!==null){
+                    if(!is_callable([$parent,'get_children']))return null;
+                    $children=$parent->get_children();
+                    if(!is_array($children)||count(array_filter($children,static fn($child)=>$child===$element))!==1)return null;
+                }
+                $seen[$element]=true;
+                $layers[]=['provider'=>'elementor_native_responsive','mandatory'=>true,
+                    'binding'=>['element_instance'=>$element],'lineage_depth'=>$depth];
+                $parent=$element;
+            }
+        }catch(Throwable $e){return null;}
+        return $layers;
+    }
+
     /**
      * Elementor registers hide_<device> switchers with native return_value.
      * Its stylesheet uses disjoint device ranges, not cumulative max-width
