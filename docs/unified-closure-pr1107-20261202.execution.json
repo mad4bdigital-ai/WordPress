@@ -290,6 +290,16 @@
           },
           "independent_readback": "GitHub compare against parent shows all seven original child paths and zero behind. Parent tree modes and blob hashes preserved.",
           "next_action": "Revalidate affected Platform ownership and readiness; no runtime result inferred."
+        },
+        {
+          "candidate_sha": "3662b4cfdccca3b5c2985ef2f52fad87cd5fa78f",
+          "observed_parent_sha": "a2c6b28b21dfb31a5a4d141a6567c6c5e9283bfd",
+          "result_counts": {
+            "parent_commits_advanced": 1,
+            "parent_paths_changed": 7
+          },
+          "blocker": "Parent integration attempted but tool call budget exceeded; merge/ref update not confirmed.",
+          "next_action": "Re-read current refs before integrating parent; inspect destination hierarchy tags extraction and preserve all child paths."
         }
       ],
       "blocker": null,
@@ -403,6 +413,28 @@
           "tests": "Added changing-read and original default-shape regression checks; not executed in this turn.",
           "blocker": "Fresh CI runs absent at last observed head; runtime evidence not obtained. Do not certify exact source coverage.",
           "next_action": "Run isolated existing and new fixtures on exact candidate; review both modified source blobs under existing controls; re-evaluate readiness and release package eligibility."
+        },
+        {
+          "candidate_sha": "3662b4cfdccca3b5c2985ef2f52fad87cd5fa78f",
+          "scope": "Local isolated reproduction of selected lease and reconciliation source methods read from GitHub; manually assembled harness, not full repository fixture or exact-blob checkout",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "result_counts": {
+            "focused_assertions_pass": 7,
+            "focused_assertions_fail": 0,
+            "syntax_pass": 1,
+            "negative_mutation_detected": 1
+          },
+          "test_invocation": "php -l check.php; php check.php; php mutation.php (extra option read)",
+          "receipt_digest": "sha256:92d1f02c1a5fb4f29abf3ad0ade4564019c0a8c1f7d11a320ecdd4c726e386be",
+          "mutation_result": {
+            "exit": 255,
+            "assertion": "single option observation",
+            "sha256": "411ba8ee18063502ce5b02316c2192c29a34521343b20df9863c4ad8243612ca"
+          },
+          "independent_readback": "No full checkout verification or live runtime acceptance. Do not certify source coverage on this reduced fixture.",
+          "next_action": "Execute repository fixture against current exact source in authorized runner, then assess coverage review."
         }
       ],
       "blocker": null,
