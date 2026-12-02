@@ -23,7 +23,14 @@ namespace {
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
  class WP_Error {}
  class WP_Post {public $ID;public $post_status='publish';public $post_password='';public $post_type='post';public $post_parent=0;public function __construct(int $id){$this->ID=$id;}}
+ class WP_Term {public function __construct(public int $term_taxonomy_id,public string $taxonomy='fixture_tax') {}}
+ class WP_Tax_Query {public $primary_table;public $primary_id_column;public function __construct(public array $queries){} public function get_sql_for_clause(&$c,$p){$c['field']='term_taxonomy_id';if(!empty($c['include_children'])&&in_array(1,$c['terms']))$c['terms'][]=2;}}
+ class WP_Meta_Query {public function __construct(public array $queries){}}
+ function taxonomy_exists($t){return $t==='fixture_tax';}
+ function get_object_term_cache($id,$tax){return $GLOBALS['fixture_terms'][$id]??false;}
+ function wp_cache_get($id,$group){return $GLOBALS['fixture_meta'][$id]??false;}
  class WP_Query {
+  public $tax_query=null;public $meta_query=null;
   public function __construct(public array $query_vars,private bool $singular=false,private bool $home=false){}
   public function is_singular(){return $this->singular;}
   public function is_home(){return $this->home;}
@@ -168,6 +175,31 @@ namespace {
   check($a::query_observation($query)['selector_observation']['state']===($kind==='preflight'?'SELECTORS_MATCH':'UNRESOLVED'),'exact one-use native preflight '.$kind);
   $a::discard_listing_observation($render);
  }
+ $GLOBALS['wpdb']=(object)['posts'=>'fixture_posts','last_error'=>''];
+ $GLOBALS['fixture_terms']=[11=>[new WP_Term(2)],12=>[new WP_Term(3)]];
+ $GLOBALS['fixture_meta']=[11=>['price'=>['20.1234','30.0000']],12=>['price'=>['10']]];
+ $taxClause=['taxonomy'=>'fixture_tax','terms'=>[1],'field'=>'term_id','operator'=>'IN','include_children'=>true];
+ $metaClause=['key'=>'price','type'=>'DECIMAL(16,4)','compare'=>'BETWEEN','value'=>['20.1234','20.1234']];
+ $p2->post_type='post';
+ $checkCompound=static function($tax,$meta,$posts)use($a,$query){
+  $n=new WP_Query([]);$n->tax_query=new WP_Tax_Query($tax);$n->meta_query=new WP_Meta_Query($meta);
+  $a::query_started($query);$a::observe_wp_query($n,$query);$a::query_finished($posts,$query);
+  return $a::query_observation($query)['selector_observation'];
+ };
+ $r=$checkCompound([$taxClause],[$metaClause],[$p1,$p2]);
+ check($r['selectors']===['tax_query','meta_query']&&$r['mismatched_items']===1,'hierarchy and exact decimal conjunction');
+ $r=$checkCompound(['relation'=>'OR',$taxClause,['taxonomy'=>'fixture_tax','operator'=>'IN','terms'=>[3],'field'=>'term_id','include_children'=>false]],[],[$p1,$p2]);
+ check($r['state']==='SELECTORS_MATCH','taxonomy OR');
+ $r=$checkCompound([],['relation'=>'AND',['relation'=>'OR',$metaClause,['key'=>'price','type'=>'SIGNED','compare'=>'=','value'=>10]],['key'=>'price','type'=>'DECIMAL(16,4)','compare'=>'>=','value'=>10]],[$p1,$p2]);
+ check($r['state']==='SELECTORS_MATCH','nested numeric OR/AND and multivalue existence');
+ $bad=$metaClause;$bad['value']=['20.12345','20.12345'];
+ check($checkCompound([],[$bad],[$p1])['state']==='UNRESOLVED','rounding not inferred');
+ $bad=$metaClause;$bad['compare']='LIKE';
+ check($checkCompound([],['relation'=>'OR',$metaClause,$bad],[$p1])['state']==='UNRESOLVED','unsupported OR branch not partially asserted');
+ unset($GLOBALS['fixture_meta'][12]);
+ check($checkCompound([],[$metaClause],[$p1,$p2])['state']==='UNRESOLVED','missing native cache is not false');
+ unset($GLOBALS['fixture_terms'],$GLOBALS['fixture_meta'],$GLOBALS['wpdb']);
+ echo "NATIVE_COMPOUND_PREDICATES: PASS hierarchy, nested groups, exact decimal, multivalue, unknown cache and unsupported expressions\n";
  echo "NATIVE_QUERY_SELECTOR_OBSERVATION: PASS explicit constraints, precedence, privacy and unresolved paths\n";
  echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
  $post1=new WP_Post(11);$post2=new WP_Post(12);$post3=new WP_Post(13);

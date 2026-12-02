@@ -96,7 +96,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     }
     /** Observe the actual native WP_Query, never invoke get_current_wp_query().
      * Only deterministic, explicit collection selectors are covered here.
-     * Arbitrary SQL filters, taxonomy/meta expressions and missing rows are
+     * Arbitrary SQL filters, unsupported expressions and missing rows are
      * not certified by this membership observation. */
     public static function observe_wp_query($native,$query) {
         if(!is_object($query)||self::$query_results===null)return $native;
@@ -137,26 +137,165 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $parent=$v['post_parent']??null;
             if(is_int($parent)&&$parent>=0)$selectors['post_parent']=$parent;
             elseif(is_string($parent)&&ctype_digit($parent)&&strlen($parent)<=18)$selectors['post_parent']=(int)$parent;
+            foreach(['tax_query'=>'WP_Tax_Query','meta_query'=>'WP_Meta_Query'] as $key=>$class){
+                $tree=$native->$key??null;
+                if($tree instanceof $class&&!empty($tree->queries)&&is_array($tree->queries)){
+                    $budget=64;
+                    try{$normalized=self::predicate_tree($tree->queries,$key,$budget);}catch(Throwable $e){$normalized=null;}
+                    if($normalized!==null)$selectors[$key]=$normalized;
+                }
+            }
             $row['wp_selectors']=$selectors?:null;
         }
         if($pending)self::$query_results[$query]=$row;else self::$wp_preflight[$query]=$row;
         return $native;
     }
 
+    /** Bounded, conservative subset. Entire unsupported trees stay unknown. */
+    private static function predicate_tree(array $tree,string $kind,int &$budget,int $depth=0):?array {
+        if($depth>8||--$budget<0)return null;
+        $relation=strtoupper((string)($tree['relation']??'AND'));
+        if(!in_array($relation,['AND','OR'],true))return null;
+        $children=[];
+        foreach($tree as $key=>$clause){
+            if($key==='relation')continue;
+            if(!is_array($clause))return null;
+            if($kind==='tax_query'&&isset($clause['taxonomy'])){
+                $taxonomy=$clause['taxonomy'];$op=strtoupper((string)($clause['operator']??'IN'));
+                if(!is_string($taxonomy)||!taxonomy_exists($taxonomy)||!in_array($op,['IN','NOT IN','AND','EXISTS','NOT EXISTS'],true))return null;
+                if(in_array($op,['EXISTS','NOT EXISTS'],true))$children[]=['taxonomy'=>$taxonomy,'op'=>$op,'terms'=>[]];
+                else{
+                    if(!is_array($clause['terms']??null)||!$clause['terms']||count($clause['terms'])>500||
+                       !in_array($clause['field']??'term_id',['term_id','term_taxonomy_id','slug','name'],true))return null;
+                    foreach($clause['terms'] as $term)if(!is_int($term)&&!is_string($term))return null;
+                    // Use WordPress's own transformation and hierarchy expansion
+                    // on a private copy; never change the original query.
+                    $copy=$clause+['field'=>'term_id','include_children'=>true,'operator'=>$op];
+                    $native=new WP_Tax_Query([]);
+                    global $wpdb;
+                    $native->primary_table=$wpdb->posts;$native->primary_id_column='ID';
+                    $native->get_sql_for_clause($copy,[]);
+                    if(!empty($wpdb->last_error)||!is_array($copy)||($copy['field']??null)!=='term_taxonomy_id'||
+                       !is_array($copy['terms']??null)||count($copy['terms'])>10000||!$copy['terms'])return null;
+                    $children[]=['taxonomy'=>$taxonomy,'op'=>$op,'terms'=>array_values(array_unique(array_map('intval',$copy['terms'])))];
+                }
+            }elseif($kind==='meta_query'&&array_key_exists('key',$clause)){
+                $key=$clause['key'];$op=strtoupper((string)($clause['compare']??'='));$type=strtoupper((string)($clause['type']??'CHAR'));
+                $decimal=preg_match('/^DECIMAL\(([1-9][0-9]?),\s*([0-9]{1,2})\)$/D',$type,$m)&&
+                    (int)$m[1]<=18&&(int)$m[2]<(int)$m[1];
+                $scale=$decimal?(int)$m[2]:0;
+                $precision=$decimal?(int)$m[1]:15;
+                if(!is_string($key)||!preg_match('/^[a-zA-Z0-9_-]{1,191}$/D',$key)||
+                   strtoupper((string)($clause['compare_key']??'='))!=='='||isset($clause['type_key'])||
+                   (!in_array($type,['SIGNED','NUMERIC','UNSIGNED'],true)&&!$decimal)||
+                   !in_array($op,['=','!=','>','>=','<','<=','IN','NOT IN','BETWEEN','NOT BETWEEN'],true))return null;
+                $values=is_array($clause['value']??null)?array_values($clause['value']):[$clause['value']??null];
+                $multi=in_array($op,['IN','NOT IN','BETWEEN','NOT BETWEEN'],true);
+                if(!$values||count($values)>500||(!$multi&&count($values)!==1)||
+                   (in_array($op,['BETWEEN','NOT BETWEEN'],true)&&count($values)!==2))return null;
+                $numbers=[];
+                foreach($values as $value){$n=self::integer_predicate_value($value,$type==='UNSIGNED',$scale,$precision);if($n===null)return null;$numbers[]=$n;}
+                $children[]=['key'=>$key,'op'=>$op,'unsigned'=>$type==='UNSIGNED','scale'=>$scale,'precision'=>$precision,'values'=>$numbers];
+            }else{
+                $child=self::predicate_tree($clause,$kind,$budget,$depth+1);
+                if($child===null)return null;
+                $children[]=$child;
+            }
+            if(--$budget<0)return null;
+        }
+        return $children?['relation'=>$relation,'children'=>$children]:null;
+    }
+
+    private static function integer_predicate_value($value,bool $unsigned,int $scale=0,int $precision=15):?int {
+        if(!is_int($value)&&!is_string($value))return null;
+        $s=(string)$value;
+        if(!preg_match('/^(-?)([0-9]{1,18})(?:\.([0-9]{1,18}))?$/D',$s,$m))return null;
+        $fraction=rtrim($m[3]??'','0');$whole=ltrim($m[2],'0');
+        if(strlen($fraction)>$scale||strlen($whole)>$precision-$scale)return null;
+        $digits=$whole.str_pad($fraction,$scale,'0');
+        if(strlen(ltrim($digits,'0'))>15)return null;
+        $n=(int)($m[1].($digits!==''?$digits:'0'));
+        return $unsigned&&$n<0?null:$n;
+    }
+
+    /** Native relationship/meta cache only; no per-result SQL replay.
+     * Missing cache or noncanonical numeric data means unknown, not false. */
+    private static function predicate_matches(array $node,string $kind,int $id):?bool {
+        if(isset($node['children'])){
+            $unknown=false;$or=$node['relation']==='OR';
+            foreach($node['children'] as $child){
+                $match=self::predicate_matches($child,$kind,$id);
+                if($match===null)$unknown=true;
+                elseif($match===$or)return $or;
+            }
+            return $unknown?null:!$or;
+        }
+        if($kind==='tax_query'){
+            $terms=get_object_term_cache($id,$node['taxonomy']);
+            if(!is_array($terms)||count($terms)>10000)return null;
+            $actual=[];
+            foreach($terms as $term){
+                if(!($term instanceof WP_Term)||$term->taxonomy!==$node['taxonomy'])return null;
+                $actual[]=(int)$term->term_taxonomy_id;
+            }
+            $hits=count(array_intersect($node['terms'],$actual));
+            return match($node['op']){
+                'IN'=>$hits>0,'NOT IN'=>$hits===0,'AND'=>$hits===count($node['terms']),
+                'EXISTS'=>count($actual)>0,'NOT EXISTS'=>count($actual)===0,default=>null
+            };
+        }
+        $meta=wp_cache_get($id,'post_meta');
+        if(!is_array($meta)||count($meta)>2000)return null;
+        // SQL's collation can match differently cased keys. Only exact cached
+        // keys are evaluated; absence is deliberately not a negative proof.
+        $values=$meta[$node['key']]??null;
+        foreach($meta as $key=>$unused)if(!is_string($key)||($key!==$node['key']&&
+            (strcasecmp(rtrim($key),$node['key'])===0||preg_match('/[^\x20-\x7e]/',$key))))return null;
+        if(!is_array($values)||!$values||count($values)>500)return null;
+        $unknown=false;$v=$node['values'];$op=$node['op'];
+        foreach($values as $value){
+            $n=self::integer_predicate_value($value,$node['unsigned'],$node['scale'],$node['precision']);
+            if($n===null){$unknown=true;continue;}
+            $match=match($op){
+                '='=>$n===$v[0],'!='=>$n!==$v[0],'>'=>$n>$v[0],'>='=>$n>=$v[0],'<'=>$n<$v[0],'<='=>$n<=$v[0],
+                'IN'=>in_array($n,$v,true),'NOT IN'=>!in_array($n,$v,true),
+                'BETWEEN'=>$n>=$v[0]&&$n<=$v[1],'NOT BETWEEN'=>$n<$v[0]||$n>$v[1],default=>false
+            };
+            if($match)return true;
+        }
+        return $unknown?null:false;
+    }
+
     private static function selector_observation(array $row,$items,?array $ids):array {
         $unknown=['state'=>'UNRESOLVED','selectors'=>[],'checked_items'=>0,'mismatched_items'=>0,'certifies_semantics'=>false];
         $selectors=$row['wp_selectors']??null;
         if(!is_array($selectors)||$ids===null||!$ids)return $unknown;
-        $mismatch=0;
+        $qualified=$selectors;
+        $compound=[];
+        foreach(['tax_query','meta_query'] as $kind){
+            if(!isset($selectors[$kind]))continue;
+            $matches=[];
+            foreach($ids as $id){
+                try{$match=self::predicate_matches($selectors[$kind],$kind,$id);}catch(Throwable $e){$match=null;}
+                if($match===null){unset($qualified[$kind]);continue 2;}
+                $matches[]=$match;
+            }
+            $compound[$kind]=$matches;
+        }
+        if(!$qualified)return $unknown;
+        $mismatch=0;$index=0;
         foreach($items as $post){
             if(isset($selectors['post_type'])&&!is_string($post->post_type??null))return $unknown;
             if(isset($selectors['post_parent'])&&!is_int($post->post_parent??null))return $unknown;
             if((isset($selectors['post_type'])&&!in_array($post->post_type,$selectors['post_type'],true))||
                (isset($selectors['post__in'])&&!isset($selectors['post__in'][$post->ID]))||
                (isset($selectors['post__not_in'])&&isset($selectors['post__not_in'][$post->ID]))||
-               (isset($selectors['post_parent'])&&$post->post_parent!==$selectors['post_parent']))$mismatch++;
+               (isset($selectors['post_parent'])&&$post->post_parent!==$selectors['post_parent'])||
+               (isset($compound['tax_query'])&&!$compound['tax_query'][$index])||
+               (isset($compound['meta_query'])&&!$compound['meta_query'][$index]))$mismatch++;
+            $index++;
         }
-        return ['state'=>$mismatch?'SELECTOR_MISMATCH':'SELECTORS_MATCH','selectors'=>array_keys($selectors),
+        return ['state'=>$mismatch?'SELECTOR_MISMATCH':'SELECTORS_MATCH','selectors'=>array_keys($qualified),
             'checked_items'=>count($ids),'mismatched_items'=>$mismatch,'certifies_semantics'=>false];
     }
 

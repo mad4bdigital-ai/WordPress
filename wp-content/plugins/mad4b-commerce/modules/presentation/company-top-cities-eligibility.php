@@ -265,3 +265,55 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     $context = get_queried_object();
     $q->final_query = mad4b_property_archive_scope_args($q->final_query, (array)($q->dynamic_query ?? []), $context);
 }, 1003);
+
+/** Resolve a canonical tour classification by its stable semantic slug and actual WPML family.
+ * Numeric IDs and the set of enabled languages are intentionally not configuration.
+ */
+if (!function_exists('mad4b_tour_type_family_ids')) {
+    function mad4b_tour_type_family_ids(string $slug): array {
+        global $wpdb;
+        if ($slug === '' || !taxonomy_exists('tour-types')) return [];
+        $anchors = $wpdb->get_results($wpdb->prepare(
+            "SELECT t.term_id,tt.term_taxonomy_id FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE tt.taxonomy='tour-types' AND t.slug=%s", $slug), ARRAY_A);
+        if (count((array)$anchors) !== 1) return [];
+        $anchor = $anchors[0];
+        $default = apply_filters('wpml_default_language', null);
+        if (!is_string($default) || $default === '') {
+            return defined('ICL_SITEPRESS_VERSION') ? [] : [(int)$anchor['term_id']];
+        }
+        $table = $wpdb->prefix . 'icl_translations';
+        $groups = $wpdb->get_results($wpdb->prepare(
+            "SELECT trid FROM `{$table}` WHERE element_type='tax_tour-types' AND element_id=%d", (int)$anchor['term_taxonomy_id']), ARRAY_A);
+        if (count((array)$groups) !== 1 || (int)$groups[0]['trid'] <= 0) return [];
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT tt.term_id,tt.term_taxonomy_id,w.language_code FROM {$wpdb->term_taxonomy} tt JOIN `{$table}` w ON w.element_id=tt.term_taxonomy_id AND w.element_type='tax_tour-types' WHERE tt.taxonomy='tour-types' AND w.trid=%d", (int)$groups[0]['trid']), ARRAY_A);
+        $ids = []; $langs = [];
+        foreach ((array)$rows as $row) {
+            $lang = (string)$row['language_code']; $id = (int)$row['term_id'];
+            if ($lang === '' || $id <= 0 || isset($langs[$lang]) || isset($ids[$id])) return [];
+            $langs[$lang] = true; $ids[$id] = $id;
+        }
+        if (!isset($langs[$default]) || !isset($ids[(int)$anchor['term_id']])) return [];
+        return array_values($ids);
+    }
+}
+add_action('jet-engine/query-builder/query/after-query-setup', static function($q) {
+    if (($q->query_id ?? '') !== 'mad4b-home-featured-combined-tours' || ($q->query_type ?? '') !== 'posts'
+        || !is_array($q->final_query ?? null) || array_values((array)($q->final_query['post_type'] ?? [])) !== ['tours-and-activities']) return;
+    $ids = mad4b_tour_type_family_ids('combined-tours');
+    // Identify the stored classification clause, not an unrelated interactive facet.
+    $base = array_values(array_filter((array)($q->query['tax_query'] ?? []), static function($row) {
+        return is_array($row) && ($row['taxonomy'] ?? '') === 'tour-types' && ($row['operator'] ?? 'IN') === 'IN';
+    }));
+    if (count($base) !== 1 || !isset($base[0]['_id']) || !$ids) {
+        $q->final_query['post__in'] = [0]; return;
+    }
+    $rows = [];
+    foreach ((array)($q->final_query['tax_query'] ?? []) as $row) {
+        if (!is_array($row)) continue;
+        if (($row['taxonomy'] ?? '') === 'tour-types' && ($row['_id'] ?? null) === $base[0]['_id']) continue;
+        $rows[] = $row;
+    }
+    $rows[] = ['taxonomy'=>'tour-types','field'=>'term_id','terms'=>$ids,'operator'=>'IN','include_children'=>false,'custom'=>true];
+    $q->final_query['tax_query'] = $rows;
+}, 1004);
