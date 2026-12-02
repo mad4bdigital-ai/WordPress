@@ -12,3 +12,11 @@ class GraphTest(unittest.TestCase):
         self.assertEqual({e['relation'] for e in result['edges']},{'CONTAINS','DECLARES_RELEASE_MEMBERSHIP','SUBSCRIBES'})
         self.assertEqual({f['classification'] for f in result['findings']},{'UNRESOLVED_OWNERSHIP','OVERLAPPING_RELEASE_MEMBERSHIP'})
         self.assertFalse(result['transfer_authorized']); self.assertFalse(result['ownership_certified'])
+    def test_declared_dependency_and_source_binding(self):
+        inventory={'source_commit':'a'*40,'gaps':[],'files':[]}
+        portability={'source_commit':'a'*40,'rows':[{'plugin':'consumer','declared_dependencies':[{'plugin':'provider','present_in_git':False}]}]}
+        result=m.build_graph(inventory,{'components':[]},portability)
+        self.assertEqual(result['edges'][0]['relation'],'DEPENDS_ON')
+        self.assertEqual(result['findings'][0]['classification'],'DEPENDENCY_RUNTIME_UNVERIFIED')
+        portability['source_commit']='b'*40
+        with self.assertRaises(ValueError): m.build_graph(inventory,{'components':[]},portability)
