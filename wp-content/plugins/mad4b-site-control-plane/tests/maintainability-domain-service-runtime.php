@@ -1,6 +1,6 @@
 <?php
 define( 'ABSPATH', __DIR__ );
-class WP_Error { private $code; private $data; public function __construct($code='',$message='',$data=null){$this->code=$code;$this->data=$data;} public function get_error_code(){return $this->code;} public function get_error_data(){return $this->data;} }
+class WP_Error { private $code; private $data; public function __construct($code='',$message='',$data=null){$this->code=$code;$this->data=$data;} public function get_error_code(){return $this->code;} public function get_error_data(){return $this->data;} public function add_data($data,$code=null){$this->data=$data;} }
 function is_wp_error($v){return $v instanceof WP_Error;}
 function sanitize_key($v){return strtolower(preg_replace('/[^a-z0-9_\-]/','',(string)$v));}
 function apply_filters($tag,$value){return $value;}
@@ -32,6 +32,11 @@ $release=MAD4B_SCP_Managed_Skills_Lease::release($option,$owner);
 check($release['state']==='LEASE_RELEASE_REPORTED'&&$release['cas_delete_reported']&&$release['option_absence_observed'],'release result not verified');
 check(!$release['worker_termination_verified']&&!$release['operation_effect_verified']&&!$release['authorizing']&&!$release['automatic_retry_allowed'],'release must not authorize retry or certify worker exit');
 check(!str_contains(serialize($release),$owner),'owner token exposed');
+$primary=new WP_Error('primary_failure','original',['checkpoint'=>'original']);
+$attached=MAD4B_SCP_Managed_Skills_Lease::attach_release_evidence($primary,$release);
+check($attached===$primary&&$attached->get_error_code()==='primary_failure'&&$attached->get_error_data()['checkpoint']==='original'&&$attached->get_error_data()['lease_release']===$release,'failure context preserved');
+check(MAD4B_SCP_Managed_Skills_Lease::attach_release_evidence(['state'=>'in_progress'],$release)===['state'=>'in_progress','lease_release'=>$release],'in-progress outcome preserves release evidence');
+
 check(array()===get_option($option,array()),'skills lease release failed');
 $lease=MAD4B_SCP_Managed_Skills_Lease::class;
 check($lease::status($option)===array('state'=>'IDLE','active'=>false,'read_only'=>true),'idle state');

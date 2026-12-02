@@ -73,6 +73,20 @@ final class MAD4B_SCP_Managed_Skills_Lease {
 		}
 		return new WP_Error( 'mad4b_remote_skill_reconciliation_busy', 'Managed Skill reconciliation already has an active durable lease.' );
 	}
+	/** Attach bounded release evidence without changing the primary outcome. */
+	public static function attach_release_evidence( $result, array $release ) {
+		if ( is_wp_error( $result ) ) {
+			$code = $result->get_error_code();
+			$data = $result->get_error_data( $code );
+			if ( ! is_array( $data ) ) $data = null === $data ? array() : array( 'original_error_data' => $data );
+			$data['lease_release'] = $release;
+			$result->add_data( $data, $code );
+		} elseif ( is_array( $result ) ) {
+			$result['lease_release'] = $release;
+		}
+		return $result;
+	}
+
 	/** Report the exact lease CAS result, never worker termination or effect settlement. */
 	public static function release( $option_name, $owner ) {
 		$out = array(

@@ -335,11 +335,13 @@ final class MAD4B_SCP_Optional_Governance_Remote {
         if ( is_wp_error( $checked ) || empty( $checked['verified'] )
             || (int) $checked['revision'] !== (int) $receipt['revision'] )
             return new WP_Error( 'mad4b_optional_remote_outcome_uncertain',
-                'Advisory option may have changed; inspect persisted readback and audit before retrying.' );
+                'Advisory option may have changed; inspect persisted readback and audit before retrying.',
+                array( 'lease_release'=>$receipt['lease_release'] ?? null, 'automatic_retry_allowed'=>false ) );
         return array( 'contract'=>self::RECEIPT_CONTRACT,
             'policy_id'=>$values['policy_id'], 'mode'=>$values['mode'],
             'plan_sha256'=>$plan['plan_sha256'], 'revision'=>$receipt['revision'],
             'readback_verified'=>true, 'audit_recorded'=>! empty( $receipt['audit_recorded'] ),
+            'lease_release'=>$receipt['lease_release'] ?? null,
             'preferences_mutated'=>! empty( $receipt['advisory_preferences_saved'] ),
             'no_change'=>! empty( $receipt['no_change'] ), 'authority_created'=>false,
             'executed_under_environment'=>(string) MAD4B_SCP_Site_Profile::current_environment(),
