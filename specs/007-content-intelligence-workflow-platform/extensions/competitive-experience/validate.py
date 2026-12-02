@@ -277,6 +277,47 @@ def matches_reviewed_g6_workflow_successor(repo: Path, path: str, raw: bytes,
     return False
 
 
+# Cache only an immutable Git witness, never a review decision. On reuse,
+# independently recheck current HEAD reachability and exact archived bytes.
+# The original --all search remains the fallback for any missing/stale witness.
+_ARCHIVE_WITNESSES = {}
+
+
+def matches_archived_git_bytes(repo: Path, path: str, raw: bytes,
+                               historic_sha: str, historic_bytes: object) -> bool:
+    key = (str(repo.resolve()), path, historic_sha, historic_bytes)
+    witness = _ARCHIVE_WITNESSES.get(key)
+
+    def exact(revision):
+        archived = subprocess.check_output(
+            ["git", "show", revision + ":" + path], cwd=repo,
+            stderr=subprocess.DEVNULL, timeout=8)
+        return ((historic_bytes is None or len(archived) == historic_bytes)
+                and hashlib.sha256(archived).hexdigest() == historic_sha
+                and archived != raw)
+
+    if witness:
+        try:
+            reachable = subprocess.run(
+                ["git", "merge-base", "--is-ancestor", witness, "HEAD"],
+                cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=8, check=False).returncode == 0
+            if reachable and exact(witness):
+                return True
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        _ARCHIVE_WITNESSES.pop(key, None)
+    for revision in subprocess.check_output(
+        ["git", "log", "--format=%H", "--all", "--", path],
+        cwd=repo, text=True, stderr=subprocess.DEVNULL, timeout=12).splitlines():
+        if exact(revision):
+            if len(_ARCHIVE_WITNESSES) >= 256:
+                _ARCHIVE_WITNESSES.clear()
+            _ARCHIVE_WITNESSES[key] = revision
+            return True
+    return False
+
+
 def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
                                          historic_sha: str, historic_bytes: object) -> bool:
     """G8 archive remains immutable; only an exact reviewed current Git blob qualifies."""
@@ -317,14 +358,7 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
                       and all((repo / t).is_file() for t in r["regression_tests"])), None)
         if not match:
             return False
-        for revision in subprocess.check_output(
-            ["git", "log", "--format=%H", "--all", "--", subject],
-            cwd=repo, text=True, stderr=subprocess.DEVNULL, timeout=12).splitlines():
-            original = subprocess.check_output(
-                ["git", "show", revision + ":" + subject], cwd=repo,
-                stderr=subprocess.DEVNULL, timeout=8)
-            if (historic_bytes is None or len(original) == historic_bytes) and hashlib.sha256(original).hexdigest() == historic_sha:
-                return original != raw
+        return matches_archived_git_bytes(repo, subject, raw, historic_sha, historic_bytes)
     except (OSError, ValueError, KeyError, TypeError, StopIteration,
             subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return False

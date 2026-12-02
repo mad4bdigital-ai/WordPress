@@ -248,5 +248,52 @@ class ReviewedInheritedScope(unittest.TestCase):
             self.check(DIAGNOSTIC)
 
 
+class ArchiveWitnessRegression(unittest.TestCase):
+    def test_cached_witness_revalidates_bytes_and_reachability(self):
+        import runpy
+        import subprocess
+        import tempfile
+        from unittest.mock import patch
+        helper = runpy.run_path(str(ROOT / VALIDATOR))["matches_archived_git_bytes"]
+        cache = helper.__globals__["_ARCHIVE_WITNESSES"]
+        with tempfile.TemporaryDirectory(prefix="archive-witness-") as tmp:
+            repo = Path(tmp)
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=repo, stderr=subprocess.DEVNULL).decode().strip()
+            git("init", "-q", "-b", "fixture")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            path = "sample.txt"
+            original = b"historic source bytes for test"
+            current = b"current source bytes for test"
+            (repo / path).write_bytes(original)
+            git("add", path)
+            git("commit", "-qm", "archive")
+            old = git("rev-parse", "HEAD")
+            (repo / path).write_bytes(current)
+            git("commit", "-qam", "current")
+            sha = hashlib.sha256(original).hexdigest()
+            key = (str(repo.resolve()), path, sha, len(original))
+            self.assertTrue(helper(repo, path, current, sha, len(original)))
+            self.assertEqual(cache[key], old)
+            with patch.object(subprocess, "check_output", wraps=subprocess.check_output) as observed:
+                self.assertTrue(helper(repo, path, current, sha, len(original)))
+                self.assertFalse(any(call.args[0][1] == "log" for call in observed.call_args_list))
+            self.assertFalse(helper(repo, path, current, "0" * 64, len(original)))
+            self.assertFalse(helper(repo, path, current, sha, len(original) + 1))
+            self.assertFalse(helper(repo, path, original, sha, len(original)))
+            cache[key] = git("rev-parse", "HEAD")
+            self.assertTrue(helper(repo, path, current, sha, len(original)))
+            self.assertEqual(cache[key], old)
+            git("checkout", "--orphan", "unrelated")
+            git("rm", "-f", path)
+            (repo / path).write_bytes(current)
+            git("add", path)
+            git("commit", "-qm", "unrelated root")
+            git("branch", "-D", "fixture")
+            self.assertFalse(helper(repo, path, current, sha, len(original)))
+            self.assertNotIn(key, cache)
+
+
 if __name__ == "__main__":
     unittest.main()
