@@ -35,7 +35,9 @@ export function collectListingResults(maxGrids=250){
    loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
    result_count:results,static_count:staticItems,unqualified_count:unqualified,
    identity_qualified_count:identityQualified,identity_mismatch_count:identityMismatch,
-   empty_marker:grid.classList.contains('jet-listing-not-found')});
+   empty_marker:grid.classList.contains('jet-listing-not-found'),
+   pagination:{native_page:integer(grid.getAttribute('data-mad4b-native-page'),1),native_pages:integer(grid.getAttribute('data-mad4b-native-pages'),1),
+    actual_page:integer(grid.getAttribute('data-page'),1),actual_pages:integer(grid.getAttribute('data-pages'),1)}});
  }
  return {contract:'mad4b.listing-result-observation.v1',complete:grids.length<=maxGrids,groups:rows};
 }
@@ -58,4 +60,21 @@ export function compareListingIdentity(row,settled=true){
  if(compareListingResult(row,settled)!=='passed')return 'unknown';
  if(row.identity_mismatch_count>0)return 'failed';
  return row.identity_qualified_count===row.result_count?'passed':'unknown';
+}
+
+
+// A lazy wrapper is a native pending state, not a result set with zero items.
+// Only count the wrappers; never inspect their signed settings or request data.
+export function collectLazyListingState(max=250){
+ const pending=[...document.querySelectorAll('.jet-listing-grid--lazy-load[data-lazy-load],.jet-listing.jet-listing-grid-loading')]
+  .filter(e=>!e.closest('.slick-cloned,.swiper-slide-duplicate'));
+ return {pending:Math.min(pending.length,max),complete:pending.length<=max};
+}
+
+export function compareListingPagination(row,initial=true){
+ if(!initial||row.query_id===null||row.marker_query_id!==row.query_id||row.query_count===null)return 'unknown';
+ if(row.empty_marker)return row.query_count===0?'not_applicable':'unknown';
+ const p=row.pagination;
+ if(!p||![p.native_page,p.native_pages,p.actual_page,p.actual_pages].every(v=>Number.isSafeInteger(v)&&v>0)||p.native_page>p.native_pages)return 'unknown';
+ return p.native_page===p.actual_page&&p.native_pages===p.actual_pages?'passed':'failed';
 }

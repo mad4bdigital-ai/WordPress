@@ -253,7 +253,7 @@ assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[]
 assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
 console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');
 
-import {collectListingResults,compareListingResult,compareListingIdentity} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -305,3 +305,20 @@ try{
  assert(!JSON.stringify(groups).includes('data-post-id'));
 }finally{delete globalThis.document;}
 console.log('PASS published post identity, order, substitutions, static exclusion and incomplete evidence');
+
+const pagedMarkers={...markers,'data-mad4b-native-page':'2','data-mad4b-native-pages':'5','data-page':'2','data-pages':'5'};
+globalThis.document={querySelectorAll:selector=>selector.includes('lazy-load')?[listingGrid({}),listingGrid({},[],false,true)]:[
+ listingGrid(pagedMarkers,[postItem(1,11,11),postItem(2,22,22)]),
+ listingGrid({...pagedMarkers,'data-page':'3'}),
+ listingGrid({...pagedMarkers,'data-mad4b-native-page':'6'}),
+ listingGrid(markers),
+ listingGrid({...markers,'data-mad4b-query-result-count':'0'},[],true)
+]};
+try{
+ const groups=collectListingResults().groups;
+ assert.deepEqual(groups.map(x=>compareListingPagination(x)),['passed','failed','unknown','unknown','not_applicable']);
+ assert.equal(compareListingPagination(groups[0],false),'unknown');
+ assert.deepEqual(collectLazyListingState(),{pending:1,complete:true});
+ assert.deepEqual(collectLazyListingState(0),{pending:0,complete:false});
+}finally{delete globalThis.document;}
+console.log('PASS native pagination markers, initial context and lazy pending inventory');

@@ -66,6 +66,14 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$row['query']];
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
+        if($receipt['count']>0){
+            $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $pages=filter_var($renderer->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if($page!==false&&$pages!==false&&$page<=$pages){
+                $attributes[]='data-mad4b-native-page="'.(string)$page.'"';
+                $attributes[]='data-mad4b-native-pages="'.(string)$pages.'"';
+            }
+        }
         return $attributes;
     }
 

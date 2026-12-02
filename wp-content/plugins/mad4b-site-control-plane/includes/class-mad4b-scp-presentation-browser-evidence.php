@@ -93,12 +93,26 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
             !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
         $groups=[];$complete=$raw['complete'];
-        $observed=[];$identities=[];
+        $observed=[];$identities=[];$paginations=[];$lazy_checks=[];
         foreach($checks as $check){
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
                 $observed[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_result_identity_parity')
                 $identities[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_pagination_parity')
+                $paginations[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_lazy_pending')
+                $lazy_checks[]=$check['status']??null;
+        }
+        $lazy=null;$initial=false;
+        if(array_key_exists('initial',$raw)||array_key_exists('lazy',$raw)){
+            $l=$raw['lazy']??null;
+            if(!is_bool($raw['initial']??null)||($raw['initial']&&!$raw['settled'])||
+                !is_array($l)||!is_int($l['pending']??null)||$l['pending']<0||$l['pending']>250||
+                !is_bool($l['complete']??null))return null;
+            $initial=$raw['initial'];
+            $lazy=['pending'=>$l['pending'],'complete'=>$l['complete']];
+            if($lazy_checks!==($lazy['pending']||!$lazy['complete']?['unknown']:[]))$complete=false;
         }
         foreach($raw['groups'] as $index=>$row){
             if(!is_array($row)||($row['ordinal']??null)!==$index+1)return null;
@@ -132,10 +146,29 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 if($status==='passed')$identity=$mismatch>0?'failed':($qualified===$clean['result_count']?'passed':'unknown');
                 if(($identities[$component]??[])!==[$identity])$complete=false;
             }
-            $groups[]=$clean+['status'=>$status,'identity_status'=>$identity];
+            $pagination='unknown';
+            if($lazy!==null){
+                $p=$row['pagination']??null;
+                if(!is_array($p))return null;
+                $pages=[];$qualified=true;
+                foreach(['native_page','native_pages','actual_page','actual_pages'] as $field){
+                    if(!array_key_exists($field,$p))return null;
+                    $v=$p[$field];
+                    if($v!==null&&(!is_int($v)||$v<1||$v>9007199254740991))return null;
+                    $pages[$field]=$v;$qualified=$qualified&&$v!==null;
+                }
+                $clean['pagination']=$pages;
+                if($initial&&$clean['query_id']!==null&&$clean['marker_query_id']===$clean['query_id']&&$clean['query_count']!==null){
+                    if($clean['empty_marker'])$pagination=$clean['query_count']===0?'not_applicable':'unknown';
+                    elseif($qualified&&$pages['native_page']<=$pages['native_pages'])
+                        $pagination=$pages['native_page']===$pages['actual_page']&&$pages['native_pages']===$pages['actual_pages']?'passed':'failed';
+                }
+                if(($paginations[$component]??[])!==($pagination==='not_applicable'?[]:[$pagination]))$complete=false;
+            }
+            $groups[]=$clean+['status'=>$status,'identity_status'=>$identity,'pagination_status'=>$pagination];
         }
         return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
-            'groups'=>$groups,'certifies_result_semantics'=>false];
+            'groups'=>$groups,'initial'=>$initial,'lazy'=>$lazy,'certifies_result_semantics'=>false];
     }
 
     /** An observed marker must still agree with the current native document.
