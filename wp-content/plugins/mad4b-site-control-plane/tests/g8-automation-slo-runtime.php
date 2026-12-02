@@ -103,6 +103,15 @@ g8_check($expired_view['integrity_valid']&&$expired_view['state']==='RECONCILIAT
     &&$expired_view['pending_count']===1&&!$expired_view['blind_retry_allowed'],'expired ticket must remain uncertain in status');
 g8_check($GLOBALS['g8_options'][$state_option]===$expired_state,'status mutated uncertain ticket');
 g8_check(MAD4B_SCP_Automation_SLO::admission($provider,$capability)['reason']==='expired_automation_outcome_uncertain','expired ticket must not reopen budget');
+$future_state=$saved_state;
+foreach($future_state['tickets'] as &$pending){$pending['started_at']=time()+120;$pending['expires_at']=time()+1320;}unset($pending);
+$future_state['seal']=MAD4B_SCP_G8_Record::seal($future_state);
+$GLOBALS['g8_options'][$state_option]=$future_state;
+$future_view=MAD4B_SCP_Automation_SLO::status();
+g8_check($future_view['integrity_valid']&&$future_view['state']==='RECONCILIATION_REQUIRED'
+    &&$future_view['clock_uncertain_pending_count']===1&&$future_view['pending_scopes'][0]['state']==='CLOCK_RECONCILIATION_REQUIRED'
+    &&$future_view['pending_scopes'][0]['retry_authorized']===false,'clock-uncertain ticket cannot authorize retry');
+g8_check($GLOBALS['g8_options'][$state_option]===$future_state,'clock status mutated pending ticket');
 $GLOBALS['g8_options'][$state_option]=$saved_state;
 $tainted_ticket = $ticket;
 $tainted_ticket['untrusted_payload'] = new G8_Test_Untrusted_Serialize();

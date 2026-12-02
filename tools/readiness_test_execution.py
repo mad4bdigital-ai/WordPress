@@ -529,6 +529,11 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php",
+    # Isolated in-memory SLO/maintenance and pure recovery projection fixtures.
+    "wp-content/plugins/mad4b-site-control-plane/tests/g8-automation-slo-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/runtime-maintenance-lease-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/recovery-lifecycle-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/runtime-recovery-workspace-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/capability-atlas-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php",
