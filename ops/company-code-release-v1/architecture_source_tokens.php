@@ -239,15 +239,27 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
         }
         if (in_array($t[0],[T_INCLUDE,T_INCLUDE_ONCE,T_REQUIRE,T_REQUIRE_ONCE],true)) {
             $j=$i+1; $wrapped=($tokens[$j]??null)==='('; if ($wrapped) $j++;
-            $base=$tokens[$j]??null; $path=$tokens[$j+2]??null;
-            $end=$tokens[$j+3]??null;
+            $base=$tokens[$j]??null; $levels=0;
+            if (is_array($base)&&$base[0]===T_STRING&&strtolower($base[1])==='dirname'
+                && ($tokens[$j+1]??null)==='(' && is_array($tokens[$j+2]??null)&&$tokens[$j+2][0]===T_DIR) {
+                $k=$j+3; $levels=1;
+                if (($tokens[$k]??null)===',') {
+                    $v=$tokens[$k+1]??null;
+                    if (!is_array($v)||$v[0]!==T_LNUMBER||!preg_match('/^[1-9][0-9]*$/D',$v[1])||(int)$v[1]>PHP_INT_SIZE*8) $levels=-1;
+                    else $levels=(int)$v[1];
+                    $k+=2;
+                }
+                if (($tokens[$k]??null)===')'&&$levels>0) $j=$k;
+                else $levels=-1;
+            } elseif (!is_array($base)||$base[0]!==T_DIR) $levels=-1;
+            $path=$tokens[$j+2]??null; $end=$tokens[$j+3]??null;
             $literal=null;
-            if (is_array($base)&&$base[0]===T_DIR&&($tokens[$j+1]??null)==='.'&&is_array($path)&&$path[0]===T_CONSTANT_ENCAPSED_STRING
+            if ($levels>=0&&($tokens[$j+1]??null)==='.'&&is_array($path)&&$path[0]===T_CONSTANT_ENCAPSED_STRING
                 && ($wrapped?$end===')':$end===';')) {
                 $value=substr($path[1],1,-1);
-                if (str_starts_with($value,'/')&&!str_contains($value,'\\')&&!str_contains($value,'$')) $literal=$value;
+                if (str_starts_with($value,'/')&&!str_contains($value,chr(92))&&!str_contains($value,'$')) $literal=$value;
             }
-            $emit('php_include','LOADS_CANDIDATE',$t[2],$literal,['include_kind'=>strtolower($t[1]),'path_base'=>'SOURCE_DIR']);
+            $emit('php_include','LOADS_CANDIDATE',$t[2],$literal,['include_kind'=>strtolower($t[1]),'path_base'=>'SOURCE_DIR','parent_levels'=>max(0,$levels),'lexical_guards'=>$guards[$i]??[]]);
             continue;
         }
         // Explicit global/FQN calls only. Aliases, methods, dynamic and namespaced fallback remain unresolved.

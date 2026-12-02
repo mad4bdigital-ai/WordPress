@@ -45,3 +45,16 @@ authority_assert('new provider language',$a['language'],'nl');
 authority_assert('new language document',MAD4B_SCP_Language_Authority::document_context(14,$a)['is_default_language'],true);
 authority_assert('distinct regional document',MAD4B_SCP_Language_Authority::document_context(15,$a)['is_default_language'],false);
 authority_assert('invalid language syntax',MAD4B_SCP_Language_Authority::language_key('en<script>'),null);
+
+// The real adapter surfaces default language evidence without changing its
+// native mutation guards or claiming that translation text is generated.
+class MAD4B_SCP_Adapter_Base {}
+require __DIR__.'/../includes/adapters/class-mad4b-scp-translation-bridge-adapter.php';
+$bridge=new MAD4B_SCP_Translation_Bridge_Adapter();
+$status=$bridge->translation_status();
+authority_assert('bridge default evidence',$status['default_language_authority']['language'],'nl');
+authority_assert('bridge preserves provider availability',$status['preferred_provider'],'wpml');
+authority_assert('bridge excludes text generation',$status['text_generation_in_scope'],false);
+authority_assert('bridge retains exact group guard',$status['exact_group_guards'],true);
+unset($GLOBALS['wpml_default']);
+authority_assert('bridge unresolved provider',$bridge->translation_status()['default_language_authority']['state'],'unresolved');

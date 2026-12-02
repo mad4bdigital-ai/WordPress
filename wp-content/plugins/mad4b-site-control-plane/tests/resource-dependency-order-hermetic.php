@@ -92,4 +92,8 @@ foreach(['listing:45','smart_filter:45'] as $key){
 dependency_check($c::observed_reverse_impact('elementor_template:45',$impact_nodes,$impact_edges)['family_counts']===['elementor_template'=>1],'template with same numeric ID has independent impact');
 dependency_check($c::observed_reverse_impact('query:404',$impact_nodes,$impact_edges)['consumers']===[],'missing diagnostic root never invents consumers');
 
+$refs=$c::authored_document_references($tree);
+$actual=array_map(static fn($r)=>$r['target_family'].':'.$r['reference'],$refs);sort($actual);
+dependency_check($actual===['elementor_template:45','elementor_template:78','elementor_template:79','elementor_template:80','listing:45'],'public document graph uses only typed native template and listing controls');
+dependency_check($c::authored_document_references([])===[],'empty definition has no invented references');
 echo "RESOURCE_DEPENDENCY_ORDER_HERMETIC: PASS".PHP_EOL;

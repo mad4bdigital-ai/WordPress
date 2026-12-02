@@ -29584,6 +29584,71 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-translation-bridge-adapter.php",
+      "source_blob_sha": "4c5ea309b1293978da848afe7354762293dd38c4",
+      "control_ids": [
+        "PROVIDERS-01",
+        "LOCALIZATION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Review added default-language evidence in existing translation status; native availability, unresolved provider, exact group guards and text-generation exclusion exercised. Existing mutation implementation is unchanged.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+      "source_blob_sha": "28e94b3339ccd8137b2084723780605a5393aad6",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Review typed authored references, exact local identity reverse impact and cycle handling; no inferred cross-site identity or execution. Multi-root discovery retains the original administrative read gate; live provider census remains unverified.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependency-identity.php",
+      "source_blob_sha": "8d682142540f2b45627a4ec19c66fdfaf896e2fc",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "PROVIDERS-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-native-capture-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Review semantic candidate matches, family isolation, duplicate/opaque review, exact native family capture, missing/invalid/throwing provider and existing administrative admission. No cross-site write qualification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php",
+      "source_blob_sha": "762b6f194b7f490eaf86641ae137212fb443d882",
+      "control_ids": [
+        "PLATFORM-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-expression-intelligence-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Review passive shortcode registry and expression parsing, typed query reference candidates, unknown/opaque expression classification and parser failure. Callback execution is excluded; live registry completeness not verified.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {

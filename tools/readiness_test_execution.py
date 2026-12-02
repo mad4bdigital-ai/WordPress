@@ -496,6 +496,9 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # No JetEngine provider, WordPress bootstrap, DB connection or write calls.
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-native-capture-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-expression-intelligence-hermetic.php",
     # Request-local authorization evidence and passive JetEngine provider
     # observation traits. Synthetic context only; no real provider or DB access.
     "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",

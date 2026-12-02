@@ -33,7 +33,7 @@ def build_graph(inventory, catalog, portability=None):
     declarations=defaultdict(set)
     symbol_definitions=defaultdict(set); symbol_references=[]; unresolved_symbols=0; unresolved_loads=[]
     source_paths={f["path"] for f in inventory["files"]}
-    definition_receipts=[]; bridge_candidates=[]
+    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list)
     def node(kind, key):
         identity=kind+':'+key
         nodes[identity]={'id':identity,'kind':kind,'key':key}
@@ -50,6 +50,7 @@ def build_graph(inventory, catalog, portability=None):
         edge(node('placement',file['placement']),source,'CONTAINS',blob=file['blob'])
         parts=PurePosixPath(path).parts
         test_candidate=any(part.lower() in ('test','tests','fixtures','__tests__') for part in parts[3:-1])
+        if not test_candidate: files_by_blob[file['blob']].append((path,file['placement']))
         for index, observation in enumerate(file['observations']):
             operation=observation['operation']
             provenance={'blob':file['blob'],'line':observation['line'],'source_role':'TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE','confidence':'LEXICAL_CANDIDATE','lexical_guards':observation.get('lexical_guards',[])}
@@ -68,7 +69,9 @@ def build_graph(inventory, catalog, portability=None):
                 continue
             if operation=='php_include':
                 literal=observation['literal']
-                destination=posixpath.normpath(posixpath.dirname(path)+literal) if literal is not None and observation.get('path_base')=='SOURCE_DIR' else None
+                base=posixpath.dirname(path)
+                for _ in range(observation.get('parent_levels',0)): base=posixpath.dirname(base)
+                destination=posixpath.normpath(base+literal) if base and literal is not None and observation.get('path_base')=='SOURCE_DIR' else None
                 if destination in source_paths:
                     edge(source,node('source_file',destination),'LOADS_CANDIDATE',**provenance,include_kind=observation.get('include_kind'))
                 else:
@@ -107,6 +110,10 @@ def build_graph(inventory, catalog, portability=None):
             edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),method_resolution=observation.get('method_resolution'))
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
+    identical_source_groups=[]
+    for blob,members in sorted(files_by_blob.items()):
+        if len({placement for _,placement in members})<2: continue
+        identical_source_groups.append({'blob':blob,'files':sorted(path for path,_ in members),'placements':sorted({placement for _,placement in members}),'classification':'IDENTICAL_CROSS_PLACEMENT_SOURCE','runtime_equivalence_verified':False,'removal_authorized':False})
     for source,symbol,provenance in symbol_references:
         providers=symbol_definitions.get(symbol,set())
         if len(providers)==1:
@@ -139,4 +146,4 @@ def build_graph(inventory, catalog, portability=None):
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
                 if not dependency['present_in_git']:
                     findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
-    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'compatibility_bridge_candidates':bridge_candidates,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
