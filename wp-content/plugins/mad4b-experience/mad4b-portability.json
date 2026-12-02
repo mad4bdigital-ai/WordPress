@@ -30,7 +30,11 @@
     "header-context-assets",
     "elementor-css-revision",
     "tour-navigation",
-    "tour-gallery"
+    "tour-gallery",
+    "brand-pattern-library",
+    "native-page-context",
+    "home-hero-copy",
+    "native-nested-tabs"
   ],
   "groups": {
     "presentation": 15,

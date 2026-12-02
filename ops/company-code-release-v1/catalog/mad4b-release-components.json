@@ -267,6 +267,42 @@
       "capabilities": [
         "native-presentation-module-owner"
       ]
+    },
+    {
+      "id": "mad4b-experience-native-presentation-bootstrap-owner",
+      "files": [
+        "wp-content/plugins/mad4b-experience/src/presentation/bootstrap.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/372-mad4b-footer-look-feel.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/375-mad4b-native-company-brand-context.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/brand-pattern-library.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/native-page-context.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/home-hero-copy.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/376-mad4b-header-context-assets.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/377-mad4b-elementor-css-revision.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/378-mad4b-native-nested-tabs.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/372-mad4b-footer-heading-tag.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/company-brand-context.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/brand-pattern-library/elementor-tag.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/native-page-context/elementor-tag.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/home-hero-copy/elementor-tag.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-market-country-search.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/mobile-native-navigation.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-footer.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-footer-interactions.js",
+        "wp-content/plugins/mad4b-experience/mad4b-portability.json"
+      ],
+      "capabilities": [
+        "theme-footer",
+        "company-brand-context",
+        "header-context-assets",
+        "elementor-css-revision",
+        "brand-pattern-library",
+        "native-page-context",
+        "home-hero-copy",
+        "native-nested-tabs"
+      ]
     }
   ]
 }
