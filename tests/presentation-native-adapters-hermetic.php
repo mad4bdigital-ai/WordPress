@@ -302,6 +302,28 @@ namespace {
    }
    $a::discard_listing_observation($render);
  }
+ $terms=[new WP_Term(21,'destinations'),new WP_Term(22,'destinations'),new WP_Term(23,'destinations')];
+ $termQuery=(object)['query_type'=>'terms'];
+ foreach(['match','tie','missing','extra','before','after','bad-score','wrong-taxonomy','cached','duplicate-entry'] as $mode){
+   $a::query_started($termQuery,$mode==='cached');
+   $a::observe_term_policy_entry($terms,$termQuery);
+   if($mode==='duplicate-entry')$a::observe_term_policy_entry($terms,$termQuery);
+   $input=$mode==='before'?array_reverse($terms):$terms;
+   if($mode==='wrong-taxonomy')$input=[new WP_Term(21,'other'),$terms[1],$terms[2]];
+   $output=match($mode){
+    'tie'=>[$terms[2],$terms[1],$terms[0]],
+    'missing'=>[$terms[1],$terms[0]],
+    'extra'=>[$terms[1],$terms[0],$terms[2],$terms[2]],
+    default=>[$terms[1],$terms[0],$terms[2]]
+   };
+   $a::observe_policy_transformation($termQuery,'destination_demand_order.v1',$input,$output,$mode==='bad-score'?[1,-1,1]:[1,2,1]);
+   $a::query_finished($mode==='after'?array_reverse($output):$output,$termQuery);
+   $r=$a::query_observation($termQuery)['policy_observation'];
+   $expected=match($mode){'match'=>'OWNER_POLICY_MATCH','tie','missing','extra'=>'OWNER_POLICY_MISMATCH','cached'=>null,default=>'UNRESOLVED'};
+   check(($r['state']??null)===$expected,'ranking '.$mode);
+   if($mode==='match')check($r['baseline']==='PROVIDER_FILTER_ENTRY'&&$r['identity_kind']==='destination_terms'&&$r['removed']===0&&!$r['certifies_pagination'],'ranking scope');
+ }
+ echo "NATIVE_DESTINATION_RANK_POLICY: PASS stable ties, membership, lifecycle and drift\n";
  echo "NATIVE_POLICY_CHAIN: PASS ordered stages, empty result, intermediate gap, mismatch, duplicate, unknown, late, cached and nested\n";
  echo "NATIVE_POLICY_TRANSFORMATION: PASS exact owner decisions, mismatch, before/after drift, duplicate and invalid receipts\n";
  echo "NATIVE_PAGE_DELTA: PASS omission, substitution, ordering, empty, duplicates, privacy and lifecycle\n";

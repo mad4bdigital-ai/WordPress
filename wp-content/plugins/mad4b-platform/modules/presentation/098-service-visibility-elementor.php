@@ -143,7 +143,7 @@ add_filter('jet-engine/query-builder/query/items',static function($items,$query)
  $service_types=['tours-and-activities'=>'tours','properties'=>'properties','units'=>'properties','property-rates'=>'properties','transportations'=>'transportations','transport-rates'=>'transportations','travel-visa'=>'visas'];
  // Record the actual decisions made by this owner, only when an
  // observer is registered. No second policy evaluation or result change.
- $observe=is_object($query)&&count($items)<=1000&&has_action('mad4b/native_query_policy/transformation');
+ $observe=is_object($query)&&($query->query_type??null)!=='terms'&&count($items)<=1000&&has_action('mad4b/native_query_policy/transformation');
  $decisions=[];
  $result=array_values(array_filter($items,static function($item)use($service_types,$observe,&$decisions){
   if($item instanceof WP_Post){$type=$item->post_type;}
