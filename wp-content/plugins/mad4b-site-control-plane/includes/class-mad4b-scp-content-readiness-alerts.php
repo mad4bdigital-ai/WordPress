@@ -39,6 +39,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
         add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
+        // Elementor saves Theme Builder rules through document metadata, independently of save_post.
+        foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
+            add_action($hook,array(__CLASS__,'browser_template_meta_changed'),100,4);
         // Taxonomy archives and term relationships can change without save_post.
         add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
         add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
@@ -62,6 +65,59 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if($new_status!=='publish'&&$old_status!=='publish')return;
         if($post->post_type==='elementor_library')self::queue_browser_recheck('template_status_changed',(int)$post->ID);
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_status_changed',0);
+    }
+    public static function browser_template_meta_changed($meta_id,$post_id,$meta_key,$value) {
+        if(!in_array($meta_key,['_elementor_conditions','_elementor_template_type'],true))return;
+        $post=get_post((int)$post_id);
+        if($post&&$post->post_type==='elementor_library'&&$post->post_status==='publish')
+            self::queue_browser_recheck('template_changed',(int)$post_id);
+    }
+    // Read Elementor's registered condition definitions, never evaluate them in REST context.
+    // An unresolved condition is evidence of incomplete scope, not an exclusion.
+    public static function browser_elementor_condition_inventory(int $id,array $languages):array {
+        $ids=[$id];$blockers=[];$documents=[];
+        foreach($languages as $language=>$data){
+            $translated=apply_filters('wpml_object_id',$id,'elementor_library',false,$language);
+            if($translated)$ids[]=(int)$translated;
+        }
+        $ids=array_values(array_unique($ids));sort($ids,SORT_NUMERIC);
+        $module_class='ElementorPro\\Modules\\ThemeBuilder\\Module';
+        try {
+            $module=class_exists($module_class)?$module_class::instance():null;
+            $manager=$module&&is_callable([$module,'get_conditions_manager'])?$module->get_conditions_manager():null;
+        }catch(Throwable $e){$module=null;$manager=null;}
+        foreach($ids as $template_id){
+            $post=get_post($template_id);
+            if(!$post||$post->post_type!=='elementor_library'){
+                $blockers[]='elementor_translation_document_unavailable:'.$template_id;continue;
+            }
+            $raw=get_post_meta($template_id,'_elementor_conditions',true);
+            $entry=['id'=>$template_id,'status'=>$post->post_status,'type'=>get_post_meta($template_id,'_elementor_template_type',true),'raw'=>$raw,'location'=>null,'conditions'=>[]];
+            if($raw!==''&&!is_array($raw)){
+                $blockers[]='elementor_conditions_malformed:'.$template_id;
+            }elseif(is_array($raw)&&$raw){
+                try {
+                    $document=$module&&is_callable([$module,'get_document'])?$module->get_document($template_id):null;
+                    if(!$document||!$manager||!is_callable([$manager,'get_document_conditions'])||!is_callable([$manager,'get_condition'])||!is_callable([$document,'get_location']))
+                        throw new RuntimeException('native_condition_api_unavailable');
+                    $entry['location']=$document->get_location();
+                    $parsed=$manager->get_document_conditions($document);
+                    if(!is_string($entry['location'])||$entry['location']===''||!is_array($parsed)||count($parsed)!==count($raw))
+                        throw new RuntimeException('native_condition_inventory_invalid');
+                    $entry['conditions']=$parsed;
+                    foreach($parsed as $rule){
+                        if(!is_array($rule)||!in_array($rule['type']??null,['include','exclude'],true)||
+                            !is_string($rule['name']??null)||$rule['name']===''||
+                            !$manager->get_condition($rule['name'])||
+                            (!empty($rule['sub_name'])&&(!is_string($rule['sub_name'])||!$manager->get_condition($rule['sub_name'])))){
+                            $blockers[]='elementor_condition_unregistered_or_invalid:'.$template_id;
+                        }
+                    }
+                }catch(Throwable $e){$blockers[]='elementor_native_condition_inventory_unavailable:'.$template_id;}
+            }
+            $documents[]=$entry;
+        }
+        return ['documents'=>$documents,'blockers'=>array_values(array_unique($blockers))];
     }
     public static function browser_term_changed($term_id,$term_taxonomy_id,$taxonomy) {
         if(is_string($taxonomy)&&taxonomy_exists($taxonomy)&&is_taxonomy_viewable($taxonomy))
@@ -188,7 +244,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $snapshot['next_cursor']=$cursor+$limit<$total?$cursor+$limit:null;
             return $snapshot;
         }
-        $urls=[];$blockers=[];$nodes=[];$conditions=[];
+        $urls=[];$blockers=[];$nodes=[];$conditions=[];$elementor_inventory=[];
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
         $add(home_url('/'));
         // Resolve WPML languages once per inventory, not once for every post and term.
@@ -311,8 +367,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             // Never claim exhaustive Elementor scope without runtime evaluation.
             $impact_post=get_post($id);
             if(!$impact_post)$blockers[]='impact_object_unavailable';
-            elseif($impact_post->post_type==='elementor_library')
+            elseif($impact_post->post_type==='elementor_library'){
+                $elementor_inventory=self::browser_elementor_condition_inventory($id,$languages);
+                $blockers=array_merge($blockers,$elementor_inventory['blockers']);
+                // Native rule discovery is not proof of front-end evaluation or rendering.
                 $blockers[]='elementor_display_conditions_not_verified';
+            }
         }
         foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row)$add($row['page']??null);
         $trusted_origins=MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins();$rejected_urls=0;
@@ -326,10 +386,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if($rejected_urls)$blockers[]='public_url_scope_rejected:'.$rejected_urls;
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
         $snapshot=['all_pages'=>$urls,'total'=>$total,
-            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,
+            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,'elementor_condition_inventory'=>$elementor_inventory,
             // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
-            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins]))];
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory]))];
         $request_snapshots[$id]=$snapshot;
         unset($snapshot['all_pages']);
         return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
