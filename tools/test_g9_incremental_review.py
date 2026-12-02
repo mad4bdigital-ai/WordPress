@@ -69,6 +69,22 @@ class ReviewTests(unittest.TestCase):
             history.assert_called_once()
             sizes.assert_called_once()
 
+    def test_local_blob_metadata_shared_without_fetch(self):
+        a,b,c="a"*40,"b"*40,"c"*40
+        raw=(a+" blob 25\n"+b+" blob 40\n"+c+" commit 200\n").encode()
+        cache={}
+        with patch.object(g,"git",return_value=raw) as read:
+            self.assertEqual(g.candidate_sizes(".",{a:"x",c:"y"},cache),{a:25})
+            self.assertEqual(g.candidate_sizes(".",{b:"z"},cache),{b:40})
+            read.assert_called_once_with(".","cat-file","--batch-all-objects","--unordered",
+                "--batch-check=%(objectname) %(objecttype) %(objectsize)")
+
+    def test_missing_objects_do_not_claim_complete_negative_lookup(self):
+        with patch.object(g,"history_candidates",return_value={"b"*40:"a"*40}),patch.object(g,"candidate_sizes",return_value={}),patch.object(g,"blob") as read:
+            with self.assertRaises(g.HistoricalObjectsUnavailable):
+                g.baseline(".","c"*40,"fixture",{"sha256":"d"*64,"bytes":40},{})
+            read.assert_not_called()
+
     def test_one_timed_out_file_retains_other_evidence(self):
         import json
         a=g.BASE+"/mad4b-site-control-plane.php"

@@ -48,19 +48,24 @@ def history_candidates(repo,commit,path,*,full=True):
                 candidates.setdefault(match[2].decode(),current)
     return candidates
 
-def candidate_sizes(repo,candidates):
-    """One Git object metadata request; never read unrelated blob contents."""
+class HistoricalObjectsUnavailable(RuntimeError):
+    """Reachable history references objects not available locally."""
+
+def candidate_sizes(repo,candidates,history_cache=None):
+    """Reuse local object metadata without fetching every historical blob."""
     if not candidates:return {}
-    result=subprocess.check_output(
-        ["git","-C",str(repo),"cat-file","--batch-check=%(objectname) %(objecttype) %(objectsize)"],
-        input=("".join(oid+"\n" for oid in candidates)).encode(),
-        stderr=subprocess.DEVNULL,timeout=15)
-    sizes={}
-    for line in result.splitlines():
-        match=re.fullmatch(rb"([a-f0-9]{40}) blob ([0-9]+)",line)
-        if match and match[1].decode() in candidates:
-            sizes[match[1].decode()]=int(match[2])
-    return sizes
+    history_cache={} if history_cache is None else history_cache
+    key=("local-object-sizes",str(repo))
+    if key not in history_cache:
+        raw=git(repo,"cat-file","--batch-all-objects","--unordered",
+                "--batch-check=%(objectname) %(objecttype) %(objectsize)")
+        index={}
+        for line in raw.splitlines():
+            match=re.fullmatch(rb"([a-f0-9]{40}) blob ([0-9]+)",line)
+            if match:index[match[1].decode()]=int(match[2])
+        history_cache[key]=index
+    index=history_cache[key]
+    return {oid:index[oid] for oid in candidates if oid in index}
 
 def baseline(repo,commit,path,record,cache,history_cache=None):
     # Try inexpensive simplified history, then reachable merge-side history.
@@ -70,13 +75,15 @@ def baseline(repo,commit,path,record,cache,history_cache=None):
     if type(size) is not int or not 20<size<=2_000_000:return None,None
     history_cache={} if history_cache is None else history_cache
     seen=set()
+    missing_objects=set()
     for full in (False,True):
         key=(str(repo),commit,path,full)
         if key not in history_cache:
             candidates=history_candidates(repo,commit,path,full=full)
-            sizes=candidate_sizes(repo,candidates)
+            sizes=candidate_sizes(repo,candidates,history_cache)
             history_cache[key]=(candidates,sizes)
         candidates,sizes=history_cache[key]
+        missing_objects.update(set(candidates)-set(sizes))
         for oid,ancestor in candidates.items():
             if oid in seen or sizes.get(oid)!=size:continue
             seen.add(oid)
@@ -86,6 +93,7 @@ def baseline(repo,commit,path,record,cache,history_cache=None):
                 continue
             if observed_oid==oid and (sha(old),len(old))==(record["sha256"],size):
                 return ancestor,old
+    if missing_objects:raise HistoricalObjectsUnavailable("Reachable blob metadata is not locally available")
     return None,None
 
 def workflow_delta(before,after,tests):
@@ -148,7 +156,7 @@ def review(repo,commit,*,family="g9",cache=None,history_cache=None):
             rows.append(dict(row,state="EXACT_MATCH",regression_paths=[]));continue
         try:
             old_commit,old=baseline(repo,commit,path,record,cache,history_cache)
-        except (OSError,subprocess.SubprocessError) as exc:
+        except (OSError,subprocess.SubprocessError,HistoricalObjectsUnavailable) as exc:
             rows.append(dict(row,state="HISTORICAL_LOOKUP_INCOMPLETE",
                              historical_commit=None,regression_paths=g9_tests,
                              observation_error=type(exc).__name__))
