@@ -275,3 +275,70 @@ def reconcile_runtime_policies(graph, packets):
                          'placement_candidate':exact[0]['placement'] if len(exact)==1 else None})
         reports.append({'events':rows,'object_count':len(objects),'unresolved':packet['unresolved'],'truncated':packet['truncated']})
     return {'contract':'mad4b.native-policy-runtime-review.v1','source_commit':graph['source_commit'],'observations':reports,'coverage_complete':False,'ownership_certified':False,'qualification_supported':False,'authorizing':False}
+
+
+def correlate_legacy_runtime(retirement, observations):
+    """Join recorded included paths with source candidates, not proof of byte parity.
+
+    Inputs are historical or current host observations. A missing path in one
+    PHP request is not proof that it is unused by other request channels.
+    """
+    from urllib.parse import urlsplit
+    from pathlib import PurePosixPath
+    if retirement.get('contract') != 'mad4b.architecture.legacy-file-retirement-review.v1' or not _match(BLOB, retirement.get('source_commit')):
+        raise ValueError('INVALID_RETIREMENT_SOURCE')
+    if not isinstance(observations, (list,tuple)) or not observations:
+        raise ValueError('RUNTIME_OBSERVATIONS_REQUIRED')
+    def valid_path(p):
+        return (_match(PATH,p) and '..' not in p.split('/') and '.' not in p.split('/') and '//' not in p)
+    def legacy(p):
+        return p.startswith('wp-content/mu-plugins/') or bool(set(PurePosixPath(p).parts[3:-1]) & {'legacy-mu-tree','portable-modules'})
+    rows={r['source_file'].removeprefix('source_file:'):r for r in retirement['files']}
+    results=[]; seen=set()
+    for packet in observations:
+        if not isinstance(packet,dict) or packet.get('contract')!='mad4b.legacy-runtime-path-observation.v1' or packet.get('coverage_complete') is not False:
+            raise ValueError('INVALID_RUNTIME_OBSERVATION')
+        site=packet.get('site'); env=packet.get('environment'); stamp=packet.get('observed_epoch'); digest=packet.get('observation_sha256')
+        if not isinstance(site,str) or not isinstance(env,str) or not env or type(stamp) is not int or stamp<=0 or not _match(DIGEST,digest):
+            raise ValueError('INVALID_RUNTIME_IDENTITY')
+        url=urlsplit(site)
+        if url.scheme not in ('http','https') or not url.hostname or url.username or url.password or url.query or url.fragment:
+            raise ValueError('INVALID_RUNTIME_SITE')
+        identity=(site.rstrip('/'),env)
+        if identity in seen: raise ValueError('DUPLICATE_SITE_OBSERVATION')
+        seen.add(identity)
+        included=packet.get('included')
+        if not isinstance(included,list) or any(not valid_path(p) for p in included) or len(included)!=len(set(included)):
+            raise ValueError('INVALID_INCLUDED_PATHS')
+        included=set(included); reflected=defaultdict(list)
+        for group in ('functions','classes'):
+            symbols=packet.get(group,{})
+            if not isinstance(symbols,dict): raise ValueError('INVALID_SYMBOL_OBSERVATION')
+            for name,path in symbols.items():
+                if not isinstance(name,str) or not _match(SYMBOL,name.lower()) or (path is not None and (not valid_path(path) or path not in included)):
+                    raise ValueError('INVALID_REFLECTED_OWNER')
+                if path: reflected[path].append({'symbol':name,'kind':group})
+        files=[]; counts=defaultdict(int)
+        for path in sorted(p for p in included if legacy(p)):
+            source=rows.get(path)
+            peers=[]; loaded=[]; coverage=[]
+            if source:
+                peers=sorted({p.removeprefix('source_file:') for p in source['native_peer_candidates']} | {p.removeprefix('source_file:') for p in source['identical_native_file_candidates']})
+                loaded=[p for p in peers if p in included]
+                for responsibility in source['responsibilities']:
+                    candidates=[p.removeprefix('source_file:') for p in responsibility['native_peer_candidates']]
+                    coverage.append({'resource':responsibility['resource'],'role':responsibility['role'],'loaded_peer_candidates':[p for p in candidates if p in included]})
+            if source is None: state='LIVE_PATH_OUTSIDE_SOURCE_REVIEW'
+            elif not loaded: state='NO_NATIVE_PEER_OBSERVED_LOADED'
+            elif not coverage or any(not r['loaded_peer_candidates'] for r in coverage): state='PARTIAL_NATIVE_PEER_OBSERVED'
+            else: state='ALL_LEXICAL_PEERS_OBSERVED_LOADED'
+            counts[state]+=1
+            files.append({'path':path,'state':state,'source_path_matched':source is not None,'source_blob':source.get('blob') if source else None,
+                'native_peer_candidates':peers,'loaded_peer_candidates':loaded,'responsibilities':coverage,
+                'reflected_symbols':sorted(reflected[path],key=lambda x:(x['kind'],x['symbol'])),
+                'source_bytes_verified':False,'functional_parity_verified':False,'removal_authorized':False})
+        results.append({'site':identity[0],'environment':env,'observed_epoch':stamp,'observation_sha256':digest,
+            'included_count':len(included),'loaded_legacy_count':len(files),'counts':dict(sorted(counts.items())),
+            'files':files,'source_revision_matches_live':False,'coverage_complete':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.legacy-runtime-correlation.v1','source_commit':retirement['source_commit'],
+        'sites':results,'coverage_complete':False,'functional_parity_verified':False,'removal_authorized':False}

@@ -5,7 +5,7 @@ import sys
 import subprocess
 from pathlib import Path
 from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
-from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies
+from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
 from architecture_impact import analyze, review_ajax_effects
@@ -156,7 +156,7 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--repo',required=True,type=Path); p.add_argument('--commit',required=True); p.add_argument('--claims-path'); p.add_argument('--output',required=True,type=Path); p.add_argument('--cache-dir',type=Path)
     p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path); p.add_argument('--runtime-stacks',type=Path); p.add_argument('--runtime-effects',type=Path)
-    p.add_argument('--runtime-policies',type=Path); p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
+    p.add_argument('--legacy-runtime-observations',type=Path); p.add_argument('--runtime-policies',type=Path); p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
     args=p.parse_args()
     if bool(args.configuration_snapshot)!=bool(args.configuration_identity) or (args.configuration_snapshot and args.focus_symbol):raise ValueError('FULL_CONFIGURATION_SNAPSHOT_AND_IDENTITY_REQUIRED')
     if (args.observed_callables or args.runtime_stacks or args.runtime_effects) and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
@@ -166,12 +166,17 @@ if __name__=='__main__':
         if args.runtime_policies:
             if 'graph' not in result:raise ValueError('POLICY_SOURCE_GRAPH_REQUIRED')
             result['runtime_policy_review']=reconcile_runtime_policies(result['graph'],json.loads(args.runtime_policies.read_text()))
+        if args.legacy_runtime_observations:
+            if 'legacy_file_retirement' not in result:raise ValueError('LEGACY_SOURCE_REVIEW_REQUIRED')
+            result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
     result=review(args.repo,args.commit,args.claims_path,args.cache_dir,lambda event: print(json.dumps(event),file=sys.stderr,flush=True))
     if args.runtime_policies:
         result['runtime_policy_review']=reconcile_runtime_policies(result['graph'],json.loads(args.runtime_policies.read_text()))
+    if args.legacy_runtime_observations:
+        result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
     if args.configuration_snapshot:
         result['configuration_ownership']=review_configuration(result['graph'],json.loads(args.configuration_snapshot.read_text()),json.loads(args.configuration_identity.read_text()))
     args.output.write_text(json.dumps(result,ensure_ascii=True))

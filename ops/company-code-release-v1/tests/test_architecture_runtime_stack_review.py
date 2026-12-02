@@ -48,3 +48,32 @@ class StackReviewTest(unittest.TestCase):
             self.assertFalse(r['transfer_authorized'])
             p['samples'][0]['frames'][0]['blob']='f'*40
             with self.assertRaises(ValueError):focused_review(root,sha,[p['hook']],runtime_stacks=[p])
+
+class LegacyRuntimeCorrelationTest(unittest.TestCase):
+    def fixture(self):
+        old='wp-content/mu-plugins/old.php'; peer='wp-content/plugins/owner/native.php'; missing='wp-content/plugins/owner/other.php'; extra='wp-content/plugins/owner/legacy-mu-tree/local.php'
+        report={'contract':'mad4b.architecture.legacy-file-retirement-review.v1','source_commit':'a'*40,'files':[{'source_file':'source_file:'+old,'blob':'b'*40,'native_peer_candidates':['source_file:'+peer,'source_file:'+missing],'identical_native_file_candidates':[],'responsibilities':[{'resource':'php_function:one','role':'implementation','native_peer_candidates':['source_file:'+peer]},{'resource':'style_handle:two','role':'registration','native_peer_candidates':['source_file:'+missing]}]}]}
+        p={'contract':'mad4b.legacy-runtime-path-observation.v1','site':'https://fixture.invalid/','environment':'staging','observed_epoch':100,'observation_sha256':'c'*64,'coverage_complete':False,'included':[old,peer,extra],'functions':{'one':old},'classes':{}}
+        return report,p,old,peer,missing,extra
+    def test_partial_loaded_and_unknown_path(self):
+        from architecture_runtime_review import correlate_legacy_runtime
+        report,p,old,peer,missing,extra=self.fixture();r=correlate_legacy_runtime(report,[p]);rows={x['path']:x for x in r['sites'][0]['files']}
+        self.assertEqual(rows[old]['state'],'PARTIAL_NATIVE_PEER_OBSERVED')
+        self.assertEqual(rows[old]['reflected_symbols'],[{'symbol':'one','kind':'functions'}])
+        self.assertEqual(rows[extra]['state'],'LIVE_PATH_OUTSIDE_SOURCE_REVIEW')
+        self.assertFalse(rows[old]['source_bytes_verified']);self.assertFalse(r['removal_authorized'])
+    def test_all_loaded_is_not_functional_parity(self):
+        from architecture_runtime_review import correlate_legacy_runtime
+        report,p,old,peer,missing,extra=self.fixture();p['included'].append(missing)
+        r=correlate_legacy_runtime(report,[p]);row=next(x for x in r['sites'][0]['files'] if x['path']==old)
+        self.assertEqual(row['state'],'ALL_LEXICAL_PEERS_OBSERVED_LOADED');self.assertFalse(row['removal_authorized']);self.assertFalse(row['functional_parity_verified'])
+        p['included'].remove(peer);p['included'].remove(missing)
+        row=next(x for x in correlate_legacy_runtime(report,[p])['sites'][0]['files'] if x['path']==old)
+        self.assertEqual(row['state'],'NO_NATIVE_PEER_OBSERVED_LOADED')
+    def test_identity_and_invalid_paths(self):
+        from architecture_runtime_review import correlate_legacy_runtime
+        report,p,old,peer,missing,extra=self.fixture()
+        for bad in (dict(p,included=[old,'wp-content/plugins/../secret.php']),dict(p,functions={'one':missing}),dict(p,coverage_complete=True),dict(p,site='https://fixture.invalid/?secret=x')):
+            with self.assertRaises(ValueError):correlate_legacy_runtime(report,[bad])
+        with self.assertRaises(ValueError):correlate_legacy_runtime(report,[p,p])
+        p2=dict(p,site='https://other.invalid/',environment='production');self.assertEqual(len(correlate_legacy_runtime(report,[p,p2])['sites']),2)
