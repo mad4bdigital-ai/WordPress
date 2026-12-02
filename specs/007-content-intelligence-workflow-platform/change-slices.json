@@ -10327,6 +10327,19 @@
       "path_globs": [
         "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1113-platform-native-presentation-assets",
+      "semantic_unit": "Relocate original shared header and navigation stylesheet bytes into the owning Platform native asset directory; remove MU path dependency and verify stable handles.",
+      "revert_boundary": "Revert both asset moves, enqueue callbacks, version bump and isolated regression together.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/assets/presentation/header-control-appearance.css",
+        "wp-content/plugins/mad4b-platform/assets/presentation/product-navigation.css",
+        "wp-content/plugins/mad4b-platform/tests/native-presentation-asset-owner-hermetic.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
