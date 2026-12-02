@@ -33,3 +33,5 @@ The current implementation sends GET requests to WordPress's public `wp-cron.php
 Future hardening: validate URLs strictly (HTTPS, no redirects to unapproved hosts), run with an unprivileged systemd identity, add delivery metrics and a signed REST endpoint if callback-level readback is needed. Do not treat HTTP 200 as job completion.
 
 Health review requires a non-empty set of sites, at least 24 actual hours, every observed site in every sample, no ERROR/LATE/unknown state, and no sampling gap exceeding 900 seconds (three five-minute periods, configurable with `--max-gap-seconds`). A review-ready report is not callback-level certification. Run all hermetic checks with `python3 -m unittest discover -s ops/mad4b-cloud-cron -p 'test_*.py'`.
+
+Observation scope is derived from enabled entries in the validated `sites.json` for the selected `--environment` (default staging). `--sites-config` allows an explicit configuration path. Missing, unexpected, empty or invalid site scope prevents readiness; this checks current configuration membership, not historical configuration identity or authoritative registry enrollment.
