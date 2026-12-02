@@ -49,3 +49,63 @@ if errors:
     raise SystemExit("\n".join(f"release verdict publish-gate contract: FAIL: {e}" for e in errors))
 
 print("release verdict publish-gate contract: PASS")
+
+# Execute the exact embedded adapter validation, never the publication steps.
+import hashlib
+import json
+import tempfile
+import textwrap
+import zipfile
+
+start = "          # The already verified exact Control Plane ZIP binds the reviewed"
+end = "          runtime_release_set = {"
+block = text.split(start, 1)[1].split(end, 1)[0]
+block = compile(textwrap.dedent(start + block), "<adapter-artifact-gate>", "exec")
+config = Path("wp-content/plugins/mad4b-site-control-plane/config")
+catalog = json.loads((config / "certified-provider-profiles.json").read_text())
+policy = json.loads((config / "runtime-release-policy.json").read_text())
+
+def scenario(version, url, mutation=None):
+    with tempfile.TemporaryDirectory(prefix="mad4b-adapter-gate-") as temp:
+        root = Path(temp)
+        control = root / "control.zip"
+        data = b"isolated adapter artifact for release gate regression"
+        archive = root / f"mcp-adapter-{version}.zip"
+        archive.write_bytes(data)
+        digest = hashlib.sha256(data).hexdigest()
+        cat = json.loads(json.dumps(catalog))
+        pol = json.loads(json.dumps(policy))
+        prof = cat["providers"]["mcp_adapter"][version]
+        prof.update(version=version, archive_sha256=digest, archive_bytes=len(data), package_url=url)
+        env = dict(root=root, control=control, adapter_version=version,
+                   adapter_sha=digest, adapter_bytes=len(data), adapter_url=url,
+                   hashlib=hashlib, json=json)
+        if mutation:
+            mutation(cat, pol, prof, env, archive)
+        with zipfile.ZipFile(control, "w") as z:
+            base = "mad4b-site-control-plane/config/"
+            z.writestr(base + "certified-provider-profiles.json", json.dumps(cat))
+            z.writestr(base + "runtime-release-policy.json", json.dumps(pol))
+        exec(block, env)
+
+urls = {v: p["package_url"] for v, p in catalog["providers"]["mcp_adapter"].items()}
+for v in ("0.7.0", "0.7.1"):
+    scenario(v, urls[v])
+    print("PASS certified source shape " + v)
+cases = [
+    ("unreviewed URL", lambda c,p,r,e,a: e.update(adapter_url="https://example.invalid/plugin.zip")),
+    ("catalog digest mismatch", lambda c,p,r,e,a: r.update(archive_sha256="0"*64)),
+    ("catalog size mismatch", lambda c,p,r,e,a: r.update(archive_bytes=e["adapter_bytes"]+1)),
+    ("catalog policy mismatch", lambda c,p,r,e,a: p.update(provider="unknown")),
+    ("unknown profile", lambda c,p,r,e,a: c["providers"]["mcp_adapter"].pop(e["adapter_version"])),
+    ("tampered package", lambda c,p,r,e,a: a.write_bytes(b"x"*e["adapter_bytes"])),
+    ("missing package", lambda c,p,r,e,a: a.unlink()),
+    ("arbitrary catalog URL", lambda c,p,r,e,a: (r.update(package_url="https://example.invalid/plugin.zip"),e.update(adapter_url="https://example.invalid/plugin.zip"))),
+]
+for name, mutation in cases:
+    try:
+        scenario("0.7.1", urls["0.7.1"], mutation)
+    except SystemExit:
+        print("PASS rejected " + name)
+    else:
+        raise SystemExit("FAIL adapter gate accepted " + name)
