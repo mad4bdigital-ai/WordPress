@@ -22,5 +22,13 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(result['files'][0]['observations'][0]['literal'],'init')
             self.assertFalse(result['ownership_certified']); self.assertEqual(result['gaps'],[])
             with self.assertRaises(ValueError): module.inventory(root,'HEAD')
+            events=[]; cache=root/'cache'
+            first=module.inventory(root,sha,cache_dir=cache,progress=events.append)
+            second=module.inventory(root,sha,cache_dir=cache,progress=events.append)
+            self.assertEqual(first['persistent_cache_hits'],0)
+            self.assertEqual(second['persistent_cache_hits'],1)
+            self.assertEqual(first['files'],second['files'])
+            self.assertEqual(events[-1]['processed'],2)
+            self.assertEqual(events[-1]['total'],2)
 
 if __name__=='__main__': unittest.main()
