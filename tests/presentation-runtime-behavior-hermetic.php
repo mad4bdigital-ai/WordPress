@@ -46,3 +46,14 @@ $GLOBALS['test_adapters']=['custom'=>static fn($component,$context)=>$e];
 check($integrity::evaluate_runtime_behavior(['provider'=>'custom','component_key'=>$e['component_key']],['context_digest'=>$e['context_digest']],$a)['result']['classification']==='VERIFIED_VISIBLE','registered provider');
 check($integrity::evaluate_runtime_behavior(['provider'=>'custom','component_key'=>'different'],['context_digest'=>$e['context_digest']],$a)['result']['classification']==='UNRESOLVED','adapter identity mismatch');
 echo 'PRESENTATION_RUNTIME_BEHAVIOR: PASS '.count($cases)." comparator cases, typed data, native metadata, provider registration\n";
+
+$n=['widgetType'=>'nested-tabs','id'=>'tabs','settings'=>['tabs'=>[['_id'=>'ta','tab_title'=>'A'],['_id'=>'tb','tab_title'=>'B']],'tabs_direction'=>'horizontal'],'elements'=>[['id'=>'a','settings'=>['local'=>'A']],['id'=>'b','settings'=>['local'=>'B']]]];
+foreach([[true,true,'unchanged',['a','b']],[true,false,'projected',['a']],[false,true,'projected',['b']],[false,false,'empty',[]]] as [$a,$b,$state,$ids]){
+ $r=$c::project_nested_tabs($n,['a'=>$a?'allow':'deny','b'=>$b?'allow':'deny']);
+ check($r['state']===$state,'state');check(array_column($r['node']['elements']??[],'id')===$ids,'panel order');
+ if($ids){check(array_column($r['node']['settings']['tabs'],'_id')===array_map(fn($id)=>'t'.$id,$ids),'title pairing');check($r['node']['settings']['tabs_direction']==='horizontal','style preserved');}
+}
+foreach([['a'=>'allow'],['a'=>'deny','b'=>'unknown'],['a'=>'deny','b'=>'allow','c'=>'deny']] as $g)check($c::project_nested_tabs($n,$g)===['state'=>'unresolved','node'=>$n],'unknown preserved');
+$d=$n;$d['elements'][1]['id']='a';check($c::project_nested_tabs($d,['a'=>'allow','b'=>'deny'])['state']==='unresolved','duplicate');
+$d=$n;$d['settings']['__dynamic__']['tabs']='tag';check($c::project_nested_tabs($d,['a'=>'allow','b'=>'deny'])['state']==='unresolved','dynamic title control');
+echo "NESTED_TABS_PROJECTION: PASS 9 cases\n";
