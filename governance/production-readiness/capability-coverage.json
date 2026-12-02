@@ -30440,6 +30440,130 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation; no live execution permission or new authorization is created.",
       "execution_note": "Exact source 94f43118607d732cba7cc987ecf8eec82de630e2, VPS request bd3a28bf3d244cb4a1ae836bdf0014aa: native adapter, consumer, responsive tests and trait PHP lint passed; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/provider-capability-contracts.json",
+      "source_blob_sha": "309764e27b9a8edddfcbf31ef810c27fbac35b2d",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/provider-source-contract-evidence-boundary.py"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 048237d8 adds only two Elementor reconciliation snapshot and planning operation identifiers to the provider contract. Evidence boundary fixture passed 40 capabilities, three certified versions, twelve evidence archives and ten negative mutations; no provider execution or new grant is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
+      "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-jobs.php",
+      "source_blob_sha": "45009fdeb8f51472ac1932eb7b0c73cf681c2ed3",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-job-transaction-fault-runtime.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 464a5c35 distinguishes scoped database inventory, history and individual read errors from empty or missing results; adds verified read and limit indicators; requires exact provider identifier syntax. Both direct fixtures passed read failures, pagination, provider identity, rollback and revocation boundaries.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
+      "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dependency-manager.php",
+      "source_blob_sha": "90712042859ba4fdbc5dce8ec24c09a6b2ddbd51",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/capability-first-mcp-adapter-gate-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 4819d662 adds fresh diagnostic disk versus loaded version observation restricted to official provider provenance and a file inside the plugin directory. Version equality does not verify runtime identity or authorize writes. Direct tests passed six generation observations and 31 capability and release compatibility checks.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
+      "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-runtime-recovery.php",
+      "source_blob_sha": "b9e96378643f2f31700fcb0a518ecb94f814a3a1",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-runtime-recovery-runtime.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 4f3d78b5 requires the native cron context and exact hook, maintains separate non-authorizing diagnostic state, bounds retries to pre-effect lease contention, and verifies scheduling readback. Direct 42-case fixture passed contention, uncertain outcomes, prior receipt preservation and scheduling failure; no live repair performed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
+      "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-release-set.php",
+      "source_blob_sha": "29e87360dbdd39b1d619e86563606cbf93da7776",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/capability-first-mcp-adapter-gate-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-admin-preflight-runtime.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 2901e5ac separates observed runtime compatibility from numeric release relationship and blocks a forward release transaction that would downgrade the installed Adapter. Signed release identity and write authority remain independent. Capability fixture and nine relationship/admin preflight scenarios passed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
+      "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php",
+      "source_blob_sha": "aab018e621cf4484bd298ac5363785802c98f889",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-query-consumers-hermetic.php",
+        "tests/presentation-native-adapters-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Reviewed exact successor including additional fragment policy and WP scope count markers, emitted only for matching semantic binding, observed sequence and supported policy types. Native consumer and adapter tests passed exact renderer, changed results, stale/cached/nested rejection, scope and ordered transformation chains. No native query replay or result-universe certification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
+      "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
     }
   ],
   "code_change_rules": {
