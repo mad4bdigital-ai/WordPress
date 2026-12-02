@@ -468,3 +468,24 @@ try{
  assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter DOM replacement, unchanged results, later mutation and unbound provider');
+
+const batchItem=(page,position,id,count='2')=>item('result',count,false,{
+ 'data-mad4b-listing-item-page':String(page),'data-mad4b-listing-result-position':String(position),
+ 'data-mad4b-listing-expected-object':String(id),'data-mad4b-listing-identity-kind':'post',
+ 'data-post-id':String(id),'data-mad4b-listing-source-match':'1'
+});
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(pageMarkers,[batchItem(1,1,11),batchItem(1,2,22),batchItem(2,1,33),batchItem(2,2,44)]),
+ listingGrid(pageMarkers,[batchItem(1,1,11),batchItem(1,2,22),batchItem(2,1,33,'1')]),
+ listingGrid(pageMarkers,[batchItem(1,1,11),batchItem(1,2,22,'3'),batchItem(2,2,33)])
+]};
+try{
+ const rows=collectListingResults().groups;
+ assert.deepEqual(rows.map(x=>compareListingResult(x)),['unknown','unknown','unknown']);
+ assert.deepEqual(rows[0].page_context.batches.map(b=>[b.page,b.result_count,b.identity_qualified_count,b.identity_mismatch_count]),[[1,2,2,0],[2,2,2,0]]);
+ assert.equal(rows[1].page_context.batches[1].loop_count,1);
+ assert.equal(rows[2].page_context.batches[0].conflicting_loop_counts,true);
+ assert.equal(rows[2].page_context.batches[1].identity_mismatch_count,1);
+ assert(!JSON.stringify(rows[0].page_context.batches).includes('expected-object'));
+}finally{delete globalThis.document;}
+console.log('PASS per-page batch diagnostics, last-page size, local ordinal reset and conflicting counts');

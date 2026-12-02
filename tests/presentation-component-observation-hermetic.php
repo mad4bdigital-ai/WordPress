@@ -201,3 +201,26 @@ expect($r['complete']&&$r['groups'][0]['page_context_state']==='single_page'&&$r
 $bad=$p;$bad['component_instances']['listing_results']['groups'][0]['page_context']['item_pages']=[2,2];
 expect($c::normalize_component_observation($bad)===null,'duplicate page evidence rejected');
 echo "PRESENTATION_LISTING_PAGE_CONTEXT: PASS 7 server cases\n";
+
+$batch=$p;
+$batch['checks'][1]['status']='unknown';$batch['checks'][2]['status']='unknown';
+$g=$group;
+$g['result_count']=3;$g['static_count']=1;
+$g['identity_qualified_count']=3;$g['identity_mismatch_count']=1;
+$g['page_context']=['render_page'=>2,'native_page'=>2,'native_pages'=>4,'item_pages'=>[1,2],'unmarked_items'=>0,
+ 'batches'=>[
+ ['page'=>1,'result_count'=>2,'static_count'=>1,'identity_qualified_count'=>2,'identity_mismatch_count'=>0,'loop_count'=>2,'conflicting_loop_counts'=>false],
+ ['page'=>2,'result_count'=>1,'static_count'=>0,'identity_qualified_count'=>1,'identity_mismatch_count'=>0,'loop_count'=>1,'conflicting_loop_counts'=>false]
+ ]];
+$batch['component_instances']['listing_results']['groups'][0]=$g;
+$r=$c::normalize_component_observation($batch)['listing_results']['groups'][0];
+expect($r['status']==='unknown'&&$r['page_context_state']==='multi_page','global mixed page unresolved');
+expect($r['page_context']['batches'][0]['local_identity_status']==='passed'&&$r['page_context']['batches'][1]['local_count_status']==='passed'&&!$r['page_context']['batches'][1]['certifies_fragment_scope'],'local batches only');
+$bad=$batch;$bad['component_instances']['listing_results']['groups'][0]['page_context']['batches'][1]['result_count']=2;
+expect($c::normalize_component_observation($bad)===null,'batch totals cannot exceed DOM totals');
+$bad=$batch;$bad['component_instances']['listing_results']['groups'][0]['page_context']['batches'][1]['identity_mismatch_count']=2;
+expect($c::normalize_component_observation($bad)===null,'batch mismatch bounded by qualification');
+$bad=$batch;$bad['component_instances']['listing_results']['groups'][0]['page_context']['batches'][1]['loop_count']=2;
+$r=$c::normalize_component_observation($bad)['listing_results']['groups'][0];
+expect($r['page_context']['batches'][1]['local_count_status']==='failed'&&$r['status']==='unknown','local mismatch does not certify global scope');
+echo "PRESENTATION_LISTING_PAGE_BATCHES: PASS 5 server cases\n";
