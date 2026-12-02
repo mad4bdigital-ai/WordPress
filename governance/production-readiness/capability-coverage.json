@@ -10408,11 +10408,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php"
       ],
       "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
       "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
@@ -31393,11 +31389,7 @@
         "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php"
       ],
       "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
       "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
@@ -31406,7 +31398,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
-      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied."
+      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied. Mapped same-PR executable hermetic consumer; original comparison contract and native four-provider fixture were independently executed, not passed to the standalone regression runner."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-intelligence.php",
@@ -31417,11 +31409,7 @@
         "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php"
       ],
       "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
       "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
@@ -31430,7 +31418,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
-      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied."
+      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied. Mapped same-PR executable hermetic consumer; original comparison contract and native four-provider fixture were independently executed, not passed to the standalone regression runner."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-control-discovery.php",
@@ -31441,11 +31429,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php"
       ],
       "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
       "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
@@ -31454,7 +31438,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
-      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied."
+      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied. Mapped same-PR executable hermetic consumer; original comparison contract and native four-provider fixture were independently executed, not passed to the standalone regression runner."
     }
   ],
   "code_change_rules": {
