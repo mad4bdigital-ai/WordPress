@@ -132,10 +132,19 @@ final class MAD4B_SCP_Recovery_Lifecycle {
 				$out[] = $row;
 			}
 		}
+        $ready = $admitted
+            && true === ( $plan['current_ready'] ?? null )
+            && is_array( $plan['blocking_gates'] ?? null ) && $plan['blocking_gates'] === array()
+            && true === ( $plan['gate_coverage_complete'] ?? null )
+            && is_array( $plan['plan_integrity_blockers'] ?? null ) && $plan['plan_integrity_blockers'] === array()
+            && is_string( $plan['plan_sha256'] ?? null ) && preg_match( '/^[a-f0-9]{64}$/D', $plan['plan_sha256'] )
+            && is_array( $plan['plan_binding'] ?? null )
+            && ( $plan['plan_binding']['source_commit_sha'] ?? '' ) === ( $start_identity['source_commit_sha'] ?? null )
+            && empty( $out );
 		$encoded = json_encode( $start_identity );
 		return array(
 			'contract' => self::CONTRACT,
-			'state' => $admitted ? ( empty( $plan['blocking_gates'] ) && ! empty( $plan['current_ready'] ) && empty( $out ) ? 'OBSERVED_READY' : 'REVIEW_REQUIRED' )
+			'state' => $admitted ? ( $ready ? 'OBSERVED_READY' : 'REVIEW_REQUIRED' )
 				: ( ! $same_identity ? 'STALE' : 'BLOCKED' ),
 			'identity_bound' => $admitted,
 			'identity_sha256' => $admitted && is_string( $encoded ) ? hash( 'sha256', $encoded ) : '',

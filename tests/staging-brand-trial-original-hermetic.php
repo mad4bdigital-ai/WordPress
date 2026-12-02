@@ -69,7 +69,17 @@ MAD4B_SCP_Site_Profile::$status=[
  'environment'=>'staging','configured'=>true,'origin_match'=>true,
  'environment_match'=>true
 ];
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-brand-trial.php';
+$owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-brand-trial.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-staging-brand-trial.php';
+if (($argv[1]??'')==='compat-first') { require_once $owner_compat; }
+else { require_once $owner_core; }
+$owner_hooks_before=$GLOBALS['hooks'];
+require_once $owner_core;
+require_once $owner_compat;
+if (realpath((new ReflectionClass('MAD4B_SCP_Staging_Brand_Trial'))->getFileName())!==realpath($owner_core)
+    || $owner_hooks_before!==$GLOBALS['hooks']) {
+    throw new RuntimeException('Canonical owner or duplicate registration mismatch: staging-brand-trial');
+}
 $c='MAD4B_SCP_Staging_Brand_Trial';
 brand_check($c::canReview()===true,'Original admin plugin capabilities gate the test-only Brand API');
 foreach($GLOBALS['hooks']['rest_api_init'] as $callback)$callback();

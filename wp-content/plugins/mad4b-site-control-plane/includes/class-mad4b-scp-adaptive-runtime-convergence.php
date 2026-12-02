@@ -156,8 +156,24 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			self::enqueue( array( 'source' => 'build_stamp_drift' ) );
 			return;
 		}
-		if ( self::terminal_event( $event ) ) return;
-		if ( self::candidate_binding_fallback_drift() ) self::enqueue( array( 'source' => 'candidate_binding_probe' ) );
+		if ( ! self::event_data_safe( $event ) || self::terminal_event( $event )
+            || ! is_string( $event['event_id'] ?? null )
+            || ! preg_match( '/^[a-zA-Z0-9_-]{1,80}$/D', $event['event_id'] ) ) return;
+		if ( self::candidate_binding_fallback_drift() ) { self::enqueue( array( 'source' => 'candidate_binding_probe' ) ); return; }
+        // A committed event survives a crash between its option write and cron
+        // persistence. Recover the same generation, not a new retry budget.
+        if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+            $due = (int) ( $event['retry_not_before'] ?? 0 );
+            $registry = get_option( self::OPTION, array() );
+            if ( self::valid_registry( $registry )
+                && ( $registry['event_id'] ?? '' ) === $event['event_id']
+                && 'OBSERVED' === ( $registry['state'] ?? '' ) ) {
+                $observed = strtotime( (string) ( $registry['observed_at'] ?? '' ) );
+                if ( false !== $observed && $observed <= time() + self::MAX_CLOCK_SKEW )
+                    $due = max( $due, $observed + 3600 );
+            }
+            self::schedule( max( 5, $due - time() ) );
+        }
 	}
 
 	public static function on_plugin_update( $upgrader, $details ) {
@@ -188,6 +204,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			'observed_at' => gmdate( 'c' ),
 		);
 		update_option( self::EVENT_OPTION, $event, false );
+        if ( self::event() !== $event ) return false;
 		return self::schedule( 5 );
 	}
 
@@ -196,7 +213,10 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 		$next = wp_next_scheduled( self::CRON_HOOK );
 		if ( $next && $next <= time() + $delay ) return true;
 		if ( $next ) wp_unschedule_event( $next, self::CRON_HOOK );
-		return false !== wp_schedule_single_event( time() + $delay, self::CRON_HOOK );
+        $due = time() + $delay;
+        $result = wp_schedule_single_event( $due, self::CRON_HOOK );
+        $scheduled = wp_next_scheduled( self::CRON_HOOK );
+        return true === $result && is_int( $scheduled ) && $scheduled > 0 && $scheduled <= $due;
 	}
 
 	private static function note_failure( $code, $expected_event_id = '' ) {
@@ -216,8 +236,11 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 		$event['failure_policy_source'] = isset( $policy['policy_source'] ) ? sanitize_key( (string) $policy['policy_source'] ) : '';
 		$retryable = 'DEFER' === $decision && $event['attempts'] < 6;
 		$event['failure_state'] = $retryable ? 'RETRY_PENDING' : ( 'HARD_BLOCK' === $decision ? 'HARD_BLOCKED' : ( 'REVIEW_REQUIRED' === $decision ? 'REVIEW_REQUIRED' : 'EXTERNAL_ACTION_REQUIRED' ) );
+        $delay = min( 300, 60 * $event['attempts'] );
+        if ( $retryable ) $event['retry_not_before'] = time() + $delay;
+        else unset( $event['retry_not_before'] );
 		update_option( self::EVENT_OPTION, $event, false );
-		if ( $retryable ) self::schedule( min( 300, 60 * $event['attempts'] ) );
+		if ( $retryable && self::event() === $event ) self::schedule( $delay );
 	}
 
 	/**
@@ -733,7 +756,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			if ( self::event_data_safe( $latest_event ) && ! self::terminal_event( $latest_event )
 				&& isset( $latest_event['failure_code'] ) && ( $latest_event['event_id'] ?? '' ) === ( $event['event_id'] ?? '' ) ) {
 				unset( $latest_event['failure_code'], $latest_event['failure_state'], $latest_event['attempts'],
-					$latest_event['failure_decision'], $latest_event['failure_policy_id'], $latest_event['failure_policy_source'] );
+					$latest_event['failure_decision'], $latest_event['failure_policy_id'], $latest_event['failure_policy_source'], $latest_event['retry_not_before'] );
 				update_option( self::EVENT_OPTION, $latest_event, false );
 			}
 			self::schedule( $pending ? 5 : 3600 );
@@ -777,6 +800,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 		$registry['providers'] = array_slice( $registry['providers'], 0, $limit, true );
 		$event = self::event();
 		$scheduler_disabled = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
+        $next_observation = function_exists( 'wp_next_scheduled' ) ? wp_next_scheduled( self::CRON_HOOK ) : false;
 		$worker_blocked = self::terminal_event( $event ) || ! self::event_data_safe( $event )
 			|| ( ! empty( $event['event_id'] ) && ( ! is_string( $event['event_id'] )
 				|| 1 !== preg_match( '/^[a-zA-Z0-9_-]{1,80}$/D', $event['event_id'] ) ) );
@@ -829,6 +853,10 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			'page' => array( 'total_provider_count' => $total, 'returned_provider_count' => count( $registry['providers'] ), 'has_more' => $has_more, 'next_after_provider' => $has_more ? array_keys( $registry['providers'] )[ count( $registry['providers'] ) - 1 ] : '', 'receipt_sha256' => $receipt_sha256, 'capability_details_included' => $details ),
 			'canary_policy' => 'actual_disposable_probe_exact_readback_and_rollback_required', 'provider_live_validation_deferred' => true, 'external_evidence_policy' => 'real_current_build_oauth_initialize_and_tools_list_required',
 			'scheduler_state' => $scheduler_disabled ? 'EXTERNAL_ACTION_REQUIRED' : ( ! $enrolled_for_observation ? 'NOT_ELIGIBLE' : ( $worker_blocked ? 'BLOCKED_BY_WORKER_POLICY' : 'AVAILABLE' ) ),
-			'observation_fresh' => $observation_fresh, 'auto_observation_available' => $worker_available ) );
+	        'next_observation_epoch' => is_int( $next_observation ) && $next_observation > 0 ? $next_observation : null,
+        'scheduler_event_present' => is_int( $next_observation ) && $next_observation > 0,
+        'local_status_available' => true,
+        'local_status_requires_site_profile' => false,
+		'observation_fresh' => $observation_fresh, 'auto_observation_available' => $worker_available ) );
 	}
 }

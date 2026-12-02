@@ -5,6 +5,14 @@ namespace Jet_Engine\Query_Builder {
   public static function instance(){return self::$instance;}
  }
 }
+namespace Jet_Engine\Query_Builder\Queries {
+ class SQL_Query {
+  public int $id=17;
+  public $cast='WP_Post';
+  public array $sql_query_strings=['items'=>['error'=>'']];
+  public function get_allowed_cast_object(){return $this->cast;}
+ }
+}
 namespace Jet_Engine\Modules\Custom_Content_Types {
  class Module {
   public static $instance;
@@ -33,6 +41,7 @@ namespace {
  class WP_User {function __construct(public int $ID){}}
  function is_post_type_viewable($type){return in_array($type,['post','product'],true);}
  function get_post($id){return $GLOBALS['public_posts'][$id]??null;}
+ function get_term($id,$taxonomy){return $GLOBALS['public_terms'][$taxonomy][$id]??null;}
  class WC_Product {
   public function __construct(private int $id,private string $status='publish'){}
   public function get_id(){return $this->id;}
@@ -131,6 +140,32 @@ namespace {
  $c::loop_items([$cct],[],$r);
  check(!isset($c::item_attributes([],$cct,1,$r,false)['data-mad4b-listing-expected-object']),'arbitrary query cannot assume CCT identity');
  $c::finish($cr);
+ $sq=new \Jet_Engine\Query_Builder\Queries\SQL_Query;
+ $sr=new Renderer(17);
+ $sqlPost=new WP_Post(200);
+ $c::bind($sq,[],$sr);$a::query_started($sq);$a::query_finished([$sqlPost],$sq);$c::consume([$sqlPost],[],$sr);$c::attributes([],[],$sr);
+ $c::loop_items([$sqlPost,new WP_Post(999),new WP_Post(101,'publish','product')],[],$sr);
+ check($c::item_attributes([],$sqlPost,1,$sr,false)['data-mad4b-listing-expected-object']==='200','native SQL cast resolves persisted public post');
+ check(!isset($c::item_attributes([],new WP_Post(999),2,$sr,false)['data-mad4b-listing-expected-object']),'invented SQL post cannot qualify');
+ check(!isset($c::item_attributes([],new WP_Post(101,'publish','product'),3,$sr,false)['data-mad4b-listing-expected-object']),'SQL row cannot override persisted draft');
+ $sq->cast='WP_Term';
+ $GLOBALS['public_terms']=['destinations'=>[11=>$term]];
+ $c::loop_items([$term,new WP_Term(99,'destinations')],[],$sr);
+ check($c::item_attributes([],$term,1,$sr,false)['data-mad4b-listing-identity-kind']==='term','native SQL cast persisted term');
+ check(!isset($c::item_attributes([],new WP_Term(99,'destinations'),2,$sr,false)['data-mad4b-listing-expected-object']),'invented SQL term unresolved');
+ $sq->cast=false;
+ $c::loop_items([$sqlPost],[],$sr);
+ check(!isset($c::item_attributes([],$sqlPost,1,$sr,false)['data-mad4b-listing-expected-object']),'uncast SQL row cannot qualify by shape');
+ $c::finish($sr);
+ $sq->sql_query_strings=['items'=>['error'=>'private database details']];
+ $a::query_started($sq);$a::query_finished([],$sq);
+ $error=$a::query_observation($sq);
+ check($error['state']==='QUERY_ERROR'&&$error['count']===null,'native SQL failure not empty');
+ check(!str_contains(json_encode($error),'private database details'),'SQL errors not projected');
+ $sq->sql_query_strings=['items'=>['error'=>'']];
+ $a::query_started($sq);$a::query_finished([],$sq);
+ check($a::query_observation($sq)['state']==='EMPTY','real SQL empty preserved');
+
  $c::finish($r);
  check($c::item_attributes([],null,1,$r,false)===[],'finished loop cannot mark next render');
  check(!str_contains(json_encode($attrs),'not-exported'),'no result values exposed');
@@ -145,6 +180,13 @@ namespace {
  check($a::query_observation($q)['state']==='UNRESOLVED'&&$c::attributes([],[],$r)===[],'ambiguous recursion not certified');
  $c::bind($q,[],$r);$a::query_started($q);$a::query_finished($items,$q);$c::consume([],[],$r);
  check($c::attributes([],[],$r)===[],'changed result count unresolved');
+ $paged=new Renderer(17);$paged->query_vars['page']=2;$paged->query_vars['pages']=5;
+ $c::bind($q,[],$paged);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$paged);
+ $page_attrs=$c::attributes([],[],$paged);
+ check(in_array('data-mad4b-native-page="2"',$page_attrs,true)&&in_array('data-mad4b-native-pages="5"',$page_attrs,true),'native pagination evidence');
+ $paged->query_vars['page']=6;
+ $c::bind($q,[],$paged);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$paged);
+ check(count($c::attributes([],[],$paged))===2,'invalid native pagination not projected');
  $wrong=new Renderer(18);$c::bind($q,[],$wrong);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$wrong);
  check($c::attributes([],[],$wrong)===[],'different query binding unresolved');
  $c::bind($q,[],$r);$c::bind($q,[],$r);$c::bind($q,[],$r);

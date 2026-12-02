@@ -11,6 +11,33 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-bounded-reversible-contract.py'
       - 'wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt'
       - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-language-authority.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependency-identity.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-template-parity-contract.php'
+      - 'wp-content/plugins/mad4b-platform/includes/wpml-design-sync-policy.php'
+      - 'wp-content/plugins/mad4b-platform/includes/class-mad4b-portable-module-scope.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/301-mad4b-elementor-localization.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/305-mad4b-elementor-style-parity.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/350-wpml-job-adapter.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/351-mad4b-wpml-translation-need.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/352-mad4b-wpml-technical-copy.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/355-mad4b-wpml-section-content-jobs.php'
+      - 'wp-content/plugins/mad4b-platform/modules/services/311-mad4b-explore-global-contrast.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/327-mad4b-fluent-passport-locale.php'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/338-mad4b-js-cpu-intelligence.php'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/340-mad4b-critical-front-scripts.php'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/342-mad4b-archive-compact-hero-price.php'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-archive-compact-price-context-v2.js'
+      - 'wp-content/plugins/mad4b-platform/mad4b-platform.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/349-mad4b-wpml-visible-ui-alerts.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/349-mad4b-locale-structural-health.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/349-mad4b-wpml-design-reconciliation.php'
+      - 'wp-content/plugins/mad4b-platform/tests/wpml-design-queue-recovery-hermetic.php'
       - '.github/workflows/mad4b-provider-bounded-reversible.yml'
   workflow_dispatch:
 
@@ -70,3 +97,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 wp-content/plugins/mad4b-site-control-plane/tests/provider-bounded-reversible-contract.py
+
+      - name: Verify provider language, resource mapping and cross-site native planning
+        shell: bash
+        run: |
+          set -euo pipefail
+          root='wp-content/plugins/mad4b-site-control-plane'
+          for test in language-authority-contract elementor-native-settings-comparison-contract resource-dependency-candidate-match-contract elementor-native-template-parity-contract elementor-cross-site-reconciliation-runtime; do
+            php "$root/tests/$test.php"
+          done
+
+      - name: Verify native WPML design queue recovery
+        run: php wp-content/plugins/mad4b-platform/tests/wpml-design-queue-recovery-hermetic.php

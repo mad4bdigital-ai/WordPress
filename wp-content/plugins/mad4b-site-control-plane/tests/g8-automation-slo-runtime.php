@@ -91,6 +91,19 @@ g8_check( g8_is_error( MAD4B_SCP_Automation_SLO::change_switch( '*', true, 0 ), 
 $ticket = MAD4B_SCP_Automation_SLO::reserve( $provider, $capability, $generation );
 g8_check( is_array( $ticket ) && false === $ticket['pre_ready'], 'initial ticket prestate' );
 g8_check( g8_is_error( MAD4B_SCP_Automation_SLO::reserve( $provider, $capability, $generation ), 'mad4b_automation_capability_queue_busy' ), 'concurrent ticket rejected' );
+$state_option=MAD4B_SCP_Automation_SLO::OPTION;
+$saved_state=$GLOBALS['g8_options'][$state_option];
+$expired_state=$saved_state;
+foreach($expired_state['tickets'] as &$pending){$pending['started_at']=time()-1300;$pending['expires_at']=time()-100;}unset($pending);
+$expired_state['seal']=MAD4B_SCP_G8_Record::seal($expired_state);
+$GLOBALS['g8_options'][$state_option]=$expired_state;
+$expired_view=MAD4B_SCP_Automation_SLO::status();
+g8_check($expired_view['integrity_valid']&&$expired_view['state']==='RECONCILIATION_REQUIRED'
+    &&$expired_view['expired_pending_count']===1&&$expired_view['live_pending_count']===0
+    &&$expired_view['pending_count']===1&&!$expired_view['blind_retry_allowed'],'expired ticket must remain uncertain in status');
+g8_check($GLOBALS['g8_options'][$state_option]===$expired_state,'status mutated uncertain ticket');
+g8_check(MAD4B_SCP_Automation_SLO::admission($provider,$capability)['reason']==='expired_automation_outcome_uncertain','expired ticket must not reopen budget');
+$GLOBALS['g8_options'][$state_option]=$saved_state;
 $tainted_ticket = $ticket;
 $tainted_ticket['untrusted_payload'] = new G8_Test_Untrusted_Serialize();
 g8_check( g8_is_error( MAD4B_SCP_Automation_SLO::ticket_allowed( $tainted_ticket ),

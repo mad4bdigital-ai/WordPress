@@ -64,7 +64,17 @@ class MAD4B_SCP_Staging_Context_Fixtures {
 }
 $GLOBALS['env']='staging';$GLOBALS['actions']=[];$GLOBALS['filters']=[];
 $GLOBALS['posttypes']=[];$GLOBALS['stored_posts']=[];$GLOBALS['postmeta']=[];
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-fixture-drafts.php';
+$owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-fixture-drafts.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-staging-fixture-drafts.php';
+if (($argv[1]??'')==='compat-first') { require_once $owner_compat; }
+else { require_once $owner_core; }
+$owner_hooks_before=[$GLOBALS['actions']??[], $GLOBALS['filters']??[]];
+require_once $owner_core;
+require_once $owner_compat;
+if (realpath((new ReflectionClass('MAD4B_SCP_Staging_Fixture_Drafts'))->getFileName())!==realpath($owner_core)
+    || $owner_hooks_before!==[$GLOBALS['actions']??[], $GLOBALS['filters']??[]]) {
+    throw new RuntimeException('Canonical owner or duplicate registration mismatch: staging-fixture-drafts');
+}
 $c='MAD4B_SCP_Staging_Fixture_Drafts';
 qa_check(isset($GLOBALS['actions']['init'])
  &&isset($GLOBALS['filters']['wp_insert_post_data'])

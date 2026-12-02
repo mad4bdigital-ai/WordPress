@@ -45,6 +45,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        // Direct native metadata writes need not fire save_post. Exclude generated
+        // CSS/cache metadata, otherwise regeneration itself would create a new alert.
+        add_action('added_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('updated_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('deleted_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
         add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
         add_action('jet-engine/query-builder/after-query-update',array(__CLASS__,'browser_query_definition_changed'),100,1);
         add_filter('rest_request_after_callbacks',array(__CLASS__,'browser_query_delete_response'),100,3);
@@ -205,6 +210,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         elseif(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(($family=self::browser_definition_family($post->post_type))!=='')self::queue_browser_recheck($family.'_definition_changed',0,self::browser_resource_root($family,$post->ID));
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
+    }
+    public static function browser_elementor_meta_changed($meta_id,$object_id,$meta_key,$value) {
+        if(!in_array($meta_key,array('_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_elementor_edit_mode'),true))return;
+        $post=get_post((int)$object_id);
+        if(!$post)return;
+        self::browser_post_changed((int)$object_id,$post,true);
     }
     public static function browser_post_status_changed($new_status,$old_status,$post) {
         if(!$post instanceof WP_Post||$new_status===$old_status)return;
@@ -1139,11 +1150,23 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     if(is_array($row['native_binding']??null)&&($row['native_binding']['state']??null)!=='current_definition_matched'){
                         $ack_input['component_instances']['complete']=false;break;
                     }
+                $filters=$component_snapshot['filter_providers']??null;
+                if(is_array($filters)&&(!$filters['complete']||!in_array($filters['status'],['passed','not_applicable'],true)))
+                    $ack_input['component_instances']['complete']=false;
+                $filter_events=$component_snapshot['filter_events']??null;
+                if(is_array($filter_events)&&(!$filter_events['complete']||!in_array($filter_events['status'],['passed','not_observed'],true)||
+                    ($filter_events['completed']>0&&($filter_events['dom_status']??null)!=='passed')))
+                    $ack_input['component_instances']['complete']=false;
                 $listing=$component_snapshot['listing_results']??null;
                 if(is_array($listing)){
-                    if(($listing['complete']??false)!==true)$ack_input['component_instances']['complete']=false;
+                    $lazy=$listing['lazy']??null;
+                    if(($listing['complete']??false)!==true||!is_array($lazy)||!$lazy['complete']||$lazy['pending']>0)
+                        $ack_input['component_instances']['complete']=false;
                     foreach($listing['groups'] as $group)
-                        if($group['status']!=='passed'||($group['identity_status']??null)!=='passed'){$ack_input['component_instances']['complete']=false;break;}
+                        if($group['status']!=='passed'||($group['identity_status']??null)!=='passed'||
+                            !in_array($group['pagination_status']??null,['passed','not_applicable'],true)){
+                            $ack_input['component_instances']['complete']=false;break;
+                        }
                 }
                 $result['recheck_acknowledged']=self::ack_browser_recheck($ack_input);
                 $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;

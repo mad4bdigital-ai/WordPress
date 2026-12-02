@@ -1,5 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__.'/class-mad4b-scp-language-authority.php';
 /** Byte-preserved original governed reconciliation and audit lifecycle methods. */
 trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
     // The original full cadence remains authoritative. At most one bounded
@@ -451,10 +452,14 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
                     // WPML siblings belong to one original media family.
                     // Do not create two Content Jobs for identical gallery
                     // content when EN and ES share one tour/gallery.
-                    $default_language=(string)apply_filters(
-                        'wpml_default_language','en');
-                    $canonical=(int)apply_filters('wpml_object_id',
-                        $post_id,'tours-and-activities',false,$default_language);
+                    $authority=MAD4B_SCP_Language_Authority::resolve_default_language();
+                    $default_language=$authority['language'];
+                    $canonical=$post_id;
+                    if($authority['provider']==='wpml' && $default_language!==null)
+                        $canonical=(int)apply_filters('wpml_object_id',
+                            $post_id,'tours-and-activities',false,$default_language);
+                    elseif($authority['provider']==='polylang' && function_exists('pll_get_post'))
+                        $canonical=(int)pll_get_post($post_id,$default_language);
                     if($canonical<=0 || get_post_status($canonical)!=='publish')
                         $canonical=$post_id;
                     $language_details=apply_filters(

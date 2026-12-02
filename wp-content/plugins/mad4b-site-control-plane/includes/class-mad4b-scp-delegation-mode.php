@@ -102,6 +102,13 @@ final class MAD4B_SCP_Delegation_Mode {
         if ( self::INDEPENDENT === self::selected_mode() ) return null;
         if ( ! class_exists( 'MAD4B_SCP_Site_Profile' )
             || true !== MAD4B_SCP_Site_Profile::origin_enrolled() ) return null;
+        return self::observe_wordpress_user( $identity );
+    }
+
+    /** Authentication observation only. Not a delegated principal grant.
+     * All existing execution callers must continue using verified_wordpress_user().
+     */
+    private static function observe_wordpress_user( $identity = null ) {
         if ( null === $identity && class_exists( 'MAD4B_SCP_Identity_Context' ) )
             $identity = MAD4B_SCP_Identity_Context::current();
         if ( ! is_array( $identity ) ) return null;
@@ -553,6 +560,29 @@ final class MAD4B_SCP_Delegation_Mode {
             : new WP_Error( 'mad4b_delegation_capability_denied', 'Delegating user lacks the necessary WordPress capability.' );
     }
 
+    /** Read-only local administrator projection; no actor enrollment or write grant. */
+    public static function diagnostic_status() {
+        if ( ! current_user_can( 'manage_options' ) )
+            return new WP_Error( 'mad4b_delegation_diagnostic_denied', 'Administrator permission required.' );
+        $bound = class_exists( 'MAD4B_SCP_Site_Profile', false )
+            && method_exists( 'MAD4B_SCP_Site_Profile', 'origin_enrolled' )
+            && true === MAD4B_SCP_Site_Profile::origin_enrolled();
+        $observed = null;
+        if ( self::DELEGATED === self::selected_mode() && class_exists( 'MAD4B_SCP_Identity_Context', false ) ) {
+            $identity = MAD4B_SCP_Identity_Context::current();
+            // Observe only core cookie / explicit CLI here. Remote subject
+            // authentication remains in its original governed connection flow.
+            if ( is_array( $identity ) && empty( $identity['authenticated'] )
+                && '' === (string) ( $identity['subject_type'] ?? '' ) )
+                $observed = self::observe_wordpress_user( $identity );
+        }
+        return array( 'mode' => self::selected_mode(),
+            'local_session_observed' => (bool) $observed,
+            'site_origin_bound' => $bound,
+            'delegated_execution_evaluated' => false,
+            'execution_authorized' => false, 'mutation_performed' => false );
+    }
+
     public static function menu() {
         if ( ! current_user_can( 'manage_options' ) ) return;
         add_submenu_page( MAD4B_SCP_Admin_Navigation_Manifest::PARENT,
@@ -565,6 +595,12 @@ final class MAD4B_SCP_Delegation_Mode {
         $current = self::selected_mode();
         echo '<div class="wrap"><h1>MCP Principal Mode</h1>';
         echo '<p>Default: verified WordPress-user delegation. Independent NHI remains available for autonomous agents. Both modes preserve the existing exact-grant, approval, scope, tenant and write policy gates.</p>';
+        $diagnostic = self::diagnostic_status();
+        if ( is_array( $diagnostic ) ) {
+            echo '<p>Local WordPress session: ' . esc_html( $diagnostic['local_session_observed'] ? 'verified' : 'not observed' )
+                . ' | Site origin binding: ' . esc_html( $diagnostic['site_origin_bound'] ? 'verified' : 'unavailable' )
+                . ' | Diagnostic only; no execution authorization.</p>';
+        }
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         wp_nonce_field( 'mad4b_mcp_principal_mode_save' );
         echo '<input type="hidden" name="action" value="mad4b_mcp_principal_mode_save"/>';

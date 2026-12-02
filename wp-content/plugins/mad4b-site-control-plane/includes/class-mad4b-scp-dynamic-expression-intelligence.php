@@ -4,6 +4,7 @@ if(!defined('ABSPATH'))exit;
 final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 	public static function registry(){
 		$tags=array();$macros=array();$conditions=array();$macro_args=array();
+		$shortcodes=is_array($GLOBALS['shortcode_tags']??null)?array_keys($GLOBALS['shortcode_tags']):array();sort($shortcodes,SORT_STRING);
 		if(class_exists('Elementor\\Plugin',false)&&isset(\Elementor\Plugin::$instance->dynamic_tags))$tags=array_keys(\Elementor\Plugin::$instance->dynamic_tags->get_tags());
 		if(function_exists('jet_engine')&&isset(jet_engine()->listings->macros)){
 			$raw=jet_engine()->listings->macros->get_all();$macros=array_keys($raw);
@@ -11,14 +12,14 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 		}
 		if(class_exists('Jet_Engine\\Modules\\Dynamic_Visibility\\Module',false))$conditions=array_keys(\Jet_Engine\Modules\Dynamic_Visibility\Module::instance()->conditions->get_conditions_for_options());
 		sort($tags);sort($macros);sort($conditions);
-		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args);
+		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args,'shortcodes'=>$shortcodes);
 	}
 	private static function reference(array &$out,$family,$id,$path){
 		if((is_int($id)||is_string($id))&&preg_match('/^[1-9][0-9]*$/D',(string)$id))$out['references'][]=array('family'=>$family,'local_id'=>(string)$id,'path'=>$path,'state'=>'literal_reference_candidate');
 		else $out['unresolved_reference_count']++;
 	}
 	public static function scan($value,array $registry,$manager=null){
-		$out=array('percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'references'=>array(),'unresolved_reference_count'=>0,'opaque_count'=>0);
+		$out=array('percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'shortcodes'=>array(),'references'=>array(),'unresolved_reference_count'=>0,'opaque_count'=>0);
 		$record=static function($kind,$name)use(&$out,$registry){
 			$state=in_array($name,$registry[$kind]??array(),true)?'registered':'unregistered';
 			$key=$state.':'.$name;$out[$kind][$key]=($out[$kind][$key]??0)+1;
@@ -30,6 +31,7 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 				if(is_string($v['jedv_condition']??null)&&''!==$v['jedv_condition']){
 					$name=$v['jedv_condition'];
 					if($record('conditions',$name)&&in_array($name,array('query-has-items','query-has-not-items'),true))self::reference($out,'query',$v['query_id']??null,array_merge($path,array('query_id')));
+					else ++$out['opaque_count'];
 				}
 				foreach($v as $k=>$item)$walk($item,array_merge($path,array($k)),$depth+1);
 				return;
@@ -37,24 +39,36 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 			if(!is_string($v)||''===$v)return;
 			if(strlen($v)>262144){++$out['opaque_count'];return;}
 			if(str_contains($v,'[elementor-tag')){
-				if(!preg_match('/^\[elementor-tag id="[A-Za-z0-9_-]+" name="[A-Za-z0-9_-]+" settings="[^"]*"\]$/D',$v)||!is_object($manager)){++$out['opaque_count'];return;}
-				$t=$manager->tag_text_to_tag_data($v);
+				if(!preg_match('/^\[elementor-tag id="[A-Za-z0-9_-]+" name="[A-Za-z0-9_-]+" settings="[^"]*"\]$/D',$v)||!is_object($manager)||!is_callable(array($manager,'tag_text_to_tag_data'))){++$out['opaque_count'];return;}
+				try {$t=$manager->tag_text_to_tag_data($v);} catch(Throwable $e){++$out['opaque_count'];return;}
 				if(!is_array($t)||!is_string($t['name']??null)||!is_array($t['settings']??null)){++$out['opaque_count'];return;}
 				if($record('tags',$t['name'])&&in_array($t['name'],array('jet-query-count','jet-query-calculations'),true))self::reference($out,'query',$t['settings']['query_id']??null,array_merge($path,array('tag_settings','query_id')));
+				elseif($t['name']!=='jet-macros'||!in_array($t['name'],$registry['tags']??array(),true))++$out['opaque_count'];
 				if('jet-macros'===$t['name']&&is_string($t['settings']['macros']??null)){
 					$name=$t['settings']['macros'];
 					if($record('macros',$name)){
 						$first=$registry['macro_args'][$name][0]??null;
 						$family=in_array($name,array('query_count','query_results','query_calculations'),true)&&'query_id'===$first?'query':(in_array($name,array('rel_get_items','rel_get_items_count','rel_get_item_meta'),true)&&'rel_id'===$first?'relation':null);
 						if($family)self::reference($out,$family,$t['settings'][$first]??null,array_merge($path,array('tag_settings',$first)));
-					}
+						else ++$out['opaque_count'];
+					}else ++$out['opaque_count'];
 				}
 				$walk($t['settings'],array_merge($path,array('tag_settings')),$depth+1);return;
 			}
+            // Inspect shortcode syntax without executing callbacks. Until the
+            // provider exposes a typed parameter contract, retain it as opaque.
+            if (str_contains($v,'[')) {
+                preg_match_all('/(?<!\[)\[([A-Za-z][A-Za-z0-9_-]*)(?=[\s\/\]])[^\]\r\n]*\]/u',$v,$shortcode_matches,PREG_SET_ORDER);
+                foreach($shortcode_matches as $match) {
+                    if($match[1]==='elementor-tag') continue;
+                    $record('shortcodes',$match[1]);
+                    ++$out['opaque_count'];
+                }
+            }
 			if(str_contains($v,'%')){
 				preg_match_all('/%([a-z_-]+)(?:\|[^%]*)?%(?:\{[^}]*\})?/u',$v,$matches,PREG_SET_ORDER);
 				foreach($matches as $m){
-					if(!in_array($m[1],$registry['macros']??array(),true)){++$out['percent_placeholders'];continue;}
+					if(!in_array($m[1],$registry['macros']??array(),true)){++$out['percent_placeholders'];if(str_contains($m[0],'|')||str_contains($m[0],'{'))++$out['opaque_count'];continue;}
 					$record('macros',$m[1]);
 					$first=$registry['macro_args'][$m[1]][0]??null;
 					$family=in_array($m[1],array('query_count','query_results','query_calculations'),true)&&'query_id'===$first?'query':(in_array($m[1],array('rel_get_items','rel_get_items_count','rel_get_item_meta'),true)&&'rel_id'===$first?'relation':null);
@@ -71,9 +85,9 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 		if(!function_exists('jet_engine')||!class_exists('Jet_Engine\\Query_Builder\\Manager',false))return new WP_Error('expression_provider_unavailable','Native provider required.');
 		$reg=self::registry();$manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
 		$summary=array();$merge=static function($family,$r)use(&$summary){
-			if(!isset($summary[$family]))$summary[$family]=array('resources'=>0,'percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'references'=>0,'unresolved_reference_count'=>0,'opaque_count'=>0);
+			if(!isset($summary[$family]))$summary[$family]=array('resources'=>0,'percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'shortcodes'=>array(),'references'=>0,'unresolved_reference_count'=>0,'opaque_count'=>0);
 			$s=&$summary[$family];$s['resources']++;$s['percent_placeholders']+=$r['percent_placeholders'];
-			foreach(array('tags','macros','conditions') as $kind)foreach($r[$kind] as $k=>$n)$s[$kind][$k]=($s[$kind][$k]??0)+$n;
+			foreach(array('tags','macros','conditions','shortcodes') as $kind)foreach($r[$kind] as $k=>$n)$s[$kind][$k]=($s[$kind][$k]??0)+$n;
 			$s['references']+=count($r['references']);$s['unresolved_reference_count']+=$r['unresolved_reference_count'];$s['opaque_count']+=$r['opaque_count'];
 		};
 		foreach(\Jet_Engine\Query_Builder\Manager::instance()->data->get_raw() as $row){

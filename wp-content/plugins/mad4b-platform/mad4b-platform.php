@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Platform
- * Description: Central-only control plane, site services, diagnostics and integrations modules.
+ * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
  * Version: 0.2.6
  * Requires PHP: 8.0
  */
@@ -42,6 +42,46 @@ add_action('plugins_loaded', static function (): void {
     $file = __DIR__.'/modules/compat/local-presentation-selection-registry-v1.php';
     if (is_readable($file)) require_once $file;
 }, 8);
+
+// Load the original WPML reconciliation owner before its plugins_loaded boot.
+// Retain a pre-existing MU owner; discovery is independent of write opt-in.
+add_action('plugins_loaded', static function (): void {
+    if (!defined('ICL_SITEPRESS_VERSION') || class_exists('MAD4B_WPML_Design_Reconciliation_V1', false)
+        || did_action('init')) return;
+    $file=__DIR__.'/modules/presentation/349-mad4b-wpml-design-reconciliation.php';
+    if (is_readable($file)) require_once $file;
+}, 60);
+
+add_action('plugins_loaded', static function (): void {
+    if (!defined('ICL_SITEPRESS_VERSION') || did_action('init')) return;
+    foreach ([
+        'MAD4B_Elementor_Localization_V1'=>'301-mad4b-elementor-localization.php',
+        'MAD4B_Elementor_Style_Parity_V1'=>'305-mad4b-elementor-style-parity.php',
+        'MAD4B_WPML_ContentJob_Adapter'=>'350-wpml-job-adapter.php',
+        'MAD4B_WPML_Translation_Need_V1'=>'351-mad4b-wpml-translation-need.php',
+        'MAD4B_WPML_Technical_Copy_V1'=>'352-mad4b-wpml-technical-copy.php',
+        'MAD4B_WPML_Section_Content_Jobs'=>'355-mad4b-wpml-section-content-jobs.php',
+    ] as $owner=>$relative) {
+        $file=__DIR__.'/modules/presentation/'.$relative;
+        if (!class_exists($owner,false)&&is_readable($file))require_once $file;
+    }
+}, 15);
+
+// Local UI owners do not require a portable tenant MU bootstrap.
+add_action('plugins_loaded',static function():void {
+    if(did_action('init'))return;
+    foreach([
+        'MAD4B_Fluent_Passport_Locale_V1'=>'presentation/327-mad4b-fluent-passport-locale.php',
+        'MAD4B_JS_CPU_Intelligence'=>'compat/338-mad4b-js-cpu-intelligence.php',
+        'MAD4B_Critical_Front_Scripts_V1'=>'compat/340-mad4b-critical-front-scripts.php',
+        'MAD4B_Archive_Hero_Price_V1'=>'compat/342-mad4b-archive-compact-hero-price.php',
+    ] as $owner=>$relative){
+        $file=__DIR__.'/modules/'.$relative;
+        if(!class_exists($owner,false)&&is_readable($file))require_once $file;
+    }
+    $file=__DIR__.'/modules/services/311-mad4b-explore-global-contrast.php';
+    if(is_readable($file))require_once $file;
+},15);
 
 require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
 add_action('plugins_loaded', [MAD4B_Native_Tour_Navigation_Loader_V1::class, 'boot'], 8);

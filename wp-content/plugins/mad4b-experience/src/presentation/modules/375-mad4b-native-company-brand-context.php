@@ -126,7 +126,25 @@ final class MAD4B_Experience_Native_Brand_Context_V1 {
         return $context;
     }
 
+    /**
+     * Read-only display adapter. The existing provider wins when it actually
+     * exists, including any signed preview semantics. Local native rendering
+     * does not depend on the other plugin's installation or activation.
+     */
+    public static function display_context(): array {
+        if (function_exists('company_brand_context')) {
+            $context=company_brand_context();
+            return is_array($context)?$context:[];
+        }
+        if (!MAD4B_Presentation_Experience::enabled('company-brand-context')) return [];
+        self::setup();
+        return self::current();
+    }
+
+    private static bool $setup_done = false;
     public static function setup(): void {
+        if (self::$setup_done) return;
+        self::$setup_done=true;
         foreach (['updated_option','added_option','deleted_option'] as $hook) {
             add_action($hook,static function($name): void {
                 if (in_array((string)$name,[

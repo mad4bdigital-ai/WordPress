@@ -272,7 +272,7 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult,compareListingIdentity} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -363,3 +363,130 @@ try{
  assert(!JSON.stringify(rows[0].page_context.batches).includes('expected-object'));
 }finally{delete globalThis.document;}
 console.log('PASS per-page batch diagnostics, last-page size, local ordinal reset and conflicting counts');
+
+const pagedMarkers={...markers,'data-mad4b-native-page':'2','data-mad4b-native-pages':'5','data-page':'2','data-pages':'5'};
+globalThis.document={querySelectorAll:selector=>selector.includes('lazy-load')?[listingGrid({}),listingGrid({},[],false,true)]:[
+ listingGrid(pagedMarkers,[postItem(1,11,11),postItem(2,22,22)]),
+ listingGrid({...pagedMarkers,'data-page':'3'}),
+ listingGrid({...pagedMarkers,'data-mad4b-native-page':'6'}),
+ listingGrid(markers),
+ listingGrid({...markers,'data-mad4b-query-result-count':'0'},[],true)
+]};
+try{
+ const groups=collectListingResults().groups;
+ assert.deepEqual(groups.map(x=>compareListingPagination(x)),['passed','failed','unknown','unknown','not_applicable']);
+ assert.equal(compareListingPagination(groups[0],false),'unknown');
+ assert.deepEqual(collectLazyListingState(),{pending:1,complete:true});
+ assert.deepEqual(collectLazyListingState(0),{pending:0,complete:false});
+}finally{delete globalThis.document;}
+console.log('PASS native pagination markers, initial context and lazy pending inventory');
+
+import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
+const nativeGroup=(id,nodes,loading=false)=>({provider:'jet-engine',queryId:id,filters:[{}],isAjaxLoading:loading,getProvider:()=>({toArray:()=>nodes})});
+globalThis.window={JetSmartFilters:{filterGroups:{
+ 'jet-engine/default':nativeGroup('default',[{isConnected:true}]),
+ 'jet-engine/pending':nativeGroup('pending',[],true),
+ 'jet-engine/missing':nativeGroup('missing',[{isConnected:false}]),
+ 'jet-engine/ambiguous':nativeGroup('ambiguous',[{isConnected:true},{isConnected:true}]),
+ 'wrong-key':nativeGroup('invalid',[])
+}}};
+globalThis.document={querySelector:()=>null};
+try{
+ const state=collectFilterProviderState();
+ assert.deepEqual(state,{contract:'mad4b.filter-provider-observation.v1',available:true,complete:true,groups:5,ready:1,pending:1,missing:1,ambiguous:1,unresolved:1});
+ assert.equal(filterProviderStatus(state),'unknown');
+ assert.equal(collectFilterProviderState(1).complete,false);
+ window.JetSmartFilters.filterGroups={'jet-engine/default':nativeGroup('default',[{isConnected:true}])};
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'passed');
+ delete window.JetSmartFilters;
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'not_applicable');
+ document.querySelector=()=>({});
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'unknown');
+ assert(!JSON.stringify(state).includes('jet-engine'));
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
+
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus} from './filter-event-observation.mjs';
+function filterEventFixture(){
+ const listeners=new Map(),channels=new Map();
+ const group={provider:'jet-engine',queryId:'default'};
+ const bus={subscribe:(name,cb)=>channels.set(name,cb)};
+ globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':group}}};
+ globalThis.document={addEventListener:(name,cb)=>listeners.set(name,cb)};
+ installFilterEventObserver();
+ const emit=(name,queryId='default')=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,{private:'not-exported'});
+ const init=()=>{listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();};
+ return {emit,init,group,bus};
+}
+try{
+ let f=filterEventFixture();
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.init();
+ assert.equal(filterEventStatus(collectFilterEvents()),'not_observed');
+ f.emit('start-loading');
+ assert.equal(collectFilterEvents().pending,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.emit('updated');
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.emit('end-loading');
+ assert.equal(filterEventStatus(collectFilterEvents()),'passed');
+ assert.equal(collectFilterEvents().completed,1);
+ assert(!JSON.stringify(collectFilterEvents()).includes('not-exported'));
+ f.emit('start-loading');f.emit('end-loading');
+ assert.equal(collectFilterEvents().without_update,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().pending,1);
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().ambiguous,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');
+ window.JetSmartFilters.filterGroups['jet-engine/default']={...f.group};
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().ambiguous,1);
+ f=filterEventFixture();f.init();
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().orphan,2);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ window.JetSmartFilters.events={subscribe(){}};
+ assert.equal(collectFilterEvents().complete,false);
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter event order, missing update, overlap, group replacement and missing subscription');
+
+function domFilterFixture(){
+ const f=filterEventFixture();
+ let list={isConnected:true,children:[{},{}]};
+ const provider={isConnected:true,matches:()=>true,get children(){return list.children;},contains:n=>n===provider};
+ f.group.getProvider=()=>({toArray:()=>[provider]});
+ f.group.providerSelectorData={list:'.native-list'};
+ f.init();
+ return {...f,replace:()=>{list={isConnected:true,children:[{},{}]};},provider};
+}
+try{
+ let f=domFilterFixture();
+ f.emit('start-loading');f.replace();f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_changed,1);
+ assert.equal(filterDomStatus(collectFilterEvents()),'passed');
+ f=domFilterFixture();
+ f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_unchanged,1);
+ assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
+ f=domFilterFixture();
+ f.emit('start-loading');f.replace();f.emit('updated');f.replace();f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_unresolved,1);
+ f=domFilterFixture();
+ window.JetSmartFilters.filterGroups['jet-engine/extra']={...f.group,queryId:'extra'};
+ f.emit('start-loading');f.emit('start-loading','extra');f.replace();
+ f.emit('updated');f.emit('end-loading');f.emit('updated','extra');f.emit('end-loading','extra');
+ assert.equal(collectFilterEvents().completed,2);
+ assert.equal(collectFilterEvents().dom_unresolved,2);
+ assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_unresolved,1);
+ assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter DOM replacement, unchanged results, later mutation and unbound provider');

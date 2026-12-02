@@ -9,6 +9,8 @@ final class MAD4B_SCP_MCP_Runtime_Recovery {
 	const CONFLICT_CONFIRMATION = 'REPLACE UNKNOWN MCP BOOTSTRAP';
 	const HOOK = 'mad4b_scp_mcp_runtime_recovery';
 	const OPTION = 'mad4b_scp_mcp_runtime_recovery_v1';
+    const CRON_STATUS_OPTION = 'mad4b_scp_mcp_runtime_recovery_cron_status_v1';
+    const MAX_BUSY_RETRIES = 3;
 	private static $active = false;
 	private static $conflict_expected_sha256 = '';
 	private static $conflict_recovery_source = '';
@@ -359,10 +361,42 @@ final class MAD4B_SCP_MCP_Runtime_Recovery {
 		self::schedule();
 	}
 
-	public static function run_cron() {
-		$result = self::run();
-		if ( is_wp_error( $result ) ) update_option( self::OPTION, array( 'state' => 'blocked', 'blocker' => sanitize_key( $result->get_error_code() ), 'connection_certified' => false ), false );
-	}
+    public static function run_cron() {
+        if ( ! function_exists( 'wp_doing_cron' ) || ! wp_doing_cron()
+            || ! function_exists( 'current_filter' ) || self::HOOK !== current_filter() ) return;
+        $profile = MAD4B_SCP_Site_Profile::status();
+        $build = class_exists( 'MAD4B_SCP_Endpoint_Diagnostic', false )
+            ? (string) MAD4B_SCP_Endpoint_Diagnostic::build_fingerprint() : '';
+        $generation = hash( 'sha256', (string) ( $profile['profile_digest'] ?? '' ) . ':' . $build );
+        $prior = get_option( self::CRON_STATUS_OPTION, array() );
+        $attempts = is_array( $prior ) && ( $prior['generation'] ?? '' ) === $generation
+            && in_array( $prior['state'] ?? '', array( 'waiting_for_lease', 'busy_retry_exhausted' ), true )
+            ? max( 0, (int) ( $prior['busy_attempts'] ?? 0 ) ) : 0;
+        try { $result = self::run(); }
+        catch ( Throwable $error ) {
+            $result = new WP_Error( 'mad4b_mcp_repair_outcome_uncertain', 'Recovery stopped before its outcome was verified.' );
+        }
+        // Do not replace a verified recovery receipt with a competing worker's
+        // busy/failed attempt. This separate record is diagnostic, never proof.
+        $row = array( 'generation' => $generation, 'observed_at' => gmdate( 'c' ),
+            'connection_certified' => false, 'authorizing' => false,
+            'state' => is_wp_error( $result ) ? 'blocked' : 'armed_for_next_request',
+            'blocker' => is_wp_error( $result ) ? sanitize_key( $result->get_error_code() ) : '',
+            'busy_attempts' => 0, 'retry_scheduled' => false );
+        if ( 'mad4b_runtime_maintenance_busy' === $row['blocker'] ) {
+            $row['busy_attempts'] = min( self::MAX_BUSY_RETRIES + 1, $attempts + 1 );
+            $row['state'] = $row['busy_attempts'] <= self::MAX_BUSY_RETRIES
+                ? 'waiting_for_lease' : 'busy_retry_exhausted';
+            // The original acquire rejected this call before any repair effect.
+            // Never retry an uncertain filesystem, OAuth or audit outcome.
+            if ( 'waiting_for_lease' === $row['state'] ) {
+                update_option( self::CRON_STATUS_OPTION, $row, false );
+                if ( get_option( self::CRON_STATUS_OPTION, array() ) === $row )
+                    $row['retry_scheduled'] = self::schedule( min( 300, 60 * $row['busy_attempts'] ) );
+            }
+        }
+        update_option( self::CRON_STATUS_OPTION, $row, false );
+    }
 
 	public static function after_upgrade( $upgrader, $extra ) {
 		if ( ! is_array( $extra ) || 'plugin' !== ( $extra['type'] ?? '' ) ) return;
@@ -387,13 +421,19 @@ final class MAD4B_SCP_MCP_Runtime_Recovery {
 		self::schedule();
 	}
 
-	public static function schedule() {
-		if ( ! MAD4B_SCP_Site_Profile::nonproduction_governed( 'managed_runtime' ) ) return;
-		if ( MAD4B_SCP_MCP_Request_Scope::current_request_is_protocol_hotpath() ) return;
+	public static function schedule( $delay = 0 ) {
+		if ( ! MAD4B_SCP_Site_Profile::nonproduction_governed( 'managed_runtime' ) ) return false;
+		if ( MAD4B_SCP_MCP_Request_Scope::current_request_is_protocol_hotpath()
+            || MAD4B_SCP_MCP_Request_Scope::current_request_is_endpoint_diagnostic_job() ) return false;
 		// Make the event due now. Detection runs during init, before WordPress' wp_loaded
 		// cron spawning phase, so the browser request only schedules while the isolated
 		// cron request performs the filesystem transaction.
-		if ( ! wp_next_scheduled( self::HOOK ) ) wp_schedule_single_event( time(), self::HOOK );
+        $existing = wp_next_scheduled( self::HOOK );
+        if ( is_int( $existing ) && $existing > 0 ) return true;
+        $due = time() + max( 0, min( 300, (int) $delay ) );
+        $result = wp_schedule_single_event( $due, self::HOOK );
+        $readback = wp_next_scheduled( self::HOOK );
+        return true === $result && is_int( $readback ) && $readback > 0 && $readback <= $due;
 	}
 
 	public static function authorize() {

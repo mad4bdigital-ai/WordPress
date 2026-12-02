@@ -511,6 +511,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-communication-team.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-communication.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-domain-cloudflare.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-company-email-routing-preview.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-email-routing.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-local-wpcli.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-master-admin.php",
@@ -8347,6 +8348,7 @@
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-communication-team.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-communication.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-domain-cloudflare.php",
+        "wp-content/plugins/mad4b-company-portfolio-manager/includes/release-compat/trait-mad4b-scp-company-email-routing-preview.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-email-routing.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-local-wpcli.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-master-admin.php",
@@ -9734,6 +9736,7 @@
         "wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php",
         "wp-content/plugins/mad4b-experience/tests/fixtures/etg-legacy-maintenance.php.b64",
         "wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php",
+        "wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php",
         "wp-content/plugins/mad4b-experience/tests/test-system-pages.php"
       ],
       "authorizing": false,
@@ -9896,6 +9899,66 @@
       "review_state": "source_inventory_only_pending_independent_acceptance",
       "path_globs": [
         "wp-content/plugins/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-native-header-and-css-revision",
+      "semantic_unit": "Tenant Experience header assets and document-scoped CSS revision; preserve native preference authorization and local routing.",
+      "revert_boundary": "Revert the portable presentation modules, their assets and tests together; retain native REST authority.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/header-market-country-search.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/mobile-native-navigation.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/376-mad4b-header-context-assets.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/377-mad4b-elementor-css-revision.php",
+        "wp-content/plugins/mad4b-experience/tests/test-elementor-css-revision.php",
+        "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-language-aware-elementor-reconciliation-evidence",
+      "semantic_unit": "Native translation authority and Elementor reconciliation evidence, without mutation authority.",
+      "revert_boundary": "Revert provider language evidence and comparison contracts together; preserve original translation data.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-translation-bridge-adapter.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-language-authority.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-native-cross-site-reconciliation-plan",
+      "semantic_unit": "Native Elementor snapshot comparison and advisory planning, source and target registry evidence, bounded native preview, and exact regression tests.",
+      "revert_boundary": "Revert the cross-site plan entrypoints and tests together; no mutation authority or independent release approval asserted.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        ".github/workflows/mad4b-provider-bounded-reversible.yml",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-wpml-native-design-queue-recovery",
+      "semantic_unit": "Native WPML design queue recovery, non-lossy generation-based scheduling and provider readback regression.",
+      "revert_boundary": "Revert native queue changes and their test together; retain legacy queue compatibility and existing mutation authority.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/tests/wpml-design-queue-recovery-hermetic.php"
       ],
       "authorizing": false,
       "production_authorized": false

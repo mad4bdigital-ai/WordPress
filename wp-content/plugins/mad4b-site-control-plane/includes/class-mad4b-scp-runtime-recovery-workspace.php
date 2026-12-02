@@ -29,6 +29,7 @@ final class MAD4B_SCP_Runtime_Recovery_Workspace {
 			&& isset( $plan['plan_sha256'] ) && is_string( $plan['plan_sha256'] )
 			&& 1 === preg_match( '/^[a-f0-9]{64}$/D', $plan['plan_sha256'] )
 			&& isset( $plan['blocking_gates'] ) && is_array( $plan['blocking_gates'] ) && count( $plan['blocking_gates'] ) <= 64
+            && isset( $plan['actions'] ) && is_array( $plan['actions'] ) && $plan['actions'] === array()
 			&& isset( $plan['plan_binding'] ) && is_array( $plan['plan_binding'] )
 			&& 1 === preg_match( '/^[a-f0-9]{40}$/D', (string) ( $plan['plan_binding']['source_commit_sha'] ?? '' ) );
 		$rows = array();
@@ -165,7 +166,9 @@ final class MAD4B_SCP_Runtime_Recovery_Workspace {
 			$model['actions'] = array();
 			$model['action_count'] = 0;
 		} else {
-			$model['state'] = $lifecycle['state'];
+            // Both projections must agree before readiness is displayed.
+            if ( 'OBSERVED_READY' !== $lifecycle['state'] || 'OBSERVED_READY' !== $model['state'] )
+                $model['state'] = 'REVIEW_REQUIRED';
 			$mapped = array();
 			foreach ( $model['actions'] as $row ) $mapped[ $row['id'] ] = $row;
 			$ordered = array();
@@ -188,7 +191,7 @@ final class MAD4B_SCP_Runtime_Recovery_Workspace {
 				if ( ! is_array( $domain_state ) ) continue;
 				$name = is_string( $domain ) ? sanitize_key( $domain ) : 'unknown';
 				echo '<li><code>' . esc_html( $name ) . '</code>: ';
-				echo esc_html( ! empty( $domain_state['ready'] ) ? 'OBSERVED_READY' : 'PENDING_OR_BLOCKED' );
+				echo esc_html( true === ( $domain_state['ready'] ?? null ) ? 'OBSERVED_READY' : 'PENDING_OR_BLOCKED' );
 				echo '</li>';
 			}
 			echo '</ul>';

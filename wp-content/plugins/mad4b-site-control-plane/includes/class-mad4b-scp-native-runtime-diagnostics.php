@@ -71,6 +71,9 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
             'contract' => self::CONTRACT,
             'state' => $staging ? 'STAGING_DIAGNOSTIC_READY' : ( $bound ? 'READONLY_DIAGNOSTIC_READY' : 'SITE_PROFILE_NOT_READY' ),
             'read_only_scope_ready' => $bound,
+            'local_diagnostics_available' => true,
+            'local_diagnostics_require_site_profile' => false,
+            'bound_evidence_available' => $bound,
             'site_profile_staging_enrolled' => $staging,
             'wordpress_site_health' => array(
                 'core_screen' => 'site-health.php',
@@ -98,7 +101,7 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
                 ? 'Review sanitized incidents; optionally run the Staging-only paired probe and WordPress Site Health.'
                 : ( $bound
                     ? 'Read native diagnostics and WordPress Site Health; Staging-only paired probe is unavailable here.'
-                    : 'Verify enrolled Site Profile identity and binding; no paired probe is available.' ),
+                    : 'Read local incident diagnostics and WordPress Site Health; verify Site Profile only for bound evidence and paired probes.' ),
             'read_only' => true, 'mutation_performed' => false,
             'authority_granted' => false, 'production_mutation_allowed' => false,
             'browser_acceptance_certified' => false, 'root_cause_proven' => false,
