@@ -75,18 +75,24 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     }
     public static function query_started($query,$cached=false): void {
         if(is_object($query)&&self::$query_results!==null){
-            $sequence=(self::$query_results[$query]['sequence']??0)+1;
-            self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,'sequence'=>$sequence];
+            $previous=self::$query_results[$query]??[];
+            $sequence=($previous['sequence']??0)+1;
+            $depth=($previous['depth']??0)+1;
+            self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,
+                'sequence'=>$sequence,'depth'=>$depth,'ambiguous'=>$depth>1||(($previous['depth']??0)>0&&!empty($previous['ambiguous']))];
         }
     }
     public static function query_finished($items,$query) {
         if(is_object($query)&&self::$query_results!==null){
             $previous=self::$query_results[$query]??[];
             // Never turn an observation of an arbitrary query into a known execution.
-            if(($previous['state']??null)==='PENDING'){
-                $state=function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
-                    (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED');
-                self::$query_results[$query]=['state'=>$state,'count'=>is_array($items)?count($items):null,'cached'=>$previous['cached'],'sequence'=>$previous['sequence']];
+            if(($previous['state']??null)==='PENDING'&&($previous['depth']??0)>0){
+                $depth=$previous['depth']-1;
+                $state=$depth>0?'PENDING':(!empty($previous['ambiguous'])?'UNRESOLVED':
+                    (function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
+                        (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED')));
+                self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
+                    'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null]);
             }
         }
         return $items; // never alter the provider's result
@@ -96,6 +102,12 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
      * A later execution of the same query object cannot verify an earlier one. */
     public static function query_execution_sequence(object $query): ?int {
         return self::$query_results!==null?(self::$query_results[$query]['sequence']??null):null;
+    }
+
+    /** Only a request-local completed execution, not a query definition or cached global. */
+    public static function query_observation(object $query): ?array {
+        $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
+        return is_array($row)&&($row['depth']??null)===0?$row:null;
     }
 
     public static function query_data(array $component,array $context): array {
