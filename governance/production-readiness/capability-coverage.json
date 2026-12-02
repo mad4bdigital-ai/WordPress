@@ -9847,6 +9847,74 @@
       "review_rationale": "Provenance recovery scheduling is bounded to the installed plugin and must not fabricate build identity, grant write authority, or promote an unverified release.",
       "coverage_reuse_rationale": "Existing automation, integrity, security and platform controls cover scheduling and recovery without creating new authorization capabilities.",
       "execution_note": "CI-only exact-head review; full WordPress integration and deployed provenance verification remain required."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-language-authority.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-09"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Read-only provider language selection, native site locale, unresolved provider, regional conflict and future language codes; no translation or document mutation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source-read, runtime integrity and nonauthorizing evidence controls cover this isolated service; no new privileged registration or mutation route is introduced."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-render-binding-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Native public render hooks bind authored definition digests and parent-scoped IDs; reject ambiguous siblings, changed definitions, hook imbalance and draft documents.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source-read, runtime integrity and nonauthorizing evidence controls cover this isolated service; no new privileged registration or mutation route is introduced."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php",
+      "control_ids": [
+        "BROWSER-01",
+        "GOVERNANCE-09"
+      ],
+      "regression_tests": [
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Native breakpoint samples, exact page and phase, current generation, stale and future receipt rejection, failure precedence, and actual queue closure in isolated fixtures.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source-read, runtime integrity and nonauthorizing evidence controls cover this isolated service; no new privileged registration or mutation route is introduced."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-behavior-plan.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-behavior-plan-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Advisory comparison routes, exact document and context identity, invalid dependency evidence, incomplete context, deterministic plan digest and no execution grant.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source-read, runtime integrity and nonauthorizing evidence controls cover this isolated service; no new privileged registration or mutation route is introduced."
     }
   ],
   "lifecycle": [],
@@ -29320,6 +29388,70 @@
       "needs_new_control": false,
       "review_rationale": "Apply Elementor Theme Builder unresolved-condition blocker only to Elementor template objects, and explicitly block missing objects.",
       "coverage_reuse_rationale": "Existing browser impact and Elementor controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-language-authority.php",
+      "source_blob_sha": "584c92d91b030edf3521c9065f7be734271874f7",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-09"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Read-only provider language selection, native site locale, unresolved provider, regional conflict and future language codes; no translation or document mutation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php",
+      "source_blob_sha": "bcb5c6b1267563452966416aa3c034da4136912f",
+      "control_ids": [
+        "PLATFORM-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-render-binding-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Native public render hooks bind authored definition digests and parent-scoped IDs; reject ambiguous siblings, changed definitions, hook imbalance and draft documents.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php",
+      "source_blob_sha": "db71643212ec65b38407e2bdbb6c33a35ef1be08",
+      "control_ids": [
+        "BROWSER-01",
+        "GOVERNANCE-09"
+      ],
+      "regression_tests": [
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Native breakpoint samples, exact page and phase, current generation, stale and future receipt rejection, failure precedence, and actual queue closure in isolated fixtures.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-behavior-plan.php",
+      "source_blob_sha": "5fa08337e6b9f1e4fcb12cc3114b8e0f34736703",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-behavior-plan-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Advisory comparison routes, exact document and context identity, invalid dependency evidence, incomplete context, deterministic plan digest and no execution grant.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
