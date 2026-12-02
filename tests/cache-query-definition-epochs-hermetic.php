@@ -25,3 +25,9 @@ ck(!isset($restored['nodes'][$g]['edge_missing'])&&$restored['nodes'][$g]['state
 $reset=$c::refresh_plan($p,[['page_hash'=>$h,'node_kind'=>'query','epoch'=>1]]);
 ck($reset['nodes'][$h]['target']===2&&$reset['nodes'][$h]['state']==='pending','recreated node');
 echo "QUERY_EPOCH_REFRESH: PASS 6 cases\n";
+
+ck($c::target_digest($p)!==$c::target_digest($r),'new target renews route proof');
+$missing=$p;$missing['nodes'][$h]['edge_missing']=true;
+ck($c::target_digest($p)===$c::target_digest($missing),'missing observation does not create generation');
+ck($c::target_digest($p)!==$c::target_digest($reset),'recreated node renews route proof');
+echo "QUERY_EPOCH_ROUTE_GENERATION: PASS 3 cases\n";

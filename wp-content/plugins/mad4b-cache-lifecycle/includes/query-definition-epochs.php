@@ -46,6 +46,22 @@ final class MAD4B_Query_Definition_Epochs_V1 {
         return $plan;
     }
 
+
+    /** Route proof must be renewed if an internal generation target changes.
+     * Missing-edge observations alone are not new generation targets. */
+    public static function target_digest(array $plan):?string {
+        if(($plan['contract']??null)!==1||!is_array($plan['nodes']??null))return null;
+        $targets=[];
+        foreach($plan['nodes'] as $hash=>$node){
+            if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)||!is_array($node)||
+                !in_array($node['kind']??null,['query','fragment'],true)||
+                !is_int($node['target']??null)||$node['target']<2)return null;
+            $targets[$hash]=[$node['kind'],$node['target']];
+        }
+        ksort($targets,SORT_STRING);
+        return hash('sha256',serialize($targets));
+    }
+
     public static function decision(array $intent,?int $current):string {
         if(!is_int($intent['before']??null)||!is_int($intent['target']??null)||
             $intent['before']<1||$intent['before']>=PHP_INT_MAX||$intent['target']!==$intent['before']+1||
@@ -139,6 +155,8 @@ final class MAD4B_Query_Definition_Epochs_V1 {
                 if($refreshed!==$plan){
                     // Save newly discovered targets before advancing any of them.
                     $next['pending'][$id]['epoch_plan']=$refreshed;
+                    if(self::target_digest($refreshed)!==self::target_digest($plan))
+                        $next['pending'][$id]['route_after_epoch']=false;
                     if(!self::save($raw,$next))return ['state'=>'concurrent_epoch_plan_retry','coverage_complete'=>false];
                     return ['state'=>'epoch_plan_refreshed','query_id'=>$id,'nodes'=>count($refreshed['nodes']),'coverage_complete'=>false];
                 }
