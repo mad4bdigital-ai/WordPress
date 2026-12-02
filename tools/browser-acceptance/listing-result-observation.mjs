@@ -1,0 +1,41 @@
+// Native listing count evidence. No item content, queries, filter values or object IDs.
+export function collectListingResults(maxGrids=250){
+ const grids=[...document.querySelectorAll('.jet-listing-grid__items')].filter(e=>!e.closest('.slick-cloned,.swiper-slide-duplicate'));
+ const integer=(value,min=0)=>typeof value==='string'&&/^(0|[1-9][0-9]*)$/.test(value)&&Number.isSafeInteger(Number(value))&&Number(value)>=min?Number(value):null;
+ const rows=[];
+ for(const grid of grids.slice(0,maxGrids)){
+  const queryId=integer(grid.getAttribute('data-query-id'),1);
+  const markerId=integer(grid.getAttribute('data-mad4b-query-result-id'),1);
+  const expected=integer(grid.getAttribute('data-mad4b-query-result-count'));
+  // Unbound native WP queries are outside this custom-query contract.
+  if(queryId===null&&markerId===null&&expected===null)continue;
+  const children=[...grid.children].filter(e=>e.classList.contains('jet-listing-grid__item')&&!e.matches('.slick-cloned,.swiper-slide-duplicate'));
+  let results=0,staticItems=0,unqualified=0;
+  const loopCounts=new Set();
+  for(const item of children){
+   const kind=item.getAttribute('data-mad4b-listing-item-kind');
+   const count=integer(item.getAttribute('data-mad4b-listing-loop-count'));
+   if(count===null||!['result','static'].includes(kind)){unqualified++;continue;}
+   loopCounts.add(count);
+   if(kind==='result')results++;else staticItems++;
+  }
+  rows.push({ordinal:rows.length+1,query_id:queryId,marker_query_id:markerId,query_count:expected,
+   loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
+   result_count:results,static_count:staticItems,unqualified_count:unqualified,
+   empty_marker:grid.classList.contains('jet-listing-not-found')});
+ }
+ return {contract:'mad4b.listing-result-observation.v1',complete:grids.length<=maxGrids,groups:rows};
+}
+
+export function compareListingResult(row,settled=true){
+ if(!settled||row.query_id===null||row.marker_query_id!==row.query_id||row.query_count===null||
+  row.unqualified_count>0||row.conflicting_loop_counts)return 'unknown';
+ if(row.empty_marker){
+  if(row.result_count||row.static_count)return 'failed';
+  return row.query_count===0?'passed':'unknown';
+ }
+ // A native loop is allowed to change the original query count. Require its
+ // own marker and compare the final direct item count, not the raw query count.
+ if(row.loop_count===null)return 'unknown';
+ return row.result_count===row.loop_count?'passed':'failed';
+}

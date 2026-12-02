@@ -75,10 +75,54 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         if(($generation!==null&&(!is_string($generation)||!preg_match('/^[A-Za-z0-9_-]{1,128}$/D',$generation)))||
             ($scope!==null&&(!is_string($scope)||!preg_match('/^[a-f0-9]{64}$/D',$scope)))||
             (isset($recheck['page'])&&$recheck['page']!==$page))return null;
+        $listing_results=null;
+        if(array_key_exists('listing_results',$raw)){
+            $listing_results=self::normalize_listing_results($raw['listing_results'],$checks);
+            if($listing_results===null)return null;
+        }
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'certifies_behavior'=>false];
+    }
+
+    /** Keep bounded counts and independently recompute parity at ingestion.
+     * This is count evidence, not proof of the identity/content of query items. */
+    private static function normalize_listing_results($raw,array $checks): ?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.listing-result-observation.v1'||
+            !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
+            !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
+        $groups=[];$complete=$raw['complete'];
+        $observed=[];
+        foreach($checks as $check)
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
+                $observed[$check['component']??''][]=$check['status']??null;
+        foreach($raw['groups'] as $index=>$row){
+            if(!is_array($row)||($row['ordinal']??null)!==$index+1)return null;
+            $clean=['ordinal'=>$index+1];
+            foreach(['query_id','marker_query_id','query_count','loop_count','result_count','static_count','unqualified_count'] as $key){
+                if(!array_key_exists($key,$row))return null;
+                $value=$row[$key];$id=in_array($key,['query_id','marker_query_id'],true);
+                $nullable=$id||in_array($key,['query_count','loop_count'],true);
+                if(!($value===null&&$nullable)&&(!is_int($value)||$value<($id?1:0)||$value>9007199254740991))return null;
+                $clean[$key]=$value;
+            }
+            foreach(['conflicting_loop_counts','empty_marker'] as $key){
+                if(!is_bool($row[$key]??null))return null;
+                $clean[$key]=$row[$key];
+            }
+            $status='unknown';
+            if($raw['settled']&&$clean['query_id']!==null&&$clean['marker_query_id']===$clean['query_id']&&
+                $clean['query_count']!==null&&$clean['unqualified_count']===0&&!$clean['conflicting_loop_counts']){
+                if($clean['empty_marker'])$status=($clean['result_count']||$clean['static_count'])?'failed':($clean['query_count']===0?'passed':'unknown');
+                elseif($clean['loop_count']!==null)$status=$clean['result_count']===$clean['loop_count']?'passed':'failed';
+            }
+            $component='query:'.($clean['query_id']??'unknown').':grid:'.$clean['ordinal'];
+            if(($observed[$component]??[])!==[$status])$complete=false;
+            $groups[]=$clean+['status'=>$status];
+        }
+        return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
+            'groups'=>$groups,'certifies_result_semantics'=>false];
     }
 
     /** An observed marker must still agree with the current native document.

@@ -49,5 +49,23 @@ $GLOBALS['document_nodes'][0]['settings']['hide_mobile']='hidden-mobile';
 expect($c::normalize_component_observation($bound)['instances'][0]['native_binding']['state']==='stale_or_mismatched_definition','ancestor edit makes marker stale');
 $invalid=$bound;$invalid['component_instances']['instances'][0]['native_binding']['definition_digest']='bad';
 expect($c::normalize_component_observation($invalid)===null,'invalid marker rejected');
+$listing=$packet;
+$listing['checks'][]=['page'=>$packet['checks'][0]['page'],'device'=>$packet['checks'][0]['device'],
+ 'channel'=>'listing','kind'=>'native_listing_loop_count_parity','component'=>'query:17:grid:1','status'=>'passed'];
+$group=['ordinal'=>1,'query_id'=>17,'marker_query_id'=>17,'query_count'=>5,'loop_count'=>2,
+ 'conflicting_loop_counts'=>false,'result_count'=>2,'static_count'=>1,'unqualified_count'=>0,'empty_marker'=>false,'private'=>'not-exported'];
+$listing['component_instances']['listing_results']=['contract'=>'mad4b.listing-result-observation.v1','complete'=>true,'settled'=>true,'groups'=>[$group]];
+$result=$c::normalize_component_observation($listing)['listing_results'];
+expect($result['complete']&&$result['groups'][0]['status']==='passed'&&!$result['certifies_result_semantics'],'final loop parity independent of initial query count');
+expect(!str_contains(json_encode($result),'not-exported'),'count evidence only');
+$listing['component_instances']['listing_results']['groups'][0]['result_count']=1;
+$result=$c::normalize_component_observation($listing)['listing_results'];
+expect(!$result['complete']&&$result['groups'][0]['status']==='failed','independent comparison rejects inconsistent success');
+$listing['checks'][1]['status']='failed';
+expect($c::normalize_component_observation($listing)['listing_results']['complete'],'consistent failed diagnostic evidence retained');
+$listing['component_instances']['listing_results']['settled']=false;
+expect($c::normalize_component_observation($listing)['listing_results']['groups'][0]['status']==='unknown','unsettled evidence cannot certify parity');
+$listing['component_instances']['listing_results']['groups'][0]['result_count']=-1;
+expect($c::normalize_component_observation($listing)===null,'negative count rejected');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";

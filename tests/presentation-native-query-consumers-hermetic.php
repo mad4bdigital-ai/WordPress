@@ -31,6 +31,13 @@ namespace {
  check($c::attributes([],[],$s)===[],'unbound renderer has no evidence');
  $attrs=$c::attributes([],[],$r);
  check($attrs===['data-mad4b-query-result-count="1"','data-mad4b-query-result-id="17"'],'exact consumer count');
+ $filtered=[$items[0],null,(object)['other'=>1]];
+ check($c::loop_items($filtered,[],$r)===$filtered,'native final loop input unchanged');
+ check($c::item_attributes([],null,1,$r,false)===['data-mad4b-listing-item-kind'=>'result','data-mad4b-listing-loop-count'=>'2'],'result marker after native loop filter');
+ check($c::item_attributes([],null,1,$r,true)===['data-mad4b-listing-item-kind'=>'static','data-mad4b-listing-loop-count'=>'2'],'static injection distinguished');
+ check($c::item_attributes([],null,1,$s,false)===[],'different renderer not marked');
+ $c::finish($r);
+ check($c::item_attributes([],null,1,$r,false)===[],'finished loop cannot mark next render');
  check(!str_contains(json_encode($attrs),'not-exported'),'no result values exposed');
  check($c::attributes([],[],$r)===[],'one receipt only');
  $c::bind($q,[],$s);$a::query_started($q,true);$a::query_finished([],$q);$c::consume([],[],$s);
