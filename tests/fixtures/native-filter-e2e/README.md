@@ -1066,3 +1066,26 @@ invalidates the observation. The optional 'policy' argument to
 direct-transport-readback.php tests persistence and rejection of missing,
 mismatched and count-divergent receipts. Direct term policy rendering
 and service-removal pagination remain unqualified.
+
+### Native term policy browser integration
+
+On the isolated fixture only, install term-policy-browser-fixture.php in
+the MU directory and copy seed-term-policy.php into the fixture WordPress
+root. With MAD4B_ISOLATED_NATIVE_FIXTURE=1 run the seed once; it creates
+eight synthetic destination terms, a local image, a persisted Terms_Query
+using the existing home states/cities policy name, a native Elementor
+term listing and a page. It writes term-policy-ids.json. Mount that
+manifest as MAD4B_FIXTURE_TERM_MANIFEST for the Chromium
+test-native-term-policy-e2e.mjs runner. The route admits same-origin
+GET/HEAD only. Four isolated contexts test normal (two eligible cities),
+outside (one disabled city replaces an eligible city before the native
+endpoint), provider (reorder before provider receipt), and loop (reorder
+after the receipt). Count and identity parity alone remain insufficient:
+the policy verdicts are passed, failed, not_observed and unknown
+respectively. The normal browser packet is independently normalized
+and persisted twice by term-policy-evidence-readback.php; altered
+binding or a contradictory successful verdict is rejected.
+The seed remains available for repeat browser tests in the disposable
+fixture; it does not modify live data or owner policy configuration.
+This qualifies the initial native term listing, not term AJAX traversal,
+policy correctness in every site or all destination policy contracts.
