@@ -2,9 +2,46 @@
 from collections import defaultdict, deque
 import hashlib
 import json
+import re
 
 RELATIONS={'REGISTERS':'registration','WRITES':'data_write','READS':'data_read','SUBSCRIBES':'subscription','EMITS':'emission','CONSUMES':'consumption','IMPLEMENTS':'implementation','CALLS':'call','DEFINES_SYMBOL':'implementation','REFERENCES_SYMBOL':'call'}
 DIMENSIONS={'code','data','shared_contract','compatibility_bridge'}
+
+def discover_profile_claims(graph):
+    """Only explicit, identity-bound declarations can become code owner claims.
+    Legacy replacement owner_class is transitional evidence, never a completed transfer.
+    """
+    claims=[]; gaps=[]; transitions=[]
+    for edge in graph['edges']:
+        if edge['relation']!='DECLARES_PLUGIN_SCOPE': continue
+        owner=edge['source']; evidence=edge.get('evidence',{})
+        profile=evidence.get('profile_path')
+        for field in ('ownership_claims','legacy_replacements'):
+            rows=evidence.get(field,[])
+            if not isinstance(rows,list):
+                gaps.append({'placement':owner,'field':field,'reason':'INVALID_DECLARATION'})
+                continue
+            for row in rows:
+                if not isinstance(row,dict):
+                    gaps.append({'placement':owner,'field':field,'reason':'INVALID_DECLARATION'})
+                    continue
+                if field=='legacy_replacements':
+                    transitions.append({'placement':owner,'profile_path':profile,'legacy_file':row.get('legacy_file'),'replacement':row.get('replacement'),'owner_class':row.get('owner_class'),'reconcile_contract':row.get('reconcile_contract'),'runtime_verified':False})
+                    continue
+                resource=row.get('resource'); dimension=row.get('dimension','code'); feature=row.get('capability')
+                # A declaration is bound to this profile, never an arbitrary target.
+                if (not isinstance(resource,str) or not re.fullmatch(r'[a-z_]+:[^\s]+',resource)
+                    or dimension not in DIMENSIONS or not isinstance(feature,str)
+                    or feature not in evidence.get('features',[])
+                    or not isinstance(row.get('contract'),str) or not row['contract'].strip()
+                    or 'owner_placement' in row):
+                    gaps.append({'placement':owner,'field':field,'reason':'INVALID_OWNERSHIP_CLAIM','resource':resource})
+                    continue
+                claims.append({'resource':resource,'dimension':dimension,'owner_placement':owner,
+                    'capability':feature,'contract':row['contract'],'provenance':{'kind':'IDENTITY_BOUND_GIT_PROFILE','path':profile,'sha256':evidence.get('sha256')}})
+    return {'claims':sorted(claims,key=lambda r:(r['resource'],r['dimension'],r['owner_placement'])),
+            'gaps':gaps,'transitions':transitions,'source_commit':graph['source_commit'],'transfer_authorized':False}
+
 
 def resolve(graph, contracts):
     if contracts['source_commit'] != graph['source_commit']:
@@ -19,10 +56,13 @@ def resolve(graph, contracts):
             receipts[e['target']].append({'source':e['source'],'role':role,'evidence':e.get('evidence',{})})
             if e.get('evidence',{}).get('source_role')!='TEST_CANDIDATE':
                 observed[e['target']][role].add(e['source'])
-    for claim in contracts['claims']:
+    discovered=discover_profile_claims(graph)
+    claim_receipts=defaultdict(list)
+    for claim in [*contracts['claims'],*discovered['claims']]:
         dimension=claim.get('dimension','data' if claim['resource'].startswith(('option:','site_option:','transient:','site_transient:')) else 'code')
         if dimension not in DIMENSIONS: raise ValueError('INVALID_OWNERSHIP_DIMENSION')
         claims[(claim['resource'],dimension)].add(claim['owner_placement'])
+        claim_receipts[(claim['resource'],dimension)].append(claim)
     claim_dimensions=defaultdict(set)
     for resource,dimension in claims: claim_dimensions[resource].add(dimension)
     findings=[]
@@ -42,7 +82,7 @@ def resolve(graph, contracts):
             elif any(len(placements[f])!=1 for f in files): state='UNRESOLVED_OWNERSHIP'
             elif actual-owners: state='DATA_WRITER_REVIEW_REQUIRED' if dimension=='data' else 'MISPLACED_COMPONENT_CANDIDATE'
             else: state='DECLARED_PLACEMENT_MATCH'
-            findings.append({'resource':resource,'dimension':dimension,'classification':state,'declared_owners':sorted(owners),'observed_placements':sorted(actual),'source_files':sorted(files),'evidence_by_role':{r:sorted(fs) for r,fs in sorted(roles.items()) if fs},'consumer_placements':sorted({p for r in ('data_read','subscription','consumption','call') for f in roles[r] for p in placements[f]}),'requires_semantic_review':True})
+            findings.append({'resource':resource,'dimension':dimension,'classification':state,'declared_owners':sorted(owners),'observed_placements':sorted(actual),'source_files':sorted(files),'evidence_by_role':{r:sorted(fs) for r,fs in sorted(roles.items()) if fs},'consumer_placements':sorted({p for r in ('data_read','subscription','consumption','call') for f in roles[r] for p in placements[f]}),'requires_semantic_review':True,'claim_evidence':claim_receipts[(resource,dimension)],'single_placement':len(actual)==1})
     # Registry derives from evidence and declared contracts, not plugin names.
     # Runtime and package placement are candidates, not certified ownership.
     registry=[]
@@ -69,7 +109,7 @@ def resolve(graph, contracts):
             'runtime_verified':False,
             'transfer_authorized':False,
         })
-    return {'contract':'mad4b.architecture.ownership-review.v2','source_commit':graph['source_commit'],'findings':findings,'registry':{'contract':'mad4b.architecture.ownership-registry.v1','source_commit':graph['source_commit'],'entries':registry,'claims_provenance':contracts.get('provenance'),'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.ownership-review.v2','source_commit':graph['source_commit'],'findings':findings,'registry':{'contract':'mad4b.architecture.ownership-registry.v1','source_commit':graph['source_commit'],'entries':registry,'claims_provenance':contracts.get('provenance'),'profile_claim_discovery':discovered,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
 
 
 def plan_reconciliation(graph, ownership):

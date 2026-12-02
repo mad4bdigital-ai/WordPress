@@ -47,5 +47,20 @@ $_GET=['wcmlc'=>'EUR'];
 $headers=$class::early_headers([]);
 verify(isset($headers['Cache-Control'])&&false!==strpos($headers['Cache-Control'],'no-store'),'PRIVATE_HEADERS_MISSING');
 $cases['cache_control']='PASS';
+$default=(object)['storage_type'=>'default'];
+$separate=new class {
+ public $storage_type='separate'; public $page=['fields'=>[['name'=>'zero']]];
+ public function get_separate_option_name($name){return 'fixture_'.$name;}
+};
+$pages=['alpha'=>$default,'beta'=>$separate,'unknown'=>(object)['storage_type'=>'unknown']];
+verify($class::presentation_option_dependencies('alpha',$pages)===['option_page:alpha'],'DEFAULT_OPTION_SCOPE');
+verify($class::presentation_option_dependencies('fixture_zero',$pages)===['option_page:beta'],'SEPARATE_OPTION_SCOPE');
+verify($class::presentation_option_dependencies('unknown',$pages)===[],'UNKNOWN_OPTION_NO_GUESS');
+$cases['option_scope']='PASS';
+verify($class::classify_render_isolation(['private, no-store'],['private-context'])['isolated']===true,'PRIVATE_RESPONSE');
+foreach([['public, no-store'],['private, no-store, s-maxage=60'],['private'],['private, no-store','public']] as $headers)
+ verify($class::classify_render_isolation($headers,['private-context'])['isolated']===false,'UNSAFE_RESPONSE_NOT_ISOLATED');
+verify($class::classify_render_isolation(['private, no-store'],[])['isolated']===false,'MISSING_POLICY');
+$cases['render_isolation']='PASS';
 echo json_encode(['state'=>'PASS','cases'=>$cases,'count'=>count($cases),
  'staging_modified'=>false,'wordpress_database_modified'=>false],JSON_THROW_ON_ERROR);

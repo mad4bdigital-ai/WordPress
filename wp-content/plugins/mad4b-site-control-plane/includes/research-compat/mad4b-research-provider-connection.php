@@ -15,7 +15,11 @@ final class MAD4B_Firecrawl_Provider_Connection {
     const CREDENTIAL = '/run/mad4b-local-vault/firecrawl-control-plane/consumer.credential';
 
     public static function boot() {
-        add_action( 'admin_menu', array( __CLASS__, 'menu' ), 99 );
+        // Legacy wrappers may load this owner before the ordinary plugin entry.
+        require_once dirname( __DIR__ ) . '/class-mad4b-scp-admin-route-registry.php';
+        if ( MAD4B_SCP_Admin_Route_Registry::register( self::PAGE, 'manage_options' ) ) {
+            MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'menu' ), 99 );
+        }
         add_action( 'admin_post_' . self::POST_ACTION, array( __CLASS__, 'post' ) );
         add_action( 'wp_abilities_api_init', array( __CLASS__, 'register' ), 47 );
     }

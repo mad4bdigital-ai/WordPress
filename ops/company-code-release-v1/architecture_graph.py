@@ -154,7 +154,7 @@ def build_graph(inventory, catalog, portability=None):
             source=node('placement','wp-content/plugins/'+plugin['plugin'])
             profile=plugin.get('profile')
             if profile and profile.get('state')=='IDENTITY_MATCH':
-                edge(source,node('plugin_scope',str(profile.get('scope') or 'UNDECLARED')),'DECLARES_PLUGIN_SCOPE',scope=profile.get('scope'),features=profile.get('features',[]),sha256=profile.get('sha256'))
+                edge(source,node('plugin_scope',str(profile.get('scope') or 'UNDECLARED')),'DECLARES_PLUGIN_SCOPE',scope=profile.get('scope'),features=profile.get('features',[]),sha256=profile.get('sha256'),profile_path='wp-content/plugins/'+plugin['plugin']+'/mad4b-portability.json',ownership_claims=profile.get('ownership_claims',[]),legacy_replacements=profile.get('legacy_replacements',[]))
             for dependency in plugin['declared_dependencies']:
                 target=node('placement','wp-content/plugins/'+dependency['plugin'])
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
