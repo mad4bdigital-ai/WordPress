@@ -20,10 +20,12 @@ export function collectListingResults(maxGrids=250){
    if(kind==='result'){
     results++;
     const position=integer(item.getAttribute('data-mad4b-listing-result-position'),1);
-    const expectedId=integer(item.getAttribute('data-mad4b-listing-expected-post'),1);
+    const kind=item.getAttribute('data-mad4b-listing-identity-kind');
+    const expectedId=integer(item.getAttribute('data-mad4b-listing-expected-object'),1);
+    const typed=typeof kind==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(kind);
     const actualId=integer(item.getAttribute('data-post-id'),1);
     const sourceMatch=item.getAttribute('data-mad4b-listing-source-match');
-    if(position!==null&&expectedId!==null&&actualId!==null&&['0','1'].includes(sourceMatch)){
+    if(typed&&position!==null&&expectedId!==null&&actualId!==null&&['0','1'].includes(sourceMatch)){
      identityQualified++;
      if(position!==results||expectedId!==actualId||sourceMatch!=='1')identityMismatch++;
     }

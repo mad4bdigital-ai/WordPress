@@ -287,7 +287,7 @@ try{
 console.log('PASS native listing loop count, static injections, carousel clones, nested grid independence, empty and unresolved evidence');
 
 const postItem=(position,expected,actual,sourceMatch='1')=>item('result','2',false,{
- 'data-mad4b-listing-result-position':String(position),'data-mad4b-listing-expected-post':String(expected),
+ 'data-mad4b-listing-result-position':String(position),'data-mad4b-listing-expected-object':String(expected),'data-mad4b-listing-identity-kind':'post',
  'data-post-id':String(actual),'data-mad4b-listing-source-match':sourceMatch
 });
 globalThis.document={querySelectorAll:()=>[

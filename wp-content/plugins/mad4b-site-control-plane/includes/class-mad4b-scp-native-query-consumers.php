@@ -63,7 +63,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         $row=self::$consumers[$renderer];unset(self::$consumers[$renderer]);
         $receipt=$row['receipt'];
         if(!is_array($receipt)||!in_array($receipt['state'],['AVAILABLE','EMPTY'],true)||!is_int($receipt['count']))return $attributes;
-        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'post_ids'=>null,'position'=>0];
+        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0];
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
         return $attributes;
@@ -75,23 +75,40 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(self::$loops!==null&&is_object($renderer)&&isset(self::$loops[$renderer])){
             $filtered=is_array($items)?array_values(array_filter($items)):null;
             $count=is_array($filtered)?count($filtered):null;
-            // Only published WP_Post identities are qualified here. Native term,
-            // user, CCT and arbitrary SQL rows require their own identity adapter.
+            // Resolve only identities proven to be public and native. Unknown
+            // provider rows remain unqualified rather than inheriting a post ID.
             $ids=is_array($filtered)?[]:null;
             foreach($filtered??[] as $item){
-                $id=self::public_post_id($item);
-                if($id===null){$ids=null;break;}
+                $id=self::public_identity($item);
                 $ids[]=$id;
             }
-            self::$loops[$renderer]=['count'=>$count,'post_ids'=>$ids,'position'=>0];
+            self::$loops[$renderer]=['count'=>$count,'identities'=>$ids,'position'=>0];
         }
         return $items;
     }
 
-    private static function public_post_id($item): ?int {
-        if(!$item instanceof WP_Post||($item->post_status??null)!=='publish'||
-            !is_int($item->ID??null)||$item->ID<1)return null;
-        return $item->ID;
+    /** The built-in branches mirror JetEngine's native get_current_object_id.
+     * Extensions can supply an explicit public identity for registered sources. */
+    private static function public_identity($item): ?array {
+        if(!is_object($item))return null;
+        $identity=null;
+        if(get_class($item)==='WP_Post'){
+            $type=$item->post_type??null;
+            if(($item->post_status??null)!=='publish'||!empty($item->post_password)||
+                !is_string($type)||!function_exists('is_post_type_viewable')||!is_post_type_viewable($type))return null;
+            $identity=['kind'=>'post','scope'=>$type,'id'=>$item->ID??null];
+        }elseif(get_class($item)==='WP_Term'){
+            $taxonomy=$item->taxonomy??null;
+            if(!is_string($taxonomy)||!function_exists('is_taxonomy_viewable')||!is_taxonomy_viewable($taxonomy))return null;
+            $identity=['kind'=>'term','scope'=>$taxonomy,'id'=>$item->term_id??null];
+        }elseif(!in_array(get_class($item),['WP_User','WP_Comment'],true)){
+            // No implicit ID/ _ID fallback for arbitrary object shapes.
+            $identity=apply_filters('mad4b_presentation_public_listing_identity',null,$item);
+        }
+        if(!is_array($identity)||!is_string($identity['kind']??null)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$identity['kind'])||
+            !is_string($identity['scope']??null)||!preg_match('/^[a-zA-Z0-9_-]{1,100}$/D',$identity['scope'])||
+            !is_int($identity['id']??null)||$identity['id']<1||$identity['id']>9007199254740991)return null;
+        return ['kind'=>$identity['kind'],'scope'=>$identity['scope'],'id'=>$identity['id']];
     }
 
     public static function item_attributes($attributes,$item,$index,$renderer,$static=false) {
@@ -105,12 +122,14 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $position=$loop['position'];
             $loop['position']++;
             self::$loops[$renderer]=$loop;
-            if(is_array($loop['post_ids'])&&isset($loop['post_ids'][$position])){
-                $expected=$loop['post_ids'][$position];
+            if(is_array($loop['identities'])&&isset($loop['identities'][$position])){
+                $expected=$loop['identities'][$position];
                 $attributes['data-mad4b-listing-result-position']=(string)($position+1);
                 // This ID is already present as the public listing data-post-id.
-                $attributes['data-mad4b-listing-expected-post']=(string)$expected;
-                $attributes['data-mad4b-listing-source-match']=self::public_post_id($item)===$expected?'1':'0';
+                $attributes['data-mad4b-listing-expected-object']=(string)$expected['id'];
+                $attributes['data-mad4b-listing-identity-kind']=$expected['kind'];
+                $actual=self::public_identity($item);
+                if($actual!==null)$attributes['data-mad4b-listing-source-match']=$actual===$expected?'1':'0';
             }
         }
         return $attributes;
