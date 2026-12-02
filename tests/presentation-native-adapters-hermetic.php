@@ -15,7 +15,7 @@ namespace Jet_Engine\Modules\Dynamic_Visibility {
  }
  class Condition_Checker {
   public function prevent_check(){return $GLOBALS['prevent']??false;}
-  public function check_cond($settings,$display){$GLOBALS['checker_calls']++;return $GLOBALS['native_visible'];}
+  public function check_cond($settings,$display){$GLOBALS['checker_calls']++;if(($display['jedv_conditions'][0]['jedv_condition']??null)==='exists')return !empty($display['jedv_conditions'][0]['jedv_field']);return $GLOBALS['native_visible'];}
  }
 }
 namespace {
@@ -46,7 +46,7 @@ namespace {
   public function __construct(){$this->data=new RelationData;}
   public function get_active_relations($id){return $id===3?new Relation:false;}
  }
- class Registry {public function get_condition($id){return $id==='registered'?new \stdClass:false;}}
+ class Registry {public function get_condition($id){return in_array($id,['registered','exists','query-has-items','query-has-not-items'],true)?new \stdClass:false;}}
  class Element {
   public $rule='registered';
   public function get_settings(){return ['jedv_enabled'=>true,'jedv_relation'=>'OR'];}
@@ -150,6 +150,56 @@ namespace {
  $protected=clone $post1;$protected->post_password='secret';
  check($identity([$protected],[$protected])['native_result_identity']['state']==='UNRESOLVED','protected result not projected');
  echo "NATIVE_LISTING_RESULT_IDENTITY: PASS 11 scenarios\n";
+
+ class NativeTabPanel {
+  public function __construct(public array $row,public mixed $value){}
+  public function get_id(){return $this->row['id'];}
+  public function get_settings(){return $this->row['settings'];}
+  public function get_settings_for_display(){$s=$this->get_settings();$s['jedv_conditions'][0]['jedv_field']=$this->value;return $s;}
+ }
+ $panel_settings=['jedv_enabled'=>'yes','jedv_conditions'=>[['jedv_condition'=>'exists','jedv_field'=>'test-field']]];
+ $panels=[['id'=>'a','settings'=>$panel_settings],['id'=>'b','settings'=>$panel_settings]];
+ $tabs=['widgetType'=>'nested-tabs','id'=>'tabs','settings'=>['tabs'=>[['_id'=>'ta'],['_id'=>'tb']]],'elements'=>$panels];
+ foreach([[true,true,'unchanged'],[true,false,'projected'],[false,true,'projected'],[false,false,'empty']] as [$x,$y,$state]){
+  $r=$a::nested_tabs_projection($tabs,$ctx,['a'=>new NativeTabPanel($panels[0],$x),'b'=>new NativeTabPanel($panels[1],$y)]);
+  check($r['state']===$state,'native tab matrix '.$state);
+ }
+ check($a::nested_tabs_projection($tabs,$ctx,['a'=>new NativeTabPanel($panels[0],false)])['state']==='unresolved','missing panel instance');
+ check($a::nested_tabs_projection($tabs,['complete'=>false],[])['state']==='unresolved','incomplete context');
+ $qtab=$tabs;$qtab['elements'][1]['settings']['jedv_conditions'][0]=['jedv_condition'=>'query-has-items','query_id'=>5];
+ check($a::nested_tabs_projection($qtab,$ctx,['a'=>new NativeTabPanel($panels[0],false),'b'=>new NativeTabPanel($qtab['elements'][1],false)])['state']==='unresolved','query condition does not execute unobserved query');
+ $unknown=$tabs;$unknown['elements'][1]['settings']['jedv_conditions'][0]=['jedv_condition'=>'exists','__dynamic__'=>['jedv_field'=>'unregistered-tag']];
+ check($a::nested_tabs_projection($unknown,$ctx,['a'=>new NativeTabPanel($panels[0],false),'b'=>new NativeTabPanel($unknown['elements'][1],false)])['state']==='unresolved','unknown dynamic option preserved');
+ echo "NATIVE_TAB_GATES: PASS 8 cases\n";
+
+ $GLOBALS['native_visible']=true;
+ $qpanel=$qtab['elements'][1];
+ $pa=new NativeTabPanel($panels[0],true);$pb=new NativeTabPanel($qpanel,false);
+ $pair=['a'=>$pa,'b'=>$pb];
+ $binding=['panel_instance'=>$pb,'runtime_instance'=>$query,'query_id'=>5,'context_digest'=>'context'];
+ $a::query_started($query);$a::query_finished([],$query);
+ $binding['execution_sequence']=$a::query_execution_sequence($query);
+ $project=static fn($b)=>$a::nested_tabs_projection($qtab,$ctx,$pair,['b'=>$b]);
+ $r=$project($binding);
+ check($r['state']==='projected'&&array_column($r['node']['elements'],'id')===['a'],'observed empty query hides only its panel');
+ $a::query_started($query);$a::query_finished($items,$query);
+ check($project($binding)['state']==='unresolved','stale execution');
+ $binding['execution_sequence']=$a::query_execution_sequence($query);
+ check($project($binding)['state']==='unchanged','observed nonempty query retains both');
+ check($project(array_replace($binding,['panel_instance'=>new NativeTabPanel($qpanel,false)]))['state']==='unresolved','wrong panel instance');
+ check($project(array_replace($binding,['context_digest'=>'other']))['state']==='unresolved','wrong request context');
+ check($project(array_replace($binding,['runtime_instance'=>clone $query]))['state']==='unresolved','wrong query instance');
+ $a::query_started($query);$a::query_finished(new WP_Error,$query);
+ $binding['execution_sequence']=$a::query_execution_sequence($query);
+ check($project($binding)['state']==='unresolved','query error not empty');
+ $a::query_started($query);$a::query_finished([],$query);
+ $binding['execution_sequence']=$a::query_execution_sequence($query);
+ foreach([['query-has-items','hide','unchanged'],['query-has-not-items','show','unchanged'],['query-has-not-items','hide','projected']] as [$type,$mode,$state]){
+  $d=$qtab;$d['elements'][1]['settings']['jedv_conditions'][0]['jedv_condition']=$type;$d['elements'][1]['settings']['jedv_type']=$mode;
+  $panel=new NativeTabPanel($d['elements'][1],false);
+  check($a::nested_tabs_projection($d,$ctx,['a'=>$pa,'b'=>$panel],['b'=>array_replace($binding,['panel_instance'=>$panel])])['state']===$state,'native predicate '.$type.' '.$mode);
+ }
+ echo "NATIVE_TAB_QUERY_GATES: PASS 10 cases\n";
  $GLOBALS['admin']=true;
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
  echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";
