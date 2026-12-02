@@ -173,7 +173,7 @@ function architecture_forwarder(array $tokens, int $open): ?array {
 }
 
 // Source candidates only: no PHP from the inspected file is ever executed.
-function architecture_symbols(array $tokens, array $operations, array $guards): array {
+function architecture_symbols(array $tokens, array $operations, array $guards, array &$resourceScopes): array {
     $out=[]; $namespace=''; $depth=0; $scopes=[]; $pending=null; $namespaceScopes=[];
     $nameTypes=[T_STRING,T_NAME_QUALIFIED,T_NAME_FULLY_QUALIFIED,T_NAME_RELATIVE];
     $emit=static function($op,$edge,$line,$literal,$extra=[]) use (&$out) {
@@ -389,6 +389,14 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
         if($caller!==null&&$t[0]===T_VARIABLE&&$next==='(')
             $site($t[2],$caller,'UNRESOLVED',null,['reason'=>'DYNAMIC_CALL']);
         if($isName($t)&&$next==='('){
+            $api=strtolower(ltrim($t[1],chr(92)));
+            // Match the exact token, never the line (several functions can
+            // occur on one line). Unresolved namespace aliases and closures
+            // cannot be attributed to a named callable.
+            if (isset($operations[$api]) && $resolveName($t,'function')===$api
+                && !(is_array($prev)&&in_array($prev[0],[T_FUNCTION,T_NEW,T_FN,T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON],true)))
+                $resourceScopes[$i]=$caller;
+
             $name=strtolower(ltrim($t[1],chr(92)));
             $prevType=is_array($prev)?$prev[0]:null;
             $receiver=$tokens[$i-2]??null;
@@ -515,13 +523,26 @@ $apiSignatures = [
     'has_action'=>['CONSUMES',0], 'has_filter'=>['CONSUMES',0],
     'shortcode_exists'=>['CONSUMES',0], 'remove_shortcode'=>['UNREGISTERS',0],
     'post_type_exists'=>['CONSUMES',0], 'taxonomy_exists'=>['CONSUMES',0],
+    'wp_register_ability'=>['REGISTERS',0], 'wp_unregister_ability'=>['UNREGISTERS',0],
+    'wp_get_ability'=>['CONSUMES',0], 'wp_has_ability'=>['CONSUMES',0],
+    'wp_register_ability_category'=>['REGISTERS',0], 'wp_get_ability_category'=>['CONSUMES',0],
+    'wp_has_ability_category'=>['CONSUMES',0], 'wp_unregister_ability_category'=>['UNREGISTERS',0],
+    'register_post_meta'=>['REGISTERS',1], 'unregister_post_meta'=>['UNREGISTERS',1],
+    'register_term_meta'=>['REGISTERS',1], 'unregister_term_meta'=>['UNREGISTERS',1],
+    'register_meta'=>['REGISTERS',1], 'unregister_meta_key'=>['UNREGISTERS',1],
+    'get_post_meta'=>['READS',1], 'add_post_meta'=>['WRITES',1], 'update_post_meta'=>['WRITES',1], 'delete_post_meta'=>['WRITES',1],
+    'get_term_meta'=>['READS',1], 'add_term_meta'=>['WRITES',1], 'update_term_meta'=>['WRITES',1], 'delete_term_meta'=>['WRITES',1],
+    'get_user_meta'=>['READS',1], 'add_user_meta'=>['WRITES',1], 'update_user_meta'=>['WRITES',1], 'delete_user_meta'=>['WRITES',1],
+    'get_metadata'=>['READS',2], 'add_metadata'=>['WRITES',2], 'update_metadata'=>['WRITES',2], 'delete_metadata'=>['WRITES',2],
+    'get_theme_mod'=>['READS',0], 'set_theme_mod'=>['WRITES',0], 'remove_theme_mod'=>['WRITES',0],
+
 ];
 foreach ($apiSignatures as $api=>$signature) $operations[$api]=$signature[0];
 $significant = array_values(array_filter($tokens, static fn($t) => !is_array($t) || !in_array($t[0], [T_WHITESPACE,T_COMMENT,T_DOC_COMMENT], true)));
 $guardContexts=architecture_guard_contexts($significant);
 foreach ($significant as $i => $t) {
-    if (!is_array($t) || $t[0] !== T_STRING) continue;
-    $name = strtolower($t[1]);
+    if (!is_array($t) || !in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)) continue;
+    $name = strtolower(ltrim($t[1],chr(92)));
     if (!isset($operations[$name]) || ($significant[$i+1] ?? null) !== '(') continue;
     $previous = $significant[$i-1] ?? null;
     if (is_array($previous) && in_array($previous[0], [T_FUNCTION,T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON,T_NEW], true)) continue;
@@ -534,7 +555,17 @@ foreach ($significant as $i => $t) {
         $arg=$resource[0]??null;
         $literal=architecture_literal($resource)!==null;
     }
-    $extra = ['lexical_guards'=>$guardContexts[$i]??[]];
+    $extra = ['lexical_guards'=>$guardContexts[$i]??[],'token_index'=>$i];
+    $identity=$literal ? substr($arg[1],1,-1) : null;
+    // Keep schema scope and data stores distinct. Never guess a post type
+    // from a post ID or collapse a schema into a data key.
+    if (in_array($name,['register_post_meta','unregister_post_meta','register_term_meta','unregister_term_meta','register_meta','unregister_meta_key','get_metadata','add_metadata','update_metadata','delete_metadata'],true)) {
+        $scope=architecture_literal($apiArgs[0]??[]);
+        if ($scope===null || $identity===null) $identity=null;
+        else $identity=json_encode([$scope,$identity],JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE);
+        $literal=$identity!==null;
+    }
+
     if ($name === 'register_rest_route') {
         $route = $significant[$i+4] ?? null;
         $extra['route'] = $literal && $next === ',' && is_array($route) && $route[0] === T_CONSTANT_ENCAPSED_STRING && ($significant[$i+5] ?? null) === ',' ? substr($route[1],1,-1) : null;
@@ -555,9 +586,18 @@ foreach ($significant as $i => $t) {
         $extra['override'] = isset($args[3]) && count($args[3]) === 1 && is_array($args[3][0]) && in_array(strtolower($args[3][0][1]), ['true','false'], true)
             ? strtolower($args[3][0][1]) === 'true' : (isset($args[3]) ? null : false);
     }
-    $evidence[] = $extra + ['operation'=>$name,'edge'=>$operations[$name],'line'=>$t[2],'literal'=>$literal ? substr($arg[1],1,-1) : null,'resolution'=>$literal ? 'LEXICAL_LITERAL' : 'UNRESOLVED_DYNAMIC'];
+    $evidence[] = $extra + ['operation'=>$name,'edge'=>$operations[$name],'line'=>$t[2],'literal'=>$identity,'resolution'=>$literal ? 'LEXICAL_LITERAL' : 'UNRESOLVED_DYNAMIC'];
 }
-$evidence = array_merge($evidence, architecture_symbols($significant,$operations,$guardContexts));
+$resourceScopes=[];
+$symbols=architecture_symbols($significant,$operations,$guardContexts,$resourceScopes);
+foreach ($evidence as &$observation) {
+    $observation['api_binding']=array_key_exists($observation['token_index'],$resourceScopes)?'LEXICAL_GLOBAL_CANDIDATE':'UNRESOLVED';
+    $observation['caller']=$resourceScopes[$observation['token_index']]??null;
+    $observation['callable_scope']=$observation['caller']!==null?'LEXICAL_NAMED_SCOPE':'UNATTRIBUTED';
+    unset($observation['token_index']);
+}
+unset($observation);
+$evidence=array_merge($evidence,$symbols);
 return ['contract'=>'mad4b.architecture.lexical-evidence.v1','evidence'=>$evidence,'ownership_certified'=>false];
 }
 if (($argv[1]??null)==='--worker') {

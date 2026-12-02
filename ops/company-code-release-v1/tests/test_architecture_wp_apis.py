@@ -43,3 +43,32 @@ wp_schedule_single_event(time(), $unknown);
         self.assertEqual({r['action'] for r in candidates},{'new_provider'})
         self.assertEqual({r['anonymous'] for r in candidates},{True,False})
         self.assertTrue(all(not r['authorizing'] and not r['read_only_certified'] and r['registration_condition']=='UNRESOLVED' for r in candidates))
+
+    def test_scoped_resource_identity_and_callable_attribution(self):
+        source=b'''<?php
+function read_local(){get_option('shared');} function write_local(){update_option('shared',1);}
+class Owner { function boot(){register_post_meta('tour','rate',[]);register_post_meta('property','rate',[]);wp_register_ability('fixture/inspect',[]);register_rest_route('fixture/v1','/read',['methods'=>'GET','callback'=>'read_local']);} function save(){update_post_meta(1,'rate',42);update_term_meta(1,'rate',42);update_metadata('custom',1,'rate',42);set_theme_mod('rate',42);} }
+function unknown(){register_post_meta($dynamic,'rate',[]); $callback=function(){update_option('closure',1);};}
+'''
+        rows=json.loads(subprocess.check_output(['php',str(ROOT/'architecture_source_tokens.php')],input=source))['evidence']
+        evidence=[r for r in rows if r['operation'] in graph.DOMAINS]
+        self.assertEqual([r['caller'] for r in evidence[:2]],['read_local','write_local'])
+        self.assertEqual(evidence[2]['caller'],'owner::boot')
+        self.assertEqual(evidence[-2]['literal'],None)
+        self.assertIsNone(evidence[-1]['caller'])
+        path='wp-content/plugins/example/main.php'
+        g=graph.build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':path,'placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows}]},{'components':[]})
+        ids={n['id'] for n in g['nodes']}
+        self.assertTrue({'post_meta_schema:["tour","rate"]','post_meta_schema:["property","rate"]','post_meta_key:rate','term_meta_key:rate','metadata_store_key:["custom","rate"]','theme_mod:rate','ability:fixture/inspect','rest_endpoint:GET fixture/v1/read'}<=ids)
+        endpoint=next(e for e in g['edges'] if e['target']=='rest_endpoint:GET fixture/v1/read' and e['relation']=='REGISTERS')
+        self.assertEqual(endpoint['evidence']['caller'],'owner::boot')
+
+    def test_namespaced_alias_not_attributed_to_wordpress_api(self):
+        source=br'''<?php namespace Test; use function Other\update_option; function run(){update_option('alias',1);\update_option('native',1);get_option('fallback');}'''
+        rows=json.loads(subprocess.check_output(['php',str(ROOT/'architecture_source_tokens.php')],input=source))['evidence']
+        resource={r['literal']:r for r in rows if r['operation'] in graph.DOMAINS}
+        self.assertEqual(resource['alias']['api_binding'],'UNRESOLVED')
+        self.assertIsNone(resource['alias']['caller'])
+        self.assertEqual(resource['native']['caller'],r'test\run')
+        self.assertEqual(resource['native']['api_binding'],'LEXICAL_GLOBAL_CANDIDATE')
+        self.assertEqual(resource['fallback']['api_binding'],'UNRESOLVED')
