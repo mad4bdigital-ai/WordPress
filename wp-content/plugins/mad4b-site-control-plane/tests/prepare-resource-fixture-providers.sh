@@ -1,7 +1,9 @@
 #!/bin/bash
 # Fixture-only provider provisioning; caller supplies a disposable plugins dir.
 set -euo pipefail
-test "$#" = 1 || { echo "Usage: $0 /disposable/wp-content/plugins" >&2; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /disposable/wp-content/plugins [mixed|presentation|all]" >&2; exit 2; }
+profile=${2:-mixed}
+case "$profile" in mixed|presentation|all) ;; *) echo "UNKNOWN_PROVIDER_PROFILE" >&2; exit 2;; esac
 tests=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$tests/../../../.." && pwd)
 dest=$(realpath "$1")
@@ -13,6 +15,7 @@ case "$wp_root" in /tmp/*) ;; *) echo "DISPOSABLE_PROVIDER_FIXTURE_REQUIRED" >&2
 materialize() {
  python3 "$tests/materialize-packaged-plugin.py" --archive "$1" --plugins-dir "$dest" --slug "$2" --entry-file "$3"
 }
+if [ "$profile" = mixed ] || [ "$profile" = all ]; then
 if [ ! -f "$dest/jetformbuilder/jet-form-builder.php" ]; then
  materialize "$repo/wp-content/plugins/jetformbuilder.zip" jetformbuilder jet-form-builder.php
 fi
@@ -33,3 +36,18 @@ fi
 test -f "$dest/woocommerce/includes/class-wc-data-store.php"
 test -f "$dest/jetformbuilder/jet-form-builder.php"
 printf 'RESOURCE_FIXTURE_REQUIRED_PROVIDERS: READY\n'
+fi
+if [ "$profile" = presentation ] || [ "$profile" = all ]; then
+ for slug in elementor elementor-pro sitepress-multilingual-cms wpml-string-translation; do
+  case "$slug" in
+   sitepress-multilingual-cms) entry=sitepress.php;;
+   wpml-string-translation) entry=plugin.php;;
+   *) entry="$slug.php";;
+  esac
+  if [ ! -f "$dest/$slug/$entry" ]; then
+   materialize "$repo/wp-content/plugins/$slug.zip" "$slug" "$entry"
+  fi
+  test -f "$dest/$slug/$entry"
+ done
+ printf 'PRESENTATION_FIXTURE_REQUIRED_PROVIDERS: READY\n'
+fi
