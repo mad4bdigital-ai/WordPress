@@ -84,11 +84,20 @@ assert raw.count(needle)==1
 p.write_bytes(raw.replace(needle,needle+b"\n\t\tif ( defined( 'MAD4B_JE_ISOLATED_FIXTURE' ) && MAD4B_JE_ISOLATED_FIXTURE && ABSPATH === '/fixture-wp/' && function_exists( 'mad4b_fixture_bind_meta_key' ) ) { $key = mad4b_fixture_bind_meta_key( $key, $group ); }",1))
 PYGEN
   fi
-  python3 - "$t/wp/wp-content/.litespeed_conf.php" <<'PYCONF'
+  python3 - "$t/wp/wp-content" <<'PYCONF'
 from pathlib import Path
 import json,sys
-config={"object":True,"object-kind":True,"object-host":"/fixture-socket/redis.sock","object-port":0,"object-persistent":False,"object-admin":True,"object-db_id":0,"object-global_groups":[],"object-non_persistent_groups":[],"object-life":120,"debug":False}
-Path(sys.argv[1]).write_text("<?php exit; // LiteSpeed Cache runtime configuration. Do not edit. ?>\n"+json.dumps(config))
+root=Path(sys.argv[1])
+dropin=(root/"object-cache.php").read_text()
+config={"object":True,"object-kind":True,"object-host":"/fixture-socket/redis.sock","object-port":0,"object-persistent":False,"object-admin":True,"object-db_id":0,"object-global_groups":[],"object-non_persistent_groups":[],"object-life":120,"object-user":"","object-pswd":"","debug":False}
+# Select the actual packaged drop-in's configuration contract, not its version.
+legacy=".litespeed_conf.php" in dropin
+data=".litespeed_conf.dat" in dropin
+if legacy == data:
+    raise SystemExit("Unrecognized or ambiguous LiteSpeed configuration contract")
+name=".litespeed_conf.php" if legacy else ".litespeed_conf.dat"
+prefix="<?php exit; // LiteSpeed Cache runtime configuration. Do not edit. ?>\n" if legacy else ""
+(root/name).write_text(prefix+json.dumps(config))
 PYCONF
 fi
 chmod -R a+rX "$t/wp"
