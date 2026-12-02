@@ -143,3 +143,23 @@ class OwnershipTest(unittest.TestCase):
         row=m.review_semantic_ownership(graph,own)['candidates'][0]
         self.assertEqual(row['classification'],'CONFLICTING_AFFINITY_REVIEW')
         self.assertIsNone(row['owner_candidate'])
+
+    def test_resource_roles_do_not_turn_consumers_into_owners(self):
+        g={'source_commit':'a'*40,'edges':[]}
+        for name in ('schema','writer','reader','test'):
+            file='source_file:'+name+'.php'
+            g['edges'] += [{'source':'placement:'+name,'target':file,'relation':'CONTAINS'}, {'source':file,'target':'php_function:'+name,'relation':'DEFINES_SYMBOL'}]
+        for name,relation in [('schema','REGISTERS'),('writer','WRITES'),('reader','READS'),('test','WRITES')]:
+            g['edges'].append({'source':'source_file:'+name+'.php','target':'option:shared','relation':relation,'evidence':{'caller':name,'api_binding':'LEXICAL_GLOBAL_CANDIDATE','source_role':'TEST_CANDIDATE' if name=='test' else 'RUNTIME_CANDIDATE','line':1}})
+        g['edges'].append({'source':'source_file:reader.php','target':'option:shared','relation':'WRITES','evidence':{'caller':'reader','api_binding':'UNRESOLVED'}})
+        own=m.resolve(g,{'source_commit':'a'*40,'claims':[]})
+        result=m.review_resource_ownership(g,own); row=result['resources'][0]
+        self.assertEqual(row['classification'],'CROSS_PLACEMENT_WRITE_REVIEW')
+        self.assertEqual(row['registration_placements'],['placement:schema'])
+        self.assertEqual(row['writer_placements'],['placement:writer'])
+        self.assertEqual(row['consumer_placements'],['placement:reader'])
+        self.assertEqual(row['declared_data_owners'],[])
+        self.assertEqual(result['callable_count'],3)
+        self.assertEqual(result['observation_counts']['UNRESOLVED_API_OR_PLACEMENT'],1)
+        self.assertFalse(result['transfer_authorized'])
+        self.assertEqual(result,m.review_resource_ownership(g,own))

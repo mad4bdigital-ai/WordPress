@@ -25,6 +25,17 @@ for domain, apis in {
     'shortcode': 'shortcode_exists remove_shortcode',
     'post_type': 'post_type_exists',
     'taxonomy': 'taxonomy_exists',
+    'ability': 'wp_register_ability wp_unregister_ability wp_get_ability wp_has_ability',
+    'ability_category': 'wp_register_ability_category wp_get_ability_category wp_has_ability_category wp_unregister_ability_category',
+    'post_meta_schema': 'register_post_meta unregister_post_meta',
+    'term_meta_schema': 'register_term_meta unregister_term_meta',
+    'meta_schema': 'register_meta unregister_meta_key',
+    'post_meta_key': 'get_post_meta add_post_meta update_post_meta delete_post_meta',
+    'term_meta_key': 'get_term_meta add_term_meta update_term_meta delete_term_meta',
+    'user_meta_key': 'get_user_meta add_user_meta update_user_meta delete_user_meta',
+    'metadata_store_key': 'get_metadata add_metadata update_metadata delete_metadata',
+    'theme_mod': 'get_theme_mod set_theme_mod remove_theme_mod',
+
 }.items():
     DOMAINS.update((api,domain) for api in apis.split())
 
@@ -103,7 +114,7 @@ def build_graph(inventory, catalog, portability=None):
                     for method in endpoint['methods']:
                         endpoint_node=node('rest_endpoint',method+' '+observation['literal'].rstrip('/')+'/'+observation['route'].lstrip('/'))
                         edge(target,endpoint_node,'CONTAINS_ENDPOINT')
-                        edge(source,endpoint_node,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),endpoint_index=endpoint_index,callback=endpoint.get('callback'),permission_callback=endpoint.get('permission_callback'),callback_resolution='UNVERIFIED',override=observation.get('override'))
+                        edge(source,endpoint_node,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),caller=observation.get('caller'),callable_scope=observation.get('callable_scope'),api_binding=observation.get('api_binding'),endpoint_index=endpoint_index,callback=endpoint.get('callback'),permission_callback=endpoint.get('permission_callback'),callback_resolution='UNVERIFIED',override=observation.get('override'))
                 continue
             if domain=='rest_namespace' and observation.get('method_resolution')=='LEXICAL_LITERAL' and observation.get('methods'):
                 for method in observation['methods']:
@@ -118,7 +129,7 @@ def build_graph(inventory, catalog, portability=None):
                 if action:
                     ajax_candidates.append({'action':action,'hook':hook,'anonymous':anonymous,'path':path,'blob':file['blob'],'line':observation['line'],
                         'registration_condition':'UNRESOLVED','read_only_certified':False,'authorizing':False})
-            edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),method_resolution=observation.get('method_resolution'))
+            edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),method_resolution=observation.get('method_resolution'),caller=observation.get('caller'),callable_scope=observation.get('callable_scope'),api_binding=observation.get('api_binding'))
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
     identical_source_groups=[]

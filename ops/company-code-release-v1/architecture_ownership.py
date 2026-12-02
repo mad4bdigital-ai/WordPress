@@ -307,3 +307,59 @@ def review_semantic_ownership(graph, ownership):
             'declared_anchor_count':len(anchors),'structural_member_count':len(members),'unique_definition_count':len(unique),
             'resolved_call_sites':resolved,'unresolved_call_sites':unresolved,'counts':dict(sorted(counts.items())),
             'candidates':rows,'mixed_file_candidates':mixed,'coverage_complete':False,'ownership_certified':False,'transfer_authorized':False}
+
+
+def review_resource_ownership(graph, ownership):
+    """Expose resource-specific roles without promoting registration to data ownership."""
+    if graph['source_commit']!=ownership['source_commit']:
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    locations=defaultdict(set); definitions=defaultdict(set)
+    for edge in graph['edges']:
+        if edge['relation']=='CONTAINS': locations[edge['target']].add(edge['source'])
+        elif edge['relation']=='DEFINES_SYMBOL' and edge.get('evidence',{}).get('source_role')!='TEST_CANDIDATE':
+            definitions[edge['target']].add(edge['source'])
+    declared={(r['resource'],r['dimension']):r['declared_owners'] for r in ownership['findings'] if r['declared_owners']}
+    resources=defaultdict(lambda:defaultdict(list)); counts=defaultdict(int)
+    roles={'REGISTERS':'registration','WRITES':'write','READS':'read','CONSUMES':'consume',
+           'SUBSCRIBES':'subscribe','EMITS':'emit','UNREGISTERS':'unregister','UNSUBSCRIBES':'unsubscribe'}
+    for edge in graph['edges']:
+        ev=edge.get('evidence',{}); relation=edge['relation']; target=edge['target']; source=edge['source']
+        if relation not in roles or target.startswith('php_') or ev.get('source_role')=='TEST_CANDIDATE': continue
+        if ev.get('api_binding')!='LEXICAL_GLOBAL_CANDIDATE' or len(locations[source])!=1:
+            counts['UNRESOLVED_API_OR_PLACEMENT']+=1;continue
+        caller=ev.get('caller')
+        symbol=('php_method:' if '::' in caller else 'php_function:')+caller if isinstance(caller,str) and caller else None
+        if not symbol or definitions[symbol]!={source}: symbol=None
+        if symbol: counts['NAMED_CALLABLE_OBSERVATIONS']+=1
+        else: counts['UNATTRIBUTED_OBSERVATIONS']+=1
+        resources[target][roles[relation]].append({'source_file':source,'placement':next(iter(locations[source])),
+            'callable':symbol,'line':ev.get('line'),'operation':ev.get('operation'),'blob':ev.get('blob')})
+    rows=[]; callable_links=defaultdict(lambda:defaultdict(set)); classifications=defaultdict(int)
+    for resource, evidence in sorted(resources.items()):
+        placement=lambda names: sorted({r['placement'] for n in names for r in evidence.get(n,[])})
+        registrars=placement(('registration',)); writers=placement(('write',))
+        consumers=placement(('read','consume','subscribe')); emitters=placement(('emit',))
+        foreign_writers=sorted(set(writers)-set(registrars)) if registrars else []
+        # A registered setting's schema owner need not own all its data.
+        # Generic hooks may have many legitimate subscribers and emitters.
+        if len(registrars)>1: state='MULTIPLE_REGISTRATION_PLACEMENTS_REVIEW'
+        elif len(writers)>1: state='SHARED_DATA_WRITERS_REVIEW'
+        elif foreign_writers: state='CROSS_PLACEMENT_WRITE_REVIEW'
+        elif registrars: state='REGISTRATION_EVIDENCE'
+        elif writers: state='DATA_WRITE_EVIDENCE'
+        else: state='CONSUMPTION_OR_EVENT_EVIDENCE'
+        classifications[state]+=1
+        for role, receipts in evidence.items():
+            for receipt in receipts:
+                if receipt['callable']: callable_links[(receipt['callable'],receipt['source_file'])][role].add(resource)
+        rows.append({'resource':resource,'classification':state,'registration_placements':registrars,
+            'writer_placements':writers,'consumer_placements':consumers,'emitter_placements':emitters,
+            'foreign_writer_placements':foreign_writers,'declared_code_owners':declared.get((resource,'code'),[]),
+            'declared_data_owners':declared.get((resource,'data'),[]),'evidence':dict(evidence),
+            'ownership_certified':False,'transfer_authorized':False})
+    links=[{'callable':symbol,'source_file':source,'resource_roles':{role:sorted(rs) for role,rs in sorted(roles.items())},
+            'ownership_certified':False,'transfer_authorized':False} for (symbol,source),roles in sorted(callable_links.items())]
+    return {'contract':'mad4b.architecture.resource-ownership-review.v1','source_commit':graph['source_commit'],
+        'resource_count':len(rows),'callable_count':len(links),'observation_counts':dict(sorted(counts.items())),
+        'classification_counts':dict(sorted(classifications.items())),'resources':rows,'callable_resource_links':links,
+        'coverage_complete':False,'ownership_certified':False,'transfer_authorized':False}
