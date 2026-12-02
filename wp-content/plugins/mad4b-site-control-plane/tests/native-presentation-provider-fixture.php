@@ -52,8 +52,11 @@ ck($languages===['ar','de','en','es','fr','it'],'six real active languages');
 $manager=\Elementor\Plugin::$instance->documents;
 $widgets=\Elementor\Plugin::$instance->widgets_manager->get_widget_types();
 ck(isset($widgets['heading']),'native heading widget registered');
-$controls=$widgets['heading']->get_controls();
-ck(isset($controls['title'],$controls['align']),'native heading controls registered');
+$titleControl=$widgets['heading']->get_controls('title');
+$alignControl=$widgets['heading']->get_controls('align');
+ck(is_array($titleControl)&&is_array($alignControl),'native heading controls registered');
+ck(!empty($titleControl['dynamic']['active']),'native heading dynamic capability');
+ck(!empty($alignControl['responsive']),'native responsive alignment capability');
 $ids=[];$trid=null;
 foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي'] as $lang=>$title){
  $doc=good($manager->create('wp-page',['post_title'=>$title,'post_type'=>'page','post_status'=>'draft']));
@@ -62,11 +65,11 @@ foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان 
  $sitepress->set_element_language_details($id,'post_page',$trid,$lang,$lang==='en'?null:'en');
  if($lang==='en')$trid=(int)$sitepress->get_element_trid($id,'post_page');
  ck($trid>0&&(int)$sitepress->get_element_trid($id,'post_page')===$trid,'native translation group '.$lang);
- $elements=[['id'=>'a1b2c3d','elType'=>'widget','widgetType'=>'heading','settings'=>['title'=>$title,'align'=>'center','align_mobile'=>'left'],'elements'=>[]]];
+ $elements=[['id'=>'a1b2c3d','elType'=>'widget','widgetType'=>'heading','settings'=>['title'=>$title,'align'=>'center','align_mobile'=>'start'],'elements'=>[]]];
  ck($doc->save(['elements'=>$elements])!==false,'native document save '.$lang);
  $saved=json_decode(get_post_meta($id,'_elementor_data',true),true);
  ck(is_array($saved)&&($saved[0]['settings']['title']??null)===$title,'native localized content '.$lang);
- ck(($saved[0]['settings']['align_mobile']??null)==='left','native responsive setting '.$lang);
+ ck(($saved[0]['settings']['align_mobile']??null)==='start','native responsive setting '.$lang);
 }
 ck(count(array_unique($ids))===3,'separate localized documents');
 $rows=$wpdb->get_results($wpdb->prepare("SELECT element_id,language_code,source_language_code FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND element_type='post_page'",$trid),ARRAY_A);
