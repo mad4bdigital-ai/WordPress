@@ -180,8 +180,14 @@ if (!function_exists('mad4b_native_rate_accommodation_ids_v1')) {
       get_post_type($object->ID)!=='tour-rates'||get_post_status($object->ID)!=='publish'||
       (string)get_post_meta($object->ID,'has_properties',true)==='0'||
       (function_exists('service_channel_allowed')&&!service_channel_allowed('properties','tour_component')))return $empty;
+   // Resolve data readers, not runtime authority, only in a genuine Rate context.
+   if(!function_exists('shared_product_rate_related_options')&&
+       class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)){
+    $state=MAD4B_Company_Runtime_Capability_Contract_V1::load_rate_related_options_readonly();
+    if(!in_array($state,['existing_owner','symbols_available'],true))return $empty;
+   }
    $plan=\BookingExperience\tour_stay_rate_plan((int)$object->ID);
-   if(is_wp_error($plan)||!is_array($plan)||!is_string($plan['mode']??null))return $empty;
+   if(is_wp_error($plan)||!is_array($plan)||!in_array($plan['mode']??null,['simple_or','multi_stage'],true))return $empty;
    $ids=[];
    if($plan['mode']==='simple_or'){
     if(!is_array($plan['properties']??null))return $empty;
