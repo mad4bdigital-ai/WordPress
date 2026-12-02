@@ -5,12 +5,36 @@ import sys
 import subprocess
 from pathlib import Path
 from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
-from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime
+from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
 from architecture_impact import analyze, review_ajax_effects
 from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates, review_semantic_ownership, review_resource_ownership, review_legacy_file_retirement
 from plugin_portability_review import inspect, CATALOG
+
+
+def recover_unmatched_sources(repo,commit,correlation):
+    """Read immutable tracked path metadata and original transition declarations."""
+    import re
+    if not isinstance(commit,str) or not re.fullmatch(r'[0-9a-f]{40}',commit):raise ValueError('EXACT_SOURCE_COMMIT_REQUIRED')
+    def git(*args):return subprocess.check_output(['git','-C',str(repo),*args],timeout=30)
+    tracked=set()
+    for record in git('ls-tree','-r','-z',commit).split(b'\0'):
+        if not record:continue
+        metadata,path=record.split(b'\t',1)
+        if metadata.split()[0] in (b'100644',b'100755'):tracked.add(path.decode('utf-8','surrogateescape'))
+    def read(path):return json.loads(git('show',commit+':'+path))
+    declarations=[]
+    ordered='wp-content/plugins/mad4b-platform/config/ordered-mu-map-contract.json'
+    if ordered in tracked:
+        for old,new in read(ordered)['ordered_entries']:
+            if old.endswith('.php') and new.endswith('.php'):
+                declarations.append({'legacy_path':'wp-content/mu-plugins/'+old,'replacement':'wp-content/plugins/'+new,'declaration':ordered})
+    for path in sorted(p for p in tracked if re.fullmatch(r'wp-content/plugins/[^/]+/mad4b-portability\.json',p)):
+        for item in read(path).get('company_specific_legacy_mu_replacements',[]):
+            declarations.append({'legacy_path':'wp-content/mu-plugins/'+item['legacy_file'],
+                'replacement':path.rsplit('/',1)[0]+'/'+item['replacement'],'declaration':path})
+    return review_unmatched_legacy_paths(correlation,commit,tracked,declarations)
 
 
 def bind_claims(document, commit, path):
@@ -169,6 +193,7 @@ if __name__=='__main__':
         if args.legacy_runtime_observations:
             if 'legacy_file_retirement' not in result:raise ValueError('LEGACY_SOURCE_REVIEW_REQUIRED')
             result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
+            result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
@@ -177,6 +202,8 @@ if __name__=='__main__':
         result['runtime_policy_review']=reconcile_runtime_policies(result['graph'],json.loads(args.runtime_policies.read_text()))
     if args.legacy_runtime_observations:
         result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
+    if args.legacy_runtime_observations:
+        result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
     if args.configuration_snapshot:
         result['configuration_ownership']=review_configuration(result['graph'],json.loads(args.configuration_snapshot.read_text()),json.loads(args.configuration_identity.read_text()))
     args.output.write_text(json.dumps(result,ensure_ascii=True))

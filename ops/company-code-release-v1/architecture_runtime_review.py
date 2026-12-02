@@ -342,3 +342,57 @@ def correlate_legacy_runtime(retirement, observations):
             'files':files,'source_revision_matches_live':False,'coverage_complete':False,'removal_authorized':False})
     return {'contract':'mad4b.architecture.legacy-runtime-correlation.v1','source_commit':retirement['source_commit'],
         'sites':results,'coverage_complete':False,'functional_parity_verified':False,'removal_authorized':False}
+
+
+def review_unmatched_legacy_paths(correlation, source_commit, tracked_paths, declared_replacements):
+    """Recover source *candidates* from tracked paths and declared transitions.
+
+    Neither a path match nor a historic snapshot establishes live byte equality.
+    This review never reads or restores files from a tenant, or permits deletion.
+    """
+    from pathlib import PurePosixPath
+    from collections import Counter
+    if (not _match(BLOB, source_commit) or correlation.get('source_commit') != source_commit
+        or correlation.get('contract') != 'mad4b.architecture.legacy-runtime-correlation.v1'):
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    def safe_path(p):
+        return isinstance(p,str) and re.fullmatch(r'[A-Za-z0-9_./-]+\.php',p) and not p.startswith('/') and not any(x in ('','.','..') for x in p.split('/'))
+    def runtime_path(p):
+        return safe_path(p) and bool(_match(PATH,p)) and not set(PurePosixPath(p).parts)&{'tests','test','fixtures','vendor','__tests__'}
+    tracked={p for p in tracked_paths if safe_path(p)}
+    basename=defaultdict(set); historical=defaultdict(set)
+    for p in sorted(tracked):
+        if runtime_path(p):basename[PurePosixPath(p).name].add(p)
+        elif p.startswith(('ops/','packages/','review/')) and '/mu-plugins/' in p and not set(PurePosixPath(p).parts)&{'tests','test','fixtures','vendor','__tests__'}:
+            historical['wp-content/mu-plugins/'+p.split('/mu-plugins/',1)[1]].add(p)
+    transitions=defaultdict(set); missing=defaultdict(set)
+    for item in declared_replacements:
+        old,new,origin=item['legacy_path'],item['replacement'],item['declaration']
+        if not runtime_path(old) or not old.startswith('wp-content/mu-plugins/') or not runtime_path(new) or not new.startswith('wp-content/plugins/') or not isinstance(origin,str):
+            raise ValueError('INVALID_LEGACY_TRANSITION')
+        (transitions if new in tracked else missing)[old].add((new,origin))
+    sites=defaultdict(set)
+    for s in correlation['sites']:
+        for f in s['files']:
+            if f['state']!='LIVE_PATH_OUTSIDE_SOURCE_REVIEW':continue
+            if not runtime_path(f['path']):raise ValueError('INVALID_UNMATCHED_RUNTIME_PATH')
+            sites[f['path']].add((s['site'],s['environment']))
+    rows=[]; counts=Counter(); cases=Counter()
+    for path,identities in sorted(sites.items()):
+        mapped=sorted(transitions[path]); stale=sorted(missing[path]); names=sorted(basename[PurePosixPath(path).name]-{path}); archive=sorted(historical[path]); targets={p for p,_ in mapped}
+        if path in tracked:state='TRACKED_EXACT_PATH_REVIEW'
+        elif len(targets)>1:state='CONFLICTING_DECLARED_REPLACEMENTS'
+        elif mapped:state='DECLARED_REPLACEMENT_REVIEW'
+        elif stale:state='MISSING_DECLARED_REPLACEMENT'
+        elif names:state='BASENAME_CANDIDATE_REVIEW'
+        elif archive:state='HISTORICAL_SNAPSHOT_REVIEW'
+        else:state='SOURCE_NOT_LOCATED'
+        counts[state]+=1;cases[state]+=len(identities)
+        rows.append({'path':path,'classification':state,'sites':[{'site':s,'environment':e} for s,e in sorted(identities)],
+            'tracked_exact_path':path in tracked,'declared_replacements':[{'path':p,'declaration':d} for p,d in mapped],
+            'missing_replacements':[{'path':p,'declaration':d} for p,d in stale],'basename_candidates':names,'historical_snapshot_candidates':archive,
+            'live_bytes_verified':False,'owner_verified':False,'restoration_authorized':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.unmatched-legacy-source-review.v1','source_commit':source_commit,
+            'unique_paths':len(rows),'site_cases':sum(cases.values()),'counts':dict(sorted(counts.items())),
+            'case_counts':dict(sorted(cases.items())),'files':rows,'history_exhausted':False,'coverage_complete':False,
+            'restoration_authorized':False,'removal_authorized':False}

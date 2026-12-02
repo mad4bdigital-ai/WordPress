@@ -77,3 +77,21 @@ class LegacyRuntimeCorrelationTest(unittest.TestCase):
             with self.assertRaises(ValueError):correlate_legacy_runtime(report,[bad])
         with self.assertRaises(ValueError):correlate_legacy_runtime(report,[p,p])
         p2=dict(p,site='https://other.invalid/',environment='production');self.assertEqual(len(correlate_legacy_runtime(report,[p,p2])['sites']),2)
+
+class UnknownSourceRecoveryTest(unittest.TestCase):
+    def test_candidates_distinguish_declared_archive_and_basename(self):
+        from architecture_runtime_review import review_unmatched_legacy_paths
+        names=['exact','mapped','ambiguous','missing','similar','archive','unknown']
+        old=lambda name:'wp-content/mu-plugins/'+name+'.php'
+        new=lambda name:'wp-content/plugins/owner/'+name+'.php'
+        report={'contract':'mad4b.architecture.legacy-runtime-correlation.v1','source_commit':'a'*40,'sites':[{'site':'https://fixture.invalid','environment':'staging','files':[{'path':old(n),'state':'LIVE_PATH_OUTSIDE_SOURCE_REVIEW'} for n in names]}]}
+        tracked=[old('exact'),new('replacement'),new('alternative'),new('similar'),'packages/old/mu-plugins/archive.php','wp-content/plugins/owner/tests/unknown.php']
+        def decl(n,m):return {'legacy_path':old(n),'replacement':new(m),'declaration':'fixture.json'}
+        transitions=[decl('mapped','replacement'),decl('ambiguous','replacement'),decl('ambiguous','alternative'),decl('missing','absent')]
+        r=review_unmatched_legacy_paths(report,'a'*40,tracked,transitions);rows={x['path']:x for x in r['files']}
+        expected=['TRACKED_EXACT_PATH_REVIEW','DECLARED_REPLACEMENT_REVIEW','CONFLICTING_DECLARED_REPLACEMENTS','MISSING_DECLARED_REPLACEMENT','BASENAME_CANDIDATE_REVIEW','HISTORICAL_SNAPSHOT_REVIEW','SOURCE_NOT_LOCATED']
+        self.assertEqual([rows[old(n)]['classification'] for n in names],expected)
+        self.assertEqual(r['site_cases'],7);self.assertFalse(r['restoration_authorized']);self.assertFalse(r['removal_authorized'])
+        self.assertFalse(any(x['owner_verified'] for x in r['files']))
+        with self.assertRaises(ValueError):review_unmatched_legacy_paths(report,'b'*40,tracked,transitions)
+        with self.assertRaises(ValueError):review_unmatched_legacy_paths(report,'a'*40,tracked,transitions+[decl('../escape','replacement')])
