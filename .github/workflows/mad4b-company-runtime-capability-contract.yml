@@ -13,6 +13,9 @@ on:
       - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.*'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/**'
       - 'tests/mad4b-company-runtime-capability-hermetic.php'
+      - 'tests/mad4b-tour-layout-field-ownership-hermetic.php'
+      - 'tests/mad4b-native-tour-layout-loader-hermetic.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php'
       - 'wp-content/plugins/mad4b-platform/mad4b-platform.php'
       - 'wp-content/plugins/mad4b-platform/includes/class-mad4b-native-presentation-loader.php'
       - 'wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php'
@@ -60,6 +63,12 @@ jobs:
             php -l wp-content/plugins/mad4b-commerce/mad4b-commerce.php
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php
             php -l tests/mad4b-company-runtime-capability-hermetic.php
+            php -l wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php
+            php -l tests/mad4b-tour-layout-field-ownership-hermetic.php
+            php tests/mad4b-tour-layout-field-ownership-hermetic.php
+            for mode in native existing late; do
+              php tests/mad4b-native-tour-layout-loader-hermetic.php "$mode"
+            done
             php -l wp-content/mu-plugins/004-mad4b-rate-authoring.php
             php -l ops/local-source-mcp-reconciliation-20261124/native-rate-authoring-recovery/test-loader-readiness.php
             for mode in public admin disabled missing missing-policy policy-directory; do
