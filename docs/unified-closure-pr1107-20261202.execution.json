@@ -191,6 +191,63 @@
           ],
           "blocker": "Readiness evaluation and later focused runtime test invocation rejected by execution safety check; no bypass attempted. Full runtime and semantic review outstanding.",
           "next_action": "Review remaining divergent browser and recovery callables; run admitted isolated fixtures when available; preserve 8 orphaned worktrees and one repository without HEAD. No deletion or blind historical patch."
+        },
+        {
+          "candidate_sha": "665283561d19ce485f5b0221b1add2144af4afe4",
+          "scope": "Source-only historical Browser/Content Readiness reconciliation; no new functional execution claimed",
+          "receipt_ids": [
+            "67fc83a97e8249fd85e8d5b45c3aae9f",
+            "d9e938b14106499f97f72bc15778e99c"
+          ],
+          "result_counts": {
+            "historical_callable_declarations": 32,
+            "current_callable_declarations_found": 32,
+            "readiness_callables_relocated_to_traits": 12,
+            "native_render_binding": 7,
+            "browser_evidence": 8,
+            "resource_dependencies": 5,
+            "old_ci_fixture_registrations_found": 7,
+            "fixture_registrations_missing": 0
+          },
+          "source_review": [
+            {
+              "component": "Content Readiness facade",
+              "finding": "All six trait requires and use declarations present; historical freshness/retry/watchdog/init hooks still registered; 12 historical callable declarations present across events and cache receipts traits.",
+              "blob": "4e4c899ae8ec6c4eef536a89d9aae49b0cabd41d"
+            },
+            {
+              "component": "Cache receipts",
+              "finding": "Historical origin acknowledgment, generation binding, full origin counts, timing, retry persistence and queue scope preserved in reviewed source. ack_browser_recheck additionally requires repair lease receipt and Elementor freshness. No blind restoration.",
+              "blob": "b56d6060b83596f0dad78bdac536bde95fa80609"
+            },
+            {
+              "component": "Browser events",
+              "finding": "Freshness marker and queue generation preservation present; old dependency scope retained and sitewide overflow keeps native index repair.",
+              "blob": "d5357a34190f698f616fd5d05799ef6746296596"
+            },
+            {
+              "component": "Browser dispatch",
+              "finding": "Repair lease receipt function exists and current JS runner includes heartbeat, expiry, cancellation signal and release handling; source evidence only.",
+              "blob": "f7b4146b792478fd5f3d45ed44a63b6d963e1c27"
+            },
+            {
+              "component": "Resource dependencies",
+              "finding": "Native filter registry and typed reverse graph discovery functions present. Inventory remains non-authorizing and incomplete by design."
+            },
+            {
+              "component": "Browser fixtures",
+              "finding": "Seven historical CI test registrations remain present. Current fixture sources contain raw HTML, alignment, render decisions, hierarchy, stale progress, repair budget and lease tests. Presence is not execution."
+            },
+            {
+              "component": "CAS offline fixture",
+              "finding": "Historical null-safe assertion and failure-only diagnostic are present; no restoration required at source level."
+            },
+            {
+              "component": "Drive scan fixture",
+              "finding": "Current ReflectionMethod calls condition setAccessible on PHP_VERSION_ID < 80100; historical unconditional removal would break older PHP support. No restoration."
+            }
+          ],
+          "next_action": "Remaining exact-source reconciliation: other governance/recovery historical differences and untracked meaningful files; full fresh behavior tests and readiness evaluation remain unverified. Keep historical workspaces unchanged."
         }
       ],
       "blocker": null,
@@ -243,7 +300,18 @@
       ],
       "acceptance": "Reproduce prior source coverage and targeted behavior tests, including the 8 batch-61 candidates and cache receipts/browser dispatch/events/impact/alerts; inspect each moved callable and facade parity. Recompute immutable PR base and coverage.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "665283561d19ce485f5b0221b1add2144af4afe4",
+          "scope": "Preparatory source mapping for C02 (not execution or acceptance)",
+          "result_counts": {
+            "historical_browser_callables_located": 32,
+            "old_ci_fixture_registrations_found": 7
+          },
+          "blocker": "C00/C01 not accepted; prior evaluation and runtime invocation safety refusals remain recorded.",
+          "next_action": "After dependency closure, execute admitted exact-head coverage and targeted fixture suite; never replace result with source declaration counts."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
