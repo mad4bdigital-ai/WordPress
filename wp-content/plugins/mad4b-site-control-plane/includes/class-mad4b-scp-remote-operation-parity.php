@@ -747,8 +747,8 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 		$checkpoint = self::skills_job_status();
 		$lock = get_option( self::SKILLS_LOCK_OPTION, array() );
 		$now = time();
-		$expires = is_array( $lock ) && isset( $lock['expires_at_epoch'] ) ? (int) $lock['expires_at_epoch'] : 0;
         $lease = MAD4B_SCP_Managed_Skills_Lease::status( self::SKILLS_LOCK_OPTION );
+        $expires = $lease['expires_at_epoch'] ?? 0;
         $lock_invalid = 'INVALID_LEASE_REVIEW_REQUIRED' === $lease['state'];
         $lock_active = false !== $lease['active'];
 		$checkpoint_state = isset( $checkpoint['status'] ) ? sanitize_key( (string) $checkpoint['status'] ) : 'idle';
@@ -783,9 +783,9 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			'lock' => array(
 				'active' => $lease['active'],
                 'state' => $lease['state'],
-				'lease_remaining_seconds' => $lock_active ? max( 0, $expires - $now ) : 0,
-				'acquired_at' => is_array( $lock ) && isset( $lock['acquired_at'] ) ? (string) $lock['acquired_at'] : '',
-				'heartbeat_at' => is_array( $lock ) && isset( $lock['heartbeat_at'] ) ? (string) $lock['heartbeat_at'] : '',
+				'lease_remaining_seconds' => $lock_invalid ? null : ( $lock_active ? max( 0, $expires - $now ) : 0 ),
+				'acquired_at' => ! $lock_invalid && is_array( $lock ) && is_string( $lock['acquired_at'] ?? null ) ? $lock['acquired_at'] : '',
+				'heartbeat_at' => ! $lock_invalid && is_array( $lock ) && is_string( $lock['heartbeat_at'] ?? null ) ? $lock['heartbeat_at'] : '',
 			),
 			'reconciliation_required' => ! $ready,
 			'resume_eligible_after_fresh_permission' => ! $lock_invalid && $policy['resume_eligible_after_fresh_permission'],

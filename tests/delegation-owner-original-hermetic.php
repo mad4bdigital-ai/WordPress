@@ -11,6 +11,12 @@ function is_wp_error($x){return $x instanceof WP_Error;}
 function add_action($hook,$cb){return true;}
 function get_option($key,$fallback=null){return $GLOBALS['mode'];}
 function get_current_user_id(){return 17;}
+function current_user_can($cap){return $cap==='manage_options'&&!empty($GLOBALS['fixture_admin']);}
+class MAD4B_SCP_Identity_Context {
+ static $identity=[];
+ static function current(){return self::$identity;}
+}
+
 function get_userdata($id){return $id===17?(object)['ID'=>17]:false;}
 function user_can($user,$cap){return in_array($cap,['read','edit_posts'],true)&&$user->ID===17;}
 function absint($id){return abs((int)$id);}
@@ -125,6 +131,17 @@ owner_check(is_object($c::verified_wordpress_user([])),
 MAD4B_SCP_Site_Profile::$origin=false;
 owner_check($c::verified_wordpress_user([])===null,
  'Original WordPress browser session cannot be adopted into foreign site enrollment');
+$GLOBALS['fixture_admin']=true;
+$diagnostic=$c::diagnostic_status();
+owner_check($diagnostic['local_session_observed']===true&&$diagnostic['site_origin_bound']===false
+ &&$diagnostic['execution_authorized']===false&&$diagnostic['delegated_execution_evaluated']===false
+ &&$diagnostic['mutation_performed']===false,'unbound local observation is diagnostic only');
+owner_check($c::verified_wordpress_user([])===null,'local observation cannot bypass execution enrollment');
+MAD4B_SCP_Identity_Context::$identity=$oauth;
+owner_check($c::diagnostic_status()['local_session_observed']===false,'remote subject is not local diagnostic session');
+MAD4B_SCP_Identity_Context::$identity=[];
+$GLOBALS['fixture_admin']=false;
+owner_check(is_wp_error($c::diagnostic_status()),'nonadministrator diagnostic denied');
 MAD4B_SCP_Site_Profile::$origin=true;
 foreach([new WP_Error('site_write_unknown'),null,['effective'=>1],['effective'=>new WP_Error('unknown')],[]] as $unknown_gate){
  MAD4B_SCP_Policy::$gate=$unknown_gate;

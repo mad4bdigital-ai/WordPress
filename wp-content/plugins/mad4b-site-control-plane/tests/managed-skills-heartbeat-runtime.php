@@ -7,6 +7,7 @@ final class WP_Error {
 	public function __construct( $code, $message = '', $data = null ) { $this->code = (string) $code; }
 	public function get_error_code() { return $this->code; }
 }
+function sanitize_key($value){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$value));}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function maybe_serialize( $value ) {
 	if ( is_array( $value ) || is_object( $value ) ) return serialize( $value );
@@ -111,3 +112,20 @@ if ($lease['state']!=='INVALID_LEASE_REVIEW_REQUIRED'||$lease['active']!==null)
 if (!is_wp_error(MAD4B_SCP_Managed_Skills_Lease::refresh($lock_option,900,$owner)))
     throw new RuntimeException('corrupt lock heartbeat admitted');
 echo "PASS invalid lease remains review-only\n";
+
+class MAD4B_SCP_Live_Acceptance_Observer {
+ public static function build_provenance_identity_status(){
+  return ['source_commit_sha'=>str_repeat('a',40),'build_fingerprint'=>str_repeat('b',64),'package_manifest_digest'=>str_repeat('c',64)];
+ }
+}
+$GLOBALS['mad4b_test_options'][MAD4B_SCP_Remote_Operation_Parity::SKILLS_STATE_OPTION]=[
+ 'status'=>'completed','certification_ready'=>true,'expected_identity'=>MAD4B_SCP_Live_Acceptance_Observer::build_provenance_identity_status()];
+$before=$GLOBALS['mad4b_test_options'];
+$status=MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status();
+if($status['state']!=='invalid_lease_review_required'||$status['ready']||$status['resume_eligible_after_fresh_permission']||
+ $status['lock']['lease_remaining_seconds']!==null||$status['next_action']!=='review_invalid_lease'||$GLOBALS['mad4b_test_options']!==$before)
+ throw new RuntimeException('invalid lease promoted completed checkpoint');
+unset($GLOBALS['mad4b_test_options'][$lock_option]);
+$status=MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status();
+if(!$status['ready']||$status['lock']['state']!=='IDLE')throw new RuntimeException('valid completed checkpoint lost');
+echo "PASS exact checkpoint status distinguishes malformed lock from idle\n";
