@@ -272,7 +272,7 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination,compareListingFragments,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination,compareListingFragments,compareListingSelectors,compareListingNativePage,compareListingPolicy} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -1107,3 +1107,31 @@ import {startRepairHeartbeat} from './runtime-diagnostics-runner.mjs';
  assert.equal(released,1);assert.equal(delivered,0);
  console.log('PASS lost lease releases browser once and prevents observation delivery');
 }
+
+const scopeAttrs=(prefix,kind,state='owner_scope_match',outside='0')=>Object.fromEntries(Object.entries({state,kind,allowed:'2',returned:'2',outside}).map(([k,v])=>['data-mad4b-query-'+prefix+'-'+k,v]));
+const policyAttrs=Object.fromEntries(Object.entries({state:'owner_policy_match',kind:'service_channel_visibility',stages:'1',input:'3',output:'2',removed:'1'}).map(([k,v])=>['data-mad4b-query-policy-'+k,v]));
+const termItem=(pos,id,bound='1')=>item('result','2',false,{'data-mad4b-listing-item-page':'2','data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),'data-mad4b-listing-identity-kind':'term','data-post-id':String(id),'data-mad4b-listing-source-match':'1','data-mad4b-listing-term-policy-bound':bound});
+const scopeBase={...pageMarkers,'data-mad4b-query-result-count':'2'};
+const termAttrs={...scopeBase,...scopeAttrs('term-scope','home_destination_include')};
+const postAttrs={...scopeBase,...scopeAttrs('wp-scope','service_post_type_scope'),...policyAttrs};
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(postAttrs,semanticItems),
+ listingGrid(termAttrs,[termItem(1,11),termItem(2,22)]),
+ listingGrid(termAttrs,[termItem(1,11),termItem(2,22,'0')]),
+ listingGrid({...termAttrs,...scopeAttrs('term-scope','home_destination_include','owner_scope_mismatch','1')},[termItem(1,11),termItem(2,22)]),
+ listingGrid({...termAttrs,'data-mad4b-query-term-scope-outside':'1'},[termItem(1,11),termItem(2,22)]),
+ listingGrid({...postAttrs,'data-mad4b-query-policy-removed':'2'},semanticItems),
+ listingGrid(termAttrs,[termItem(2,22),termItem(1,11)]),
+ listingGrid(termAttrs,semanticItems)
+]};
+try{
+ const r=collectListingResults().groups;
+ assert.equal(compareListingPolicy(r[0],'post_scope'),'passed');
+ assert.equal(compareListingPolicy(r[0],'transformation'),'passed');
+ assert.deepEqual([1,2,3,4,6,7].map(i=>compareListingPolicy(r[i],'term_scope')),['passed','unknown','failed','unknown','unknown','unknown']);
+ assert.equal(compareListingPolicy(r[5],'transformation'),'unknown');
+ assert.equal(compareListingPolicy(r[0],'post_scope',false),'unknown');
+ assert.equal(compareListingPolicy(r[0],'term_scope'),'not_observed');
+ assert.equal(compareListingPolicy({...r[1],page_context:{...r[1].page_context,item_pages:[1,2]}},'term_scope'),'unknown');
+}finally{delete globalThis.document;}
+console.log('PASS local policy evidence, typed bindings, mismatch, invalid counts, stale order and multi-page hold');

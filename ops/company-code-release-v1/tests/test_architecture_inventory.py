@@ -164,4 +164,85 @@ class InventoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.transitive_test_candidates(report(),{**runtime,'source_commit':'e'*40})
 
+    def test_hook_dispatch_candidates_native_literals_and_mock_denial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/hooks.php'
+            f=root/path;f.parent.mkdir(parents=True)
+            f.write_text('<?php class A { static function run(){return self::helper();} static function helper(){return 1;} static function filter(){return 2;} static function idle(){return 3;} } add_action("fixture", [A::class,"run"]); add_filter("fixture",[A::class,"filter"]); add_action("unused",[A::class,"idle"]);')
+            git('add','.');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            f.write_text(f.read_text().replace('return 1','return 4').replace('return 2','return 5').replace('return 3','return 6'))
+            (root/'tests').mkdir()
+            (root/'tests/native.php').write_text('<?php do_action("fixture"); $s="apply_filters"; do_action($dynamic);')
+            (root/'tests/mock.php').write_text('<?php function do_action($hook){} do_action("unused");')
+            git('add','.');git('commit','-qm','head');head=git('rev-parse','HEAD')
+            runtime=module.inventory(root,head,paths=[path])
+            delta=module.callable_delta(module.inventory(root,base,paths=[path]),runtime)
+            tests=module.inventory(root,head,paths=['tests/native.php','tests/mock.php'],test_scope=True)
+            report=module.transitive_test_candidates(module.callable_test_candidates(delta,tests),runtime)
+            rows={r['symbol']:r for r in report['items']}
+            self.assertEqual(rows['a::helper']['state'],'HOOK_DISPATCH_CANDIDATE')
+            receipt=rows['a::helper']['hook_candidates'][0]
+            self.assertEqual(receipt['entry']['registration']['symbol'],'a::run')
+            self.assertEqual(receipt['entry']['test_path'],'tests/native.php')
+            self.assertEqual(receipt['chain'][0]['callee'],'a::helper')
+            self.assertFalse(receipt['assertion_verified'])
+            self.assertEqual(rows['a::filter']['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertEqual(rows['a::idle']['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertFalse(report['behavior_coverage_verified'])
+
+    def test_rest_ability_candidates_exact_dispatch_and_ambiguity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/api.php'
+            f=root/path;f.parent.mkdir(parents=True)
+            f.write_text("""<?php class A {
+                static function register(){
+                    register_rest_route('x/v1','/a',['methods'=>'GET','callback'=>[self::class,'read'],'permission_callback'=>'allow']);
+                    register_rest_route('x/v1','/b',['methods'=>'POST','callback'=>[self::class,'wrong']]);
+                    register_rest_route('x/v1','/duplicate',['methods'=>'GET','callback'=>[self::class,'duplicate']]);
+                    register_rest_route('x/v1','/duplicate',['methods'=>'GET','callback'=>$unknown]);
+                    wp_register_ability('x/run',['execute_callback'=>[__CLASS__,'run']]);
+                    wp_register_ability('x/lookup',['execute_callback'=>[__CLASS__,'lookup']]);
+                }
+                static function read(){return 1;}
+                static function wrong(){return 1;}
+                static function duplicate(){return 1;}
+                static function run(){return self::helper();}
+                static function helper(){return 1;}
+                static function lookup(){return 1;}
+            }""")
+            git('add','.');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            f.write_text(f.read_text().replace('return 1','return 2'))
+            (root/'tests').mkdir()
+            (root/'tests/api.php').write_text("""<?php
+                rest_do_request(new WP_REST_Request('GET','/x/v1/a'));
+                rest_do_request(new WP_REST_Request('GET','/x/v1/b'));
+                rest_do_request('/x/v1/duplicate');
+                wp_get_ability('x/run')->execute();
+                wp_get_ability('x/lookup');
+                wp_get_ability($dynamic)->execute();
+            """)
+            (root/'tests/mock.php').write_text("""<?php function rest_do_request($x){} rest_do_request(new WP_REST_Request('POST','/x/v1/b'));""")
+            git('add','.');git('commit','-qm','head');head=git('rev-parse','HEAD')
+            runtime=module.inventory(root,head,paths=[path])
+            delta=module.callable_delta(module.inventory(root,base,paths=[path]),runtime)
+            tests=module.inventory(root,head,paths=['tests/api.php','tests/mock.php'],test_scope=True)
+            report=module.transitive_test_candidates(module.callable_test_candidates(delta,tests),runtime)
+            rows={r['symbol']:r for r in report['items']}
+            self.assertEqual(rows['a::read']['state'],'API_DISPATCH_CANDIDATE')
+            self.assertEqual(rows['a::read']['dispatch_candidates'][0]['entry']['registration']['permission_callback'],'allow')
+            receipt=rows['a::helper']['dispatch_candidates'][0]
+            self.assertEqual(receipt['entry']['kind'],'ABILITY_DISPATCH_CANDIDATE')
+            self.assertEqual(receipt['chain'][0]['callee'],'a::helper')
+            for name in ('a::wrong','a::duplicate','a::lookup'):
+                self.assertEqual(rows[name]['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertEqual(report['transitive_analysis']['api_ambiguous_requests'],1)
+            self.assertFalse(receipt['assertion_verified'])
+            self.assertFalse(report['behavior_coverage_verified'])
+
 if __name__=='__main__': unittest.main()

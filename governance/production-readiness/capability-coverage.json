@@ -30255,6 +30255,28 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "e152070f7e08d8af6c2042c67c4ae4bdc458cb50",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "DATABASE-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_are_destination_taxonomy_query_fix.php"
+      ],
+      "owner_role": "Repository technical source review for CI only; no site-owner attestation or release authorization",
+      "review_rationale": "Compared exact current bootstrap against reviewed acd6462bfbdd8c723e22160d5dd6e2618b5ba1c6. Only the header and MAD4B_SCP_VERSION constant change from 0.4.131 to 0.4.139. Reconstructed the prior Git blob byte-for-byte; regression rejects unrelated changes, duplicate version declarations and inconsistent versions. No authorization or runtime behavior change is inferred from the numeric version.",
+      "coverage_reuse_rationale": "The existing bootstrap controls remain applicable to the byte-exact version-only successor; no control scope is expanded and no live release approval is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Exact source 092d0aa635730e8eb6c9b8aae4dc1500d8102666: four version successor tests, seven destination resolver assertions and PHP lint passed in isolation on VPS. No live-site changes."
     }
   ],
   "code_change_rules": {

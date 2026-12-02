@@ -69,7 +69,7 @@ function architecture_methods(array $tokens): ?array {
     }
     return array_values(array_unique($methods));
 }
-function architecture_rest_endpoints(array $tokens): ?array {
+function architecture_rest_endpoints(array $tokens, ?callable $resolveCallback=null): ?array {
     $items=architecture_array($tokens);
     if ($items===null) return null;
     $fields=[]; $nested=[];
@@ -88,7 +88,7 @@ function architecture_rest_endpoints(array $tokens): ?array {
         if (array_key_exists('methods',$fields) || array_key_exists('callback',$fields)) return null;
         $result=[];
         foreach ($nested as $item) {
-            $endpoints=architecture_rest_endpoints($item);
+            $endpoints=architecture_rest_endpoints($item,$resolveCallback);
             if ($endpoints===null) return null;
             $result=array_merge($result,$endpoints);
         }
@@ -97,8 +97,8 @@ function architecture_rest_endpoints(array $tokens): ?array {
     if (!array_key_exists('methods',$fields) && !array_key_exists('callback',$fields)) return null;
     return [[
         'methods'=>isset($fields['methods']) ? architecture_methods($fields['methods']) : null,
-        'callback'=>isset($fields['callback']) ? architecture_literal($fields['callback']) : null,
-        'permission_callback'=>isset($fields['permission_callback']) ? architecture_literal($fields['permission_callback']) : null,
+        'callback'=>isset($fields['callback']) ? ($resolveCallback ? $resolveCallback($fields['callback']) : architecture_literal($fields['callback'])) : null,
+        'permission_callback'=>isset($fields['permission_callback']) ? ($resolveCallback ? $resolveCallback($fields['permission_callback']) : architecture_literal($fields['permission_callback'])) : null,
         'callback_resolution'=>'UNVERIFIED',
     ]];
 }
@@ -215,6 +215,36 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
     $site=static function($line,$caller,$kind,$target,$extra=[])use($emit){
         $emit('php_callable_site','CALLABLE_CANDIDATE',$line,$target,$extra+['caller'=>$caller,'call_kind'=>$kind]);
     };
+
+    $resolveCallback=static function(array $cb,?string $class)use($resolveName){
+        $valid=static fn($v)=>is_string($v)&&preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D',$v);
+        $literal=architecture_literal($cb);
+        if($literal!==null){
+            $parts=explode('::',ltrim($literal,chr(92)));
+            if(count($parts)>2)return null;
+            foreach(explode(chr(92),$parts[0]) as $part)if(!$valid($part))return null;
+            if(count($parts)===2&&!$valid($parts[1]))return null;
+            return strtolower(implode('::',$parts));
+        }
+        $parts=architecture_array($cb);
+        if(count($parts??[])!==2)return null;
+        $method=architecture_literal($parts[1]);$base=$parts[0];
+        if(!$valid($method))return null;
+        $owner=null;
+        if(count($base)===1&&is_array($base[0])&&$base[0][0]===T_VARIABLE&&$base[0][1]==='$this')$owner=$class;
+        elseif(count($base)===1&&is_array($base[0])&&$base[0][0]===T_CLASS_C)$owner=$class;
+        elseif(count($base)===3&&is_array($base[1])&&$base[1][0]===T_DOUBLE_COLON&&is_array($base[2])&&strtolower($base[2][1])==='class'){
+            $raw=strtolower($base[0][1]??'');
+            if($raw==='self')$owner=$class;
+            elseif(!in_array($raw,['static','parent'],true))$owner=$resolveName($base[0],'class');
+        }else{
+            $value=architecture_literal($base);
+            if($value!==null){$owner=ltrim($value,chr(92));foreach(explode(chr(92),$owner) as $part)if(!$valid($part))return null;}
+        }
+        return $owner!==null?strtolower($owner.'::'.$method):null;
+    };
+    $plainRoute=static fn($v)=>is_string($v)&&preg_match('~^/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*/*$~D',$v);
+    $abilityId=static fn($v)=>is_string($v)&&preg_match('~^[a-z0-9-]+/[a-z0-9-]+$~D',$v);
 
     // Fingerprint the lexical declaration through its actual scope terminator.
     // Ignore whitespace/comments, retain token kinds and literal bytes.
@@ -456,7 +486,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                 }
             }elseif(!$firstClass&&!in_array($prevType,[T_FUNCTION,T_NEW,T_FN],true)&&
                 !($text($prev)==='&'&&is_array($tokens[$i-2]??null)&&$tokens[$i-2][0]===T_FUNCTION)){
-                if(in_array($name,['add_action','add_filter'],true)&&in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)){
+                if(in_array($name,['add_action','add_filter'],true)&&$resolveName($t,'function')===$name&&($caller!==null||!$scopes)){
                     $args=architecture_split($tokens,')',$i+2);
                     $hook=isset($args[0])?architecture_literal($args[0]):null;
                     $cb=$args[1]??[];$target=architecture_literal($cb);
@@ -476,7 +506,50 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                             }
                         }
                     }
-                    $site($t[2],$caller,'SUBSCRIPTION',$target,['hook'=>$hook,'hook_kind'=>$name]);
+                    $site($t[2],$caller,'SUBSCRIPTION',$target,['hook'=>$hook,'hook_kind'=>$name,'native_api_candidate'=>true]);
+                }
+                if(!$scopes&&in_array($name,['do_action','apply_filters'],true)&&$resolveName($t,'function')===$name){
+                    $args=architecture_split($tokens,')',$i+2);
+                    $site($t[2],null,'EMISSION',$name,['hook'=>isset($args[0])?architecture_literal($args[0]):null,'hook_kind'=>$name,'native_api_candidate'=>true]);
+                }
+                if(($caller!==null||!$scopes)&&in_array($name,['register_rest_route','rest_do_request','wp_register_ability','wp_get_ability'],true)&&$resolveName($t,'function')===$name){
+                    $args=architecture_split($tokens,')',$i+2);
+                    if($name==='register_rest_route'){
+                        $ns=architecture_literal($args[0]??[]);$route=architecture_literal($args[1]??[]);
+                        $path=is_string($ns)&&is_string($route)?'/'.trim($ns,'/').'/'.ltrim($route,'/'):null;
+                        if($plainRoute($path)){
+                            $endpoints=architecture_rest_endpoints($args[2]??[],static fn($cb)=>$resolveCallback($cb,$class));
+                            foreach($endpoints??[] as $ep)if($ep['methods']){
+                                $site($t[2],$caller,'REST_REGISTRATION',$ep['callback'],['route'=>$path,'methods'=>$ep['methods'],'permission_callback'=>$ep['permission_callback'],'native_api_candidate'=>true]);
+                            }
+                        }
+                    }elseif($name==='rest_do_request'&&count($args??[])===1){
+                        $arg=$args[0];$method=null;$path=architecture_literal($arg);
+                        if($path!==null)$method='GET';
+                        elseif(is_array($arg[0]??null)&&$arg[0][0]===T_NEW&&$resolveName($arg[1]??null,'class')==='wp_rest_request'&&($arg[2]??null)==='('&&end($arg)===')'){
+                            $params=architecture_split($arg,')',3,true);
+                            if(count($params??[])===2){$method=architecture_literal($params[0]);$path=architecture_literal($params[1]);}
+                        }
+                        if($plainRoute($path)&&in_array($method,['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'],true))
+                            $site($t[2],$caller,'REST_REQUEST',$name,['route'=>$path,'method'=>$method,'native_api_candidate'=>true]);
+                    }elseif($name==='wp_register_ability'){
+                        $id=architecture_literal($args[0]??[]);$fields=architecture_array($args[1]??[]);
+                        $callbacks=[];$permission=null;$valid=true;
+                        foreach($fields??[] as $field){
+                            if(!is_array($field[1]??null)||$field[1][0]!==T_DOUBLE_ARROW){$valid=false;break;}
+                            $key=architecture_literal([$field[0]]);
+                            if($key===null){$valid=false;break;}
+                            if($key==='execute_callback')$callbacks[]=$resolveCallback(array_slice($field,2),$class);
+                            if($key==='permission_callback')$permission=$resolveCallback(array_slice($field,2),$class);
+                        }
+                        if($valid&&$abilityId($id)&&count($callbacks)===1)
+                            $site($t[2],$caller,'ABILITY_REGISTRATION',$callbacks[0],['ability'=>$id,'permission_callback'=>$permission,'native_api_candidate'=>true]);
+                    }elseif($name==='wp_get_ability'&&count($args??[])===1){
+                        $id=architecture_literal($args[0]);$end=$i+2+count($args[0]);
+                        if($abilityId($id)&&($tokens[$end]??null)===')'&&is_array($tokens[$end+1]??null)&&$tokens[$end+1][0]===T_OBJECT_OPERATOR
+                            &&is_array($tokens[$end+2]??null)&&strtolower($tokens[$end+2][1])==='execute'&&($tokens[$end+3]??null)==='(')
+                            $site($t[2],$caller,'ABILITY_REQUEST',$name,['ability'=>$id,'native_api_candidate'=>true]);
+                    }
                 }
                 if(!$scopes&&($topTarget=$resolveName($t,'function'))!==null)
                     $emit('php_top_level_call','CALLABLE_CANDIDATE',$t[2],$topTarget,['call_kind'=>'FUNCTION']);
@@ -499,10 +572,11 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                         $site($t[2],$caller,$indirect!==null?'INDIRECT':'UNRESOLVED',$indirect,['reason'=>$indirect===null?'DYNAMIC_CALLBACK':null]);
                     }
 
-                    if(in_array($name,['do_action','apply_filters'],true)&&in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)){
+                    if(in_array($name,['do_action','apply_filters'],true)&&$target===$name){
                         $args=architecture_split($tokens,')',$i+2);
                         $extra['hook']=isset($args[0])?architecture_literal($args[0]):null;
                         $extra['hook_kind']=$name;
+                        $extra['native_api_candidate']=true;
                         $site($t[2],$caller,'EMISSION',$target,$extra);
                     }else $site($t[2],$caller,$target!==null?'FUNCTION':'UNRESOLVED',$target,$extra);
                 }

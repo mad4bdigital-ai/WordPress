@@ -987,3 +987,25 @@ invalidates the corresponding binding. The loop fault preserves the
 earlier container receipt but emits zero bound-item markers. No
 browser DOM verdict, full SQL verification or pagination certification
 is issued. The existing fixture removes its synthetic records and image.
+
+### Local browser policy normalization
+
+The existing browser listing collector now reads the supported post scope,
+destination term scope and post-filter transformation markers. Each
+receipt requires settled single-page count and identity parity and
+complete typed per-item binding. Counts and supported kinds are
+validated, and empty, mixed-page, unbound and malformed observations
+remain unknown. The independent PHP normalizer repeats the arithmetic
+and requires matching diagnostic checks, strips extraneous fields,
+and does not certify owner policy correctness or the result universe.
+No existing selector, delta or closure requirement is relaxed.
+
+The native policy Chromium test exercises the new verdicts in all five
+existing scenarios. For the native-scope evidence packet it uses the
+canonical fixture page without query parameters; the isolated fixture
+selects this synthetic mode using a test-only header. The normalizer
+continues to reject URL query strings. The policy-evidence-readback.php
+fixture validates, stores twice, and rejects a deliberately unbound
+success claim. Term-scope browser parsing is tested with synthetic DOM
+rows; native term rendering in Chromium and cumulative policy evidence
+remain open. No live deployment or permission changes are included.

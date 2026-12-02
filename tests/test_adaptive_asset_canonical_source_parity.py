@@ -33,6 +33,31 @@ class AdaptiveSourceOwnership(unittest.TestCase):
   self.assertFalse(m['target_company_release_authorized'])
   self.assertFalse(m['company_override_accepted_without_review'])
   self.assertTrue(m['legacy_shim_kept'])
+  reviews=json.loads((META.parent/'source-successor-review-20261202.json').read_text())
+  self.assertEqual(reviews['contract'],'mad4b.adaptive-source-successor-review.v1')
+  self.assertEqual(reviews['review_scope'],'ci_source_only')
+  self.assertEqual(reviews['historical_source_commit'],successor['source_delta_commit'])
+  for flag in ('live_source_reverified','production_authorized','target_company_release_authorized','auto_promote_to_wayfatours'):
+   self.assertIs(reviews[flag],False)
+  reviewed={r['path']:r for r in reviews['files']}
+  self.assertEqual(len(reviewed),len(reviews['files']))
+  theme='wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-theme-builder-priority-plan.php'
+  main='wp-content/plugins/mad4b-adaptive-asset-intelligence/mad4b-adaptive-asset-intelligence.php'
+  self.assertEqual(set(reviewed),{theme,main})
+  def blob(commit,path):
+   return subprocess.check_output(['git','-C',str(ROOT),'show',f'{commit}:{path}'])
+  for p,r in reviewed.items():
+   previous=blob(reviews['historical_source_commit'],p)
+   current=blob(r['source_commit'],p)
+   self.assertEqual(hashlib.sha256(previous).hexdigest(),r['previous_sha256'])
+   self.assertEqual(hashlib.sha256(current).hexdigest(),r['source_sha256'])
+   self.assertEqual((ROOT/p).read_bytes(),current)
+   self.assertTrue((ROOT/r['regression']).is_file())
+   if p==main:
+    self.assertEqual(previous.replace(b'Version: 0.2.0',b'Version: 0.2.1',1),current)
+  theme_test=subprocess.run(['php',str(ROOT/reviewed[theme]['regression'])],cwd=ROOT,capture_output=True,text=True,timeout=45)
+  self.assertEqual(theme_test.returncode,0,theme_test.stdout+'\n'+theme_test.stderr)
+  self.assertIn('PASS: Theme Builder provider evidence (14 assertions)',theme_test.stdout)
   for row in m['files']:
    path=ROOT/row['relative_path']
    self.assertTrue(path.is_file())
@@ -45,6 +70,10 @@ class AdaptiveSourceOwnership(unittest.TestCase):
     self.assertEqual(git_blob_sha1(actual),candidate['git_candidate_blob_sha1'])
     self.assertFalse(candidate['production_authorized'])
     self.assertFalse(candidate['certified_for_target'])
+   elif row['relative_path'] in reviewed:
+    review=reviewed[row['relative_path']]
+    self.assertEqual(review['previous_sha256'],expected_baseline)
+    self.assertEqual(hashlib.sha256(actual).hexdigest(),review['source_sha256'])
    else:
     self.assertEqual(hashlib.sha256(actual).hexdigest(),expected_baseline)
    self.assertEqual(row['tours_dev_observed_sha256'],row['canonical_source_sha256'])

@@ -1067,12 +1067,46 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return $clean;
     }
 
+    /** Independently evaluate the bounded local policy observation. */
+    private static function normalize_listing_policy($raw,array $row,string $identity,string $page_state):?array {
+        if(!is_array($raw)||!$raw||array_diff(array_keys($raw),['post_scope','term_scope','transformation']))return null;
+        $out=[];
+        $bounded=static fn($v,$max)=>is_int($v)&&$v>=0&&$v<=$max;
+        foreach($raw as $key=>$v){
+            $status='unknown';
+            if($v!==null){
+                if(!is_array($v)||!$bounded($v['bound_items']??null,$row['result_count']))return null;
+                $state=$v['state']??null;
+                if($key==='transformation'){
+                    $k=$v['kinds']??null;
+                    if(!in_array($state,['owner_policy_match','owner_policy_mismatch'],true)||
+                        !is_array($k)||!array_is_list($k)||!$k||count($k)>2||
+                        array_filter($k,static fn($x)=>!is_string($x)||!in_array($x,['service_channel_visibility','recommendation_audience_visibility'],true))||
+                        count(array_unique($k))!==count($k)||!$bounded($v['input']??null,1000)||!$bounded($v['output']??null,1000)||
+                        !$bounded($v['removed']??null,2000)||($state==='owner_policy_match'&&$v['input']-$v['output']!==$v['removed']))return null;
+                    $count=$v['output'];$fields=['state','kinds','input','output','removed','bound_items'];
+                }else{
+                    if(!in_array($state,['owner_scope_match','owner_scope_mismatch'],true)||
+                        ($v['kind']??null)!==($key==='post_scope'?'service_post_type_scope':'home_destination_include')||
+                        !$bounded($v['allowed']??null,10000)||!$bounded($v['returned']??null,1000)||!$bounded($v['outside']??null,$v['returned'])||
+                        ($state==='owner_scope_match'&&$v['outside']!==0))return null;
+                    $count=$v['returned'];$fields=['state','kind','allowed','returned','outside','bound_items'];
+                }
+                if($page_state==='single_page'&&$identity==='passed'&&$row['result_count']>0&&$row['query_count']===$row['result_count']&&
+                    $count===$row['result_count']&&$v['bound_items']===$count)$status=str_ends_with($state,'_mismatch')?'failed':'passed';
+                $v=array_intersect_key($v,array_flip($fields));
+            }
+            $out[$key]=['receipt'=>$v,'status'=>$status,'certifies_policy_correctness'=>false,'certifies_result_universe'=>false];
+        }
+        return $out;
+    }
+
     private static function normalize_listing_results($raw,array $checks): ?array {
         if(!is_array($raw)||($raw['contract']??null)!=='mad4b.listing-result-observation.v1'||
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
             !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
         $groups=[];$complete=$raw['complete'];
-        $observed=[];$identities=[];$paginations=[];$fragments=[];$fragment_semantics=[];$lazy_checks=[];$selectors=[];$deltas=[];
+        $observed=[];$identities=[];$paginations=[];$fragments=[];$fragment_semantics=[];$lazy_checks=[];$selectors=[];$deltas=[];$policies=[];
         foreach($checks as $check){
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
                 $observed[$check['component']??''][]=$check['status']??null;
@@ -1088,6 +1122,8 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 $selectors[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_page_delta')
                 $deltas[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&in_array($check['kind']??null,['native_listing_policy_post_scope','native_listing_policy_term_scope','native_listing_policy_transformation'],true))
+                $policies[$check['component']??''][substr($check['kind'],strlen('native_listing_policy_'))][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_lazy_pending')
                 $lazy_checks[]=$check['status']??null;
         }
@@ -1220,10 +1256,21 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 if(($selectors[$component]??[])!==(isset($semantic['selector_status'])?[$semantic['selector_status']]:[])||
                    ($deltas[$component]??[])!==(isset($semantic['delta_status'])?[$semantic['delta_status']]:[]))$complete=false;
             }elseif(isset($selectors[$component])||isset($deltas[$component]))$complete=false;
+            $policy_expected=[];
+            if(array_key_exists('policy_evidence',$row)){
+                $policy=self::normalize_listing_policy($row['policy_evidence'],$clean,$identity,$page_state);
+                if($policy===null)return null;
+                $clean['policy_evidence']=$policy;
+                foreach($policy as $key=>$v)$policy_expected[$key]=[$v['status']];
+            }
+            $policy_checks=$policies[$component]??[];
+            ksort($policy_expected);ksort($policy_checks);
+            if($policy_expected!==$policy_checks)$complete=false;
+            unset($policies[$component]);
             unset($selectors[$component],$deltas[$component]);
             $groups[]=$clean+['status'=>$status,'identity_status'=>$identity,'pagination_status'=>$pagination];
         }
-        if($selectors||$deltas||$fragment_semantics)$complete=false;
+        if($selectors||$deltas||$fragment_semantics||$policies)$complete=false;
         return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
             'groups'=>$groups,'initial'=>$initial,'lazy'=>$lazy,'certifies_result_semantics'=>false];
     }
