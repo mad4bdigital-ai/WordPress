@@ -3,6 +3,7 @@ namespace Jet_Engine\Query_Builder {
  class Manager {
   public static $instance;
   public $queries=[];
+  public $listings;
   public static function instance(){return self::$instance;}
   public function get_query_by_id($id){return $this->queries[$id]??false;}
  }
@@ -49,6 +50,7 @@ namespace {
   public function get_settings_for_display(){return ['jedv_conditions'=>[['jedv_condition'=>$this->rule]]];}
  }
  $manager=new \Jet_Engine\Query_Builder\Manager;
+ $manager->listings=(object)['source'=>'native-fixture-query'];
  \Jet_Engine\Query_Builder\Manager::$instance=$manager;
  $query=new NativeQuery;$manager->queries[5]=$query;
  $GLOBALS['engine']=(object)['relations'=>new RelationManager];
@@ -93,6 +95,32 @@ namespace {
  check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='allow','native allow is not render proof');
  $element->rule='unknown';$before=$GLOBALS['checker_calls'];
  check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='unresolved'&&$GLOBALS['checker_calls']===$before,'unregistered condition not silently skipped');
+ $render=new stdClass;$otherRender=new stdClass;
+ check(isset($GLOBALS['filters']['jet-engine/listing/grid/query/native-fixture-query']),'native dynamic source');
+ $a::listing_query_bound($query,[],$render);
+ $ordinal=$a::listing_observation_ordinal($render);
+ $a::query_started($query);$a::query_finished($items,$query);
+ check($a::listing_query_consumed($items,[],$render)===$items,'native listing output unchanged');
+ $observed=$a::listing_query_observation($render,$ordinal);
+ check($observed['state']==='COUNT_OBSERVED'&&$observed['count']===1&&!$observed['result_identity_verified'],'exact render count not semantic proof');
+ check($a::listing_query_observation($otherRender,$ordinal)['state']==='UNRESOLVED','different render object rejected');
+ $a::query_started($query);$a::query_finished([],$query);
+ check($a::listing_query_observation($render,$ordinal)['state']==='UNRESOLVED','later execution invalidates older observation');
+ $a::listing_query_bound($query,[],$render);$next=$a::listing_observation_ordinal($render);
+ $a::query_started($query);$a::query_finished([],$query);
+ $a::listing_query_consumed([],[],$render);
+ check($a::listing_query_observation($render,$next)['count']===0,'empty native listing');
+ check($a::listing_query_observation($render,$ordinal)['state']==='UNRESOLVED','old render ordinal rejected');
+ $a::listing_query_bound($query,[],$render);
+ $a::query_started($query);$a::query_finished($items,$query);
+ $a::query_started($query);$a::query_finished($items,$query);
+ $a::listing_query_consumed($items,[],$render);
+ check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['state']==='UNRESOLVED','multiple executions ambiguous');
+ $a::listing_query_bound($query,[],$render);
+ $a::query_started($query);$a::query_finished($items,$query);
+ $a::listing_query_consumed([],[],$render);
+ check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['state']==='UNRESOLVED','count drift rejected');
+ echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
  $GLOBALS['admin']=true;
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
  echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";

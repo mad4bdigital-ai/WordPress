@@ -5,6 +5,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_SCP_Native_Presentation_Adapters {
     private static ?WeakMap $query_results=null;
     private static bool $observing=false;
+    private static ?WeakMap $listing_queries=null;
 
     public static function register(): void {
         add_filter('mad4b_presentation_runtime_behavior_adapters',[self::class,'adapters']);
@@ -72,6 +73,20 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         self::$query_results=new WeakMap;
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
+        self::$listing_queries=new WeakMap;
+        // Native Query Builder supplies the exact render object and query object.
+        // Use its actual registered listing source, not an assumed widget ID.
+        $manager_class='Jet_Engine\\Query_Builder\\Manager';
+        if(class_exists($manager_class,false)){
+            try {
+                $source=$manager_class::instance()->listings->source??null;
+                if(is_string($source)&&preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$source)){
+                    add_action('jet-engine/query-builder/listings/on-query',[self::class,'listing_query_bound'],PHP_INT_MAX,3);
+                    add_filter('jet-engine/listing/grid/query/'.$source,[self::class,'listing_query_consumed'],PHP_INT_MAX,3);
+                }
+            }catch(Throwable $e){/* No verified native source, no listing observer. */}
+        }
+
     }
     public static function query_started($query,$cached=false): void {
         if(is_object($query)&&self::$query_results!==null){
@@ -90,6 +105,53 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             }
         }
         return $items; // never alter the provider's result
+    }
+
+    /** Request-local observation; never infer association from ID or timing. */
+    public static function listing_query_bound($query,$settings,$render):void {
+        if(self::$listing_queries===null||!is_object($query)||!is_object($render))return;
+        $old=self::$listing_queries[$render]??[];
+        self::$listing_queries[$render]=[
+            'ordinal'=>($old['ordinal']??0)+1,'query'=>$query,
+            'start_sequence'=>self::query_execution_sequence($query)??0,
+            'state'=>($old['state']??null)==='PENDING'?'AMBIGUOUS':'PENDING',
+        ];
+    }
+
+    public static function listing_query_consumed($items,$settings,$render) {
+        if(self::$listing_queries===null||!is_object($render)||!isset(self::$listing_queries[$render]))return $items;
+        $row=self::$listing_queries[$render];
+        if($row['state']!=='PENDING'){
+            $row['state']='UNRESOLVED';self::$listing_queries[$render]=$row;return $items;
+        }
+        $query=$row['query'];$execution=self::$query_results[$query]??[];
+        $sequence=$execution['sequence']??null;
+        $count=is_array($items)?count($items):null;
+        // Pagination/helpers may execute the same object more than once.
+        // Such evidence is ambiguous; even equal counts cannot identify it.
+        if($sequence!==$row['start_sequence']+1||
+            !in_array($execution['state']??null,['AVAILABLE','EMPTY'],true)||$count===null||
+            $count!==($execution['count']??null)){
+            $row['state']='UNRESOLVED';
+        }else{
+            $row['state']='COUNT_OBSERVED';$row['sequence']=$sequence;$row['count']=$count;
+        }
+        self::$listing_queries[$render]=$row;
+        return $items;
+    }
+
+    public static function listing_observation_ordinal(object $render):?int {
+        return self::$listing_queries!==null?(self::$listing_queries[$render]['ordinal']??null):null;
+    }
+
+    /** Exact render instance plus ordinal; count evidence is not DOM or semantic parity. */
+    public static function listing_query_observation(object $render,int $ordinal):array {
+        $unknown=['state'=>'UNRESOLVED','count'=>null,'certifies_behavior'=>false,'result_identity_verified'=>false];
+        $row=self::$listing_queries!==null?(self::$listing_queries[$render]??null):null;
+        if(!is_array($row)||$row['ordinal']!==$ordinal||$row['state']!=='COUNT_OBSERVED'||
+            self::query_execution_sequence($row['query'])!==$row['sequence'])return $unknown;
+        return ['state'=>'COUNT_OBSERVED','count'=>$row['count'],'execution_sequence'=>$row['sequence'],
+            'render_ordinal'=>$ordinal,'certifies_behavior'=>false,'result_identity_verified'=>false];
     }
 
     /** Callers capture this token at the exact native execution they consume.
