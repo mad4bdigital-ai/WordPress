@@ -63,5 +63,9 @@ for version, row in document["candidates"].items():
                     dest = root / rel
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(zf.read(prefix + rel))
-            subprocess.run(["php", str(ROOT / "mcp-adapter-candidate-behavior.php"),
-                            str(root), json.dumps(capabilities)], check=True)
+            # Keep both fixture and extracted source inside the same sandbox
+            # working directory; also supports container-backed PHP runners.
+            fixture = Path(tmp) / "candidate-behavior.php"
+            fixture.write_bytes((ROOT / "mcp-adapter-candidate-behavior.php").read_bytes())
+            subprocess.run(["php", fixture.name, root.name, json.dumps(capabilities)],
+                           cwd=tmp, check=True)
