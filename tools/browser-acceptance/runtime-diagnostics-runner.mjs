@@ -21,7 +21,7 @@ export async function deliverObservations({packet, endpoint, authorization, rech
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>!origins.has(x.origin)||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
  if(pages.some(x=>x.href!==pages[0].href))throw Error("diagnostic_delivery_mixed_pages");
  if(recheck?.page!==undefined&&recheck.page!==pages[0].href)throw Error("diagnostic_delivery_recheck_page_mismatch");
- const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
+ const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');return receipt;
 }
@@ -97,7 +97,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
     // is already covered, so the server can confirm closure after a lost receipt.
     const lastPage=[...pages].at(-1);
     const retryClosure=scopeComplete&&pages.size>0&&[...pages].every(page=>done.has(page));
-    for(const raw of pages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(!origins.has(page.origin)||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,trustedOrigins,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
+    for(const raw of pages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(!origins.has(page.origin)||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,trustedOrigins,recheck:{key,generation:item.generation,page:page.href,scope_digest:digest},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
     results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:scopeComplete});
    }catch{results.push({key,status:'retry_required'});}continue;
   }

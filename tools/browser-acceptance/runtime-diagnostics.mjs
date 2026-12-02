@@ -124,6 +124,6 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   });
   if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),elementor_evidence:templateEvidence?.evidence??null,interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

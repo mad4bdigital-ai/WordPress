@@ -160,3 +160,15 @@ assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[10,10],footer
 assert.equal(compareElementorLocations({contract:nativeEvidence.contract,locations:{header:{expected:[10],printed:[],complete:false}}},{header:[10]})[0].status,'unknown');
 assert.deepEqual(compareElementorLocations(null,{}),[]);
 console.log('PASS native Elementor selected, printed and DOM template parity');
+
+const boundEvidence={contract:'mad4b.elementor-location-evidence.v1',rendered_at:new Date().toISOString(),locations:{header:{expected:[10],printed:[10],complete:true}}};
+const boundResult=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],total:1,complete:false,scope_digest:'bound',next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async o=>{
+ assert.equal(o.recheck.scope_digest,'bound');assert.equal(o.recheck.generation,'g');
+ const receipt=await deliverObservations({packet:{...packet,elementor_evidence:boundEvidence},endpoint,authorization:'test',recheck:o.recheck,fetchImpl:async(url,opts)=>{
+ const body=JSON.parse(opts.body);assert.deepEqual(body.elementor_evidence,boundEvidence);assert.equal(body.recheck.scope_digest,'bound');
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,recheck_acknowledged:true})};
+ }});
+ return {receipt};
+}});
+assert.equal(boundResult[0].status,'pending_scope_discovery');
+console.log('PASS Elementor evidence transport and generation-bound scope digest');

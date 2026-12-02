@@ -95,7 +95,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(!self::$browser_frontend_registered||is_admin()||is_preview()||is_feed()||is_404())return;
         // Public template IDs already occur in Elementor markup. No credentials, rules,
         // private content or writes are exposed by this diagnostic-only marker.
-        $json=wp_json_encode(['contract'=>'mad4b.elementor-location-evidence.v1','locations'=>self::$browser_frontend_locations],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        $json=wp_json_encode(['contract'=>'mad4b.elementor-location-evidence.v1','rendered_at'=>gmdate('c'),'locations'=>self::$browser_frontend_locations],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         if(is_string($json))echo '<script type="application/json" id="mad4b-elementor-location-evidence">'.$json.'</script>';
     }
     const BROWSER_QUEUE='mad4b_browser_recheck_queue_v1';
@@ -206,6 +206,30 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         }
         return $complete;
     }
+    public static function browser_elementor_receipt_fresh(array $input,array $item,array $impact):bool {
+        $r=$input['recheck']??null;
+        $e=$input['elementor_evidence']??null;
+        if(!is_array($r)||!is_array($e)||($e['contract']??null)!=='mad4b.elementor-location-evidence.v1')return false;
+        if(!is_string($r['scope_digest']??null)||!is_string($impact['scope_digest']??null)||
+            !hash_equals($impact['scope_digest'],$r['scope_digest'])||
+            ($r['generation']??null)!==($item['generation']??null))return false;
+        $rendered=is_string($e['rendered_at']??null)?strtotime($e['rendered_at']):false;
+        $requested=is_string($item['requested_at']??null)?strtotime($item['requested_at']):false;
+        $captured=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+        if($rendered===false||$requested===false||$captured===false||
+            $rendered<$requested||$rendered>$captured||$captured-$rendered>300)return false;
+        $locations=$e['locations']??null;
+        if(!is_array($locations)||!$locations)return false;
+        foreach($locations as $location=>$row){
+            if(!is_string($location)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$location)||!is_array($row)||($row['complete']??null)!==true)return false;
+            $matched=false;
+            foreach($input['checks']??[] as $check)
+                if(($check['channel']??null)==='elementor'&&($check['kind']??null)==='elementor_location_template_parity'&&
+                    ($check['component']??null)===$location&&($check['status']??null)==='passed')$matched=true;
+            if(!$matched)return false;
+        }
+        return true;
+    }
     private static function ack_browser_recheck(array $input):bool {
         $r=$input['recheck'];if(!is_array($r)||!is_string($r['key']??null)||!is_string($r['generation']??null))return false;
         global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
@@ -221,6 +245,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(!self::browser_page_checks_pass($input,$url))return false;
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
+                if(!empty($impact['elementor_condition_inventory'])&&!self::browser_elementor_receipt_fresh($input,$item,$impact))return false;
                 $in_scope=in_array($url,$impact['pages'],true);
                 $cursor=$impact['next_cursor']??null;
                 while(!$in_scope&&$cursor!==null){
