@@ -12,6 +12,7 @@ if(!class_exists('MAD4B_Page_Dependency_Cache',false)){
     require_once __DIR__.'/includes/page-dependency-cache.php';
 }
 require_once __DIR__.'/includes/query-definition-observer.php';
+require_once __DIR__.'/includes/query-definition-delivery.php';
 require_once __DIR__.'/includes/control.php';
 MAD4B_Cache_Lifecycle_Control_V1::boot();
 register_activation_hook(__FILE__,[MAD4B_Cache_Lifecycle_Control_V1::class,'activate']);

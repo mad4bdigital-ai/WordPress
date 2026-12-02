@@ -178,8 +178,16 @@ if (!function_exists('mad4b_destination_related_scope')) {
             $peer = $ancestor($kind);
             if ($peer) $exclude[] = (int)$peer->term_id;
         }
-        if (!$anchor instanceof WP_Term) return [];
-        $children = get_term_children((int)$anchor->term_id, 'destinations');
+        // Other destinations are eligible countries across every continent,
+        // including a valid legacy country root. WPML owns language selection.
+        if ($relation === 'other_countries') {
+            if ($kind !== 'country' || !$ancestor('country')) return [];
+            $children = get_terms(['taxonomy'=>'destinations','hide_empty'=>false,'fields'=>'ids',
+                'meta_query'=>[['key'=>'destination_type','value'=>'country','compare'=>'=']]]);
+        } else {
+            if (!$anchor instanceof WP_Term) return [];
+            $children = get_term_children((int)$anchor->term_id, 'destinations');
+        }
         if (is_wp_error($children) || !is_array($children)) return [];
         $ids = [];
         foreach ($children as $id) {
