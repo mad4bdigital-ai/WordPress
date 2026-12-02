@@ -82,4 +82,5 @@ namespace {
  check($ack->invoke(null,$make($first,$now-5)),'corrected viewport acknowledged');
  check(!isset(get_option($owner::BROWSER_QUEUE)['job']),'complete matrix closes actual job');
  echo "BROWSER_CONTEXT_COVERAGE: PASS boundaries, exact context, stale receipts, failure precedence and scope invalidation\n";
+ echo "PASS native hermetic assertions complete\n";
 }

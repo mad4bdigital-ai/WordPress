@@ -34,6 +34,11 @@ $cases=[
  ['context mismatch',$e,array_replace($a,['context_digest'=>'different']),'UNRESOLVED'],
  ['instance mismatch',$e,array_replace($a,['component_key'=>'different']),'UNRESOLVED'],
  ['incomplete',$e,array_replace($a,['complete'=>false]),'UNRESOLVED'],
+ ['invalid native data',array_replace($e,['data_state'=>'INVALID']),$a,'DATA_MISMATCH'],
+ ['missing settled evidence',$e,array_replace($a,['lifecycle'=>'unknown']),'UNRESOLVED'],
+ ['unknown fallback evidence',array_replace($e,['fallback_required'=>true]),$a,'UNRESOLVED'],
+ ['relation missing',array_replace($e,['data_state'=>'RELATION_MISSING']),$a,'BROKEN_DEPENDENCY'],
+ ['pending data',array_replace($e,['data_state'=>'PENDING']),$a,'PENDING_RENDER'],
 ];
 foreach($cases as [$name,$expected,$actual,$class]){
  $r=$c::compare($expected,$actual);

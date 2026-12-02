@@ -9915,6 +9915,74 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing source-read, runtime integrity and nonauthorizing evidence controls cover this isolated service; no new privileged registration or mutation route is introduced."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php",
+      "control_ids": [
+        "PROVIDERS-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Passive native query, relation, selector, page delta and visibility observations; exact public sequence, execution and provider identity checks, with unknown, protected and cached states distinguished.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native provider, source-read and nonauthorizing runtime controls cover the observed service behavior; live verification remains independently required."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php",
+      "control_ids": [
+        "PERFORMANCE-01",
+        "BROWSER-03"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-query-consumers-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Native renderer, settled execution and result identity evidence; direct fragments and filter render receipts, unchanged provider result arrays, isolated renderer and replay rejection.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native provider, source-read and nonauthorizing runtime controls cover the observed service behavior; live verification remains independently required."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-runtime-behavior.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-runtime-behavior-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Typed data and comparison state, missing relation, invalid data, pending and unknown lifecycle, nested tab projection and preservation of unrelated authored nodes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native provider, source-read and nonauthorizing runtime controls cover the observed service behavior; live verification remains independently required."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-company-email-routing-preview.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "tests/company-email-routing-original-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Canonical shared preview only: exact source mirror, site and environment identity changes, unknown events, invalid SMTP and send policy, dry-run recipients and unchanged in-memory options. No live mail test.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native provider, source-read and nonauthorizing runtime controls cover the observed service behavior; live verification remains independently required."
     }
   ],
   "lifecycle": [],
@@ -29449,6 +29517,70 @@
       ],
       "owner_role": "Automated source and hermetic CI review",
       "review_rationale": "Advisory comparison routes, exact document and context identity, invalid dependency evidence, incomplete context, deterministic plan digest and no execution grant.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php",
+      "source_blob_sha": "b69add5ef07405204e3f486a1f64cec5237266ea",
+      "control_ids": [
+        "PROVIDERS-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Passive native query, relation, selector, page delta and visibility observations; exact public sequence, execution and provider identity checks, with unknown, protected and cached states distinguished.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php",
+      "source_blob_sha": "a3896e29042fbe7cd252e74cc45f4500383cd266",
+      "control_ids": [
+        "PERFORMANCE-01",
+        "BROWSER-03"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-query-consumers-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Native renderer, settled execution and result identity evidence; direct fragments and filter render receipts, unchanged provider result arrays, isolated renderer and replay rejection.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-runtime-behavior.php",
+      "source_blob_sha": "9f67acc9a0e73f3d31952925b51461cbb93dc64c",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-runtime-behavior-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Typed data and comparison state, missing relation, invalid data, pending and unknown lifecycle, nested tab projection and preservation of unrelated authored nodes.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-company-email-routing-preview.php",
+      "source_blob_sha": "f130ff814d45be0527d9133b327bdb74d4b606d4",
+      "control_ids": [
+        "PLATFORM-01",
+        "BROWSER-04"
+      ],
+      "regression_tests": [
+        "tests/company-email-routing-original-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Canonical shared preview only: exact source mirror, site and environment identity changes, unknown events, invalid SMTP and send policy, dry-run recipients and unchanged in-memory options. No live mail test.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
