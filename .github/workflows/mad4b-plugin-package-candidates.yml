@@ -36,11 +36,19 @@ jobs:
           mkdir -p dist
           git rev-parse HEAD > dist/SOURCE_HEAD.txt
           printf 'plugin,version,source_head\n' > dist/PLUGIN_VERSIONS.csv
-          for plugin in mad4b-site-control-plane mad4b-commerce mad4b-company-portfolio-manager mad4b-content-creation-control mad4b-tenant-sync; do
-            test -d "wp-content/plugins/$plugin"
+          shopt -s nullglob
+          count=0
+          for directory in wp-content/plugins/mad4b-*; do
+            [[ -d "$directory" ]] || continue
+            plugin="${directory##*/}"
+            [[ "$plugin" =~ ^mad4b-[a-z0-9-]+$ ]] || continue
+            entry="$directory/$plugin.php"
+            [[ -f "$entry" ]] || continue
+            grep -Eq '^[[:space:]]*\*?[[:space:]]*Plugin Name:' "$entry" || continue
+            count=$((count+1))
             version="$(awk '$2 == "Version:" { print $3; exit }' "wp-content/plugins/$plugin/$plugin.php")"
-            test -n "$version"
-            printf '%s,%s,%s\\n' "$plugin" "$version" "$(cat dist/SOURCE_HEAD.txt)" >> dist/PLUGIN_VERSIONS.csv
+            [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "Invalid numeric version: $plugin ($version)" >&2; exit 1; }
+            printf '%s,%s,%s\n' "$plugin" "$version" "$(cat dist/SOURCE_HEAD.txt)" >> dist/PLUGIN_VERSIONS.csv
             if [[ "$plugin" == mad4b-site-control-plane ]]; then
               mkdir -p dist/stage
               cp -R "wp-content/plugins/$plugin" "dist/stage/$plugin"
@@ -56,6 +64,7 @@ jobs:
             fi
             unzip -t "dist/$plugin.zip" >/dev/null
           done
+          test "$count" -gt 0
           sha256sum dist/*.zip > dist/SHA256SUMS
       - name: Upload candidate packages (not a production release)
         uses: actions/upload-artifact@v4
