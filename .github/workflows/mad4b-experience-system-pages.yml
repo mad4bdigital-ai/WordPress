@@ -75,6 +75,9 @@ jobs:
           php wp-content/plugins/mad4b-experience/tests/test-brand-pattern-library.php
           php wp-content/plugins/mad4b-experience/tests/test-native-page-context.php
           php wp-content/plugins/mad4b-experience/tests/test-portable-provider-registration.php
+          for mode in normal legacy disabled monolingual; do
+            php wp-content/plugins/mad4b-experience/tests/test-home-hero-copy.php "$mode"
+          done
       - name: Run emergency renderer contract
         run: php wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
       - name: Verify non-overwriting drop-in installation
