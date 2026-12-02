@@ -33,6 +33,7 @@ def build_graph(inventory, catalog, portability=None):
     declarations=defaultdict(set)
     symbol_definitions=defaultdict(set); symbol_references=[]; unresolved_symbols=0; unresolved_loads=[]
     source_paths={f["path"] for f in inventory["files"]}
+    definition_receipts=[]; bridge_candidates=[]
     def node(kind, key):
         identity=kind+':'+key
         nodes[identity]={'id':identity,'kind':kind,'key':key}
@@ -51,14 +52,16 @@ def build_graph(inventory, catalog, portability=None):
         test_candidate=any(part.lower() in ('test','tests','fixtures','__tests__') for part in parts[3:-1])
         for index, observation in enumerate(file['observations']):
             operation=observation['operation']
-            provenance={'blob':file['blob'],'line':observation['line'],'source_role':'TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE','confidence':'LEXICAL_CANDIDATE'}
+            provenance={'blob':file['blob'],'line':observation['line'],'source_role':'TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE','confidence':'LEXICAL_CANDIDATE','lexical_guards':observation.get('lexical_guards',[])}
             if operation in ('php_class_definition','php_function_definition','php_method_definition','php_function_call'):
                 if observation['literal'] is None:
                     unresolved_symbols+=1; continue
                 symbol=node('php_'+observation['symbol_kind'],observation['literal'])
                 if observation['edge']=='DEFINES_SYMBOL':
                     edge(source,symbol,'DEFINES_SYMBOL',**provenance)
-                    if not test_candidate: symbol_definitions[symbol].add(source)
+                    if not test_candidate:
+                        symbol_definitions[symbol].add(source)
+                        definition_receipts.append((source,symbol,observation,provenance))
                 else:
                     edge(source,symbol,'REFERENCES_SYMBOL',**provenance)
                     if not test_candidate: symbol_references.append((source,symbol,provenance))
@@ -93,15 +96,15 @@ def build_graph(inventory, catalog, portability=None):
                     for method in endpoint['methods']:
                         endpoint_node=node('rest_endpoint',method+' '+observation['literal'].rstrip('/')+'/'+observation['route'].lstrip('/'))
                         edge(target,endpoint_node,'CONTAINS_ENDPOINT')
-                        edge(source,endpoint_node,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',endpoint_index=endpoint_index,callback=endpoint.get('callback'),permission_callback=endpoint.get('permission_callback'),callback_resolution='UNVERIFIED',override=observation.get('override'))
+                        edge(source,endpoint_node,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),endpoint_index=endpoint_index,callback=endpoint.get('callback'),permission_callback=endpoint.get('permission_callback'),callback_resolution='UNVERIFIED',override=observation.get('override'))
                 continue
             if domain=='rest_namespace' and observation.get('method_resolution')=='LEXICAL_LITERAL' and observation.get('methods'):
                 for method in observation['methods']:
                     endpoint=node('rest_endpoint',method+' '+observation['literal'].rstrip('/')+'/'+observation['route'].lstrip('/'))
                     edge(target,endpoint,'CONTAINS_ENDPOINT')
-                    edge(source,endpoint,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED')
+                    edge(source,endpoint,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]))
                 continue
-            edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',method_resolution=observation.get('method_resolution'))
+            edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),method_resolution=observation.get('method_resolution'))
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
     for source,symbol,provenance in symbol_references:
@@ -110,6 +113,19 @@ def build_graph(inventory, catalog, portability=None):
             edge(source,next(iter(providers)),'CALLS_CANDIDATE',**provenance,symbol=symbol)
         else:
             unresolved_symbols+=1
+    for source,symbol,observation,provenance in definition_receipts:
+        kind=observation['symbol_kind']
+        guards=[g for g in observation.get('lexical_guards',[]) if g['predicate']==kind+'_exists' and g['symbol']==observation['literal']]
+        if guards:
+            bridge_candidates.append({'classification':'CONDITIONAL_FALLBACK_CANDIDATE','symbol':symbol,'source':source,'guards':guards,'other_definition_files':sorted(symbol_definitions[symbol]-{source}),'runtime_verified':False})
+        forward=observation.get('forwarding_candidate')
+        if forward:
+            target='php_function:'+forward['target']
+            providers=symbol_definitions.get(target,set())
+            if target!=symbol and len(providers)==1:
+                provider=next(iter(providers))
+                edge(symbol,target,'DELEGATES_CANDIDATE',**provenance,source_file=source,target_file=provider)
+                bridge_candidates.append({'classification':'FORWARDING_WRAPPER_CANDIDATE','symbol':symbol,'source':source,'target_symbol':target,'target_file':provider,'runtime_verified':False})
     for symbol, providers in sorted(symbol_definitions.items()):
         if len(providers)>1:
             findings.append({'classification':'MULTIPLE_SYMBOL_DEFINITION_CANDIDATES','symbol':symbol,'source_files':sorted(providers)})
@@ -123,4 +139,4 @@ def build_graph(inventory, catalog, portability=None):
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
                 if not dependency['present_in_git']:
                     findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
-    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'compatibility_bridge_candidates':bridge_candidates,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}

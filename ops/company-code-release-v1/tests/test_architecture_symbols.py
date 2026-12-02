@@ -44,3 +44,30 @@ include $dynamic;
         self.assertEqual(len(calls),1)
         self.assertEqual(calls[0]['target'],'source_file:wp-content/plugins/provider/main.php')
         self.assertFalse(result['ownership_certified'])
+
+    def test_guard_and_forwarding_candidates_not_equivalence(self):
+        rows=extract("""<?php
+if (!function_exists('legacy')) {
+    function legacy($x) { return replacement($x); }
+    add_action('init','legacy');
+}
+else { function not_guarded() {} }
+if (!class_exists('Fallback', false)) { class Fallback {} }
+if (!function_exists('wrong') || true) { function wrong() {} }
+function replacement($x) { return $x; }
+function not_wrapper($x) { touch('x'); return replacement($x); }
+""")
+        definitions={r['literal']:r for r in rows if r['edge']=='DEFINES_SYMBOL'}
+        self.assertEqual(definitions['legacy']['lexical_guards'][0]['symbol'],'legacy')
+        self.assertEqual(definitions['not_guarded']['lexical_guards'],[])
+        self.assertEqual(definitions['wrong']['lexical_guards'],[])
+        self.assertFalse(definitions['fallback']['lexical_guards'][0]['autoload'])
+        self.assertIsNone(definitions['not_wrapper']['forwarding_candidate'])
+        path='wp-content/plugins/demo/main.php'
+        result=graph.build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':path,'placement':'wp-content/plugins/demo','blob':'b'*40,'observations':rows}]},{'components':[]})
+        candidates=result['compatibility_bridge_candidates']
+        self.assertEqual({(r['classification'],r['symbol']) for r in candidates},{('CONDITIONAL_FALLBACK_CANDIDATE','php_function:legacy'),('CONDITIONAL_FALLBACK_CANDIDATE','php_class:fallback'),('FORWARDING_WRAPPER_CANDIDATE','php_function:legacy')})
+        self.assertTrue(all(not r['runtime_verified'] for r in candidates))
+        registration=[e for e in result['edges'] if e['relation']=='SUBSCRIBES'][0]
+        self.assertEqual(registration['evidence']['lexical_guards'][0]['symbol'],'legacy')
+        self.assertFalse(result['transfer_authorized'])

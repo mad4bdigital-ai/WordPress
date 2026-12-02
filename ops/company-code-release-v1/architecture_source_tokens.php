@@ -104,8 +104,76 @@ function architecture_rest_endpoints(array $tokens): ?array {
 }
 
 
+
+// Recognize only a direct, braced negative existence test. The surrounding
+// lexical block is not proof of runtime order, exclusivity or equivalence.
+function architecture_guard_at(array $tokens, int $i): ?array {
+    if (($tokens[$i+1]??null)!=='(' || ($tokens[$i+2]??null)!=='!') return null;
+    $call=$tokens[$i+3]??null;
+    if (!is_array($call)||!in_array($call[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)) return null;
+    $kind=strtolower(ltrim($call[1],'\\'));
+    if (!in_array($kind,['function_exists','class_exists','interface_exists','trait_exists','enum_exists'],true)) return null;
+    if (($tokens[$i+4]??null)!=='(') return null;
+    $arg=$tokens[$i+5]??null;
+    if (!is_array($arg)||$arg[0]!==T_CONSTANT_ENCAPSED_STRING) return null;
+    $name=substr($arg[1],1,-1);
+    // Escaped names are deliberately unresolved rather than decoded incorrectly.
+    if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D',$name)) return null;
+    $j=$i+6; $autoload=null;
+    if (($tokens[$j]??null)===',') {
+        $v=$tokens[$j+1]??null;
+        if ($kind==='function_exists'||!is_array($v)||$v[0]!==T_STRING||!in_array(strtolower($v[1]),['true','false'],true)) return null;
+        $autoload=strtolower($v[1])==='true'; $j+=2;
+    }
+    if (($tokens[$j]??null)!==')'||($tokens[$j+1]??null)!==')'||($tokens[$j+2]??null)!=='{') return null;
+    return ['brace_index'=>$j+2,'predicate'=>$kind,'symbol'=>strtolower($name),'autoload'=>$autoload,'polarity'=>'ABSENT','line'=>$tokens[$i][2]];
+}
+function architecture_guard_contexts(array $tokens): array {
+    $byIndex=[]; $starts=[]; $active=[]; $depth=0;
+    foreach ($tokens as $i=>$t) {
+        if (is_array($t)&&$t[0]===T_IF) {
+            $guard=architecture_guard_at($tokens,$i);
+            if ($guard!==null) $starts[$guard['brace_index']]=$guard;
+        }
+        if ($t==='{' || (is_array($t)&&in_array($t[0],[T_CURLY_OPEN,T_DOLLAR_OPEN_CURLY_BRACES],true))) {
+            $depth++;
+            if (isset($starts[$i])) {
+                $guard=$starts[$i]; unset($guard['brace_index']); $active[$depth]=$guard;
+            }
+        } elseif ($t==='}') {
+            unset($active[$depth]); $depth=max(0,$depth-1);
+        } elseif ($active && is_array($t)) {
+            $byIndex[$i]=array_values($active);
+        }
+    }
+    return $byIndex;
+}
+// Narrow forwarding-body candidate: exactly return <named function>(variables).
+// Does not certify argument equivalence, side effects, aliases or load order.
+function architecture_forwarder(array $tokens, int $open): ?array {
+    $depth=0; $n=count($tokens);
+    for ($j=$open;$j<$n;$j++) {
+        if ($tokens[$j]==='(') $depth++;
+        elseif ($tokens[$j]===')' && --$depth===0) break;
+    }
+    if (($tokens[$j+1]??null)!=='{'||!is_array($tokens[$j+2]??null)||$tokens[$j+2][0]!==T_RETURN) return null;
+    $call=$tokens[$j+3]??null;
+    if (!is_array($call)||!in_array($call[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)||($tokens[$j+4]??null)!=='(') return null;
+    $args=[]; $k=$j+5;
+    while (($tokens[$k]??null)!==')') {
+        $v=$tokens[$k]??null;
+        if (!is_array($v)||$v[0]!==T_VARIABLE) return null;
+        $args[]=$v[1]; $k++;
+        if (($tokens[$k]??null)===')') break;
+        if (($tokens[$k]??null)!==',') return null;
+        $k++;
+    }
+    if (($tokens[$k+1]??null)!==';'||($tokens[$k+2]??null)!=='}') return null;
+    return ['target'=>strtolower(ltrim($call[1],'\\')),'fully_qualified'=>$call[0]===T_NAME_FULLY_QUALIFIED,'arguments'=>$args];
+}
+
 // Source candidates only: no PHP from the inspected file is ever executed.
-function architecture_symbols(array $tokens, array $operations): array {
+function architecture_symbols(array $tokens, array $operations, array $guards): array {
     $out=[]; $namespace=''; $depth=0; $scopes=[]; $pending=null; $namespaceScopes=[];
     $nameTypes=[T_STRING,T_NAME_QUALIFIED,T_NAME_FULLY_QUALIFIED,T_NAME_RELATIVE];
     $emit=static function($op,$edge,$line,$literal,$extra=[]) use (&$out) {
@@ -144,7 +212,7 @@ function architecture_symbols(array $tokens, array $operations): array {
             if (is_array($prev)&&$prev[0]===T_DOUBLE_COLON) continue;
             if ($isName($next)&&$next[0]===T_STRING && !(is_array($prev)&&$prev[0]===T_NEW)) {
                 $symbol=$qualify($next[1],$namespace);
-                $emit('php_class_definition','DEFINES_SYMBOL',$t[2],$symbol,['symbol_kind'=>strtolower($t[1]),'scope_depth'=>$depth]);
+                $emit('php_class_definition','DEFINES_SYMBOL',$t[2],$symbol,['symbol_kind'=>strtolower($t[1]),'scope_depth'=>$depth,'lexical_guards'=>$guards[$i]??[]]);
                 $pending=['kind'=>'class','name'=>$symbol];
             } elseif (is_array($prev)&&$prev[0]===T_NEW) {
                 $pending=['kind'=>'class','name'=>null];
@@ -159,7 +227,11 @@ function architecture_symbols(array $tokens, array $operations): array {
             if ($isName($name)&&$name[0]===T_STRING&&($tokens[$j+1]??null)==='(') {
                 if (($scope['kind']??null)==='class') {
                     if ($scope['name']!==null) $emit('php_method_definition','DEFINES_SYMBOL',$t[2],$scope['name'].'::'.strtolower($name[1]),['symbol_kind'=>'method','scope_depth'=>$depth]);
-                } else $emit('php_function_definition','DEFINES_SYMBOL',$t[2],$qualify($name[1],$namespace),['symbol_kind'=>'function','scope_depth'=>$depth]);
+                } else {
+                    $forward=architecture_forwarder($tokens,$j+1);
+                    if ($forward!==null && !$forward['fully_qualified'] && $namespace!=='') $forward=null;
+                    $emit('php_function_definition','DEFINES_SYMBOL',$t[2],$qualify($name[1],$namespace),['symbol_kind'=>'function','scope_depth'=>$depth,'lexical_guards'=>$guards[$i]??[],'forwarding_candidate'=>$forward]);
+                }
             }
             // Named methods and closures can contain nested scopes. Abstract methods have no body.
             $pending=['kind'=>'function','name'=>null];
@@ -226,6 +298,7 @@ $apiSignatures = [
 ];
 foreach ($apiSignatures as $api=>$signature) $operations[$api]=$signature[0];
 $significant = array_values(array_filter($tokens, static fn($t) => !is_array($t) || !in_array($t[0], [T_WHITESPACE,T_COMMENT,T_DOC_COMMENT], true)));
+$guardContexts=architecture_guard_contexts($significant);
 foreach ($significant as $i => $t) {
     if (!is_array($t) || $t[0] !== T_STRING) continue;
     $name = strtolower($t[1]);
@@ -241,7 +314,7 @@ foreach ($significant as $i => $t) {
         $arg=$resource[0]??null;
         $literal=architecture_literal($resource)!==null;
     }
-    $extra = [];
+    $extra = ['lexical_guards'=>$guardContexts[$i]??[]];
     if ($name === 'register_rest_route') {
         $route = $significant[$i+4] ?? null;
         $extra['route'] = $literal && $next === ',' && is_array($route) && $route[0] === T_CONSTANT_ENCAPSED_STRING && ($significant[$i+5] ?? null) === ',' ? substr($route[1],1,-1) : null;
@@ -264,5 +337,5 @@ foreach ($significant as $i => $t) {
     }
     $evidence[] = $extra + ['operation'=>$name,'edge'=>$operations[$name],'line'=>$t[2],'literal'=>$literal ? substr($arg[1],1,-1) : null,'resolution'=>$literal ? 'LEXICAL_LITERAL' : 'UNRESOLVED_DYNAMIC'];
 }
-$evidence = array_merge($evidence, architecture_symbols($significant,$operations));
+$evidence = array_merge($evidence, architecture_symbols($significant,$operations,$guardContexts));
 echo json_encode(['contract'=>'mad4b.architecture.lexical-evidence.v1','evidence'=>$evidence,'ownership_certified'=>false], JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE), PHP_EOL;
