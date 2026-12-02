@@ -5,6 +5,18 @@ namespace Jet_Engine\Query_Builder {
   public static function instance(){return self::$instance;}
  }
 }
+namespace Jet_Engine\Modules\Custom_Content_Types {
+ class Module {
+  public static $instance;
+  public static function instance(){return self::$instance;}
+ }
+}
+namespace Jet_Engine\Modules\Custom_Content_Types\Query_Builder {
+ class CCT_Query {
+  public int $id=17;
+  public $content_type;
+ }
+}
 namespace {
  define('ABSPATH',__DIR__);
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php';
@@ -19,7 +31,21 @@ namespace {
  class WP_Post {function __construct(public int $ID,public string $post_status='publish',public string $post_type='post',public string $post_password=''){}}
  class WP_Term {function __construct(public int $term_id,public string $taxonomy){}}
  class WP_User {function __construct(public int $ID){}}
- function is_post_type_viewable($type){return $type==='post';}
+ function is_post_type_viewable($type){return in_array($type,['post','product'],true);}
+ function get_post($id){return $GLOBALS['public_posts'][$id]??null;}
+ class WC_Product {
+  public function __construct(private int $id,private string $status='publish'){}
+  public function get_id(){return $this->id;}
+  public function get_status(){return $this->status;}
+ }
+ class CCT_Factory {
+  public function __construct(private array $args){}
+  public function get_arg($key){return $this->args[$key]??false;}
+ }
+ class CCT_Manager {
+  public function __construct(public array $types){}
+  public function get_content_types($slug){return $this->types[$slug]??false;}
+ }
  function is_taxonomy_viewable($taxonomy){return $taxonomy==='destinations';}
  function apply_filters($hook,$value,...$args){return $GLOBALS['identity_adapter']??$value;}
  class Query {public function __construct(public int $id){}}
@@ -77,6 +103,34 @@ namespace {
  $c::loop_items([new WP_Post(11,'publish','post','protected')],[],$r);
  check(!isset($c::item_attributes([],new WP_Post(11,'publish','post','protected'),1,$r,false)['data-mad4b-listing-expected-object']),'password protected identity not projected');
 
+ $GLOBALS['public_posts']=[100=>new WP_Post(100,'publish','product'),101=>new WP_Post(101,'draft','product'),200=>new WP_Post(200)];
+ $wc=new WC_Product(100);
+ $c::loop_items([$wc,new WC_Product(101)],[],$r);
+ check($c::item_attributes([],$wc,1,$r,false)['data-mad4b-listing-identity-kind']==='wc_product','public native WooCommerce product');
+ check(!isset($c::item_attributes([],new WC_Product(101),2,$r,false)['data-mad4b-listing-expected-object']),'draft product unresolved');
+ $c::loop_items([(object)['sql_query_item_id'=>'17-0','ID'=>100]],[],$r);
+ check(!isset($c::item_attributes([],(object)['sql_query_item_id'=>'17-0','ID'=>100],1,$r,false)['data-mad4b-listing-expected-object']),'SQL positional ID not semantic identity');
+ $factory=new CCT_Factory(['slug'=>'catalog','has_single'=>true,'related_post_type'=>'post']);
+ $manager=new CCT_Manager(['catalog'=>$factory]);
+ \Jet_Engine\Modules\Custom_Content_Types\Module::$instance=(object)['manager'=>$manager];
+ $cq=new \Jet_Engine\Modules\Custom_Content_Types\Query_Builder\CCT_Query;
+ $cq->content_type=$factory;
+ $cct=(object)['_ID'=>'77','cct_slug'=>'catalog','cct_status'=>'publish','cct_single_post_id'=>'200'];
+ $cr=new Renderer(17);
+ $c::bind($cq,[],$cr);$a::query_started($cq);$a::query_finished([$cct],$cq);$c::consume([$cct],[],$cr);$c::attributes([],[],$cr);
+ $c::loop_items([$cct],[],$cr);
+ $ca=$c::item_attributes([],$cct,1,$cr,false);
+ check($ca['data-mad4b-listing-identity-kind']==='cct'&&$ca['data-mad4b-listing-expected-object']==='77'&&$ca['data-mad4b-listing-source-match']==='1','native CCT factory public association');
+ foreach(['missing_type'=>(object)array_replace((array)$cct,['cct_slug'=>'unknown']),
+ 'draft'=>(object)array_replace((array)$cct,['cct_status'=>'draft']),
+ 'missing_single'=>(object)array_replace((array)$cct,['cct_single_post_id'=>'999']),
+ 'wrong_single'=>(object)array_replace((array)$cct,['cct_single_post_id'=>'100'])] as $case=>$bad){
+  $c::loop_items([$bad],[],$cr);
+  check(!isset($c::item_attributes([],$bad,1,$cr,false)['data-mad4b-listing-expected-object']),$case.' unresolved');
+ }
+ $c::loop_items([$cct],[],$r);
+ check(!isset($c::item_attributes([],$cct,1,$r,false)['data-mad4b-listing-expected-object']),'arbitrary query cannot assume CCT identity');
+ $c::finish($cr);
  $c::finish($r);
  check($c::item_attributes([],null,1,$r,false)===[],'finished loop cannot mark next render');
  check(!str_contains(json_encode($attrs),'not-exported'),'no result values exposed');
