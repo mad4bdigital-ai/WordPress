@@ -100,3 +100,37 @@ p_check($c::browser_covered()===false,
  'Missing live Browser audit must not be reported as observed visual coverage');
 echo "PRESENTATION_INTEGRITY: PASS JetEngine, drafts, invalid templates, CLI opt-in, no implicit writes\n";
 echo "PRESENTATION_INTEGRITY: PASS\n";
+
+// The existing CLI regression must never treat frontend hook absence as failure.
+$beforeWrites=$GLOBALS['presentation_test_writes'];
+$r=$c::translation_readiness();
+p_check($r['state']==='not_applicable','optional provider absent');
+define('ICL_SITEPRESS_VERSION','fixture');
+define('ELEMENTOR_PRO_VERSION','fixture');
+class FixtureTranslationReadinessWPML {
+ public $setup=false,$active=['es'=>[],'en'=>[]],$translatable=true;
+ function is_setup_complete(){return $this->setup;}
+ function get_active_languages(){return $this->active;}
+ function get_default_language(){return 'en';}
+ function is_translated_post_type($type){return $type==='elementor_library'&&$this->translatable;}
+}
+$sitepress=new FixtureTranslationReadinessWPML;
+function did_action($h){return 1;}
+function is_admin(){return false;}
+function wp_doing_ajax(){return false;}
+function wp_doing_cron(){return false;}
+function has_filter($h){return false;}
+p_check($c::translation_readiness()['state']==='provider_inventory_unavailable','incomplete provider setup');
+$sitepress->setup=true;$sitepress->active=['en'=>[]];
+p_check($c::translation_readiness()['state']==='not_applicable','single language');
+$sitepress->active=['es'=>[],'en'=>[]];
+p_check($c::translation_readiness()['findings']===['wpml_string_translation_not_loaded'],'missing string translation identified');
+define('WPML_ST_VERSION','fixture');
+$sitepress->translatable=false;
+p_check($c::translation_readiness()['findings']===['elementor_library_not_translatable'],'template translation disabled');
+$sitepress->translatable=true;
+$r=$c::translation_readiness();
+p_check($r['state']==='frontend_verification_required'&&!$r['frontend_context']&&!$r['findings'],'CLI cannot assert frontend hook failure');
+p_check(!$r['authorizing']&&!$r['runtime_selection_verified'],'provider signals cannot authorize or certify');
+p_check($c::discover()['translation_readiness']===$r&&$GLOBALS['presentation_test_writes']===$beforeWrites,'read-only discovery exposes provider readiness');
+echo "TRANSLATION_READINESS_REGRESSION_PASS 8\n";
