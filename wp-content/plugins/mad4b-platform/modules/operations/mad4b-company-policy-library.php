@@ -9,7 +9,10 @@
 defined('ABSPATH') || exit;
 // Select the actual loaded capability after regular plugin bootstrap.
 // Installed-but-inactive Commerce must not register payment/policy controls.
-add_action('plugins_loaded', static function () {
+$mad4b_policy_select_provider = static function () {
+    static $resolved = false;
+    if ($resolved) return;
+    $resolved = true;
     if (class_exists('MAD4B_Customer_Policy_Control', false)) {
         if (!class_exists('Commerce\\Composition\\RequestAdvancePayments', false)) {
             do_action('mad4b/company-policy/provider-incomplete', [
@@ -172,4 +175,11 @@ add_action('plugins_loaded', static function () {
         }
         $tags_manager->register(new MAD4B_Company_Policy_Dynamic_Tag());
     });
-}, 100);
+};
+// The native module may also be included after plugins_loaded by a late loader.
+if (did_action('plugins_loaded')) {
+    $mad4b_policy_select_provider();
+} else {
+    add_action('plugins_loaded', $mad4b_policy_select_provider, 100);
+}
+unset($mad4b_policy_select_provider);
