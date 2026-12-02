@@ -69,6 +69,12 @@ jobs:
           php wp-content/plugins/mad4b-experience/tests/test-elementor-css-revision.php
           node --check wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.js
           node --check wp-content/plugins/mad4b-experience/src/presentation/assets/header-market-country-search.js
+      - name: Verify portable dynamic presentation providers
+        run: |
+          set -eu
+          php wp-content/plugins/mad4b-experience/tests/test-brand-pattern-library.php
+          php wp-content/plugins/mad4b-experience/tests/test-native-page-context.php
+          php wp-content/plugins/mad4b-experience/tests/test-portable-provider-registration.php
       - name: Run emergency renderer contract
         run: php wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
       - name: Verify non-overwriting drop-in installation
