@@ -10482,6 +10482,33 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-native-filter-policy-fixture",
+      "semantic_unit": "Native filter policy fixture for cumulative response-generation evidence.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tests/fixtures/native-filter-e2e/filter-policy-fixture.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-jetengine-reactive-row-options",
+      "semantic_unit": "JetEngine reactive row option provider, client behavior and isolated regressions.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-jetengine/assets/reactive-row-options.js",
+        "wp-content/plugins/mad4b-jetengine/core/class-reactive-row-options.php",
+        "wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.php",
+        "wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.test.js"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
