@@ -91,6 +91,12 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $attributes[]='data-mad4b-query-native-page-missing="'.(string)$delta['missing'].'"';
             $attributes[]='data-mad4b-query-native-page-extra="'.(string)$delta['extra'].'"';
         }
+        if(self::$loops!==null&&(isset($selector['state'])||isset($delta['state']))&&
+            $receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
+            $loop=self::$loops[$renderer];
+            $loop['semantic_sequence']=$receipt['execution_sequence'];
+            self::$loops[$renderer]=$loop;
+        }
         if(self::$filter_render&&self::$loops!==null&&$page!==false&&$pages!==false&&
             $receipt['native_page']===$page&&$receipt['native_pages']===$pages){
             try {
@@ -156,7 +162,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 $id=self::public_identity($item,self::$loops[$renderer]['query']);
                 $ids[]=$id;
             }
-            self::$loops[$renderer]=array_replace($loop,['count'=>$count,'identities'=>$ids,'position'=>0]);
+            $semantic=isset($loop['semantic_sequence'])&&$loop['count']===null&&
+                MAD4B_SCP_Native_Presentation_Adapters::semantic_loop_matches($loop['query'],$loop['semantic_sequence'],$filtered);
+            self::$loops[$renderer]=array_replace($loop,['count'=>$count,'identities'=>$ids,'position'=>0,'semantic_bound'=>$semantic]);
         }
         return $items;
     }
@@ -285,6 +293,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 $attributes['data-mad4b-listing-identity-kind']=$expected['kind'];
                 $actual=self::public_identity($item,$loop['query']);
                 if($actual!==null)$attributes['data-mad4b-listing-source-match']=$actual===$expected?'1':'0';
+                if($actual===$expected&&!empty($loop['semantic_bound'])&&
+                    MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])===$loop['semantic_sequence'])
+                    $attributes['data-mad4b-listing-semantic-bound']='1';
             }
         }
         return $attributes;

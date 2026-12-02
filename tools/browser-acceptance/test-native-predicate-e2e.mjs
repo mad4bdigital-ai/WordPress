@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import {installFilterEventObserver,collectFilterEvents} from './filter-event-observation.mjs';
-import {collectListingResults,compareListingIdentity,compareListingResult} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingIdentity,compareListingResult,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
 if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
 const require=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url);
 const {chromium}=require('playwright');
@@ -42,6 +42,8 @@ try{
   assert.equal(obs.groups[0].query_id,seed.primary_query);
   assert.equal(compareListingResult(obs.groups[0]),'passed');
   assert.equal(compareListingIdentity(obs.groups[0]),'passed');
+  assert.equal(compareListingSelectors(obs.groups[0]),'failed');
+  assert.equal(compareListingNativePage(obs.groups[0]),'unknown');
   const p=await page.locator('#p1-primary .jet-listing-grid__items').evaluate(n=>({
    state:n.getAttribute('data-mad4b-query-selector-state'),families:(n.getAttribute('data-mad4b-query-selector-families')??'').split(','),
    checked:Number(n.getAttribute('data-mad4b-query-selector-checked')),mismatches:Number(n.getAttribute('data-mad4b-query-selector-mismatches')),

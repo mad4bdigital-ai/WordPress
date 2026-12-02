@@ -11,6 +11,7 @@ export function collectListingResults(maxGrids=250){
   if(queryId===null&&markerId===null&&expected===null)continue;
   const children=[...grid.children].filter(e=>e.classList.contains('jet-listing-grid__item')&&!e.matches('.slick-cloned,.swiper-slide-duplicate'));
   let results=0,staticItems=0,unqualified=0,identityQualified=0,identityMismatch=0;
+  let semanticBound=0;
   const loopCounts=new Set();
   const renderPage=integer(grid.getAttribute('data-mad4b-listing-render-page'),1);
   const nativePage=integer(grid.getAttribute('data-page'),1);
@@ -58,6 +59,7 @@ export function collectListingResults(maxGrids=250){
 
    if(kind==='result'){
     results++;
+    if(item.getAttribute('data-mad4b-listing-semantic-bound')==='1')semanticBound++;
     const position=integer(item.getAttribute('data-mad4b-listing-result-position'),1);
     const kind=item.getAttribute('data-mad4b-listing-identity-kind');
     const expectedId=integer(item.getAttribute('data-mad4b-listing-expected-object'),1);
@@ -78,6 +80,23 @@ export function collectListingResults(maxGrids=250){
     }
    }else staticItems++;
   }
+  const selectorAttrs=['state','families','checked','mismatches'].map(k=>grid.getAttribute('data-mad4b-query-selector-'+k));
+  const deltaAttrs=['state','missing','extra'].map(k=>grid.getAttribute('data-mad4b-query-native-page-'+k));
+  const semantic={};
+  const families=['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility'];
+  if(selectorAttrs.some(x=>x!=null)){
+   const [state,f,c,m]=selectorAttrs,checked=integer(c,1),mismatches=integer(m);
+   const fs=typeof f==='string'?f.split(','):[];
+   semantic.selector=['selectors_match','selector_mismatch'].includes(state)&&fs.length>0&&fs.length<=families.length&&
+    fs.every(x=>families.includes(x))&&new Set(fs).size===fs.length&&checked!==null&&checked<=1000&&mismatches!==null&&mismatches<=checked&&
+    (state==='selectors_match')===(mismatches===0)?{state,families:fs,checked,mismatches}:null;
+  }
+  if(deltaAttrs.some(x=>x!=null)){
+   const [state,m,e]=deltaAttrs,missing=integer(m),extra=integer(e);
+   semantic.delta=['exact_sequence','membership_differs','order_differs'].includes(state)&&missing!==null&&extra!==null&&
+    missing<=1000&&extra<=1000&&(state==='membership_differs')===(missing+extra>0)?{state,missing,extra}:null;
+  }
+  if(Object.keys(semantic).length)semantic.bound_items=semanticBound;
   rows.push({ordinal:rows.length+1,query_id:queryId,marker_query_id:markerId,query_count:expected,
    loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
    result_count:results,static_count:staticItems,unqualified_count:unqualified,
@@ -87,6 +106,7 @@ export function collectListingResults(maxGrids=250){
     ...(batches.size<=250?{batches:[...batches.values()].sort((a,b)=>a.page-b.page).map(({counts,...b})=>({...b,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}:{})},
    ...(fragmentMarked?{fragment_context:{marked_items:fragmentMarked,invalid_items:fragmentInvalid,complete:!fragmentOverflow,
     groups:[...fragments.values()].map(({counts,...f})=>({...f,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}}:{}),
+   ...(Object.keys(semantic).length?{semantic}:{}),
    empty_marker:grid.classList.contains('jet-listing-not-found'),
    pagination:{native_page:integer(grid.getAttribute('data-mad4b-native-page'),1),native_pages:integer(grid.getAttribute('data-mad4b-native-pages'),1),
     actual_page:integer(grid.getAttribute('data-page'),1),actual_pages:integer(grid.getAttribute('data-pages'),1)}});
@@ -127,6 +147,26 @@ export function compareListingIdentity(row,settled=true){
  return row.identity_qualified_count===row.result_count?'passed':'unknown';
 }
 
+
+// A container receipt alone cannot certify the later listing loop.
+function semanticBound(row,settled){
+ return listingPageContext(row)==='single_page'&&compareListingIdentity(row,settled)==='passed'&&
+  row.query_count===row.result_count&&row.semantic?.bound_items===row.result_count;
+}
+export function compareListingSelectors(row,settled=true){
+ if(!row.semantic||!Object.hasOwn(row.semantic,'selector'))return 'not_observed';
+ const s=row.semantic.selector;
+ if(!s||!semanticBound(row,settled)||s.checked!==row.result_count||!row.result_count)return 'unknown';
+ return s.mismatches?'failed':'passed';
+}
+export function compareListingNativePage(row,settled=true){
+ if(!row.semantic||!Object.hasOwn(row.semantic,'delta'))return 'not_observed';
+ const d=row.semantic.delta;
+ if(!d||!semanticBound(row,settled)||d.extra>row.result_count||
+    row.result_count+d.missing-d.extra>1000)return 'unknown';
+ // Differences can be authored filters; do not classify them as defects.
+ return d.state==='exact_sequence'?'passed':'unknown';
+}
 
 // A lazy wrapper is a native pending state, not a result set with zero items.
 // Only count the wrappers; never inspect their signed settings or request data.

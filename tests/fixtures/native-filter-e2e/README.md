@@ -247,3 +247,25 @@ identity parity. All changes are detected independently. This is a
 page-local delta, not proof of the full eligible result universe or a
 verdict on intentional provider transformations. Browser packet
 normalization and multi-page cumulative proof remain separate work.
+
+### Single-page semantic evidence ingestion
+
+The browser collects bounded selector and page-delta receipts. The
+server recomputes their status from the receipt and exact native
+query-to-loop binding, checks arithmetic and diagnostic consistency,
+and strips unsupported fields. Unbound, mixed-page or unsettled
+observations remain unknown. A detected page transformation is not
+automatically a defect; it remains an unresolved diagnostic until
+qualified by the native policy owner. Observed semantic failures and
+unresolved deltas cannot acknowledge a pending presentation recheck.
+
+The native page delta test now includes a later listing loop reversal.
+The provider receipt remains exact, but the browser must not certify
+it against the modified loop. To persist the baseline real browser
+packet set MAD4B_FIXTURE_SEMANTIC_EVIDENCE_FILE, copy that packet into
+the fixture WordPress root, and run semantic-readback.php with the
+packet filename and MAD4B_ISOLATED_NATIVE_FIXTURE=1. This verifies
+normalization, idempotent storage and invalidation of unbound success.
+The native filter test also includes the new diagnostic checks in its
+existing multi-page and empty evidence packets. Cumulative semantic
+binding for individual appended batches remains unimplemented.

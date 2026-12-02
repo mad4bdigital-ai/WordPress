@@ -272,7 +272,7 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination,compareListingFragments} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination,compareListingFragments,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -342,6 +342,32 @@ try{
  assert.deepEqual(rows[1].page_context.item_pages,[1,2]);
 }finally{delete globalThis.document;}
 console.log('PASS single-page parity, mixed pages, missing markers, stale page, bounds and empty results');
+const semanticAttrs={...pageMarkers,'data-mad4b-query-result-count':'2','data-mad4b-query-selector-state':'selectors_match',
+ 'data-mad4b-query-selector-families':'post_type,tax_query','data-mad4b-query-selector-checked':'2','data-mad4b-query-selector-mismatches':'0',
+ 'data-mad4b-query-native-page-state':'exact_sequence','data-mad4b-query-native-page-missing':'0','data-mad4b-query-native-page-extra':'0'};
+const semanticItem=(position,id,bound='1')=>item('result','2',false,{
+ 'data-mad4b-listing-item-page':'2','data-mad4b-listing-result-position':String(position),'data-mad4b-listing-expected-object':String(id),
+ 'data-mad4b-listing-identity-kind':'post','data-post-id':String(id),'data-mad4b-listing-source-match':'1','data-mad4b-listing-semantic-bound':bound
+});
+const semanticItems=[semanticItem(1,11),semanticItem(2,22)];
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(semanticAttrs,semanticItems),
+ listingGrid({...semanticAttrs,'data-mad4b-query-selector-state':'selector_mismatch','data-mad4b-query-selector-mismatches':'1'},semanticItems),
+ listingGrid({...semanticAttrs,'data-mad4b-query-native-page-state':'order_differs'},semanticItems),
+ listingGrid({...semanticAttrs,'data-mad4b-query-selector-families':'private_field'},semanticItems),
+ listingGrid(semanticAttrs,[semanticItem(1,11),semanticItem(2,22,'0')]),
+ listingGrid({...semanticAttrs,'data-mad4b-query-native-page-state':'membership_differs','data-mad4b-query-native-page-extra':'1'},semanticItems),
+ listingGrid(pageMarkers,semanticItems)
+]};
+try{
+ const rows=collectListingResults().groups;
+ assert.deepEqual(rows.map(r=>compareListingSelectors(r)),['passed','failed','passed','unknown','unknown','passed','not_observed']);
+ assert.deepEqual(rows.map(r=>compareListingNativePage(r)),['passed','passed','unknown','passed','unknown','unknown','not_observed']);
+ assert.equal(compareListingSelectors(rows[0],false),'unknown');
+ assert(!JSON.stringify(rows).includes('private_field'));
+}finally{delete globalThis.document;}
+console.log('PASS semantic marker validation, exact loop binding, independent deltas and privacy');
+
 
 const batchItem=(page,position,id,count='2')=>item('result',count,false,{
  'data-mad4b-listing-item-page':String(page),'data-mad4b-listing-result-position':String(position),

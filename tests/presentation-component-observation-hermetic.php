@@ -81,6 +81,36 @@ $listing['component_instances']['listing_results']['groups'][0]['identity_qualif
 expect($c::normalize_component_observation($listing)===null,'invalid qualified count rejected');
 $listing['component_instances']['listing_results']['groups'][0]['identity_qualified_count']=2;
 $legacy_listing=$listing;
+$sem=$legacy_listing;
+$sg=&$sem['component_instances']['listing_results']['groups'][0];
+$sg['query_count']=2;
+$sg['page_context']=['render_page'=>2,'native_page'=>2,'native_pages'=>4,'item_pages'=>[2],'unmarked_items'=>0];
+$sg['semantic']=['bound_items'=>2,'selector'=>['state'=>'selectors_match','families'=>['post_type','tax_query'],'checked'=>2,'mismatches'=>0,'private'=>'hidden'],
+ 'delta'=>['state'=>'exact_sequence','missing'=>0,'extra'=>0],'private'=>'hidden'];
+$sem['checks'][]=array_replace($sem['checks'][1],['kind'=>'native_listing_selector_integrity','status'=>'passed']);
+$sem['checks'][]=array_replace($sem['checks'][1],['kind'=>'native_listing_page_delta','status'=>'passed']);
+$sr=$c::normalize_component_observation($sem)['listing_results'];
+expect($sr['complete']&&$sr['groups'][0]['semantic']['selector_status']==='passed'&&$sr['groups'][0]['semantic']['delta_status']==='passed','semantic independent readback');
+expect(!str_contains(json_encode($sr),'hidden'),'semantic private fields removed');
+unset($sg);
+foreach([
+ ['selector',['state'=>'selector_mismatch','families'=>['post_type'],'checked'=>2,'mismatches'=>1],'selector_status','failed'],
+ ['delta',['state'=>'order_differs','missing'=>0,'extra'=>0],'delta_status','unknown'],
+ ['bound_items',1,'selector_status','unknown'],
+ ['selector',null,'selector_status','unknown']
+] as [$key,$value,$statusKey,$expected]){
+ $bad=$sem;$bad['component_instances']['listing_results']['groups'][0]['semantic'][$key]=$value;
+ $r=$c::normalize_component_observation($bad)['listing_results'];
+ expect(!$r['complete']&&$r['groups'][0]['semantic'][$statusKey]===$expected,'semantic false success '.$key);
+}
+$bad=$sem;$bad['component_instances']['listing_results']['groups'][0]['semantic']['selector']['families']=['private'];
+expect($c::normalize_component_observation($bad)===null,'unknown family rejected');
+$bad=$sem;$bad['component_instances']['listing_results']['groups'][0]['semantic']['delta']['missing']=1;
+expect($c::normalize_component_observation($bad)===null,'contradictory delta rejected');
+$bad=$sem;$bad['component_instances']['listing_results']['groups'][0]['semantic']['bound_items']=3;
+expect($c::normalize_component_observation($bad)===null,'impossible binding count rejected');
+echo "PRESENTATION_SEMANTIC_EVIDENCE: PASS independent verdict, binding, privacy and contradictory receipts\n";
+
 $listing['component_instances']['listing_results']['groups'][0]['pagination']=['native_page'=>2,'native_pages'=>5,'actual_page'=>2,'actual_pages'=>5];
 $listing['component_instances']['listing_results']['initial']=true;
 $listing['component_instances']['listing_results']['lazy']=['pending'=>0,'complete'=>true];

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile} from 'node:fs/promises';
 import {installFilterEventObserver,collectFilterEvents,filterGenerationStatus,filterCoverageStatus,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
-import {collectListingResults,compareListingResult,compareListingIdentity,compareListingPagination} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,compareListingPagination,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
 if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
 const require=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url);
 const {chromium}=require('playwright');
@@ -77,6 +77,9 @@ try{
    add('listing','native_listing_loop_count_parity',key,compareListingResult(row));
    add('listing','native_listing_result_identity_parity',key,compareListingIdentity(row));
    add('listing','native_listing_pagination_parity',key,compareListingPagination(row,false));
+   for(const [kind,status] of [['native_listing_selector_integrity',compareListingSelectors(row)],['native_listing_page_delta',compareListingNativePage(row)]]){
+    if(status!=='not_observed')add('listing',kind,key,status);
+   }
   }
   // Evidence scope is deliberately limited to filter/listing; no claim of
   // complete component inventory or full presentation certification.

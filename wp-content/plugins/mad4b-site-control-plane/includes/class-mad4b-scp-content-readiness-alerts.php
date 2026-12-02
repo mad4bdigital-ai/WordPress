@@ -1177,7 +1177,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                         $ack_input['component_instances']['complete']=false;
                     foreach($listing['groups'] as $group)
                         if($group['status']!=='passed'||($group['identity_status']??null)!=='passed'||
-                            !in_array($group['pagination_status']??null,['passed','not_applicable'],true)){
+                            !in_array($group['pagination_status']??null,['passed','not_applicable'],true)||
+                            (isset($group['semantic']['selector_status'])&&$group['semantic']['selector_status']!=='passed')||
+                            (isset($group['semantic']['delta_status'])&&$group['semantic']['delta_status']!=='passed')){
                             $ack_input['component_instances']['complete']=false;break;
                         }
                 }

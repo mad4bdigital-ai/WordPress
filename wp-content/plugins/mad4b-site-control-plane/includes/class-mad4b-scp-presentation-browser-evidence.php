@@ -438,12 +438,54 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             'groups'=>$groups,'status'=>$status,'certifies_cumulative_scope'=>false,'certifies_filter_generation'=>false];
     }
 
+    private static function normalize_listing_semantic($raw,array $row,string $identity,string $page_state):?array {
+        if(!is_array($raw)||!is_int($raw['bound_items']??null)||$raw['bound_items']<0||
+            $raw['bound_items']>$row['result_count']||
+            (!array_key_exists('selector',$raw)&&!array_key_exists('delta',$raw)))return null;
+        $bound=$page_state==='single_page'&&$identity==='passed'&&$row['query_count']===$row['result_count']&&
+            $raw['bound_items']===$row['result_count'];
+        $clean=['bound_items'=>$raw['bound_items'],'certifies_result_semantics'=>false,'certifies_result_universe'=>false];
+        if(array_key_exists('selector',$raw)){
+            $v=$raw['selector'];$status='unknown';$clean['selector']=null;
+            if($v!==null){
+                $families=['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility'];
+                if(!is_array($v)||!in_array($v['state']??null,['selectors_match','selector_mismatch'],true)||
+                    !is_array($v['families']??null)||!array_is_list($v['families'])||!$v['families']||count($v['families'])>count($families)||
+                    !is_int($v['checked']??null)||$v['checked']<1||$v['checked']>1000||
+                    !is_int($v['mismatches']??null)||$v['mismatches']<0||$v['mismatches']>$v['checked']||
+                    ($v['state']==='selectors_match')!==($v['mismatches']===0))return null;
+                $seen=[];
+                foreach($v['families'] as $family){
+                    if(!is_string($family)||!in_array($family,$families,true)||isset($seen[$family]))return null;
+                    $seen[$family]=true;
+                }
+                $clean['selector']=array_intersect_key($v,array_flip(['state','families','checked','mismatches']));
+                if($bound&&$v['checked']===$row['result_count']&&$row['result_count']>0)$status=$v['mismatches']?'failed':'passed';
+            }
+            $clean['selector_status']=$status;
+        }
+        if(array_key_exists('delta',$raw)){
+            $v=$raw['delta'];$status='unknown';$clean['delta']=null;
+            if($v!==null){
+                if(!is_array($v)||!in_array($v['state']??null,['exact_sequence','membership_differs','order_differs'],true)||
+                    !is_int($v['missing']??null)||$v['missing']<0||$v['missing']>1000||
+                    !is_int($v['extra']??null)||$v['extra']<0||$v['extra']>1000||
+                    ($v['state']==='membership_differs')!==($v['missing']+$v['extra']>0))return null;
+                $clean['delta']=array_intersect_key($v,array_flip(['state','missing','extra']));
+                if($bound&&$v['extra']<=$row['result_count']&&$row['result_count']+$v['missing']-$v['extra']<=1000&&
+                    $v['state']==='exact_sequence')$status='passed';
+            }
+            $clean['delta_status']=$status;
+        }
+        return $clean;
+    }
+
     private static function normalize_listing_results($raw,array $checks): ?array {
         if(!is_array($raw)||($raw['contract']??null)!=='mad4b.listing-result-observation.v1'||
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
             !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
         $groups=[];$complete=$raw['complete'];
-        $observed=[];$identities=[];$paginations=[];$fragments=[];$lazy_checks=[];
+        $observed=[];$identities=[];$paginations=[];$fragments=[];$lazy_checks=[];$selectors=[];$deltas=[];
         foreach($checks as $check){
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
                 $observed[$check['component']??''][]=$check['status']??null;
@@ -453,6 +495,10 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 $paginations[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_fragment_integrity')
                 $fragments[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_selector_integrity')
+                $selectors[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_page_delta')
+                $deltas[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_lazy_pending')
                 $lazy_checks[]=$check['status']??null;
         }
@@ -573,8 +619,17 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 $clean['fragment_context']=$fragment;
                 if(($fragments[$component]??[])!==[$fragment['status']])$complete=false;
             }elseif(isset($fragments[$component]))$complete=false;
+            if(array_key_exists('semantic',$row)){
+                $semantic=self::normalize_listing_semantic($row['semantic'],$clean,$identity,$page_state);
+                if($semantic===null)return null;
+                $clean['semantic']=$semantic;
+                if(($selectors[$component]??[])!==(isset($semantic['selector_status'])?[$semantic['selector_status']]:[])||
+                   ($deltas[$component]??[])!==(isset($semantic['delta_status'])?[$semantic['delta_status']]:[]))$complete=false;
+            }elseif(isset($selectors[$component])||isset($deltas[$component]))$complete=false;
+            unset($selectors[$component],$deltas[$component]);
             $groups[]=$clean+['status'=>$status,'identity_status'=>$identity,'pagination_status'=>$pagination];
         }
+        if($selectors||$deltas)$complete=false;
         return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
             'groups'=>$groups,'initial'=>$initial,'lazy'=>$lazy,'certifies_result_semantics'=>false];
     }

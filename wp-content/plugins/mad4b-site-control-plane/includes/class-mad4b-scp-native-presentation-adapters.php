@@ -427,6 +427,15 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         return $items; // never alter the provider's result
     }
 
+    /** Bind semantic evidence to the exact public post sequence entering the loop. */
+    public static function semantic_loop_matches(object $query,int $sequence,$items):bool {
+        $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
+        if(!is_array($row)||($row['sequence']??null)!==$sequence||($row['depth']??null)!==0||
+            !in_array($row['state']??null,['AVAILABLE','EMPTY'],true))return false;
+        $ids=self::public_post_result_ids($items);
+        return $ids!==null&&$ids===($row['public_post_ids']??null);
+    }
+
     /** Request-local observation; never infer association from ID or timing. */
     public static function listing_query_bound($query,$settings,$render):void {
         if(self::$listing_queries===null||!is_object($query)||!is_object($render))return;
