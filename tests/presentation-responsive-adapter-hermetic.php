@@ -21,7 +21,8 @@ namespace {
   function get_desktop_min_point(){return 1101;}
  }
  class Element {
-  function __construct(public array $settings){}
+  function __construct(public array $settings,public array $children=[]){}
+  function get_children(){return $this->children;}
   function get_controls(){
    $out=[];
    foreach(['mobile','custom','desktop','wide'] as $name)$out['hide_'.$name]=['type'=>'switcher','prefix_class'=>'elementor-','return_value'=>'hidden-'.$name,'default'=>''];
@@ -53,5 +54,19 @@ namespace {
  $element->settings['hide_custom']='hidden-custom';
  $context['breakpoints']['custom']['value']=1200;
  check(!$c::resolve($component,$context)['gate_complete'],'stale context');
+ $context['breakpoints']=$points;$context['viewport']['width']=701;
+ $leaf=new Element([]);$parent=new Element(['hide_custom'=>'hidden-custom'],[$leaf]);$root=new Element([],[$parent]);
+ $component=['component_key'=>'element','binding'=>['element_instance'=>$leaf],'native_element_lineage'=>[$root,$parent,$leaf]];
+ $actual['visible']=false;
+ $r=MAD4B_SCP_Presentation_Integrity_V1::evaluate_runtime_behavior($component,$context,$actual);
+ check($r['result']['classification']==='RESPONSIVE_HIDDEN','hidden parent inherited');
+ $actual['visible']=true;
+ $r=MAD4B_SCP_Presentation_Integrity_V1::evaluate_runtime_behavior($component,$context,$actual);
+ check($r['result']['classification']==='UNEXPECTED_VISIBLE','child visible through hidden parent');
+ $unrelated=new Element(['hide_custom'=>'hidden-custom'],[]);
+ $component['native_element_lineage']=[$unrelated,$leaf];
+ check(MAD4B_SCP_Presentation_Integrity_V1::evaluate_runtime_behavior($component,$context,$actual)['result']['classification']==='UNRESOLVED','unrelated ancestor rejected');
+ $component['native_element_lineage']=[$root,$parent,new Element([])];
+ check(MAD4B_SCP_Presentation_Integrity_V1::evaluate_runtime_behavior($component,$context,$actual)['result']['classification']==='UNRESOLVED','other instance rejected');
  echo "PRESENTATION_RESPONSIVE_ADAPTER: PASS native ranges, authored switchers, boundary, comparison and stale context\n";
 }

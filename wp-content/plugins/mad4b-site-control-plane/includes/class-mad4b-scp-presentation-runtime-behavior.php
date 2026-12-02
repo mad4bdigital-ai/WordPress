@@ -111,7 +111,7 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
             if(($decision['gate_complete']??null)!==true||!in_array($gate,['allow','deny'],true)||!is_string($source)||$source===''){
                 $unknown=true;continue;
             }
-            $evidence[]=['provider'=>$layer['provider'],'source'=>$source,'gate'=>$gate,'reason'=>$decision['visibility_reason']??null];
+            $evidence[]=['provider'=>$layer['provider'],'source'=>$source,'gate'=>$gate,'reason'=>$decision['visibility_reason']??null,'lineage_depth'=>is_int($layer['lineage_depth']??null)?$layer['lineage_depth']:null];
             if($gate==='deny'&&is_string($decision['visibility_reason']??null)&&$decision['visibility_reason']!=='')
                 $hidden=$decision['visibility_reason'];
             elseif($gate==='deny')$unknown=true;
