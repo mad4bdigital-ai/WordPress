@@ -16,7 +16,7 @@ trap cleanup EXIT
 chmod 755 "$t"
 mkdir "$t/socket" "$t/wp" "$t/package"
 # Stage fixture dependencies without changing the private source checkout.
-cp -R "$p/includes" "$p/tests" "$t/package/"
+cp -R "$p/includes" "$p/tests" "$p/config" "$t/package/"
 chmod -R a+rX "$t/package"
 chmod 1777 "$t/socket"
 mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
