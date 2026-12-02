@@ -1,27 +1,38 @@
 import { observeRuntime } from './runtime-diagnostics.mjs';
 import { connectWithFallback } from './providers.mjs';
 import { originHostname } from './network-policy.mjs';
-export async function deliverObservations({packet, endpoint, authorization, recheck, fetchImpl=fetch}) {
+function trustedOriginSet(endpoint, declared=[]) {
+ const origins=new Set([new URL(endpoint).origin]);
+ if(!Array.isArray(declared))throw Error('trusted_origins_invalid');
+ for(const value of declared){
+  const u=new URL(value);
+  if(u.origin!==value||u.port||u.protocol!=='https:'||u.username||u.password)throw Error('trusted_origins_invalid');
+  originHostname(value);origins.add(value);
+ }
+ return origins;
+}
+export async function deliverObservations({packet, endpoint, authorization, recheck, trustedOrigins=[], fetchImpl=fetch}) {
  const u=new URL(endpoint);
+ const origins=trustedOriginSet(endpoint,trustedOrigins);
  // Never submit an empty or malformed observation packet as successful evidence.
  if(!packet||!Array.isArray(packet.checks)||packet.checks.length===0||packet.checks.some(x=>!x||typeof x.page!=='string'||!x.page))throw Error('diagnostic_delivery_packet_invalid');
  let pages;
  try{pages=packet.checks.map(x=>new URL(x.page));}catch{throw Error('diagnostic_delivery_packet_invalid');}
- if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>x.origin!==u.origin||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
+ if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>!origins.has(x.origin)||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
  if(pages.some(x=>x.href!==pages[0].href))throw Error("diagnostic_delivery_mixed_pages");
  if(recheck?.page!==undefined&&recheck.page!==pages[0].href)throw Error("diagnostic_delivery_recheck_page_mismatch");
  const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');return receipt;
 }
-export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch}){
+export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,trustedOrigins=[],observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch}){
  for(const url of [sourceUrl,targetUrl].filter(Boolean))originHostname(url);
  const scan=async(url,expected={})=>{let connection;
  try{if(provider==='local'){const browser=await chromium.launch();connection={browser,release:()=>browser.close()};}else connection=(await connect({chromium,env,origin:new URL(url).origin,requested:provider})).connection;
  return await observe({browser:connection.browser,url,viewport,env,probeInteractions,...expected});}finally{if(connection)await connection.release();}};
  const source=sourceUrl?await scan(sourceUrl):null;
  const target=await scan(targetUrl,{expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedInteractions:source?.interaction_contract||[]});
- const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,fetchImpl}):null;
+ const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,trustedOrigins,fetchImpl}):null;
  return {source,target,receipt};
 }
 
@@ -29,6 +40,8 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
  const u=new URL(endpoint);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||!authorization)throw Error('queue_endpoint_invalid');
  const queueUrl=new URL(u.href);queueUrl.pathname=queueUrl.pathname.replace(/browser-observations$/,'browser-rechecks');
  const res=await fetchImpl(queueUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error('queue_read_failed');const queue=await res.json();if(queue.contract!=='mad4b.browser-recheck-queue.v1')throw Error('queue_contract_invalid');
+ const origins=trustedOriginSet(endpoint,queue.trusted_origins??[]);
+ const trustedOrigins=[...origins];
  const results=[];for(const [key,item] of Object.entries(queue.requests||{})){
   if(item.reason!=='public_content_changed'||!item.page){
    if(!['template_changed','template_status_changed','runtime_changed','sitewide_recheck','taxonomy_changed','taxonomy_relationship_changed','public_status_changed'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
@@ -39,7 +52,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      impactUrl.searchParams.set('cursor',String(cursor));impactUrl.searchParams.set('limit','250');
      const response=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});
      if(!response.ok)throw Error('impact_read_failed');
-     const impact=await response.json();if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
+     const impact=await response.json();if(impact.trusted_origins!==undefined){const current=trustedOriginSet(endpoint,impact.trusted_origins);if(current.size!==origins.size||[...current].some(x=>!origins.has(x)))throw Error('impact_origin_inventory_changed');}if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
      if(impact.pages.length>250)throw Error('impact_page_limit_exceeded');
      if(impact.next_cursor!=null&&impact.pages.length===0)throw Error('impact_empty_continuation');
      if(impact.total!==undefined){if(!Number.isSafeInteger(impact.total)||impact.total<0||(total!==null&&impact.total!==total))throw Error('impact_inventory_changed');total=impact.total;}
@@ -77,17 +90,17 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
     for(const raw of pages){
      let page;
      try{page=new URL(raw);}catch{throw Error('impact_page_scope_invalid');}
-     if(page.href!==raw||page.origin!==u.origin||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('impact_page_scope_invalid');
+     if(page.href!==raw||!origins.has(page.origin)||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('impact_page_scope_invalid');
     }
     const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;
     // Re-probe one previously acknowledged page only when every current page
     // is already covered, so the server can confirm closure after a lost receipt.
     const lastPage=[...pages].at(-1);
     const retryClosure=scopeComplete&&pages.size>0&&[...pages].every(page=>done.has(page));
-    for(const raw of pages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(page.origin!==u.origin||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
+    for(const raw of pages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(!origins.has(page.origin)||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,trustedOrigins,recheck:{key,generation:item.generation,page:page.href},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
     results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:scopeComplete});
    }catch{results.push({key,status:'retry_required'});}continue;
   }
-  try{const page=new URL(item.page);if(page.origin!==u.origin||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}
+  try{const page=new URL(item.page);if(!origins.has(page.origin)||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,trustedOrigins,recheck:{key,generation:item.generation},fetchImpl});results.push({key,status:result.receipt?.recheck_acknowledged===true?'completed':'pending'});}catch{results.push({key,status:'retry_required'});}
  }return results;
 }

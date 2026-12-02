@@ -315,30 +315,28 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 $blockers[]='elementor_display_conditions_not_verified';
         }
         foreach((array)get_option(MAD4B_SCP_Locale_Experience_Alerts::BROWSER_OPTION,[]) as $row)$add($row['page']??null);
-        $home=wp_parse_url(home_url('/'));$rejected_urls=0;
-        $urls=array_values(array_filter($urls,static function($url)use($home,&$rejected_urls){
+        $trusted_origins=MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins();$rejected_urls=0;
+        $urls=array_values(array_filter($urls,static function($url)use($trusted_origins,&$rejected_urls){
             $u=wp_parse_url($url);
-            $allowed=is_array($u)&&is_array($home)&&($u['scheme']??'')===($home['scheme']??'')&&($u['host']??'')===($home['host']??'')&&($u['port']??null)===($home['port']??null)&&!isset($u['user'])&&!isset($u['pass'])&&!isset($u['fragment'])&&!isset($u['query']);
+            $origin=MAD4B_SCP_Locale_Experience_Alerts::browser_origin($url);
+            $allowed=is_array($u)&&$origin!==''&&in_array($origin,$trusted_origins,true)&&!isset($u['fragment'])&&!isset($u['query']);
             if(!$allowed)$rejected_urls++;
             return $allowed;
         }));
-        // WPML can use language-specific domains. Until browser delivery has an
-        // explicit trusted-origin contract, excluding those routes is necessary,
-        // but it must never certify an incomplete translated impact scope.
         if($rejected_urls)$blockers[]='public_url_scope_rejected:'.$rejected_urls;
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
         $snapshot=['all_pages'=>$urls,'total'=>$total,
-            'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,
+            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,
             // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
-            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers]))];
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins]))];
         $request_snapshots[$id]=$snapshot;
         unset($snapshot['all_pages']);
         return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
     }
     public static function browser_queue_status() {
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);
-        return ['contract'=>'mad4b.browser-recheck-queue.v1','requests'=>$requests];
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'requests'=>$requests];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());

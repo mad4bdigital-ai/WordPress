@@ -127,3 +127,27 @@ let emptyScopeProbes=0;
 const emptyScope=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:[],total:0,scope_digest:'empty',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{emptyScopeProbes++;return {receipt:{recheck_acknowledged:true}};}});
 assert.equal(emptyScope[0].status,'retry_required');assert.equal(emptyScopeProbes,0);
 console.log('PASS reject empty complete impact scope without browser evidence');
+
+// Multi-domain authority comes from the authenticated site inventory, not observed URLs.
+const translated='https://es.example/tour/';
+const trusted=['https://target.example','https://es.example'];
+const translatedPacket={...packet,checks:[{page:translated}]};
+let deliveries=0;
+await deliverObservations({packet:translatedPacket,endpoint,authorization:'test',trustedOrigins:trusted,fetchImpl:async (url,opts)=>{
+ assert.equal(url,endpoint);assert.equal(opts.headers.Authorization,'test');assert.equal(opts.redirect,'error');deliveries++;
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})};
+}});
+assert.equal(deliveries,1);
+await assert.rejects(deliverObservations({packet:translatedPacket,endpoint,authorization:'test'}),/scope_invalid/);
+for(const origin of ['https://127.0.0.1','https://es.example:8443','https://es.example/path','http://es.example']){
+ await assert.rejects(deliverObservations({packet:translatedPacket,endpoint,authorization:'test',trustedOrigins:[origin]}));
+}
+for(const drift of [false,true]){
+ const seen=[];
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+ {pages:[translated],total:1,complete:true,scope_digest:'multilingual',next_cursor:null,trusted_origins:drift?['https://target.example']:trusted}:
+ {contract:'mad4b.browser-recheck-queue.v1',trusted_origins:trusted,requests:{t:{reason:'template_changed',generation:'g'}}}}),
+ run:async o=>{seen.push(o.targetUrl);assert.deepEqual(o.trustedOrigins,trusted);assert.equal(o.endpoint,endpoint);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
+ assert.equal(result[0].status,drift?'retry_required':'completed');assert.deepEqual(seen,drift?[]:[translated]);
+}
+console.log('PASS WPML multi-domain delivery, authenticated origin inventory and drift rejection');

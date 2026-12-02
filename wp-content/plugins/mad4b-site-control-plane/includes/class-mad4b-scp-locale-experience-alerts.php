@@ -28,15 +28,40 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         }
         return array_keys($result);
     }
+    // Trust only the canonical site and explicitly configured WPML language domains.
+    // Never derive authority from observed pages, request payloads or link targets.
+    public static function browser_origin($url): string {
+        if(!is_string($url)||strlen($url)>1200||strpos($url,'https://')!==0)return '';
+        $u=wp_parse_url($url);
+        if(!is_array($u)||($u['scheme']??'')!=='https'||isset($u['user'])||isset($u['pass'])||isset($u['port']))return '';
+        $host=strtolower((string)($u['host']??''));
+        if(!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/D',$host)||strlen($host)>253||
+            preg_match('/\.(?:local|localhost|internal)$/D',$host)||filter_var($host,FILTER_VALIDATE_IP)||preg_match('/^[0-9.]+$/D',$host))return '';
+        return 'https://'.$host;
+    }
+    public static function trusted_browser_origins(): array {
+        $origins=[];
+        $home=self::browser_origin(home_url('/'));
+        if($home!=='')$origins[]=$home;
+        if(has_filter('wpml_object_id')!==false){
+            $settings=get_option('icl_sitepress_settings',[]);
+            if(is_array($settings)&&(int)($settings['language_negotiation_type']??0)===2){
+                foreach((array)($settings['language_domains']??[]) as $domain){
+                    if(!is_string($domain)||$domain==='')continue;
+                    $candidate=strpos($domain,'://')===false?'https://'.$domain:$domain;
+                    $parts=wp_parse_url($candidate);
+                    if(!is_array($parts)||isset($parts['query'])||isset($parts['fragment'])||!in_array($parts['path']??'',['','/'],true))continue;
+                    $origin=self::browser_origin($candidate);
+                    if($origin!=='')$origins[]=$origin;
+                }
+            }
+        }
+        $origins=array_values(array_unique($origins));sort($origins,SORT_STRING);
+        return $origins;
+    }
     private static function local_url($url) {
-        if(!is_string($url)||strlen($url)>1200||0!==strpos($url,'https://'))return false;
-        $site=wp_parse_url(home_url('/'));
-        $candidate=wp_parse_url($url);
-        return is_array($site)&&is_array($candidate)&&
-            strtolower((string)($site['host']??''))===strtolower((string)($candidate['host']??''))&&
-            ($candidate['scheme']??'')==='https'&&
-            !isset($candidate['user'])&&!isset($candidate['pass'])&&
-            !isset($candidate['port']);
+        $origin=self::browser_origin($url);
+        return $origin!==''&&in_array($origin,self::trusted_browser_origins(),true);
     }
     private static function normalized($snapshot) {
         if(!is_array($snapshot)||($snapshot['contract']??'')!=='mad4b.locale-browser-observation.v1'||
