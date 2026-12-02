@@ -63,6 +63,17 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
                 $id=filter_var($value['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
                 if($id!==false)$deps['query_id:'.$id]=true;
             }
+
+            // A Listing Grid can be hidden or have no results today. Its
+            // explicit saved custom query is still a positive dependency.
+            if(($value['widgetType']??null)==='jet-listing-grid'&&is_array($value['settings']??null)){
+                $settings=$value['settings'];
+                if(in_array($settings['custom_query']??null,['yes',true,1,'1'],true)&&
+                    !isset($settings['__dynamic__']['custom_query'])&&!isset($settings['__dynamic__']['custom_query_id'])){
+                    $id=filter_var($settings['custom_query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+                    if($id!==false)$deps['query_id:'.$id]=true;
+                }
+            }
             foreach($value as $k=>$child)if($k!=='__dynamic__'&&is_array($child))$scan($child);
         };
         $scan($data);
