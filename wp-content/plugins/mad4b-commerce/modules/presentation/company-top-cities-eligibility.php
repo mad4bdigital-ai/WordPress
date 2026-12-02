@@ -133,3 +133,78 @@ add_action('pre_get_terms', static function($q) {
  if ($existing)$ids=array_values(array_intersect($ids,wp_parse_id_list($existing)));
  $q->query_vars['include']=$ids?:[0];
 }, 31);
+
+/** Canonical archive relationship scope; numeric Query Builder IDs are site-local. */
+if (!function_exists('mad4b_destination_related_scope')) {
+    function mad4b_destination_related_scope($term, string $mode): array {
+        if (!$term instanceof WP_Term || $term->taxonomy !== 'destinations') return [];
+        $role = static function($t) { return (string)get_term_meta($t->term_id, 'destination_type', true); };
+        $path = []; $seen = []; $cursor = $term;
+        while ($cursor instanceof WP_Term && $cursor->taxonomy === 'destinations') {
+            $id = (int)$cursor->term_id;
+            if (isset($seen[$id])) return [];
+            $seen[$id] = true; $path[] = $cursor;
+            if (!(int)$cursor->parent) break;
+            $cursor = WP_Term::get_instance((int)$cursor->parent, 'destinations');
+            if (!$cursor instanceof WP_Term) return [];
+        }
+        if (!mad4b_homepage_destination_is_eligible($term->term_id, false)) return [];
+        $ancestor = static function($kind) use ($path, $role) {
+            foreach ($path as $p) if ($role($p) === $kind) return $p;
+            return null;
+        };
+        $parts = explode(':', $mode, 2);
+        $relation = $parts[0]; $kind = $parts[1] ?? '';
+        if (!in_array($kind, ['country','state_governorate','city','zone_area','place_attraction'], true)) return [];
+        $anchor = null; $exclude = [(int)$term->term_id];
+        switch ($relation) {
+            case 'descendants': $anchor = $term; break;
+            case 'siblings':
+                $anchor = (int)$term->parent ? WP_Term::get_instance((int)$term->parent, 'destinations') : null;
+                break;
+            case 'same_city':
+                $anchor = $ancestor('city'); break;
+            case 'same_governorate':
+                $anchor = $ancestor('state_governorate'); break;
+            case 'same_country':
+                $anchor = $ancestor('country'); break;
+            case 'other_countries':
+                $anchor = $ancestor('continent');
+                break;
+            default: return [];
+        }
+        // Exclude an ancestor at the same target level, except for descendant/region discovery.
+        if ($relation !== 'descendants' && $relation !== 'siblings' && $kind !== 'place_attraction') {
+            $peer = $ancestor($kind);
+            if ($peer) $exclude[] = (int)$peer->term_id;
+        }
+        if (!$anchor instanceof WP_Term) return [];
+        $children = get_term_children((int)$anchor->term_id, 'destinations');
+        if (is_wp_error($children) || !is_array($children)) return [];
+        $ids = [];
+        foreach ($children as $id) {
+            $id = (int)$id;
+            if (in_array($id, $exclude, true)) continue;
+            $candidate = WP_Term::get_instance($id, 'destinations');
+            if (!$candidate instanceof WP_Term || $candidate->taxonomy !== 'destinations' || $role($candidate) !== $kind) continue;
+            if ($relation === 'siblings' && (int)$candidate->parent !== (int)$anchor->term_id) continue;
+            if ($mode === 'same_governorate:place_attraction' && in_array((int)$term->term_id, array_map('intval', get_ancestors($id, 'destinations','taxonomy')), true)) continue;
+            if (!mad4b_homepage_destination_is_eligible($id) || !mad4b_home_term_has_local_image($id)) continue;
+            $ids[$id] = $id;
+        }
+        return array_values($ids);
+    }
+}
+add_action('jet-engine/query-builder/query/after-query-setup', static function($q) {
+    if (($q->query_type ?? '') !== 'terms' || !is_array($q->final_query ?? null)
+        || array_values((array)($q->final_query['taxonomy'] ?? [])) !== ['destinations']) return;
+    $prefix = 'mad4b-destination-related-';
+    $key = (string)($q->query_id ?? '');
+    if (strpos($key, $prefix) !== 0) return;
+    $mode = str_replace('--', ':', substr($key, strlen($prefix)));
+    $current = is_tax('destinations') ? get_queried_object() : null;
+    $ids = mad4b_destination_related_scope($current, $mode);
+    $existing = $q->final_query['include'] ?? [];
+    if ($existing) $ids = array_values(array_intersect($ids, wp_parse_id_list($existing)));
+    $q->final_query['include'] = $ids ?: [0];
+}, 1002);
