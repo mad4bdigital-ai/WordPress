@@ -5,6 +5,7 @@ require_once __DIR__ . '/../class-mad4b-scp-elementor-native-template-parity.php
 require_once __DIR__ . '/../class-mad4b-scp-dynamic-expression-intelligence.php';
 require_once __DIR__ . '/../class-mad4b-scp-resource-dependency-identity.php';
 require_once __DIR__ . '/../class-mad4b-scp-language-authority.php';
+require_once __DIR__ . '/../class-mad4b-scp-elementor-control-discovery.php';
 
 final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	const ROOT_PARENT = '__root__';
@@ -459,7 +460,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             $widget=(string)($e['widgetType']??'');$type=(string)($e['elType']??'');
             $key=$type.':'.$widget;
             if(!array_key_exists($key,$cached)) $cached[$key]=$this->native_control_definitions($widget,$type);
-            $controls=$cached[$key];$settings=is_array($e['settings']??null)?$e['settings']:array();
+            $settings=is_array($e['settings']??null)?$e['settings']:array();
+            $controls=MAD4B_SCP_Elementor_Control_Discovery::with_observed_storage($cached[$key],array_keys($settings));
             foreach(array_keys($settings) as $name) {
                 $meta=self::describe_native_control($name,$controls,$settings,array());
                 $refs=self::describe_setting_references($name,$settings,array(),$registry,$manager);
@@ -769,7 +771,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$control = $widget->get_controls( $key );
 			if ( ! is_array( $control ) ) return new WP_Error( 'mad4b_elementor_plan_control_unregistered', 'Control not registered by native widget.' );
 			if ( array_key_exists( $key, $settings ) && ( in_array( $key, $remove, true ) || ! $this->safe_setting_value( $settings[$key] ) ) ) return new WP_Error( 'mad4b_elementor_plan_value_invalid', 'Conflicting or unsupported control value.' );
-			$observations[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => ! empty( $control['responsive'] ), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
+			$observations[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => MAD4B_SCP_Elementor_Control_Discovery::responsive($control), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
 		}
 		$payload = wp_json_encode( array( 'settings' => $settings, 'remove_settings' => $remove ) );
 		if ( false === $payload || strlen( $payload ) > 65536 ) return new WP_Error( 'mad4b_elementor_plan_payload', 'Patch exceeds bounded settings contract.' );
@@ -1197,14 +1199,14 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         if (!is_object($manager)||!is_callable(array($manager,$method))) return array();
         $provider=$manager->$method($widget!==''?$widget:$element);
         if (!is_object($provider)||!is_callable(array($provider,'get_controls'))) return array();
-        $controls=$provider->get_controls();
-        return is_array($controls)?$controls:array();
+        return MAD4B_SCP_Elementor_Control_Discovery::definitions($provider);
     }
 
 	/** Provider metadata is advisory; it never establishes mutation or locale authority. */
 	private function describe_native_changes( array $changes, array $source, array $target, array $source_language, array $target_language ) {
         $controls = ($source['widget_type']===$target['widget_type'] && $source['el_type']===$target['el_type'])
             ? $this->native_control_definitions($target['widget_type'],$target['el_type']) : array();
+        $controls=MAD4B_SCP_Elementor_Control_Discovery::with_observed_storage($controls,array_column($changes,'setting'));
         $plugin=class_exists('\\Elementor\\Plugin',false)?\Elementor\Plugin::$instance:null;
 		$registry = MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
 		$tag_manager = $plugin->dynamic_tags ?? null;
@@ -1302,8 +1304,10 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$registered = is_array( $definition );
 		return array(
 			'registered' => $registered,
+            'observed_storage_base' => $definition['mad4b_observed_storage_base'] ?? null,
+            'observed_storage_device' => $definition['mad4b_observed_storage_device'] ?? null,
 			'type' => $registered && is_string( $definition['type'] ?? null ) ? $definition['type'] : null,
-			'responsive' => $registered ? ! empty( $definition['responsive'] ) : null,
+			'responsive' => $registered ? MAD4B_SCP_Elementor_Control_Discovery::responsive($definition) : null,
 			'conditional' => $registered ? isset( $definition['condition'] ) || isset( $definition['conditions'] ) : null,
 			'dynamic_bound' => '__dynamic__' === $key || isset( $source['__dynamic__'][$key] ) || isset( $target['__dynamic__'][$key] ),
 			'global_bound' => '__globals__' === $key || isset( $source['__globals__'][$key] ) || isset( $target['__globals__'][$key] ),

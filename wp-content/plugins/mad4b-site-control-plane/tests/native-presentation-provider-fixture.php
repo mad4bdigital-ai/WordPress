@@ -65,6 +65,15 @@ $alignControl=$widgets['heading']->get_controls('align');
 ck(is_array($titleControl)&&is_array($alignControl),'native heading controls registered');
 ck(!empty($titleControl['dynamic']['active']),'native heading dynamic capability');
 ck(!empty($alignControl['is_responsive'])||!empty($alignControl['responsive']),'native responsive alignment capability');
+require_once '/package/includes/class-mad4b-scp-elementor-control-discovery.php';
+$discovery=MAD4B_SCP_Elementor_Control_Discovery::class;
+$nativeControls=$discovery::definitions($widgets['heading']);
+ck(isset($nativeControls['title'],$nativeControls['align'],$nativeControls['title_color']),'MAD4B discovers content and separate native style controls');
+ck($discovery::responsive($nativeControls['align']),'MAD4B recognizes modern responsive control');
+$observed=$discovery::with_observed_storage($nativeControls,['align_mobile','align_nonexistent','title_mobile']);
+ck(isset($observed['align_mobile'])&&$discovery::responsive($observed['align_mobile']),'MAD4B observes native mobile storage definition');
+ck(!isset($observed['align_nonexistent'],$observed['title_mobile']),'MAD4B refuses unknown devices and nonresponsive aliases');
+
 $ids=[];$trid=null;
 foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي','fr'=>'Titre de test','de'=>'Testüberschrift','it'=>'Titolo di prova'] as $lang=>$title){
  $doc=good($manager->create('wp-page',['post_title'=>$title,'post_type'=>'page','post_status'=>'draft']));

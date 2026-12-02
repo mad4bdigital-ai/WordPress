@@ -1,5 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/../class-mad4b-scp-elementor-control-discovery.php';
 
 /** Read-only discovery of listing design definitions, never renders a listing or executes a query. */
 final class MAD4B_SCP_Listing_Intelligence {
@@ -32,9 +33,9 @@ final class MAD4B_SCP_Listing_Intelligence {
 		if ( ! $widget ) { $elements = \Elementor\Plugin::$instance->elements_manager->get_element_types(); $widget = $elements[$type] ?? null; $kind = 'structural_element'; }
 		if ( ! is_object( $widget ) || ! is_callable( array( $widget, 'get_controls' ) ) ) return new WP_Error( 'listing_widget_unavailable', 'Exact registered widget required.' );
 		$items = array();
-		foreach ( $widget->get_controls() as $key => $control ) {
+		foreach ( MAD4B_SCP_Elementor_Control_Discovery::definitions($widget) as $key => $control ) {
 			if ( ! is_array( $control ) || ! in_array( $key, self::key_names( array( $key => true ) ), true ) ) continue;
-			$items[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => ! empty( $control['responsive'] ), 'dynamic' => ! empty( $control['dynamic']['active'] ), 'has_default' => array_key_exists( 'default', $control ) );
+			$items[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => MAD4B_SCP_Elementor_Control_Discovery::responsive($control), 'dynamic' => ! empty( $control['dynamic']['active'] ), 'has_default' => array_key_exists( 'default', $control ) );
 		}
 		ksort( $items, SORT_STRING );
 		return array( 'widget_type' => $type, 'kind' => $kind, 'controls' => $items, 'schema_sha256' => self::hash_value( array( $type, $kind, $items ) ), 'write_qualified' => false );
