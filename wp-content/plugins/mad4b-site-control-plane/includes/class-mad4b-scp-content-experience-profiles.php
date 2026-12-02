@@ -127,6 +127,38 @@ final class MAD4B_SCP_Content_Experience_Profiles {
 		);
 	}
 
+    /**
+     * Explicit business role = configured experience profile slug.
+     * Reuse the original configuration and WordPress type registry; never
+     * infer a role from a label, slug similarity or provider presence.
+     * This projection is advisory and does not certify profile authority.
+     */
+    public static function observe_content_role($role): array {
+        $result = array('contract'=>'mad4b.content-role-observation.v1',
+            'state'=>'UNRESOLVED','post_type'=>null,'authorizing'=>false,
+            'write_qualified'=>false);
+        if(!is_string($role)||!preg_match('/^[a-z0-9][a-z0-9-]{1,47}$/D',$role))
+            return $result+array('reason'=>'INVALID_ROLE');
+        if(!class_exists('MAD4B_SCP_Site_Profile',false)||
+            !MAD4B_SCP_Site_Profile::origin_enrolled()||
+            !MAD4B_SCP_Site_Profile::site_urls_match_enrollment())
+            return $result+array('reason'=>'SITE_IDENTITY_UNVERIFIED');
+        $profile=self::profile($role);
+        if(is_wp_error($profile)||($profile['enabled']??null)!==true)
+            return $result+array('reason'=>'ROLE_NOT_ENABLED');
+        $type=$profile['post_type']??null;
+        if(!is_string($type)||!preg_match('/^[a-z0-9_-]{1,20}$/D',$type))
+            return $result+array('reason'=>'INVALID_POST_TYPE');
+        $object=self::post_type_object($type);
+        if(is_wp_error($object)||($object->public??false)!==true||
+            ($object->_builtin??true)!==false)
+            return $result+array('reason'=>'PUBLIC_CUSTOM_TYPE_UNAVAILABLE');
+        $result['state']='CONFIGURED_ROLE_OBSERVED';
+        $result['post_type']=$type;
+        return $result+array('role'=>$role,'profile_revision'=>(int)($profile['revision']??0),
+            'source'=>'content_experience_profile','profile_authority_verified'=>false);
+    }
+
 	public static function post_type_object( $post_type ) {
 		$post_type = sanitize_key( (string) $post_type );
 		$object = post_type_exists( $post_type ) ? get_post_type_object( $post_type ) : null;

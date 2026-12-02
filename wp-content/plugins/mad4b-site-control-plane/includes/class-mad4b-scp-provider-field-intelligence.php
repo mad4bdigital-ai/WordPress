@@ -187,7 +187,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         return ['accepted'=>$count,'status'=>'discovery_only'];
     }
     public static function discover($input=[]){
-        if(!is_array($input)||array_diff(array_keys($input),['object','subtype','only_media','limit']))
+        if(!is_array($input)||array_diff(array_keys($input),['object','subtype','role','only_media','limit']))
             return new WP_Error('mad4b_provider_fields_invalid_input','Only bounded discovery parameters allowed.');
         // Resolve only the requested registered object. The generic default is
         // WordPress post, never a company-specific content model.
@@ -203,6 +203,17 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         if(empty($site['site_uuid'])||empty($site['origin_match'])
             ||empty($site['environment_match'])||empty($site['deployment_binding_match']))
             return new WP_Error('mad4b_provider_fields_site_unverified','Exact enrolled Site Profile required.');
+        $role_observation=null;
+        if(array_key_exists('role',$input)){
+            if($object!=='post'||isset($input['subtype'])||!is_string($input['role']))
+                return new WP_Error('mad4b_provider_fields_invalid_input','Choose exactly one post role or subtype.');
+            if(!is_callable(['MAD4B_SCP_Content_Experience_Profiles','observe_content_role']))
+                return new WP_Error('mad4b_provider_fields_role_unavailable','Content role provider unavailable.');
+            $role_observation=MAD4B_SCP_Content_Experience_Profiles::observe_content_role($input['role']);
+            if(($role_observation['state']??null)!=='CONFIGURED_ROLE_OBSERVED')
+                return new WP_Error('mad4b_provider_fields_role_unavailable','No registered enabled public content type for this role.');
+            $subtype=$role_observation['post_type'];
+        }
         if(($object==='post'&&!post_type_exists($subtype))
             ||($object==='term'&&!taxonomy_exists($subtype)))
             return new WP_Error('mad4b_provider_fields_unknown_object','Exact registered object is required.');
@@ -244,7 +255,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         return [
             'contract'=>self::CONTRACT,'site_uuid'=>$site['site_uuid'],
             'environment'=>$site['environment']??'',
-            'object'=>$object,'subtype'=>$subtype,
+            'object'=>$object,'subtype'=>$subtype,'role_observation'=>$role_observation,
             'providers'=>[
                 'wordpress_meta_registry'=>true,
                 'jetengine'=>$jet,
@@ -349,12 +360,16 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         if($args)WP_CLI::error('Use --post-type=... or --taxonomy=... only.');
         $only_media=!empty($assoc['media-only']);
         $argkeys=array_keys($assoc);
-        if(array_diff($argkeys,['post-type','taxonomy','media-only','limit']))
+        if(array_diff($argkeys,['post-type','taxonomy','role','media-only','limit']))
             WP_CLI::error('Unsupported argument.');
         $object=isset($assoc['taxonomy'])?'term':'post';
         $subtype=(string)($assoc['taxonomy']??$assoc['post-type']??'post');
-        $r=self::discover(['object'=>$object,'subtype'=>$subtype,
-            'only_media'=>$only_media,'limit'=>(int)($assoc['limit']??self::LIMIT)]);
+        $input=['object'=>$object,'subtype'=>$subtype,'only_media'=>$only_media,'limit'=>(int)($assoc['limit']??self::LIMIT)];
+        if(isset($assoc['role'])){
+            if(isset($assoc['post-type'])||isset($assoc['taxonomy']))WP_CLI::error('Choose one role, post type or taxonomy.');
+            unset($input['subtype']);$input['role']=$assoc['role'];
+        }
+        $r=self::discover($input);
         if(is_wp_error($r))WP_CLI::error($r->get_error_code());
         WP_CLI::line(wp_json_encode($r,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
     }
@@ -363,12 +378,14 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             'methods'=>'GET',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
             'callback'=>static function($request){
-                $r=self::discover([
+                $input=[
                     'object'=>$request['object']??'post',
                     'subtype'=>$request['subtype']??null,
                     'only_media'=>filter_var($request['only_media']??false,FILTER_VALIDATE_BOOLEAN),
                     'limit'=>(int)($request['limit']??self::LIMIT),
-                ]);
+                ];
+                if(isset($request['role']))$input['role']=$request['role'];
+                $r=self::discover($input);
                 return is_wp_error($r)?$r:rest_ensure_response($r);
             },
         ]);
