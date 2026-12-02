@@ -70,6 +70,45 @@ def analyze(graph, changed=()):
     return {'candidate_impacted':sorted(candidate_impacted),'candidate_dependency_count':candidate_count,'declared_dependency_order':ordered,'contract':'mad4b.architecture.impact.v1' ,'source_commit':graph['source_commit'],'cycles':sorted(g for g in groups if len(g)>1 or g[0] in forward[g[0]]),'impacted':sorted(impacted),'dependency_count':sum(map(len,forward.values())),'coverage_complete':False,'transfer_authorized':False}
 
 
+def lexical_callable_target(definitions, parents, traits, site):
+    """Shared candidate resolver; unresolved composition is not a unique target."""
+    def trait_targets(owner,method,seen):
+        if owner in seen or len(seen)>=100:return set(),True
+        seen=seen|{owner};found=set();unknown=False
+        for trait,simple in traits.get(owner,[]):
+            if not trait or not simple:unknown=True;continue
+            candidate=trait+'::'+method
+            if definitions.get(candidate):found.add(candidate)
+            else:
+                more,uncertain=trait_targets(trait,method,seen)
+                found.update(more);unknown=unknown or uncertain or trait not in parents
+        return found,unknown
+    target=site.get('literal')
+    if isinstance(target,str) and '::' in target:
+        owner,method=target.rsplit('::',1);traversed=set()
+        force_parent=site.get('dispatch')=='PARENT'
+        while owner not in traversed and len(traversed)<100:
+            traversed.add(owner);candidate=owner+'::'+method
+            if not force_parent and definitions.get(candidate):
+                target=candidate;break
+            if not force_parent:
+                options,uncertain=trait_targets(owner,method,set())
+                if uncertain or len(options)>1:
+                    return sorted(c for c in options if len(definitions[c])==1),'TRAIT_COMPOSITION_UNRESOLVED'
+                if options:
+                    target=next(iter(options));break
+            force_parent=False
+            lineage=parents.get(owner,[])
+            if len(lineage)!=1 or not lineage[0]:
+                if site.get('dispatch')=='PARENT' or len(traversed)>1:
+                    return [],'PARENT_CHAIN_UNRESOLVED'
+                break
+            owner=lineage[0]
+        else:return [],'PARENT_CHAIN_CYCLE_OR_LIMIT'
+    matches=definitions.get(target,[])
+    return ([target],None) if len(matches)==1 else ([], 'UNRESOLVED_CALLABLE' if not matches else 'AMBIGUOUS_DEFINITION')
+
+
 def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
     """Follow lexical callable candidates, not arbitrary PHP execution."""
     if not isinstance(max_symbols,int) or not 1<=max_symbols<=5000:
@@ -114,50 +153,10 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
             if len(gaps)<5000:
                 gaps.append({'path':site.get('path'),'line':site.get('line'),'caller':site.get('caller'),'target':site.get('literal'),'hook':site.get('hook'),'reason':reason})
             else:truncated=True
-        def trait_targets(owner,method,seen):
-            # Do not infer adaptation precedence or missing nested traits.
-            if owner in seen or len(seen)>=100:return set(),True
-            seen=seen|{owner};found=set();unknown=False
-            for trait,simple in traits.get(owner,[]):
-                if not trait or not simple:unknown=True;continue
-                candidate=trait+'::'+method
-                if definitions.get(candidate):found.add(candidate)
-                else:
-                    more,uncertain=trait_targets(trait,method,seen)
-                    found.update(more);unknown=unknown or uncertain or trait not in parents
-            return found,unknown
         def resolve(site):
-            target=site.get('literal')
-            if isinstance(target,str) and '::' in target:
-                owner,method=target.rsplit('::',1)
-                traversed=set()
-                force_parent=site.get('dispatch')=='PARENT'
-                while owner not in traversed and len(traversed)<100:
-                    traversed.add(owner)
-                    candidate=owner+'::'+method
-                    if not force_parent and definitions.get(candidate):
-                        target=candidate;break
-                    if not force_parent:
-                        options,uncertain=trait_targets(owner,method,set())
-                        if uncertain or len(options)>1:
-                            gap(site,'TRAIT_COMPOSITION_UNRESOLVED')
-                            for candidate in sorted(options):
-                                if len(definitions[candidate])==1:queue.append((definitions[candidate][0],candidate))
-                            return
-                        if options:
-                            target=next(iter(options));break
-                    force_parent=False
-                    lineage=parents.get(owner,[])
-                    if len(lineage)!=1 or not lineage[0]:
-                        if site.get('dispatch')=='PARENT' or len(traversed)>1:
-                            gap(site,'PARENT_CHAIN_UNRESOLVED');return
-                        break
-                    owner=lineage[0]
-                else:
-                    gap(site,'PARENT_CHAIN_CYCLE_OR_LIMIT');return
-            matches=definitions.get(target,[])
-            if len(matches)==1:queue.append((matches[0],target))
-            else:gap(site,'UNRESOLVED_CALLABLE' if not matches else 'AMBIGUOUS_DEFINITION')
+            candidates,reason=lexical_callable_target(definitions,parents,traits,site)
+            if reason:gap(site,reason)
+            for candidate in candidates:queue.append((definitions[candidate][0],candidate))
         for site in roots:resolve(site)
         queue.extend(observed[hook])
         if not roots:gap({},'REGISTRATION_CALLBACK_UNRESOLVED')
@@ -177,7 +176,7 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
                     gap(site,'HOOK_RUNTIME_SUBSCRIBERS_UNVERIFIED' if event else 'DYNAMIC_HOOK')
                     for sub in subscribers.get(event,[]):resolve(sub)
                 elif kind=='SUBSCRIPTION':gap(site,'RUNTIME_REGISTRATION_EFFECT')
-                elif kind in ('FUNCTION','METHOD','INDIRECT'):resolve(site)
+                elif kind in ('FUNCTION','METHOD','INDIRECT','REFLECTION'):resolve(site)
                 elif site.get('receiver_variable') and site.get('method'):
                     owners=types[(site['path'],site['caller'],site['receiver_variable'])]
                     if owners:

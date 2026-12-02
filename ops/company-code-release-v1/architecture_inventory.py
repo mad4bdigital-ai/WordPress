@@ -298,10 +298,14 @@ def callable_test_candidates(delta, tests):
                     'local_definitions':sorted(local),'executed':False,'assertion_verified':False})
             if row['operation'] not in ('php_callable_site','php_top_level_call'):
                 continue
-            if row.get('call_kind') not in ('METHOD','FUNCTION') or not row.get('literal'):
+            if row.get('call_kind') not in ('METHOD','FUNCTION','INDIRECT','REFLECTION') or not row.get('literal'):
                 continue
             if row['literal'] in local:
                 continue  # A fixture-local definition can shadow the source.
+            if row.get('call_kind')=='INDIRECT' and local.intersection({'call_user_func','call_user_func_array'}):
+                continue
+            if row.get('call_kind')=='REFLECTION' and any(r['operation']=='php_class_definition' and r['literal']=='reflectionmethod' for r in f['observations']):
+                continue
             if row.get('dispatch') == 'PARENT':
                 continue  # Parent dispatch requires separate resolution.
             calls.setdefault(row['literal'], []).append({
@@ -318,7 +322,7 @@ def callable_test_candidates(delta, tests):
     for f in delta['items']:
         for c in f['callables']:
             symbol = c['symbol']
-            candidates = calls.get(symbol, [])
+            candidates = [r for r in calls.get(symbol, []) if r['kind'] in ('METHOD','FUNCTION')]
             state = ('OWNER_OR_REMOVAL_REVIEW_REQUIRED' if len(owners[symbol])!=1 or
                      c['state'] in ('REMOVED','UNRESOLVED_SYMBOL') else
                      'DIRECT_CALL_CANDIDATE' if candidates else 'NO_DIRECT_CALL_DISCOVERED')
@@ -352,18 +356,44 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             if row['operation'] in ('php_method_definition','php_function_definition') and row['literal']:
                 definitions[row['literal']].append((f['path'],f['blob']))
     unique={name:owners[0] for name,owners in definitions.items() if len(owners)==1}
-    edges=defaultdict(dict)
+    from architecture_impact import lexical_callable_target
+    parents=defaultdict(list);traits=defaultdict(list);types=defaultdict(set);implementers=defaultdict(set)
     for f in runtime['files']:
         for row in f['observations']:
-            if row['operation']!='php_callable_site' or row.get('call_kind') not in ('METHOD','FUNCTION') or row.get('dispatch')=='PARENT':
-                continue
-            caller,target=row.get('caller'),row.get('literal')
-            if not caller or not target or unique.get(caller)!=(f['path'],f['blob']) or target not in unique:
-                continue
-            receipt={'caller':caller,'callee':target,'path':f['path'],'blob':f['blob'],'line':row['line']}
-            # Deterministic first call site, not an assertion of branch execution.
-            if target not in edges[caller] or receipt['line']<edges[caller][target]['line']:
-                edges[caller][target]=receipt
+            kind=row.get('call_kind')
+            if kind=='CLASS_PARENT':parents[row['class']].append(row.get('literal'))
+            elif kind=='CLASS_TRAIT':traits[row['class']].append((row.get('literal'),row.get('simple',False)))
+            elif kind=='CLASS_INTERFACE' and row.get('literal'):implementers[row['literal']].add(row['class'])
+            elif kind=='OBJECT_TYPE' and row.get('literal'):
+                types[(f['path'],row.get('caller'),row.get('variable'))].add(row['literal'])
+    edges=defaultdict(dict);resolution_counts=defaultdict(int)
+    for f in runtime['files']:
+        for row in f['observations']:
+            if row['operation']!='php_callable_site':continue
+            caller=row.get('caller')
+            if not caller or unique.get(caller)!=(f['path'],f['blob']):continue
+            sites=[]
+            kind=row.get('call_kind')
+            if kind in ('METHOD','FUNCTION','INDIRECT','REFLECTION'):
+                sites=[(row,kind)]
+            elif row.get('receiver_variable') and row.get('method'):
+                owners=types[(f['path'],caller,row['receiver_variable'])]
+                if len(owners)==1:
+                    owner=next(iter(owners))
+                    if not implementers.get(owner):
+                        sites=[({**row,'literal':owner+'::'+row['method']},'TYPED_RECEIVER_CANDIDATE')]
+                    else:resolution_counts['POLYMORPHIC_RECEIVER_UNRESOLVED']+=1
+                elif owners:resolution_counts['AMBIGUOUS_RECEIVER']+=1
+            for site,origin in sites:
+                targets,reason=lexical_callable_target(definitions,parents,traits,site)
+                if reason:
+                    resolution_counts[reason]+=1;continue
+                target=targets[0]
+                mode=origin if target==row.get('literal') or origin=='TYPED_RECEIVER_CANDIDATE' else 'INHERITED_OR_TRAIT_CANDIDATE'
+                receipt={'caller':caller,'callee':target,'path':f['path'],'blob':f['blob'],'line':row['line'],'resolution':mode}
+                if target not in edges[caller] or receipt['line']<edges[caller][target]['line']:
+                    edges[caller][target]=receipt
+                resolution_counts[mode]+=1
     # Hook registration is not invocation. Pair exact literal events with
     # registered callback candidates; keep a distinct evidence lane.
     registrations=defaultdict(list)
@@ -432,7 +462,10 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
     for seed in seeds:
         entry=seed['symbol']
         if entry not in unique:
-            continue
+            resolved,reason=lexical_callable_target(definitions,parents,traits,{'literal':entry})
+            if reason:continue
+            entry=resolved[0]
+            seed={**seed,'resolved_entry':entry,'entry_resolution':'INHERITED_OR_TRAIT_CANDIDATE'}
         queue=deque([(entry,[])])
         visited={entry}
         while queue:
@@ -442,7 +475,7 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             key=(unique[current][0],current)
             is_hook=seed.get('kind')=='HOOK_DISPATCH_CANDIDATE'
             is_dispatch=seed.get('kind') in ('REST_DISPATCH_CANDIDATE','ABILITY_DISPATCH_CANDIDATE')
-            if (chain or is_hook or is_dispatch) and key in targets:
+            if (chain or is_hook or is_dispatch or seed.get('resolved_entry') or seed.get('kind') in ('REFLECTION','INDIRECT')) and key in targets:
                 lane=dispatch_found if is_dispatch else hook_found if is_hook else found
                 if len(lane[key])<100:
                     lane[key].append({'entry':seed,'chain':chain,'executed':False,'assertion_verified':False})
@@ -470,6 +503,7 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             row['state']='OWNER_OR_REMOVAL_REVIEW_REQUIRED'
     report['transitive_analysis']={'runtime_files_examined':len(runtime['files']),
         'runtime_extraction_gaps':runtime['gaps'],'lexical_edges':sum(map(len,edges.values())),
+        'call_resolution_counts':dict(sorted(resolution_counts.items())),
         'entry_candidates':len(seeds),'hook_registration_candidates':sum(map(len,registrations.values())),
         'hook_emission_candidates':len(report.get('hook_emission_candidates',[])),
         'hook_dispatch_seeds':len(hook_seeds),'api_registration_identities':len(dispatch_regs),
