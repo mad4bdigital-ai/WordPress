@@ -23,6 +23,12 @@ final class MAD4B_SCP_Audit {
 
 	public static function record( $ability, array $summary, $status = 'ok', $join_transaction = false ) {
 		global $wpdb;
+		// Never implicitly commit an unrecognized caller transaction.
+		$join_transaction = (bool) $join_transaction || self::database_transaction_open();
+		if ( ! $join_transaction ) {
+			$safe = self::assert_standalone_transaction();
+			if ( is_wp_error( $safe ) ) return $safe;
+		}
 
 		$storage = self::storage_status();
 		if ( empty( $storage['ready'] ) ) {
@@ -39,10 +45,11 @@ final class MAD4B_SCP_Audit {
 		$summary_payload = self::summary_payload( $summary );
 		if ( is_wp_error( $summary_payload ) ) return $summary_payload;
 
-		$join_transaction = (bool) $join_transaction || self::database_transaction_open();
 		$owns_transaction = ! $join_transaction;
 
 		if ( $owns_transaction ) {
+			$safe = self::assert_standalone_transaction();
+			if ( is_wp_error( $safe ) ) return $safe;
 			$started = $wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			if ( false === $started ) {
 				return new WP_Error( 'mad4b_audit_transaction_start_failed', 'Unable to start append-only audit transaction.', array( 'db_error' => $wpdb->last_error ) );
@@ -146,6 +153,19 @@ final class MAD4B_SCP_Audit {
 
 	public static function transaction_rolled_back() {
 		self::$pending_dispatch = array();
+	}
+
+	/** Standalone append must not terminate another transaction. Joined
+	 * callers retain their original explicit dispatch responsibilities. */
+	private static function assert_standalone_transaction() {
+		if ( ! class_exists( 'MAD4B_SCP_Database_Transaction_Guard' ) )
+			require_once __DIR__ . '/class-mad4b-scp-database-transaction-guard.php';
+		$state = MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction();
+		if ( is_wp_error( $state ) ) return new WP_Error(
+			'mad4b_audit_unrecognized_transaction',
+			'Audit append requires a standalone transaction or an explicit joined transaction owner.'
+		);
+		return true;
 	}
 
 	private static function database_transaction_open() {

@@ -1097,6 +1097,15 @@ try {
  $summary=['mutation_id'=>$metaMutation,'ability'=>$nativeAbility,'adapter'=>$nativeAdapter->id(),'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'before_sha256'=>$metaBeforeSha,'after_sha256'=>$metaAfterSha,'journal_envelope_sha256'=>hash('sha256',$envelope)];
  $entry=MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$summary);explain($entry);
  check($entry['summary']===$summary&&MAD4B_SCP_Audit::verify_chain(),'original audit append preserves exact journal digest and verifies chain');
+ $auditBefore=MAD4B_SCP_Audit::storage_status();
+ check(false!==$wpdb->query('START TRANSACTION'),'audit external transaction fixture starts');
+ try {
+  $denied=MAD4B_SCP_Audit::record('fixture/unregistered_transaction',['scope'=>'fixture']);
+  check(is_wp_error($denied)&&$denied->get_error_code()==='mad4b_audit_unrecognized_transaction','audit refuses implicit transaction replacement');
+  check(MAD4B_SCP_Database_Transaction_Guard::transaction_state()===1,'audit preserves caller transaction');
+ } finally { $wpdb->query('ROLLBACK'); }
+ check(MAD4B_SCP_Audit::storage_status()===$auditBefore,'denied audit leaves committed chain unchanged');
+
 
  $scope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($entry['summary']);
  check(is_array($scope)&&$scope['post_id']===$tour&&$scope['field']==='fixture_custom'&&$scope['registration_sha256']===$storagePreimage['registration_sha256']&&!$scope['effect_scope_verified']&&!$scope['authorizing'],'journal scope resolves actual registered scalar selectors without certifying effects');
