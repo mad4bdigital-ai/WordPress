@@ -76,8 +76,14 @@ function* repairContextOrder(pages,plan,item,digest,done,repeatClosure){
     attempted.set(contextKey(row.page,row.device),at);
   }
  }
- const retries=[];
- for(const page of pages)for(const view of plan.viewports){
+ const retries=[],ordered=[...pages],width=plan.viewports.length,total=ordered.length*width;
+ const cursor=item.dispatch_cursor;
+ const start=cursor?.scope_digest===digest&&cursor.viewport_digest===plan.digest&&
+  Number.isSafeInteger(cursor.page_index)&&cursor.page_index>=0&&cursor.page_index<ordered.length&&
+  Number.isSafeInteger(cursor.viewport_index)&&cursor.viewport_index>=0&&cursor.viewport_index<width
+  ?(cursor.page_index*width+cursor.viewport_index+1)%total:0;
+ for(let n=0;n<total;n++){
+  const offset=(start+n)%total,page=ordered[Math.floor(offset/width)],view=plan.viewports[offset%width];
   const key=contextKey(page,viewportDevice(view));
   if(done.has(key))continue;
   if(attempted.has(key))retries.push({page,view,at:attempted.get(key)});
@@ -173,6 +179,10 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const required=pages.size*plan.viewports.length;
      const allDone=[...pages].every(page=>plan.viewports.every(view=>done.has(contextKey(page,viewportDevice(view)))));
      const lastPage=[...pages].at(-1),lastView=plan.viewports.at(-1);
+     const durableDispatch=repaired&&queue.repair_dispatch_contract==='mad4b.repair-dispatch-cursor.v1';
+     const dispatchUrl=new URL(u.href);dispatchUrl.pathname=dispatchUrl.pathname.replace(/browser-observations$/,'browser-repair-dispatch');
+     let revision=item.dispatch_cursor?.revision??0;
+     const pageIndices=new Map([...pages].map((page,index)=>[page,index]));
      const contexts=repaired?repairContextOrder(pages,plan,item,digest,done,scopeComplete&&allDone):
       (function*(){for(const page of pages)for(const view of plan.viewports)yield {page,view};})();
      for(const {page:raw,view} of contexts){
@@ -180,6 +190,20 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
       if(repaired){
        if(repairAttempts>=configured){budgetDeferred=true;break;}
        repairAttempts++;
+      }
+      if(durableDispatch){
+       try{
+        if(!Number.isSafeInteger(revision)||revision<0)throw Error('dispatch_revision_invalid');
+        const page_index=pageIndices.get(raw),viewport_index=plan.viewports.indexOf(view);
+        const payload={key,generation:item.generation,scope_digest:digest,viewport_digest:plan.digest,page:raw,viewport:view,page_index,expected_revision:revision};
+        const response=await fetchImpl(dispatchUrl.href,{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+        if(!response.ok)throw Error('dispatch_http_failed');
+        const ack=await response.json(),cursor=ack.cursor;
+        if(ack.contract!=='mad4b.repair-dispatch-cursor.v1'||ack.persisted!==true||ack.certifies_behavior!==false||
+         cursor?.revision!==revision+1||cursor.scope_digest!==digest||cursor.viewport_digest!==plan.digest||
+         cursor.page_index!==page_index||cursor.viewport_index!==viewport_index)throw Error('dispatch_readback_unverified');
+        revision=cursor.revision;
+       }catch{failed++;break;}
       }
       try{
        const result=await run({...options,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,

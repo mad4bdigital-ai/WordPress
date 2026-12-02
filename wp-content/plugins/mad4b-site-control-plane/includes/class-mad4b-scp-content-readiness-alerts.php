@@ -922,6 +922,50 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             'observed_priority_pages'=>$observedPages,'observed_priority_template_ids'=>$observedVariants,'priority_template_ids'=>array_values($templates),
             'priority_post_types'=>$types,'priority_only'=>true,'priority_scope_verified'=>false];
     }
+    /** Dispatch progress is scheduling metadata, not browser evidence. */
+    public static function repair_dispatch_cursor(array $input,array $item,array $impact):?array {
+        $keys=['key','generation','scope_digest','viewport_digest','page','viewport','page_index','expected_revision'];
+        if(array_diff(array_keys($input),$keys)||count($input)!==count($keys)||
+            ($input['key']??null)!==hash('sha256','native_index_repaired|0')||
+            ($item['reason']??null)!=='native_index_repaired'||($item['origin_pending']??null)!==false||
+            !is_string($input['generation']??null)||$input['generation']!==($item['generation']??null)||
+            !is_string($input['scope_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$input['scope_digest'])||
+            ($impact['scope_digest']??null)!==$input['scope_digest']||
+            !is_int($input['page_index']??null)||$input['page_index']<0||
+            !is_int($impact['cursor']??null)||!is_int($impact['total']??null)||$input['page_index']>=$impact['total']||
+            !is_int($input['expected_revision']??null)||$input['expected_revision']<0)return null;
+        $offset=$input['page_index']-$impact['cursor'];
+        if($offset<0||!is_string($input['page']??null)||($impact['pages'][$offset]??null)!==$input['page'])return null;
+        $plan=$impact['viewport_plan']??[];
+        if(($plan['complete']??null)!==true||($input['viewport_digest']??null)!==($plan['digest']??null)||
+            !is_array($input['viewport']??null))return null;
+        $view=array_search($input['viewport'],$plan['viewports'],true);
+        if($view===false)return null;
+        $revision=$item['dispatch_cursor']['revision']??0;
+        if(!is_int($revision)||$revision!==$input['expected_revision']||$revision>=PHP_INT_MAX-1)return null;
+        return ['contract'=>'mad4b.repair-dispatch-cursor.v1','revision'=>$revision+1,
+            'scope_digest'=>$input['scope_digest'],'viewport_digest'=>$plan['digest'],
+            'page_index'=>$input['page_index'],'viewport_index'=>$view,'recorded_at'=>gmdate('c')];
+    }
+
+    public static function record_repair_dispatch(array $input):array {
+        $denied=['contract'=>'mad4b.repair-dispatch-cursor.v1','persisted'=>false,'certifies_behavior'=>false];
+        if(!current_user_can('manage_options')||!is_int($input['page_index']??null)||$input['page_index']<0)return $denied;
+        global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return $denied;
+        try{
+            $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=hash('sha256','native_index_repaired|0');
+            $item=$queue[$key]??null;
+            if(!is_array($item)||($item['generation']??null)!==($input['generation']??null)||($item['origin_pending']??null)!==false)return $denied;
+            $impact=self::browser_impact_candidates(0,intdiv($input['page_index'],250)*250,250);
+            $cursor=self::repair_dispatch_cursor($input,$item,$impact);
+            if($cursor===null)return $denied;
+            $queue[$key]['dispatch_cursor']=$cursor;update_option(self::BROWSER_QUEUE,$queue,false);
+            if((array)get_option(self::BROWSER_QUEUE,[])!==$queue)return $denied;
+            return array_replace($denied,['persisted'=>true,'cursor'=>$cursor]);
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
+
     public static function browser_queue_status() {
         $plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);
@@ -951,7 +995,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 // Priority discovery failure must not suppress normal coverage.
             }
         }
-        return ['contract'=>'mad4b.browser-recheck-queue.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','repair_dispatch_contract'=>'mad4b.repair-dispatch-cursor.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
@@ -984,6 +1028,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             'methods'=>'GET',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
             'callback'=>array(__CLASS__,'browser_queue_status'),
+        ));
+        register_rest_route($namespace, '/browser-repair-dispatch', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static function($request){
+                $input=$request->get_json_params();
+                return self::record_repair_dispatch(is_array($input)?$input:[]);
+            },
         ));
         register_rest_route($namespace, '/browser-observations', array(
             'methods'=>'POST',

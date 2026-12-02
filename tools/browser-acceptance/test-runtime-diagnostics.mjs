@@ -1024,3 +1024,27 @@ console.log('PASS observed filter page coverage, scope change, receipt mismatch,
  assert.equal(result[0].failed,2);
  console.log('PASS repair prioritizes unobserved contexts, oldest persisted failures and preserves incomplete closure');
 }
+
+// Transport failure with no observation still advances the scheduling cursor.
+{
+ const pages=['https://target.example/transport-fail/','https://target.example/next/'];
+ const view={width:1280,height:900},plan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'a'.repeat(64),viewports:[view]};
+ const scope='b'.repeat(64),barrier=Date.now()-60000;
+ const item={reason:'native_index_repaired',object_id:0,generation:'repair-transport',origin_pending:false,origin_acknowledged_ms:barrier,origin_path_count:2};
+ const seen=[];let cursor,deny=false;
+ const cycle=()=>consumeRechecks({endpoint,authorization:'test',maxRepairContexts:1,fetchImpl:async(url,opts)=>{
+  if(url.includes('browser-repair-dispatch')){
+   const p=JSON.parse(opts.body);assert.equal(p.expected_revision,cursor?.revision??0);
+   if(deny)return {ok:true,json:async()=>({persisted:false})};
+   cursor={revision:p.expected_revision+1,scope_digest:scope,viewport_digest:plan.digest,page_index:p.page_index,viewport_index:0};
+   return {ok:true,json:async()=>({contract:'mad4b.repair-dispatch-cursor.v1',persisted:true,certifies_behavior:false,cursor})};
+  }
+  return {ok:true,json:async()=>url.includes('browser-impact')?{pages,total:2,complete:true,next_cursor:null,scope_digest:scope,viewport_plan:plan}:
+   {contract:'mad4b.browser-recheck-queue.v1',repair_dispatch_contract:'mad4b.repair-dispatch-cursor.v1',viewport_plan:plan,requests:{repair:{...item,dispatch_cursor:cursor}}}};
+ },run:async opts=>{seen.push(opts.targetUrl);throw Error('transport_failed');}});
+ assert.equal((await cycle())[0].status,'retry_required');assert.equal(cursor.page_index,0);
+ assert.equal((await cycle())[0].status,'retry_required');assert.equal(cursor.page_index,1);
+ assert.deepEqual(seen,pages);
+ deny=true;await cycle();assert.deepEqual(seen,pages,'no browser launch without persisted dispatch');
+ console.log('PASS transport failure cursor rotation, exact persisted admission and no false coverage');
+}

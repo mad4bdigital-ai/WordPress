@@ -131,3 +131,17 @@ unset($GLOBALS['fixture_events'][json_encode(['mad4b_native_index_cache_retry',[
 $GLOBALS['fixture_cron']=true;$c::index_cache_watchdog();$GLOBALS['fixture_cron']=false;
 check(is_int(wp_next_scheduled('mad4b_native_index_cache_retry',[$watch_gen])),'watchdog restores lost event');
 echo "PRESENTATION_INDEX_CACHE_WATCHDOG: PASS configurable policy, invalid defaults and missing schedule recovery\n";
+
+$dispatch=['key'=>hash('sha256','native_index_repaired|0'),'generation'=>'g','scope_digest'=>str_repeat('a',64),'viewport_digest'=>str_repeat('b',64),'page'=>'https://fixture.example.test/a/','viewport'=>['width'=>1280,'height'=>900],'page_index'=>250,'expected_revision'=>0];
+$item=['reason'=>'native_index_repaired','origin_pending'=>false,'generation'=>'g'];
+$impact=['scope_digest'=>$dispatch['scope_digest'],'cursor'=>250,'total'=>251,'pages'=>[$dispatch['page']],'viewport_plan'=>['complete'=>true,'digest'=>$dispatch['viewport_digest'],'viewports'=>[$dispatch['viewport']]]];
+$cursor=$c::repair_dispatch_cursor($dispatch,$item,$impact);
+check($cursor['revision']===1&&$cursor['page_index']===250&&$cursor['viewport_index']===0,'exact dispatch cursor');
+$item['dispatch_cursor']=$cursor;
+check($c::repair_dispatch_cursor($dispatch,$item,$impact)===null,'stale revision refused');
+$dispatch['expected_revision']=1;
+check($c::repair_dispatch_cursor($dispatch,$item,$impact)['revision']===2,'advance revision');
+foreach(['generation'=>'old','page'=>'https://foreign.example/','page_index'=>251,'scope_digest'=>str_repeat('c',64),'viewport'=>['width'=>400,'height'=>900]] as $k=>$v)
+ check($c::repair_dispatch_cursor(array_replace($dispatch,[$k=>$v]),$item,$impact)===null,'invalid dispatch '.$k);
+check($c::repair_dispatch_cursor($dispatch,array_replace($item,['origin_pending'=>true]),$impact)===null,'pending origin no dispatch');
+echo "PRESENTATION_DISPATCH_CURSOR: PASS exact route, scope, generation and revision CAS\n";
