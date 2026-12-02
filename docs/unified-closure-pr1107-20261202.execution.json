@@ -140,6 +140,57 @@
             "swap_total_mib": 8191
           },
           "next_action": "Classify remaining dirty workspaces and skipped markers by ancestry and semantic difference; preserve untracked files."
+        },
+        {
+          "candidate_sha": "bf623f69167ff5156b6d72f87eb1641d7e1ada7e",
+          "scope": "Historical tracked worktree changes; exact patch and normalized block comparison; source review",
+          "receipt_ids": [
+            "e38196df8d284b0982b86d9b91c0029e",
+            "f1771ffcf2254bbc9331f736ae1ad8ed",
+            "ff74763b5f7a46a9a89fb3bc42f25983",
+            "5b694001cc45471592d13b4f9d83a88d",
+            "39a96e7899e74fc0a34062e298d1cf37"
+          ],
+          "result_counts": {
+            "exact_patch_instances": 68,
+            "absorbed_exact": 31,
+            "applicable_but_already_covered": 1,
+            "diverged_instances": 36,
+            "diverged_unique_paths": 23,
+            "normalized_comparison_instances": 42,
+            "all_added_blocks_present": 25,
+            "some_added_blocks_present": 13,
+            "no_added_block_match": 4,
+            "unreadable_git_markers": 9
+          },
+          "source_review": [
+            {
+              "path": "specs/007-content-intelligence-workflow-platform/change-slices.json",
+              "finding": "Existing route preview trait registered in pr1107-capability-admission-part-10; no duplicate change slice."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-experience/mad4b-experience.php",
+              "finding": "Historical 1.2.10 superseded by 1.2.14; no downgrade."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-experience/src/presentation/bootstrap.php",
+              "finding": "Both header-context-assets and elementor-css-revision registered in current MODULES, plus newer modules; do not restore old list."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+              "finding": "Current pricing wrapper delegates to generalized shared_provider_root and selected_shared_root; provider-group preflight, complete group and no legacy/portable mixing preserved in source. Runtime test outstanding."
+            },
+            {
+              "path": "tests/company-executor-time-cas-offline.php",
+              "finding": "Historical patch adds assertion null handling and failure-only diagnostics; current behavior verification pending."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php",
+              "finding": "Historical patch removes ReflectionMethod setAccessible calls without PHP <8.1 compatibility guard; do not blindly apply; current behavior verification pending."
+            }
+          ],
+          "blocker": "Readiness evaluation and later focused runtime test invocation rejected by execution safety check; no bypass attempted. Full runtime and semantic review outstanding.",
+          "next_action": "Review remaining divergent browser and recovery callables; run admitted isolated fixtures when available; preserve 8 orphaned worktrees and one repository without HEAD. No deletion or blind historical patch."
         }
       ],
       "blocker": null,
