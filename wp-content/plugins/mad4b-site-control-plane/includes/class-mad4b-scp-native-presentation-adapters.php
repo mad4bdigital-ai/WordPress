@@ -67,7 +67,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         return self::state($base,'UNRESOLVED');
     }
 
-    /** Capture only a query already executed by JetEngine, with no extra SQL. */
+    /** Capture an executed JetEngine query; never rerun its result query. */
     public static function observe_queries(): void {
         if(self::$observing)return;
         self::$observing=true;
@@ -266,10 +266,60 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         return $unknown?null:false;
     }
 
+    /** Native relation readback, scoped to the object recorded by setup.
+     * Do not rerun the relation query or resolve an arbitrary dynamic source.
+     * A relation cache is not an independent database snapshot. */
+    private static function relation_selector($query):?array {
+        if(!is_a($query,'Jet_Engine\Relations\Query_Builder\Relations_Query')||
+           !is_array($query->final_query??null)||!function_exists('jet_engine'))return null;
+        try{
+            $args=$query->final_query;
+            $snapshot=$query->get_query_hash_args();
+            $relation_id=$args['rel_id']??null;$object=$snapshot['rel_object_id']??null;
+            $direction=$args['rel_object']??'child_object';
+            if(!self::positive_id($relation_id)||!self::positive_id($object)||
+                !in_array($direction,['parent_object','child_object'],true)||
+                !is_array($snapshot)||($args['rel_object_from']??'current_object')!=='current_object')return null;
+            $current=$query->get_object_id($args);
+            if(!self::positive_id($current)||$current!==$object)return null;
+            $relation=jet_engine()->relations->get_active_relations((int)$relation_id);
+            if(!$relation||$relation->get_object_type_for($direction)->get_name()!=='posts')return null;
+            $type=$relation->get_object_name_for($direction);
+            if(!is_string($type)||$type==='')return null;
+            $method=$direction==='parent_object'?'get_parents':'get_children';
+            $ids=$relation->$method((int)$object,'ids');
+            global $wpdb;
+            if(!empty($wpdb->last_error)||!is_array($ids)||count($ids)>10000)return null;
+            foreach($ids as $id)if(!(self::positive_id($id)||(is_string($id)&&preg_match('/^[1-9][0-9]{0,17}$/D',$id))))return null;
+            return ['type'=>$type,'ids'=>array_fill_keys(array_map('intval',$ids),true)];
+        }catch(Throwable $e){return null;}
+    }
+
+    /** Service decisions belong to the platform's native policy owner.
+     * Never infer an owner from a slug or replicate its channel rules. */
+    private static function service_selector(array $items):?array {
+        if(!function_exists('service_channel_owner')||!function_exists('service_visible_in_current_page'))return null;
+        $matches=[];$decisions=[];
+        try{
+            foreach($items as $post){
+                $owner=service_channel_owner($post->post_type??null);
+                if(!is_string($owner)||$owner==='')return null;
+                if(!array_key_exists($owner,$decisions)){
+                    $decision=service_visible_in_current_page($owner);
+                    if(!is_bool($decision))return null;
+                    $decisions[$owner]=$decision;
+                }
+                $matches[]=$decisions[$owner];
+            }
+        }catch(Throwable $e){return null;}
+        return $matches?:null;
+    }
+
     private static function selector_observation(array $row,$items,?array $ids):array {
         $unknown=['state'=>'UNRESOLVED','selectors'=>[],'checked_items'=>0,'mismatched_items'=>0,'certifies_semantics'=>false];
-        $selectors=$row['wp_selectors']??null;
-        if(!is_array($selectors)||$ids===null||!$ids)return $unknown;
+        $selectors=$row['wp_selectors']??[];
+        if(!is_array($selectors))$selectors=[];
+        if($ids===null||!$ids)return $unknown;
         $qualified=$selectors;
         $compound=[];
         foreach(['tax_query','meta_query'] as $kind){
@@ -282,6 +332,14 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             }
             $compound[$kind]=$matches;
         }
+        if(isset($row['relation_selector'])){
+            $relation=$row['relation_selector'];
+            $compound['relation_query']=array_map(static fn($p)=>$p->post_type===$relation['type']&&isset($relation['ids'][$p->ID]),$items);
+            $compound['relation_query']=array_values($compound['relation_query']);
+            $qualified['relation_query']=true;
+        }
+        $service=self::service_selector($items);
+        if($service!==null){$compound['service_eligibility']=$service;$qualified['service_eligibility']=true;}
         if(!$qualified)return $unknown;
         $mismatch=0;$index=0;
         foreach($items as $post){
@@ -292,7 +350,9 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                (isset($selectors['post__not_in'])&&isset($selectors['post__not_in'][$post->ID]))||
                (isset($selectors['post_parent'])&&$post->post_parent!==$selectors['post_parent'])||
                (isset($compound['tax_query'])&&!$compound['tax_query'][$index])||
-               (isset($compound['meta_query'])&&!$compound['meta_query'][$index]))$mismatch++;
+               (isset($compound['meta_query'])&&!$compound['meta_query'][$index])||
+               (isset($compound['relation_query'])&&!$compound['relation_query'][$index])||
+               (isset($compound['service_eligibility'])&&!$compound['service_eligibility'][$index]))$mismatch++;
             $index++;
         }
         return ['state'=>$mismatch?'SELECTOR_MISMATCH':'SELECTORS_MATCH','selectors'=>array_keys($qualified),
@@ -343,7 +403,12 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     if(is_string($error)&&$error!=='')$state='QUERY_ERROR';
                 }
                 $ids=in_array($state,['AVAILABLE','EMPTY'],true)?self::public_post_result_ids($items):null;
+                if($ids&&!$previous['cached']&&$depth===0){
+                    $relation=self::relation_selector($query);
+                    if($relation!==null)$previous['relation_selector']=$relation;
+                }
                 $selector=self::selector_observation($previous,$items,$ids);
+                unset($previous['relation_selector']);
                 unset($previous['wp_selectors']);
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
                     'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,

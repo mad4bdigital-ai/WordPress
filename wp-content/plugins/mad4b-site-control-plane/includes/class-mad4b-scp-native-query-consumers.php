@@ -78,7 +78,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(is_array($selector)&&in_array($selector['state'],['SELECTORS_MATCH','SELECTOR_MISMATCH'],true)&&
             $selector['checked_items']===$receipt['count']&&$receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
             $attributes[]='data-mad4b-query-selector-state="'.strtolower($selector['state']).'"';
-            $attributes[]='data-mad4b-query-selector-families="'.implode(',',array_intersect($selector['selectors'],['post_type','post__in','post__not_in','post_parent','tax_query','meta_query'])).'"';
+            $attributes[]='data-mad4b-query-selector-families="'.implode(',',array_intersect($selector['selectors'],['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility'])).'"';
             $attributes[]='data-mad4b-query-selector-checked="'.(string)$selector['checked_items'].'"';
             $attributes[]='data-mad4b-query-selector-mismatches="'.(string)$selector['mismatched_items'].'"';
         }

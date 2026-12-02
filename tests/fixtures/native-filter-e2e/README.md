@@ -200,3 +200,31 @@ Both must report a predicate mismatch. Family receipts expose only
 supported predicate names and counts, never field names, term IDs or
 values. The cumulative and stored evidence integration is not covered
 by this increment.
+
+### Native relation and service predicate checks
+
+Install relation-fault-observer.php only in the isolated fixture. The
+relation browser test now substitutes one unrelated post of the same
+type in a two-item result. The observer compares membership against
+the native relation for the exact current object captured at setup.
+It does not rerun the result query, and it makes no claim about omitted
+members, cached executions, non-post endpoints or arbitrary dynamic
+object sources. Empty relation readback is independent of a nonempty
+membership receipt.
+
+For service eligibility, copy the original
+mad4b-platform/modules/services/097-service-channel-policy.php into the
+fixture observer directory and install service-policy-fixture.php in
+the fixture MU directory. This uses the native owner lookup and actual
+page context policy, not a second service policy. Run seed-service.php
+and save its output to service-ids.json in the fixture WordPress root.
+This synthetic fixture intentionally does not install the existing
+result-removal guard: it tests detection of a leaked ineligible item.
+Use set-service-mode.php to select each of standalone_and_tour,
+tour_only and disabled, with MAD4B_ISOLATED_NATIVE_FIXTURE=1.
+Run test-native-service-eligibility-e2e.mjs with the corresponding
+MAD4B_FIXTURE_SERVICE_MODE and MAD4B_FIXTURE_SERVICE_MANIFEST.
+The actual standalone listing must match in the first mode and report
+one ineligible result in the other two. The test does not simulate
+authenticated preview, verified tour component or destination discovery
+contexts. Missing owner/provider decisions are not certified.

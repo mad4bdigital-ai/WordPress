@@ -8,6 +8,13 @@ namespace Jet_Engine\Query_Builder {
   public function get_query_by_id($id){return $this->queries[$id]??false;}
  }
 }
+namespace Jet_Engine\Relations\Query_Builder {
+ class Relations_Query {
+  public $id=7;public $final_query=['rel_id'=>3,'rel_object'=>'child_object','rel_object_from'=>'current_object'];
+  public $object=10;public function get_query_hash_args(){return ['rel_object_id'=>10];}
+  public function get_object_id($args){return $this->object;}
+ }
+}
 namespace Jet_Engine\Modules\Dynamic_Visibility {
  class Module {
   public static $instance;
@@ -51,6 +58,8 @@ namespace {
  class Relation {
   public function get_children($id,$format){return $id===9?[]:[$id+1];}
   public function get_parents($id,$format){return false;}
+  public function get_object_type_for($direction){return new class{public function get_name(){return 'posts';}};}
+  public function get_object_name_for($direction){return 'post';}
  }
  class RelationData {public function get_raw(){if(!empty($GLOBALS['relation_db_error'])){$GLOBALS['wpdb']=(object)['last_error'=>'fixture database error'];return [];}return [['id'=>3],['id'=>4]];}}
  class RelationManager {
@@ -199,6 +208,22 @@ namespace {
  unset($GLOBALS['fixture_meta'][12]);
  check($checkCompound([],[$metaClause],[$p1,$p2])['state']==='UNRESOLVED','missing native cache is not false');
  unset($GLOBALS['fixture_terms'],$GLOBALS['fixture_meta'],$GLOBALS['wpdb']);
+ $relQuery=new \Jet_Engine\Relations\Query_Builder\Relations_Query;
+ $relationCases=[
+  ['valid',10,'current_object',false,[$p1],'SELECTORS_MATCH'],
+  ['wrong member',10,'current_object',false,[$p2],'SELECTOR_MISMATCH'],
+  ['changed object',12,'current_object',false,[$p1],'UNRESOLVED'],
+  ['unsupported source',10,'query_var',false,[$p1],'UNRESOLVED'],
+  ['cached',10,'current_object',true,[$p1],'UNRESOLVED']
+ ];
+ foreach($relationCases as [$label,$object,$source,$cached,$rows,$expected]){
+  $relQuery->object=$object;$relQuery->final_query['rel_object_from']=$source;
+  $a::query_started($relQuery,$cached);check($a::query_finished($rows,$relQuery)===$rows,'relation observer preserves results');
+  $r=$a::query_observation($relQuery)['selector_observation'];
+  check($r['state']===$expected,'relation predicate '.$label);
+  check(!$r['certifies_semantics'],'relation is not whole-result proof');
+ }
+ echo "NATIVE_RELATION_PREDICATES: PASS exact object, membership, context drift, unsupported source and cached result\n";
  echo "NATIVE_COMPOUND_PREDICATES: PASS hierarchy, nested groups, exact decimal, multivalue, unknown cache and unsupported expressions\n";
  echo "NATIVE_QUERY_SELECTOR_OBSERVATION: PASS explicit constraints, precedence, privacy and unresolved paths\n";
  echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
