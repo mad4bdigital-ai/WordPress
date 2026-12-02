@@ -147,7 +147,7 @@ jobs:
           python3 tools/production_readiness_registry.py evaluate \
             --base-sha "$BASE_SHA" \
             --head-sha "$EXACT_HEAD" \
-            --out artifacts/production-readiness --callable-candidates \\
+            --out artifacts/production-readiness --callable-candidates \
             --callable-cache-dir .cache/mad4b-readiness-architecture
           COVERAGE_RESULT=$?
           set -e

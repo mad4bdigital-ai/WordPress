@@ -229,7 +229,7 @@ final class MAD4B_SCP_Native_Index_Calculation {
     }
     /** The installed provider builds integer range endpoints. Decimal source
      * values are qualified only when precision safely preserves those boundaries. */
-    private static function range_number($value):int|float|null {
+    private static function range_number($value) {
         $integer=self::integer_token($value);
         if($integer!==null)return $integer;
         if(!is_string($value)||!preg_match('/^-?(0|[1-9][0-9]{0,8})[.][0-9]{1,6}$/D',$value))return null;

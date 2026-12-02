@@ -6,7 +6,8 @@ namespace ElementorPro\Modules\ThemeBuilder {
         public function get_conditions_manager(){return new Manager;}
     }
     class Document {
-        public function __construct(public int $id){}
+        public int $id;
+        public function __construct(int $id){$this->id=$id;}
         public function get_location(){return 'header';}
     }
     class Manager {
@@ -25,12 +26,10 @@ namespace {
     function get_post_meta($id,$key,$single){return $GLOBALS['meta'][$id][$key]??'';}
     function has_filter($hook){return ($GLOBALS['wpml_active']??true)?10:false;}
     function apply_filters($hook,$value,...$args){
-        return match($hook){
-            'wpml_active_languages'=>array_fill_keys(array_keys($GLOBALS['translations']),[]),
-            'wpml_element_language_details'=>$GLOBALS['details'][$args[0]['element_id']]??null,
-            'wpml_object_id'=>$GLOBALS['translations'][$args[2]]??null,
-            default=>$value
-        };
+        if($hook==='wpml_active_languages')return array_fill_keys(array_keys($GLOBALS['translations']),[]);
+        if($hook==='wpml_element_language_details')return $GLOBALS['details'][$args[0]['element_id']]??null;
+        if($hook==='wpml_object_id')return $GLOBALS['translations'][$args[2]]??null;
+        return $value;
     }
     require __DIR__.'/../includes/class-mad4b-scp-content-readiness-alerts.php';
     $GLOBALS['posts']=[10=>(object)['post_type'=>'elementor_library','post_status'=>'publish'],20=>(object)['post_type'=>'elementor_library','post_status'=>'publish']];

@@ -4,7 +4,7 @@ namespace Jet_Engine\Query_Builder {
 }
 namespace {
  define('ABSPATH',__DIR__);
- class WP_Error {public function __construct(public string $code,public string $message=''){}}
+ class WP_Error {public string $code;public string $message;public function __construct(string $code,string $message=''){$this->code=$code;$this->message=$message;}}
  function current_user_can($cap){return $GLOBALS['admin']&&$cap==='manage_options';}
  function is_wp_error($v){return $v instanceof WP_Error;}
  function jet_engine(){return $GLOBALS['jet'];}
@@ -28,7 +28,7 @@ namespace {
  check($c::collect_native_projection()->code==='dependency_identity_provider_invalid','invalid native response never empty inventory');
  $providers['relation']->raw='throw';
  $e=$c::collect_native_projection();
- check($e->code==='dependency_identity_capture_failed'&&!str_contains($e->message,'private'),'provider exception classified without leaking details');
+ check($e->code==='dependency_identity_capture_failed'&&strpos($e->message,'private')===false,'provider exception classified without leaking details');
  $providers['relation']->raw=[];
  $providers['query']->raw=[['id'=>1],['id'=>1]];
  check($c::collect_native_projection()->code==='dependency_identity_duplicate','duplicate local resource identities rejected');

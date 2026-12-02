@@ -23,14 +23,16 @@ final class MAD4B_SCP_Native_Policy_Contracts {
         $keys=array_keys($descriptor);sort($keys);
         if($keys!==['identity','lane','projection'])return false;
         $lane=$descriptor['lane'];$kind=$descriptor['identity'];$projection=$descriptor['projection'];
-        $valid=match($lane){
-            'transformation'=>in_array($kind,['public_posts','destination_terms'],true)&&
-                in_array($projection,['ordered_keep','stable_descending_score'],true),
-            'provider_scope'=>$kind==='destination_terms'&&$projection==='include_intersection',
-            'wp_scope'=>($kind==='destination_terms'&&$projection==='include_intersection')||
-                ($kind==='public_posts'&&$projection==='type_subsequence'),
-            default=>false,
-        };
+        $valid=false;
+        if($lane==='transformation'){
+            $valid=in_array($kind,['public_posts','destination_terms'],true)&&
+                in_array($projection,['ordered_keep','stable_descending_score'],true);
+        }elseif($lane==='provider_scope'){
+            $valid=$kind==='destination_terms'&&$projection==='include_intersection';
+        }elseif($lane==='wp_scope'){
+            $valid=($kind==='destination_terms'&&$projection==='include_intersection')||
+                ($kind==='public_posts'&&$projection==='type_subsequence');
+        }
         if(!$valid)return false;
         self::$extensions[$id]=['lane'=>$lane,'identity'=>$kind,'projection'=>$projection];
         return true;

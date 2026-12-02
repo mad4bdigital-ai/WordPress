@@ -6,8 +6,8 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
     public const CONTRACT='mad4b.presentation-runtime-behavior.v1';
 
     /** Native existence is separate from a typed value and provider-defined emptiness. */
-    public static function data_state(bool $exists,mixed $value,?bool $valid=null,?bool $empty=null): array {
-        $kind=get_debug_type($value);
+    public static function data_state(bool $exists,$value,?bool $valid=null,?bool $empty=null): array {
+        $kind=function_exists('get_debug_type')?get_debug_type($value):(is_object($value)?get_class($value):gettype($value));
         $state=!$exists?'MISSING':($valid===false?'INVALID':
             ($empty===true?'EMPTY':($empty===false?'AVAILABLE':
                 ($value===null?'UNRESOLVED':(($value===''||$value===[])?'EMPTY':'AVAILABLE')))));
@@ -234,9 +234,7 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
             $reason=$expected['visibility_reason']??null;
             if(!is_string($reason)||$reason==='')return $unknown;
             if($reason==='empty'&&!in_array($expected['data_state']??null,['EMPTY','RELATION_EMPTY','MISSING'],true))return $unknown;
-            return self::result(match($reason){
-                'responsive'=>'RESPONSIVE_HIDDEN','empty'=>'EXPECTED_EMPTY',default=>'EXPECTED_HIDDEN'
-            },'verified');
+            return self::result($reason==='responsive'?'RESPONSIVE_HIDDEN':($reason==='empty'?'EXPECTED_EMPTY':'EXPECTED_HIDDEN'),'verified');
         }
         $data=$expected['data_state']??null;
         if($data==='PENDING')return self::result('PENDING_RENDER','recheck');

@@ -351,7 +351,7 @@ final class MAD4B_SCP_Native_Index_Reconciliation {
 
     /** DECIMAL(20,6) is the installed native schema. Only exact
      * canonical integers inside its representable range are qualified. */
-    private static function expected_numeric(string $value):string|false|null {
+    private static function expected_numeric(string $value) {
         if(!is_numeric($value))return null;
         if(!preg_match('/^(0|-?[1-9][0-9]{0,13})$/D',$value))return false;
         return $value.'.000000';

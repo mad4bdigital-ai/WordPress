@@ -4,7 +4,7 @@ define('ABSPATH',__DIR__);
 require __DIR__.'/../includes/class-mad4b-scp-dynamic-expression-intelligence.php';
 function check($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS ".$label.PHP_EOL;}
 $c='MAD4B_SCP_Dynamic_Expression_Intelligence';
-$GLOBALS['shortcode_tags']=['native_example'=>static fn()=>throw new RuntimeException('callback executed')];
+$GLOBALS['shortcode_tags']=['native_example'=>static function(){throw new RuntimeException('callback executed');}];
 $r=$c::registry();
 check($r['shortcodes']===['native_example'],'registered shortcode identity only');
 $r['conditions']=['query-has-items','custom-condition'];

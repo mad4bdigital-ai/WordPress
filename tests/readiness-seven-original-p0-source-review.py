@@ -114,9 +114,9 @@ CASES = (
 # backed by a separate non-authorizing source review and the original runtime
 # regression, may supersede the previous Addon Registry source bytes.
 REVIEWED_SUCCESSORS = {
-    'includes/class-mad4b-scp-live-truth.php': ('0b9725cb5e55e910475e763ea190bb80eb5f3055', 'f4e8e572bb84348e3c8b3f51fc9784725331bae8', 'wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py'),
+    'includes/class-mad4b-scp-live-truth.php': ('0b9725cb5e55e910475e763ea190bb80eb5f3055', '739a91042565e011614d474ed9874d22478c5fff', 'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php'),
     'includes/class-mad4b-scp-operational-remediation.php': ('4277e0a5af4e26818858b3e6a8c0bb14b221774e', '88ac59bef710bb57215d08927877ef79ac51c259', 'wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php'),
-    'includes/class-mad4b-scp-reconnect-hardening.php': ('72b51cf7a2d6246026fa0e835fd699989457d930', '2c231fad4f263b279966bd3e665d24775dd3b923', 'wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py'),
+    'includes/class-mad4b-scp-reconnect-hardening.php': ('72b51cf7a2d6246026fa0e835fd699989457d930', '4114d1b8aeb6ae3c7a1840da5712f2f8067d92b2', 'wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py'),
     'includes/class-mad4b-scp-unified-agent-connection.php': ('071b9bcb7f306c42477fc1aa04a324d318facd24', 'a6187b5aa1bb2c4a43b6ed75d430381a22da75fa', 'tests/pr1097_readiness_source_regressions.py'),
     'includes/class-mad4b-scp-reversible-adapter-mutations.php': ('4e9914592d8ccf224fccbb35ede4d96b0fb96d14', '12b87c82b92b6479e291c139846fe53e52a7282f', 'wp-content/plugins/mad4b-site-control-plane/tests/undo-intent-fault-injection.php'),
     'config/remote-operation-catalog.php': ('0e1bd3f67f5eac3bbb369eff5d45782fc882f9ae', '50efde0b089a8ea2b4fb03b9d64983bd15765e2e', 'wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py'),

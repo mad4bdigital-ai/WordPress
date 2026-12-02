@@ -24,7 +24,7 @@ final class MAD4B_SCP_Presentation_Behavior_Plan {
             ($expected['component_key']??null)===$identity['component_key']&&($actual['component_key']??null)===$identity['component_key']&&
             ($expected['context_digest']??null)===$identity['context_digest']&&($actual['context_digest']??null)===$identity['context_digest']&&
             ($actual['definition_digest']??null)===$identity['definition_digest'];
-        $routes=match($classification){
+        $route_map=[
             'BROKEN_DEPENDENCY'=>['resolve_native_reference','verify_dependency_identity'],
             'QUERY_FAILURE'=>['inspect_native_query_execution','inspect_query_dependencies'],
             'DATA_MISMATCH'=>['compare_native_data_binding','verify_result_semantics'],
@@ -32,8 +32,8 @@ final class MAD4B_SCP_Presentation_Behavior_Plan {
             'RENDER_FAILURE'=>['inspect_native_render_path','compare_dom_and_stylesheet'],
             'FALLBACK_FAILURE'=>['inspect_native_fallback_configuration','verify_empty_state_render'],
             'INTERACTION_FAILURE'=>['inspect_native_interaction_binding','verify_provider_lifecycle'],
-            default=>[],
-        };
+        ];
+        $routes=is_string($classification)&&isset($route_map[$classification])?$route_map[$classification]:[];
         $status=$comparison['status'];
         $steps=[];
         if(!$bound){

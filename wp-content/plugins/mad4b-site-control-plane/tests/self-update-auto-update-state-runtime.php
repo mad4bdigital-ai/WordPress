@@ -189,6 +189,7 @@ if ( empty( $links['mad4b_update_check'] ) ) {
 
 // Inspect metadata without an enrolled profile, without network or mutations.
 $local_observation = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'local_package_observation' );
+$local_observation->setAccessible( true );
 $state = $local_observation->invoke( null );
 if ( 'root_unavailable' !== $state['provenance_file_state']
     || $state['site_profile_required_for_observation'] || $state['integrity_verified']

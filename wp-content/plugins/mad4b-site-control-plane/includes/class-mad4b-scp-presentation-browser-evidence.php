@@ -453,11 +453,12 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $native_type=$inventories[$row['document_id']][$row['component_key']]['type']??null;
             $field_state='UNRESOLVED';
             if($local_qualified&&$native_type==='jet-listing-dynamic-field'&&$row['field_observations']===1){
-                $field_state=match($row['field_output']){
+                $field_map=[
                     'empty_suppressed'=>'NATIVE_EMPTY_SUPPRESSED',
                     'fallback_selected'=>'NATIVE_FALLBACK_SELECTED',
                     'primary_selected'=>'NATIVE_PRIMARY_SELECTED',
-                    default=>'UNRESOLVED'};
+                ];
+                $field_state=is_string($row['field_output'])&&isset($field_map[$row['field_output']])?$field_map[$row['field_output']]:'UNRESOLVED';
             }
             $result['rows'][]=$row+['effective_gate'=>$state,'gate_transition'=>$origin,
                 'local_decision_qualified'=>$local_qualified,'local_gate_transition'=>$local_transition,'native_field_state'=>$field_state,

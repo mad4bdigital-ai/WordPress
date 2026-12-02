@@ -32,7 +32,8 @@ echo "content-job-dependency-recovery-contract: PASS\n";
 
 // Scope-bound read failures are distinct from a verified empty inventory.
 class WP_Error {
- public function __construct(public $code,public $message='',public $data=[]){}
+ public $code;public $message;public $data;
+ public function __construct($code,$message='',$data=[]){$this->code=$code;$this->message=$message;$this->data=$data;}
 }
 function is_wp_error($x){return $x instanceof WP_Error;}
 function absint($x){return abs((int)$x);}

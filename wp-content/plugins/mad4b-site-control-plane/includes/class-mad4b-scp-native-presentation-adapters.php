@@ -264,10 +264,12 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 $actual[]=(int)$term->term_taxonomy_id;
             }
             $hits=count(array_intersect($node['terms'],$actual));
-            return match($node['op']){
-                'IN'=>$hits>0,'NOT IN'=>$hits===0,'AND'=>$hits===count($node['terms']),
-                'EXISTS'=>count($actual)>0,'NOT EXISTS'=>count($actual)===0,default=>null
-            };
+            if($node['op']==='IN')return $hits>0;
+            if($node['op']==='NOT IN')return $hits===0;
+            if($node['op']==='AND')return $hits===count($node['terms']);
+            if($node['op']==='EXISTS')return count($actual)>0;
+            if($node['op']==='NOT EXISTS')return count($actual)===0;
+            return null;
         }
         $meta=wp_cache_get($id,'post_meta');
         if(!is_array($meta)||count($meta)>2000)return null;
@@ -281,11 +283,17 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         foreach($values as $value){
             $n=self::integer_predicate_value($value,$node['unsigned'],$node['scale'],$node['precision']);
             if($n===null){$unknown=true;continue;}
-            $match=match($op){
-                '='=>$n===$v[0],'!='=>$n!==$v[0],'>'=>$n>$v[0],'>='=>$n>=$v[0],'<'=>$n<$v[0],'<='=>$n<=$v[0],
-                'IN'=>in_array($n,$v,true),'NOT IN'=>!in_array($n,$v,true),
-                'BETWEEN'=>$n>=$v[0]&&$n<=$v[1],'NOT BETWEEN'=>$n<$v[0]||$n>$v[1],default=>false
-            };
+            if($op==='=')$match=$n===$v[0];
+            elseif($op==='!=')$match=$n!==$v[0];
+            elseif($op==='>')$match=$n>$v[0];
+            elseif($op==='>=')$match=$n>=$v[0];
+            elseif($op==='<')$match=$n<$v[0];
+            elseif($op==='<=')$match=$n<=$v[0];
+            elseif($op==='IN')$match=in_array($n,$v,true);
+            elseif($op==='NOT IN')$match=!in_array($n,$v,true);
+            elseif($op==='BETWEEN')$match=$n>=$v[0]&&$n<=$v[1];
+            elseif($op==='NOT BETWEEN')$match=$n<$v[0]||$n>$v[1];
+            else $match=false;
             if($match)return true;
         }
         return $unknown?null:false;
