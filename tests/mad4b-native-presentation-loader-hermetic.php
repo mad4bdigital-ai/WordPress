@@ -378,6 +378,143 @@ if($case==='legacy_redirect'){
  echo 'LEGACY_DESTINATION_REDIRECT_PLAN_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_MAP_PASS'.PHP_EOL;exit;
 }
+if(str_starts_with($case,'native-lifecycle-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if(!in_array($case,['native-lifecycle-disabled','native-lifecycle-presentation'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if(in_array($case,['native-lifecycle-presentation','native-lifecycle-conflict'],true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ if($case!=='native-lifecycle-inactive-commerce'){final class MAD4B_Commerce_Modules_V1 {}}
+ if($case==='native-lifecycle-router'){final class MAD4B_MU_File_Resolver_V1 {}}
+ if($case==='native-lifecycle-late')$GLOBALS['fired']=true;
+ $GLOBALS['caps']=[];
+ function is_admin(){return false;}
+ function current_user_can($cap,...$args){return in_array($cap,$GLOBALS['caps'],true);}
+ function get_option($key,$default=false){return $default;}
+ function get_post_type($id){return 'tour-rates';}
+ require WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+ $legacy=dirname(__DIR__).'/wp-content/mu-plugins/003-mad4b-lifecycle-access.php';
+ $native=$root.'/modules/authority/003-mad4b-lifecycle-access.php';
+ if(hash_file('sha256',$legacy)!==hash_file('sha256',$native))throw new \RuntimeException('legacy policy drift');
+ if($case==='native-lifecycle-existing')require $legacy;
+ require $root.'/mad4b-platform.php';
+ foreach($GLOBALS['hooks']['plugins_loaded'][6]??[] as $cb)$cb();
+ $expected=in_array($case,['native-lifecycle-explicit','native-lifecycle-existing'],true);
+ if(class_exists('MAD4B_Lifecycle_Access',false)!==$expected)throw new \RuntimeException('native lifecycle admission mismatch');
+ if($expected){
+  $c='MAD4B_Lifecycle_Access';
+  if(realpath((new \ReflectionClass($c))->getFileName())!==realpath($case==='native-lifecycle-existing'?$legacy:$native))throw new \RuntimeException('wrong owner');
+  if(count($GLOBALS['hooks']['register_post_type_args'][100]??[])!==1||count($GLOBALS['hooks']['update_post_metadata'][9]??[])!==1)throw new \RuntimeException('duplicate or missing original guards');
+  if($c::can('commerce_manage_pricing')||$c::financialMeta(null,1,'double_price')!==false||$c::financialMeta(null,1,'ordinary')!==null)throw new \RuntimeException('negative permission regression');
+  $GLOBALS['caps']=['commerce_manage_pricing'];
+  if(!$c::can('commerce_manage_pricing')||$c::financialMeta(null,1,'double_price')!==null)throw new \RuntimeException('original granted-capability behavior mismatch');
+  $GLOBALS['caps']=[];
+  if($c::roleSchemaStatus()['wordpress_role_grants_modified']!==false)throw new \RuntimeException('role mutation claim');
+  $before=$GLOBALS['hooks'];
+  foreach($GLOBALS['hooks']['plugins_loaded'][6]??[] as $cb)$cb();
+  if($before!==$GLOBALS['hooks'])throw new \RuntimeException('duplicate registration');
+ }
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'native-shared-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if($case!=='native-shared-unconfigured')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',$case!=='native-shared-disabled');
+ if($case==='native-shared-commerce')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($case!=='native-shared-inactive-commerce'){final class MAD4B_Commerce_Modules_V1 {}}
+ if($case==='native-shared-late')$GLOBALS['fired']=true;
+ function is_admin(){return false;}
+ function add_shortcode($h,$cb){$GLOBALS['hooks'][$h][10][]=$cb;}
+ function get_option($key,$default=false){return $default;}
+ require $root.'/mad4b-platform.php';
+ foreach($GLOBALS['hooks']['plugins_loaded'][8]??[] as $cb)$cb();
+ $expected=$case==='native-shared-explicit';
+ $loaded=function_exists('pricing_price_amount')&&class_exists('Shared_Product_Date_Service',false);
+ if($loaded!==$expected)throw new \RuntimeException('native entrypoint mismatch');
+ if($expected){
+  if(!function_exists('service_channel_allowed')||!class_exists('Presentation_Policy_Context_v1',false)
+    ||!isset($GLOBALS['hooks']['wp_loaded'][1000]))throw new \RuntimeException('native policy dependency');
+  $hooks=$GLOBALS['hooks'];
+  MAD4B_Native_Presentation_Loader_V1::boot_shared_providers();
+  if($hooks!==$GLOBALS['hooks'])throw new \RuntimeException('duplicate shared registration');
+  if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new \RuntimeException('commercial mode changed');
+ }elseif($case==='native-shared-unconfigured'&&defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new \RuntimeException('implicit activation');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'shared-provider-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if($case==='shared-provider-commerce')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($case==='shared-provider-disabled')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',false);
+ if($case!=='shared-provider-no-router'){
+  final class MAD4B_MU_File_Resolver_V1 {
+   public static function path($name){return WP_PLUGIN_DIR.'/mad4b-platform/modules/compat/'.$name;}
+  }
+ }
+ function is_admin(){return false;}
+ function add_shortcode($h,$cb){$GLOBALS['hooks'][$h][10][]=$cb;}
+ function get_option($key,$default=false){return $default;}
+ require $root.'/modules/compat/001-mad4b-shared-presentation-provider.php';
+ $expected=$case==='shared-provider-portable';
+ $loaded=function_exists('pricing_price_amount')&&class_exists('Shared_Product_Date_Service',false);
+ if($loaded!==$expected)throw new \RuntimeException('shared provider group mismatch');
+ if($expected){
+  if(!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')||MAD4B_PRESENTATION_RUNTIME_ENABLED!==true
+    ||!class_exists('Presentation_Policy_Context_v1',false)
+    ||!function_exists('shared_product_mode_policies')
+    ||!function_exists('shared_product_rate_locale_decision')
+    ||!isset($GLOBALS['hooks']['wp_loaded'][1000]))throw new \RuntimeException('presentation group missing');
+  if(!str_contains((new \ReflectionFunction('pricing_price_amount'))->getFileName(),'/mad4b-commerce/legacy-mu-tree/'))throw new \RuntimeException('provider root');
+ }elseif($case==='shared-provider-no-router'&&defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new \RuntimeException('mode admission changed');
+ $wooHooks=array_values(array_filter(array_keys($GLOBALS['hooks']),static fn($hook)=>str_starts_with($hook,'woocommerce_')));
+ sort($wooHooks);
+ $expectedHooks=$expected?['woocommerce_new_product','woocommerce_product_set_stock_status','woocommerce_update_product','woocommerce_variation_set_stock_status']:[];
+ if($wooHooks!==$expectedHooks)throw new \RuntimeException('unexpected commerce hook '.json_encode($wooHooks));
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'shared-asset-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($case==='shared-asset-conflict')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ $GLOBALS['scripts']=[];
+ function is_admin(){return false;}
+ function is_feed(){return $GLOBALS['case']==='shared-asset-feed';}
+ function is_singular($type){return $type==='tours-and-activities';}
+ function get_queried_object_id(){return 10;}
+ function get_post_type($id){return 'tours-and-activities';}
+ function get_post_status($id){return 'publish';}
+ function get_post($id){return (object)['ID'=>$id,'post_type'=>$id===10?'tours-and-activities':'tour-rates','post_status'=>'publish','post_password'=>$GLOBALS['case']==='shared-asset-protected'&&$id===10?'secret':''];}
+ function get_post_meta($id,$key,$single=true){return $GLOBALS['case']==='shared-asset-qa'&&$id===10&&$key==='_booking_experience_qa_pricing_fixture'?'fixture':'';}
+ function current_user_can($cap,...$args){return false;}
+ function get_posts($args){return [];}
+ function plugins_url($path,$file){return 'https://fixture.invalid/plugins/'.basename(dirname($file)).'/'.$path;}
+ function wp_register_script(...$args){$GLOBALS['scripts']['registration']=$args;}
+ function wp_enqueue_script(...$args){$GLOBALS['scripts'][$args[0]]=$args;}
+ function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+ function wp_add_inline_script(...$args){$GLOBALS['scripts']['inline']=$args;}
+ require $root.'/modules/compat/000-shared-presentation-media-v1.php';
+ if($case==='shared-asset-native'){
+  final class MAD4B_Commerce_Modules_V1 {}
+  require WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+  require $root.'/mad4b-platform.php';
+  foreach($GLOBALS['hooks']['plugins_loaded'][8]??[] as $cb)$cb();
+ }else require $root.'/modules/compat/local-presentation-selection-registry-v1.php';
+ $selectionOwners=0;
+ foreach($GLOBALS['hooks']['wp_enqueue_scripts'] as $callbacks)foreach($callbacks as $cb){
+  if(!($cb instanceof \Closure))continue;
+  $owner=basename((new \ReflectionFunction($cb))->getFileName());
+  if($owner==='local-presentation-selection-registry-v1.php')$selectionOwners++;
+  if(in_array($owner,['local-presentation-selection-registry-v1.php','000-shared-presentation-media-v1.php'],true))$cb();
+ }
+ if($selectionOwners!==1)throw new \RuntimeException('selection owner count');
+ $media='shared-presentation-media-visibility-v1';
+ $selection='shared-presentation-selection-v1';
+ $base='https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/';
+ $pass=($GLOBALS['scripts']['registration'][1]??'')===$base.'presentation-selection-state-v1.js'
+  &&isset($GLOBALS['scripts'][$selection])
+  &&str_contains($GLOBALS['scripts']['inline'][1]??'','"commercialAuthority":false')
+  &&($case==='shared-asset-feed'?!isset($GLOBALS['scripts'][$media]):($GLOBALS['scripts'][$media][1]??'')===$base.'presentation-media-visibility-v1.js');
+ if(in_array($case,['shared-asset-conflict','shared-asset-protected','shared-asset-qa'],true))$pass=!isset($GLOBALS['scripts'][$selection])&&!isset($GLOBALS['scripts']['inline']);
+ if(!$pass)throw new \RuntimeException('asset registration mismatch');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+
 require $root.'/includes/class-mad4b-native-presentation-loader.php';
 MAD4B_Native_Presentation_Loader_V1::boot();
 $s=MAD4B_Native_Presentation_Loader_V1::status();
