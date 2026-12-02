@@ -93,5 +93,15 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         $file = dirname(__DIR__) . '/modules/compat/001-mad4b-shared-presentation-provider.php';
         if (is_readable($file)) require_once $file;
     }
+    /** Experience resolves its brand context at plugins_loaded priority 110. */
+    public static function boot_brand_tags(): void {
+        if (function_exists('company_brand_presentation_context')) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !function_exists('company_brand_context') || did_action('elementor/dynamic_tags/register')
+            || did_action('init')) return;
+        $file = dirname(__DIR__).'/modules/presentation/company-brand-dynamic-tags.php';
+        if (is_readable($file)) require_once $file;
+    }
     public static function status(): array { return self::$results; }
 }

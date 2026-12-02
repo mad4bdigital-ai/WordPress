@@ -32,6 +32,7 @@ add_action('plugins_loaded', static function (): void {
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_brand_tags'], 111);
 // The original Commerce selection view owner is not a checkout grant.
 add_action('plugins_loaded', static function (): void {
     if (!class_exists('MAD4B_Commerce_Modules_V1', false)
