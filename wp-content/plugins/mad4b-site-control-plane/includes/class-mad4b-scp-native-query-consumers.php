@@ -95,6 +95,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
 
     private static function resolve_public_identity($item,$query): ?array {
         if(!is_object($item))return null;
+        if(is_object($query)&&is_a($query,'Jet_Engine\Query_Builder\Queries\SQL_Query')){
+            return self::sql_identity($item,$query);
+        }
         $identity=null;
         if(get_class($item)==='WP_Post'){
             $type=$item->post_type??null;
@@ -124,6 +127,28 @@ final class MAD4B_SCP_Native_Query_Consumers {
             !is_string($identity['scope']??null)||!preg_match('/^[a-zA-Z0-9_-]{1,100}$/D',$identity['scope'])||
             !is_int($identity['id']??null)||$identity['id']<1||$identity['id']>9007199254740991)return null;
         return ['kind'=>$identity['kind'],'scope'=>$identity['scope'],'id'=>$identity['id']];
+    }
+
+    /** Native SQL cast targets are explicit. A SQL row cast into a WordPress
+     * class is not itself proof of a public persisted object. */
+    private static function sql_identity(object $item,object $query): ?array {
+        if(!is_callable([$query,'get_allowed_cast_object']))return null;
+        $cast=$query->get_allowed_cast_object();
+        if($cast==='WP_Post'&&get_class($item)==='WP_Post'){
+            $identity=self::public_identity($item);
+            if($identity===null)return null;
+            $persisted=get_post($identity['id']);
+            return self::public_identity($persisted)===$identity?$identity:null;
+        }
+        if($cast==='WP_Term'&&get_class($item)==='WP_Term'){
+            $identity=self::public_identity($item);
+            if($identity===null||!function_exists('get_term'))return null;
+            $persisted=get_term($identity['id'],$identity['scope']);
+            return self::public_identity($persisted)===$identity?$identity:null;
+        }
+        // Uncast SQL results use positional display IDs. A provider can
+        // explicitly qualify their stable identity in a future transport.
+        return null;
     }
 
     /** Native CCT factory + published single-post association. Do not infer

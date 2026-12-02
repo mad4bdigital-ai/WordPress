@@ -91,6 +91,13 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 $state=$depth>0?'PENDING':(!empty($previous['ambiguous'])?'UNRESOLVED':
                     (function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
                         (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED')));
+                if($depth===0&&!$previous['cached']&&in_array($state,['AVAILABLE','EMPTY'],true)&&
+                    is_a($query,'Jet_Engine\Query_Builder\Queries\SQL_Query')){
+                    // JetEngine can return an empty array after a native SQL error.
+                    // Record the error class only; never retain SQL or error text.
+                    $error=$query->sql_query_strings['items']['error']??null;
+                    if(is_string($error)&&$error!=='')$state='QUERY_ERROR';
+                }
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
                     'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null]);
             }
