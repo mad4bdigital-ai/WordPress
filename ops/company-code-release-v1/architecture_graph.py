@@ -4,7 +4,7 @@ from collections import defaultdict
 
 DOMAINS={'add_action':'hook','do_action':'hook','add_filter':'filter','apply_filters':'filter','get_option':'option','update_option':'option','delete_option':'option','add_shortcode':'shortcode','register_rest_route':'rest_namespace','register_post_type':'post_type','register_taxonomy':'taxonomy','wp_schedule_event':'cron_timestamp'}
 
-def build_graph(inventory, catalog):
+def build_graph(inventory, catalog, portability=None):
     nodes, edges, findings = {}, [], []
     declarations=defaultdict(set)
     def node(kind, key):
@@ -29,4 +29,14 @@ def build_graph(inventory, catalog):
             edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY')
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
+    if portability is not None:
+        if portability['source_commit'] != inventory['source_commit']:
+            raise ValueError('SOURCE_COMMIT_MISMATCH')
+        for plugin in portability['rows']:
+            source=node('placement','wp-content/plugins/'+plugin['plugin'])
+            for dependency in plugin['declared_dependencies']:
+                target=node('placement','wp-content/plugins/'+dependency['plugin'])
+                edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
+                if not dependency['present_in_git']:
+                    findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
     return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'ownership_certified':False,'transfer_authorized':False}

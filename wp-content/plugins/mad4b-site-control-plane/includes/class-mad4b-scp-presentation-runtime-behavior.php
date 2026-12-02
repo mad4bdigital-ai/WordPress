@@ -77,6 +77,40 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
         }catch(Throwable $e){return ['complete'=>false,'reason'=>'native_request_context_failed'];}
     }
 
+
+    /**
+     * Server-only context for structural projection. A server request cannot
+     * establish the browser viewport; do not invent dimensions or device.
+     * The sequence distinguishes repeated template calls in the same request.
+     */
+    public static function current_server_context(int $document_id): array {
+        static $sequence=0;
+        $unknown=['complete'=>false,'reason'=>'server_render_context_unavailable'];
+        if($document_id<1||!function_exists('did_action')||!did_action('wp')||
+            !function_exists('is_admin')||is_admin()||is_user_logged_in()||is_preview())return $unknown;
+        try {
+            $locale=get_locale();
+            $wpml=has_filter('wpml_current_language')!==false||has_filter('wpml_default_language')!==false;
+            $language=$wpml?apply_filters('wpml_current_language',null):str_replace('_','-',$locale);
+            $default=$wpml?apply_filters('wpml_default_language',null):str_replace('_','-',get_option('WPLANG')?:$locale);
+            if(!is_string($language)||$language===''||!is_string($default)||$default==='')return $unknown;
+            $object=get_queried_object();
+            $kind=$object instanceof WP_Post?'post':($object instanceof WP_Term?'term':($object instanceof WP_Post_Type?'post_type':($object===null?'none':'unsupported')));
+            if($kind==='unsupported')return $unknown;
+            $context=['site_id'=>get_current_blog_id(),'document_id'=>$document_id,'language'=>$language,'default_language'=>$default,
+                'locale'=>$locale,'object_kind'=>$kind,'object_id'=>$kind==='post'?(int)$object->ID:($kind==='term'?(int)$object->term_id:0),
+                'object_type'=>$kind==='post'?$object->post_type:($kind==='term'?$object->taxonomy:($kind==='post_type'?$object->name:null)),
+                'archive'=>is_archive(),'singular'=>is_singular(),'logged_in'=>false,
+                'currency'=>function_exists('get_woocommerce_currency')?get_woocommerce_currency():null,
+                'viewport'=>null,'breakpoints_complete'=>false,'phase'=>'initial','instance'=>'server:'.$document_id.':'.(++$sequence),
+                'scope'=>'server_render_only','complete'=>true];
+            $encoded=wp_json_encode($context);
+            if(!is_string($encoded))return $unknown;
+            $context['context_digest']=hash('sha256',$encoded);
+            return $context;
+        }catch(Throwable $e){return $unknown;}
+    }
+
     /** Provider callbacks return normalized, native-source decisions, never raw settings. */
     public static function resolve(array $component,array $context): array {
         $provider=$component['provider']??null;
@@ -151,6 +185,27 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
         // selection from the projected arrays; preserve stable authored IDs.
         $node['settings']['tabs']=$kept_tabs;$node['elements']=$kept_panels;
         return ['state'=>'projected','node'=>$node];
+    }
+
+
+    /** Apply an instance-scoped projection to a document without saving it.
+     * Preserve all unrelated elements and do not remove a parent implicitly. */
+    public static function project_nested_tabs_tree(array $nodes,callable $resolve): array {
+        $out=[];
+        foreach($nodes as $node){
+            if(!is_array($node)){$out[]=$node;continue;}
+            if(($node['widgetType']??null)==='nested-tabs'){
+                try{$result=$resolve($node);}catch(Throwable $e){$result=null;}
+                $state=is_array($result)?($result['state']??null):null;
+                if($state==='empty'&&array_key_exists('node',$result)&&$result['node']===null)continue;
+                if($state==='projected'&&is_array($result['node']??null)&&
+                    ($result['node']['id']??null)===($node['id']??null)&&
+                    ($result['node']['widgetType']??null)==='nested-tabs')$node=$result['node'];
+            }
+            if(is_array($node['elements']??null))$node['elements']=self::project_nested_tabs_tree($node['elements'],$resolve);
+            $out[]=$node;
+        }
+        return $out;
     }
 
     private static function result(string $classification,string $status): array {
