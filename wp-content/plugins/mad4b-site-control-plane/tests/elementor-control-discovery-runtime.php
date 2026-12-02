@@ -20,3 +20,15 @@ ck(!isset($e['restricted_mobile'])&&isset($e['restricted_tablet']),'native devic
 ck($c::observed_storage($d,['align_mobile'],[])===$d,'missing breakpoint evidence does not invent alias');
 ck($c::observed_storage($d+['align_mobile'=>['type'=>'exact']],['align_mobile'],['mobile'])['align_mobile']['type']==='exact','explicit native definition wins');
 ck($c::definitions(null)===[],'missing provider stays unknown');
+
+class Fixture_Elementor_Plugin {public static $instance;}
+class_alias('Fixture_Elementor_Plugin','Elementor\\Plugin');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class($provider){
+ private $provider;function __construct($p){$this->provider=$p;}
+ function get_widget_types(){return ['fixture'=>$this->provider];}
+},'elements_manager'=>new class {function get_element_types(){return [];} }];
+function current_user_can($cap){return $cap==='manage_options';}
+function jet_engine(){return (object)['listings'=>(object)['post_type'=>new stdClass()]];}
+require dirname(__DIR__).'/includes/adapters/class-mad4b-scp-listing-intelligence.php';
+$schema=MAD4B_SCP_Listing_Intelligence::widget_schema(['widget_type'=>'fixture']);
+ck(isset($schema['controls']['color'],$schema['controls']['align'])&&$schema['controls']['align']['responsive']&&!$schema['write_qualified'],'listing schema discovers split style and modern responsive controls without authority');

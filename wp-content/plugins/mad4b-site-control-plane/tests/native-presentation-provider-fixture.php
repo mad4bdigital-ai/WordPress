@@ -72,7 +72,7 @@ ck(isset($nativeControls['title'],$nativeControls['align'],$nativeControls['titl
 ck($discovery::responsive($nativeControls['align']),'MAD4B recognizes modern responsive control');
 $observed=$discovery::with_observed_storage($nativeControls,['align_mobile','align_nonexistent','title_mobile']);
 ck(isset($observed['align_mobile'])&&$discovery::responsive($observed['align_mobile']),'MAD4B observes native mobile storage definition');
-ck(!isset($observed['align_nonexistent'],$observed['title_mobile']),'MAD4B refuses unknown devices and nonresponsive aliases');
+ck(!isset($observed['align_nonexistent'])&&!isset($observed['title_mobile']),'MAD4B refuses unknown devices and nonresponsive aliases');
 
 $ids=[];$trid=null;
 foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي','fr'=>'Titre de test','de'=>'Testüberschrift','it'=>'Titolo di prova'] as $lang=>$title){

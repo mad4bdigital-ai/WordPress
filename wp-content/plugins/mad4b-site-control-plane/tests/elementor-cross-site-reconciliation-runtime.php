@@ -58,6 +58,7 @@ function update_post_meta($id,$key,$value,$previous=''){
     $GLOBALS['tree']=json_decode($value,true);return true;
 }
 class FixtureWidget {
+    function get_stack(){return ['style_controls'=>['align'=>['type'=>'choose','is_responsive'=>true,'mad4b_reconciliation_policy'=>'shared_presentation']]];}
     function get_controls($key=null){$controls=[
         'title'=>['type'=>'text','mad4b_reconciliation_policy'=>'translatable_content'],
         'margin'=>['type'=>'dimensions','mad4b_reconciliation_policy'=>'shared_presentation'],
@@ -71,7 +72,7 @@ class FixtureManager {
     function get_element_types($type){return new FixtureWidget();}
     function get_tags(){return [];}
 }
-\Elementor\Plugin::$instance=(object)['widgets_manager'=>new FixtureManager(),'elements_manager'=>new FixtureManager(),'dynamic_tags'=>new FixtureManager()];
+\Elementor\Plugin::$instance=(object)['widgets_manager'=>new FixtureManager(),'elements_manager'=>new FixtureManager(),'dynamic_tags'=>new FixtureManager(),'breakpoints'=>new class{function get_active_devices_list(){return ['mobile','tablet','desktop'];}}];
 require __DIR__.'/../includes/adapters/class-mad4b-scp-elementor-adapter.php';
 function check($label,$condition){if(!$condition)throw new \RuntimeException($label);echo 'PASS '.$label.PHP_EOL;}
 function widget($id,$settings,$type='heading',$children=[]){return ['id'=>$id,'elType'=>'widget','widgetType'=>$type,'settings'=>$settings,'elements'=>$children];}
@@ -184,5 +185,13 @@ try{
     foreach(glob($GLOBALS['css_dir'].'/*') as $file)unlink($file);
     rmdir($GLOBALS['css_dir']);
 }
+
+site('https://source.example','es',[widget('src',['align_mobile'=>'start','align_unknown'=>'end'])]);
+$source=$a->reconciliation_snapshot(['post_id'=>7]);
+check('modern responsive alias gets native shared presentation evidence',$source['control_policies']['src']['align_mobile']['classification']==='shared_presentation');
+check('unknown breakpoint remains review',$source['control_policies']['src']['align_unknown']['classification']==='unknown_control');
+site('https://target.example','fr',[widget('dst',['align_mobile'=>'end','align_unknown'=>'start'])]);
+$plan=$a->plan_cross_site_reconciliation(['post_id'=>7,'source_snapshot'=>$source]);
+check('responsive storage comparison does not admit unregistered write',!is_wp_error($plan)&&$plan['write_qualified']===false&&$plan['execution_handoff']['next']===null);
 
 }
