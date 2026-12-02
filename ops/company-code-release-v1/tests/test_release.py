@@ -2025,7 +2025,7 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
                 local = root / path
                 target.write_bytes(local.read_bytes() if local.is_file() else
                     subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
-            for case in ("native", "existing", "partial", "late", "missing"):
+            for case in ("native", "existing", "existing_title", "partial", "late", "missing"):
                 if case == "missing":
                     (fixture / next(f for f in component["files"] if f.endswith("/premium-fields.php"))).unlink()
                 result = subprocess.run(["php", str(fixture / test), case],

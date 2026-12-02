@@ -110,10 +110,40 @@ final class MAD4B_Contact_Premium_Fields {
    if($value!=='')do_action('wpml_register_single_string',self::GROUP,$key,$value);
   }
  }
+ public static function title($attrs=[]):string {
+  $a=shortcode_atts(['key'=>'contact_page_heading','tag'=>'h2'],(array)$attrs);
+  $key=(string)$a['key'];$tag=(string)$a['tag'];
+  if(!in_array($key,['contact_page_heading','contact_page_intro','contact_page_info_heading','contact_page_form_heading'],true) || !in_array($tag,['h1','h2','p'],true))return '';
+  $default=[
+   'contact_page_heading'=>['en'=>'Contact Us','es'=>'Contacto','fr'=>'Contactez-nous','de'=>'Kontakt','it'=>'Contattaci','ar'=>'اتصل بنا'],
+   'contact_page_intro'=>['en'=>'We’d love to hear from you. Tell us how we can help with your trip.','es'=>'Nos encantaría saber de ti. Cuéntanos cómo podemos ayudarte con tu viaje.','fr'=>'Nous serions ravis de vous lire. Dites-nous comment nous pouvons vous aider à organiser votre voyage.','de'=>'Wir freuen uns auf Ihre Nachricht. Sagen Sie uns, wie wir Ihnen bei Ihrer Reise helfen können.','it'=>'Ci farebbe piacere sentirti. Raccontaci come possiamo aiutarti con il tuo viaggio.','ar'=>'يسعدنا التواصل معك. أخبرنا كيف يمكننا مساعدتك في رحلتك.'],
+   'contact_page_info_heading'=>['en'=>'Get in touch','es'=>'Ponte en contacto','fr'=>'Nos coordonnées','de'=>'Kontaktinformationen','it'=>'Contattaci','ar'=>'بيانات التواصل'],
+   'contact_page_form_heading'=>['en'=>'Send us a message','es'=>'Envíanos un mensaje','fr'=>'Envoyez-nous un message','de'=>'Senden Sie uns eine Nachricht','it'=>'Inviaci un messaggio','ar'=>'أرسل لنا رسالة']
+  ];
+  $lang=(string)apply_filters('wpml_current_language',null);
+  if($lang==='')$lang=(string)apply_filters('wpml_default_language','');
+  if($lang===''&&function_exists('get_locale'))$lang=(string)strtok(get_locale(),'_-');
+  $lang=isset($default[$key][$lang])?$lang:'en';
+  $opts=(array)get_option('look-and-feel',[]);
+  $raw=trim((string)($opts[$key]??''));$en=$default[$key]['en'];
+  $translated=$raw!==''?apply_filters('wpml_translate_single_string',$raw,'MAD4B Contact Us',$key,$lang):'';
+  $originalDefaults=[
+   'contact_page_heading'=>'Contact Us',
+   'contact_page_intro'=>'We’re here to help with your travel plans. Send us a message and our team will reply.',
+   'contact_page_info_heading'=>'Get in touch',
+   'contact_page_form_heading'=>'Send us a message'
+  ];
+  if($translated==='' || ($lang!=='en'&&$translated===$raw&&$raw===$originalDefaults[$key]))
+   $translated=$default[$key][$lang];
+  if($translated==='')return '';
+  return '<'.$tag.' class="mad4b-contact-heading mad4b-contact-'.$key.'">'.esc_html($translated).'</'.$tag.'>';
+ }
  public static function init():void {
   add_shortcode('mad4b_contact_copy',[__CLASS__,'copy']);
   add_shortcode('mad4b_contact_media',[__CLASS__,'media']);
   add_shortcode('mad4b_contact_benefit',[__CLASS__,'benefit']);
+  // The original delivery owner registers first at init priority 25.
+  if(!shortcode_exists('mad4b_contact_title'))add_shortcode('mad4b_contact_title',[__CLASS__,'title']);
   if(is_admin())add_action('admin_init',[__CLASS__,'register_strings'],30);
  }
 }
