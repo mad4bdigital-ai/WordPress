@@ -228,3 +228,22 @@ The actual standalone listing must match in the first mode and report
 one ineligible result in the other two. The test does not simulate
 authenticated preview, verified tour component or destination discovery
 contexts. Missing owner/provider decisions are not certified.
+
+### Native page delta
+
+The posts-query observer snapshots the typed public post sequence from
+the already-executed native WP_Query before JetEngine's query/items
+filters run. It compares this sequence to the filtered provider page
+using the existing multiset and ordering comparison. A one-use exact
+query execution and listing receipt are required; cached, ambiguous,
+protected or unobserved results remain unresolved. Only state, missing
+count and extra count are projected, not a second copy of the IDs.
+
+Install native-page-fault-observer.php in the isolated fixture MU
+directory and run test-native-page-delta-e2e.mjs with the base
+MAD4B_FIXTURE_SEED_MANIFEST. The fixture removes, substitutes and
+reorders items while preserving final provider-to-listing count and
+identity parity. All changes are detected independently. This is a
+page-local delta, not proof of the full eligible result universe or a
+verdict on intentional provider transformations. Browser packet
+normalization and multi-page cumulative proof remain separate work.

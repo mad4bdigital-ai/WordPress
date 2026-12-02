@@ -317,3 +317,55 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     $rows[] = ['taxonomy'=>'tour-types','field'=>'term_id','terms'=>$ids,'operator'=>'IN','include_children'=>false,'custom'=>true];
     $q->final_query['tax_query'] = $rows;
 }, 1004);
+
+/** Resolve a nested tour's geographic memberships through the native taxonomy.
+ * Infer ancestors only; never infer a visit to a child or sibling.
+ */
+if (!function_exists('mad4b_tour_destination_scope')) {
+    function mad4b_tour_destination_scope($tour, string $role): array {
+        if (!$tour instanceof WP_Post || $tour->post_type !== 'tours-and-activities'
+            || (int)$tour->ID <= 0 || !in_array($role, ['country','state_governorate','city','zone_area','place_attraction'], true)) return [];
+        $terms = wp_get_object_terms((int)$tour->ID, 'destinations');
+        if (!is_array($terms) || is_wp_error($terms)) return [];
+        $ids = [];
+        foreach ($terms as $term) {
+            if (!$term instanceof WP_Term || $term->taxonomy !== 'destinations') continue;
+            // Validate the exact attached term and its ancestry, not an ID from another object type.
+            if (!mad4b_homepage_destination_is_eligible($term->term_id, false)) continue;
+            $seen = [];
+            while ($term instanceof WP_Term && $term->taxonomy === 'destinations') {
+                $id = (int)$term->term_id;
+                if (isset($seen[$id])) break;
+                $seen[$id] = true;
+                if (get_term_meta($id, 'destination_type', true) === $role) $ids[$id] = $id;
+                if (!(int)$term->parent) break;
+                $term = WP_Term::get_instance((int)$term->parent, 'destinations');
+            }
+        }
+        return array_values($ids);
+    }
+}
+if (!function_exists('mad4b_tour_destination_query_args')) {
+    function mad4b_tour_destination_query_args(array $args, $context, string $role): array {
+        $ids = mad4b_tour_destination_scope($context, $role);
+        if (!empty($args['include'])) $ids = array_values(array_intersect($ids, wp_parse_id_list($args['include'])));
+        // The exact object membership has already been resolved; native object_ids would exclude ancestors.
+        unset($args['object_ids']);
+        $args['include'] = $ids ?: [0];
+        return $args;
+    }
+}
+add_action('jet-engine/query-builder/query/after-query-setup', static function($q) {
+    $roles = ['single_tour_attraction'=>'place_attraction','single_tour_zones'=>'zone_area',
+        'single_tour_city'=>'city','single_tour_government'=>'state_governorate','single_tour_countries'=>'country'];
+    $role = $roles[$q->query_id ?? ''] ?? null;
+    if (!$role || ($q->query_type ?? '') !== 'terms' || !is_array($q->final_query ?? null)
+        || array_values((array)($q->final_query['taxonomy'] ?? [])) !== ['destinations']) return;
+    $context = null;
+    if (function_exists('jet_engine')) {
+        $data = jet_engine()->listings->data ?? null;
+        if (is_object($data) && is_callable([$data,'get_current_object'])) $context = $data->get_current_object();
+    }
+    if ($context === null && is_singular('tours-and-activities')) $context = get_queried_object();
+    $q->final_query = mad4b_tour_destination_query_args($q->final_query, $context, $role);
+}, 1005);
