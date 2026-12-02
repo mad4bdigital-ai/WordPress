@@ -396,3 +396,42 @@ def review_unmatched_legacy_paths(correlation, source_commit, tracked_paths, dec
             'unique_paths':len(rows),'site_cases':sum(cases.values()),'counts':dict(sorted(counts.items())),
             'case_counts':dict(sorted(cases.items())),'files':rows,'history_exhausted':False,'coverage_complete':False,
             'restoration_authorized':False,'removal_authorized':False}
+
+
+def review_declared_transition_observations(recovery, observations):
+    """Compare declared replacement paths with included paths in the same sample.
+
+    This does not establish that either file owns the same callbacks, or that an
+    unobserved path is absent on disk. No runtime transition is performed.
+    """
+    from collections import Counter
+    if recovery.get('contract')!='mad4b.architecture.unmatched-legacy-source-review.v1':
+        raise ValueError('INVALID_SOURCE_RECOVERY')
+    sites={}
+    for packet in observations:
+        if packet.get('contract')!='mad4b.legacy-runtime-path-observation.v1' or packet.get('coverage_complete') is not False:
+            raise ValueError('INVALID_RUNTIME_OBSERVATION')
+        key=(packet['site'].rstrip('/'),packet['environment'])
+        if key in sites or not _match(DIGEST,packet.get('observation_sha256')):
+            raise ValueError('INVALID_OBSERVATION_IDENTITY')
+        sites[key]=packet
+    counts=Counter(); rows=[]
+    for file in recovery['files']:
+        if not file['declared_replacements']:continue
+        targets=sorted({r['path'] for r in file['declared_replacements']})
+        for site in file['sites']:
+            key=(site['site'].rstrip('/'),site['environment']); packet=sites.get(key)
+            included=set(packet['included']) if packet else set()
+            loaded=sorted(set(targets)&included)
+            if not packet or file['path'] not in included:state='OBSERVATION_MISSING_OR_MISMATCH'
+            elif len(targets)>1:state='DECLARATION_CONFLICT_REVIEW'
+            elif loaded:state='LEGACY_AND_REPLACEMENT_COOBSERVED'
+            else:state='REPLACEMENT_NOT_OBSERVED'
+            counts[state]+=1
+            rows.append({'legacy_path':file['path'],'site':key[0],'environment':key[1],
+                'classification':state,'declared_targets':targets,'observed_replacement_paths':loaded,
+                'observation_sha256':packet['observation_sha256'] if packet else None,
+                'same_request_path_evidence_only':True,'functional_parity_verified':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.declared-transition-observation-review.v1',
+            'source_commit':recovery['source_commit'],'counts':dict(sorted(counts.items())),
+            'cases':rows,'coverage_complete':False,'removal_authorized':False}

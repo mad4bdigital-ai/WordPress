@@ -5,7 +5,7 @@ import sys
 import subprocess
 from pathlib import Path
 from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
-from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths
+from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths, review_declared_transition_observations
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
 from architecture_impact import analyze, review_ajax_effects
@@ -194,6 +194,7 @@ if __name__=='__main__':
             if 'legacy_file_retirement' not in result:raise ValueError('LEGACY_SOURCE_REVIEW_REQUIRED')
             result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
             result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
+            result['declared_transition_observation_review']=review_declared_transition_observations(result['unmatched_legacy_source_review'],json.loads(args.legacy_runtime_observations.read_text()))
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
@@ -204,6 +205,8 @@ if __name__=='__main__':
         result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
     if args.legacy_runtime_observations:
         result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
+    if args.legacy_runtime_observations:
+        result['declared_transition_observation_review']=review_declared_transition_observations(result['unmatched_legacy_source_review'],json.loads(args.legacy_runtime_observations.read_text()))
     if args.configuration_snapshot:
         result['configuration_ownership']=review_configuration(result['graph'],json.loads(args.configuration_snapshot.read_text()),json.loads(args.configuration_identity.read_text()))
     args.output.write_text(json.dumps(result,ensure_ascii=True))

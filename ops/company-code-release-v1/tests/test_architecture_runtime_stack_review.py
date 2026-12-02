@@ -95,3 +95,17 @@ class UnknownSourceRecoveryTest(unittest.TestCase):
         self.assertFalse(any(x['owner_verified'] for x in r['files']))
         with self.assertRaises(ValueError):review_unmatched_legacy_paths(report,'b'*40,tracked,transitions)
         with self.assertRaises(ValueError):review_unmatched_legacy_paths(report,'a'*40,tracked,transitions+[decl('../escape','replacement')])
+
+    def test_declared_transition_observation_is_not_equivalence(self):
+        from architecture_runtime_review import review_declared_transition_observations
+        old='wp-content/mu-plugins/old.php';new='wp-content/plugins/owner/new.php'
+        site={'site':'https://fixture.invalid','environment':'staging'}
+        recovery={'contract':'mad4b.architecture.unmatched-legacy-source-review.v1','source_commit':'a'*40,'files':[{'path':old,'declared_replacements':[{'path':new}],'sites':[site]}]}
+        observation={'contract':'mad4b.legacy-runtime-path-observation.v1',**site,'coverage_complete':False,'observation_sha256':'b'*64,'included':[old,new]}
+        def row():return review_declared_transition_observations(recovery,[observation])['cases'][0]
+        self.assertEqual(row()['classification'],'LEGACY_AND_REPLACEMENT_COOBSERVED');self.assertFalse(row()['functional_parity_verified']);self.assertFalse(row()['removal_authorized'])
+        observation['included'].remove(new);self.assertEqual(row()['classification'],'REPLACEMENT_NOT_OBSERVED')
+        observation['included'].remove(old);self.assertEqual(row()['classification'],'OBSERVATION_MISSING_OR_MISMATCH')
+        observation['included'].append(old);recovery['files'][0]['declared_replacements'].append({'path':'wp-content/plugins/owner/alternative.php'})
+        self.assertEqual(row()['classification'],'DECLARATION_CONFLICT_REVIEW')
+        with self.assertRaises(ValueError):review_declared_transition_observations(recovery,[observation,observation])
