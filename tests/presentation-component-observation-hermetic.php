@@ -240,6 +240,32 @@ $bad=$empty;$bad['component_instances']['filter_events']['coverage']['groups'][0
 expect($c::normalize_component_observation($bad)===null,'empty scope cannot claim observed pages');
 $bad=$empty;$bad['component_instances']['filter_events']['replace_verified']=0;$bad['component_instances']['filter_events']['append_verified']=1;
 expect($c::normalize_component_observation($bad)===null,'empty scope requires replacement');
+$semantic=$coverage;
+$batch=['page'=>1,'query_count'=>2,'result_count'=>2,'bound_items'=>2,
+ 'selector'=>['state'=>'selectors_match','families'=>['post_type','tax_query'],'checked'=>2,'mismatches'=>0],
+ 'delta'=>['state'=>'exact_sequence','missing'=>0,'extra'=>0],'private'=>'not-exported'];
+$semantic['component_instances']['filter_events']['semantic_coverage']=['groups'=>[['batches'=>[$batch]]]];
+$semantic['checks'][]=array_replace($semantic['checks'][1],['kind'=>'native_filter_semantic_coverage','status'=>'passed']);
+$r=$c::normalize_component_observation($semantic)['filter_events'];
+expect($r['complete']&&$r['semantic_coverage_status']==='passed'&&!$r['semantic_coverage']['certifies_result_semantics'],'cumulative scoped receipt');
+expect(!str_contains(json_encode($r),'not-exported'),'cumulative private fields excluded');
+foreach([
+ ['bound_items',1,'unknown'],
+ ['selector',null,'unknown'],
+ ['selector',['state'=>'selector_mismatch','families'=>['post_type'],'checked'=>2,'mismatches'=>1],'failed'],
+ ['delta',['state'=>'order_differs','missing'=>0,'extra'=>0],'unknown']
+] as [$field,$value,$expected]){
+ $bad=$semantic;$bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][0][$field]=$value;
+ $r=$c::normalize_component_observation($bad)['filter_events'];
+ expect(!$r['complete']&&$r['semantic_coverage_status']===$expected,'cumulative forged success '.$field);
+}
+$bad=$semantic;$bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][0]['page']=2;
+expect($c::normalize_component_observation($bad)===null,'cumulative out of order receipt');
+$bad=$semantic;$bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches']=[];
+expect($c::normalize_component_observation($bad)===null,'cumulative missing batch');
+$zero=$empty;$zero['component_instances']['filter_events']['semantic_coverage']=['groups'=>[['batches'=>[]]]];
+expect($c::normalize_component_observation($zero)['filter_events']['semantic_coverage_status']==='not_applicable','empty not semantic proof');
+echo "PRESENTATION_CUMULATIVE_SEMANTIC: PASS independent verdict, missing batches, scope, mismatch and privacy\n";
 echo "PRESENTATION_FILTER_COVERAGE: PASS terminal and partial traversal, count conservation, privacy\n";
 
 $events['component_instances']['filter_events']['append_verified']=0;

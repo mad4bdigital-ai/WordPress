@@ -373,6 +373,57 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if($coverage_checks!==(in_array($coverage_status,['not_observed','not_applicable'],true)?[]:[$coverage_status]))$result['complete']=false;
             $result['coverage']=['groups'=>$rows,'certifies_result_semantics'=>false,'certifies_database_snapshot'=>false];
         }
+        $semantic_status='unknown';
+        if(array_key_exists('semantic_coverage',$raw)){
+            $groups=$raw['semantic_coverage']['groups']??null;$scopes=$result['coverage']['groups']??null;
+            if(!is_array($groups)||!array_is_list($groups)||!is_array($scopes)||count($groups)!==count($scopes))return null;
+            $clean=[];$uncertain=$coverage_status!=='passed';$failed=false;$nonempty=0;
+            foreach($groups as $i=>$group){
+                $scope=$scopes[$i];
+                if(!is_array($group)||!array_key_exists('batches',$group))return null;
+                $batches=$group['batches'];
+                if($scope['state']==='empty'){
+                    if($batches!==[])return null;
+                    $clean[]=['batches'=>[]];continue;
+                }
+                $nonempty++;
+                if($batches===null){$uncertain=true;$clean[]=['batches'=>null];continue;}
+                if($scope['state']==='unknown'||!is_array($batches)||!array_is_list($batches)||!$batches||
+                    count($batches)>250||count($batches)!==$scope['observed_pages'])return null;
+                $rows=[];$family=null;$total_items=0;
+                foreach($batches as $j=>$b){
+                    if(!is_array($b)||($b['page']??null)!==$j+1||!is_int($b['result_count']??null)||
+                        $b['result_count']<1||$b['result_count']>1000||!array_key_exists('query_count',$b)||
+                        ($b['query_count']!==null&&(!is_int($b['query_count'])||$b['query_count']<0||$b['query_count']>1000))||
+                        !array_key_exists('selector',$b)||!array_key_exists('delta',$b))return null;
+                    $total_items+=$b['result_count'];if($total_items>1000)return null;
+                    $receipt=self::normalize_listing_semantic($b,$b,$generation_status==='passed'&&$listing_status==='passed'?'passed':'unknown','single_page');
+                    if($receipt===null)return null;
+                    if($receipt['selector_status']==='failed')$failed=true;
+                    elseif($receipt['selector_status']!=='passed')$uncertain=true;
+                    if($receipt['selector']!==null){
+                        $f=$receipt['selector']['families'];sort($f,SORT_STRING);
+                        if($family!==null&&$family!==$f)$uncertain=true;
+                        $family=$f;
+                    }
+                    if($receipt['delta_status']!=='passed')$uncertain=true;
+                    $rows[]=array_intersect_key($b,array_flip(['page','result_count','query_count']))+$receipt;
+                }
+                $clean[]=['batches'=>$rows];
+            }
+            if(in_array($coverage_status,['not_observed','not_applicable'],true))$semantic_status=$coverage_status;
+            elseif($generation_status==='passed'&&$listing_status==='passed')
+                $semantic_status=$failed?'failed':($uncertain?'unknown':($nonempty?'passed':'not_applicable'));
+            $semantic_checks=[];
+            foreach($checks as $check)
+                if(($check['channel']??null)==='filter'&&($check['kind']??null)==='native_filter_semantic_coverage'&&
+                    ($check['component']??null)==='page')$semantic_checks[]=$check['status']??null;
+            if($semantic_checks!==(in_array($semantic_status,['not_observed','not_applicable'],true)?[]:[$semantic_status]))$result['complete']=false;
+            $result['semantic_coverage']=['groups'=>$clean,'certifies_result_semantics'=>false,'certifies_database_snapshot'=>false];
+            $result['semantic_coverage_status']=$semantic_status;
+        }else{
+            foreach($checks as $check)if(($check['channel']??null)==='filter'&&($check['kind']??null)==='native_filter_semantic_coverage')$result['complete']=false;
+        }
         return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,
             'generation_status'=>$generation_status,'coverage_status'=>$coverage_status,'certifies_filter_behavior'=>false];
     }

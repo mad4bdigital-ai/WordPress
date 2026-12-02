@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile} from 'node:fs/promises';
-import {installFilterEventObserver,collectFilterEvents,filterGenerationStatus,filterCoverageStatus,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterGenerationStatus,filterCoverageStatus,filterSemanticCoverageStatus,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
 import {collectListingResults,compareListingResult,compareListingIdentity,compareListingPagination,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
 if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
 const require=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url);
@@ -72,6 +72,8 @@ try{
   add('filter','native_filter_listing_binding','page',filterListingStatus(events));
   add('filter','native_filter_generation_binding','page',filterGenerationStatus(events));
   add('filter','native_filter_page_coverage','page',filterCoverageStatus(events));
+  const semantic=filterSemanticCoverageStatus(events);
+  if(!['not_observed','not_applicable'].includes(semantic))add('filter','native_filter_semantic_coverage','page',semantic);
   for(const row of listing.groups){
    const key='query:'+row.query_id+':grid:'+row.ordinal;
    add('listing','native_listing_loop_count_parity',key,compareListingResult(row));
@@ -91,16 +93,34 @@ try{
   await writeFile(path,JSON.stringify(packet));
  }
 
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'passed');
  await saveEvidence(process.env.MAD4B_FIXTURE_EVIDENCE_FILE);
+ const capturedSecond=Math.floor(Date.now()/1000);
+ // A late change to an earlier batch's semantic binding or identity invalidates coverage.
+ const lastItem=page.locator('.jet-listing-grid__items > .jet-listing-grid__item').last();
+ await lastItem.evaluate(n=>n.setAttribute('data-mad4b-listing-semantic-bound','0'));
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
+ await lastItem.evaluate(n=>n.setAttribute('data-mad4b-listing-semantic-bound','1'));
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'passed');
+ await lastItem.evaluate(n=>n.setAttribute('data-mad4b-listing-identity-kind','term'));
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
+ await lastItem.evaluate(n=>n.setAttribute('data-mad4b-listing-identity-kind','post'));
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'passed');
  // Observer must invalidate a later DOM removal without changing native code.
  await page.locator('.jet-listing-grid__items > .jet-listing-grid__item').last().evaluate(n=>n.remove());
  assert.equal(filterCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
  await page.locator('input.jet-search-filter__input').fill('NoMatchingFixture999');
  await page.locator('.jet-search-filter__submit').click();await waitCycle(4);
  const empty=await snapshot('empty',0,[],4,'passed');
  assert.equal(empty.empty_marker,true);assert.equal(empty.query_count,0);
  assert.deepEqual((await page.evaluate(collectFilterEvents)).coverage.groups,[{state:'empty',pages:0,observed_pages:0}]);
  assert.equal(await more.isVisible(),false);
+ assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'not_applicable');
+ // The storage contract rejects contradictory observations within the same second.
+ if(process.env.MAD4B_FIXTURE_EVIDENCE_FILE&&process.env.MAD4B_FIXTURE_EMPTY_EVIDENCE_FILE){
+  const until=(capturedSecond+1)*1000-Date.now();if(until>0)await new Promise(resolve=>setTimeout(resolve,until+10));
+ }
  await saveEvidence(process.env.MAD4B_FIXTURE_EMPTY_EVIDENCE_FILE);
  await page.locator('input.jet-search-filter__input').fill('');
  await page.locator('.jet-search-filter__submit').click();await waitCycle(5);

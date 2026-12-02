@@ -269,3 +269,31 @@ normalization, idempotent storage and invalidation of unbound success.
 The native filter test also includes the new diagnostic checks in its
 existing multi-page and empty evidence packets. Cumulative semantic
 binding for individual appended batches remains unimplemented.
+
+### Cumulative semantic coverage of JetSmartFilters pages
+
+The transport observer retains each verified response's bounded semantic
+receipt before native append discards its container. It compares every
+appended item's identity and semantic-binding marker to the actual
+response, and invalidates a scope after subsequent DOM changes. A fresh
+verified page-one replacement starts a new scope. For a nonempty
+covered scope, all pages must have exact native-to-loop binding,
+matching predicate families, no selector mismatches and exact native
+page delta. Missing evidence or intentional/unclassified deltas remain
+unknown. A proven mismatch fails even when the page traversal is
+structurally complete. An observed empty scope is not_applicable, not
+proof of query semantics.
+
+The server independently checks bounded per-page receipts, page order,
+binding and count arithmetic, family consistency and diagnostic verdicts.
+No response body, token, filter value, post ID or meta value is exported
+in semantic coverage. The existing browser and database readback
+fixtures exercise three pages (2+2+1), an empty scope, and a reset.
+The predicate fault fixture also injects a wrong-category result in the
+second page of a two-page scope; structural coverage passes but semantic
+coverage fails, and a fresh verified traversal restores success.
+
+This increment covers the verified JetSmartFilters replace/append
+transport. Direct JetEngine load-more fragments still have local
+structural correlation only; no complete database result universe,
+arbitrary predicates or production POST authorization is certified.

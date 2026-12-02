@@ -84,6 +84,24 @@ export function installFilterEventObserver(){
  let bus=null,initialized=false,complete=true,events=0,completed=0,withoutUpdate=0,ambiguous=0,orphan=0,domChanged=0,domUnchanged=0,domUnresolved=0,appendVerified=0,replaceVerified=0,listingUnresolved=0,listingNotApplicable=0;
  // Resolve the native list region, not the loading indicator or the entire page.
  // Keep node references only until the request ends. No markup or content is retained.
+ // Parse only the bounded public receipt; never retain predicate values.
+ const semanticAttrs=['selector-state','selector-families','selector-checked','selector-mismatches','native-page-state','native-page-missing','native-page-extra'];
+ function semanticSignature(list){return JSON.stringify(semanticAttrs.map(k=>list.getAttribute('data-mad4b-query-'+k)));}
+ function semanticBatch(list,items,page){
+  const integer=v=>typeof v==='string'&&/^(0|[1-9][0-9]*)$/.test(v)&&Number(v)<=1000?Number(v):null;
+  const [state,f,c,m,deltaState,dm,de]=JSON.parse(semanticSignature(list));
+  const families=['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility'];
+  const fs=typeof f==='string'?f.split(','):[],checked=integer(c),mismatches=integer(m);
+  const missing=integer(dm),extra=integer(de);
+  const results=items.filter(n=>n.getAttribute('data-mad4b-listing-item-kind')==='result');
+  const selector=['selectors_match','selector_mismatch'].includes(state)&&fs.length>0&&fs.length<=families.length&&
+   fs.every(x=>families.includes(x))&&new Set(fs).size===fs.length&&checked>0&&mismatches!==null&&mismatches<=checked&&
+   (state==='selectors_match')===(mismatches===0)?{state,families:fs,checked,mismatches}:null;
+  const delta=['exact_sequence','membership_differs','order_differs'].includes(deltaState)&&missing!==null&&extra!==null&&
+   (deltaState==='membership_differs')===(missing+extra>0)?{state:deltaState,missing,extra}:null;
+  return {page,result_count:results.length,query_count:integer(list.getAttribute('data-mad4b-query-result-count')),
+   bound_items:results.filter(n=>n.getAttribute('data-mad4b-listing-semantic-bound')==='1'&&n.getAttribute('data-mad4b-listing-identity-kind')==='post').length,selector,delta};
+ }
  function region(group){
   try{
    const providers=group.getProvider().toArray().filter(n=>n?.isConnected===true);
@@ -107,9 +125,9 @@ export function installFilterEventObserver(){
      position:positive(n.getAttribute('data-mad4b-listing-result-position')),
      expected:positive(n.getAttribute('data-mad4b-listing-expected-object')),
      actual:positive(n.getAttribute('data-post-id')),
-     match:n.getAttribute('data-mad4b-listing-source-match')
+     match:n.getAttribute('data-mad4b-listing-source-match'),identityKind:n.getAttribute('data-mad4b-listing-identity-kind'),semanticBound:n.getAttribute('data-mad4b-listing-semantic-bound')
     }));
-    listing={query,marker,page,token:list.getAttribute('data-mad4b-listing-filter-batch'),pages:list.getAttribute('data-mad4b-listing-filter-pages')==='0'?0:positive(list.getAttribute('data-mad4b-listing-filter-pages')),items,empty:list.matches('.jet-listing-not-found'),count:list.getAttribute('data-mad4b-query-result-count')};
+    listing={query,marker,page,semanticSignature:semanticSignature(list),token:list.getAttribute('data-mad4b-listing-filter-batch'),pages:list.getAttribute('data-mad4b-listing-filter-pages')==='0'?0:positive(list.getAttribute('data-mad4b-listing-filter-pages')),items,empty:list.matches('.jet-listing-not-found'),count:list.getAttribute('data-mad4b-query-result-count')};
    }
    return {provider,list,children,listing};
   }catch{return null;}
@@ -130,7 +148,7 @@ export function installFilterEventObserver(){
    results.every((x,i)=>x.position===i+1&&x.expected!==null&&x.expected===x.actual&&x.match==='1');
  }
  function sameItem(x,y){
-  return !!y&&x.node===y.node&&x.token===y.token&&x.pages===y.pages&&x.query===y.query&&x.page===y.page&&x.kind===y.kind&&x.count===y.count&&x.position===y.position&&x.expected===y.expected&&x.actual===y.actual&&x.match===y.match;
+  return !!y&&x.node===y.node&&x.token===y.token&&x.pages===y.pages&&x.query===y.query&&x.page===y.page&&x.kind===y.kind&&x.count===y.count&&x.position===y.position&&x.expected===y.expected&&x.actual===y.actual&&x.match===y.match&&x.identityKind===y.identityKind&&x.semanticBound===y.semanticBound;
  }
  function binding(row,end){
   const a=row.before?.listing,b=end?.listing;
@@ -176,17 +194,17 @@ export function installFilterEventObserver(){
     if(page!==1||pages!==0||!list.matches('.jet-listing-not-found')||
       list.getAttribute('data-mad4b-query-result-count')!=='0'||
       ![0,'0'].includes(response.pagination?.found_posts))return null;
-    return {token,page,pages,query,scope:owner.scope,items:[],empty:true};
+    return {token,page,pages,query,scope:owner.scope,items:[],empty:true,semanticSignature:semanticSignature(list)};
    }
    if(pages===0||list.matches('.jet-listing-not-found'))return null;
-   const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind'];
-   return {token,page,pages,query,scope:owner.scope,items:items.map(n=>fields.map(k=>n.getAttribute(k)))};
+   const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind','data-mad4b-listing-semantic-bound'];
+   return {token,page,pages,query,scope:owner.scope,items:items.map(n=>fields.map(k=>n.getAttribute(k))),semantic:semanticBatch(list,items,page),semanticSignature:semanticSignature(list)};
   }catch{return null;}
  }
  function exactRegion(a,b){
   return a&&b&&same(a,b)&&a.listing&&b.listing&&a.listing.query===b.listing.query&&
    a.listing.marker===b.listing.marker&&a.listing.page===b.listing.page&&a.listing.token===b.listing.token&&
-   a.listing.pages===b.listing.pages&&a.listing.count===b.listing.count&&a.listing.empty===b.listing.empty&&
+   a.listing.pages===b.listing.pages&&a.listing.semanticSignature===b.listing.semanticSignature&&a.listing.count===b.listing.count&&a.listing.empty===b.listing.empty&&
    a.listing.items.length===b.listing.items.length&&a.listing.items.every((x,i)=>sameItem(x,b.listing.items[i]));
  }
  function invalidateCoverage(key,group){
@@ -203,13 +221,13 @@ export function installFilterEventObserver(){
   if(!receipt||!b||row.generation!=='verified'||!['replace','append'].includes(verified)||
      receipt.query!==b.query||!exactRegion(row.after,end)){unknown();return;}
   const added=verified==='replace'?b.items:b.items.slice(row.before.listing.items.length);
-  const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind'];
+  const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind','data-mad4b-listing-semantic-bound'];
   if(added.length!==receipt.items.length||added.some((x,i)=>x.token!==receipt.token||x.pages!==receipt.pages||x.page!==receipt.page||
     fields.some((k,j)=>x.node.getAttribute(k)!==receipt.items[i][j]))){unknown();return;}
   if(verified==='replace'){
-   if(receipt.page!==1||b.token!==receipt.token||b.pages!==receipt.pages){unknown();return;}
+   if(receipt.page!==1||b.token!==receipt.token||b.pages!==receipt.pages||b.semanticSignature!==receipt.semanticSignature){unknown();return;}
    if(receipt.empty&&(!b.empty||b.count!=='0'||b.items.length||b.page!==1)){unknown();return;}
-   coverage.set(key,{group:row.group,state:'tracked',scope:receipt.scope,query:receipt.query,pages:receipt.pages,last:receipt.empty?0:1,tokens:new Set([receipt.token]),snapshot:end});
+   coverage.set(key,{group:row.group,state:'tracked',scope:receipt.scope,query:receipt.query,pages:receipt.pages,last:receipt.empty?0:1,tokens:new Set([receipt.token]),semantic:receipt.empty?[]:[receipt.semantic],snapshot:end});
    return;
   }
   if(previous?.state!=='tracked'||previous.group!==row.group||previous.scope!==receipt.scope||previous.query!==receipt.query||
@@ -217,6 +235,7 @@ export function installFilterEventObserver(){
    unknown();return;
   }
   previous.last=receipt.page;previous.tokens.add(receipt.token);previous.snapshot=end;
+  if(previous.semantic!==null){if(previous.semantic.length>=250)previous.semantic=null;else previous.semantic.push(receipt.semantic);}
  }
  function coverageSnapshot(){
   const rows=[];
@@ -226,6 +245,9 @@ export function installFilterEventObserver(){
    else rows.push({state:row.pages===0?'empty':row.last===row.pages?'covered':'partial',pages:row.pages,observed_pages:row.last});
   }
   return {groups:rows};
+ }
+ function semanticCoverageSnapshot(structure){
+  return {groups:[...coverage.values()].map((row,i)=>({batches:structure.groups[i]?.state==='unknown'?null:row.semantic??null}))};
  }
  function receive(kind,provider,queryId,options,response){
   try{
@@ -307,9 +329,10 @@ export function installFilterEventObserver(){
  window.__mad4bFilterEventObserver=()=>{
   const available=!!window.JetSmartFilters;
   const attached=bus!==null&&window.JetSmartFilters?.events===bus;
+  const structure=coverageSnapshot();
   return {contract:'mad4b.filter-event-observation.v1',available,attached,initialized,
    complete:complete&&(available?attached&&initialized:bus===null),events,completed,cancelled,without_update:withoutUpdate,
-   ambiguous,orphan,pending:groups.size,dom_changed:domChanged,dom_unchanged:domUnchanged,dom_unresolved:domUnresolved,append_verified:appendVerified,replace_verified:replaceVerified,listing_unresolved:listingUnresolved,listing_not_applicable:listingNotApplicable,generation:{attached:transportAttached,verified:generationVerified,stale:generationStale,unresolved:generationUnresolved},coverage:coverageSnapshot()};
+   ambiguous,orphan,pending:groups.size,dom_changed:domChanged,dom_unchanged:domUnchanged,dom_unresolved:domUnresolved,append_verified:appendVerified,replace_verified:replaceVerified,listing_unresolved:listingUnresolved,listing_not_applicable:listingNotApplicable,generation:{attached:transportAttached,verified:generationVerified,stale:generationStale,unresolved:generationUnresolved},coverage:structure,semantic_coverage:semanticCoverageSnapshot(structure)};
  };
 }
 
@@ -359,4 +382,31 @@ export function filterCoverageStatus(row){
  if(event!=='passed'||!Array.isArray(groups)||filterGenerationStatus(row)!=='passed')return 'unknown';
  if(!groups.length)return row.listing_not_applicable===row.completed?'not_applicable':'unknown';
  return groups.every(g=>g.state==='covered'||g.state==='empty')?'passed':'unknown';
+}
+
+// Covered transport pages are not necessarily semantically qualified pages.
+export function filterSemanticCoverageStatus(row){
+ const structural=filterCoverageStatus(row),groups=row.semantic_coverage?.groups,scopes=row.coverage?.groups;
+ if(structural==='not_observed'||structural==='not_applicable')return structural;
+ if(!Array.isArray(groups)||!Array.isArray(scopes)||groups.length!==scopes.length||filterGenerationStatus(row)!=='passed'||filterListingStatus(row)!=='passed')return 'unknown';
+ let uncertain=structural!=='passed',nonempty=0,failed=false;
+ for(let i=0;i<groups.length;i++){
+  const scope=scopes[i],batches=groups[i].batches;
+  if(scope.state==='empty'){if(!Array.isArray(batches)||batches.length)uncertain=true;continue;}
+  nonempty++;
+  if(!Array.isArray(batches)||batches.length!==scope.observed_pages||!batches.length){uncertain=true;continue;}
+  let family=null;
+  for(const [j,b] of batches.entries()){
+   const s=b.selector,d=b.delta;
+   if(b.page!==j+1||b.query_count!==b.result_count||b.result_count<1||b.bound_items!==b.result_count){uncertain=true;continue;}
+   if(s&&s.checked===b.result_count){
+    if(s.mismatches)failed=true;
+    const key=[...s.families].sort().join(',');
+    if(family!==null&&family!==key)uncertain=true;
+    family=key;
+   }else uncertain=true;
+   if(!d||d.state!=='exact_sequence'||d.missing||d.extra)uncertain=true;
+  }
+ }
+ return failed?'failed':uncertain?'unknown':nonempty?'passed':'not_applicable';
 }
