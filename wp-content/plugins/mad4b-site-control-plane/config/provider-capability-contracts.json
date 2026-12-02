@@ -803,7 +803,9 @@
             "elementor/list-widgets",
             "elementor/get-dynamic-tags",
             "elementor/validate-document",
-            "elementor/compare-documents"
+            "elementor/compare-documents",
+            "elementor/reconciliation-snapshot",
+            "elementor/plan-cross-site-reconciliation"
           ],
           "probes": [
             {

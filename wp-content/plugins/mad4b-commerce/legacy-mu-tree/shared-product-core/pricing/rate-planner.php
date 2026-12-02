@@ -6,6 +6,97 @@ final class MAD4B_Rate_Planner {
  const TYPE='mad4b_rate_plan';
  private static bool $writing=false;
  private static array $registeredAbilities=[];
+ /** Read-only component coverage; unknown costs are never counted as zero. */
+ public static function componentCostCoverage(array $components):array {
+  $known=[];$missing=[];$currencies=[];
+  foreach($components as $index=>$component){
+   $component=is_array($component)?$component:[];
+   $key=(string)($component['key']??$index);
+   if(array_key_exists($key,$known)||in_array($key,$missing,true)){
+    $base=$key;$key.='#'.$index;
+    while(array_key_exists($key,$known)||in_array($key,$missing,true))$key.='#'.$index;
+   }
+   $amount=$component['cost']??null;
+   $currency=$component['currency']??null;
+   if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||
+      !is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency)){
+    $missing[]=$key;continue;
+   }
+   $known[$key]=['cost'=>(string)$amount,'currency'=>$currency];
+   $currencies[$currency]=true;
+  }
+  $subtotal=null;
+  if(count($currencies)===1&&$known){
+   $minor=0;
+   foreach($known as $row){
+    $parts=explode('.',$row['cost'],2);
+    // Stay within the downstream company-profit preview's minor-unit bound.
+    if(strlen($parts[0])>7){$minor=null;break;}
+    $itemMinor=(int)$parts[0]*100+(int)str_pad($parts[1]??'',2,'0');
+    if($itemMinor>1000000000-$minor){$minor=null;break;}
+    $minor+=$itemMinor;
+   }
+   if($minor!==null)$subtotal=number_format($minor/100,2,'.','');
+  }
+  $status=!$known?'no_known_costs':(count($currencies)>1?'mixed_currencies':($subtotal===null?'cost_out_of_range':($missing?'partial_costs':'all_referenced_costs_known')));
+  return ['contract'=>'mad4b.component-cost-coverage.v1',
+   'status'=>$status,
+   'known_cost_subtotal'=>$subtotal,
+   'known'=>$known,'missing'=>$missing,'known_count'=>count($known),
+   'total_count'=>count($components),'complete'=>count($components)>0&&count($missing)===0&&$subtotal!==null,
+   'single_currency'=>count($currencies)===1?array_key_first($currencies):null,
+   'display_estimate_only'=>true,
+   'checkout_ready'=>false];
+ }
+ /** Both hotels and Nile cruises are accommodation; their cost engines differ. */
+ public static function accommodationStageKind(string $kind):bool {
+  return in_array($kind,['hotel','cruise'],true);
+ }
+ /** Only hotel lodging stages may consume the hotel-night cost normalization. */
+ public static function hotelStayStageEligible(string $kind,string $postType,string $priceUnit,bool $receiptQualified):bool {
+  return self::accommodationStageKind($kind)&&$kind==='hotel'&&$postType==='property-rates'&&$receiptQualified&&
+   in_array($priceUnit,['per_stay','per_room_night','per_person_night','per_person'],true);
+ }
+ /** Normalize one verified hotel rate for a double-occupancy stay. */
+ public static function stageStayCost($amount,string $unit,int $nights):?string {
+  if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||$nights<1||$nights>90)return null;
+  $factor=match($unit){'per_stay'=>1,'per_room_night'=>$nights,'per_person_night'=>$nights*2,'per_person'=>2,default=>0};
+  if(!$factor)return null;
+  $parts=explode('.',(string)$amount,2);
+  if(strlen($parts[0])>7)return null;
+  $minor=((int)$parts[0]*100+(int)str_pad($parts[1]??'',2,'0'))*$factor;
+  return $minor>0&&$minor<=1000000000?number_format($minor/100,2,'.',''):null;
+ }
+ /** Apply the existing company profit preview to known costs only. */
+ public static function partialCostPricePreview(array $coverage):array {
+  $result=['status'=>'unavailable','amount'=>null,'currency'=>null,
+   'partial'=>true,'checkout_ready'=>false,'commercial_approved'=>false];
+  $subtotal=$coverage['known_cost_subtotal']??null;
+  if(($coverage['status']??'')==='mixed_currencies'){$result['status']='mixed_currencies';return $result;}
+  if(($coverage['status']??'')==='cost_out_of_range'){$result['status']='cost_out_of_range';return $result;}
+  $currency=$coverage['single_currency']??null;
+  if(!is_string($subtotal)||!is_string($currency)||
+     !preg_match('/^[0-9]+\.[0-9]{2}$/D',$subtotal)||
+     !preg_match('/^[A-Z]{3}$/D',$currency))return $result;
+  if(!class_exists('MAD4B_Company_Global_Profit_V1',false)||
+     !is_callable(['MAD4B_Company_Global_Profit_V1','preview'])){
+   $result['status']='profit_provider_missing';return $result;
+  }
+  $parts=explode('.',$subtotal,2);
+  if(strlen($parts[0])>7){$result['status']='cost_out_of_range';return $result;}
+  $minor=(int)$parts[0]*100+(int)$parts[1];
+  if($minor<1||$minor>1000000000){$result['status']='cost_out_of_range';return $result;}
+  $quote=MAD4B_Company_Global_Profit_V1::preview($minor,$currency);
+  if(is_wp_error($quote)){$result['status']=$quote->get_error_code();return $result;}
+  $selling=$quote['indicative_selling_price_minor']??null;
+  if(!is_int($selling)||$selling<1){$result['status']='profit_preview_amount_missing';return $result;}
+  $result['status']='estimated_from_known_costs';
+  $result['amount']=number_format($selling/100,2,'.','');
+  $result['currency']=$currency;
+  $result['company_profit_preview']=$quote;
+  $result['partial']=empty($coverage['complete'])||empty($coverage['package_cost_complete']);
+  return $result;
+ }
  public static function allowed():bool {if(get_current_user_id()&&get_user_meta(get_current_user_id(),'mad4b_company_suspension_v1',true))return false;return class_exists('MAD4B_Lifecycle_Access')&&MAD4B_Lifecycle_Access::can('commerce_manage_pricing');}
  private static function date($v):bool {if(!is_string($v)||!preg_match('/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/D',$v))return false;$d=is_string($v)?DateTimeImmutable::createFromFormat('!Y-m-d',$v,new DateTimeZone('UTC')):false;return $d&&$d->format('Y-m-d')===$v;}
  public static function canonical(int $id,string $type):int {return (int)apply_filters('wpml_object_id',$id,$type,true,apply_filters('wpml_default_language',null));}
@@ -221,6 +312,104 @@ final class MAD4B_Rate_Planner {
           $typed=BookingExperience\tour_stay_source_assignment($tour,(int)$package,$w['from']);
           $c['package_stage_review']['typed_assignment_preview']=is_wp_error($typed)?['error'=>$typed->get_error_code(),'checkout_ready'=>false]:$typed;
        }
+       // Display-only coverage reads the existing stage source references. A
+       // reference amount is not an approved composition or booking quote.
+       $coverageRows=[];
+       foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
+          $rate=(int)($stage['cost_rate_id']??0);
+          // Only an explicitly typed, verified cost may enter a subtotal.
+          // Supported hotel units are normalized to stage nights and two adults.
+          // Other component types remain missing until composed by their provider.
+          // Stay-stage normalization is hotel-specific. Property-rates remain
+          // available to other property/service types through their own pricing
+          // components; meals and venues must not inherit a nightly multiplier.
+          $valid=$rate>0&&self::hotelStayStageEligible(
+             (string)($stage['kind']??''),
+             (string)get_post_type($rate),
+             (string)get_post_meta($rate,'prop_price_unit',true),
+             (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true))&&
+             get_post_status($rate)==='publish'&&
+             (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
+             (string)get_post_meta($rate,'stop_sale',true)==='0'&&
+             !get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)&&
+             !get_post_meta($rate,'_shared_generation_supplier_proposal',true);
+          $stageCost=$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null;
+          $native=(array)($stage['native_component_review']??[]);
+          $double=(array)($native['cohorts']['double']??[]);
+          $nativeCostUsed=false;
+          if(in_array((string)($stage['kind']??''),['cruise','sleeper_train'],true)&&
+             ($native['native_assignment_verified']??false)===true&&
+             ($double['receipt_qualified']??false)===true&&
+             empty($native['blockers'])&&isset($double['composed_reference_cost'],$double['composed_reference_currency'])){
+             $stageCost=$double['composed_reference_cost'];
+             $nativeCostUsed=true;
+          }
+          $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
+             'cost'=>$stageCost,
+             'currency'=>$stageCost!==null?($nativeCostUsed?($double['composed_reference_currency']??null):get_post_meta($rate,'currency',true)):null];
+       }
+       // Keep non-hotel source readiness visible without treating an uncomposed
+       // cabin/rail reference as a complete package-stage cost.
+       $nonHotelGaps=[];
+       foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
+          $kind=(string)($stage['kind']??'');
+          if(!in_array($kind,['cruise','sleeper_train'],true))continue;
+          $review=(array)($stage['native_component_review']??[]);
+          $double=(array)($review['cohorts']['double']??[]);
+          $nativeReady=($double['reference_cost_available']??false)===true&&
+             ($double['receipt_qualified']??false)===true&&
+             ($review['native_assignment_verified']??false)===true&&
+             empty($review['blockers'])&&
+             isset($double['composed_reference_cost'],$double['composed_reference_currency']);
+          $nonHotelGaps[]=['stage_key'=>(string)($stage['key']??$stageIndex),
+             'kind'=>$kind,
+             'reference_cost_available'=>($double['reference_cost_available']??false)===true,
+             'receipt_qualified'=>($double['receipt_qualified']??false)===true,
+             'native_assignment_verified'=>($review['native_assignment_verified']??false)===true,
+             'blockers'=>array_values((array)($review['blockers']??[])),
+             'cost_included_in_subtotal'=>$nativeReady,
+             'status'=>$nativeReady?'verified_cost_included':((($double['reference_cost_available']??false)!==true
+                ?'supplier_cost_reference_missing'
+                :(($double['receipt_qualified']??false)!==true
+                   ?'supplier_cost_receipt_unqualified'
+                   :(($review['native_assignment_verified']??false)!==true
+                      ?'native_stage_assignment_unverified'
+                      :'requires_native_stage_cost_composition'))))];
+       }
+       // Rechecks must observe changes in source cost amounts and status,
+       // even when the stage assignment itself has not changed.
+       $sourceEvidence=[];
+       foreach((array)($stageReview['stages']??[]) as $stage){
+          $rate=(int)($stage['cost_rate_id']??0);
+          $sourceEvidence[]=['stage_key'=>$stage['key']??'',
+             'nights'=>(int)($stage['nights']??0),
+             'double_receipt_qualified'=>($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true,
+             'native_component_evidence_sha256'=>isset($stage['native_component_review'])?hash('sha256',wp_json_encode($stage['native_component_review'])):null,
+             'native_assignment_evidence_sha256'=>$stage['native_assignment_evidence_sha256']??null,
+             'rate_id'=>$rate,
+             'status'=>$rate?get_post_status($rate):null,
+             'kind'=>$rate?get_post_meta($rate,'mad4b_rate_price_kind_v1',true):null,
+             'unit'=>$rate?get_post_meta($rate,'prop_price_unit',true):null,
+             'amount'=>$rate?get_post_meta($rate,'base_amount',true):null,
+             'currency'=>$rate?get_post_meta($rate,'currency',true):null,
+             'stop_sale'=>$rate?get_post_meta($rate,'stop_sale',true):null];
+       }
+       $c['package_stage_review']['cost_source_digest']=hash('sha256',wp_json_encode($sourceEvidence));
+       $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
+       $c['package_stage_review']['cost_coverage']['basis']='verified_double_occupancy_stage_cost_reference_only';
+       $c['package_stage_review']['cost_coverage']['package_cost_complete']=false;
+       $c['package_stage_review']['cost_coverage']['package_cost_scope']='lodging_stages_only_excludes_transport_guides_activities_and_extras';
+       $c['package_stage_review']['cost_coverage']['non_hotel_stage_gaps']=$nonHotelGaps;
+       // These costs are not in lodging stage coverage. A published guide policy
+       // is not proof of guide days, assignment or supplier availability.
+       $c['package_stage_review']['cost_coverage']['excluded_components']=[
+          'ground_transport'=>['status'=>'composition_not_verified','included_in_subtotal'=>false],
+          'guides'=>['status'=>'guided_days_and_assignment_not_verified','included_in_subtotal'=>false],
+          'activities'=>['status'=>'supplier_cost_composition_not_verified','included_in_subtotal'=>false],
+          'extras'=>['status'=>'supplier_cost_composition_not_verified','included_in_subtotal'=>false],
+       ];
+
+       $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
           $c['input']=null;
@@ -466,7 +655,22 @@ final class MAD4B_Rate_Planner {
  }
  public static function page():void {
   if(!self::allowed())wp_die('Forbidden',403);echo '<div class="wrap"><h1>Commercial Rate Plan</h1><p>Generate available draft prices and unpriced proposals. Missing evidence becomes a MAD4B gap; no Rate is published.</p>';
-  if(($_SERVER['REQUEST_METHOD']??'')==='POST'){check_admin_referer('mad4b_rate_plan');$raw=wp_unslash($_POST);$ids=array_filter(array_map('trim',explode(',',(string)($raw['tour_ids']??''))));$p=self::plan(['tour_ids'=>array_values($ids),'from'=>$raw['from']??'','to'=>$raw['to']??'','locale_mode'=>$raw['locale_mode']??'inherit','auto_recheck'=>isset($raw['auto_recheck']),'accommodation'=>$raw['accommodation']??'auto']);if(is_wp_error($p))echo '<p>'.esc_html($p->get_error_code()).'</p>';else {$r=self::persist($p,($raw['operation']??'')==='generate');echo '<pre>'.esc_html(wp_json_encode(is_wp_error($r)?['error'=>$r->get_error_code()]:$r,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';}}
+  if(($_SERVER['REQUEST_METHOD']??'')==='POST'){check_admin_referer('mad4b_rate_plan');$raw=wp_unslash($_POST);$ids=array_filter(array_map('trim',explode(',',(string)($raw['tour_ids']??''))));$p=self::plan(['tour_ids'=>array_values($ids),'from'=>$raw['from']??'','to'=>$raw['to']??'','locale_mode'=>$raw['locale_mode']??'inherit','auto_recheck'=>isset($raw['auto_recheck']),'accommodation'=>$raw['accommodation']??'auto']);if(is_wp_error($p))echo '<p>'.esc_html($p->get_error_code()).'</p>';else {$operation=(string)($raw['operation']??'preview');
+   if($operation==='preview'){
+    $rows=[];
+    foreach($p['candidates'] as $candidate){
+     $review=$candidate['package_stage_review']??[];
+     if(!$review)continue;
+     $rows[]=['tour_id'=>$candidate['tour_id'],'package_id'=>$candidate['package_id'],
+      'window'=>$candidate['window'],'state'=>$candidate['state'],
+      'cost_coverage'=>$review['cost_coverage']??null,
+      'indicative_price'=>$review['partial_cost_price_preview']??null,
+      'checkout_ready'=>false];
+    }
+    $r=['counts'=>$p['counts'],'package_cost_previews'=>$rows,
+     'notice'=>'Indicative only: incomplete sources are excluded; no rate is published or checkout enabled.'];
+   }else $r=self::persist($p,$operation==='generate');
+   echo '<pre>'.esc_html(wp_json_encode(is_wp_error($r)?['error'=>$r->get_error_code()]:$r,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';}}
   echo '<h2>MAD4B planning gaps</h2><table class="widefat striped"><tr><th>Tour</th><th>Gap</th><th>Owner group</th><th>Boards task</th></tr>';foreach((array)get_option(MAD4B_SCP_Content_Readiness_Alerts::STORE,[]) as $gap)if(($gap['source']??'')===self::SOURCE&&($gap['status']??'open')!=='resolved'&&current_user_can('edit_post',(int)$gap['object_id']))echo '<tr><td><a href="'.esc_url(get_edit_post_link((int)$gap['object_id'])).'">#'.(int)$gap['object_id'].'</a></td><td>'.esc_html($gap['label']).'</td><td>'.esc_html($gap['source_evidence']['owner_group']??'pricing').'</td><td>'.(int)($gap['board_task_id']??0).'</td></tr>';echo '</table>';
   echo '<form method="post">';wp_nonce_field('mad4b_rate_plan');echo '<p>Tour IDs (comma-separated; empty means all published Tour families) <input name="tour_ids"></p><p>From <input type="date" name="from" required value="'.esc_attr(wp_date('Y-m-d')).'"> To <input type="date" name="to" required value="'.esc_attr(wp_date('Y-m-d',strtotime('+1 year'))).'"></p><p><select name="accommodation"><option value="auto">Accommodation: only native linked stay evidence</option><option value="include">Plan accommodation explicitly</option><option value="exclude">No accommodation in this plan</option></select></p><p><select name="locale_mode"><option value="inherit">Shared commercial price family</option><option value="independent">Independent published language variants</option></select></p><p><label><input type="checkbox" name="auto_recheck" value="1">Recheck after source data or policy changes</label></p><button class="button" name="operation" value="preview">Review plan and gaps</button> <button class="button button-primary" name="operation" value="generate">Generate draft Rates</button></form></div>';
  }

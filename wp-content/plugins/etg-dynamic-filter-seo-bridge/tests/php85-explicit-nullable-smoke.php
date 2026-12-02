@@ -63,7 +63,7 @@ if ( ($argv[1] ?? '') === '--candidate' ) {
         $expected[$relative] = $row['sha256'];
         $changed[$relative] = true;
     }
-    if (array_keys($changed) !== array('includes/Acceptance/LiveAcceptanceProvider.php','includes/Acceptance/VerdictReducer.php')
+    if (array_keys($changed) !== array('includes/Acceptance/LiveAcceptanceProvider.php','includes/Acceptance/VerdictReducer.php','includes/Config/Configuration.php','includes/Config/ProfileRegistryNormalizationTrait.php','includes/Context/FilterContextBuilder.php','includes/Diagnostics/InventoryProfilePlanner.php')
         || $candidate['files'] !== $expected) {
         throw new RuntimeException('ETG source candidate scope drift');
     }

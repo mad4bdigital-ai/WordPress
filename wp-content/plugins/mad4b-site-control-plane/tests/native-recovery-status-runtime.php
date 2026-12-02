@@ -51,6 +51,7 @@ $check( ! is_wp_error( $status ) && $status['site_profile_staging_enrolled'] && 
 // pretend to be an enrolled Staging acceptance.
 MAD4B_SCP_Site_Profile::$bound = false;
 $unbound = MAD4B_SCP_Native_Runtime_Diagnostics::status();
+$check( true === $unbound['local_diagnostics_available'] && false === $unbound['local_diagnostics_require_site_profile'], 'local diagnosis independent of identity' );
 $check( is_array( $unbound ) && false === $unbound['read_only_scope_ready']
     && false === $unbound['site_profile_staging_enrolled']
     && false === $unbound['paired_probe']['available'],

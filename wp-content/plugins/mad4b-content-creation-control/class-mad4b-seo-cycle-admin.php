@@ -3,7 +3,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_SEO_Cycle_Admin {
     const SLUG='mad4b-seo-cycle';
     public static function boot(){
-        if(wp_get_environment_type()!=='staging')return;
+
         add_action('admin_menu',[__CLASS__,'menu'],100);
         add_action('admin_post_mad4b_seo_cycle_apply',[__CLASS__,'apply_form']);
         add_action('admin_post_mad4b_seo_image_apply',[__CLASS__,'apply_image_form']);

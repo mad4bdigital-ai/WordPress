@@ -1,0 +1,180 @@
+{
+  "scope": "All Royal Egypt staging",
+  "audit_source_utc": "2026-11-30T01:12:00.596580+00:00",
+  "live_mu_files": 56,
+  "wordpress_plugin_entries": 199,
+  "policy": "capability-driven",
+  "overlap_count": 15,
+  "overlaps": [
+    {
+      "mu_file": "mad4b-ai-grant-rest-review.php",
+      "regular_plugin_candidates": [
+        "review-widgets-for-tripadvisor",
+        "mad4b-authority-reviews-classifier"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-are-header-mega-layout.php",
+      "regular_plugin_candidates": [
+        "insert-headers-and-footers",
+        "jet-engine-layout-switcher",
+        "header-footer-elementor"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-country-aware-home-headings.php",
+      "regular_plugin_candidates": [
+        "mad4b-country-switcher"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-destination-contents-widget.php",
+      "regular_plugin_candidates": [
+        "etg-destinations-compat",
+        "destinations-compatibility",
+        "review-widgets-for-tripadvisor"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-destination-navigation.php",
+      "regular_plugin_candidates": [
+        "etg-destinations-compat",
+        "destinations-compatibility"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-header-destination-countries.php",
+      "regular_plugin_candidates": [
+        "etg-destinations-compat",
+        "insert-headers-and-footers",
+        "destinations-compatibility",
+        "header-footer-elementor"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-header-tour-types.php",
+      "regular_plugin_candidates": [
+        "insert-headers-and-footers",
+        "header-footer-elementor"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-home-attractions-filter.php",
+      "regular_plugin_candidates": [
+        "jet-smart-filters-advanced-date-filter-master",
+        "dynamic-filter-seo-bridge",
+        "jet-engine-items-number-filter",
+        "jet-smart-filters-astra-master",
+        "jet-smart-filters"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-home-country-context.php",
+      "regular_plugin_candidates": [
+        "support-context-bridge",
+        "mad4b-country-switcher",
+        "jet-engine-custom-contexts-master"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-home-destination-activation.php",
+      "regular_plugin_candidates": [
+        "etg-destinations-compat",
+        "destinations-compatibility"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-site-local-cron-runtime-v1.php",
+      "regular_plugin_candidates": [
+        "mad4b-persistent-site-shell",
+        "sitepress-multilingual-cms",
+        "mad4b-site-control-plane",
+        "astra-pro-sites",
+        "admin-site-enhancements"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-taxonomy-faq-readiness.php",
+      "regular_plugin_candidates": [
+        "bulk-taxonomy-editor",
+        "mad4b-wpml-taxonomy-parity"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-taxonomy-faq-runtime.php",
+      "regular_plugin_candidates": [
+        "bulk-taxonomy-editor",
+        "mad4b-wpml-taxonomy-parity"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-taxonomy-faq-settings.php",
+      "regular_plugin_candidates": [
+        "bulk-taxonomy-editor",
+        "mad4b-wpml-taxonomy-parity"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    },
+    {
+      "mu_file": "mad4b-taxonomy-faq-source.php",
+      "regular_plugin_candidates": [
+        "bulk-taxonomy-editor",
+        "mad4b-wpml-taxonomy-parity"
+      ],
+      "classification": "unverified_name_or_semantic_overlap",
+      "action": "retain_until_hook_and_dependency_comparison",
+      "deletion_authorized": false
+    }
+  ],
+  "verified_duplicate_deletions": 0,
+  "next_checks": [
+    "compare registered hooks and callbacks",
+    "compare activation and load order",
+    "verify WPML and Elementor behavior",
+    "verify plugin active state and dependencies",
+    "check Abilities category registration before use",
+    "check PHP 8.5 deprecations"
+  ],
+  "safety": "No MU file or regular plugin was disabled or deleted"
+}

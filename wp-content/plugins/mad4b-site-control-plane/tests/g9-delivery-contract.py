@@ -55,6 +55,7 @@ def exact_scope(value: object, label: str) -> None:
 require(BASE.is_dir(), "G9_REPOSITORY_ROOT_UNRESOLVED")
 require((ROOT / WORKFLOW).is_file(), "G9_REPOSITORY_WORKFLOW_UNAVAILABLE")
 workflow_contract = runpy.run_path(str(BASE / "tests/g9-security-source-contract.py"))
+workflow_proof = runpy.run_path(str(ROOT / "tools/feature007_g9_reviewed_workflow.py"))["admitted"]
 require(workflow_contract["WORKFLOW"] == WORKFLOW and workflow_contract["WORKFLOW_JOB"] == WORKFLOW_JOB,
         "G9_WORKFLOW_JOB_BINDING_DRIFT")
 workflow_contract["verify_g9_workflow"]()
@@ -108,7 +109,11 @@ for record in records:
     data = source_bytes(path)
     require(path in inventory and path not in fingerprinted, "G9_FINGERPRINT_INVENTORY_DRIFT:" + path)
     fingerprinted.add(path)
+    reviewed_g9_source = path in (WORKFLOW, VALIDATOR) and workflow_proof(
+        ROOT, path, record["sha256"], record.get("bytes"), data
+    )
     reviewed_successor = (
+        reviewed_g9_source or
         is_exact_reviewed_successor(ROOT, path, data) or
         is_exact_historical_test_successor(ROOT, path, data, record["sha256"], record.get("bytes")) or
         is_exact_ci_history_checkout_successor(ROOT, path, data, record["sha256"], record.get("bytes"))
@@ -119,6 +124,15 @@ for record in records:
     require(type(record["bytes"]) is int and record["bytes"] > 0
             and (record["bytes"] == len(data) or reviewed_successor),
             "G9_SOURCE_BYTES_DRIFT:" + path)
+    if reviewed_g9_source:
+        require(not workflow_proof(ROOT, path, record["sha256"], record["bytes"], data + b"unreviewed"),
+                "G9_REVIEWED_WORKFLOW_TAMPER_ACCEPTED")
+        require(not workflow_proof(ROOT, path, "0" * 64, record["bytes"], data),
+                "G9_REVIEWED_WORKFLOW_ARCHIVE_SHA_FORGERY")
+        require(not workflow_proof(ROOT, path, record["sha256"], record["bytes"] + 1, data),
+                "G9_REVIEWED_WORKFLOW_ARCHIVE_SIZE_FORGERY")
+        require(not workflow_proof(ROOT, path + ".foreign", record["sha256"], record["bytes"], data),
+                "G9_REVIEWED_WORKFLOW_FOREIGN_PATH")
     if reviewed_successor:
         require(not is_exact_reviewed_successor(ROOT, path, data + b"unreviewed"),
                 "G9_SOURCE_SUCCESSOR_FAIL_CLOSED:" + path)

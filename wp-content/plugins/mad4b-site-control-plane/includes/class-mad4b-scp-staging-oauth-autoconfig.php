@@ -26,6 +26,21 @@ final class MAD4B_SCP_Staging_OAuth_Autoconfig {
 	private static $bootstrapped = false;
 	private static $admin_actions_booted = false;
 	private static $status = array();
+	private static $dynamic_subject_policy = false;
+
+	/** Local delegated sessions use native WP account identity, not a profile allowlist. */
+	public static function dynamic_subject_policy() {
+		return self::$dynamic_subject_policy;
+	}
+
+	private static function native_subject_policy_available() {
+		return class_exists( 'MAD4B_SCP_Delegation_Mode', false )
+			&& MAD4B_SCP_Delegation_Mode::DELEGATED === MAD4B_SCP_Delegation_Mode::selected_mode()
+			&& ! defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS' )
+			&& ! defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECT_BINDINGS' )
+			&& ! defined( 'MAD4B_MCP_OAUTH_WP_USER_ID' )
+			&& ! defined( 'MAD4B_MCP_OAUTH_WP_USER_BY_ISSUER' );
+	}
 
 	public static function boot_admin_actions_early() {
 		self::boot_admin_actions();
@@ -318,6 +333,7 @@ final class MAD4B_SCP_Staging_OAuth_Autoconfig {
 			if ( '' !== $configured_local_issuer && ! hash_equals( $issuer, $configured_local_issuer ) ) return new WP_Error( 'explicit_local_oauth_issuer_conflict', 'Explicit local OAuth issuer conflicts with the enrolled Site Profile issuer.' );
 		}
 
+		if ( self::native_subject_policy_available() ) return array( 'issuer' => $issuer, 'user_ids' => array(), 'owner_user_id' => 0 );
 		$user_ids = MAD4B_SCP_Site_Profile::oauth_user_ids();
 		$user_ids = array_values( array_unique( array_filter( array_map( 'absint', $user_ids ) ) ) );
 		if ( empty( $user_ids ) ) return new WP_Error( 'site_profile_subject_unavailable', 'Site Profile has no OAuth users.' );
@@ -330,7 +346,8 @@ final class MAD4B_SCP_Staging_OAuth_Autoconfig {
 	private static function apply_local_oauth_configuration( $issuer, array $user_ids, $primary_user_id, $production = false ) {
 		$subjects = array_values( array_map( static function ( $user_id ) { return 'user:' . absint( $user_id ); }, $user_ids ) );
 		$primary_user_id = absint( $primary_user_id );
-		if ( $primary_user_id < 1 || ! in_array( $primary_user_id, array_map( 'absint', $user_ids ), true ) ) return new WP_Error( 'site_profile_admin_owner_required', 'Primary OAuth owner must be one of the enrolled users.' );
+		$dynamic = empty( $user_ids ) && 0 === $primary_user_id && self::native_subject_policy_available();
+		if ( ! $dynamic && ( $primary_user_id < 1 || ! in_array( $primary_user_id, array_map( 'absint', $user_ids ), true ) ) ) return new WP_Error( 'site_profile_admin_owner_required', 'Primary OAuth owner must be one of the enrolled users.' );
 
 		if ( defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS' ) ) {
 			$configured = self::normalize_subjects( constant( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS' ) );
@@ -391,16 +408,19 @@ final class MAD4B_SCP_Staging_OAuth_Autoconfig {
 		if ( ! defined( 'MAD4B_MCP_OAUTH_ENABLED' ) ) define( 'MAD4B_MCP_OAUTH_ENABLED', true );
 		if ( ! defined( 'MAD4B_MCP_LOCAL_OAUTH_ENABLED' ) ) define( 'MAD4B_MCP_LOCAL_OAUTH_ENABLED', true );
 		if ( ! defined( 'MAD4B_MCP_OAUTH_MODE' ) ) define( 'MAD4B_MCP_OAUTH_MODE', 'local' );
-		if ( ! defined( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) ) define( 'MAD4B_MCP_OAUTH_WP_USER_ID', $primary_user_id );
-		if ( ! defined( 'MAD4B_MCP_OAUTH_WP_USER_BY_ISSUER' ) ) define( 'MAD4B_MCP_OAUTH_WP_USER_BY_ISSUER', array( $issuer => $primary_user_id ) );
-		if ( ! defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS' ) ) define( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS', $subjects );
-		if ( ! defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECT_BINDINGS' ) ) define( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECT_BINDINGS', array( $issuer => $subjects ) );
+		if ( ! $dynamic ) {
+			if ( ! defined( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) ) define( 'MAD4B_MCP_OAUTH_WP_USER_ID', $primary_user_id );
+			if ( ! defined( 'MAD4B_MCP_OAUTH_WP_USER_BY_ISSUER' ) ) define( 'MAD4B_MCP_OAUTH_WP_USER_BY_ISSUER', array( $issuer => $primary_user_id ) );
+			if ( ! defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS' ) ) define( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECTS', $subjects );
+			if ( ! defined( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECT_BINDINGS' ) ) define( 'MAD4B_MCP_OAUTH_ALLOWED_SUBJECT_BINDINGS', array( $issuer => $subjects ) );
+		}
 		if ( $production ) {
 			if ( defined( 'MAD4B_MCP_LOCAL_OAUTH_PRODUCTION_APPROVED' ) && true !== constant( 'MAD4B_MCP_LOCAL_OAUTH_PRODUCTION_APPROVED' ) ) return new WP_Error( 'explicit_local_oauth_production_disabled', 'Production local OAuth is explicitly disabled.' );
 			if ( defined( 'MAD4B_MCP_OAUTH_PRODUCTION_APPROVED' ) && true !== constant( 'MAD4B_MCP_OAUTH_PRODUCTION_APPROVED' ) ) return new WP_Error( 'explicit_resource_oauth_production_disabled', 'Production OAuth resource bridge is explicitly disabled.' );
 			if ( ! defined( 'MAD4B_MCP_LOCAL_OAUTH_PRODUCTION_APPROVED' ) ) define( 'MAD4B_MCP_LOCAL_OAUTH_PRODUCTION_APPROVED', true );
 			if ( ! defined( 'MAD4B_MCP_OAUTH_PRODUCTION_APPROVED' ) ) define( 'MAD4B_MCP_OAUTH_PRODUCTION_APPROVED', true );
 		}
+		self::$dynamic_subject_policy = $dynamic;
 		return true;
 	}
 

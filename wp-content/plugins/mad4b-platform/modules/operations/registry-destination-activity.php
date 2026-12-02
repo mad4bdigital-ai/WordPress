@@ -3,6 +3,15 @@
 defined('ABSPATH')||exit;
 // Content-type and empty-state guards remain active when commerce is disabled.
 
+/** Match the site's canonical WPML taxonomy, not a hard-coded language. */
+function registry_destination_activity_canonical_term(int $id):int {
+    if($id<1)return 0;
+    $language=(string)apply_filters('wpml_default_language','');
+    if($language==='')$language=(string)strtok(get_locale(),'_-');
+    $canonical=(int)apply_filters('wpml_object_id',$id,'destinations',false,$language);
+    $term=$canonical>0?get_term($canonical,'destinations'):null;
+    return $term instanceof WP_Term && $term->taxonomy==='destinations'?$canonical:0;
+}
 function registry_destination_activity_term_ready(int $term_id):bool{
 	$term=get_term($term_id,'destinations');
 	if(!$term instanceof WP_Term)return false;
@@ -23,20 +32,22 @@ function registry_destination_activity_term_ready(int $term_id):bool{
 	}
 	$active=get_option('destination-activation',[]);
 	if(!is_array($active))return false;
-	// Approval checklists are stored against canonical English taxonomy terms.
+	// Approval checklists use the configured canonical taxonomy language.
 	// Still validate public flags independently on the displayed WPML chain.
-	$canonical=static fn($id)=>(int)(apply_filters('wpml_object_id',$id,'destinations',false,'en')?:$id);
-	foreach($countries as $id)if(!in_array($canonical($id),array_map('intval',(array)($active['active_countries']??[])),true))return false;
-	foreach($continents as $id)if(!in_array($canonical($id),array_map('intval',(array)($active['active_continents']??[])),true))return false;
+	$canonical=static fn($id)=>registry_destination_activity_canonical_term((int)$id);
+	foreach($countries as $id)if(!$canonical($id)||!in_array($canonical($id),array_map('intval',(array)($active['active_countries']??[])),true))return false;
+	foreach($continents as $id)if(!$canonical($id)||!in_array($canonical($id),array_map('intval',(array)($active['active_continents']??[])),true))return false;
 	return count($countries)<=1 && count($continents)===1;
 }
 function registry_destination_activity_term_matches_post(int $post_id,int $term_id):bool{
 	$assigned=wp_get_post_terms($post_id,'destinations',['fields'=>'ids']);
 	if(is_wp_error($assigned))return false;
-	$canonical=static fn($id)=>(int)(apply_filters('wpml_object_id',$id,'destinations',false,'en')?:$id);
+	$canonical=static fn($id)=>registry_destination_activity_canonical_term((int)$id);
 	$target=$canonical($term_id);
+	if(!$target)return false;
 	foreach($assigned as $id){
 		$id=$canonical((int)$id);
+		if(!$id)continue;
 		if($id===$target||in_array($target,array_map('intval',get_ancestors($id,'destinations','taxonomy')),true))return true;
 	}
 	return false;
@@ -81,7 +92,7 @@ function registry_destination_activity_current_term():int{
 function registry_destination_activity_link(int $extra_id):string{
 	$term=registry_destination_activity_current_term();
 	$parent=$term?registry_destination_activity_parent($extra_id,$term):0;
-	return $parent?registry_extra_trip_view_tour_url($extra_id,$parent):'';
+	return $parent&&function_exists('registry_extra_trip_view_tour_url')?registry_extra_trip_view_tour_url($extra_id,$parent):'';
 }
 add_filter('jet-engine/listing/grid/posts-query-args',static function($args,$renderer,$settings){
 	if(($settings['_element_id']??'')!=='registry_destination_activity_grid')return $args;

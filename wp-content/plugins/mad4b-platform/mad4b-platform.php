@@ -1,18 +1,133 @@
 <?php
 /**
  * Plugin Name: MAD4B Platform
- * Description: Central-only control plane, site services, diagnostics and integrations modules.
- * Version: 0.2.3
+ * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
+ * Version: 0.2.15
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
 // Runtime modules are loaded early from the one MU bootstrap, in original
 // order, to preserve authority and inter-module dependencies. This plugin
-// supplies the inventory/Settings surface, not a second module-loader.
+// supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.3';
+ public const VERSION='0.2.15';
  public static function installed():bool {return true;}
 }
 
 // Read-only operational inventory, no write or module-disable endpoints.
 require_once __DIR__ . '/includes/class-mad4b-module-registry-admin.php';
+
+// Transitional native owner of the original local lifecycle protection.
+// Existing MU deployments retain the early owner and its original order.
+add_action('plugins_loaded', static function (): void {
+    if (class_exists('MAD4B_Lifecycle_Access', false) || did_action('init')) return;
+    if (!class_exists('MAD4B_Commerce_Modules_V1', false)
+        || !class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)
+        || MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
+    if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+    $file = __DIR__.'/modules/authority/003-mad4b-lifecycle-access.php';
+    if (is_file($file) && is_readable($file)) require_once $file;
+}, 6);
+
+require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_hierarchy_tags'], 9);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_taxonomy_archive_tag'], 9);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_brand_tags'], 111);
+// The original Commerce selection view owner is not a checkout grant.
+add_action('plugins_loaded', static function (): void {
+    if (!class_exists('MAD4B_Commerce_Modules_V1', false)
+        || !class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)
+        || MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce'
+        || class_exists('MAD4B_MU_File_Resolver_V1', false)
+        || did_action('wp_enqueue_scripts')) return;
+    $file = __DIR__.'/modules/compat/local-presentation-selection-registry-v1.php';
+    if (is_readable($file)) require_once $file;
+}, 8);
+
+// Load the original WPML reconciliation owner before its plugins_loaded boot.
+// Retain a pre-existing MU owner; discovery is independent of write opt-in.
+add_action('plugins_loaded', static function (): void {
+    if (!defined('ICL_SITEPRESS_VERSION') || class_exists('MAD4B_WPML_Design_Reconciliation_V1', false)
+        || did_action('init')) return;
+    $file=__DIR__.'/modules/presentation/349-mad4b-wpml-design-reconciliation.php';
+    if (is_readable($file)) require_once $file;
+}, 60);
+
+add_action('plugins_loaded', static function (): void {
+    if (!defined('ICL_SITEPRESS_VERSION') || did_action('init')) return;
+    foreach ([
+        'MAD4B_Elementor_Localization_V1'=>'301-mad4b-elementor-localization.php',
+        'MAD4B_Elementor_Style_Parity_V1'=>'305-mad4b-elementor-style-parity.php',
+        'MAD4B_WPML_ContentJob_Adapter'=>'350-wpml-job-adapter.php',
+        'MAD4B_WPML_Translation_Need_V1'=>'351-mad4b-wpml-translation-need.php',
+        'MAD4B_WPML_Technical_Copy_V1'=>'352-mad4b-wpml-technical-copy.php',
+        'MAD4B_WPML_Section_Content_Jobs'=>'355-mad4b-wpml-section-content-jobs.php',
+    ] as $owner=>$relative) {
+        $file=__DIR__.'/modules/presentation/'.$relative;
+        if (!class_exists($owner,false)&&is_readable($file))require_once $file;
+    }
+}, 15);
+
+// Local UI owners do not require a portable tenant MU bootstrap.
+add_action('plugins_loaded',static function():void {
+    if(did_action('init'))return;
+    foreach([
+        'MAD4B_Fluent_Passport_Locale_V1'=>'presentation/327-mad4b-fluent-passport-locale.php',
+        'MAD4B_JS_CPU_Intelligence'=>'compat/338-mad4b-js-cpu-intelligence.php',
+        'MAD4B_Critical_Front_Scripts_V1'=>'compat/340-mad4b-critical-front-scripts.php',
+        'MAD4B_Archive_Hero_Price_V1'=>'compat/342-mad4b-archive-compact-hero-price.php',
+    ] as $owner=>$relative){
+        $file=__DIR__.'/modules/'.$relative;
+        if(!class_exists($owner,false)&&is_readable($file))require_once $file;
+    }
+    $file=__DIR__.'/modules/services/311-mad4b-explore-global-contrast.php';
+    if(is_readable($file))require_once $file;
+},15);
+
+require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
+if (class_exists('MAD4B_Native_Tour_Navigation_Loader_V1', false))
+    add_action('plugins_loaded', [MAD4B_Native_Tour_Navigation_Loader_V1::class, 'boot'], 8);
+
+// Media integrity is a shared service, not a gallery rendering dependency.
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php';
+    if(is_readable($loader)){require_once $loader;MAD4B_Local_Media_Integrity_Loader_V1::boot();}
+},7);
+
+// Optional separately catalogued gallery component.
+add_action('plugins_loaded', static function (): void {
+    $loader = __DIR__.'/includes/class-mad4b-native-tour-gallery-loader.php';
+    if (!is_readable($loader)) return;
+    require_once $loader;
+    MAD4B_Native_Tour_Gallery_Loader_V1::boot();
+}, 30);
+
+add_action('plugins_loaded', static function (): void {
+    $loader=__DIR__.'/includes/class-mad4b-native-destination-activity-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Destination_Activity_Loader_V1::boot();
+}, 31);
+
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/includes/class-mad4b-native-contact-presentation-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Contact_Presentation_Loader_V1::boot();
+},32);
+
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/includes/class-mad4b-native-contact-delivery-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Contact_Delivery_Loader_V1::boot();
+},33);
+
+// Public contact details are independent of the operational mail owner.
+add_action('plugins_loaded',static function():void{
+    $module=__DIR__.'/modules/presentation/contact/public-details.php';
+    if(is_readable($module)&&!class_exists('MAD4B_Native_Contact_Details_V1',false))
+        require_once $module;
+},34);

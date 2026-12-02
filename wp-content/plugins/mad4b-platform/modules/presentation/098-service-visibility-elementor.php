@@ -78,6 +78,9 @@ add_action('pre_get_posts',static function($query){
  $restricted=array_values(array_filter($types,static fn($type)=>!isset($services[$type])||service_visible_in_current_page($services[$type])));
  if(count($restricted)===count($types))return;
  $query->set('post_type',$restricted?:['__service_not_available__']);
+ if(function_exists('has_action')&&has_action('mad4b/native_wp_policy/scope')){
+  try{do_action('mad4b/native_wp_policy/scope',$query,'service_post_type_scope.v1',array_values($types),$restricted,$query->get('post_type'));}catch(Throwable $e){}
+ }
 },101);
 // Disabled services should never have publicly accessible detail pages.
 add_action('wp',static function(){
@@ -141,10 +144,21 @@ add_action('elementor/frontend/before_render',static function($element){
 add_filter('jet-engine/query-builder/query/items',static function($items,$query){
  if(!is_array($items)||(is_admin()&&!wp_doing_ajax()))return $items;
  $service_types=['tours-and-activities'=>'tours','properties'=>'properties','units'=>'properties','property-rates'=>'properties','transportations'=>'transportations','transport-rates'=>'transportations','travel-visa'=>'visas'];
- return array_values(array_filter($items,static function($item)use($service_types){
+ // Record the actual decisions made by this owner, only when an
+ // observer is registered. No second policy evaluation or result change.
+ $observe=is_object($query)&&($query->query_type??null)!=='terms'&&count($items)<=1000&&has_action('mad4b/native_query_policy/transformation');
+ $decisions=[];
+ $result=array_values(array_filter($items,static function($item)use($service_types,$observe,&$decisions){
   if($item instanceof WP_Post){$type=$item->post_type;}
   elseif(is_object($item)&&isset($item->post_type,$item->ID)){$type=(string)$item->post_type;}
-  else return true;
-  return !isset($service_types[$type])||service_visible_in_current_page($service_types[$type]);
+  else{$type=null;}
+  $keep=!isset($service_types[$type])||service_visible_in_current_page($service_types[$type]);
+  if($observe)$decisions[]=(bool)$keep;
+  return $keep;
  }));
+ if($observe){
+  // In-process only; consumers must validate public identities and lifecycle.
+  try{do_action('mad4b/native_query_policy/transformation',$query,'service_channel_visibility.v1',$items,$result,$decisions);}catch(Throwable $e){}
+ }
+ return $result;
 },1500,2);

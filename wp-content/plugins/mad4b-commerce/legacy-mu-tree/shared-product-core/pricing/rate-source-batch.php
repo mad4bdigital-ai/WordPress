@@ -90,7 +90,7 @@ final class Shared_Product_Rate_Source_Batch {
   }finally{fclose($file);}
  }
  public static function begin_preview($csv) {
-  if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return new WP_Error('rate_batch_not_authorized');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_batch_not_authorized');
   $result=self::parse($csv);
   if(is_wp_error($result))return $result;
   set_transient('shared_rate_batch_preview_'.get_current_user_id(),
@@ -99,7 +99,7 @@ final class Shared_Product_Rate_Source_Batch {
   return $result;
  }
  public static function create_reviewed($csv){
-  if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return new WP_Error('rate_batch_not_authorized');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_batch_not_authorized');
   $key='shared_rate_batch_preview_'.get_current_user_id();
   $preview=get_transient($key);
   if(!is_array($preview))return new WP_Error('rate_batch_preview_required_or_expired');

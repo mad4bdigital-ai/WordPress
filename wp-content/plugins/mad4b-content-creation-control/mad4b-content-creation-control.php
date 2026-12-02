@@ -2,29 +2,24 @@
 /**
  * Plugin Name: MAD4B Content Creation Control Bridge
  * Description: Central ContentJob inspection, governed first-party intake, native company assignment and event-scoped review backlog.
- * Version: 0.2.7-seo-render-audit-staging
+ * Version: 0.2.9
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
 
-// The featured-image editorial publishing guard is lightweight and must be
-// present on normal WordPress/REST/WP-CLI/cron requests, not only central MCP.
-// Activate only on Staging; Production remains unchanged.
-if ( 'staging' === wp_get_environment_type() ) {
-    require_once __DIR__ . '/class-mad4b-editorial-featured-image-gate.php';
-    MAD4B_Editorial_Featured_Image_Gate::boot();
-    require_once __DIR__ . '/class-mad4b-serp-policy.php';
-    // This is admin UI only; atomic deployments may stage it after the policy engine.
-    // A missing UI file must not turn public site requests into HTTP 500.
-    if (is_readable(__DIR__ . '/class-mad4b-serp-policy-admin.php')) {
-        require_once __DIR__ . '/class-mad4b-serp-policy-admin.php';
-    require_once __DIR__ . '/class-mad4b-seo-content-lifecycle.php';
-    require_once __DIR__ . '/class-mad4b-seo-cycle-admin.php';
-    require_once __DIR__ . '/class-mad4b-seo-image-lifecycle.php';
-    require_once __DIR__ . '/class-mad4b-seo-render-audit.php';
-    }
-}
+// SERP evidence policy is non-mutating; its own permission callbacks govern access.
+require_once __DIR__ . '/class-mad4b-serp-policy.php';
 
+// Register the same editorial, SERP and SEO modules in all environments.
+// Each endpoint retains its existing WordPress capability and controller checks.
+require_once __DIR__ . '/class-mad4b-editorial-featured-image-gate.php';
+MAD4B_Editorial_Featured_Image_Gate::boot();
+foreach (['class-mad4b-serp-policy-admin.php', 'class-mad4b-seo-content-lifecycle.php',
+          'class-mad4b-seo-cycle-admin.php', 'class-mad4b-seo-image-lifecycle.php',
+          'class-mad4b-seo-render-audit.php'] as $mad4b_module) {
+    if (is_readable(__DIR__ . '/' . $mad4b_module)) require_once __DIR__ . '/' . $mad4b_module;
+}
+unset($mad4b_module);
 
 final class MAD4B_Content_Creation_Control_Bridge {
     const CONTRACT = 'mad4b.content-creation-control.v1';
@@ -43,7 +38,7 @@ final class MAD4B_Content_Creation_Control_Bridge {
     }
 
     private static function central() {
-        if (getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1' || wp_get_environment_type() !== 'staging') return false;
+        if (getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1') return false;
         if (!class_exists('MAD4B_Content_Hub') || !class_exists('MAD4B_SCP_Content_Jobs')) return false;
         $res = MAD4B_Content_Hub::status_rest();
         $data = $res instanceof WP_REST_Response ? $res->get_data() : $res;
@@ -603,7 +598,7 @@ final class MAD4B_Content_Creation_Control_Bridge {
 add_action('plugins_loaded', ['MAD4B_Content_Creation_Control_Bridge','boot'], 105);
 add_action('plugins_loaded', ['MAD4B_SERP_Presentation_Policy','boot'], 108);
 if (class_exists('MAD4B_SERP_Policy_Admin', false)) add_action('plugins_loaded', ['MAD4B_SERP_Policy_Admin','boot'], 109);
-add_action('plugins_loaded', ['MAD4B_SEO_Content_Lifecycle','boot'], 110);
-add_action('plugins_loaded', ['MAD4B_SEO_Cycle_Admin','boot'], 111);
-add_action('plugins_loaded', ['MAD4B_SEO_Image_Lifecycle','boot'], 112);
-add_action('plugins_loaded', ['MAD4B_SEO_Render_Audit','boot'], 113);
+if (class_exists('MAD4B_SEO_Content_Lifecycle', false)) add_action('plugins_loaded', ['MAD4B_SEO_Content_Lifecycle','boot'], 110);
+if (class_exists('MAD4B_SEO_Cycle_Admin', false)) add_action('plugins_loaded', ['MAD4B_SEO_Cycle_Admin','boot'], 111);
+if (class_exists('MAD4B_SEO_Image_Lifecycle', false)) add_action('plugins_loaded', ['MAD4B_SEO_Image_Lifecycle','boot'], 112);
+if (class_exists('MAD4B_SEO_Render_Audit', false)) add_action('plugins_loaded', ['MAD4B_SEO_Render_Audit','boot'], 113);

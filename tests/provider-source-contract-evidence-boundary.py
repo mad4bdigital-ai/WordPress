@@ -177,6 +177,18 @@ def main():
     cert = load("certified-provider-profiles.json")
     evidence = load("functional-gap-contract-evidence.generated.json")
     n_caps = provider_catalog(caps)
+    # Reconciliation discovery and planning must remain in the exact read
+    # capability, without a compensation or execution-authority claim.
+    elementor = caps["providers"]["elementor"]["capabilities"]
+    for ability in ("elementor/reconciliation-snapshot",
+                    "elementor/plan-cross-site-reconciliation"):
+        owners = [(key, row) for key, row in elementor.items()
+                  if ability in row["abilities"]]
+        must(len(owners) == 1 and owners[0][0] == "document.read"
+             and owners[0][1]["risk"] == "read"
+             and owners[0][1]["traits"]["compensation_support"] is False,
+             "Elementor reconciliation evidence is not a write capability")
+
     n_cert = certified_profiles(cert)
     n_artifacts = generated_evidence(evidence)
     mutations = 0

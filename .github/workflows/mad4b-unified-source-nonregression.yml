@@ -13,6 +13,9 @@ on:
       - 'ops/destination-demand-ranking/**'
       - 'ops/company-reconcile/runtime-owner-closure-v1/**'
       - 'wp-content/plugins/mad4b-commerce/**'
+      - 'wp-content/mu-plugins/mad4b-homepage-featured-policy.php'
+      - 'wp-content/mu-plugins/mad4b-home-destination-activation.php'
+      - 'tests/mad4b-home-destination-eligibility-hermetic.php'
       - 'tests/destination-demand-ranking/**'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings/**'
@@ -108,6 +111,13 @@ jobs:
           # release: all pinned immutable navigation bytes must match source.
           python3 tests/destination-demand-ranking/test_navigation_immutable_contract.py
           python3 tests/destination-demand-ranking/test_portability_catalog.py
+          php -l wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-native-destinations.php
+          php tests/native-destination-hierarchy-hermetic.php
+          php tests/native-destination-hierarchy-hermetic.php ambiguous
+          php -l wp-content/plugins/mad4b-commerce/modules/presentation/company-top-cities-eligibility.php
+          php -l wp-content/mu-plugins/mad4b-homepage-featured-policy.php
+          php -l wp-content/mu-plugins/mad4b-home-destination-activation.php
+          php tests/mad4b-home-destination-eligibility-hermetic.php
           php -l wp-content/mu-plugins/mad4b-navigation-lazy-listings.php
           node --check "$(find wp-content/mu-plugins/mad4b-navigation-lazy-listings -maxdepth 1 -name 'navigation.*.js' -print -quit)"
           python3 -m unittest discover -s tests -p 'test_tour_highlights_source_delta.py' -v

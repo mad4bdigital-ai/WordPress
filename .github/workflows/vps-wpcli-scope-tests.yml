@@ -1,0 +1,33 @@
+name: VPS WP-CLI scope hermetic tests
+
+on:
+  pull_request:
+    paths:
+      - 'ops/vps-wpcli-site-scheduler/**'
+      - '.github/workflows/vps-wpcli-scope-tests.yml'
+  push:
+    paths:
+      - 'ops/vps-wpcli-site-scheduler/**'
+      - '.github/workflows/vps-wpcli-scope-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scope-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Compile Python modules
+        run: python3 -m compileall -q ops/vps-wpcli-site-scheduler
+      - name: Run hermetic regression suite
+        run: python3 -m unittest discover -s ops/vps-wpcli-site-scheduler -p 'test_*.py' -v

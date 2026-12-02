@@ -46,6 +46,8 @@ final class MAD4B_SCP_Self_Update {
 	const MANIFEST_TRANSIENT_PREFIX = 'mad4b_scp_update_manifest_sha_';
 	const RECOVERY_CRON_HOOK      = 'mad4b_control_plane_recovery_update';
 	const RECOVERY_STATUS_OPTION  = 'mad4b_scp_recovery_update_status_v1';
+	const PROVENANCE_RECOVERY_HOOK = 'mad4b_control_plane_provenance_recovery';
+	const PROVENANCE_RECOVERY_STATUS = 'mad4b_scp_provenance_recovery_v1';
 	const UPDATE_ATTEMPT_STATUS_OPTION = 'mad4b_scp_update_attempt_status_v1';
 	const UPDATE_ATTEMPT_CONTRACT = 'mad4b.control-plane-update-attempt.v1';
 
@@ -89,8 +91,196 @@ final class MAD4B_SCP_Self_Update {
 		// from an MCP/OAuth protocol hotpath and is never eligible in Production.
 		add_action( self::RECOVERY_CRON_HOOK, array( __CLASS__, 'run_recovery_update' ) );
 		add_action( 'init', array( __CLASS__, 'ensure_recovery_update_schedule' ), 40 );
+		add_action( self::PROVENANCE_RECOVERY_HOOK, array( __CLASS__, 'run_provenance_recovery' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_recover_provenance' ), 41 );
 	}
 
+
+
+	/** Only repair a missing identity, never replace an existing manifest. */
+	private static function provenance_recovery_eligible() {
+		if ( ! defined( 'MAD4B_SCP_DIR' ) || self::$managed_apply
+			|| ! class_exists( 'MAD4B_SCP_Site_Profile', false )
+			|| ! MAD4B_SCP_Site_Profile::origin_enrolled()
+			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
+			|| ! MAD4B_SCP_Site_Profile::managed_runtime_enabled() ) return false;
+		$root = rtrim( MAD4B_SCP_DIR, '/\\' );
+		$target = $root . '/MAD4B-BUILD-PROVENANCE.json';
+		return is_dir( $root ) && ! is_link( $root )
+			&& ! file_exists( $target ) && ! is_link( $target );
+	}
+
+	/** Native lifecycle: no external worker or site callback required.
+	 * FPM can run the bounded task after the response, even with WP-Cron disabled.
+	 * Other SAPIs use the ordinary WordPress event queue when available. */
+	public static function maybe_recover_provenance() {
+		// Keep request-serving, protocol and passive admin surfaces untouched.
+		if ( class_exists( 'MAD4B_SCP_MCP_Request_Scope', false )
+			&& ( MAD4B_SCP_MCP_Request_Scope::current_request_is_protocol_hotpath()
+				|| MAD4B_SCP_MCP_Request_Scope::current_request_is_passive_admin_hotpath() ) ) return;
+		if ( class_exists( 'MAD4B_SCP_Provider_Diagnostic_Policy', false )
+			&& MAD4B_SCP_Provider_Diagnostic_Policy::current_request_is_zero_touch_surface() ) return;
+		if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() )
+			|| ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) ) return;
+		if ( ! self::provenance_recovery_eligible() ) return;
+		$status = get_option( self::PROVENANCE_RECOVERY_STATUS, array() );
+		if ( (int) ( $status['next_at'] ?? 0 ) > time() ) return;
+		if ( ! defined( 'DISABLE_WP_CRON' ) || ! DISABLE_WP_CRON ) {
+			if ( ! wp_next_scheduled( self::PROVENANCE_RECOVERY_HOOK ) )
+				wp_schedule_single_event( time() + 10, self::PROVENANCE_RECOVERY_HOOK );
+		}
+		if ( ( function_exists( 'fastcgi_finish_request' ) || function_exists( 'litespeed_finish_request' ) ) && ! is_admin()
+			&& 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+			add_action( 'shutdown', array( __CLASS__, 'provenance_recovery_after_response' ), PHP_INT_MAX );
+		}
+	}
+
+	public static function provenance_recovery_after_response() {
+		if ( ! self::provenance_recovery_eligible() ) return;
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			if ( ! fastcgi_finish_request() ) return;
+		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
+			if ( false === litespeed_finish_request() ) return;
+		} else return;
+		self::run_provenance_recovery();
+	}
+
+	/** Independently enumerate exact installed bytes, including unexpected files.
+	 * No caller-provided paths; this scan is exclusive to the missing-manifest worker. */
+	private static function provenance_recovery_inventory( $root ) {
+		clearstatcache( true );
+		if ( ! is_dir( $root ) || is_link( $root ) ) return false;
+		$stack = array( '' );
+		$files = array();
+		$entries = 0;
+		$bytes = 0;
+		while ( $stack ) {
+			$dir = array_pop( $stack );
+			$names = scandir( $root . '/' . $dir );
+			if ( false === $names ) return false;
+			foreach ( $names as $name ) {
+				if ( '.' === $name || '..' === $name ) continue;
+				$relative = '' === $dir ? $name : $dir . '/' . $name;
+				if ( ++$entries > 10000 || false !== strpos( $relative, '..' )
+					|| false !== strpos( $relative, "\\" ) || preg_match( '/[\x00-\x1f]/', $relative ) ) return false;
+				$file = $root . '/' . $relative;
+				if ( is_link( $file ) ) return false;
+				if ( is_dir( $file ) ) { $stack[] = $relative; continue; }
+				if ( ! is_file( $file ) || ! is_readable( $file ) ) return false;
+				if ( 'MAD4B-BUILD-PROVENANCE.json' === $relative ) continue;
+				$size = filesize( $file );
+				if ( false === $size || ( $bytes += $size ) > 268435456 ) return false;
+				$hash = hash_file( 'sha256', $file );
+				if ( false === $hash ) return false;
+				$files[ $relative ] = array( 'path' => $relative, 'bytes' => $size, 'sha256' => $hash );
+			}
+		}
+		if ( ! $files ) return false;
+		ksort( $files, SORT_STRING );
+		$material = '';
+		foreach ( $files as $row ) $material .= $row['path'] . "\0" . $row['bytes'] . "\0" . $row['sha256'] . "\n";
+		return array( 'files' => $files, 'digest' => hash( 'sha256', $material ) );
+	}
+
+	private static function provenance_recovery_matches( $inventory, $provenance, $manifest ) {
+		if ( ! is_array( $inventory ) || ! is_array( $provenance ) || ! is_array( $manifest )
+			|| ! is_array( $provenance['package_files'] ?? null )
+			|| count( $inventory['files'] ) !== count( $provenance['package_files'] )
+			|| ! hash_equals( $manifest['package_manifest_digest'], $inventory['digest'] )
+			|| ( $provenance['control_plane_version'] ?? '' ) !== $manifest['version']
+			|| ! is_string( $provenance['artifact_identity'] ?? null )
+			|| strlen( $provenance['artifact_identity'] ) > 191
+			|| ! preg_match( '/^mad4b-site-control-plane-[A-Za-z0-9._-]+-' . preg_quote( $manifest['source_commit_sha'], '/' ) . '$/D', $provenance['artifact_identity'] )
+			|| false !== ( $provenance['authorizing'] ?? false )
+			|| false !== ( $provenance['production_authorized'] ?? false ) ) return false;
+		foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest' ) as $field ) {
+			if ( ! is_string( $provenance[$field] ?? null ) || ! hash_equals( $manifest[$field], $provenance[$field] ) ) return false;
+		}
+		$seen = array();
+		foreach ( $provenance['package_files'] as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['path'] ?? null ) || ! is_int( $row['bytes'] ?? null )
+				|| ! is_string( $row['sha256'] ?? null ) || isset( $seen[$row['path']] )
+				|| ! isset( $inventory['files'][$row['path']] ) ) return false;
+			$actual = $inventory['files'][$row['path']];
+			if ( $actual['bytes'] !== $row['bytes'] || ! hash_equals( $actual['sha256'], $row['sha256'] ) ) return false;
+			$seen[$row['path']] = true;
+		}
+		return true;
+	}
+
+	/** Restore original metadata from the already governed immutable release channel.
+	 * Never install code, grant authority, clear a checkpoint or replay an update. */
+	public static function run_provenance_recovery() {
+		if ( ! self::provenance_recovery_eligible()
+			|| ! class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease', false ) ) return;
+		$status = get_option( self::PROVENANCE_RECOVERY_STATUS, array() );
+		if ( (int) ( $status['next_at'] ?? 0 ) > time() ) return;
+		$owner = 'provenance_recovery';
+		$token = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( $owner );
+		if ( is_wp_error( $token ) ) return;
+		$archive = '';
+		$temp = '';
+		$result = 'deferred';
+		$record_attempt = false;
+		try {
+			// Re-read the backoff under the same maintenance fence as self-update.
+			$status = get_option( self::PROVENANCE_RECOVERY_STATUS, array() );
+			if ( (int) ( $status['next_at'] ?? 0 ) > time() || ! self::provenance_recovery_eligible() ) return;
+			$record_attempt = true;
+			$root = rtrim( MAD4B_SCP_DIR, '/\\' );
+			$manifest = self::fetch_manifest( false );
+			if ( is_wp_error( $manifest ) ) { $result = $manifest->get_error_code(); return; }
+			if ( ! in_array( $manifest['_mad4b_resolution'] ?? '', array( 'pointer_immutable', 'pointer_immutable_cache' ), true ) ) {
+				$result = 'immutable_release_required'; return;
+			}
+			if ( self::installed_plugin_version_from_disk() !== $manifest['version'] ) {
+				$result = 'no_exact_release_version'; return;
+			}
+			$inventory = self::provenance_recovery_inventory( $root );
+			if ( ! is_array( $inventory ) || ! hash_equals( $manifest['package_manifest_digest'], $inventory['digest'] ) ) {
+				$result = 'no_exact_release_inventory'; return;
+			}
+			$archive = self::download_governed_release_to_protected_storage( $manifest );
+			if ( is_wp_error( $archive ) ) { $result = $archive->get_error_code(); return; }
+			$verified = self::verify_archive( $archive, $manifest );
+			if ( is_wp_error( $verified ) ) { $result = $verified->get_error_code(); return; }
+			if ( ! self::provenance_recovery_matches( $inventory, $verified['provenance'], $manifest ) ) {
+				$result = 'exact_release_provenance_mismatch'; return;
+			}
+			$zip = new ZipArchive();
+			if ( true !== $zip->open( $archive ) ) { $result = 'archive_reopen_failed'; return; }
+			$raw = $zip->getFromName( 'mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json' );
+			$zip->close();
+			if ( ! is_string( $raw ) || json_decode( $raw, true ) !== $verified['provenance'] ) { $result = 'archive_manifest_changed'; return; }
+			// The temporary file is outside the installed tree, on the same filesystem.
+			$temp = tempnam( dirname( $root ), '.mad4b-provenance-' );
+			if ( false === $temp || dirname( $temp ) !== dirname( $root ) ) { $result = 'recovery_temp_unavailable'; return; }
+			if ( strlen( $raw ) !== file_put_contents( $temp, $raw, LOCK_EX ) || ! chmod( $temp, 0644 ) ) { $result = 'recovery_temp_write_failed'; return; }
+			if ( true !== MAD4B_SCP_Runtime_Maintenance_Lease::refresh( $token, $owner )
+				|| ! self::provenance_recovery_eligible()
+				|| $inventory !== self::provenance_recovery_inventory( $root ) ) { $result = 'recovery_fence_or_inventory_changed'; return; }
+			$target = $root . '/MAD4B-BUILD-PROVENANCE.json';
+			// Atomic create-only; never overwrite a manifest created by another worker.
+			if ( ! function_exists( 'link' ) || ! @link( $temp, $target ) ) { $result = 'atomic_manifest_create_failed'; return; }
+			$result = 'restored_exact_release';
+		} catch ( Throwable $error ) {
+			$result = 'recovery_exception';
+		} finally {
+			if ( is_string( $archive ) && '' !== $archive && is_file( $archive ) ) @unlink( $archive );
+			if ( is_string( $temp ) && '' !== $temp && is_file( $temp ) ) @unlink( $temp );
+			// A later request observes the restored identity; no old checkpoint is replayed.
+			try {
+				if ( $record_attempt ) update_option( self::PROVENANCE_RECOVERY_STATUS, array(
+					'state' => $result, 'checked_at' => gmdate( 'c' ),
+					'next_at' => time() + ( 'restored_exact_release' === $result ? 300 : 3600 ),
+					'mutation_performed' => 'restored_exact_release' === $result,
+					'authority_granted' => false, 'checkpoint_replayed' => false,
+				), false );
+			} finally {
+				MAD4B_SCP_Runtime_Maintenance_Lease::release( $token, $owner );
+			}
+		}
+	}
 
 	public static function ensure_recovery_update_schedule() {
 		if ( ! self::recovery_update_eligible() ) return;
@@ -304,6 +494,40 @@ final class MAD4B_SCP_Self_Update {
 		}
 		return $status;
 	}
+
+    /**
+     * Local metadata observation only. Presence is not package integrity,
+     * release trust, recovery eligibility or authority to replace files.
+     * Shared by live and cached update diagnostics without network activity.
+     */
+    private static function local_package_observation() {
+        $state = 'root_unavailable';
+        if ( defined( 'MAD4B_SCP_DIR' ) ) {
+            $root = rtrim( MAD4B_SCP_DIR, '/\\' );
+            if ( is_dir( $root ) && ! is_link( $root ) ) {
+                $target = $root . '/MAD4B-BUILD-PROVENANCE.json';
+                clearstatcache( true, $target );
+                if ( is_link( $target ) ) $state = 'unexpected_link';
+                elseif ( ! file_exists( $target ) ) $state = 'missing';
+                elseif ( ! is_file( $target ) || ! is_readable( $target ) ) $state = 'unreadable_or_invalid_type';
+                else $state = 'present_unverified';
+            }
+        }
+        $history = function_exists( 'get_option' ) ? get_option( self::PROVENANCE_RECOVERY_STATUS, array() ) : array();
+        $history_state = is_array( $history ) && is_string( $history['state'] ?? null )
+            ? substr( sanitize_key( $history['state'] ), 0, 96 ) : '';
+        return array(
+            'contract' => 'mad4b.local-package-observation.v1',
+            'provenance_file_state' => $state,
+            'last_recovery_state' => '' !== $history_state ? $history_state : 'not_recorded',
+            'site_profile_required_for_observation' => false,
+            'integrity_verified' => false,
+            'outbound_network_performed' => false,
+            'read_only' => true,
+            'mutation_performed' => false,
+            'authorizing' => false,
+        );
+    }
 
 	private static function recovery_status_projection() {
 		$status = function_exists( 'get_option' ) ? get_option( self::RECOVERY_STATUS_OPTION, array() ) : array();
@@ -804,6 +1028,7 @@ final class MAD4B_SCP_Self_Update {
 			'production_remote_native_pull_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
 			'last_update_attempt' => self::last_update_attempt_projection(),
 			'recovery_update' => self::recovery_status_projection(),
+			'local_package_observation' => self::local_package_observation(),
 			'mutation_performed' => false,
 			'authorizing' => false,
 		);
@@ -874,6 +1099,7 @@ final class MAD4B_SCP_Self_Update {
 			'production_remote_native_pull_allowed' => (bool) ( $remote_ready && MAD4B_SCP_Site_Profile::current_environment() === 'production' ),
 			'last_update_attempt' => self::last_update_attempt_projection(),
 			'recovery_update' => self::recovery_status_projection(),
+			'local_package_observation' => self::local_package_observation(),
 			'mutation_performed' => false,
 			'authorizing' => false,
 		);

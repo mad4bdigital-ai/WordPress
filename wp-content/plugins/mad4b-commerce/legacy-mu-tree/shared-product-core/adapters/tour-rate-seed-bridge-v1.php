@@ -226,7 +226,7 @@ final class Shared_Tour_Rate_Seed_Bridge_v1 {
     echo '<p><small>Native Generator input ready: '.$plan['parameters']['amount'].' '.
        esc_html($plan['parameters']['currency']).' × season / occupancy factors; will make <strong>Draft + Stop Sale</strong> only.</small></p>';
   if(get_post_status($post->ID)!=='publish')echo '<p>Publish this Tour first to use its native Rate generator.</p>';
-  if(\MAD4B_Lifecycle_Access::can('commerce_manage_pricing')){
+  if((class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))){
    echo '<p><button class="button" type="submit" form="shared-tour-seed-post-action" name="seed_operation" value="preview">Preview native Draft</button> ';
    echo '<button class="button button-primary" type="submit" form="shared-tour-seed-post-action" name="seed_operation" value="create">Generate Draft Rate from saved Tour</button></p>';
   }
@@ -242,7 +242,7 @@ final class Shared_Tour_Rate_Seed_Bridge_v1 {
   }
  }
  static function save(int $id):void {
-  if(wp_is_post_revision($id)||!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing')||!current_user_can('edit_post',$id))return;
+  if(wp_is_post_revision($id)||!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))||!current_user_can('edit_post',$id))return;
   $nonce=$_POST['shared_tour_price_entry_nonce']??'';
   if(!is_string($nonce)||!wp_verify_nonce(sanitize_text_field(wp_unslash($nonce)),
       'shared_tour_price_entry_'.$id))return;
@@ -267,7 +267,7 @@ final class Shared_Tour_Rate_Seed_Bridge_v1 {
   update_post_meta($id,self::META,$valid);
  }
  static function action():void {
-  if(!mad4b_rate_authoring_enabled()||!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))
+  if(!mad4b_rate_authoring_enabled()||!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))
    wp_die('Rate generator unavailable',403);
   $id=absint($_POST['tour_id']??0);
   if(!$id||get_post_type($id)!=='tours-and-activities'||
@@ -299,7 +299,7 @@ add_action('admin_footer',static function(){
  $screen=function_exists('get_current_screen')?get_current_screen():null;
  if(!$screen||$screen->base!=='post'||$screen->post_type!=='tours-and-activities')return;
  $id=absint($_GET['post']??0);
- if(!$id||!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return;
+ if(!$id||!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return;
  echo '<form id="shared-tour-seed-post-action" method="post" action="'.
   esc_url(admin_url('admin-post.php')).'">';
  echo '<input type="hidden" name="action" value="shared_tour_seed_rate">';

@@ -9,7 +9,9 @@ require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php
 final class MAD4B_Critical_Front_Scripts_V1 {
  private static $rendered=false;
  public static function scope():bool{
-  return MAD4B_Portable_Module_Scope_V1::enabled('340-mad4b-critical-front-scripts');
+  return MAD4B_Portable_Module_Scope_V1::local_available()
+   && (get_option('mad4b_critical_front_scripts_enabled_v1',false)==='yes'
+       ||MAD4B_Portable_Module_Scope_V1::enabled('340-mad4b-critical-front-scripts'));
  }
  public static function frontend():bool{
   return self::scope()&&!is_admin()&&!wp_doing_ajax()&&!is_preview();
@@ -81,6 +83,7 @@ final class MAD4B_Critical_Front_Scripts_V1 {
  }
  public static function critical_css():void {
   if(!self::frontend()||!is_front_page())return;
+  if(!MAD4B_Portable_Module_Scope_V1::enabled('340-mad4b-critical-front-scripts'))return; // historical exact selectors only
   // Nested Elementor shortcode templates have visibility:hidden on headings
   // whose entrance animation never receives an init event.
   echo '<style id="mad4b-home-topcities-critical-css">';

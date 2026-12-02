@@ -1,7 +1,7 @@
 <?php
 /** Governed, nonfinancial price preview for original Fluent Form #6. */
 defined('ABSPATH')||exit;
-require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-date-normalization-v1.php';
+require_once __DIR__.'/presentation-form6-date-normalization-v1.php';
 /**
  * Presentation is a governed runtime capability, not an environment type.
  * Explicit runtime enablement works for Staging (and for authorized deployments).

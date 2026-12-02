@@ -61,6 +61,7 @@ class Mock_Fault_DB {
     public function insert($table,$data){$this->inserts[]=[$table,$data];return 1;}
     public function prepare($sql,...$args){return $sql;}
     public function get_var($sql){return '';}
+    public function get_results($sql,$mode){return $this->last_error!==''?null:[];}
     public function get_row($sql,$mode){
         foreach($this->inserts as [$table,$row])if($table==='wp_jobs')return $row;
         return null;
@@ -133,3 +134,15 @@ assert_pass($GLOBALS['test_dispatched_actions'][0][1]['job_id']===$r['job']['job
     && $GLOBALS['test_dispatched_actions'][0][1]['state']==='NEW',
     'event payload matches exact committed job');
 echo "PASS: synthetic ContentJob BEGIN/COMMIT/revocation/brand-revision fault matrix\n";
+
+$wpdb=fresh_db();
+$empty=MAD4B_SCP_Content_Jobs::list_jobs([]);
+assert_pass(is_array($empty)&&$empty['count']===0&&$empty['inventory_read_verified'],'verified empty inventory');
+$wpdb->last_error='fixture DB read failure';
+$list=MAD4B_SCP_Content_Jobs::list_jobs([]);
+assert_pass(is_wp_error($list)&&$list->get_error_code()==='mad4b_content_job_inventory_unverified','failed list is not empty inventory');
+$job=MAD4B_SCP_Content_Jobs::get_job(['job_id'=>'11111111-2222-4333-8444-555555555555']);
+assert_pass(is_wp_error($job)&&$job->get_error_code()==='mad4b_content_job_read_unverified','failed job read not missing job');
+$invalid=MAD4B_SCP_Content_Jobs::mcp_provider_preflight(['provider_id'=>'a/b']);
+assert_pass(is_wp_error($invalid)&&$invalid->get_error_code()==='mad4b_content_job_provider_invalid','malformed provider ID not normalized');
+echo "PASS ContentJob read fault distinctions\n";

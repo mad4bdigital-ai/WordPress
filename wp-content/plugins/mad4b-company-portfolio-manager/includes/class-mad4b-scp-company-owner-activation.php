@@ -1,12 +1,13 @@
 <?php
-/** One-time native Staging owner setup for company roles and JetEngine pages. */
+/** One-time site-scoped owner setup for company roles and JetEngine pages. */
 defined('ABSPATH') || exit;
 final class MAD4B_SCP_Company_Owner_Activation {
     const AUDIT='mad4b_company_owner_activation_audit_v1';
-    const CONSENT='ACTIVATE COMPANY OPERATIONS ON STAGING';
+    const CONSENT='ACTIVATE COMPANY OPERATIONS ON THIS SITE';
     const PAGE='mad4b-company-owner-activation';
     public static function browserOwnerAuthorized():bool {
-        if(wp_get_environment_type()!=='staging'||!defined('WP_ENVIRONMENT_TYPE')||WP_ENVIRONMENT_TYPE!=='staging'
+        if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
+            ||!MAD4B_Company_Portfolio_Manager_V1::staging()
             ||!current_user_can('manage_options')||!current_user_can('activate_plugins'))return false;
         $cookie=defined('LOGGED_IN_COOKIE')?(string)($_COOKIE[LOGGED_IN_COOKIE]??''):'';
         $uid=$cookie!==''?wp_validate_auth_cookie($cookie,'logged_in'):false;
@@ -61,14 +62,15 @@ final class MAD4B_SCP_Company_Owner_Activation {
         $role=get_role('master_admin');
         $existing=self::existing();
         $problems=[];
-        if(wp_get_environment_type()!=='staging' || !defined('WP_ENVIRONMENT_TYPE') || WP_ENVIRONMENT_TYPE!=='staging')$problems[]='environment_not_staging';
-        if(($profile['environment']??'')!=='staging')$problems[]='site_profile_not_staging';
+        if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
+            || !MAD4B_Company_Portfolio_Manager_V1::staging())$problems[]='central_host_identity_not_enrolled';
+        if(($profile['environment']??'')!==wp_get_environment_type())$problems[]='site_profile_environment_mismatch';
         if(!($site['authority_ready']??false))$problems[]='site_profile_not_ready';
         if(!$role)$problems[]='master_admin_missing';
-        // Explicit native Staging source compatibility: rc128 is the proven installed
-        // counterpart to the original rc109 owner flow; all browser/nonce,
-        // schema and plan-digest verification still apply before any mutation.
-        if(!in_array($version,['0.4.0-rc.109','0.4.0-rc.128'],true))$problems[]='unexpected_release_version';
+        // Accept the installed Core release dynamically; keep its exact version
+        // in the plan digest so a version change invalidates prior approval.
+        if(!defined('MAD4B_SCP_VERSION') || $version==='' || $version==='unknown')
+            $problems[]='core_release_unavailable';
         foreach($existing as$slug=>$page){
             if(($page['parent']??'')!=='mad4b-company' ||
               ($page['capability']??'')!=='mad4b_manage_company_operations')
@@ -92,7 +94,7 @@ final class MAD4B_SCP_Company_Owner_Activation {
             'changes'=>['migrate_master_role','create_company_translation_manager_role',
                 'create_missing_jetengine_options_pages','append_operator_audit'],
             'does_not_change'=>['site_profile','managed_write_grants','plugins','smtp_credentials',
-                'email_delivery','production','existing_customer_orders']];
+                'email_delivery','existing_customer_orders']];
     }
     public static function plan($req){
         $r=rest_ensure_response(self::planData());
@@ -202,11 +204,11 @@ final class MAD4B_SCP_Company_Owner_Activation {
     }
     public static function adminPage():void {
         if(!current_user_can('manage_options')||!current_user_can('activate_plugins'))wp_die('Administrator required');
-        echo '<div class="wrap"><h1>Activate Company Operations — Staging</h1>';
-        echo '<p>One-time, tenant-scoped WordPress role and JetEngine Options registration. No SMTP sending, central write approval or Production change.</p>';
+        echo '<div class="wrap"><h1>Activate Company Operations — Current Site</h1>';
+        echo '<p>One-time, tenant-scoped WordPress role and JetEngine Options registration. No SMTP sending or central write approval. Role changes apply only to this site.</p>';
         echo '<p><strong>Review the exact release preflight before activating.</strong></p>';
         echo '<pre id="mad4b-company-activation-plan">Loading secured plan…</pre>';
-        echo '<button class="button button-primary" id="mad4b-company-activation-commit" type="button" disabled>Activate on this Staging site</button>';
+        echo '<button class="button button-primary" id="mad4b-company-activation-commit" type="button" disabled>Activate on this site</button>';
         echo '<pre id="mad4b-company-activation-result"></pre></div>';
         $base=esc_url_raw(rest_url('mad4b/v1/company-activation'));
         $nonce=wp_create_nonce('wp_rest');

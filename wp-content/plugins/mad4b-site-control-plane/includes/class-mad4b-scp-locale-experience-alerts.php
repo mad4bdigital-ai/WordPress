@@ -28,15 +28,40 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         }
         return array_keys($result);
     }
+    // Trust only the canonical site and explicitly configured WPML language domains.
+    // Never derive authority from observed pages, request payloads or link targets.
+    public static function browser_origin($url): string {
+        if(!is_string($url)||strlen($url)>1200||strpos($url,'https://')!==0)return '';
+        $u=wp_parse_url($url);
+        if(!is_array($u)||($u['scheme']??'')!=='https'||isset($u['user'])||isset($u['pass'])||isset($u['port']))return '';
+        $host=strtolower((string)($u['host']??''));
+        if(!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/D',$host)||strlen($host)>253||
+            preg_match('/\.(?:local|localhost|internal)$/D',$host)||filter_var($host,FILTER_VALIDATE_IP)||preg_match('/^[0-9.]+$/D',$host))return '';
+        return 'https://'.$host;
+    }
+    public static function trusted_browser_origins(): array {
+        $origins=[];
+        $home=self::browser_origin(home_url('/'));
+        if($home!=='')$origins[]=$home;
+        if(has_filter('wpml_object_id')!==false){
+            $settings=get_option('icl_sitepress_settings',[]);
+            if(is_array($settings)&&(int)($settings['language_negotiation_type']??0)===2){
+                foreach((array)($settings['language_domains']??[]) as $domain){
+                    if(!is_string($domain)||$domain==='')continue;
+                    $candidate=strpos($domain,'://')===false?'https://'.$domain:$domain;
+                    $parts=wp_parse_url($candidate);
+                    if(!is_array($parts)||isset($parts['query'])||isset($parts['fragment'])||!in_array($parts['path']??'',['','/'],true))continue;
+                    $origin=self::browser_origin($candidate);
+                    if($origin!=='')$origins[]=$origin;
+                }
+            }
+        }
+        $origins=array_values(array_unique($origins));sort($origins,SORT_STRING);
+        return $origins;
+    }
     private static function local_url($url) {
-        if(!is_string($url)||strlen($url)>1200||0!==strpos($url,'https://'))return false;
-        $site=wp_parse_url(home_url('/'));
-        $candidate=wp_parse_url($url);
-        return is_array($site)&&is_array($candidate)&&
-            strtolower((string)($site['host']??''))===strtolower((string)($candidate['host']??''))&&
-            ($candidate['scheme']??'')==='https'&&
-            !isset($candidate['user'])&&!isset($candidate['pass'])&&
-            !isset($candidate['port']);
+        $origin=self::browser_origin($url);
+        return $origin!==''&&in_array($origin,self::trusted_browser_origins(),true);
     }
     private static function normalized($snapshot) {
         if(!is_array($snapshot)||($snapshot['contract']??'')!=='mad4b.locale-browser-observation.v1'||
@@ -102,6 +127,138 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         return array('contract'=>self::VERSION,'site_uuid'=>self::site(),
             'captured_at'=>gmdate('c',$at),'source_language'=>$default,
             'languages'=>$active,'surfaces'=>$surfaces,'screens'=>$observed);
+    }
+    // General browser findings use a separate local evidence store. No WPML or site UUID dependency.
+    const BROWSER_OPTION = 'mad4b_browser_experience_observations_v1';
+    const DOCUMENT_OPTION = 'mad4b_browser_elementor_documents_v1';
+    /** Advisory observation under the existing browser intake lock.
+     * Latest snapshots are not proof of absence or a route-coverage receipt. */
+    public static function store_document_observation(array $input):array {
+        $result=['stored'=>false,'authorizing'=>false,'complete_route_scope'=>false];
+        if(!current_user_can('manage_options'))return $result+['state'=>'permission_denied'];
+        $o=$input['elementor_document_observation']??null;
+        if(!is_array($o)||($o['contract']??null)!=='mad4b.elementor-dom-document-observation.v1')
+            return $result+['state'=>'invalid'];
+        $page=$o['page']??null;$device=$o['device']??null;$language=$o['language']??null;
+        $at=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+        if(!self::local_url($page)||wp_parse_url($page,PHP_URL_QUERY)!==null||wp_parse_url($page,PHP_URL_FRAGMENT)!==null
+            ||!is_string($device)||!preg_match('/^viewport-[1-9][0-9]{0,4}x[1-9][0-9]{0,4}$/D',$device)
+            ||!is_string($language)||($language!==''&&!preg_match('/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8}){0,5}$/D',$language))
+            ||$at===false||$at>time()+300||$at<time()-self::MAX_AGE
+            ||!is_array($o['documents']??null)||!array_is_list($o['documents'])||count($o['documents'])>500
+            ||!is_bool($o['truncated']??null)||!is_int($o['malformed_wrappers']??null)||$o['malformed_wrappers']<0)
+            return $result+['state'=>'invalid'];
+        $completion=false;
+        foreach((array)($input['checks']??[]) as $check){
+            if(!is_array($check)||($check['page']??null)!==$page||($check['device']??null)!==$device)
+                return $result+['state'=>'scope_mismatch'];
+            if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete'&&($check['status']??null)==='passed')$completion=true;
+        }
+        if(!$completion)return $result+['state'=>'probe_incomplete'];
+        $documents=[];$seen=[];
+        foreach($o['documents'] as $doc){
+            if(!is_array($doc)||!is_int($doc['id']??null)||$doc['id']<1||
+                !is_string($doc['type']??null)||!preg_match('/^[a-zA-Z0-9_-]{0,80}$/D',$doc['type'])||
+                !is_string($doc['post_type']??null)||!preg_match('/^[a-zA-Z0-9_-]{0,80}$/D',$doc['post_type'])||
+                !is_int($doc['instances']??null)||$doc['instances']<1||
+                !is_int($doc['visible_instances']??null)||$doc['visible_instances']<0||$doc['visible_instances']>$doc['instances'])
+                return $result+['state'=>'invalid_document'];
+            $key=wp_json_encode([$doc['id'],$doc['type'],$doc['post_type']]);
+            if(isset($seen[$key]))return $result+['state'=>'duplicate_document'];
+            $seen[$key]=true;
+            $documents[]=array_intersect_key($doc,array_flip(['id','type','post_type','instances','visible_instances']));
+        }
+        $old=(array)get_option(self::DOCUMENT_OPTION,[]);$next=$old;
+        $key=hash('sha256',wp_json_encode([$page,$device,$language]));
+        if(isset($old[$key])&&($old[$key]['at']??0)>=$at)return $result+['state'=>'older_or_equal_snapshot'];
+        foreach($next as $k=>$row)if(($row['at']??0)<time()-self::MAX_AGE)unset($next[$k]);
+        $next[$key]=['page'=>$page,'device'=>$device,'observed_language'=>$language,'at'=>$at,
+            'documents'=>$documents,'truncated'=>$o['truncated'],'malformed_wrappers'=>$o['malformed_wrappers'],
+            'complete_route_scope'=>false,'absence_proven'=>false,'authorizing'=>false];
+        if(strlen(serialize($next))>4194304)return $result+['state'=>'capacity'];
+        update_option(self::DOCUMENT_OPTION,$next,false);
+        if((array)get_option(self::DOCUMENT_OPTION,[])!==$next)return $result+['state'=>'readback_failed'];
+        return array_merge($result,['stored'=>true,'state'=>'stored','document_count'=>count($documents)]);
+    }
+    /** Positive, recent DOM evidence only. Missing matches never prove absence. */
+    public static function observed_document_pages(array $template_ids):array {
+        if(!current_user_can('manage_options'))return [];
+        $ids=[];
+        foreach($template_ids as $id)if(is_int($id)&&$id>0)$ids[$id]=true;
+        if(!$ids)return [];
+        $now=time();$pages=[];
+        foreach((array)get_option(self::DOCUMENT_OPTION,[]) as $row){
+            if(!is_array($row)||!is_int($row['at']??null)||$row['at']<$now-self::MAX_AGE||$row['at']>$now+300)continue;
+            $page=$row['page']??null;
+            if(!self::local_url($page)||wp_parse_url($page,PHP_URL_QUERY)!==null||wp_parse_url($page,PHP_URL_FRAGMENT)!==null)continue;
+            $matches=[];$visible=false;
+            foreach((array)($row['documents']??[]) as $doc){
+                if(!is_array($doc)||($doc['post_type']??null)!=='elementor_library'||!is_int($doc['id']??null)||!isset($ids[$doc['id']])||($doc['instances']??0)<1)continue;
+                $matches[$doc['id']]=true;
+                if(($doc['visible_instances']??0)>0)$visible=true;
+            }
+            if(!$matches)continue;
+            if(!isset($pages[$page]))$pages[$page]=['page'=>$page,'visible'=>false,'at'=>0,'matches'=>[]];
+            $pages[$page]['visible']=$pages[$page]['visible']||$visible;
+            $pages[$page]['at']=max($pages[$page]['at'],$row['at']);
+            $pages[$page]['matches']+=$matches;
+        }
+        $pages=array_values($pages);
+        usort($pages,static fn($a,$b)=>($b['visible']<=>$a['visible'])?: (count($b['matches'])<=>count($a['matches']))?:($b['at']<=>$a['at'])?:strcmp($a['page'],$b['page']));
+        return array_column($pages,'page');
+    }
+    private static function browser_key(array $row): string {
+        return hash('sha256',wp_json_encode([$row['page'],$row['device'],$row['component'],$row['channel'],$row['kind']]));
+    }
+    public static function import_browser_observations($input) {
+        if(!current_user_can('manage_options'))return new WP_Error('browser_observation_permission_denied');
+        if(!is_array($input)||($input['contract']??'')!=='mad4b.browser-observation.v1'||!is_array($input['checks']??null)||count($input['checks'])>500)return new WP_Error('browser_observation_invalid');
+        $at=strtotime((string)($input['captured_at']??''));
+        if(!$at||$at>time()+300||$at<time()-self::MAX_AGE)return new WP_Error('browser_observation_stale');
+        $old=(array)get_option(self::BROWSER_OPTION,[]);$next=$old;
+        // Expired observations cannot prove resolution and must not exhaust
+        // the bounded inventory. Commit pruning only with a valid packet.
+        $cutoff=time()-self::MAX_AGE;
+        foreach($next as $key=>$previous){
+            if(is_array($previous)&&is_int($previous['at']??null)&&$previous['at']<$cutoff)unset($next[$key]);
+        }
+        foreach($input['checks'] as $row){
+            if(!is_array($row)||!self::local_url($row['page']??null)||!in_array($row['status']??null,['failed','passed','unknown'],true))return new WP_Error('browser_observation_invalid');
+            $page=wp_parse_url($row['page']);
+            if(isset($page['query'])||isset($page['fragment']))return new WP_Error('browser_observation_page_not_canonical');
+            $clean=['page'=>$row['page']];
+            foreach(['device','component','channel','kind'] as $k){
+                $v=$row[$k]??null;if(!is_string($v)||!preg_match('/^[a-zA-Z0-9_.:-]{1,100}$/D',$v))return new WP_Error('browser_observation_invalid');$clean[$k]=$v;
+            }
+            $key=self::browser_key($clean);$previous=$next[$key]??[];
+            if(($previous['at']??0)>$at)continue;
+            if($row['status']==='unknown')continue; // no absence proof
+            if(($previous['at']??0)===$at && ($previous['status']??'')==='failed' && $row['status']==='passed')continue;
+            $clean['status']=$row['status'];$clean['at']=$at;
+            $clean['occurrences']=max(1,min(100000,(int)($row['occurrences']??1)));
+            $next[$key]=$clean;
+        }
+        if(count($next)>3000)return new WP_Error('browser_observation_capacity');
+        if($next!==$old)update_option(self::BROWSER_OPTION,$next,false);
+        if((array)get_option(self::BROWSER_OPTION,[])!==$next)return new WP_Error('browser_observation_readback_failed');
+        return ['status'=>'stored','checks'=>count($input['checks']),'readback_verified'=>true];
+    }
+    public static function browser_discover(): array {
+        $issues=[];foreach((array)get_option(self::BROWSER_OPTION,[]) as $key=>$r){
+            if(($r['status']??'')!=='failed'||($r['at']??0)<time()-self::MAX_AGE)continue;
+            $code='bexp_'.substr($key,0,32);
+            $kind=strtolower($r['kind']);
+            $high=preg_match('/csp|contentsecurity|mixedcontent|pageerror|initialization|runtime_stalled|overlap|http5[0-9]{2}/',$kind);
+            $low=preg_match('/deprecat|autocomplete|documentcookie/',$kind);
+            $severity=$high?'high':($low?'low':'medium');
+            $priority=$high?90:($low?45:70);
+            $issues[]=['id'=>hash('sha256',get_current_blog_id().'|site|0|'.$code),'post_type'=>'site','object_id'=>0,'code'=>$code,'severity'=>$severity,'priority'=>$priority,'label'=>'Browser finding: '.$r['kind'],'source'=>'mad4b-browser-experience','source_evidence'=>['check_key'=>$key,'observation'=>$r,'remediation_auto_authorized'=>false]];
+        }return ['complete'=>true,'issues'=>$issues];
+    }
+    public static function browser_can_resolve(array $issue): bool {
+        $key=$issue['source_evidence']['check_key']??'';$old=$issue['source_evidence']['observation']['at']??0;
+        $r=((array)get_option(self::BROWSER_OPTION,[]))[$key]??[];
+        return ($r['status']??'')==='passed'&&($r['at']??0)>$old&&$r['at']>=time()-self::MAX_AGE;
     }
     public static function import_observations($input) {
         if(!current_user_can('manage_options')||

@@ -12,13 +12,8 @@ add_filter('get_terms', function($terms, $taxonomies, $args, $term_query) {
     if (!$type || !$published) return $terms;
     return array_values(array_filter($terms, function($term) {
         if (!($term instanceof WP_Term)) return true;
-        $ancestors = get_ancestors($term->term_id, 'destinations', 'taxonomy');
-        if (!$ancestors) return false;
-        foreach ($ancestors as $id) {
-            if ((string)get_term_meta($id, 'destination_public_status', true) !== '1') return false;
-        }
-        $root = get_term(end($ancestors), 'destinations');
-        return $root instanceof WP_Term && $root->parent === 0 && get_term_meta($root->term_id, 'destination_type', true) === 'country';
+        // Use the shared hierarchy policy; the query already scopes featured terms.
+        return function_exists('mad4b_homepage_destination_is_eligible')
+            && mad4b_homepage_destination_is_eligible($term->term_id, false);
     }));
 }, 20, 4);
-

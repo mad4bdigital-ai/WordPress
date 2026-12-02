@@ -41,6 +41,8 @@ $production['production_mutation_performed'] = true;
 assert_recovery( 'UNAVAILABLE' === MAD4B_SCP_Runtime_Recovery_Workspace::model( $production )['state'], 'production mutation must fail closed' );
 $empty = array( 'contract' => 'mad4b.staging-convergence-plan.v1', 'read_only' => true, 'mutation_performed' => false, 'production_mutation_performed' => false, 'current_ready' => true, 'blocking_gates' => array(), 'actions' => array(), 'gate_coverage_complete' => true, 'plan_integrity_blockers' => array(), 'plan_sha256' => str_repeat( 'b', 64 ), 'plan_binding' => array( 'source_commit_sha' => str_repeat( 'a', 40 ) ) );
 assert_recovery( 'OBSERVED_READY' === MAD4B_SCP_Runtime_Recovery_Workspace::model( $empty )['state'], 'explicit ready plan should show its observed state' );
+$contradictory=$empty;$contradictory['actions']=[$valid['actions'][0]];
+assert_recovery('REVIEW_REQUIRED'===MAD4B_SCP_Runtime_Recovery_Workspace::model($contradictory)['state'],'pending actions must not show readiness');
 $incomplete = $empty;
 unset( $incomplete['gate_coverage_complete'] );
 assert_recovery( 'REVIEW_REQUIRED' === MAD4B_SCP_Runtime_Recovery_Workspace::model( $incomplete )['state'], 'no coverage cannot pass' );
@@ -112,4 +114,40 @@ assert_recovery( 'NOT_VERIFIED' === $forged['governed_write']['state']
  && 'INDEPENDENT_ACCEPTANCE_REQUIRED' === $forged['staging_release']['state']
  && 'NOT_AUTHORIZED_HERE' === $forged['production_promotion']['state'], 'truthy or forged success accepted' );
 
-echo "MAD4B native runtime recovery workspace PASS\\n";
+// Exercise actual HTML projection with isolated collaborators.
+function current_user_can($cap){return $cap==='manage_options';}
+function esc_html($text){return htmlspecialchars((string)$text,ENT_QUOTES,'UTF-8');}
+function esc_html__($text,$domain=''){return esc_html($text);}
+function esc_url($url){return esc_html($url);}
+class MAD4B_SCP_Admin_Experience {
+ public static function query_string($key,$default,$limit){return 'show';}
+}
+class MAD4B_SCP_Admin_Workspace {
+ public static function link($slug,$args=[]){return '';}
+}
+class MAD4B_SCP_Staging_Certification {
+ public static $fixture;
+ public static function convergence_plan(){return self::$fixture;}
+}
+class MAD4B_SCP_Recovery_Lifecycle {
+ public static $state='OBSERVED_READY';
+ public static function capture_identity(){return ['fixture'=>true];}
+ public static function compile($plan,$start,$end){
+  return ['identity_bound'=>true,'state'=>self::$state,'ordered_actions'=>[]];
+ }
+}
+function recovery_render_fixture($plan,$state){
+ MAD4B_SCP_Staging_Certification::$fixture=$plan;
+ MAD4B_SCP_Recovery_Lifecycle::$state=$state;
+ ob_start();MAD4B_SCP_Runtime_Recovery_Workspace::render();return ob_get_clean();
+}
+$empty['readiness_domains']=['truthy'=>['ready'=>1],'actual'=>['ready'=>true]];
+$html=recovery_render_fixture($empty,'OBSERVED_READY');
+assert_recovery(strpos($html,'State:</strong> <code>OBSERVED_READY</code>')!==false,'both projections ready');
+assert_recovery(strpos($html,'<code>truthy</code>: PENDING_OR_BLOCKED')!==false,'truthy readiness cannot render ready');
+assert_recovery(strpos($html,'<code>actual</code>: OBSERVED_READY')!==false,'exact true readiness rendered');
+$html=recovery_render_fixture($empty,'REVIEW_REQUIRED');
+assert_recovery(strpos($html,'State:</strong> <code>REVIEW_REQUIRED</code>')!==false,'lifecycle review overrides ready model');
+$html=recovery_render_fixture($contradictory,'OBSERVED_READY');
+assert_recovery(strpos($html,'State:</strong> <code>REVIEW_REQUIRED</code>')!==false,'ready lifecycle cannot override pending model');
+echo "PASS: native runtime recovery workspace model and rendered readiness agreement\n";

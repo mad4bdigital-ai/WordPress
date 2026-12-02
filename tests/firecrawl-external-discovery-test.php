@@ -1,6 +1,7 @@
 <?php
 // Hermetic: no outbound HTTP, credentials, or WordPress writes.
 define('ABSPATH', __DIR__);
+define('WP_PLUGIN_DIR',dirname(__DIR__).'/wp-content/plugins');
 function add_action(...$args) {}
 function wp_parse_url($url) { return parse_url($url); }
 function current_user_can($cap) { return $cap === 'manage_options'; }

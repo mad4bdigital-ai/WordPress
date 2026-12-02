@@ -228,3 +228,24 @@ check(!in_array('profile_elementor_listing_configuration_drift',$unknownCodes,tr
 check(in_array('profile_elementor_listing_configuration_review',$unknownCodes,true),'unknown taxonomy authority remains explicit review evidence');
 
 echo "Inventory reconciliation smoke tests passed.\n";
+
+
+// Canonical travel geography is only a semantic role, never indexing authority.
+require_once __DIR__.'/../includes/Context/FilterContextBuilder.php';
+require_once __DIR__.'/../includes/Diagnostics/InventoryProfilePlanner.php';
+$plannerClass=new ReflectionClass('DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner');
+$planner=$plannerClass->newInstanceWithoutConstructor();
+$role=$plannerClass->getMethod('suggestedRole');
+// PHP before 8.1 requires explicit Reflection access to private methods.
+if(PHP_VERSION_ID<80100)$role->setAccessible(true);
+check($role->invoke($planner,'destinations')==='location','canonical destination inventory role');
+check($role->invoke($planner,'location_jet')==='location_jet','retired geography has no implicit travel role');
+$builderClass=new ReflectionClass('DynamicFilterSEOBridge\Context\FilterContextBuilder');
+$builder=$builderClass->newInstanceWithoutConstructor();
+$role=$builderClass->getMethod('roleForTaxonomy');
+// PHP before 8.1 requires explicit Reflection access to private methods.
+if(PHP_VERSION_ID<80100)$role->setAccessible(true);
+check($role->invoke($builder,'destinations',['composition_mode'=>'travel'])==='location','canonical destination context role');
+check($role->invoke($builder,'location_jet',['composition_mode'=>'travel'])==='location_jet','no implicit legacy context role');
+check($role->invoke($builder,'property_city',['taxonomy_rules'=>['property_city'=>['role'=>'location']]])==='location','explicit generic taxonomy remains supported');
+echo 'CANONICAL_SEO_GEOGRAPHY_PASS'.PHP_EOL;

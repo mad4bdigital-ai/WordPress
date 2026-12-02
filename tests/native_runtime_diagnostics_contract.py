@@ -31,4 +31,6 @@ for name in (
         raise SystemExit(f"{name}: FAIL\n{result.stdout}\n{result.stderr}")
     print(f"{name}: PASS")
 
-print("NATIVE_RUNTIME_DIAGNOSTICS_EXECUTED_CONTRACT: PASS (6 behavioral harnesses)")
+# The recovery fixture now checks that unbound status points to the existing
+# diagnostic Ability without authorizing or mutating recovery state.
+print("NATIVE_RUNTIME_DIAGNOSTICS_EXECUTED_CONTRACT: PASS (6 behavioral harnesses, including unbound recovery reference)")

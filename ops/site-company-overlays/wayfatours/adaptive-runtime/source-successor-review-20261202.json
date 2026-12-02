@@ -1,0 +1,27 @@
+{
+  "contract": "mad4b.adaptive-source-successor-review.v1",
+  "historical_source_commit": "2ed4a8c557bc2e92d832af957a36c387c97e8753",
+  "review_scope": "ci_source_only",
+  "live_source_reverified": false,
+  "production_authorized": false,
+  "target_company_release_authorized": false,
+  "auto_promote_to_wayfatours": false,
+  "files": [
+    {
+      "path": "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-theme-builder-priority-plan.php",
+      "source_commit": "c067665b06b03f1ba60e5fac8f7724aa2e264eab",
+      "previous_sha256": "9578421171f4adb7539c24a626b7657f339bdd2ae34b762961401275816c2be8",
+      "source_sha256": "51f0e482e25e771075ee501a6930403a537efc8e73ab260c896ac0b3d6707a26",
+      "review": "Typed provider dependencies, active versus inactive query bindings, original WPML assignment inheritance, explicit partial inventory; read-only, no route or deployment authority.",
+      "regression": "tests/mad4b-theme-builder-priority-evidence-hermetic.php"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-adaptive-asset-intelligence/mad4b-adaptive-asset-intelligence.php",
+      "source_commit": "212ad7d73ddb05f26598b5bc48f8460e1de91b46",
+      "previous_sha256": "6b4d8a3d65226fbd30b9e3ba080122b7867997dbb243e5bcbd4964031c9d011e",
+      "source_sha256": "6458b8fece95ee3a22e822e79d9b37420d12501a2f0a46fe1fd99235e5c46bbf",
+      "review": "Only numeric plugin header changed from 0.2.0 to 0.2.1; runtime content otherwise byte-identical.",
+      "regression": "tests/test_adaptive_asset_canonical_source_parity.py"
+    }
+  ]
+}

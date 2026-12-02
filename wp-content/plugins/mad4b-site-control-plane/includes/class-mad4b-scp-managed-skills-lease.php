@@ -30,9 +30,24 @@ final class MAD4B_SCP_Managed_Skills_Lease {
         return self::compare_and_swap_option(
             'mad4b_scp_optional_governance_options_v1', $expected, $replacement );
     }
+    private static function valid_record( $record ) {
+        return is_array( $record ) && is_string( $record['owner'] ?? null )
+            && '' !== $record['owner'] && is_int( $record['expires_at_epoch'] ?? null )
+            && $record['expires_at_epoch'] > 0;
+    }
+    /** Metadata-only status; never expose the lock owner or change the lease. */
+    public static function status( $option_name ) {
+        $record = get_option( $option_name, false );
+        if ( false === $record ) return array( 'state' => 'IDLE', 'active' => false, 'read_only' => true );
+        if ( ! self::valid_record( $record ) ) return array(
+            'state' => 'INVALID_LEASE_REVIEW_REQUIRED', 'active' => null, 'read_only' => true );
+        $active = time() <= $record['expires_at_epoch'];
+        return array( 'state' => $active ? 'ACTIVE' : 'EXPIRED', 'active' => $active,
+            'expires_at_epoch' => $record['expires_at_epoch'], 'read_only' => true );
+    }
 	public static function refresh( $option_name, $ttl, $owner ) {
 		$current = get_option( $option_name, array() );
-		if ( ! is_array( $current ) || empty( $current['owner'] ) || ! hash_equals( (string) $current['owner'], (string) $owner ) ) return new WP_Error( 'mad4b_remote_skill_lock_fenced', 'Managed Skill reconciliation lost its durable lock ownership.' );
+		if ( ! self::valid_record( $current ) || ! hash_equals( (string) $current['owner'], (string) $owner ) ) return new WP_Error( 'mad4b_remote_skill_lock_fenced', 'Managed Skill reconciliation lost its durable lock ownership.' );
 		$now = time();
 		if ( $now > (int) ( isset( $current['expires_at_epoch'] ) ? $current['expires_at_epoch'] : 0 ) ) return new WP_Error( 'mad4b_remote_skill_lock_expired', 'Managed Skill reconciliation lock expired before heartbeat.' );
 		$next = $current; $next['expires_at_epoch'] = $now + (int) $ttl; $next['heartbeat_at'] = gmdate( 'c', $now );
@@ -46,7 +61,7 @@ final class MAD4B_SCP_Managed_Skills_Lease {
 		$record = array( 'owner' => $owner, 'expires_at_epoch' => time() + (int) $ttl, 'acquired_at' => gmdate( 'c' ) );
 		if ( add_option( $option_name, $record, '', false ) ) return $owner;
 		$current = get_option( $option_name, array() );
-		if ( is_array( $current ) && time() > (int) ( isset( $current['expires_at_epoch'] ) ? $current['expires_at_epoch'] : 0 ) ) {
+		if ( self::valid_record( $current ) && time() > $current['expires_at_epoch'] ) {
 			if ( ! self::compare_and_swap_option( $option_name, $current, null ) ) return new WP_Error( 'mad4b_remote_skill_lock_reclaim_raced', 'Managed Skill reconciliation lock changed while reclaiming an expired lease.' );
 			if ( add_option( $option_name, $record, '', false ) ) return $owner;
 		}

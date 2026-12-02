@@ -2,18 +2,16 @@
 /**
  * Plugin Name: MAD4B Company Management
  * Description: Company management add-on for MAD4B Control Plane; delegates capabilities and execution to the existing Core.
- * Version: 0.4.5
+ * Version: 0.4.7
  * Requires PHP: 8.0
  * Requires Plugins: mad4b-site-control-plane
  */
 if (!defined('ABSPATH')) { exit; }
-if (function_exists('wp_get_environment_type') && wp_get_environment_type() === 'staging') {
-    // Register original company mail hooks as early as the Core did, even in
-    // foreign REST/cron/AJAX contexts where Control Plane is lightweight.
-    require_once __DIR__ . '/includes/class-mad4b-scp-company-communication.php';
-    require_once __DIR__ . '/includes/class-mad4b-scp-company-email-routing.php';
-    require_once __DIR__ . '/includes/class-mad4b-scp-company-sender-policy.php';
-}
+// Register company mail hooks in all environments, including lightweight
+// foreign REST/cron/AJAX requests. Each policy resolves the actual site identity.
+require_once __DIR__ . '/includes/class-mad4b-scp-company-communication.php';
+require_once __DIR__ . '/includes/class-mad4b-scp-company-email-routing.php';
+require_once __DIR__ . '/includes/class-mad4b-scp-company-sender-policy.php';
 
 
 final class MAD4B_Company_Portfolio_Manager_V1 {
@@ -30,9 +28,8 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
     public static function staging(): bool {
         // Central company-management admission follows the existing Core site
         // identity/host ledger, never a fixed database, domain or company slug.
-        // Scope remains Staging until other environments have explicit authority.
+        // Require exact site identity and host-ledger admission in every environment.
         if (!function_exists('wp_get_environment_type')
-            || wp_get_environment_type() !== 'staging'
             || !class_exists('MAD4B_SCP_Site_Profile', false)
             || !class_exists('MAD4B_Native_VPS_Principal_V1', false)) return false;
         try {
@@ -41,11 +38,12 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
             if (!is_array($profile) || !is_array($scope)) return false;
             $uuid=(string)($profile['site_uuid']??'');
             $origin=untrailingslashit(home_url('/'));
-            if (!wp_is_uuid($uuid) || ($profile['environment']??'')!=='staging'
+            $environment=wp_get_environment_type();
+            if (!wp_is_uuid($uuid) || ($profile['environment']??'')!==$environment
                 || ($scope['contract']??'')!=='mad4b.central-host-scope.v1'
                 || ($scope['scope_kind']??'')!=='central_native_host'
                 || ($scope['state']??'')!=='CENTRAL_HOST_IDENTITY_VERIFIED'
-                || ($scope['environment']??'')!=='staging'
+                || ($scope['environment']??'')!==$environment
                 || ($scope['company_target']??true)!==false
                 || ($scope['site_uuid']??'')!==$uuid
                 || ($scope['canonical_origin']??'')!==$origin
@@ -62,7 +60,7 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
         return self::staging() && current_user_can('manage_options') && current_user_can('activate_plugins');
     }
     public static function admin_permission() {
-        return self::admin() ? true : self::error('admin_required', 'Central platform admin on Staging required', 403);
+        return self::admin() ? true : self::error('admin_required', 'Enrolled central platform administrator required', 403);
     }
     /** Browser-managed REST writes require a live WP nonce, not only an API password. */
     public static function rest_write_permission($request) {
@@ -1521,7 +1519,7 @@ final class MAD4B_Company_Portfolio_Manager_V1 {
 // The Core owns site authority and the lifecycle; this Add-on owns business
 // classes and only registers their existing hooks/REST routes.
 add_action('mad4b_scp_company_management_bootstrap', static function (): void {
-    if (wp_get_environment_type() !== 'staging'
+    if (!MAD4B_Company_Portfolio_Manager_V1::staging()
         || !class_exists('MAD4B_SCP_Admin_Route_Registry', false)) return;
     require_once __DIR__ . '/includes/class-mad4b-scp-company-communication-team.php';
     require_once __DIR__ . '/includes/class-mad4b-scp-company-master-admin.php';
@@ -1580,13 +1578,13 @@ add_filter('mad4b_scp_resource_evidence_observations', static function ($items) 
 }, 20, 1);
 
 // Original Company Bootstrap methods now live in Company Management.
-if (wp_get_environment_type() === 'staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-bootstrap-contract.php';
 }
 
 // Tenant presentation option ownership: one canonical runtime provider
 // for each field. This read-only schema is included in source reconcile plans.
-if (wp_get_environment_type() === 'staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-presentation-option-ownership.php';
     require_once __DIR__ . '/includes/class-mad4b-company-native-scoped-write-handler.php';
     require_once __DIR__ . '/includes/class-mad4b-company-native-scoped-write-providers.php';
@@ -1603,14 +1601,14 @@ if (wp_get_environment_type() === 'staging') {
 // PERMANENT COMPANY TOPOLOGY BEHAVIOR: load original read-only host
 // discovery for MCP, WP-CLI, Cross-SSH, Native Executor and Broker routes.
 // Do not make an unknown topology block existing per-operation authority.
-if (wp_get_environment_type()==='staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__.'/includes/class-mad4b-company-host-topology-registry.php';
     require_once __DIR__.'/includes/class-mad4b-company-host-runner-enrollment.php';
 }
 
 // Original, read-only Start Company completeness projection: belongs to
 // Company Management, and reuses the Core Readiness owner and REST lifecycle.
-if (wp_get_environment_type() === 'staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-start-reconcile-completeness.php';
 }
 
@@ -1618,14 +1616,14 @@ if (wp_get_environment_type() === 'staging') {
 // REST controller and authorization policy are retained without duplicating
 // a Core provider or taking ownership of Cloudflare credentials.
 add_action('plugins_loaded', static function (): void {
-    if (wp_get_environment_type() !== 'staging') return;
+    if (!MAD4B_Company_Portfolio_Manager_V1::staging()) return;
     require_once __DIR__ . '/includes/class-mad4b-scp-company-domain-cloudflare.php';
     MAD4B_SCP_Company_Domain_Cloudflare::boot();
 }, 16);
 
 MAD4B_Company_Portfolio_Manager_V1::boot();
 // Native Company Site Operations: exact enrolled target + bounded host-local WP-CLI.
-if (wp_get_environment_type()==='staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__.'/includes/class-mad4b-company-site-operations.php';
     add_action('plugins_loaded', ['MAD4B_Company_Site_Operations_V1','boot'], 43);
 }
@@ -1637,7 +1635,7 @@ require_once __DIR__ . '/includes/class-mad4b-company-faore-broker-readback.php'
 MAD4B_Company_FAORE_Broker_Readback::boot();
 
 // Company-scoped Service Catalog Mode: central planning only, no tenant apply.
-if (wp_get_environment_type()==='staging') {
+if (MAD4B_Company_Portfolio_Manager_V1::staging()) {
     require_once __DIR__ . '/includes/class-mad4b-company-service-catalog.php';
     require_once __DIR__ . '/includes/class-mad4b-company-network-membership.php';
     require_once __DIR__ . '/includes/class-mad4b-company-portability-readiness.php';
@@ -1656,7 +1654,9 @@ add_action('plugins_loaded', static function (): void {
     // Its existing lifecycle decides whether to register; never replay it here.
     if (!class_exists('MAD4B_SCP_Company_Code_Reconciliation', false)) {
         require_once __DIR__ . '/includes/class-mad4b-scp-company-code-reconciliation.php';
-        MAD4B_SCP_Company_Code_Reconciliation::boot();
+        if (class_exists('MAD4B_SCP_Company_Code_Reconciliation', false)) {
+            MAD4B_SCP_Company_Code_Reconciliation::boot();
+        }
     }
     require_once __DIR__ . '/includes/class-mad4b-scp-company-local-wpcli.php';
     MAD4B_SCP_Company_Local_WPCLI::boot();

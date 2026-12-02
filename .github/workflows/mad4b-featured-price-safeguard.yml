@@ -4,6 +4,8 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-commerce/mad4b-commerce.php'
       - 'wp-content/plugins/mad4b-commerce/modules/presentation/**'
+      - 'wp-content/plugins/mad4b-commerce/modules/compat/**'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-*.inc.php'
       - 'tests/mad4b-*rate*hermetic.php'
       - 'tests/mad4b-tour-card-price-cache-reconcile-hermetic.php'
       - '.github/workflows/mad4b-featured-price-safeguard.yml'
@@ -11,6 +13,8 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-commerce/mad4b-commerce.php'
       - 'wp-content/plugins/mad4b-commerce/modules/presentation/**'
+      - 'wp-content/plugins/mad4b-commerce/modules/compat/**'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/tour-rate-*.inc.php'
       - '.github/workflows/mad4b-featured-price-safeguard.yml'
 permissions:
   contents: read
@@ -42,6 +46,9 @@ jobs:
       - name: Reject invalid fallback/cache actions
         run: |
           set -eu
+          for mode in legacy-first commerce-first disabled missing; do
+            php tests/mad4b-rate-display-ownership-hermetic.php "$mode"
+          done
           for mode in presentation missing_asset symlink commerce already_loaded off; do
             php tests/mad4b-native-rate-runtime-owner-hermetic.php "$mode"
           done

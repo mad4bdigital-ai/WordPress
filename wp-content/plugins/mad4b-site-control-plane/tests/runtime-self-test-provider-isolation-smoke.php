@@ -11,6 +11,7 @@ $check( wp_has_ability( 'etg-dfsb/evidence-query' ), 'Native ETG evidence-query 
 $result = wp_get_ability( 'mad4b/runtime-self-test' )->execute();
 $check( ! is_wp_error( $result ), 'Runtime self-test execution failed.' );
 $check( 'mad4b.runtime-self-test.v2' === (string) $result['contract'], 'Runtime self-test contract drifted.' );
+$check( empty( $result['adapter_ability_contract_drift'] ), 'Adapter ability metadata drift remains: ' . wp_json_encode( $result['adapter_ability_contract_drift'] ?? array() ) );
 $check( ! empty( $result['custom_server_isolation'] ), 'Custom-server isolation was not proven.' );
 $check( ! empty( $result['default_server_suppressed'] ), 'Default MCP server suppression was not reflected in self-test.' );
 $check( ! empty( $result['mcp_peer_governance_ok'] ), 'MCP peer governance is not healthy.' );
@@ -41,7 +42,22 @@ if ( 'passed' !== (string) $result['status'] ) {
 		|| empty( $result['mcp_adapter'] )
 		|| empty( $result['provider_certification_ok'] )
 		|| empty( $result['custom_server_registration_ok'] );
-	$check( $has_non_isolation_blocker, 'Runtime self-test is degraded without a non-isolation blocker.' );
+	$check( $has_non_isolation_blocker, 'Runtime self-test is degraded without a recognized non-isolation blocker: ' . wp_json_encode( array(
+		'status' => $result['status'] ?? null,
+		'result_keys' => array_keys( $result ),
+		'nonempty_diagnostics' => array_filter( $result, static function ( $value, $key ) {
+			return preg_match( '/(?:error|warning|block|drift|missing|degrad|reason|failure|issue)/i', (string) $key ) && ( is_scalar( $value ) || is_array( $value ) );
+		}, ARRAY_FILTER_USE_BOTH ),
+		'health_summary' => array_filter( $result, static function ( $value, $key ) {
+			return preg_match( '/(?:_ok|_healthy|_status|_drift|_errors|_failures|_mismatch|_leaks|_blockers)$/', (string) $key ) && ( is_scalar( $value ) || null === $value );
+		}, ARRAY_FILTER_USE_BOTH ),
+		'failed_checks' => array_keys( array_filter( $result, static function ( $value, $key ) {
+			return ( false === $value || 'failed' === $value || 'degraded' === $value ) && preg_match( '/(?:_ok|_healthy|_status|_drift)$/', (string) $key );
+		}, ARRAY_FILTER_USE_BOTH ) ),
+		'provider_certification_ok' => $result['provider_certification_ok'] ?? null,
+		'mcp_adapter' => $result['mcp_adapter'] ?? null,
+		'custom_server_registration_ok' => $result['custom_server_registration_ok'] ?? null,
+	) ) );
 }
 
 echo "mad4b.site-control-plane.runtime-self-test-provider-isolation.v1: PASS\n";

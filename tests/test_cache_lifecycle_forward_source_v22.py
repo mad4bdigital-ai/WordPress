@@ -19,8 +19,12 @@ class CacheForwardParity(unittest.TestCase):
         actual_blob=subprocess.check_output(
             ['git','hash-object',str(ROOT/REL)],cwd=ROOT,text=True
         ).strip()
-        self.assertEqual(actual_blob,'fe14f4671536baa37989f0dc2dbb46f15ffbbe67')
-        self.assertIn(b"const VERSION='1.0.16'",raw)
+        prior=subprocess.check_output(['git','cat-file','blob','fe14f4671536baa37989f0dc2dbb46f15ffbbe67'],cwd=ROOT)
+        self.assertIn(b"const VERSION='1.0.16'",prior)
+        successor=subprocess.check_output(['git','show','2f679f017a8a56027b426b631cd1a6e0d06f13bf:'+str(REL)],cwd=ROOT)
+        self.assertEqual(actual_blob,'8ca72c7cb961117abbb4aa514764120481212a16')
+        self.assertEqual(raw,successor)
+        self.assertIn(b"const VERSION='1.0.17'",raw)
         self.assertIn(b"str_starts_with((string)($a['parent_object']??''),'posts::')",raw)
         self.assertIn(b"str_starts_with((string)($a['child_object']??''),'posts::')",raw)
         self.assertIn(b"str_starts_with((string)($a['child_object']??''),'cct::')",raw)
@@ -46,7 +50,7 @@ class CacheForwardParity(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         payload=json.loads(result.stdout)
         self.assertEqual(payload['state'],'PASS')
-        self.assertEqual(payload['count'],8)
+        self.assertEqual(payload['count'],10)
         self.assertFalse(payload['staging_modified'])
         self.assertFalse(payload['wordpress_database_modified'])
 

@@ -1403,6 +1403,10 @@ final class MAD4B_SCP_Local_OAuth_Server {
 	}
 
 	private static function user_authorized( $user_id ) {
+		if ( class_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', false )
+			&& method_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', 'dynamic_subject_policy' )
+			&& MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy() )
+			return class_exists( 'MAD4B_SCP_Policy', false ) && true === MAD4B_SCP_Policy::can_connect_user( (int) $user_id );
 		$user = get_userdata( (int) $user_id );
 		if ( ! $user ) return false;
 		$capability = defined( 'MAD4B_MCP_LOCAL_OAUTH_REQUIRED_CAPABILITY' ) ? sanitize_key( (string) constant( 'MAD4B_MCP_LOCAL_OAUTH_REQUIRED_CAPABILITY' ) ) : 'manage_options';

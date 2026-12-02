@@ -104,6 +104,21 @@ jobs:
           set -euo pipefail
           python3 tools/production_readiness_registry.py self-test
           python3 tests/production_readiness_registry_contract.py
+          python3 tests/test_incremental_source_review.py
+          python3 tests/test_incremental_regression_execution.py
+      - name: Setup PHP for source analysis and mapped runtime regressions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Restore advisory architecture inventory cache
+        id: architecture-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mad4b-readiness-architecture
+          key: readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php', 'ops/company-code-release-v1/architecture_impact.py') }}-${{ github.event.pull_request.head.sha || github.sha }}
+          restore-keys: |
+            readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php', 'ops/company-code-release-v1/architecture_impact.py') }}-
       - name: Resolve immutable PR base and enforce capability coverage
         env:
           EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -132,13 +147,30 @@ jobs:
           python3 tools/production_readiness_registry.py evaluate \
             --base-sha "$BASE_SHA" \
             --head-sha "$EXACT_HEAD" \
-            --out artifacts/production-readiness
+            --out artifacts/production-readiness --callable-candidates \
+            --callable-cache-dir .cache/mad4b-readiness-architecture
           COVERAGE_RESULT=$?
           set -e
           if test -f artifacts/production-readiness/capability-impact.md; then
             cat artifacts/production-readiness/capability-impact.md >> "$GITHUB_STEP_SUMMARY"
           fi
+          # On a review gap, collect bounded candidate evidence using only
+          # already admitted standalone fixtures. Never replace the gate's
+          # original result with successful candidate execution.
+          if [[ "$COVERAGE_RESULT" == 1 ]] && test -f artifacts/production-readiness/incremental-source-review-plan.json; then
+            python3 tools/readiness_test_execution.py candidates \
+              --head-sha "$EXACT_HEAD" \
+              --candidate-plan artifacts/production-readiness/incremental-source-review-plan.json \
+              --out artifacts/production-readiness --max-candidates 12 --timeout-seconds 20 \
+              || echo "Candidate execution incomplete; inspect evidence artifact"
+          fi
           exit "$COVERAGE_RESULT"
+      - name: Save advisory architecture inventory cache
+        if: ${{ always() && !cancelled() && steps.architecture-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/mad4b-readiness-architecture
+          key: ${{ steps.architecture-cache.outputs.cache-primary-key }}
       - name: Provision isolated JetEngine fixture source from reviewed archives
         shell: bash
         run: |
@@ -190,11 +222,25 @@ jobs:
           [[ "$PHP_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "MAD4B_JE_MARIADB_IMAGE_ID=$DB_ID" >> "$GITHUB_ENV"
           echo "MAD4B_JE_PHP_IMAGE_ID=$PHP_ID" >> "$GITHUB_ENV"
-      - name: Setup PHP for mapped WordPress runtime regressions
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          coverage: none
+      - name: Verify standalone MAD4B portfolio activation in both environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MAD4B_PORTFOLIO_WOOCOMMERCE_ARCHIVE=/tmp/mad4b-portfolio-woocommerce-11.3.1.zip
+          export MAD4B_PORTFOLIO_WOOCOMMERCE_SHA256=1502600c738840f7f9ebfa2f11e1aaff087221a5fc5a2006c51be2d874ae2a09
+          curl --fail --location --silent --show-error --proto '=https' --max-time 120 \
+            https://downloads.wordpress.org/plugin/woocommerce.11.3.1.zip \
+            -o "$MAD4B_PORTFOLIO_WOOCOMMERCE_ARCHIVE"
+          mkdir -p artifacts/production-readiness
+          for environment in staging production; do
+            receipt="artifacts/production-readiness/portfolio-activation-$environment.log"
+            bash tests/integration/run-content-wordpress-fixture.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$environment" portfolio | tee "$receipt"
+            grep -E "^PORTFOLIO_ACTIVATION_PASS mad4b=[1-9][0-9]* total=[1-9][0-9]* env=$environment$" "$receipt"
+            if grep -q '^ACTIVATION_WARNING ' "$receipt"; then
+              echo "::warning::Portfolio activation warnings in $environment; inspect the exact-head receipt."
+            fi
+          done
+          echo 'Portfolio activation is isolated bootstrap evidence, not functional or production authorization.'
       - name: Provision authentic isolated WordPress for mapped native source tests
         shell: bash
         run: |
@@ -241,7 +287,7 @@ jobs:
           php /tmp/wp-cli.phar eval '
           $status = MAD4B_SCP_Staging_OAuth_Autoconfig::bootstrap();
           if ( empty( $status["configured"] ) || ! empty( $status["blocker"] )
-            || (int) ( $status["wp_user_id"] ?? 0 ) !== 1 )
+            || ( MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy() ? (int) ( $status["wp_user_id"] ?? -1 ) !== 0 : (int) ( $status["wp_user_id"] ?? 0 ) !== 1 ) )
             throw new RuntimeException("Disposable OAuth bootstrap denied: ".wp_json_encode($status));
           if ( MAD4B_SCP_Staging_Write_Authority::eligible() )
             throw new RuntimeException("OAuth bootstrap must not grant Write");

@@ -1,0 +1,75 @@
+name: MAD4B Plugin Package Candidates
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-*/**'
+      - '.github/workflows/mad4b-plugin-package-candidates.yml'
+      - 'tests/test_mad4b_plugin_numeric_versions.py'
+      - 'tools/build_control_plane_provenance.py'
+      - 'tests/test_build_control_plane_provenance.py'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package-candidates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate numeric plugin versions
+        run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
+      - name: Verify packaged provenance algorithm
+        run: python3 -m unittest discover -s tests -p 'test_build_control_plane_provenance.py' -v
+      - name: Build isolated candidate ZIPs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git rev-parse HEAD > dist/SOURCE_HEAD.txt
+          printf 'plugin,version,source_head\n' > dist/PLUGIN_VERSIONS.csv
+          shopt -s nullglob
+          count=0
+          for directory in wp-content/plugins/mad4b-*; do
+            [[ -d "$directory" ]] || continue
+            plugin="${directory##*/}"
+            [[ "$plugin" =~ ^mad4b-[a-z0-9-]+$ ]] || continue
+            entry="$directory/$plugin.php"
+            [[ -f "$entry" ]] || continue
+            grep -Eq '^[[:space:]]*\*?[[:space:]]*Plugin Name:' "$entry" || continue
+            count=$((count+1))
+            version="$(awk '$2 == "Version:" { print $3; exit }' "wp-content/plugins/$plugin/$plugin.php")"
+            [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "Invalid numeric version: $plugin ($version)" >&2; exit 1; }
+            printf '%s,%s,%s\n' "$plugin" "$version" "$(cat dist/SOURCE_HEAD.txt)" >> dist/PLUGIN_VERSIONS.csv
+            if [[ "$plugin" == mad4b-site-control-plane ]]; then
+              mkdir -p dist/stage
+              cp -R "wp-content/plugins/$plugin" "dist/stage/$plugin"
+              rm -rf "dist/stage/$plugin/tests"
+              python3 tools/build_control_plane_provenance.py --plugin-root "dist/stage/$plugin" --source-sha "$(cat dist/SOURCE_HEAD.txt)"
+              python3 tools/build_control_plane_provenance.py --plugin-root "dist/stage/$plugin" --source-sha "$(cat dist/SOURCE_HEAD.txt)" --verify
+              (cd dist/stage && zip -q -r "../$plugin.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
+              unzip -p "dist/$plugin.zip" "$plugin/MAD4B-BUILD-PROVENANCE.json" > dist/CONTROL_PLANE_BUILD_PROVENANCE.json
+              cmp "dist/CONTROL_PLANE_BUILD_PROVENANCE.json" "dist/stage/$plugin/MAD4B-BUILD-PROVENANCE.json"
+              rm -rf dist/stage
+            else
+              (cd wp-content/plugins && zip -q -r "../../dist/$plugin.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
+            fi
+            unzip -t "dist/$plugin.zip" >/dev/null
+          done
+          test "$count" -gt 0
+          sha256sum dist/*.zip > dist/SHA256SUMS
+      - name: Upload candidate packages (not a production release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-plugin-candidates-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

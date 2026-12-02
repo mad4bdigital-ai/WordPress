@@ -184,7 +184,7 @@ final class MAD4B_SCP_Skill_Abilities {
 				'meta' => array(
 					'public' => false,
 					'show_in_rest' => false,
-					'mcp' => array( 'public' => false, 'type' => 'tool' ),
+					'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' ),
 					'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
 				),
 			)

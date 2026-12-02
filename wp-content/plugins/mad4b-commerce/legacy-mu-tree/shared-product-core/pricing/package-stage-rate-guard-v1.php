@@ -125,6 +125,61 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             'status'=>$termIds ? 'mapped' : 'unmapped'
         ];
     }
+    /** Use an existing JetEngine boolean glossary when its values are true/false. */
+    public static function accommodationBooleanOptions():array {
+        $fallback=['true'=>'True','false'=>'False'];
+        if(!function_exists('jet_engine'))return $fallback;
+        $jet=jet_engine();
+        if(!isset($jet->glossaries->data)||!is_callable([$jet->glossaries->data,'get_items']))return $fallback;
+        foreach((array)$jet->glossaries->data->get_items() as $glossary){
+            if(!is_array($glossary))continue;
+            $options=[];$invalid=false;
+            foreach((array)maybe_unserialize($glossary['meta_fields']??[]) as $item){
+                if(!is_array($item))continue;
+                $key=strtolower((string)($item['value']??''));
+                if(!in_array($key,['true','false'],true)){$invalid=true;break;}
+                if(isset($options[$key])){$invalid=true;break;}
+                $options[$key]=(string)($item['label']??ucfirst($key));
+            }
+            if(!$invalid&&count($options)===2)return ['true'=>$options['true'],'false'=>$options['false']];
+        }
+        return $fallback;
+    }
+    /** Taxonomy editor control; unset values default to false. */
+    public static function accommodationTypeField($term=null):void {
+        $id=$term instanceof WP_Term?(int)$term->term_id:0;
+        $value=$id?get_term_meta($id,'mad4b_is_accommodation_v1',true):'';
+        $value=in_array((string)$value,['0','1','true','false'],true)?(string)$value:'false';
+        if($value==='1')$value='true';elseif($value==='0')$value='false';
+        wp_nonce_field('mad4b_accommodation_type','mad4b_accommodation_type_nonce');
+        $select='<select name="mad4b_is_accommodation_v1" id="mad4b_is_accommodation_v1">';
+        foreach(self::accommodationBooleanOptions() as $key=>$label)
+            $select.='<option value="'.esc_attr($key).'"'.selected($value,$key,false).'>'.esc_html($label).'</option>';
+        $select.='</select>';
+        if($id){echo '<tr class="form-field"><th scope="row"><label for="mad4b_is_accommodation_v1">Accommodation type</label></th><td>'.$select.'</td></tr>';}
+        else{echo '<div class="form-field"><label for="mad4b_is_accommodation_v1">Accommodation type</label>'.$select.'</div>';}
+    }
+    public static function saveAccommodationType(int $termId):void {
+        $taxonomy=get_taxonomy('property-types');
+        if(!$taxonomy||!current_user_can($taxonomy->cap->manage_terms)||!isset($_POST['mad4b_accommodation_type_nonce'])||
+            !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_accommodation_type_nonce'])),'mad4b_accommodation_type'))return;
+        if(!isset($_POST['mad4b_is_accommodation_v1'])||!is_scalar($_POST['mad4b_is_accommodation_v1']))return;
+        $value=sanitize_text_field(wp_unslash((string)$_POST['mad4b_is_accommodation_v1']));
+        if(in_array($value,['true','false'],true))update_term_meta($termId,'mad4b_is_accommodation_v1',$value);
+    }
+    /** Only an explicitly enabled property type qualifies for accommodation. */
+    public static function accommodationTypeEnabled(int $termId,string $slug):bool {
+        $flag=get_term_meta($termId,'mad4b_is_accommodation_v1',true);
+        return $flag==='true'||$flag==='1'||$flag===1||$flag===true;
+    }
+    public static function propertyAccommodationEnabled(int $property):bool {
+        $terms=wp_get_object_terms($property,'property-types',['fields'=>'all']);
+        if(is_wp_error($terms)||!is_array($terms))return false;
+        foreach($terms as $term){
+            if($term instanceof WP_Term&&self::accommodationTypeEnabled((int)$term->term_id,(string)$term->slug))return true;
+        }
+        return false;
+    }
     public static function propertyEligibility(int $property, int $tier, array $scope,
         string $kind): array {
         return self::withSourceLocale(static fn()=>
@@ -136,8 +191,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             return ['eligible'=>false,'reason'=>'invalid_property_type'];
         if (get_post_status($property) !== 'publish')
             return ['eligible'=>false,'reason'=>'property_not_published'];
-        if (!in_array($kind, ['hotel','resort'], true))
-            return ['eligible'=>false,'reason'=>'non_hotel_stage_requires_component_provider'];
+        if (in_array($kind,['cruise','sleeper_train'],true))
+            return ['eligible'=>false,'reason'=>'native_accommodation_component_provider_required'];
         if (($scope['status'] ?? '') !== 'mapped' || !$scope['accepted_term_ids'])
             return ['eligible'=>false,'reason'=>'stage_destination_unmapped'];
         $actual = wp_get_object_terms($property, 'destinations', ['fields'=>'ids']);
@@ -159,10 +214,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         if (is_wp_error($levels) || !is_array($levels) ||
             !in_array($tier, array_map([self::class,'canonicalTier'], $levels), true))
             return ['eligible'=>false,'reason'=>'property_tier_mismatch'];
-        $types = wp_get_object_terms($property, 'property-types', ['fields'=>'slugs']);
-        if (is_wp_error($types) || !is_array($types) ||
-            !array_intersect($types, ['hotel','resort']))
-            return ['eligible'=>false,'reason'=>'property_kind_mismatch'];
+        if (!self::propertyAccommodationEnabled($property))
+            return ['eligible'=>false,'reason'=>'property_accommodation_type_not_enabled'];
         return ['eligible'=>true,'reason'=>'destination_tier_property_matched'];
     }
     /**
@@ -282,6 +335,13 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                     if($includeApprovalContext)$row['approval_context']=$ctx;
                 }
                 $row['receipt_qualified']=($verification['qualified']??false)===true&&!$row['receipt_blockers'];
+                if($cohort==='double'&&$row['receipt_qualified']&&is_numeric($ref['reference_cost']??null)&&is_string($ref['currency']??null)&&($ref['currency']??null)===($receipt['currency']??null)){
+                    $amount=(float)$ref['reference_cost'];
+                    if(is_finite($amount)&&$amount>0&&$amount<=10000000){
+                        $row['composed_reference_cost']=number_format($amount,2,'.','');
+                        $row['composed_reference_currency']=$ref['currency'];
+                    }
+                }
                 $row['evidence_sha256']=hash('sha256',wp_json_encode([$receipt,$ctx,$row['receipt_blockers']]));
             }
             foreach($row['receipt_blockers'] as $reason)$block($cohort.':'.$reason);
@@ -716,4 +776,11 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
              'blockers'=>$review['blockers'],'source_digest'=>$review['source_digest']]);
     }
 }
+}
+
+if(function_exists('add_action')){
+    add_action('property-types_add_form_fields',['MAD4B_Package_Stage_Rate_Guard_V1','accommodationTypeField']);
+    add_action('property-types_edit_form_fields',['MAD4B_Package_Stage_Rate_Guard_V1','accommodationTypeField']);
+    add_action('created_property-types',['MAD4B_Package_Stage_Rate_Guard_V1','saveAccommodationType']);
+    add_action('edited_property-types',['MAD4B_Package_Stage_Rate_Guard_V1','saveAccommodationType']);
 }

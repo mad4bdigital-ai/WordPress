@@ -84,16 +84,45 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 			: serialize( $readback ) === serialize( $replacement );
 	}
 
+    private static function valid_deadlines( $record ) {
+        return is_array( $record )
+            && is_int( $record['expires_at'] ?? null ) && $record['expires_at'] > 0
+            && ( ! array_key_exists( 'hard_expires_at', $record )
+                || ( is_int( $record['hard_expires_at'] ) && $record['hard_expires_at'] >= $record['expires_at'] ) );
+    }
+
+    private static function valid_fence( $record ) {
+        return self::valid_deadlines( $record )
+            && is_string( $record['token'] ?? null ) && '' !== $record['token']
+            && is_string( $record['owner'] ?? null ) && '' !== $record['owner'];
+    }
+
+    private static function hard_deadline( array $record ) {
+        return $record['hard_expires_at'] ?? ( $record['expires_at'] + self::LEGACY_EXPIRY_GRACE );
+    }
+
 	public static function acquire( $owner ) {
 		$owner = sanitize_key( (string) $owner );
 		if ( '' === $owner ) return new WP_Error( 'mad4b_runtime_maintenance_owner_invalid', 'Runtime maintenance owner is required.' );
 		$now = time();
+        // Validate the entire lane before changing any expired record.
+        foreach ( array_merge( array( self::OPTION ), self::legacy_options() ) as $option ) {
+            $record = self::read_option_strong( $option );
+            if ( array() === $record ) continue;
+            // Retain compatibility with historical tokenless residue; all other
+            // malformed records lack trustworthy expiry or ownership evidence.
+            if ( is_array( $record ) && ! array_key_exists( 'token', $record ) && self::valid_deadlines( $record ) ) continue;
+            if ( ! self::valid_fence( $record ) ) return new WP_Error(
+                'mad4b_runtime_maintenance_record_invalid', 'Maintenance fence requires review; no cleanup attempted.' );
+        }
 		foreach ( array_merge( array( self::OPTION ), self::legacy_options() ) as $option ) {
 			$current = self::read_option_strong( $option );
-			if ( ! is_array( $current ) || empty( $current['token'] ) ) {
-				if ( is_array( $current ) && ! empty( $current ) && ! self::compare_and_swap_option( $option, $current, null ) ) return new WP_Error( 'mad4b_runtime_maintenance_lock_raced', 'Malformed maintenance fence changed while cleanup was attempted.' );
-				continue;
-			}
+            if ( array() === $current ) continue;
+            if ( is_array( $current ) && ! array_key_exists( 'token', $current ) && self::valid_deadlines( $current ) ) {
+                if ( ! self::compare_and_swap_option( $option, $current, null ) ) return new WP_Error( 'mad4b_runtime_maintenance_lock_raced', 'Historical tokenless residue changed during cleanup.' );
+                continue;
+            }
+            if ( ! self::valid_fence( $current ) ) return new WP_Error( 'mad4b_runtime_maintenance_record_invalid', 'Maintenance fence changed or is malformed.' );
 			$soft = absint( isset( $current['expires_at'] ) ? $current['expires_at'] : 0 );
 			$hard = isset( $current['hard_expires_at'] )
 				? absint( $current['hard_expires_at'] )
@@ -127,6 +156,10 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 			self::release( $token, $owner );
 			return new WP_Error( 'mad4b_runtime_maintenance_lock_failed', 'Unable to establish the cross-version runtime maintenance fence.' );
 		}
+        if ( ! self::owned( $token, $owner ) ) {
+            self::release( $token, $owner );
+            return new WP_Error( 'mad4b_runtime_maintenance_fence_lost', 'Shared and mirrored lease readback did not agree.' );
+        }
 		return $token;
 	}
 
@@ -152,13 +185,21 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 			if ( ! self::compare_and_swap_option( $option, $legacy, $legacy_replacement ) ) return new WP_Error( 'mad4b_runtime_maintenance_fence_lost', 'Cross-version runtime maintenance fence changed before refresh could commit.', array( 'option' => $option ) );
 		}
 		$readback = self::read_option_strong( self::OPTION );
-		return self::record_owned_by( $readback, $token, $owner ) && absint( $readback['expires_at'] ) > $now
+		return self::owned( $token, $owner ) && self::valid_fence( $readback ) && $readback['expires_at'] > $now
 			? true
 			: new WP_Error( 'mad4b_runtime_maintenance_refresh_readback_failed', 'Runtime maintenance lease refresh could not be verified.' );
 	}
 
 	public static function owned( $token, $owner ) {
-		return self::record_owned_by( self::read_option_strong( self::OPTION ), (string) $token, sanitize_key( (string) $owner ) );
+        $now = time();
+        $shared = self::read_option_strong( self::OPTION );
+        if ( ! self::record_owned_by( $shared, $token, $owner ) || self::hard_deadline( $shared ) <= $now ) return false;
+        foreach ( self::legacy_options() as $option ) {
+            $mirror = self::read_option_strong( $option );
+            if ( ! self::record_owned_by( $mirror, $token, $owner )
+                || self::hard_deadline( $mirror ) !== self::hard_deadline( $shared ) ) return false;
+        }
+        return self::read_option_strong( self::OPTION ) === $shared;
 	}
 
 	public static function release( $token, $owner = '' ) {
@@ -166,7 +207,7 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 		$owner = sanitize_key( (string) $owner );
 		foreach ( array_merge( array( self::OPTION ), self::legacy_options() ) as $option ) {
 			$current = self::read_option_strong( $option );
-			if ( ! is_array( $current ) || empty( $current['token'] ) || ! hash_equals( (string) $current['token'], $token ) ) continue;
+			if ( ! self::valid_fence( $current ) || ! hash_equals( (string) $current['token'], $token ) ) continue;
 			if ( '' !== $owner && isset( $current['owner'] ) && ! hash_equals( sanitize_key( (string) $current['owner'] ), $owner ) ) continue;
 			self::compare_and_swap_option( $option, $current, null );
 		}
@@ -176,10 +217,15 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 		$now = time();
 		$active_fences = array();
 		$shared_active = false;
+        $invalid_fence_count = 0;
 
 		foreach ( array_merge( array( self::OPTION ), self::legacy_options() ) as $option ) {
 			$current = self::read_option_strong( $option );
-			if ( ! is_array( $current ) || empty( $current['token'] ) ) continue;
+            if ( array() === $current ) continue;
+            if ( ! self::valid_fence( $current ) ) {
+                if ( ! ( is_array( $current ) && ! array_key_exists( 'token', $current ) && self::valid_deadlines( $current ) ) ) ++$invalid_fence_count;
+                continue;
+            }
 
 			$soft = absint( isset( $current['expires_at'] ) ? $current['expires_at'] : 0 );
 			$legacy_grace = ! isset( $current['hard_expires_at'] ) && $soft > 0;
@@ -226,7 +272,9 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 
 		return array(
 			'contract' => self::CONTRACT,
-			'active' => $active,
+			'active' => $active || $invalid_fence_count > 0,
+            'fence_integrity_valid' => 0 === $invalid_fence_count,
+            'invalid_fence_count' => $invalid_fence_count,
 			'owner' => isset( $primary['owner'] ) ? sanitize_key( (string) $primary['owner'] ) : '',
 			'expires_at' => $soft,
 			'hard_expires_at' => $hard,
@@ -257,7 +305,11 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 
 		foreach ( array_merge( array( self::OPTION ), self::legacy_options() ) as $option ) {
 			$current = self::read_option_strong( $option );
-			if ( ! is_array( $current ) || empty( $current ) ) continue;
+            if ( array() === $current ) continue;
+            if ( is_array( $current ) && ! array_key_exists( 'token', $current ) && self::valid_deadlines( $current ) ) {
+                $stale_sources[] = (string) $option; continue;
+            }
+            if ( ! self::valid_fence( $current ) ) { $malformed_sources[] = (string) $option; continue; }
 			$token_present = ! empty( $current['token'] );
 			$owner_present = ! empty( $current['owner'] );
 			$soft = absint( isset( $current['expires_at'] ) ? $current['expires_at'] : 0 );
@@ -328,7 +380,7 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
 	}
 
 	private static function record_owned_by( $record, $token, $owner ) {
-		if ( ! is_array( $record ) || empty( $record['token'] ) || empty( $record['owner'] ) ) return false;
+		if ( ! self::valid_fence( $record ) || ! is_string( $token ) || '' === $token ) return false;
 		return hash_equals( (string) $record['token'], (string) $token )
 			&& hash_equals( sanitize_key( (string) $record['owner'] ), sanitize_key( (string) $owner ) );
 	}

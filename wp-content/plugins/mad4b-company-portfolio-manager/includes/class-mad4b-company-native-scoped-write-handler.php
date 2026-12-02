@@ -26,9 +26,10 @@ final class MAD4B_Company_Native_Scoped_Write_Handler_V1 {
     ];
 
     private static function exact_central():bool {
-        return function_exists('wp_get_environment_type')
-          && wp_get_environment_type()==='staging'
-          && untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com';
+        // Use the enrolled Core site identity and host ledger for the actual
+        // environment. Never bind admission to a staging hostname.
+        return class_exists('MAD4B_Company_Portfolio_Manager_V1', false)
+          && MAD4B_Company_Portfolio_Manager_V1::staging();
     }
     private static function blocked(string $operation,string $why):array {
         return [
@@ -49,7 +50,7 @@ final class MAD4B_Company_Native_Scoped_Write_Handler_V1 {
             $company.'|'.$environment.'|'.$uuid.'|'.$operation);
     }
     private static function verify(string $operation,string $company,string $environment,$proof):array {
-        if(!self::exact_central())return self::blocked($operation,'EXACT_CENTRAL_STAGING_REQUIRED');
+        if(!self::exact_central())return self::blocked($operation,'ENROLLED_CENTRAL_HOST_REQUIRED');
         if(!isset(self::OPERATIONS[$operation]))
             return self::blocked($operation,'OPERATION_NOT_REGISTERED');
         if(!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$company)

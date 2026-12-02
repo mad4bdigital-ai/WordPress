@@ -12,15 +12,17 @@ final class MAD4B_SCP_Company_Master_Admin {
         if(wp_get_environment_type()!=='local')return;
         self::applyOwnerApprovedMigration();
     }
-    /** Explicit native company-admin setup. On Staging requires real owner browser approval. */
+    /** Explicit site-scoped role migration, with a verified WordPress owner session. */
     public static function applyOwnerApprovedMigration():void {
         if(get_option(self::MIGRATION)==self::VERSION)return;
-        if(wp_get_environment_type()==='staging' && (
-            !class_exists('MAD4B_SCP_Company_Owner_Activation') ||
-            !MAD4B_SCP_Company_Owner_Activation::browserOwnerAuthorized()))
-            throw new RuntimeException('Authenticated Staging administrator with verified nonce required.');
-        if(!in_array(wp_get_environment_type(),['local','staging'],true))
-            throw new RuntimeException('Company setup only allowed on Local or Staging.');
+        $environment=wp_get_environment_type();
+        if($environment!=='local' && (
+            !in_array($environment,['staging','production','development'],true)
+            || !class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
+            || !MAD4B_Company_Portfolio_Manager_V1::staging()
+            || !class_exists('MAD4B_SCP_Company_Owner_Activation',false)
+            || !MAD4B_SCP_Company_Owner_Activation::browserOwnerAuthorized()))
+            throw new RuntimeException('Enrolled site and verified WordPress administrator session required.');
         $master=get_role('master_admin');
         if(!$master)return;
         $allow=array(self::CAP,'mad4b_work_company_tasks','fluentform_forms_manager','edit_others_pages',

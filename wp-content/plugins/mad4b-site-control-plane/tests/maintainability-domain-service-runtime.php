@@ -30,4 +30,33 @@ $fenced=MAD4B_SCP_Managed_Skills_Lease::refresh($option,900,'different-owner');
 check(is_wp_error($fenced)&&'mad4b_remote_skill_lock_fenced'===$fenced->get_error_code(),'skills lease fencing failed');
 MAD4B_SCP_Managed_Skills_Lease::release($option,$owner);
 check(array()===get_option($option,array()),'skills lease release failed');
+$lease=MAD4B_SCP_Managed_Skills_Lease::class;
+check($lease::status($option)===array('state'=>'IDLE','active'=>false,'read_only'=>true),'idle state');
+foreach(array(
+ array('owner'=>'','expires_at_epoch'=>time()+900),
+ array('owner'=>'fixture-owner','expires_at_epoch'=>'invalid'),
+ array('owner'=>'fixture-owner','expires_at_epoch'=>0),
+ array('owner'=>123,'expires_at_epoch'=>time()+900)
+) as $bad){
+ $GLOBALS['_opts'][$option]=$bad;
+ $status=$lease::status($option);
+ check($status['state']==='INVALID_LEASE_REVIEW_REQUIRED'&&$status['active']===null,'malformed state');
+ check(is_wp_error($lease::refresh($option,900,'fixture-owner')),'malformed heartbeat rejected');
+ check(is_wp_error($lease::acquire($option,900)),'malformed acquisition rejected');
+ check($GLOBALS['_opts'][$option]===$bad,'malformed record unchanged');
+}
+$expired=array('owner'=>'expired-owner','expires_at_epoch'=>time()-5);
+$GLOBALS['_opts'][$option]=$expired;
+$status=$lease::status($option);
+check($status['state']==='EXPIRED'&&$status['active']===false&&!isset($status['owner']),'expired status without owner');
+check(is_wp_error($lease::refresh($option,900,'expired-owner')),'expired renewal denied');
+$owner=$lease::acquire($option,900);
+check(is_string($owner)&&$owner!=='expired-owner','expired lease reclaim');
+$status=$lease::status($option);
+check($status['state']==='ACTIVE'&&$status['active']===true&&!isset($status['owner']),'active status without owner');
+check(is_wp_error($lease::acquire($option,900)),'active acquisition denied');
+$lease::release($option,'expired-owner');
+check($lease::status($option)['state']==='ACTIVE','old owner cannot release current lease');
+$lease::release($option,$owner);
+check($lease::status($option)['state']==='IDLE','exact owner release');
 echo "mad4b.maintainability-domain-service-decomposition.v1: PASS\n";

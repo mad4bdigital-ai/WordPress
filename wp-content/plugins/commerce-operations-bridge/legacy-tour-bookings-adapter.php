@@ -17,6 +17,15 @@ final class Commerce_Operations_Tour_Bookings_Adapter {
         ];
     }
 
+    /** Read-only choices for a specific legacy repeater row; no inferred extras domain. */
+    public static function row_choices($booking_id,string $group,string $field,array $row): array|WP_Error {
+        if($group!=='tour_booking_property'||$field!=='type')return new WP_Error('commerce_ops_row_contract_unresolved');
+        if(!class_exists('MAD4B_JetEngine_Row_Context_Options_V1',false))return new WP_Error('commerce_ops_row_provider_unavailable');
+        return MAD4B_JetEngine_Row_Context_Options_V1::related_post_choices($booking_id,$row,[
+            'owner_type'=>'tour_bookings','parent_type'=>'properties','child_type'=>'units','selector'=>'name',
+        ]);
+    }
+
     public static function audit(): array|WP_Error {
         global $wpdb;
         $type=get_post_type_object('tour_bookings');

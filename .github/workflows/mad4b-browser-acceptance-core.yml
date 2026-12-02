@@ -18,6 +18,29 @@ on:
       - 'wp-content/plugins/jet-engine.zip'
       - 'wp-content/plugins/jet-smart-filters.zip'
       - 'tools/normalize-premium-provider-package.py'
+      - 'tools/browser-acceptance/**'
+      - 'tests/presentation-*-hermetic.php'
+      - 'tests/browser-context-coverage-hermetic.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-*.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-responsive-observation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-wp-policy-observation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-visibility-observation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-calculation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-reconciliation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-native-index-fixture-executor.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-events.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-cache-receipts.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-dispatch.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/browser-elementor-receipt-runtime.php'
+      - 'tests/locale-experience-alerts-owned-observations-hermetic.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php'
       - '.github/workflows/mad4b-browser-acceptance-core.yml'
   push:
     branches: [master]
@@ -37,6 +60,29 @@ on:
       - 'wp-content/plugins/jet-engine.zip'
       - 'wp-content/plugins/jet-smart-filters.zip'
       - 'tools/normalize-premium-provider-package.py'
+      - 'tools/browser-acceptance/**'
+      - 'tests/presentation-*-hermetic.php'
+      - 'tests/browser-context-coverage-hermetic.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-*.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-responsive-observation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-wp-policy-observation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-visibility-observation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-calculation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-reconciliation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-native-index-fixture-executor.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-events.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-cache-receipts.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-dispatch.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/browser-elementor-receipt-runtime.php'
+      - 'tests/locale-experience-alerts-owned-observations-hermetic.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php'
       - '.github/workflows/mad4b-browser-acceptance-core.yml'
   workflow_dispatch:
 
@@ -98,6 +144,58 @@ jobs:
           node-version: '24'
       - name: Run exact observer contract smoke
         run: node wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-browser-acceptance-observer-smoke.js
+
+  runtime-diagnostics:
+    name: Browser Runtime Diagnostics contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - run: node tools/browser-acceptance/test-runtime-diagnostics.mjs
+      - run: node tools/browser-acceptance/test-runtime-diagnostics-worker.mjs
+      - run: node tools/browser-acceptance/test-diagnostic-post-policy.mjs
+      - run: node tools/browser-acceptance/test-diagnostic-operation-qualification.mjs
+      - run: node tools/browser-acceptance/test-raw-html-observation.mjs
+      - run: php tests/locale-experience-alerts-owned-observations-hermetic.php
+      - name: Run native Presentation Integrity and context contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          php tests/presentation-integrity-jetengine-source-hermetic.php
+          php tests/presentation-browser-evidence-local-import-hermetic.php
+          php tests/presentation-runtime-behavior-hermetic.php
+          php tests/presentation-runtime-context-hermetic.php
+          php tests/presentation-component-observation-hermetic.php
+          php tests/presentation-native-adapters-hermetic.php
+          php tests/presentation-native-index-calculation-hermetic.php
+          php tests/presentation-native-index-reconciliation-hermetic.php
+          php tests/presentation-native-index-fixture-executor-hermetic.php
+          php tests/presentation-native-index-cache-impact-hermetic.php
+          php tests/page-dependency-origin-receipt-hermetic.php
+          python3 tests/page-dependency-origin-socket-hermetic.py
+          php tests/presentation-native-index-filter-consumers-hermetic.php
+          php tests/browser-context-coverage-hermetic.php
+          php tests/presentation-responsive-adapter-hermetic.php
+          php tests/presentation-behavior-plan-hermetic.php
+          php tests/presentation-current-document-hermetic.php
+          php tests/presentation-recheck-native-events-hermetic.php
+          php tests/presentation-native-render-binding-hermetic.php
+          php tests/presentation-native-query-consumers-hermetic.php
+          php tests/presentation-native-query-consumers-hermetic.php load-more
+          php tests/presentation-native-query-consumers-hermetic.php filter-render
+          php wp-content/plugins/mad4b-site-control-plane/tests/browser-elementor-receipt-runtime.php
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py
+          node tools/browser-acceptance/test-network-policy.mjs
 
   exact-etg-runtime:
     name: Exact Bridge Browser Acceptance Provider runtime

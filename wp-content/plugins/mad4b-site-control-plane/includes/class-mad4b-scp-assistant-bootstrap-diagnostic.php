@@ -164,8 +164,27 @@ final class MAD4B_SCP_Assistant_Bootstrap_Diagnostic {
             $blockers[] = 'assistant_runtime_registration_unverified';
             $actions[] = 'verify_assistant_ability_and_adapter_lifecycle';
         }
+        // Local registration and exact enrolled-site evidence are different
+        // observations. Neither one is an authentication or execution grant.
+        $registration_blockers = in_array( 'assistant_runtime_registration_unverified', $blockers, true )
+            ? array( 'assistant_runtime_registration_unverified' ) : array();
+        $binding_blockers = array_values( array_diff( $blockers, $registration_blockers ) );
         return array(
             'contract' => self::CONTRACT,
+            'diagnostic_scopes' => array(
+                'local_registration' => array(
+                    'state' => ! empty( $read_registration['read_catalog_local_ready'] ) ? 'ready'
+                        : ( $abilities_observed ? 'unverified' : 'not_observed' ),
+                    'requires_enrolled_profile' => false,
+                    'blockers' => $registration_blockers,
+                ),
+                'enrolled_site_preview' => array(
+                    'state' => ! $enrolled ? 'not_configured'
+                        : ( ! $origin ? 'binding_unverified' : ( $binding_ready ? 'evidence_ready' : 'evidence_unverified' ) ),
+                    'blockers' => $binding_blockers,
+                ),
+                'authorizing' => false,
+            ),
             'assistant_read_registration' => $read_registration,
             'environment' => $environment,
             'profile_configured' => $enrolled,

@@ -36,6 +36,20 @@ final class MAD4B_SCP_Resource_Dependencies {
 			}
 			if ( is_array( $s ) ) {
 				$type = $n['widgetType'] ?? '';
+                // Native literal Template control; the existing graph resolves
+                // only local typed identities. Dynamic values stay unverified.
+                if ('template' === $type && empty($s['__dynamic__']['template_id'])) {
+                    $ref=$s['template_id']??null;
+                    if ((is_int($ref)||is_string($ref)) && preg_match('/^[1-9][0-9]*$/D',(string)$ref) && (string)(int)$ref===(string)$ref)
+                        self::edge($edges,$from,'elementor_template','id',$ref,$p.'.template_id','template_widget_native_control');
+                }
+                if ('shortcode' === $type && empty($s['__dynamic__']['shortcode']) && is_string($s['shortcode']??null)
+                    && preg_match('/^\s*\[elementor-template\s+id\s*=\s*(?:"([1-9][0-9]*)"|\'([1-9][0-9]*)\'|([1-9][0-9]*))\s*\]\s*$/D',$s['shortcode'],$match)) {
+                    $ref=$match[1]?:($match[2]?:$match[3]);
+                    if ((string)(int)$ref===$ref)
+                        self::edge($edges,$from,'elementor_template','id',$ref,$p.'.shortcode','literal_elementor_template_shortcode');
+                }
+
 				if ( isset( $widget_contracts[$type]['filter_id'] ) && empty( $s['__dynamic__']['filter_id'] ) ) foreach ( (array) ( $s['filter_id'] ?? array() ) as $i=>$id ) self::edge( $edges, $from, 'smart_filter', 'id', $id, $p . '.filter_id.' . $i, 'registered_widget_filter_control' );
 				if ( isset( $widget_contracts[$type]['content_provider'] ) && ! empty( $s['content_provider'] ) && is_string( $s['content_provider'] ) ) {
 					$key = $s['content_provider']; $signals['provider_references'][$key] = ( $signals['provider_references'][$key] ?? 0 ) + 1;
@@ -45,6 +59,156 @@ final class MAD4B_SCP_Resource_Dependencies {
 			if ( is_array( $n['elements'] ?? null ) ) self::widgets( $edges, $from, $n['elements'], $widget_contracts, $signals, $p . '.elements' );
 		}
 	}
+
+    /** Reuse the authored native widget parser without invoking administrative
+     * inventory discovery. Only literal typed references are returned. */
+    public static function authored_document_references(array $nodes): array {
+        $edges=[];$signals=['provider_references'=>[],'dynamic_bindings'=>0];
+        self::widgets($edges,'document',$nodes,[],$signals);
+        return array_values(array_filter($edges,static function($edge){
+            return in_array($edge['evidence']??null,['template_widget_native_control',
+                'literal_elementor_template_shortcode','listing_grid_native_control'],true)
+                && in_array($edge['target_family']??null,['elementor_template','listing'],true)
+                && preg_match('/^[1-9][0-9]*$/D',$edge['reference']??'')
+                && (string)(int)$edge['reference']===$edge['reference'];
+        }));
+    }
+
+    /** Exact native registry contracts, shared by definition and authored consumers. */
+    private static function native_filter_widget_contracts():array {
+		$widget_contracts = array();
+		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
+			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
+				if ( ! is_a( $w, 'Elementor\\Jet_Smart_Filters_Base_Widget' ) ) continue;
+				$c = $w->get_controls();
+				if ( ( $c['filter_id']['query']['post_type'] ?? null ) === jet_smart_filters()->post_type->slug() ) $widget_contracts[$name]['filter_id'] = true;
+				if ( isset( $c['content_provider'] ) ) $widget_contracts[$name]['content_provider'] = true;
+			}
+		}
+        return $widget_contracts;
+    }
+
+    /** Literal native filter bindings, including zero-result pages whose
+     * authored controls are present but whose listing rendered no objects. */
+    public static function authored_filter_consumer_references(array $nodes):array {
+        return self::filter_consumer_references($nodes,self::native_filter_widget_contracts());
+    }
+    private static function filter_consumer_references(array $nodes,array $contracts):array {
+        $edges=[];$signals=['provider_references'=>[],'dynamic_bindings'=>0];
+        self::widgets($edges,'document',$nodes,$contracts,$signals);
+        $refs=[];
+        foreach($edges as $edge){
+            if(($edge['target_family']??null)!=='smart_filter'||($edge['evidence']??null)!=='registered_widget_filter_control')continue;
+            $ref=$edge['reference']??null;
+            if(is_string($ref)&&preg_match('/^[1-9][0-9]*$/D',$ref)&&(string)(int)$ref===$ref)$refs[(int)$ref]=true;
+        }
+        $ids=array_keys($refs);sort($ids,SORT_NUMERIC);
+        return ['filter_ids'=>$ids,'native_contracts_available'=>(bool)$contracts,
+            'dynamic_bindings'=>$signals['dynamic_bindings'],'document_references'=>self::authored_document_references($nodes),'complete_graph'=>false];
+    }
+
+    /** Reverse document closure from literal filter roots. Typed edges keep
+     * a template ID from being confused with a listing or ordinary post. */
+    public static function project_filter_consumers(array $documents,array $filter_ids):array {
+        $roots=array_fill_keys($filter_ids,true);$direct=[];$reverse=[];$unknown=0;
+        foreach($documents as $id=>$document){
+            foreach($document['filter_ids']??[] as $fid){
+                if(isset($roots[$fid]))$direct[$id]=true;else $unknown++;
+            }
+            foreach($document['document_references']??[] as $ref){
+                $target=(int)($ref['reference']??0);$family=$ref['target_family']??null;
+                $expected=$family==='elementor_template'?'template':($family==='listing'?'listing':null);
+                if(!$expected||($documents[$target]['kind']??null)!==$expected){$unknown++;continue;}
+                $reverse[$target][$id]=true;
+            }
+        }
+        $seen=$direct;$queue=array_keys($direct);sort($queue,SORT_NUMERIC);
+        for($i=0;$i<count($queue);$i++){
+            foreach(array_keys($reverse[$queue[$i]]??[]) as $consumer){
+                if(isset($seen[$consumer]))continue;
+                $seen[$consumer]=true;$queue[]=$consumer;
+            }
+        }
+        $deps=[];$rows=[];
+        foreach(array_keys($seen) as $id){
+            $kind=$documents[$id]['kind'];
+            $rows[$id]=['kind'=>$kind,'direct'=>isset($direct[$id])];
+            if(in_array($kind,['post','template','listing'],true))$deps[$kind.':'.$id]=true;
+            else $unknown++;
+        }
+        ksort($rows,SORT_NUMERIC);$deps=array_keys($deps);sort($deps,SORT_STRING);
+        return ['consumers'=>$rows,'dependencies'=>$deps,'direct_consumers'=>count($direct),
+            'transitive_consumers'=>count($seen)-count($direct),'unresolved_references'=>$unknown,
+            'coverage_complete'=>false,'runtime_effect_verified'=>false];
+    }
+
+    /** Explicit administrative inventory. Does not evaluate or render widgets,
+     * execute queries, or infer missing pages from an empty runtime result. */
+    public static function discover_index_filter_consumers(array $budget):array {
+        $base=['contract'=>'mad4b.index-filter-consumers.v1','state'=>'UNRESOLVED',
+            'coverage_complete'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+        try{
+            if(!current_user_can('manage_options')||!function_exists('jet_smart_filters'))
+                return $base+['reason'=>'native_registry_unavailable'];
+            foreach(['documents','filters','bytes','nodes'] as $field)
+                if(!is_int($budget[$field]??null)||$budget[$field]<1||$budget[$field]===PHP_INT_MAX)
+                    return $base+['reason'=>'invalid_consumer_budget'];
+            $contracts=self::native_filter_widget_contracts();
+            if(!$contracts)return $base+['reason'=>'native_widget_contracts_unavailable'];
+            $slug=jet_smart_filters()->post_type->slug();
+            if(!is_string($slug)||!preg_match('/^[a-z0-9_-]+$/D',$slug))
+                return $base+['reason'=>'native_filter_identity_unavailable'];
+            global $wpdb;
+            $filters=$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type=%s AND post_status='publish' AND post_password='' ORDER BY ID LIMIT %d",$slug,$budget['filters']+1));
+            if(!is_array($filters)||$wpdb->last_error)return $base+['reason'=>'filter_inventory_unavailable'];
+            if(count($filters)>$budget['filters'])return $base+['reason'=>'filter_budget_exceeded'];
+            $filters=array_map('intval',$filters);
+            if(in_array(0,$filters,true)||count(array_unique($filters))!==count($filters))return $base+['reason'=>'filter_identity_unqualified'];
+            $listing_type=null;
+            if(function_exists('jet_engine')){
+                $listing_type=jet_engine()->listings->post_type->slug();
+            }
+            $rows=$wpdb->get_results($wpdb->prepare("SELECT p.ID,p.post_type FROM {$wpdb->posts} p
+                WHERE p.post_status='publish' AND p.post_password=''
+                AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id=p.ID AND m.meta_key='_elementor_data')
+                ORDER BY p.ID LIMIT %d",$budget['documents']+1),ARRAY_A);
+            if(!is_array($rows)||$wpdb->last_error)return $base+['reason'=>'document_inventory_unavailable'];
+            $truncated=count($rows)>$budget['documents'];$rows=array_slice($rows,0,$budget['documents']);
+            $documents=[];$unresolved=0;$dynamic=0;$bytes=0;$nodes_seen=0;
+            foreach($rows as $row){
+                $id=(int)($row['ID']??0);$type=$row['post_type']??null;
+                if($id<1||!is_string($type)||isset($documents[$id])){$unresolved++;continue;}
+                $kind=$type==='elementor_library'?'template':($type===$listing_type?'listing':
+                    (is_post_type_viewable($type)?'post':null));
+                if(!$kind){$unresolved++;continue;}
+                $raw=get_post_meta($id,'_elementor_data',true);
+                if(!is_string($raw)||strlen($raw)>$budget['bytes']-$bytes){$truncated=true;break;}
+                $bytes+=strlen($raw);
+                $tree=json_decode($raw,true,64);
+                if(!is_array($tree)||!array_is_list($tree)){$unresolved++;continue;}
+                $pending=$tree;$valid=true;$exhausted=false;
+                while($pending){
+                    $node=array_pop($pending);
+                    if(++$nodes_seen>$budget['nodes']){$truncated=true;$exhausted=true;$valid=false;break;}
+                    if(!is_array($node)||!is_array($node['elements']??[])){$valid=false;break;}
+                    foreach($node['elements']??[] as $child)$pending[]=$child;
+                }
+                if($exhausted)break;
+                if(!$valid){$unresolved++;continue;}
+                $refs=self::filter_consumer_references($tree,$contracts);
+                $dynamic+=$refs['dynamic_bindings'];
+                $documents[$id]=['kind'=>$kind,'filter_ids'=>$refs['filter_ids'],'document_references'=>$refs['document_references']];
+            }
+            $projection=self::project_filter_consumers($documents,$filters);
+            return array_replace($base,$projection,['state'=>'CONSUMER_CANDIDATES_DISCOVERED',
+                'filter_count'=>count($filters),'documents_scanned'=>count($documents),
+                'inventory_truncated'=>$truncated,'unresolved_documents'=>$unresolved,
+                'dynamic_binding_observations'=>$dynamic,
+                'requires_native_display_condition_verification'=>true]);
+        }catch(Throwable $e){return $base+['reason'=>'consumer_discovery_unavailable'];}
+    }
+
+
 	/** Expression references are observed candidates, not proven active runtime dependencies. */
 	private static function expressions(array &$edges,$key,$value,array $registry,$manager,array &$signals,$prefix) {
 		$r=MAD4B_SCP_Dynamic_Expression_Intelligence::scan($value,$registry,$manager);
@@ -55,6 +219,43 @@ final class MAD4B_SCP_Resource_Dependencies {
 			self::edge($edges,$key,$ref['family'],'id',$ref['local_id'],$prefix.':'.wp_json_encode($ref['path']).'#'.$i,'dynamic_expression_reference_candidate');
 		}
 	}
+    /** Diagnostic reverse paths within the observed local definition graph.
+     * A shortest predecessor chain is evidence of a candidate consumer,
+     * not of route visibility, runtime membership or execution authority. */
+    public static function observed_reverse_impact(string $root,array $nodes,array $edges):array {
+        $out=['root'=>$root,'consumers'=>[],'family_counts'=>[],
+            'complete_graph'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+        if(!isset($nodes[$root]))return $out;
+        $reverse=[];
+        foreach($edges as $e){
+            $from=$e['from']??null;$to=$e['to']??null;
+            if(!is_string($from)||!is_string($to)||!isset($nodes[$from],$nodes[$to])
+                ||($e['state']??null)!=='local_identity_resolved')continue;
+            $candidate=['via'=>$to,'basis'=>$e['evidence']??'','path'=>$e['path']??''];
+            if(!isset($reverse[$to][$from])||strcmp(serialize($candidate),serialize($reverse[$to][$from]))<0)
+                $reverse[$to][$from]=$candidate;
+        }
+        foreach($reverse as &$group)ksort($group,SORT_STRING);
+        unset($group);
+        $distance=[$root=>0];$pending=[$root];
+        for($i=0;$i<count($pending);++$i){
+            $target=$pending[$i];
+            foreach($reverse[$target]??[] as $consumer=>$proof){
+                if(isset($distance[$consumer]))continue;
+                $distance[$consumer]=$distance[$target]+1;
+                $pending[]=$consumer;
+                $family=(string)($nodes[$consumer]['family']??'unknown');
+                $out['consumers'][]=['node'=>$consumer,'family'=>$family,
+                    'distance'=>$distance[$consumer],'via'=>$proof['via'],
+                    'basis'=>$proof['basis'],'source_path'=>$proof['path'],
+                    'runtime_effect_verified'=>false];
+                $out['family_counts'][$family]=($out['family_counts'][$family]??0)+1;
+            }
+        }
+        ksort($out['family_counts'],SORT_STRING);
+        return $out;
+    }
+
 	/** Dependency-first ordering of observed local edges only. Residual includes cycles and their consumers. */
 	public static function order( array $nodes, array $edges ) {
 		$requires = array_fill_keys( $nodes, array() ); $dependents = $requires;
@@ -572,7 +773,17 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function inspect( array $input = array() ) {
 		return self::inspect_internal($input,null);
 	}
-	private static function inspect_internal(array $input,?array $declarations,$metaKey=null) {
+    /** Multiple advisory roots share one authorized definition observation. */
+    public static function inspect_resource_roots(array $roots) {
+        $keys=[];
+        foreach($roots as $root){
+            if(!is_string($root)||!preg_match('/^[a-z_]+:[1-9][0-9]*$/D',$root))continue;
+            $keys[$root]=true;
+        }
+        $keys=array_keys($keys);sort($keys,SORT_STRING);
+        return self::inspect_internal([],null,null,array_slice($keys,0,32));
+    }
+    private static function inspect_internal(array $input,?array $declarations,$metaKey=null,?array $resourceRoots=null) {
 		if($metaKey!==null&&!is_string($metaKey)&&!is_array($metaKey))throw new TypeError("Meta key must be a string, array or null");
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
@@ -581,15 +792,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$signals = array( 'provider_references'=>array(), 'dynamic_bindings'=>0, 'expression_opaque'=>0, 'expression_unresolved_value'=>0 );
 		$expression_registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
 		$expression_manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
-		$widget_contracts = array();
-		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
-			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
-				if ( ! is_a( $w, 'Elementor\\Jet_Smart_Filters_Base_Widget' ) ) continue;
-				$c = $w->get_controls();
-				if ( ( $c['filter_id']['query']['post_type'] ?? null ) === jet_smart_filters()->post_type->slug() ) $widget_contracts[$name]['filter_id'] = true;
-				if ( isset( $c['content_provider'] ) ) $widget_contracts[$name]['content_provider'] = true;
-			}
-		}
+		$widget_contracts = self::native_filter_widget_contracts();
 		foreach ( $registry['families'] as $f ) {
 			$family = $f['family']; $offset = 0; $sha = null;
 			do {
@@ -728,6 +931,16 @@ final class MAD4B_SCP_Resource_Dependencies {
 			return ['contract'=>'mad4b.resource-definition-consumer-candidates.v1','definition_graph_sha256'=>$sha,'coverage'=>$coverage,
 				'complete_graph'=>false,'expression_opaque_count'=>$signals['expression_opaque'],'expression_unresolved_value_count'=>$signals['expression_unresolved_value']]+$out;
 		}
+        if($resourceRoots!==null){
+            $observed=[];$missing=[];
+            foreach($resourceRoots as $key){
+                if(!isset($nodes[$key])){$missing[]=$key;continue;}
+                $observed[$key]=self::observed_reverse_impact($key,$nodes,$edges);
+            }
+            return ['contract'=>'mad4b.resource-root-observation.v1','snapshot_sha256'=>$sha,
+                'roots'=>$observed,'missing_roots'=>$missing,
+                'complete_graph'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+        }
 		$root = $input['root'] ?? null;
 		if ( null !== $root && ( ! is_string( $root ) || ! isset( $nodes[$root] ) ) ) return new WP_Error( 'dependency_root_missing', 'Exact local resource required.' );
 		$result = array( 'contract'=>'mad4b.resource-dependencies.v1', 'snapshot_sha256'=>$sha, 'node_count'=>count($nodes), 'edge_count'=>count($edges), 'coverage'=>$coverage, 'complete_graph'=>false, 'cross_site_identity_verified'=>false, 'authorizing'=>false );
@@ -772,6 +985,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			$root_edges=array_values(array_filter($edges,static fn($e)=>isset($requirements[$e['from']])));
 			$result['observed_group_plan']=self::group_plan(array_keys($requirements),$root_edges);
 			$result['root'] = $root; $result['dependent_nodes'] = array_slice($queue,1);
+			if ( true === ( $input['include_diagnostics'] ?? false ) ) $result['observed_reverse_impact']=self::observed_reverse_impact($root,$nodes,$edges);
 			$result['direct_references'] = array_values(array_filter($edges,static fn($e)=>$e['from']===$root||$e['to']===$root));
 		}
 		return $result;

@@ -110,7 +110,8 @@ assistant_check( 3 === $GLOBALS['assistant_register_calls'], 'adapter lifecycle 
 // Runtime identity is verified by a read-only fixture, not an external grant.
 // All three assistants must remain locally registered for preview eligibility.
 class MAD4B_SCP_Site_Profile {
-    public static function configured() { return true; }
+    public static $configured = true;
+    public static function configured() { return self::$configured; }
     public static function origin_enrolled() { return true; }
     public static function site_urls_match_enrollment() { return true; }
     public static function current_environment() { return 'staging'; }
@@ -124,6 +125,17 @@ assistant_check( $witness['exact_runtime_evidence_ready'] && $witness['preview_e
 assistant_check( ! empty( $witness['assistant_read_registration']['read_catalog_local_ready'] )
     && ! $witness['assistant_read_registration']['external_mcp_catalog_verified']
     && ! $witness['ready_for_mutation'], 'local dual-registration evidence never certifies external MCP or execution' );
+MAD4B_SCP_Site_Profile::$configured = false;
+$standalone = MAD4B_SCP_Assistant_Bootstrap_Diagnostic::status();
+assistant_check( 'ready' === $standalone['diagnostic_scopes']['local_registration']['state']
+    && false === $standalone['diagnostic_scopes']['local_registration']['requires_enrolled_profile']
+    && array() === $standalone['diagnostic_scopes']['local_registration']['blockers'],
+    'local registration witness remains healthy without enrolled profile' );
+assistant_check( 'not_configured' === $standalone['diagnostic_scopes']['enrolled_site_preview']['state']
+    && in_array( 'site_profile_unconfigured', $standalone['diagnostic_scopes']['enrolled_site_preview']['blockers'], true )
+    && !$standalone['preview_eligible'] && !$standalone['authorizing'],
+    'missing enrolled-site evidence is isolated and does not confer preview authority' );
+MAD4B_SCP_Site_Profile::$configured = true;
 unset( $registry->registered['assistant-bootstrap'] );
 $missing = MAD4B_SCP_Assistant_Bootstrap_Diagnostic::status();
 assistant_check( ! $missing['assistant_read_registration']['read_catalog_local_ready']

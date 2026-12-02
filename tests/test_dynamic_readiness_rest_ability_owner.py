@@ -192,13 +192,85 @@ class ReadinessSurfaceConvergence(unittest.TestCase):
     def test_unreviewed_reference_to_preexisting_owner_is_not_new_ability(self):
         source = reg.PLUGIN + "includes/adapters/fixture.php"
         ability = "ability:mad4b/existing-owner-reference"
-        with mock.patch.object(reg, "catalog_snapshot", return_value={}), \
-             mock.patch.object(reg, "php_capabilities", side_effect=[set(), {ability}]), \
-             mock.patch.object(reg, "registered_surfaces", return_value=set()), \
-             mock.patch.object(reg, "registered_ability_owner", return_value=source):
-            _, _, added, _ = reg.new_source_ids(
-                BASE, HEAD, [("M", source)], preserve_reviewed=set())
-        self.assertNotIn(ability, added)
+        for owners, expected in (((OWNER, OWNER), False),
+                                 ((OWNER, None), True),
+                                 ((OWNER, source), True),
+                                 ((source, source), True)):
+            with self.subTest(owners=owners), \
+                 mock.patch.object(reg, "catalog_snapshot", return_value={}), \
+                 mock.patch.object(reg, "php_capabilities", side_effect=[set(), {ability}]), \
+                 mock.patch.object(reg, "registered_surfaces", return_value=set()), \
+                 mock.patch.object(reg, "registered_ability_owner", side_effect=owners):
+                _, _, added, _ = reg.new_source_ids(
+                    BASE, HEAD, [("M", source)], preserve_reviewed=set())
+            self.assertEqual(ability in added, expected)
+
+    def test_static_delegate_registration_and_references(self):
+        fixture = """<?php
+        final class Owner {
+            public static function register_abilities() {
+                self::register('mad4b/actual-item', 'Label', 'run');
+                $metadata=['next_ability'=>'mad4b/reference-only'];
+            }
+            private static function register($name,$label,$method) {
+                if (wp_has_ability($name)) return;
+                wp_register_ability($name, array('label'=>$label));
+            }
+        }
+        """
+        self.assertTrue(reg.registered_static_delegate_owner(fixture, "mad4b/actual-item"))
+        self.assertFalse(reg.registered_static_delegate_owner(fixture, "mad4b/reference-only"))
+        for bad in (
+            fixture.replace("wp_register_ability($name,", "audit_record($name,"),
+            fixture.replace("wp_register_ability($name,", "wp_register_ability($other,"),
+            fixture.replace("wp_register_ability($name,", "$name=$other; wp_register_ability($name,"),
+            fixture.replace("self::register('mad4b/actual-item', 'Label', 'run');",
+                            "// self::register('mad4b/actual-item', 'Label', 'run');"),
+            fixture.replace("wp_register_ability($name, array('label'=>$label));",
+                            "/* wp_register_ability($name, array('label'=>$label)); */"),
+            fixture.replace("private static function register", "public static function register"),
+            fixture + "class Unrelated {}",
+        ):
+            self.assertFalse(reg.registered_static_delegate_owner(bad, "mad4b/actual-item"), bad)
+
+    def test_ambiguous_owners_do_not_certify_unique_registration(self):
+        paths = [reg.PLUGIN + "includes/one.php", reg.PLUGIN + "includes/two.php"]
+        hits = SimpleNamespace(returncode=0, stdout="".join(BASE+":"+p+"\n" for p in paths).encode())
+        with mock.patch.object(reg, "git", return_value=hits), \
+             mock.patch.object(reg, "git_text", return_value="<?php wp_register_ability('mad4b/duplicate',array());"):
+            self.assertIsNone(reg.registered_ability_owner(BASE, "ability:mad4b/duplicate"))
+
+    def test_actual_research_delegated_registrations_in_immutable_base(self):
+        base = "3b9d95993c171d4f536beefebfe90dd3eaf1c9c8"
+        pairs = {
+            "blueprint-build": "content-intelligence-pipeline",
+            **{name: "research-intelligence" for name in (
+                "research-competitor-select", "research-coverage-build",
+                "research-information-gain-build", "research-scrape-record", "research-serp-record")},
+        }
+        for name, owner in pairs.items():
+            self.assertEqual(reg.registered_ability_owner(base, "ability:mad4b/"+name),
+                reg.PLUGIN+"includes/class-mad4b-scp-"+owner+".php")
+
+    def test_historical_control_growth_requires_same_owner_and_exact_controls(self):
+        path = reg.PLUGIN + "includes/reference.php"
+        record = {"needs_new_control": True, "new_control_ids": ["PLATFORM-10"]}
+        controls = {"PLATFORM-10": {"id": "PLATFORM-10", "priority": "P0"}}
+        with mock.patch.object(reg, "registered_ability_owner", return_value=OWNER):
+            self.assertTrue(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, record, controls, controls))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, None, controls, controls))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, OWNER, record, record, controls, controls))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, record, controls,
+                {"PLATFORM-10": {"id": "PLATFORM-10", "priority": "P1"}}))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, {"needs_new_control": False}, controls, controls))
+        with mock.patch.object(reg, "registered_ability_owner", side_effect=[OWNER, path]):
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, record, controls, controls))
 
     def test_mention_is_never_registered_owner(self):
         marker = "wp-content/plugins/mad4b-site-control-plane/includes/example.php"

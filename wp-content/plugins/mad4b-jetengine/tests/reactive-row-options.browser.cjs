@@ -1,0 +1,56 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const path=require('node:path');
+const asset=process.argv[2]||path.join(__dirname,'../assets/reactive-row-options.js');
+(async()=>{
+  const browser=await chromium.launch({headless:true});
+  try{
+    const page=await browser.newPage();
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const row=(id,multiple,selected)=>'<div class="cx-ui-repeater-item" id="'+id+'"><div data-repeater-control-name="name"><select name="rows[item-'+id+'][name]"><option value="10">Ten</option><option value="11">Eleven</option><option value="12">Twelve</option></select></div><div data-repeater-control-name="type" class="mad4b-reactive-row-target"><select '+(multiple?'multiple ':'')+'name="rows[item-'+id+'][type]'+(multiple?'[]':'')+'">'+selected.map(v=>'<option value="'+v+'" selected>'+v+'</option>').join('')+'</select></div></div>';
+    await page.setContent('<form id="form">'+row('a',true,['31','99'])+row('b',false,['92'])+'</form>');
+    await page.evaluate(()=>{
+      document.querySelector('#b select').value='11';
+      window.MAD4BReactiveRowOptions={url:'/fixture',action:'fixture',nonce:'fixture',owner:1,contracts:[{group:'rows',field:'type',selector:'name',key:'rows/type'}]};
+      window.requests=[];
+      window.fetch=(url,req)=>new Promise((resolve,reject)=>requests.push({parent:req.body.get('selected'),resolve,reject}));
+      window.deliver=(i,keys)=>requests[i].resolve({ok:true,json:async()=>({success:true,data:{options:keys.map(key=>({key,value:'Label '+key}))}})});
+    });
+    await page.addScriptTag({path:asset});
+    await page.waitForFunction(()=>requests.length===2);
+    await page.evaluate(()=>{deliver(0,['31','42']);deliver(1,['92']);});
+    await page.waitForFunction(()=>document.querySelector('#a [role=status]').textContent.includes('Legacy'));
+    const vals=id=>page.locator('#'+id+' [data-repeater-control-name=type] select').evaluate(el=>[...el.selectedOptions].map(o=>o.value));
+    const choices=id=>page.locator('#'+id+' [data-repeater-control-name=type] select').evaluate(el=>[...el.options].map(o=>o.value));
+    const submit=()=>page.evaluate(()=>document.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})));
+    const parent=async(id,value)=>page.locator('#'+id+' [data-repeater-control-name=name] select').selectOption(value);
+    assert.deepEqual(await vals('a'),['31','99']);console.log('PASS multi legacy values retained');
+    assert.deepEqual(await vals('b'),['92']);console.log('PASS independent scalar row');
+    assert.equal(await submit(),true);console.log('PASS unchanged legacy value may save');
+    await parent('a','11');await parent('a','12');
+    await page.waitForFunction(()=>requests.length===4);
+    await page.evaluate(()=>deliver(3,['51','53']));
+    await page.waitForFunction(()=>document.querySelector('#a select[multiple] option[value="51"]'));
+    await page.evaluate(()=>deliver(2,['92']));
+    await page.waitForTimeout(50);
+    assert.deepEqual(await choices('a'),['51','53','31','99']);console.log('PASS late response ignored');
+    assert.deepEqual(await choices('b'),['','92']);console.log('PASS other row unchanged');
+    assert.equal(await submit(),false);console.log('PASS invalid changed pair blocks submit');
+    await page.locator('#a select[multiple]').selectOption(['51','53']);
+    assert.deepEqual(await vals('a'),['51','53']);
+    assert.equal(await submit(),true);console.log('PASS valid multi choice permits submit');
+    await page.locator('form').evaluate((el,html)=>el.insertAdjacentHTML('beforeend',html),row('c',true,[]));
+    await page.waitForFunction(()=>requests.length===5);
+    await page.evaluate(()=>deliver(4,['31','42']));
+    await page.waitForFunction(()=>document.querySelector('#c select[multiple] option[value="42"]'));
+    assert.deepEqual(await vals('c'),[]);console.log('PASS dynamic row does not assign default');
+    await parent('a','10');
+    await page.waitForFunction(()=>requests.length===6);
+    await page.evaluate(()=>requests[5].reject(Error('fixture offline')));
+    await page.waitForFunction(()=>document.querySelector('#a [role=status]').textContent.includes('unavailable'));
+    assert.deepEqual(await vals('a'),['51','53']);console.log('PASS offline request preserves selected values');
+    assert.equal(await submit(),false);console.log('PASS offline changed pair blocked');
+    assert.deepEqual(errors,[]);console.log('PASS browser has no uncaught errors');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

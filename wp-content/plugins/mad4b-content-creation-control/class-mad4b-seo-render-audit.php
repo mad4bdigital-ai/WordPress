@@ -1,13 +1,13 @@
 <?php
 defined('ABSPATH') || exit;
 /**
- * Read-only Staging HTML audit. Inspects actual image markup from WordPress and
+ * Read-only HTML audit. Inspects actual image markup from WordPress and
  * Elementor frontend, without inferring visual contents or modifying templates.
  */
 final class MAD4B_SEO_Render_Audit {
     const CONTRACT='mad4b.seo-render-audit.v1';
     public static function boot() {
-        if(wp_get_environment_type()!=='staging')return;
+
         add_action('rest_api_init',[__CLASS__,'routes'],95);
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],95);
     }
@@ -17,8 +17,6 @@ final class MAD4B_SEO_Render_Audit {
     }
     public static function audit($input=[]) {
         if(!self::allowed())return new WP_Error('mad4b_render_audit_denied','Read access required');
-        if(wp_get_environment_type()!=='staging'||home_url('/')!=='https://tours.dev.mad4b.com/')
-            return new WP_Error('mad4b_render_audit_scope','Staging site required');
         $id=absint($input['post_id']??0);
         $post=$id?get_post($id):null;
         if(!$post||!current_user_can('edit_post',$id)||in_array($post->post_type,['attachment','revision'],true))

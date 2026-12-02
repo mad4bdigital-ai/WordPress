@@ -1,6 +1,6 @@
 {
   "contract": "etg.dfsb.source-candidate.v1",
-  "source_head": "271b0e24cff81a4c4c0cc0d3ccec6521399ebfd9",
+  "source_head": "020178c163d7e11c36ba106a22303d54ccd1547b",
   "historical_manifest_commit": "32f44922ac07443cbfaa2a67a32d38608381ade7",
   "historical_manifest_sha256": "bb7d9cebfc9803076e1a7610fa60751738d8faa3a6ed5dfdc09512722bc1ab2f",
   "source_only": true,
@@ -17,6 +17,26 @@
       "path": "includes/Acceptance/VerdictReducer.php",
       "previous_sha256": "0fb7f48f5cdd6b47e2a08b2740cd3fab4649c880c466ddfcbb315476ba2bd594",
       "sha256": "c965bf48af9f7ccd173caf2dc8437d2ec6c4d69ceea8cb17285fd566631ecfac"
+    },
+    {
+      "path": "includes/Config/Configuration.php",
+      "previous_sha256": "89e556331b2fee3eda61da799b29b331c790527c6b3e8f33e3c69eb75c793775",
+      "sha256": "c9c0e803b766d2c101283da14010f07d2bd129964568d973e4bd2a6043425685"
+    },
+    {
+      "path": "includes/Config/ProfileRegistryNormalizationTrait.php",
+      "previous_sha256": "8f7a9d96bad90782b967e1c3fde86bbde2ecd5cc58a4f49a7ae43a8d20223100",
+      "sha256": "0ad89557161d998be310574a5126447ce6fe8953f4d780e0b5c879de335dd9f2"
+    },
+    {
+      "path": "includes/Context/FilterContextBuilder.php",
+      "previous_sha256": "6ed8dd04613e9b87acd858e82b438695e301abca9e6fca773c30b21847c82669",
+      "sha256": "729a6c99e7ae72665ad6e8dc966f38c0828cf21c3fc9072859f89d69242ad718"
+    },
+    {
+      "path": "includes/Diagnostics/InventoryProfilePlanner.php",
+      "previous_sha256": "ffddcc373e4decec3c70cdca9c65a7a1bcdedd9581c307c25c23778e9efed1a4",
+      "sha256": "515c570aebde2af89b141c502ce6a44518239f5da1962ab44672afd1131588fc"
     }
   ],
   "files": {
@@ -60,19 +80,19 @@
     "includes/Bootstrap.php": "b6eeb7e5b7152775fb9015c8e87fb70b7f6517a6a97d47bac3853d16f3258545",
     "includes/CLI/Commands.php": "73438b622cda8fa2504fc9a2105ceb36d8ba6d3a35df36209be9516a3f8c2112",
     "includes/Compatibility.php": "f799893e34cd3e651056ec51037d1db85fb1fb3e216e69697a95f4321c203dd2",
-    "includes/Config/Configuration.php": "89e556331b2fee3eda61da799b29b331c790527c6b3e8f33e3c69eb75c793775",
+    "includes/Config/Configuration.php": "c9c0e803b766d2c101283da14010f07d2bd129964568d973e4bd2a6043425685",
     "includes/Config/ConfigurationMigrations.php": "b4b18d7763408709bd2d0512062a59f658e6500155ab5bba9e61f9cb750b3d9e",
     "includes/Config/ProfileRegistry.php": "4be9f49ad2e9b8fc51e7f8de935acea8227b1fe7a876680ebf78afe72e04fe24",
     "includes/Config/ProfileRegistryCoreTrait.php": "f356fc5c4f95af70819826c303d76863a90baba48aa4d4444b6ab998a7b95d33",
     "includes/Config/ProfileRegistryHelperTrait.php": "1fa1b9ab9ae2c5e6cea690bee9088848d9ccd0a445ef4c74d12ca13286e51d0e",
-    "includes/Config/ProfileRegistryNormalizationTrait.php": "8f7a9d96bad90782b967e1c3fde86bbde2ecd5cc58a4f49a7ae43a8d20223100",
+    "includes/Config/ProfileRegistryNormalizationTrait.php": "0ad89557161d998be310574a5126447ce6fe8953f4d780e0b5c879de335dd9f2",
     "includes/Content/ContentComposer.php": "2169bf59fe5cdb5b5dd2dd028a2012e848820553becf6dec026d88533d100c82",
     "includes/Content/GalleryComposer.php": "f9d7ee587be6619e640028129e43de46bf8da0d54a8af011c82cf729d39fbd14",
-    "includes/Context/FilterContextBuilder.php": "6ed8dd04613e9b87acd858e82b438695e301abca9e6fca773c30b21847c82669",
+    "includes/Context/FilterContextBuilder.php": "729a6c99e7ae72665ad6e8dc966f38c0828cf21c3fc9072859f89d69242ad718",
     "includes/Diagnostics/BuildIdentity.php": "9a9ff1d2ec36a0f2748821dfb035199537710f8ed71de47b8759e60fb7e17450",
     "includes/Diagnostics/DecisionLogger.php": "4f1a2104404208e81edd856fe6c0cbe55e45ffeebc60cb44b7fcc561bebb13ec",
     "includes/Diagnostics/EvidenceProvider.php": "c9f058cb84c5d36244e81d6f6be1d760d0987c387cb5deba71c4bc199625a80c",
-    "includes/Diagnostics/InventoryProfilePlanner.php": "ffddcc373e4decec3c70cdca9c65a7a1bcdedd9581c307c25c23778e9efed1a4",
+    "includes/Diagnostics/InventoryProfilePlanner.php": "515c570aebde2af89b141c502ce6a44518239f5da1962ab44672afd1131588fc",
     "includes/Diagnostics/InventoryReconciler.php": "ad59979ca63dc0858e8012b507c8a9525a657be93fe036b0012aa3e2f4f03236",
     "includes/Diagnostics/InventoryReconcilerBindingTrait.php": "43be0dad98d1115663e2104dd646b68117781007b8e409c2a838980618638b21",
     "includes/Diagnostics/InventoryReconcilerDriftTrait.php": "c7023d82ded201a98a12592d3b9c463b27a81a6bd664ba83aea932023926023b",
@@ -172,5 +192,7 @@
     "includes/WPML/LanguageResolver.php": "9746b227ade54a1b72c14062df7185e5b4c87b0e55c3ec0859b053bdb3ca421c",
     "readme.md": "7343dc24e186caf43eefff620d474a56204513ca4fe373aa0e01fcaa2a9a0e72",
     "uninstall.php": "987e15977bf0eeeb170161e86d90f8876371de773715dbd1b9ab8edf9b3a1848"
-  }
+  },
+  "prior_source_candidate_sha256": "d1574fd286739262efeb61cdcc6137e931e645fd947949727569b926520143c4",
+  "prior_source_candidate_commit": "020178c163d7e11c36ba106a22303d54ccd1547b"
 }

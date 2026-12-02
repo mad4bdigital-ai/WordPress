@@ -246,6 +246,7 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
         // Browser-observed locale parity uses public, fresh, reviewed evidence.
         // Zero full-page requests on GET or bootstrap; no automatic translation.
         $localeAudit=MAD4B_SCP_Locale_Experience_Alerts::discover();
+        $scope_rows['browser_experience']=MAD4B_SCP_Locale_Experience_Alerts::browser_discover();
         $scope_rows['locale_experience']=array('complete'=>($localeAudit['complete']??false)===true,
             'issues'=>$localeAudit['issues']??null,
             'reason'=>$localeAudit['reason']??$localeAudit['error']??'');
@@ -295,6 +296,9 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                 $issues[]=$row;
             }
         }
+        // Diagnostic provider signals are not issue closure authority.
+        if(is_array($presentation['translation_readiness']??null))
+            $scope_status['presentation_integrity']['translation_readiness']=$presentation['translation_readiness'];
         $capacity_ok=count($issues)<=self::MAX_ISSUES;
         if(!$capacity_ok)$complete=false;
         return array('contract'=>'mad4b.content-readiness.discovery.v1','complete'=>$complete,

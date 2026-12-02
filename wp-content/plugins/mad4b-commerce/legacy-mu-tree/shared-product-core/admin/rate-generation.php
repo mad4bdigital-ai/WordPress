@@ -3,11 +3,11 @@
 require_once __DIR__.'/../pricing/rate-authoring-policy.php';
 if(!defined('ABSPATH')||!mad4b_rate_authoring_enabled())return;
 add_filter('woocommerce_settings_tabs_array',static function($tabs){
- if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return $tabs;
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return $tabs;
  $tabs['rate_generation']=__('Rate Generation','woocommerce');return $tabs;
 },82);
 add_action('woocommerce_settings_tabs_rate_generation',static function(){
- if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return;
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return;
  $types=['tour'=>'Tour Rate','accommodation'=>'Unit / Accommodation Rate','transport'=>'Transport Rate'];
  // A safe editor handoff; GET can prefill a draft proposal but never invokes Create.
  $sourceId=absint($_GET['source_tour_id']??0);
@@ -233,7 +233,7 @@ add_action('woocommerce_settings_tabs_rate_generation',static function(){
 add_action('admin_init',static function(){
  $native=(($_GET['page']??'')==='wc-settings'&&($_GET['tab']??'')==='rate_generation');$standalone=(($_GET['page']??'')==='mad4b-rate-generation');
  if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||(!$native&&!$standalone)||!isset($_POST['operation']))return;
- if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))wp_die('Permission denied',403);
+ if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))wp_die('Permission denied',403);
  check_admin_referer('shared_product_rate_generation','shared_rate_generation_nonce');
  if(!mad4b_rate_authoring_enabled())wp_die('Rate authoring is disabled',403);
  $raw=wp_unslash($_POST);

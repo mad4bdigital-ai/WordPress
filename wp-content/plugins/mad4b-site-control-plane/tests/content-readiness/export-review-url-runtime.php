@@ -22,17 +22,30 @@ class MAD4B_Dynamic_Cost_Alerts_V1 {
 require dirname(__DIR__,2).'/includes/class-mad4b-scp-content-readiness-alerts.php';
 function fixture($id,$source,$e=[]){return ['id'=>'fixture-'.$id,'object_id'=>$id,'source'=>$source,'source_evidence'=>$e,'post_type'=>'fixture','code'=>'fixture','severity'=>'high','status'=>'open','label'=>'=fixture','last_seen'=>'2026-11-25'];}
 $GLOBALS['rows']=[fixture(7,'mad4b-destination-term-integrity'),fixture(8,'mad4b-package-cost-readiness',['context'=>['currency'=>'EUR']]),fixture(9,'native')];
+$quoted=fixture(10,'native');
+$quoted['label']="Path C:\\fixture, \"quoted\"\nsecond line";
+$GLOBALS['rows'][]=$quoted;
+
 ob_start();
 register_shutdown_function(static function(){
     $csv=ob_get_clean();
     if(strpos($csv,"issue_id,severity,status,")!==0 || strpos($csv,"Fatal error")!==false){fwrite(STDERR,"FAIL invalid fixture CSV".PHP_EOL);exit(1);}
-    $lines=preg_split('/\r?\n/',trim($csv));
+    $stream=fopen('php://temp','w+');fwrite($stream,$csv);rewind($stream);
+    $header=fgetcsv($stream,0,',','"','');
+    if(count($header)!==13){fwrite(STDERR,"FAIL CSV header".PHP_EOL);exit(1);}
     $rows=[];
-    foreach(array_slice($lines,1) as $line){$row=str_getcsv($line);$rows[$row[0]]=$row;}
+    while(($row=fgetcsv($stream,0,',','"',''))!==false){
+        if(count($row)!==13){fwrite(STDERR,"FAIL CSV row width".PHP_EOL);exit(1);}
+        $rows[$row[0]]=$row;
+    }
+    fclose($stream);
+    if(count($rows)!==4||($rows['fixture-10'][10]??null)!==$GLOBALS['rows'][3]['label']){
+        fwrite(STDERR,"FAIL CSV multiline/quoted/backslash roundtrip".PHP_EOL);exit(1);
+    }
     foreach(['fixture-7'=>'term:destinations:7','fixture-8'=>'cost:8:EUR','fixture-9'=>'post:9'] as $id=>$expected){
         if(($rows[$id][11]??'')!==$expected){fwrite(STDERR,"FAIL CSV review route ".$id.PHP_EOL);exit(1);}
         if(($rows[$id][10]??'')!=="'=fixture"){fwrite(STDERR,"FAIL CSV formula protection".PHP_EOL);exit(1);}
     }
-    echo "PASS CSV export destination, pricing context, post routes and formula protection\n";
+    echo "PASS CSV export destination, pricing context, post routes, formula protection and quoted multiline roundtrip\n";
 });
 MAD4B_SCP_Content_Readiness_Alerts::handle_export();

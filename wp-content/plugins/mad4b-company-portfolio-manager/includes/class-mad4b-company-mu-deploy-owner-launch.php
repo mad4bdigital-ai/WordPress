@@ -15,8 +15,7 @@ final class MAD4B_Company_MU_Deploy_Owner_Launch_V1 {
 
  public static function allowed(WP_REST_Request $r):bool {
   return current_user_can('manage_options')
-   && wp_get_environment_type()==='staging'
-   && untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com'
+   && MAD4B_Company_Portfolio_Manager_V1::staging()
    && class_exists('MAD4B_Central_SSH_Command_Intake_V1',false)
    && MAD4B_Central_SSH_Command_Intake_V1::permitted($r);
  }
@@ -167,8 +166,7 @@ final class MAD4B_Company_MU_Deploy_Owner_Launch_V1 {
  }
  public static function boot():void {
   add_action('admin_menu',static function():void {
-   if(wp_get_environment_type()==='staging'
-     &&untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com')
+   if(MAD4B_Company_Portfolio_Manager_V1::staging())
     add_management_page('MAD4B MU Lifecycle','MAD4B MU Lifecycle','manage_options',
      'mad4b-mu-lifecycle',[__CLASS__,'render']);
   });

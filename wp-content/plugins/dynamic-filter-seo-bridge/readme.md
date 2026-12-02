@@ -1,6 +1,6 @@
-# ETG Dynamic Filter SEO Bridge
+# Dynamic Filter SEO Bridge
 
-Operational Alpha `0.4.0-alpha.13` is a governed Dynamic Presentation + SEO publication bridge for JetSmartFilters + JetEngine filtered archives with Elementor, WPML and Rank Math.
+The current numeric source candidate `0.4.17` is a governed Dynamic Presentation + SEO publication bridge for JetSmartFilters + JetEngine filtered archives with Elementor, WPML and Rank Math.
 
 It does not create synthetic WordPress Pages for filter combinations and it does not make AJAX filter state an indexing authority. It resolves exact filtered runtime state, exposes governed Elementor Dynamic Tags and Content Slots, composes visible Term-driven content and media, and keeps Rank Math/indexing/sitemap publication behind separate fail-closed evidence gates.
 
@@ -14,7 +14,7 @@ JetEngine        -> query/listing/relations/CCT source authority
 WPML             -> language and translation authority
 Elementor        -> presentation layer
 Rank Math        -> SEO output layer
-ETG Bridge       -> governance, context, composition, diagnostics and publication gates
+DFSB Bridge       -> governance, context, composition, diagnostics and publication gates
 ```
 
 The bridge deliberately separates two concerns:
@@ -62,11 +62,11 @@ It is never:
 discover → Cartesian-generate every taxonomy combination → auto-index
 ```
 
-Global OFF means Rank Math metadata mutation, robots index authority, hreflang publication and the live ETG sitemap remain off. Read-only diagnostics, presentation resolution, evidence collection and publication preview remain non-authorizing.
+Global OFF means Rank Math metadata mutation, robots index authority, hreflang publication and the live DFSB sitemap remain off. Read-only diagnostics, presentation resolution, evidence collection and publication preview remain non-authorizing.
 
 ## Semantic Live Acceptance Provider
 
-Alpha13 exposes a profile-governed semantic acceptance provider through the existing ETG domain model instead of introducing a second transport or authority plane.
+Alpha13 exposes a profile-governed semantic acceptance provider through the existing DFSB domain model instead of introducing a second transport or authority plane.
 
 Canonical provider contract:
 
@@ -106,7 +106,7 @@ The browser observer is armed only from a profile-derived acceptance case and a 
 The browser layer observes only governed evidence such as:
 
 - JetSmartFilters update events
-- ETG presentation update/reset events
+- DFSB presentation update/reset events
 - bounded AJAX presentation response metadata
 - current filtered/reset URL state
 - rendered result identity/count evidence
@@ -120,7 +120,7 @@ Browser acceptance must be re-collected after the exact package/build changes. A
 
 A paginated archive can legitimately have a total result count larger than the number of Listing items currently rendered in the DOM. Therefore `visible_item_ids.length` is not authoritative total-count evidence when a real result-count surface exists.
 
-ETG live Dynamic Tags for `result_count` and `result_summary` emit the semantic marker:
+DFSB live Dynamic Tags for `result_count` and `result_summary` emit the semantic marker:
 
 ```html
 data-etg-dfsb-result-count=""
@@ -132,14 +132,14 @@ The observer also recognizes the native JetSmartFilters Results Count surface. I
 
 For Browser Acceptance, the archive should expose one of:
 
-- ETG Filter Result Count / ETG Filter Result Summary with AJAX Live Update enabled; or
+- DFSB Filter Result Count / DFSB Filter Result Summary with AJAX Live Update enabled; or
 - native JetSmartFilters Results Count.
 
-Rendered dataset identity remains independent. Listing items must expose a supported post-ID surface such as `data-post-id` or an explicit governed ETG result-item marker before dataset parity can be considered browser-observable.
+Rendered dataset identity remains independent. Listing items must expose a supported post-ID surface such as `data-post-id` or an explicit governed DFSB result-item marker before dataset parity can be considered browser-observable.
 
 ## WordPress Abilities lifecycle
 
-Where ETG evidence abilities are projected through WordPress 6.9 Abilities, registration follows the WordPress lifecycle rather than ad-hoc early registration.
+Where DFSB evidence abilities are projected through WordPress 6.9 Abilities, registration follows the WordPress lifecycle rather than ad-hoc early registration.
 
 The lifecycle regression is executed inside the canonical PHP contract CI path. This verifies registration timing and preserves the same read-only/non-authorizing evidence boundary; registering an ability does not grant mutation, approval or publication authority.
 
@@ -172,7 +172,7 @@ Recommended operating pattern:
 
 ```text
 Developer/Admin prepares slots
-→ Content editor selects ETG Content Slot tags
+→ Content editor selects DFSB Content Slot tags
 → Runtime resolves approved sources
 → Elementor renders presentation
 ```
@@ -195,7 +195,7 @@ Slots are presentation-only. Creating or rendering a slot does not enable a prof
 
 ## JetEngine integration
 
-ETG does not replace JetEngine's listing/query renderer. JetEngine remains the renderer/query engine while ETG supplies context, bounded sources and composed presentation values.
+DFSB does not replace JetEngine's listing/query renderer. JetEngine remains the renderer/query engine while DFSB supplies context, bounded sources and composed presentation values.
 
 Supported source families include the governed surfaces exposed by the current runtime, including:
 
@@ -280,15 +280,15 @@ etg-dfsb-background-off
 
 The archive Hero preset only normalizes in-memory Elementor render settings. It performs no persistent Elementor write.
 
-For marker-enabled Containers without an explicitly saved ETG background mode, conservative defaults are applied through the existing governed media engine, including slideshow/balanced collection, Wide Hero suitability, bounded media count and motion-safe defaults.
+For marker-enabled Containers without an explicitly saved DFSB background mode, conservative defaults are applied through the existing governed media engine, including slideshow/balanced collection, Wide Hero suitability, bounded media count and motion-safe defaults.
 
-Explicit `Elementor Default` remains a hard OFF override. The kill-switch class wins over stale historical ETG background configuration on the marked wrapper.
+Explicit `Elementor Default` remains a hard OFF override. The kill-switch class wins over stale historical DFSB background configuration on the marked wrapper.
 
 The runtime remains container-owned and paint-contained; it does not create body/page-level slideshow ownership. `prefers-reduced-motion` remains respected.
 
 ## Term Meta Dynamic Tag boundary
 
-`ETG Term Meta Value` is inventory-driven rather than an arbitrary meta-key text box.
+`DFSB Term Meta Value` is inventory-driven rather than an arbitrary meta-key text box.
 
 The Runtime Inventory catalog:
 
@@ -349,7 +349,7 @@ frontend rendered count
 = background publication count
 ```
 
-Browser result-count evidence is a separate observation layer. It must come from an explicit ETG/native Results Count surface when total-count parity is being asserted; a paginated visible-item count alone cannot substitute for the authoritative total.
+Browser result-count evidence is a separate observation layer. It must come from an explicit DFSB/native Results Count surface when total-count parity is being asserted; a paginated visible-item count alone cannot substitute for the authoritative total.
 
 ## Elementor server-rendered publication evidence
 
@@ -361,19 +361,19 @@ Editor preview is synthetic evidence. Live direct filtered URLs must be inspecte
 
 ## Rank Math metadata publication
 
-For an eligible structurally resolved dynamic URL, ETG can integrate with Rank Math for frontend title, description, canonical, robots, OpenGraph, Twitter metadata and CollectionPage JSON-LD.
+For an eligible structurally resolved dynamic URL, DFSB can integrate with Rank Math for frontend title, description, canonical, robots, OpenGraph, Twitter metadata and CollectionPage JSON-LD.
 
 This output remains behind Global/profile/evidence/indexing gates. AJAX state never mutates Rank Math output directly.
 
 ## Dynamic Rank Math sitemap
 
-ETG registers an `etg-filter-seo` sitemap provider. Expected first sitemap URL:
+DFSB registers an `etg-filter-seo` sitemap provider. Expected first sitemap URL:
 
 ```text
 /etg-filter-seo-sitemap.xml
 ```
 
-The live provider returns no ETG URLs while Global is OFF.
+The live provider returns no DFSB URLs while Global is OFF.
 
 A URL enters the live sitemap only when its final indexing decision is `index=true` and every configured profile, route, custom Query identity, taxonomy-set, exact combination, translated Term, content, Elementor, provider-observation, result-count and parity gate passes.
 
@@ -456,7 +456,7 @@ Before Ready for Review or Production activation, collect real runtime evidence 
 - Rank Math output in HTML source
 - WPML translated slugs and hreflang without fallback
 - frontend/request/background result-count parity
-- Global-OFF empty live ETG sitemap
+- Global-OFF empty live DFSB sitemap
 - bounded Global-ON staging sitemap behavior
 - AJAX rate protection (persistent object cache or external WAF/server layer)
 - REST and sitemap TTFB/query-count/memory baselines

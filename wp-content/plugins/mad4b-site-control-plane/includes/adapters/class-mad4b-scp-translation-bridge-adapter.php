@@ -1,6 +1,7 @@
 <?php
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/../class-mad4b-scp-language-authority.php';
 
 /**
  * Governed translation relationship bridge for Polylang and WPML.
@@ -114,6 +115,7 @@ final class MAD4B_SCP_Translation_Bridge_Adapter extends MAD4B_SCP_Adapter_Base 
 			'wpml' => $this->wpml_available(),
 			'polylang' => $this->polylang_available(),
 			'preferred_provider' => $this->wpml_available() ? 'wpml' : ( $this->polylang_available() ? 'polylang' : '' ),
+			'default_language_authority' => MAD4B_SCP_Language_Authority::resolve_default_language(),
 			'text_generation_in_scope' => false,
 			'exact_group_guards' => true,
 		);

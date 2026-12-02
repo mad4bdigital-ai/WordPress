@@ -1,5 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__.'/class-mad4b-scp-language-authority.php';
 /** Byte-preserved original governed reconciliation and audit lifecycle methods. */
 trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
     // The original full cadence remains authoritative. At most one bounded
@@ -104,6 +105,7 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         $sources=array(
             'content-completeness'=>'content_completeness',
             'mad4b-locale-experience'=>'locale_experience',
+            'mad4b-browser-experience'=>'browser_experience',
             'mad4b-brand-experience'=>'brand_experience',
             'mad4b-presentation-integrity'=>'presentation_integrity',
             'mad4b-listing-media'=>'listing_media',
@@ -450,10 +452,14 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
                     // WPML siblings belong to one original media family.
                     // Do not create two Content Jobs for identical gallery
                     // content when EN and ES share one tour/gallery.
-                    $default_language=(string)apply_filters(
-                        'wpml_default_language','en');
-                    $canonical=(int)apply_filters('wpml_object_id',
-                        $post_id,'tours-and-activities',false,$default_language);
+                    $authority=MAD4B_SCP_Language_Authority::resolve_default_language();
+                    $default_language=$authority['language'];
+                    $canonical=$post_id;
+                    if($authority['provider']==='wpml' && $default_language!==null)
+                        $canonical=(int)apply_filters('wpml_object_id',
+                            $post_id,'tours-and-activities',false,$default_language);
+                    elseif($authority['provider']==='polylang' && function_exists('pll_get_post'))
+                        $canonical=(int)pll_get_post($post_id,$default_language);
                     if($canonical<=0 || get_post_status($canonical)!=='publish')
                         $canonical=$post_id;
                     $language_details=apply_filters(
@@ -667,6 +673,7 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         if(($issue['source']??'')==='mad4b-package-cost-readiness')
             return class_exists('MAD4B_CP4_Cost_Alerts_V1',false)
                 && MAD4B_CP4_Cost_Alerts_V1::can_resolve((array)$issue);
+        if(($issue['source']??'')==='mad4b-browser-experience')return class_exists('MAD4B_SCP_Locale_Experience_Alerts') && MAD4B_SCP_Locale_Experience_Alerts::browser_can_resolve($issue);
         if(($issue['source']??'')==='mad4b-rate-planner')return false; // Only its explicit, covered Tour/period scan may resolve planner gaps.
         if(($issue['source']??'')==='mad4b-locale-experience' &&
             preg_match('/^lexp_(?:asset_http_error|cross_locale_link|visible_term_parity|filter_visibility_drift|untranslated_ui_candidate)_[a-z]{2}$/D',(string)($issue['code']??'')))

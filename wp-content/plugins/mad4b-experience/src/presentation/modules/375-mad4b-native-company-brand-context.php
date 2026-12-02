@@ -1,7 +1,7 @@
 <?php
 /**
  * MAD4B Experience — company-local brand context provider.
- * A lightweight fallback when mad4b-platform's original brand module is absent.
+ * A lightweight native projection when no full brand-profile capability is loaded.
  * Source authority: this company's own Look & Feel + Elementor Kit settings.
  * Never sets, imports or overwrites visual settings.
  */
@@ -126,7 +126,25 @@ final class MAD4B_Experience_Native_Brand_Context_V1 {
         return $context;
     }
 
+    /**
+     * Read-only display adapter. The existing provider wins when it actually
+     * exists, including any signed preview semantics. Local native rendering
+     * does not depend on the other plugin's installation or activation.
+     */
+    public static function display_context(): array {
+        if (function_exists('company_brand_context')) {
+            $context=company_brand_context();
+            return is_array($context)?$context:[];
+        }
+        if (!MAD4B_Presentation_Experience::enabled('company-brand-context')) return [];
+        self::setup();
+        return self::current();
+    }
+
+    private static bool $setup_done = false;
     public static function setup(): void {
+        if (self::$setup_done) return;
+        self::$setup_done=true;
         foreach (['updated_option','added_option','deleted_option'] as $hook) {
             add_action($hook,static function($name): void {
                 if (in_array((string)$name,[
@@ -143,21 +161,31 @@ final class MAD4B_Experience_Native_Brand_Context_V1 {
     }
 }
 
-// At plugins_loaded late priority the original platform provider (if installed)
-// has already had a chance to register. Never declare duplicate global functions.
-add_action('plugins_loaded', static function(): void {
+// Choose the actual provider, not the presence or activation of another plugin.
+// The historical adapter can load the full profile owner before this module;
+// a standalone Experience installation can load it from its own package.
+$mad4b_brand_select_provider=static function(): void {
     if (function_exists('company_brand_context')) return;
-    // Future activation of the original platform must not clash with this
-    // fallback even if its brand module is included at a later hook.
-    $platform = WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/company-brand-context.php';
-    if (is_file($platform)) {
-        $active = (array)get_option('active_plugins',[]);
-        $network = (array)get_site_option('active_sitewide_plugins',[]);
-        if (in_array('mad4b-platform/mad4b-platform.php',$active,true) ||
-            isset($network['mad4b-platform/mad4b-platform.php'])) return;
+    if (!MAD4B_Presentation_Experience::enabled('company-brand-context')) return;
+    $options=get_option('look-and-feel',[]);
+    $legacyProfile=is_array($options)&&array_key_exists('company_brand_profile',$options);
+    $previewRequested=(defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+        && (isset($_GET['company_brand_preview'])||isset($_GET['company_brand_token']));
+    if ($legacyProfile || $previewRequested) {
+        $provider=__DIR__.'/company-brand-context.php';
+        if (is_readable($provider)) require_once $provider;
+        if (function_exists('company_brand_context')) return;
+        do_action('mad4b/company_brand_context/hold', [
+            'contract'=>'mad4b.company-brand-context.missing-dependency.v1',
+            'missing_dependencies'=>['mad4b-experience:company-brand-context'],
+            'site_data_mutated'=>false,
+        ]);
     }
     function company_brand_context(): array {
         return MAD4B_Experience_Native_Brand_Context_V1::current();
     }
     MAD4B_Experience_Native_Brand_Context_V1::setup();
-}, 110);
+};
+if (did_action('plugins_loaded')) $mad4b_brand_select_provider();
+else add_action('plugins_loaded',$mad4b_brand_select_provider,110);
+unset($mad4b_brand_select_provider);

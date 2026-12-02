@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.130
+ * Version: 0.4.142
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -12,6 +12,8 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+// Register destination archive routing before foreign REST zero-touch fastpaths.
+require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';
 // Always register the managed AI credential fence before the foreign REST
 // zero-touch return. Missing/revoked enrollment must fail closed on every site.
 require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
@@ -27,7 +29,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.130' );
+define( 'MAD4B_SCP_VERSION', '0.4.142' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 // Lightweight, source-verified JetEngine Tour Highlights consumer.
@@ -140,7 +142,7 @@ if ( ! ( defined( 'MAD4B_SCP_FORCE_FULL_BOOT' ) && true === constant( 'MAD4B_SCP
 			|| 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-frontend-impact/v1/' )
             || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-localization/v1/' )
-            || ( 'staging' === wp_get_environment_type() && 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' ) )
+            || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )
             || in_array($mad4b_scp_early_rest_path,array(
                     '/mad4b-local-ai/v1/context-review',
                     '/mad4b-local-ai/v1/domain-review'),true);
@@ -211,16 +213,17 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-frontend-impact-priority.
 // preparation, capture and external delivery policy remains unchanged.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-event-automation.php';
 add_action('wp_abilities_api_init',array('MAD4B_SCP_Readiness_Event_Automation','register_observation'),39);
-// Readiness Pre-Activation is staged as an additive capability only.
-if ( 'staging' === wp_get_environment_type() ) {
+// Readiness routes are registered across environments; each endpoint retains
+// its existing capability checks and external-delivery policy.
+{
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-integrations.php';
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-scopes.php';
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-preactivation.php';
 }
 // REV121: explicitly Staging-only Company Operations modules.
-if ( 'staging' === wp_get_environment_type() ) {
-	// Company Communication is loaded by the Company Management Add-on.
-
+if ( class_exists('MAD4B_Company_Portfolio_Manager_V1', false)
+    && MAD4B_Company_Portfolio_Manager_V1::staging() ) {
+	// Company Management verifies enrolled identity and host-ledger authority.
 	do_action('mad4b_scp_company_management_bootstrap');
 }
 // Company Operations Policy is available in every WordPress environment.
@@ -863,7 +866,7 @@ MAD4B_SCP_Market_Preferences::boot();
 MAD4B_SCP_Season_Calendar::boot();
 MAD4B_SCP_Content_Readiness_Alerts::boot();
 MAD4B_SCP_Frontend_Impact_Priority::boot();
-if ( 'staging' === wp_get_environment_type() ) {
+if ( class_exists('MAD4B_SCP_Readiness_Integrations', false) ) {
 	MAD4B_SCP_Readiness_Integrations::boot();
 	MAD4B_SCP_Readiness_Scopes::boot();
 	MAD4B_SCP_Readiness_PreActivation::boot();

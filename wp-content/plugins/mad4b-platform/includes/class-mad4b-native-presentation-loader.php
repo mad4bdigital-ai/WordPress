@@ -1,0 +1,137 @@
+<?php
+/** Plugin-owned presentation modules; never selects a service or commercial runtime mode. */
+defined('ABSPATH') || exit;
+final class MAD4B_Native_Presentation_Loader_V1 {
+    private static array $results = [];
+    private static function group(array $modules, array $functions = [], array $classes = []): string {
+        foreach ($functions as $symbol) if (!function_exists($symbol)) return 'dependency_missing';
+        foreach ($classes as $symbol) if (!class_exists($symbol, false)) return 'dependency_missing';
+        $pending = [];
+        foreach ($modules as [$relative, $symbols, $kind]) {
+            $exists = $kind === 'class' ? static fn($s) => class_exists($s, false) : 'function_exists';
+            $count = count(array_filter($symbols, $exists));
+            if ($count === count($symbols)) continue;
+            if ($count !== 0) return 'partial_existing_owner';
+            $path = dirname(__DIR__) . '/' . $relative;
+            if (!is_file($path) || !is_readable($path)) return 'file_missing';
+            $pending[] = [$path, $symbols, $exists];
+        }
+        if (!$pending) return 'existing_owner';
+        if (did_action('elementor/dynamic_tags/register')) return 'registration_already_completed';
+        foreach ($pending as [$path, $symbols, $exists]) {
+            require_once $path;
+            foreach ($symbols as $symbol) if (!$exists($symbol)) return 'symbol_missing_after_load';
+        }
+        return 'loaded';
+    }
+    private static function social_rail(): string {
+        // A legacy MU owner may already have registered this same class.
+        if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';
+        if (did_action('init')) return 'registration_already_completed';
+        $path = dirname(__DIR__) . '/modules/compat/345-mad4b-shared-social-rail.php';
+        if (!is_file($path) || !is_readable($path)) return 'file_missing';
+        require_once $path;
+        return class_exists('MAD4B_Shared_Social_Rail', false) ? 'loaded' : 'symbol_missing_after_load';
+    }
+    public static function boot(): void {
+        self::$results['social_rail'] = self::social_rail();
+        // These original modules are independent of the financial runtime.
+        self::$results['company_text'] = self::group([
+            ['modules/operations/company-presentation-dynamic-tags.php',
+             ['company_presentation_text_fields','company_presentation_text'], 'function'],
+        ]);
+        self::$results['brand_options'] = self::group([
+            ['modules/compat/354-mad4b-jetengine-brand-dynamic-tags.php',
+             ['MAD4B_JetEngine_Brand_Dynamic_Tag_Bridge'], 'class'],
+        ], ['jet_engine']);
+        // Policy registration follows symbols, not environment or commercial mode.
+        {
+            self::$results['service_policy']=self::group([
+                ['modules/services/097-service-channel-policy.php',
+                 ['service_channel_owner','service_channel_mode','service_channel_allowed','service_visible_in_current_page'],'function'],
+            ]);
+            self::$results['policy_context']=self::group([
+                ['modules/compat/098-presentation-policy-context.php',
+                 ['Presentation_Policy_Context_v1'],'class'],
+            ], ['service_channel_owner','service_channel_mode','service_channel_allowed']);
+        }
+        // Navigation retains the existing policy owner and runtime decisions.
+        self::$results['navigation'] = self::group([
+            ['modules/compat/product-navigation.php',
+             ['product_navigation_registry','product_navigation_sections'], 'function'],
+            ['modules/presentation/product-navigation-listings.php',
+             ['product_navigation_source','product_navigation_eligible_post_ids','product_navigation_term_args','product_navigation_term_visible'], 'function'],
+            ['modules/presentation/product-navigation-tags.php',
+             ['product_navigation_tag_value','product_navigation_tag_markup'], 'function'],
+        ], ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
+        // The native menu can read explicit local activation settings without
+        // installing legacy archive/write hooks. Existing providers still veto.
+        self::$results['native_destinations'] = self::group([
+            ['modules/presentation/product-navigation-native-destinations.php',
+             ['native_destination_service_enabled', 'native_destination_activation_visible',
+              'native_destination_source_language', 'native_destination_language', 'native_destination_translation_id',
+              'native_destination_title', 'native_destination_configured', 'native_destination_approved',
+              'native_destination_detail', 'native_destination_clone_ids', 'native_destination_tag',
+              'native_destination_tabs_panel', 'native_destination_project', 'native_destination_read_panel',
+              'native_destination_source_id', 'native_destination_saved_panel', 'native_destination_country_id_from_panel',
+              'native_destination_country_content', 'native_destination_saved_tabs', 'native_destination_is_menu',
+              'native_destination_authorized_menu', 'native_destinations_term_has_featured_image', 'native_destinations_sale_term_index',
+              'native_destinations_sale_term_enabled', 'native_destinations_eligible_children', 'native_destinations_deep_subtabs',
+              'native_destination_listing_ids', 'native_destinations_general_archive_url'], 'function'],
+        ], ['jet_engine','product_navigation_tag_markup','service_channel_allowed']);
+
+    }
+    /** Explicit native presentation lane; the historical router keeps its own order. */
+    public static function boot_shared_providers(): void {
+        if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !class_exists('MAD4B_Commerce_Modules_V1', false)) return;
+        if (did_action('elementor/dynamic_tags/register') || did_action('init')) return;
+        if (!class_exists('Presentation_Policy_Context_v1', false)
+            || !function_exists('service_channel_allowed')) return;
+        $file = dirname(__DIR__) . '/modules/compat/001-mad4b-shared-presentation-provider.php';
+        if (is_readable($file)) require_once $file;
+    }
+    /** Experience resolves its brand context at plugins_loaded priority 110. */
+    public static function boot_brand_tags(): void {
+        if (function_exists('company_brand_presentation_context')) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !function_exists('company_brand_context') || did_action('elementor/dynamic_tags/register')
+            || did_action('init')) return;
+        $file = dirname(__DIR__).'/modules/presentation/company-brand-dynamic-tags.php';
+        if (is_readable($file)) require_once $file;
+    }
+    public static function boot_destination_hierarchy_tags(): void {
+        if (function_exists('shared_destination_tag_current') || class_exists('MAD4B_MU_File_Resolver_V1',false)
+            || class_exists('Shared_Destination_Ancestor_Dynamic_Tag',false)
+            || class_exists('Shared_Destination_Hierarchy_Heading_Tag',false)) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !function_exists('native_destination_activation_visible') || did_action('elementor/dynamic_tags/register')
+            || did_action('init')) return;
+        $file=dirname(__DIR__).'/modules/presentation/destination-hierarchy-dynamic-tags.php';
+        if (is_readable($file)) require_once $file;
+    }
+    public static function boot_taxonomy_archive_tag(): void {
+        if (function_exists('shared_archive_presentation_current') || class_exists('Shared_Taxonomy_Archive_Dynamic_Tag',false)
+            || class_exists('MAD4B_MU_File_Resolver_V1',false)) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !class_exists('MAD4B_Commerce_Modules_V1',false)
+            || !class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)
+            || !function_exists('service_channel_allowed') || did_action('elementor/dynamic_tags/register')
+            || did_action('init')) return;
+        $file=dirname(__DIR__).'/modules/presentation/taxonomy-archive-dynamic-tag.php';
+        if (!is_readable($file)) return;
+        if (!class_exists('Shared_Product_Taxonomy_Archive_Presentation_v1',false)) {
+            $relative='adapters/presentation-taxonomy-archive-v1.php';
+            $root=MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root([$relative]);
+            if ($root===null) return;
+            require_once $root.$relative;
+        }
+        if (class_exists('Shared_Product_Taxonomy_Archive_Presentation_v1',false)) require_once $file;
+    }
+    public static function status(): array { return self::$results; }
+}

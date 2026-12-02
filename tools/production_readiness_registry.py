@@ -386,6 +386,70 @@ def registered_first_party_add_owner(ref, path, src, ability_name):
                           re.escape(ability_name) + r"['\"]\s*,", body))
 
 
+# A deliberately bounded lexical proof for the first-party static
+# registrar -> private helper -> WordPress registration pattern. Unknown
+# PHP syntax stays a conservative source candidate, never a grant.
+PHP_OWNER_TOKEN = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|\#[^\n]*|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\$[A-Za-z_]\w*|[A-Za-z_]\w*|::|=>|[^\s]"""
+)
+
+
+def registered_static_delegate_owner(src, ability_name):
+    if "<<<" in src:
+        return False  # heredoc/nowdoc needs a full PHP parser
+    tokens = [m.group() for m in PHP_OWNER_TOKEN.finditer(src)
+              if not m.group().startswith(("//", "/*", "#"))]
+    # One class in this bounded proof prevents accidental cross-class linking.
+    if tokens.count("class") != 1 or "trait" in tokens or "interface" in tokens:
+        return False
+    def matching(start, opening, closing):
+        depth = 0
+        for i in range(start, len(tokens)):
+            depth += (tokens[i] == opening) - (tokens[i] == closing)
+            if depth == 0:
+                return i
+        return None
+    methods = {}
+    for i in range(2, len(tokens)-3):
+        if tokens[i] != "function" or tokens[i-1] != "static" or tokens[i-2] not in ("public", "private"):
+            continue
+        name = tokens[i+1]
+        if tokens[i+2] != "(" or name in methods:
+            return False
+        end = matching(i+2, "(", ")")
+        if end is None or end+1 >= len(tokens):
+            return False
+        if tokens[end+1] != "{":
+            continue
+        last = matching(end+1, "{", "}")
+        if last is None:
+            return False
+        methods[name] = (tokens[i-2], tokens[i+3:end], tokens[end+2:last])
+    registrar = methods.get("register_abilities")
+    if not registrar or registrar[0] != "public":
+        return False
+    def contains(haystack, needle):
+        return any(haystack[i:i+len(needle)] == needle
+                   for i in range(len(haystack)-len(needle)+1))
+    for name, (visibility, params, body) in methods.items():
+        if visibility != "private" or not params or not re.fullmatch(r"\$[A-Za-z_]\w*", params[0]):
+            continue
+        param = params[0]
+        # Narrow dataflow: the same first parameter must flow unchanged into
+        # the first WP registration argument; reject writes or aliasing.
+        if not contains(body, ["wp_register_ability", "(", param, ","]):
+            continue
+        uses = [i for i, v in enumerate(body) if v == param]
+        if any(body[max(0,i-1):i] != ["("] or
+               body[i-2:i-1] not in (["wp_register_ability"], ["wp_has_ability"])
+               for i in uses):
+            continue
+        for literal in ("'" + ability_name + "'", '"' + ability_name + '"'):
+            if contains(registrar[2], ["self", "::", name, "(", literal, ","]):
+                return True
+    return False
+
+
 def registered_ability_owner(ref, ability):
     """Prove a distinct registered Ability still exists elsewhere in Git.
 
@@ -397,7 +461,7 @@ def registered_ability_owner(ref, ability):
     if not ability.startswith("ability:mad4b/"):
         return None
     identifier_value = ability[len("ability:"):]
-    needle = "'" + identifier_value + "'"
+    owners = set()
     hits = git("grep", "-l", "-F", "-e", identifier_value,
                ref, "--", PLUGIN + "includes/", checked=False)
     if hits.returncode not in (0, 1):
@@ -409,17 +473,18 @@ def registered_ability_owner(ref, ability):
         src = git_text(ref, path)
         if not src:
             continue
-        if registered_first_party_add_owner(ref, path, src, identifier_value):
-            return path
+        if (registered_first_party_add_owner(ref, path, src, identifier_value)
+                or registered_static_delegate_owner(src, identifier_value)):
+            owners.add(path)
         if re.search(r"wp_register_ability\s*\(\s*['\"]" +
                      re.escape(identifier_value) + r"['\"]", src):
-            return path
+            owners.add(path)
         for const_name in re.findall(
                 r"\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*['\"]" +
                 re.escape(identifier_value) + r"['\"]\s*;", src):
             if re.search(r"wp_register_ability\s*\(\s*(?:self|static)::" +
                          re.escape(const_name) + r"\b", src):
-                return path
+                owners.add(path)
             # The first-party Adapter Base delegates literal/constant
             # registrations through $this->add_ability(...), ultimately
             # calling wp_register_ability($name). Only recognize a constant
@@ -428,10 +493,10 @@ def registered_ability_owner(ref, ability):
             if (re.search(r"\bfunction\s+register_abilities\s*\(", src)
                     and re.search(r"\$this->add_ability\s*\(\s*(?:self|static)::" +
                                   re.escape(const_name) + r"\b", src)):
-                return path
+                owners.add(path)
             if registered_constant_map_owner(src, const_name):
-                return path
-    return None
+                owners.add(path)
+    return next(iter(owners)) if len(owners) == 1 else None
 
 
 def is_reviewed_runtime_path(path, coverage):
@@ -504,9 +569,10 @@ def new_source_ids(base, head, changed, preserve_reviewed=frozenset()):
         # tests and controls. An older registered owner can explain why a
         # reference is NOT new, but cannot silently erase a reviewed
         # capability entry or its independent test obligation.
-        if (cap.startswith("ability:") and cap not in preserve_reviewed
-                and registered_ability_owner(base, cap)):
-            added.pop(cap)
+        if cap.startswith("ability:") and cap not in preserve_reviewed:
+            owner = registered_ability_owner(base, cap)
+            if owner and owner != added[cap] and owner == registered_ability_owner(head, cap):
+                added.pop(cap)
     return old, new, added, removed
 
 
@@ -550,6 +616,26 @@ def classify(path, cap, coverage):
         if rule["id"] != "platform" and re.search(rule["pattern"], text):
             return rule
     return next(r for r in rules if r["id"] == "platform")
+
+
+def historical_control_growth(base, head, capability, path, record, prior, prior_controls, current_controls):
+    """Recognize already-established growth, not new control expansion.
+
+    Preserve the original review and all current regression obligations.
+    Only a reference to the same independently registered historical owner
+    can reuse this evidence; changed control definitions or a new owner
+    must go through the normal growth review.
+    """
+    if not prior or prior.get("needs_new_control") is not True:
+        return False
+    additions = record.get("new_control_ids", [])
+    if not additions or additions != prior.get("new_control_ids"):
+        return False
+    if not all(i in prior_controls and prior_controls[i] == current_controls.get(i)
+               for i in additions):
+        return False
+    owner = registered_ability_owner(base, capability)
+    return bool(owner and owner != path and owner == registered_ability_owner(head, capability))
 
 
 def same_pr_regression_coverage(tests, changed_set):
@@ -732,6 +818,13 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
     for capability, path in sorted(added.items()):
         rule = classify(path, capability, coverage)
         rec = next((x for x in reviews if x.get("id") == capability), None)
+        if (capability.startswith("ability:") and rec is not None
+                and rec == old_review_rows.get(capability)):
+            owner = registered_ability_owner(base, capability)
+            if owner and owner != path and owner == registered_ability_owner(head, capability):
+                owner_rule = classify(owner, capability, coverage)
+                rule = {**rule, "controls": sorted(set(rule["controls"]) | set(owner_rule["controls"])),
+                        "risk": "P0" if "P0" in (rule["risk"], owner_rule["risk"]) else rule["risk"]}
         missing = []
         if rec is None:
             missing = ["reviewed_coverage_missing"]
@@ -754,7 +847,11 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
                    "New capability requires explicit checklist growth decision: " + capability)
             if needs_new:
                 additions = set(rec.get("new_control_ids", []))
-                ensure(additions and additions <= new_control_ids and additions <= set(ctl),
+                historical_growth = historical_control_growth(
+                    base, head, capability, path, rec, old_review_rows.get(capability),
+                    prior_control_rows, {x["id"]: x for x in controls["controls"]})
+                ensure(additions and additions <= set(ctl) and
+                       (additions <= new_control_ids or historical_growth),
                        "New checklist controls must be added and mapped in same PR: " + capability)
             else:
                 ensure(len(rec.get("coverage_reuse_rationale", "")) >= 24,
@@ -905,7 +1002,178 @@ def impact_rows(changed, coverage, added, removed):
     return rows
 
 
-def evaluate(base, head):
+def review_source_tree(ref, *paths):
+    """Only regular, immutable Git blobs; no filesystem or symlink discovery."""
+    result = {}
+    raw = git("ls-tree", "-r", "-z", ref, "--", *paths).stdout.decode()
+    for entry in filter(None, raw.split(chr(0))):
+        meta, path = entry.split("\t", 1)
+        mode, kind, blob = meta.split()
+        if mode in ("100644", "100755") and kind == "blob" and SHA.fullmatch(blob):
+            result[path] = blob
+    return result
+
+
+def review_test_path(path):
+    return (path.startswith(("tests/", PLUGIN + "tests/"))
+            and path.endswith((".php", ".py"))
+            and ".." not in path.split("/"))
+
+
+def review_literal_test_candidates(head, path, tests):
+    """A basename mention is a search lead, not a regression proof."""
+    if not tests:
+        return set()
+    result = set()
+    # Bound argv size independently of the size of the PR.
+    for offset in range(0, len(tests), 100):
+        chunk = tests[offset:offset+100]
+        found = git("grep", "-l", "-z", "-F", "-e", Path(path).name,
+                    head, "--", *chunk, checked=False)
+        ensure(found.returncode in (0, 1), "Regression reference discovery failed")
+        prefix = head + ":"
+        for entry in filter(None, found.stdout.decode().split(chr(0))):
+            ensure(entry.startswith(prefix) and entry[len(prefix):] in chunk,
+                   "Unbound regression search result")
+            result.add(entry[len(prefix):])
+    return result
+
+
+def incremental_source_review(base, head, coverage, changed, failures, behavior):
+    """Prepare a deterministic review queue, never a reviewed_changes entry."""
+    before = review_source_tree(base, PLUGIN, "tests/")
+    after = review_source_tree(head, PLUGIN, "tests/")
+    changed_tests = sorted(p for p in after if review_test_path(p) and before.get(p) != after[p])
+    current_paths = {p for status, p in changed if status in ("A", "M", "T")
+                     and is_reviewed_runtime_path(p, coverage)}
+    accepted = {(x["path"], x["git_blob"]) for x in behavior}
+    historical = {}
+    for record in coverage.get("reviewed_changes", []):
+        historical.setdefault(record["path"], []).append(record)
+    gaps = {x["source"]: x for x in failures if x["id"].startswith("behavior:")}
+    rows = []
+    for path in sorted(current_paths):
+        blob = after.get(path)
+        ensure(blob is not None, "Current review source is not a regular Git blob: " + path)
+        if (path, blob) in accepted:
+            continue
+        ensure(path in gaps, "Missing exact source review outcome: " + path)
+        prior = historical.get(path, [])
+        base_review = [r for r in prior if r["source_blob_sha"] == before.get(path)]
+        candidates = {}
+        for record in prior:
+            kind = ("BASE_REVIEW_REGRESSION" if record in base_review else
+                    "HISTORICAL_REVIEW_REGRESSION")
+            for test in record["regression_tests"]:
+                if review_test_path(test) and test in after:
+                    candidates.setdefault(test, set()).add(kind)
+        for test in review_literal_test_candidates(head, path, changed_tests):
+            candidates.setdefault(test, set()).add("CHANGED_TEST_SOURCE_REFERENCE")
+        ranked = sorted(candidates, key=lambda t: (
+            t not in changed_tests, "BASE_REVIEW_REGRESSION" not in candidates[t], t))
+        rows.append({
+            "path": path, "base_blob": before.get(path), "head_blob": blob,
+            "change": "NEW_SOURCE" if path not in before else "CHANGED_SOURCE",
+            "risk": gaps[path]["risk"], "mapped_controls": gaps[path]["controls"],
+            "gap_reasons": gaps[path]["reasons"],
+            "prior_review_blobs": sorted({r["source_blob_sha"] for r in prior}),
+            "base_review_present": bool(base_review),
+            "candidate_count": len(ranked),
+            "candidate_list_truncated": len(ranked) > 100,
+            "test_candidates": [{"path": t, "head_blob": after[t],
+                                 "changed_in_pr": t in changed_tests,
+                                 "reasons": sorted(candidates[t]),
+                                 "executed": False, "reviewed": False}
+                                for t in ranked[:100]],
+            "state": "REVIEW_REQUIRED", "authorizing": False,
+        })
+    return {"contract": "mad4b.incremental-source-review-plan.v1",
+            "base_sha": base, "exact_head_sha": head, "authorizing": False,
+            "production_authorized": False, "review_records_created": 0,
+            "reviewed_source_reused": len(accepted), "pending_source_count": len(rows),
+            "changed_test_count": len(changed_tests), "items": rows,
+            "dependency_coverage_complete": False,
+            "candidate_evidence_is_not_review": True}
+
+
+def attach_architecture_review_candidates(plan, graph):
+    """Reuse the existing Architecture Intelligence dependency analyzer.
+    An optional graph is advisory only, even when its revision matches.
+    """
+    ensure(isinstance(graph, dict) and graph.get("contract") == "mad4b.architecture.evidence-graph.v1"
+           and graph.get("source_commit") == plan["exact_head_sha"]
+           and graph.get("transfer_authorized") is False,
+           "Architecture graph not bound to exact review HEAD")
+    engine = str(ROOT / "ops/company-code-release-v1")
+    sys.path.insert(0, engine)
+    try:
+        from architecture_impact import analyze
+        nodes = {n["id"] for n in graph["nodes"]}
+        requested = {"source_file:" + x["path"] for x in plan["items"]}
+        impact = analyze(graph, requested & nodes)
+    finally:
+        sys.path.remove(engine)
+    plan["architecture_candidates"] = {
+        "source_commit": graph["source_commit"],
+        "requested_root_count": len(requested),
+        "matched_root_count": len(requested & nodes),
+        "missing_roots": sorted(requested - nodes),
+        "declared_impacted": impact["impacted"],
+        "lexical_candidate_impacted": impact["candidate_impacted"],
+        "coverage_complete": False, "authorizing": False,
+    }
+    return plan
+
+
+def focused_callable_review_candidates(plan, *, max_files=160, max_rounds=4, max_patterns=500, cache_dir=None):
+    """Reuse exact Git inventories; report candidate calls separately from admission."""
+    base, head = plan["base_sha"], plan["exact_head_sha"]
+    paths = [row["path"] for row in plan["items"] if row["path"].endswith(".php")]
+    if not paths:
+        return {"contract": "mad4b.architecture.callable-test-candidates.v1",
+                "base_sha": base, "exact_head_sha": head, "items": [],
+                "test_files_examined": 0, "test_extraction_gaps": [], "source_extraction_gaps": [],
+                "authorizing": False, "behavior_coverage_verified": False}
+    tests = sorted({t["path"] for row in plan["items"] for t in row["test_candidates"]
+                    if t["path"].endswith(".php") and review_test_path(t["path"])})
+    engine = str(ROOT / "ops/company-code-release-v1")
+    sys.path.insert(0, engine)
+    try:
+        from architecture_inventory import (inventory, callable_delta, callable_test_candidates,
+                                            transitive_test_candidates, expand_callable_dependencies)
+        import tempfile
+        from contextlib import nullcontext
+        with (tempfile.TemporaryDirectory(prefix="mad4b-callable-inventory-") if cache_dir is None else nullcontext(cache_dir)) as cache:
+            runtime = inventory(ROOT, head, paths=paths, cache_dir=cache)
+            before = inventory(ROOT, base, paths=paths, cache_dir=cache)
+            delta = callable_delta(before, runtime)
+            test_inventory = (inventory(ROOT, head, paths=tests, test_scope=True, cache_dir=cache) if tests else
+                              {"contract": "mad4b.architecture.source-inventory.v1", "source_role": "TEST_CANDIDATE",
+                               "source_commit": head, "files": [], "gaps": []})
+            candidates = callable_test_candidates(delta, test_inventory)
+            runtime, expansion = expand_callable_dependencies(ROOT, runtime, candidates, cache_dir=cache,
+                                                               max_files=max(max_files, len(paths)), max_rounds=max_rounds,
+                                                               max_patterns=max_patterns)
+            report = transitive_test_candidates(candidates, runtime, cache_dir=cache)
+            report["dependency_expansion"] = expansion
+            report["inventory_cache"] = {
+                "persistent_enabled": cache_dir is not None,
+                "runtime_blob_hits": runtime["persistent_cache_hits"],
+                "base_blob_hits": before["persistent_cache_hits"],
+                "test_blob_hits": test_inventory.get("persistent_cache_hits", 0),
+                "runtime_extraction_requests": runtime["worker_stats"]["php_worker_requests"],
+                "base_extraction_requests": before["worker_stats"]["php_worker_requests"],
+                "test_extraction_requests": test_inventory.get("worker_stats", {}).get("php_worker_requests", 0),
+                "authorizing": False,
+            }
+    finally:
+        sys.path.remove(engine)
+    report["scope"] = "SOURCE_REVIEW_PLAN_PHP_CANDIDATES"
+    report["test_inventory_complete"] = False
+    return report
+
+
+def evaluate(base, head, architecture_graph=None):
     ensure(SHA.fullmatch(base or "") and SHA.fullmatch(head or ""),
            "Exact base and head commit SHAs are required")
     ensure(git("rev-parse", "HEAD").stdout.decode().strip() == head,
@@ -924,6 +1192,9 @@ def evaluate(base, head):
     failures, reviewed, behavior = validate_coverage(
         coverage, controls, base, head, changed, added, removed)
     impact = impact_rows(changed, coverage, added, removed)
+    source_review_plan = incremental_source_review(base, head, coverage, changed, failures, behavior)
+    if architecture_graph is not None:
+        attach_architecture_review_candidates(source_review_plan, architecture_graph)
     return {
         "contract": "mad4b.dynamic-readiness-capability-impact.v1",
         "source_base_sha": base, "exact_head_sha": head,
@@ -956,6 +1227,7 @@ def evaluate(base, head):
             for capability, path in sorted(added.items())
         ],
         "coverage_gaps": failures,
+        "incremental_source_review": source_review_plan,
         "impact": impact,
         "counts": {"changed_paths": len(changed), "catalog_growth": len(current) - len(old),
                    "new_capabilities": len(added), "removed_capabilities": len(removed),
@@ -997,6 +1269,10 @@ def emit(report, out):
     target.mkdir(parents=True, exist_ok=True)
     (target / "capability-impact.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if "incremental_source_review" in report:
+        (target / "incremental-source-review-plan.json").write_text(
+            json.dumps(report["incremental_source_review"], ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8")
     # Independent, bounded review queue. This is NOT permission, trust,
     # evidence sufficiency or an automatically approved operation registry.
     (target / "capability-coverage-gaps.json").write_text(
@@ -1124,6 +1400,14 @@ def emit(report, out):
              "", "| Measure | Count |", "| --- | ---: |"]
     for k, v in report["counts"].items():
         lines.append("| {} | {} |".format(k, v))
+    if "incremental_source_review" in report:
+        plan = report["incremental_source_review"]
+        lines += ["", "### Incremental source review plan",
+                  "- Exact reviewed sources reused: " + str(plan["reviewed_source_reused"]),
+                  "- Sources requiring review: " + str(plan["pending_source_count"]),
+                  "- Pending sources with candidate tests: " + str(sum(bool(row["test_candidates"]) for row in plan["items"])),
+                  "- Candidate tests are not executed or approved by this plan.",
+                  "- See incremental-source-review-plan.json for Git blob identities and candidate provenance."]
     if report["coverage_gaps"]:
         lines += ["", "### Gap reasons (full exact-head inventory in artifact)", ""]
         for reason, amount in sorted(report["coverage_gap_reasons"].items()):
@@ -1189,13 +1473,32 @@ def main():
     parser.add_argument("--base-sha", default=os.environ.get("BASE_SHA", ""))
     parser.add_argument("--head-sha", default=os.environ.get("HEAD_SHA", ""))
     parser.add_argument("--out", default="artifacts/production-readiness")
+    parser.add_argument("--architecture-graph", help="Optional exact-head architecture graph (candidate evidence only)")
+    parser.add_argument("--callable-candidates", action="store_true", help="Emit focused PHP callable/test candidate evidence")
+    parser.add_argument("--callable-max-files", type=int, default=160)
+    parser.add_argument("--callable-max-rounds", type=int, default=4)
+    parser.add_argument("--callable-max-patterns", type=int, default=500)
+    parser.add_argument("--callable-cache-dir", help="Optional persistent non-authorizing source and dependency cache")
     args = parser.parse_args()
     if args.command == "self-test":
         self_test()
         return 0
     try:
-        result = evaluate(args.base_sha, args.head_sha)
+        graph = None
+        if args.architecture_graph:
+            graph_path = Path(args.architecture_graph)
+            ensure(graph_path.stat().st_size <= 64 * 1024 * 1024, "Architecture graph exceeds input budget")
+            graph = json.loads(graph_path.read_text(encoding="utf-8"))
+        result = evaluate(args.base_sha, args.head_sha, graph)
         p = emit(result, args.out)
+        if args.callable_candidates:
+            ensure(1 <= args.callable_max_files <= 5000, "Invalid callable source budget")
+            candidate_report = focused_callable_review_candidates(
+                result["incremental_source_review"], max_files=args.callable_max_files,
+                max_rounds=args.callable_max_rounds, max_patterns=args.callable_max_patterns,
+                cache_dir=args.callable_cache_dir)
+            (Path(args.out) / "callable-review-candidates.json").write_text(
+                json.dumps(candidate_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("DYNAMIC_READINESS_REPORT:", p)
         print("DYNAMIC_READINESS_RESULT:", result["decision"])
         return 0 if not result["coverage_gaps"] else 1

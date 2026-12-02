@@ -258,6 +258,43 @@ try {
 	);
 	$target = MAD4B_SCP_Authorization::target_fingerprint( 'mad4b/database-raw-query', 'core', $clean_input, $agent, array() );
 	if ( ! is_string( $target ) || '' === $target ) $fail( 'Breakglass target fingerprint is unavailable.' );
+
+	// The exact approval must survive WP-CLI's scheme coercion while staying
+	// bound to this enrolled Site Profile. No ticket is created or executed
+	// by these read-only canonical-hash regression probes.
+	$approval_hash = static function () use ( $agent, $target, $clean_input ) {
+		return MAD4B_SCP_Approval_Tickets::canonical_payload_hash(
+			$agent['public_id'], 'mad4b-breakglass', 'mad4b/database-raw-query',
+			'core', $target, $clean_input, 'breakglass'
+		);
+	};
+	$canonical_hash = $approval_hash();
+	if ( is_wp_error( $canonical_hash ) ) $fail( 'Canonical Breakglass approval hash unavailable.', $canonical_hash->get_error_code() );
+	$cli_scheme_filter = static function ( $url ) {
+		return preg_replace( '#^https://#', 'http://', (string) $url );
+	};
+	add_filter( 'site_url', $cli_scheme_filter, PHP_INT_MAX );
+	try {
+		$scheme_hash = $approval_hash();
+	} finally {
+		remove_filter( 'site_url', $cli_scheme_filter, PHP_INT_MAX );
+	}
+	if ( is_wp_error( $scheme_hash ) || ! hash_equals( $canonical_hash, (string) $scheme_hash ) ) {
+		$fail( 'CLI HTTP scheme coercion changed the exact enrolled Breakglass ticket hash.' );
+	}
+	$foreign_home = static function ( $url ) {
+		return str_replace( 'mad4b-local-oauth.test', 'foreign-site.invalid', (string) $url );
+	};
+	add_filter( 'home_url', $foreign_home, PHP_INT_MAX );
+	try {
+		$foreign_result = $approval_hash();
+	} finally {
+		remove_filter( 'home_url', $foreign_home, PHP_INT_MAX );
+	}
+	if ( ! is_wp_error( $foreign_result )
+		|| 'mad4b_approval_site_profile_drift' !== $foreign_result->get_error_code() ) {
+		$fail( 'Foreign site origin could mint a Breakglass approval hash.' );
+	}
 	$ticket = MAD4B_SCP_Approval_Tickets::create_pending(
 		$agent['public_id'], 'mad4b-breakglass', 'mad4b/database-raw-query', 'core',
 		$target, $clean_input, 'breakglass', 'Independent HTTP Breakglass proof', 300

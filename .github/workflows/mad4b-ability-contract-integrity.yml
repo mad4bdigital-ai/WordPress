@@ -1,0 +1,55 @@
+name: MAD4B Ability Contract Integrity
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/**'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-ability-contract-check.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php'
+      - '.github/workflows/mad4b-ability-contract-integrity.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ability-contract-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Configure PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+      - name: Validate PHP syntax
+        run: |
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php
+          php -l wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
+      - name: Validate registered ability inventory, surfaces and rollback declarations
+        run: php wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
+      - name: Audit literal ability inventory across adapter classes (advisory)
+        run: |
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py --strict > adapter-ability-audit.json
+          python3 - <<'PYCODE'
+          import json
+          report = json.load(open('adapter-ability-audit.json'))
+          print(f"Audited {report['adapters']} adapter classes; {report['review_candidates']} advisory review candidates")
+          for row in report['results']:
+              if row['status'] != 'LITERAL_PARITY_CANDIDATE':
+                  print(f"REVIEW {row['class']}: {row['status']} {row.get('not_visible_in_local_inventory', [])}")
+          PYCODE
+      - name: Validate runtime metadata drift negative fixtures
+        run: |
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-ability-contract-check.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php

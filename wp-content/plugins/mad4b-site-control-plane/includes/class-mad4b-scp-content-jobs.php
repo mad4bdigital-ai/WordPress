@@ -403,10 +403,15 @@ final class MAD4B_SCP_Content_Jobs {
 		$args[] = $limit;
 		$sql = "SELECT * FROM {$t['content_jobs']} WHERE " . implode( ' AND ', $where ) . ' ORDER BY updated_at DESC,id DESC LIMIT %d';
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+        if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) )
+            return new WP_Error( 'mad4b_content_job_inventory_unverified', 'Scoped ContentJob inventory could not be read.', array(
+                'retryable' => true, 'inventory_complete' => false, 'mutation_performed' => false ) );
 		return array(
 			'contract' => self::CONTRACT,
 			'items' => array_values( array_filter( array_map( array( __CLASS__, 'row' ), is_array( $rows ) ? $rows : array() ) ) ),
-			'count' => is_array( $rows ) ? count( $rows ) : 0,
+			'count' => count( $rows ),
+            'inventory_read_verified' => true,
+            'limit_reached' => count( $rows ) >= $limit,
 			// A zero here is not a site-wide Doctor clearance: this query is
 			// intentionally constrained by the current brand and tenant fence.
 			'read_scope' => 'site_uuid_brand_id_tenant_id',
@@ -657,7 +662,9 @@ final class MAD4B_SCP_Content_Jobs {
      */
     public static function mcp_provider_preflight( $input ) {
         $input=is_array($input)?$input:array();
-        $provider=sanitize_key((string)($input['provider_id']??''));
+        $provider=$input['provider_id']??'';
+        if(!is_string($provider)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$provider))
+            return new WP_Error('mad4b_content_job_provider_invalid','Exact provider identifier required.');
         $job_id=strtolower(trim((string)($input['job_id']??'')));
         $record=null;
         if ($job_id!=='') {
@@ -717,10 +724,15 @@ final class MAD4B_SCP_Content_Jobs {
 			$wpdb->prepare( "SELECT * FROM {$t['content_job_events']} WHERE job_id=%s ORDER BY sequence ASC LIMIT %d", $job_id, $limit ),
 			ARRAY_A
 		);
+        if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) )
+            return new WP_Error( 'mad4b_content_job_events_unverified', 'ContentJob event history could not be read.', array(
+                'retryable' => true, 'history_complete' => false, 'mutation_performed' => false ) );
 		return array(
 			'contract' => self::EVENT_CONTRACT,
 			'job_id' => $job_id,
-			'items' => is_array( $rows ) ? $rows : array(),
+            'history_read_verified' => true,
+            'limit_reached' => count( $rows ) >= $limit,
+			'items' => $rows,
 			'count' => is_array( $rows ) ? count( $rows ) : 0,
 			'mutation_performed' => false,
 		);
@@ -1029,6 +1041,9 @@ final class MAD4B_SCP_Content_Jobs {
 		$t = MAD4B_SCP_Schema::tables();
 		$sql = $wpdb->prepare( "SELECT * FROM {$t['content_jobs']} WHERE job_id=%s AND site_uuid=%s AND brand_id=%s AND tenant_id=%s LIMIT 1" . ( $for_update ? ' FOR UPDATE' : '' ), $job_id, $scope['site_uuid'], $scope['brand_ref'], $scope['tenant_ref'] );
 		$row = $wpdb->get_row( $sql, ARRAY_A );
+        if ( ! empty( $wpdb->last_error ) )
+            return new WP_Error( 'mad4b_content_job_read_unverified', 'Scoped ContentJob read failed.', array(
+                'retryable' => true, 'mutation_performed' => false ) );
 		return is_array( $row ) ? $row : new WP_Error( 'mad4b_content_job_missing', 'ContentJob is not visible within the current authorized site, brand and tenant scope.' );
 	}
 

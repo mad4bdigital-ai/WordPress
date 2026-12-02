@@ -606,10 +606,10 @@ final class MAD4B_SCP_Enrollment_Dispatch {
 		$runtime = is_array( $runtime ) ? $runtime : array();
 		// Inspect only the bounded persisted lease, never file scanning,
 		// recursive provider discovery, or a write on tools/list.
-		$lock = get_option( 'mad4b_scp_remote_skills_reconciliation_lock_v1', array() );
-		$lock = is_array( $lock ) ? $lock : array();
-		$lock_active = ! empty( $lock['owner'] )
-			&& (int) ( isset( $lock['expires_at_epoch'] ) ? $lock['expires_at_epoch'] : 0 ) > time();
+        if ( ! class_exists( 'MAD4B_SCP_Managed_Skills_Lease', false ) ) require_once __DIR__ . '/class-mad4b-scp-managed-skills-lease.php';
+        $lease = MAD4B_SCP_Managed_Skills_Lease::status( 'mad4b_scp_remote_skills_reconciliation_lock_v1' );
+        // Invalid or unreadable lock evidence must not appear as an idle worker.
+        $lock_active = false !== $lease['active'];
 		return self::managed_skills_preflight_from_signals( array(
 			'staging_profile_ready' => ! empty( $profile['authority_ready'] )
 				&& 'staging' === ( isset( $profile['environment'] ) ? (string) $profile['environment'] : '' ),

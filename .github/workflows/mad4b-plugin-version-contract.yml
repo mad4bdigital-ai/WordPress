@@ -1,0 +1,27 @@
+name: MAD4B Plugin Numeric Version Contract
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-*/**'
+      - 'tests/test_mad4b_plugin_numeric_versions.py'
+      - '.github/workflows/mad4b-plugin-version-contract.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  numeric-plugin-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate MAD4B plugin version headers
+        run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v

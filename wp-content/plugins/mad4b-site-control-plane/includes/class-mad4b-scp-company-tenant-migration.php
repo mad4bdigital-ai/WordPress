@@ -111,7 +111,10 @@ final class MAD4B_SCP_Company_Tenant_Migration {
             'transport_rate_cpt_registered'=>post_type_exists('transport-rate'),
             'tour_rates_cpt_registered'=>post_type_exists('tour-rates'),
             'form_6_present'=>$bookingForm6===1,
-            'location_taxonomy_registered'=>taxonomy_exists('location_jet'),
+            // Preserve the diagnostic field contract; it now describes the
+            // canonical runtime taxonomy instead of the retired geography.
+            'location_taxonomy_registered'=>taxonomy_exists('destinations'),
+            'location_taxonomy'=>'destinations',
             'tour_type_taxonomy_registered'=>taxonomy_exists('tour_type'),
             'wpml_translation_table_rows'=>$tables['wpml_translations']['rows'],
             'custom_configuration_tables'=>$tables

@@ -1,0 +1,212 @@
+name: MAD4B Experience System Pages
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-experience/**'
+      - 'wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php'
+      - 'wp-content/plugins/mad4b-platform/modules/operations/company-brand-context.php'
+      - '.github/workflows/mad4b-experience-system-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  system-pages-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: PHP version
+        run: php -v
+      - name: Lint runtime and legacy handoff
+        run: |
+          php -l wp-content/plugins/mad4b-experience/mad4b-experience.php
+          php -l wp-content/plugins/mad4b-experience/src/shared/class-mad4b-experience-system-pages.php
+          php -l wp-content/plugins/mad4b-experience/src/shared/class-mad4b-experience-site-scope.php
+          php -l wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php
+          php -l wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/render.php
+          php -l wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/install-dropins.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
+          php -l wp-content/plugins/mad4b-experience/system-pages/migrate-legacy-maintenance.php
+          for file in wp-content/plugins/mad4b-experience/system-pages/dropins/*.php; do php -l "$file"; done
+      - name: Run isolated system pages contract
+        run: php wp-content/plugins/mad4b-experience/tests/test-system-pages.php
+      - name: Verify native brand display ownership
+        run: |
+          set -eu
+          for mode in inactive active_missing existing disabled; do
+            php wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php "$mode"
+          done
+      - name: Verify Tour Navigation ownership and asset compatibility
+        run: |
+          set -eu
+          for mode in native existing partial late mu-first native-first standalone; do
+            php tests/mad4b-native-tour-navigation-loader-hermetic.php "$mode"
+          done
+          php tests/native-navigation-widget-source-hermetic.php
+          php tests/test_mad4b_portable_archive_assets.php
+      - name: Verify full brand profile ownership and historical adapter
+        run: |
+          set -eu
+          for mode in standalone standalone-no-commerce legacy-first experience-first native-first late-standalone missing disabled existing; do
+            php wp-content/plugins/mad4b-experience/tests/test-brand-profile-ownership.php "$mode"
+          done
+      - name: Verify native header assets and selective Elementor CSS revision
+        run: |
+          php wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php
+          php wp-content/plugins/mad4b-experience/tests/test-elementor-css-revision.php
+          node --check wp-content/plugins/mad4b-experience/src/presentation/assets/header-context-controls.js
+          node --check wp-content/plugins/mad4b-experience/src/presentation/assets/header-market-country-search.js
+      - name: Verify portable dynamic presentation providers
+        run: |
+          set -eu
+          php wp-content/plugins/mad4b-experience/tests/test-brand-pattern-library.php
+          php wp-content/plugins/mad4b-experience/tests/test-native-page-context.php
+          php wp-content/plugins/mad4b-experience/tests/test-portable-provider-registration.php
+          for mode in normal legacy disabled monolingual; do
+            php wp-content/plugins/mad4b-experience/tests/test-home-hero-copy.php "$mode"
+          done
+      - name: Run emergency renderer contract
+        run: php wp-content/plugins/mad4b-experience/tests/test-emergency-renderer.php
+      - name: Verify non-overwriting drop-in installation
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' 'site-owned maintenance' > "$work/maintenance.php"
+          php wp-content/plugins/mad4b-experience/system-pages/install-dropins.php --wp-content="$work" > "$work/dry-run.log"
+          test ! -e "$work/db-error.php"
+          if php wp-content/plugins/mad4b-experience/system-pages/install-dropins.php --wp-content="$work" --apply; then
+            echo 'Installer must reject missing renderer' >&2
+            exit 1
+          fi
+          mkdir -p "$work/plugins/mad4b-experience/system-pages"
+          cp wp-content/plugins/mad4b-experience/system-pages/render.php "$work/plugins/mad4b-experience/system-pages/render.php"
+          php wp-content/plugins/mad4b-experience/system-pages/install-dropins.php --wp-content="$work" --apply
+          test "$(cat "$work/maintenance.php")" = 'site-owned maintenance'
+          test -f "$work/db-error.php"
+          test -f "$work/php-error.php"
+          php -l "$work/db-error.php"
+          php -l "$work/php-error.php"
+      - name: Validate origin-aware appearance contract
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_name":"Example","site_origin":"https://example.test","primary":"#102D40","secondary":"#204C50","accent":"#B48A46","warm":"#F9F7F5"}' > "$work/mad4b-company-appearance-public.json"
+          php wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php --wp-content="$work" --expected-origin=https://example.test
+          if php wp-content/plugins/mad4b-experience/system-pages/audit-appearance.php --wp-content="$work" --expected-origin=https://other.test; then
+            echo 'Origin mismatch must fail' >&2
+            exit 1
+          fi
+      - name: Verify staging readiness fails closed
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          checker=wp-content/plugins/mad4b-experience/system-pages/staging-readiness.php
+          if php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test; then
+            echo 'Missing renderer and contract must fail' >&2
+            exit 1
+          fi
+          mkdir -p "$work/plugins/mad4b-experience/system-pages"
+          cp wp-content/plugins/mad4b-experience/system-pages/render.php "$work/plugins/mad4b-experience/system-pages/render.php"
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://other.example.test","site_name":"Wrong"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test; then
+            echo 'Mismatched site identity must fail' >&2
+            exit 1
+          fi
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_name":"Missing origin"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test; then
+            echo 'Missing site origin must fail' >&2
+            exit 1
+          fi
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.example.test","site_name":"Example"}' > "$work/mad4b-company-appearance-public.json"
+          php "$checker" --wp-content="$work" --expected-origin=https://staging.example.test
+      - name: Verify legacy maintenance migration refuses unsafe sources
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tool=wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
+          printf '%s' 'unknown legacy page' > "$work/maintenance.php"
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.egypttourgates.com","site_name":"Egypt Tour Gates"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$tool" --wp-content="$work" --apply; then
+            echo 'Unknown legacy source must not be replaced' >&2
+            exit 1
+          fi
+          test "$(cat "$work/maintenance.php")" = 'unknown legacy page'
+          test -z "$(find "$work" -name '*.bak' -print -quit)"
+      - name: Verify exact legacy maintenance migration and backup contract
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tool=wp-content/plugins/mad4b-experience/system-pages/migrate-etg-maintenance.php
+          fixture=wp-content/plugins/mad4b-experience/tests/fixtures/etg-legacy-maintenance.php.b64
+          base64 -d "$fixture" > "$work/maintenance.php"
+          expected=4d1589f2762e5ce833d7895174feb5dc7bfeac066e3ef4c41a7264c3fa64782f
+          echo "$expected  $work/maintenance.php" | sha256sum -c -
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.egypttourgates.com","site_name":"Egypt Tour Gates"}' > "$work/mad4b-company-appearance-public.json"
+          php "$tool" --wp-content="$work"
+          test ! -e "$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          php "$tool" --wp-content="$work" --apply
+          backup="$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          test -f "$backup"
+          echo "$expected  $backup" | sha256sum -c -
+          php -l "$work/maintenance.php"
+          php "$work/maintenance.php" > "$work/rendered.html"
+          grep -q 'Egypt Tour Gates is updating' "$work/rendered.html"
+          grep -q 'maintenance-shell' "$work/rendered.html"
+          if grep -Eiq 'Dona Tours|donatours|wp-load.php|Fatal error|Warning:' "$work/rendered.html"; then
+            echo 'Unsafe legacy output' >&2
+            exit 1
+          fi
+          if php "$tool" --wp-content="$work" --apply; then
+            echo 'Reapplying migration must fail' >&2
+            exit 1
+          fi
+          echo 'ETG_MIGRATION_END_TO_END_PASS'
+      - name: Verify generic migration with exact origin and source hash
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tool=wp-content/plugins/mad4b-experience/system-pages/migrate-legacy-maintenance.php
+          fixture=wp-content/plugins/mad4b-experience/tests/fixtures/etg-legacy-maintenance.php.b64
+          base64 -d "$fixture" > "$work/maintenance.php"
+          expected=4d1589f2762e5ce833d7895174feb5dc7bfeac066e3ef4c41a7264c3fa64782f
+          printf '%s' '{"contract":"mad4b.company-appearance-public.v1","site_origin":"https://staging.egypttourgates.com","site_name":"Egypt Tour Gates"}' > "$work/mad4b-company-appearance-public.json"
+          if php "$tool" --wp-content="$work" --expected-origin=https://other.example --expected-sha256="$expected" --apply; then
+            echo 'Cross-site migration must fail' >&2
+            exit 1
+          fi
+          if php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$(printf '0%.0s' {1..64})" --apply; then
+            echo 'Unknown source hash must fail' >&2
+            exit 1
+          fi
+          test ! -e "$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$expected"
+          php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$expected" --apply
+          backup="$work/maintenance.php.pre-mad4b-4d1589f2762e.bak"
+          echo "$expected  $backup" | sha256sum -c -
+          php -l "$work/maintenance.php"
+          php "$work/maintenance.php" > "$work/rendered.html"
+          grep -q 'Egypt Tour Gates is updating' "$work/rendered.html"
+          if php "$tool" --wp-content="$work" --expected-origin=https://staging.egypttourgates.com --expected-sha256="$expected" --apply; then
+            echo 'Generic migration replay must fail' >&2
+            exit 1
+          fi
+          echo 'GENERIC_MIGRATION_CI_PASS'

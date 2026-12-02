@@ -50,13 +50,18 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'mad4b/content-get-meta',
 			'mad4b/content-list-meta',
 			'mad4b/taxonomy-get-term',
+			'mad4b/taxonomy-get-term-meta',
+			'mad4b/taxonomy-list-term-meta',
 			'mad4b/taxonomy-get-object-terms',
 			'mad4b/content-export-bundle',
+			'mad4b/content-export-post-index',
 		);
 		$content = array(
 			'mad4b/content-trash-post',
 			'mad4b/content-set-meta',
 			'mad4b/content-delete-meta',
+			'mad4b/taxonomy-set-term-meta',
+			'mad4b/taxonomy-delete-term-meta',
 			'mad4b/taxonomy-update-term',
 			'mad4b/content-import-bundle',
 		);
@@ -77,6 +82,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'mad4b/content-trash-post' => 'mad4b.rollback.trashed-post.v1',
 			'mad4b/content-set-meta' => 'mad4b.rollback.post-meta.v1',
 			'mad4b/content-delete-meta' => 'mad4b.rollback.post-meta.v1',
+			'mad4b/taxonomy-set-term-meta' => 'mad4b.rollback.term-meta.v1',
+			'mad4b/taxonomy-delete-term-meta' => 'mad4b.rollback.term-meta.v1',
 			'mad4b/taxonomy-update-term' => 'mad4b.rollback.updated-term.v1',
 			'mad4b/content-import-bundle' => 'mad4b.rollback.created-content-bundle.v2',
 		);
@@ -99,7 +106,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$this->add_ability( 'mad4b/content-list-meta', 'List Safe Post Meta', 'content_list_meta', array( $this, 'can_read_post' ), $this->schema( array(
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'prefix' => array( 'type' => 'string', 'maxLength' => 100, 'default' => '' ),
-			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 300, 'default' => 100 ),
+			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'default' => 100 ),
+			'after_key' => array( 'type' => 'string', 'default' => '' ),
 		), array( 'post_id' ) ) );
 		$this->add_ability( 'mad4b/taxonomy-get-term', 'Get Taxonomy Term', 'taxonomy_get_term', $read, $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
@@ -109,6 +117,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'object_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'taxonomy' => $this->slug_schema(),
 		), array( 'object_id', 'taxonomy' ) ) );
+		$this->add_ability( 'mad4b/content-export-post-index', 'Page Source Post IDs for Complete Export', 'content_export_post_index', $read, $this->schema( array(
+			'after_id' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
+			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 200 ),
+		), array() ) );
 		$this->add_ability( 'mad4b/content-export-bundle', 'Export Content Bundle', 'content_export_bundle', $read, $this->schema( array(
 			'post_ids' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => self::MAX_EXPORT_POSTS, 'uniqueItems' => true, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
 			'include_meta' => array( 'type' => 'boolean', 'default' => true ),
@@ -121,6 +133,24 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		), array( 'post_id', 'expected_modified_gmt' ) ), 'content', false, true, false );
 		$this->add_ability( 'mad4b/content-set-meta', 'Set Post Meta', 'content_set_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( true ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key'), array('effect'=>'set','value_parameter'=>'value','expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>'expected_exists','create_parameter'=>null,'hash_contract'=>'sha256_wp_json_encode_value') );
 		$this->add_ability( 'mad4b/content-delete-meta', 'Delete Post Meta', 'content_delete_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( false ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key'), array('effect'=>'delete','value_parameter'=>null,'expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>'expected_exists','create_parameter'=>null,'hash_contract'=>'sha256_wp_json_encode_value') );
+		foreach ( array( 'get' => 'Read', 'list' => 'List', 'set' => 'Set', 'delete' => 'Delete' ) as $operation => $label ) {
+			$properties = array( 'taxonomy' => $this->slug_schema(), 'term_id' => array( 'type' => 'integer', 'minimum' => 1 ) );
+			$required = array( 'taxonomy', 'term_id' );
+			if ( 'list' === $operation ) {
+				$properties['limit'] = array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 300, 'default' => 100 );
+			} else {
+				$properties['key'] = $this->meta_key_schema();
+				$required[] = 'key';
+			}
+			if ( in_array( $operation, array( 'set', 'delete' ), true ) ) {
+				$properties['expected_sha256'] = $this->sha_schema();
+				$properties['expected_exists'] = array( 'type' => 'boolean' );
+				$required = array_merge( $required, array( 'expected_sha256', 'expected_exists' ) );
+				if ( 'set' === $operation ) { $properties['value'] = $this->json_value_schema(); $required[] = 'value'; }
+			}
+			$write = in_array( $operation, array( 'set', 'delete' ), true );
+			$this->add_ability( 'mad4b/taxonomy-' . $operation . '-term-meta', $label . ' Term Meta', 'taxonomy_' . $operation . '_term_meta', array( $this, 'can_manage_term' ), $this->schema( $properties, $required ), $write ? 'content' : 'read', ! $write, $write, true );
+		}
 		$this->add_ability( 'mad4b/taxonomy-update-term', 'Update Taxonomy Term', 'taxonomy_update_term', array( $this, 'can_manage_term' ), $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
 			'term_id' => array( 'type' => 'integer', 'minimum' => 1 ),
@@ -187,13 +217,22 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	}
 
 	private function is_sensitive_meta_key( $key ) { return MAD4B_SCP_Policy::is_sensitive_database_column( (string) $key ); }
+	/** Portable layout metadata, not credentials or site-global configuration. */
+	private function is_portable_layout_meta_key( $key ) {
+		return in_array( (string) $key, array(
+			'_elementor_data', '_elementor_edit_mode', '_elementor_template_type',
+			'_elementor_page_settings', '_elementor_version', '_elementor_conditions',
+			'_thumbnail_id', '_wp_page_template',
+		), true );
+	}
 	private function validate_meta_key( $key, $post_id, $write ) {
 		$key = (string) $key;
 		if ( '' === $key || strlen( $key ) > 191 || 1 !== preg_match( '/^[A-Za-z0-9_-]+$/', $key ) ) return new WP_Error( 'mad4b_content_meta_key_invalid', 'Meta key is invalid.' );
 		if ( $this->is_sensitive_meta_key( $key ) ) return new WP_Error( 'mad4b_content_sensitive_meta_denied', 'Secret/authentication-like metadata is outside the normal content authority.' );
 		if ( 0 === strpos( $key, '_' ) ) {
 			$filter = $write ? 'mad4b_scp_allow_protected_content_meta_write' : 'mad4b_scp_allow_protected_content_meta_read';
-			if ( ! current_user_can( 'manage_options' ) || ! apply_filters( $filter, false, $key, absint( $post_id ), get_current_user_id() ) ) return new WP_Error( 'mad4b_content_protected_meta_denied', 'Protected metadata requires administrator permission and an explicit site policy allowlist.' );
+			$portable = $this->is_portable_layout_meta_key( $key );
+			if ( ! current_user_can( 'manage_options' ) || ( ! $portable && ! apply_filters( $filter, false, $key, absint( $post_id ), get_current_user_id() ) ) ) return new WP_Error( 'mad4b_content_protected_meta_denied', 'Protected metadata requires administrator permission and a portable content key or explicit site policy allowlist.' );
 		}
 		return $key;
 	}
@@ -255,18 +294,86 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	public function content_list_meta( $input ) {
 		$id = absint( $input['post_id'] );
 		$prefix = isset( $input['prefix'] ) ? (string) $input['prefix'] : '';
-		$limit = isset( $input['limit'] ) ? max( 1, min( 300, absint( $input['limit'] ) ) ) : 100;
+		$after = isset( $input['after_key'] ) ? (string) $input['after_key'] : '';
+		$limit = isset( $input['limit'] ) ? max( 1, absint( $input['limit'] ) ) : 100;
 		$items = array();
 		$omitted = 0;
-		foreach ( get_post_meta( $id ) as $key => $values ) {
+		$omitted_keys = array();
+		$keys = array_keys( get_post_meta( $id ) );
+		sort( $keys, SORT_STRING );
+		$scanned = 0;
+		$next = $after;
+		$has_more = false;
+		foreach ( $keys as $key ) {
 			if ( '' !== $prefix && 0 !== strpos( (string) $key, $prefix ) ) continue;
+			if ( '' !== $after && strcmp( (string) $key, $after ) <= 0 ) continue;
+			if ( $scanned >= $limit ) { $has_more = true; break; }
+			++$scanned;
+			$next = (string) $key;
 			$valid = $this->validate_meta_key( $key, $id, false );
-			if ( is_wp_error( $valid ) ) { ++$omitted; continue; }
-			$value = 1 === count( $values ) ? maybe_unserialize( $values[0] ) : array_map( 'maybe_unserialize', $values );
+			if ( is_wp_error( $valid ) ) { ++$omitted; $omitted_keys[] = (string) $key; continue; }
+			$values = get_post_meta( $id, $key, false );
+			$value = 1 === count( $values ) ? $values[0] : $values;
 			$items[] = array( 'key' => $key, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
-			if ( count( $items ) >= $limit ) break;
 		}
-		return array( 'post_id' => $id, 'meta' => $items, 'count' => count( $items ), 'omitted_protected_or_sensitive' => $omitted );
+		return array( 'post_id' => $id, 'meta' => $items, 'count' => count( $items ),
+			'omitted_protected_or_sensitive' => $omitted, 'omitted_keys' => $omitted_keys, 'scanned' => $scanned,
+			'next_after_key' => $next, 'has_more' => $has_more );
+	}
+
+	private function term_meta_state( $input, $write = false ) {
+		$taxonomy = sanitize_key( (string) $input['taxonomy'] );
+		$id = absint( $input['term_id'] );
+		$term = taxonomy_exists( $taxonomy ) ? get_term( $id, $taxonomy ) : null;
+		if ( ! $term || is_wp_error( $term ) ) return new WP_Error( 'mad4b_term_missing', 'Term is missing from the requested taxonomy.' );
+		$key = $this->validate_meta_key( $input['key'], $id, $write );
+		if ( is_wp_error( $key ) ) return $key;
+		$values = get_term_meta( $id, $key, false );
+		$exists = metadata_exists( 'term', $id, $key );
+		if ( count( $values ) > 1 ) return new WP_Error( 'mad4b_term_meta_multivalue', 'Multiple metadata rows require a dedicated row-aware operation.' );
+		$value = $exists ? get_term_meta( $id, $key, true ) : null;
+		return array( 'taxonomy' => $taxonomy, 'term_id' => $id, 'key' => $key, 'exists' => $exists, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
+	}
+	public function taxonomy_get_term_meta( $input ) { return $this->term_meta_state( $input ); }
+	public function taxonomy_list_term_meta( $input ) {
+		$taxonomy = sanitize_key( (string) $input['taxonomy'] );
+		$id = absint( $input['term_id'] );
+		$term = taxonomy_exists( $taxonomy ) ? get_term( $id, $taxonomy ) : null;
+		if ( ! $term || is_wp_error( $term ) ) return new WP_Error( 'mad4b_term_missing', 'Term is missing from the requested taxonomy.' );
+		$limit = isset( $input['limit'] ) ? max( 1, min( 300, absint( $input['limit'] ) ) ) : 100;
+		$items = array();
+		foreach ( array_keys( (array) get_term_meta( $id ) ) as $key ) {
+			if ( count( $items ) >= $limit ) break;
+			$state = $this->term_meta_state( array( 'taxonomy' => $taxonomy, 'term_id' => $id, 'key' => $key ) );
+			if ( ! is_wp_error( $state ) ) $items[] = $state;
+		}
+		return array( 'taxonomy' => $taxonomy, 'term_id' => $id, 'meta' => $items, 'count' => count( $items ) );
+	}
+	private function check_term_meta_expected( $input ) {
+		$state = $this->term_meta_state( $input, true );
+		if ( is_wp_error( $state ) ) return $state;
+		if ( $state['exists'] !== (bool) $input['expected_exists'] || ! hash_equals( $state['sha256'], strtolower( (string) $input['expected_sha256'] ) ) ) return new WP_Error( 'mad4b_term_meta_state_drift', 'Term metadata changed since it was read.', array( 'current_sha256' => $state['sha256'], 'current_exists' => $state['exists'] ) );
+		return $state;
+	}
+	public function taxonomy_set_term_meta( $input ) {
+		$before = $this->check_term_meta_expected( $input );
+		if ( is_wp_error( $before ) ) return $before;
+		$result = update_term_meta( $before['term_id'], $before['key'], $input['value'] );
+		if ( is_wp_error( $result ) ) return $result;
+		if ( false === $result && ( ! $before['exists'] || $before['value'] !== $input['value'] ) ) return new WP_Error( 'mad4b_term_meta_update_failed', 'Unable to update term metadata.' );
+		$after = $this->term_meta_state( $input );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( ! $after['exists'] ) return new WP_Error( 'mad4b_term_meta_update_failed', 'Term metadata missing after update.' );
+		return $after;
+	}
+	public function taxonomy_delete_term_meta( $input ) {
+		$before = $this->check_term_meta_expected( $input );
+		if ( is_wp_error( $before ) ) return $before;
+		if ( $before['exists'] && ! delete_term_meta( $before['term_id'], $before['key'] ) ) return new WP_Error( 'mad4b_term_meta_delete_failed', 'Unable to delete term metadata.' );
+		$after = $this->term_meta_state( $input );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( $after['exists'] ) return new WP_Error( 'mad4b_term_meta_delete_failed', 'Term metadata still exists after deletion.' );
+		return $after;
 	}
 
 	public function taxonomy_get_term( $input ) {
@@ -311,7 +418,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$result = array();
 		foreach ( get_object_taxonomies( $post_type ) as $taxonomy ) {
 			$payload = $this->object_terms_payload( $post_id, $taxonomy );
-			if ( is_wp_error( $payload ) || empty( $payload['terms'] ) ) continue;
+			if ( is_wp_error( $payload ) ) return $payload;
+			if ( empty( $payload['terms'] ) ) continue;
 			$refs = array();
 			foreach ( $payload['terms'] as $term ) {
 				$refs[] = array( 'slug' => (string) $term['slug'], 'name' => (string) $term['name'] );
@@ -319,6 +427,35 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$result[ $taxonomy ] = $refs;
 		}
 		return $result;
+	}
+
+	/** Keyset cursor across the entire source; the caller controls page size, not total coverage. */
+	public static function export_index_where( $where, $query ) {
+		$after = $query->get( 'mad4b_after_post_id' );
+		if ( null === $after || '' === $after ) return $where;
+		$database = $GLOBALS['wpdb'];
+		return $where . $database->prepare( " AND {$database->posts}.ID > %d", absint( $after ) );
+	}
+
+	public function content_export_post_index( $input ) {
+		$after = isset( $input['after_id'] ) ? absint( $input['after_id'] ) : 0;
+		$limit = isset( $input['limit'] ) ? max( 1, min( 200, absint( $input['limit'] ) ) ) : 200;
+		// Use the WordPress query API, not direct SQL. A cursor avoids OFFSET drift.
+		add_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10, 2 );
+		$query = new WP_Query( array( 'post_type' => array_values( get_post_types() ), 'post_status' => array_values( get_post_stati() ),
+			'posts_per_page' => $limit + 1, 'fields' => 'ids', 'orderby' => 'ID',
+			'order' => 'ASC', 'no_found_rows' => true, 'suppress_filters' => false,
+			'mad4b_after_post_id' => $after,
+		) );
+		remove_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10 );
+		$ids = array_map( 'absint', $query->posts );
+		$has_more = count( $ids ) > $limit;
+		$ids = array_slice( $ids, 0, $limit );
+		$visible = array();
+		foreach ( $ids as $id ) if ( current_user_can( 'read_post', $id ) ) $visible[] = $id;
+		return array( 'contract' => 'mad4b.content-export-post-index.v1', 'after_id' => $after,
+			'next_after_id' => $ids ? (int) end( $ids ) : $after, 'has_more' => $has_more,
+			'post_ids' => $visible, 'scanned' => count( $ids ), 'returned' => count( $visible ) );
 	}
 
 	public function content_export_bundle( $input ) {
@@ -339,10 +476,28 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 				'modified_gmt' => $post->post_modified_gmt,
 			);
 			if ( ! isset( $input['include_meta'] ) || $input['include_meta'] ) {
-				$meta = $this->content_list_meta( array( 'post_id' => $id, 'limit' => 300 ) );
-				$item['meta'] = is_wp_error( $meta ) ? array() : $meta['meta'];
+				$all_meta = array();
+				$omitted_meta_keys = array();
+				$after_key = '';
+				do {
+					$meta = $this->content_list_meta( array( 'post_id' => $id, 'limit' => 300, 'after_key' => $after_key ) );
+					if ( is_wp_error( $meta ) ) return $meta;
+					$all_meta = array_merge( $all_meta, $meta['meta'] );
+					$omitted_meta_keys = array_merge( $omitted_meta_keys, $meta['omitted_keys'] );
+					if ( $meta['has_more'] && $meta['next_after_key'] === $after_key )
+						return new WP_Error( 'mad4b_export_meta_cursor_stalled', 'Metadata cursor did not advance.' );
+					$after_key = $meta['next_after_key'];
+				} while ( $meta['has_more'] );
+				$item['meta'] = $all_meta;
+				$item['meta_omitted_keys'] = $omitted_meta_keys;
+				$item['meta_complete'] = empty( $omitted_meta_keys );
 			}
-			if ( ! isset( $input['include_terms'] ) || $input['include_terms'] ) $item['terms'] = $this->portable_term_refs( $id, $post->post_type );
+
+			if ( ! isset( $input['include_terms'] ) || $input['include_terms'] ) {
+				$terms = $this->portable_term_refs( $id, $post->post_type );
+				if ( is_wp_error( $terms ) ) return $terms;
+				$item['terms'] = $terms;
+			}
 			$item = apply_filters( 'mad4b_scp_content_export_item', $item, $post, $input );
 			$posts[] = $item;
 		}
@@ -890,6 +1045,11 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) && MAD4B_SCP_Content_Experience_Profiles::owns_ability( $ability_name ) ) {
 			return MAD4B_SCP_Content_Experience_Profiles::capture_reversible_state( $ability_name, $input );
 		}
+		if ( in_array( $ability_name, array( 'mad4b/taxonomy-set-term-meta', 'mad4b/taxonomy-delete-term-meta' ), true ) ) {
+			$before = $this->check_term_meta_expected( $input );
+			if ( is_wp_error( $before ) ) return $before;
+			return array( 'target_type' => 'term-meta', 'target_id' => $before['taxonomy'] . ':' . $before['term_id'] . ':' . $before['key'], 'target' => array( 'taxonomy' => $before['taxonomy'], 'term_id' => $before['term_id'], 'key' => $before['key'] ), 'state' => array( 'exists' => $before['exists'], 'value' => $before['value'] ) );
+		}
 		if ( in_array( $ability_name, array( 'mad4b/content-set-meta','mad4b/content-delete-meta' ), true ) ) {
 			$id = absint( $input['post_id'] );
 			$key = $this->validate_meta_key( $input['key'], $id, true );
@@ -930,6 +1090,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) && MAD4B_SCP_Content_Experience_Profiles::owns_ability( $ability_name ) ) {
 			return MAD4B_SCP_Content_Experience_Profiles::read_reversible_state( $ability_name, $target );
 		}
+		if ( in_array( $ability_name, array( 'mad4b/taxonomy-set-term-meta', 'mad4b/taxonomy-delete-term-meta' ), true ) ) {
+			$now = $this->term_meta_state( $target );
+			return is_wp_error( $now ) ? $now : array( 'exists' => $now['exists'], 'value' => $now['value'] );
+		}
 		if ( in_array( $ability_name, array( 'mad4b/content-set-meta','mad4b/content-delete-meta' ), true ) ) {
 			$id = absint( $target['post_id'] );
 			$key = $this->validate_meta_key( $target['key'], $id, false );
@@ -955,6 +1119,17 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	public function restore_reversible_state( $ability_name, array $target, array $state, array $record ) {
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) && MAD4B_SCP_Content_Experience_Profiles::owns_ability( $ability_name ) ) {
 			return MAD4B_SCP_Content_Experience_Profiles::restore_reversible_state( $ability_name, $target, $state, $record );
+		}
+		if ( in_array( $ability_name, array( 'mad4b/taxonomy-set-term-meta', 'mad4b/taxonomy-delete-term-meta' ), true ) ) {
+			if ( ! $this->can_manage_term( $target ) ) return new WP_Error( 'mad4b_term_meta_restore_denied', 'Current user cannot restore term metadata.' );
+			$now = $this->term_meta_state( $target, true );
+			if ( is_wp_error( $now ) ) return $now;
+			if ( ! empty( $state['exists'] ) ) {
+				$result = update_term_meta( $now['term_id'], $now['key'], $state['value'] );
+				if ( is_wp_error( $result ) ) return $result;
+			} elseif ( $now['exists'] && ! delete_term_meta( $now['term_id'], $now['key'] ) ) return new WP_Error( 'mad4b_term_meta_restore_failed', 'Unable to delete restored metadata.' );
+			$after = $this->term_meta_state( $target );
+			return is_wp_error( $after ) ? $after : ( $after['exists'] === (bool) $state['exists'] && ( ! $after['exists'] || $after['value'] === $state['value'] ) ? true : new WP_Error( 'mad4b_term_meta_restore_mismatch', 'Term metadata restore readback mismatch.' ) );
 		}
 		if ( in_array( $ability_name, array( 'mad4b/content-set-meta','mad4b/content-delete-meta' ), true ) ) {
 			$id = absint( $target['post_id'] );

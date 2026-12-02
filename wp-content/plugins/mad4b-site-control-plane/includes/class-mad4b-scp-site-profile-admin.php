@@ -134,8 +134,9 @@ final class MAD4B_SCP_Site_Profile_Admin {
 			'environment' => isset( $_POST['environment'] ) ? wp_unslash( $_POST['environment'] ) : '',
 			'environment_sync_mode' => isset( $_POST['environment_sync_mode'] ) ? wp_unslash( $_POST['environment_sync_mode'] ) : '',
 			'display_name' => isset( $_POST['display_name'] ) ? wp_unslash( $_POST['display_name'] ) : '',
-			'chatgpt_app_id' => isset( $_POST['chatgpt_app_id'] ) ? wp_unslash( $_POST['chatgpt_app_id'] ) : '',
-			'oauth_user_ids' => isset( $_POST['oauth_user_ids'] ) ? wp_unslash( $_POST['oauth_user_ids'] ) : '',
+			// Retain legacy operation-specific bindings; Site Identity is not their editor.
+			'chatgpt_app_id' => MAD4B_SCP_Site_Profile::chatgpt_app_id(),
+			'oauth_user_ids' => MAD4B_SCP_Site_Profile::oauth_user_ids(),
 			'development_origin' => isset( $_POST['development_origin'] ) ? wp_unslash( $_POST['development_origin'] ) : '',
 			'staging_origin' => isset( $_POST['staging_origin'] ) ? wp_unslash( $_POST['staging_origin'] ) : '',
 			'production_origin' => isset( $_POST['production_origin'] ) ? wp_unslash( $_POST['production_origin'] ) : '',
@@ -379,6 +380,14 @@ final class MAD4B_SCP_Site_Profile_Admin {
 		exit;
 	}
 
+	/** Presentation only: an enrolled identity is not a local runtime health check. */
+	public static function identity_display_state( array $status ) {
+		if ( empty( $status['configured'] ) ) return 'not_configured';
+		if ( empty( $status['origin_match'] ) || empty( $status['environment_match'] )
+			|| empty( $status['deployment_binding_match'] ) ) return 'binding_unverified';
+		return 'binding_verified';
+	}
+
 	public static function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) return;
 		$status = MAD4B_SCP_Site_Profile::status();
@@ -391,7 +400,6 @@ final class MAD4B_SCP_Site_Profile_Admin {
 			: $suggested_environment;
 		$features = isset( $profile['features'] ) && is_array( $profile['features'] ) ? $profile['features'] : array();
 		$related = isset( $profile['related_origins'] ) && is_array( $profile['related_origins'] ) ? $profile['related_origins'] : array();
-		$users = MAD4B_SCP_Site_Profile::oauth_user_ids();
 		$wordpress_default_production = 'production' === (string) $resolution['wordpress_environment'] && empty( $resolution['wordpress_environment_explicit'] );
 		$override_already_confirmed = ! empty( $profile['implicit_production_override_confirmed'] );
 		$sync_mode = (string) ( $status['environment_sync_mode'] ?? MAD4B_SCP_Site_Profile::ENV_SYNC_PROFILE_ONLY );
@@ -417,7 +425,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 		?>
 		<div class="wrap" id="mad4b-site-profile-workspace">
 			<h1><?php echo esc_html__( 'MAD4B Site Profile', 'mad4b-site-control-plane' ); ?></h1>
-			<p><?php echo esc_html__( 'Enroll this exact WordPress origin before remote OAuth or governed write authority can become active. Unknown sites remain fail-closed after installation.', 'mad4b-site-control-plane' ); ?></p>
+			<p><?php echo esc_html__( 'Site Identity is used for enrolled-site integrations and centrally managed capabilities. Configure it when those capabilities are needed. Local WordPress operations have their own authentication and capability requirements; this page does not certify their runtime readiness.', 'mad4b-site-control-plane' ); ?></p>
 			<?php MAD4B_SCP_WordPress_Native_Opt_In::render_admin( $status ); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Governed_Runtime_Gates' ) ) MAD4B_SCP_Governed_Runtime_Gates::render_admin_policy(); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Production_Automation' ) ) MAD4B_SCP_Production_Automation::render_admin(); ?>
@@ -520,7 +528,12 @@ final class MAD4B_SCP_Site_Profile_Admin {
 				<tr><th><?php esc_html_e( 'Enrolled origin', 'mad4b-site-control-plane' ); ?></th><td><code><?php echo esc_html( (string) $status['canonical_origin'] ); ?></code></td></tr>
 				<tr><th><?php esc_html_e( 'Site UUID', 'mad4b-site-control-plane' ); ?></th><td><code><?php echo esc_html( (string) $status['site_uuid'] ); ?></code></td></tr>
 				<tr><th><?php esc_html_e( 'Revision', 'mad4b-site-control-plane' ); ?></th><td><?php echo esc_html( (string) $status['revision'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Origin binding', 'mad4b-site-control-plane' ); ?></th><td><?php echo ! empty( $status['origin_match'] ) && ! empty( $status['environment_match'] ) && ! empty( $status['deployment_binding_match'] ) ? 'PASS' : 'BLOCKED'; ?></td></tr>
+				<tr><th><?php esc_html_e( 'Enrolled identity binding', 'mad4b-site-control-plane' ); ?></th><td><?php
+                    $identity_display = self::identity_display_state( $status );
+                    if ( 'not_configured' === $identity_display ) esc_html_e( 'Not configured', 'mad4b-site-control-plane' );
+                    elseif ( 'binding_verified' === $identity_display ) esc_html_e( 'Binding verified', 'mad4b-site-control-plane' );
+                    else esc_html_e( 'Binding unverified', 'mad4b-site-control-plane' );
+                    ?><p class="description"><?php esc_html_e( 'This status describes enrolled identity only. It is not a global plugin health or permission verdict.', 'mad4b-site-control-plane' ); ?></p></td></tr>
 				<tr><th><?php esc_html_e( 'Deployment binding', 'mad4b-site-control-plane' ); ?></th><td><?php echo ! empty( $status['deployment_binding_configured'] ) ? esc_html__( 'Configured', 'mad4b-site-control-plane' ) : esc_html__( 'Not configured', 'mad4b-site-control-plane' ); ?> Â· <?php echo ! empty( $status['same_origin_clone_protection'] ) ? esc_html__( 'same-origin clone protection active', 'mad4b-site-control-plane' ) : esc_html__( 'database/origin binding only', 'mad4b-site-control-plane' ); ?></td></tr>
 				</tbody>
 			</table>
@@ -547,8 +560,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 						<p class="description"><?php esc_html_e( 'Host-Managed Sync automatically attempts the Staging wp-config.php update on an authorized Site Profile Save. On success, WordPress will report Staging on the next request. Other environments, explicit host settings and unsupported files require independent Host reconciliation; the deployment binding remains a separate MCP safety requirement.', 'mad4b-site-control-plane' ); ?></p>
 					</td></tr>
 					<tr><th><label for="mad4b-display-name"><?php esc_html_e( 'Display name', 'mad4b-site-control-plane' ); ?></label></th><td><input class="regular-text" id="mad4b-display-name" name="display_name" value="<?php echo esc_attr( isset( $profile['display_name'] ) ? $profile['display_name'] : get_bloginfo( 'name' ) ); ?>" /></td></tr>
-					<tr><th><label for="mad4b-app-id"><?php esc_html_e( 'ChatGPT App ID', 'mad4b-site-control-plane' ); ?></label></th><td><input class="regular-text" id="mad4b-app-id" name="chatgpt_app_id" value="<?php echo esc_attr( MAD4B_SCP_Site_Profile::chatgpt_app_id() ); ?>" placeholder="asdk_app_..." /><p class="description"><?php esc_html_e( 'Enter the exact App ID shown in ChatGPT Plugin settings (asdk_app_...), or an existing legacy plugin_asdk_app_... value. This is not the OAuth client_id. App ID is optional for OAuth: the verified ChatGPT client is detected and bound automatically. Saving this profile never grants write authority or reconnects OAuth tokens automatically.', 'mad4b-site-control-plane' ); ?></p></td></tr>
-					<tr><th><label for="mad4b-users"><?php esc_html_e( 'OAuth WordPress user IDs', 'mad4b-site-control-plane' ); ?></label></th><td><input class="regular-text" id="mad4b-users" name="oauth_user_ids" value="<?php echo esc_attr( implode( ',', $users ) ); ?>" /><p class="description"><?php esc_html_e( 'Comma-separated existing users. Each token subject remains bound to its own WordPress user and permissions.', 'mad4b-site-control-plane' ); ?></p></td></tr>
+					<tr><th><?php esc_html_e( 'Connection identity', 'mad4b-site-control-plane' ); ?></th><td><strong><?php esc_html_e( 'Verified OAuth client and WordPress account', 'mad4b-site-control-plane' ); ?></strong><p class="description"><?php esc_html_e( 'Ordinary delegated connections resolve the user from the verified session and use their actual WordPress capabilities. Registered OAuth clients are independent of Site Identity. Existing explicit host restrictions and separately approved privileged operations are preserved.', 'mad4b-site-control-plane' ); ?></p></td></tr>
 					<tr><th><?php esc_html_e( 'Related origins', 'mad4b-site-control-plane' ); ?></th><td>
 						<input class="regular-text" name="development_origin" value="<?php echo esc_attr( isset( $related['development'] ) ? $related['development'] : '' ); ?>" placeholder="https://dev.example.com" /><br />
 						<input class="regular-text" name="staging_origin" value="<?php echo esc_attr( isset( $related['staging'] ) ? $related['staging'] : '' ); ?>" placeholder="https://staging.example.com" /><br />

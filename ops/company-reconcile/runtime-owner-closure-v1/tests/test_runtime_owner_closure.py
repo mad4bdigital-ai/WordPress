@@ -162,7 +162,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
                 self.assertTrue(nextfile.is_relative_to(COM.resolve()))
                 queue.append(nextfile)
         # Validate BOTH historical dependency graph and current additive
-        # source. Six additive Presentation modules are present
+        # source. Reviewed additive native modules are present
         # after the immutable 23-node Commerce ancestor.
         historical_seen=set()
         historical_queue=['wp-content/plugins/mad4b-commerce/mad4b-commerce.php']
@@ -184,10 +184,15 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/compat/shared-product-core-loader.php',
+            # Reviewed native Commerce owner; the original Platform bridge remains compatible.
+            'wp-content/plugins/mad4b-commerce/modules/commerce/100-global-offers-lab.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
-        self.assertEqual(len(seen),29)
+        self.assertEqual(len(seen),len(historical_seen)+len(expected_additive))
         bootstrap=(COM/'mad4b-commerce.php').read_text()
         historical_bootstrap=historic_git_blob(
             'wp-content/plugins/mad4b-commerce/mad4b-commerce.php').decode()
@@ -200,6 +205,9 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertIn('362-mad4b-booking-pickup-fields.php',bootstrap)
         self.assertIn('company-booking-v2-readonly-bootstrap-v1.php',bootstrap)
         self.assertIn('native-rate-runtime-owner-v1.php',bootstrap)
+        self.assertIn("require_once __DIR__.'/modules/commerce/100-global-offers-lab.php';",bootstrap)
+        self.assertIn("runtime_mode() !== 'commerce'",bootstrap)
+        self.assertIn("class_exists('MAD4B_MU_File_Resolver_V1', false)",bootstrap)
         self.assertIn('::load_presentation_ui(15)',bootstrap)
         self.assertIn('::load_presentation_ui(25)',bootstrap)
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())

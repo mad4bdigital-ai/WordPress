@@ -243,11 +243,11 @@ final class Configuration {
             'archive_slugs' => array( 'tours-and-activities' ),
             'providers' => array( 'jet-engine' ),
             'query_ids' => array( 'tours_query_archive' ),
-            'allowed_taxonomies' => array( 'location_jet', 'tour-types', 'tour-styles' ),
+            'allowed_taxonomies' => array( 'destinations', 'tour-types', 'tour-styles' ),
             'enable_jet_engine_result_count_adapter' => true,
             'require_result_count_for_index' => true,
             'require_provider_observation_for_index' => true,
-            'indexable_location_levels' => array( 'city', 'landmark' ),
+            'indexable_location_levels' => array(),
             'require_content_readiness' => true,
             'require_meta_description' => true,
             'min_content_chars' => 250,
@@ -255,21 +255,22 @@ final class Configuration {
         ) );
     }
 
+    /** A newly generated migration scaffold never inherits historical indexing approval. */
     private function legacyProfilesJson(): string {
         $profiles = array(
             array(
-                'id'=>'tours','enabled'=>false,'inherit_global_defaults'=>true,'post_types'=>array(),'require_post_type_binding'=>false,'post_type_authority'=>'query_builder','require_provider_observation_for_index'=>true,
+                'id'=>'tours','enabled'=>false,'inherit_global_defaults'=>false,'post_types'=>array(),'require_post_type_binding'=>false,'post_type_authority'=>'query_builder','require_provider_observation_for_index'=>true,
                 'archive_slugs'=>array('tours-and-activities'),'archive_paths'=>array('/tours-and-activities/'),'providers'=>array('jet-engine'),'query_ids'=>array('tours_query_archive'),'routes'=>array(array('provider'=>'jet-engine','query_id'=>'tours_query_archive')),
-                'max_filters'=>3,'composition_mode'=>'travel','canonical_mode'=>'filtered','require_exact_combination_approval'=>true,'require_exact_for_single'=>false,
-                'allowed_taxonomy_sets'=>array('location_jet','location_jet+tour-types','location_jet+tour-types+tour-styles'),'min_results_by_depth'=>array('1'=>1,'2'=>3,'3'=>3),
+                'max_filters'=>3,'composition_mode'=>'travel','canonical_mode'=>'filtered','require_exact_combination_approval'=>true,'require_exact_for_single'=>true,
+                'allowed_taxonomy_sets'=>array(),'min_results_by_depth'=>array('1'=>1,'2'=>3,'3'=>3),
                 'taxonomy_rules'=>array(
-                    'location_jet'=>array('role'=>'location','priority'=>10,'gallery_priority'=>20,'index_single'=>true,'min_results'=>1,'required_meta_key'=>'location_level','required_meta_values'=>array('city','landmark'),'meta_constraint_scope'=>'single'),
+                    'destinations'=>array('role'=>'location','priority'=>10,'gallery_priority'=>20,'index_single'=>false,'min_results'=>1,'required_meta_key'=>'destination_type','required_meta_values'=>array(),'meta_constraint_scope'=>'single'),
                     'tour-types'=>array('role'=>'tour_type','priority'=>20,'gallery_priority'=>30,'index_single'=>false,'min_results'=>3),
                     'tour-styles'=>array('role'=>'style','priority'=>30,'gallery_priority'=>10,'index_single'=>false,'min_results'=>3),
                 ),
                 'indexable_combinations'=>array(),
                 'content'=>array('required'=>true,'require_meta_description'=>true,'min_chars'=>250,'min_chars_by_depth'=>array('1'=>250,'2'=>400,'3'=>500),'min_unique_segments_by_depth'=>array('1'=>1,'2'=>2,'3'=>2)),
-                'publication'=>array('metadata'=>true,'sitemap'=>true,'multilingual'=>true,'hreflang'=>true,'schema'=>true,'social'=>true,'include_images_in_sitemap'=>true,'require_elementor_content'=>true,'elementor_render_when_global_off'=>false,'elementor_content_verified'=>false,'elementor_verification_evidence_id'=>'','provider_observation_verified'=>false,'provider_observation_evidence_id'=>'','require_result_count_parity_for_publication'=>true,'result_count_parity_verified'=>false,'result_count_parity_evidence_id'=>'','max_preview_urls'=>50,'max_publication_urls'=>100),
+                'publication'=>array('metadata'=>false,'sitemap'=>false,'multilingual'=>false,'hreflang'=>false,'schema'=>false,'social'=>false,'include_images_in_sitemap'=>false,'require_elementor_content'=>true,'elementor_render_when_global_off'=>false,'elementor_content_verified'=>false,'elementor_verification_evidence_id'=>'','provider_observation_verified'=>false,'provider_observation_evidence_id'=>'','require_result_count_parity_for_publication'=>true,'result_count_parity_verified'=>false,'result_count_parity_evidence_id'=>'','max_preview_urls'=>50,'max_publication_urls'=>100),
             ),
         );
         return (string) json_encode( $profiles, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );

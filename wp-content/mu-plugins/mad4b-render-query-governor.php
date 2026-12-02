@@ -357,11 +357,29 @@ function mad4b_render_query_generation_for_id(int $query_id): string {
     return mad4b_render_query_effective_generation($query);
 }
 
+/**
+ * JetEngine can enter wp_cache_get before setup_query() changes cache_query.
+ * Quarantine that already-selected read in a fresh request-local namespace;
+ * the false flag still prevents subsequent cache writes. Never flush or reuse
+ * a shared denied group, even when a backend ignores non-persistent groups.
+ */
+function mad4b_render_query_bypass_cache($query): void {
+    static $group=null;
+    $query->cache_query=false;
+    $query->cache_expires=0;
+    if ($group===null) {
+        $group='mad4b-rg-bypass-'.wp_generate_uuid4();
+        if (function_exists('wp_cache_add_non_persistent_groups'))
+            wp_cache_add_non_persistent_groups([$group]);
+    }
+    $query->cache_group=$group;
+}
+
 add_action( 'jet-engine/query-builder/query/after-query-setup', static function ( $query ) {
     if ( ! is_object( $query ) || ! property_exists( $query, 'cache_query' ) ) { return; }
     $decision = mad4b_render_query_policy( $query );
     $query->cache_query = $decision['cache'];
-    if ( ! $decision['cache'] ) { $query->cache_expires = 0; return; }
+    if ( ! $decision['cache'] ) { mad4b_render_query_bypass_cache($query); return; }
     // Canonical tenant ID is stable across WPML languages; current language is
     // independently included in the group below. Avoid expensive WPML home_url
     // permalink/callstack filters on every JetEngine Query Builder setup.
@@ -370,7 +388,7 @@ add_action( 'jet-engine/query-builder/query/after-query-setup', static function 
         ? untrailingslashit($canonical_home) : home_url('/');
     $site = substr(hash('sha256',get_current_blog_id().'|'.$canonical_home),0,10);
     $market=mad4b_render_query_market_identity();
-    if (!$market) { $query->cache_query=false; $query->cache_expires=0; return; }
+    if (!$market) { mad4b_render_query_bypass_cache($query); return; }
     $marketSegment=strtolower($market['country']).'-'.strtolower($market['currency']);
     $language = (string) apply_filters( 'wpml_current_language', null );
     if ( '' === $language ) { $language = determine_locale(); }
@@ -382,6 +400,12 @@ add_action( 'jet-engine/query-builder/query/after-query-setup', static function 
     $query->cache_group = 'mad4b-rg-' . $site . '-' . $language . '-' . $marketSegment
         . '-' . (int) $query->id . '-' . substr( md5( $version ), 0, 10 );
 }, 100, 1 );
+
+// Later dependency policy can downgrade admission after the main governor.
+add_action('jet-engine/query-builder/query/after-query-setup',static function($query){
+    if(is_object($query)&&property_exists($query,'cache_query')&&!$query->cache_query)
+        mad4b_render_query_bypass_cache($query);
+},PHP_INT_MAX,1);
 
 function mad4b_render_query_invalidate($origin = null, bool $scope_already_bumped = false) {
     if (false === apply_filters('mad4b/render_query/global_invalidation_required',true,$origin))return;

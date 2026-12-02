@@ -3,9 +3,16 @@
 defined('ABSPATH')||exit;
 add_action('wp_enqueue_scripts',static function():void {
  if((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)||is_admin()||is_feed())return;
- $path=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-media-visibility-v1.js';
- if(!is_readable($path))return;
+ $contract=WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+ if(!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)&&is_readable($contract))require_once $contract;
+ if(is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_asset'])){
+  $asset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-media-visibility-v1.js');
+ }else{
+  $path=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-media-visibility-v1.js';
+  $asset=is_file($path)&&is_readable($path)?['url'=>content_url('mu-plugins/shared-product-core/assets/presentation-media-visibility-v1.js'),'version'=>(string)filemtime($path)]:null;
+ }
+ if($asset===null)return;
  wp_enqueue_script('shared-presentation-media-visibility-v1',
-  content_url('mu-plugins/shared-product-core/assets/presentation-media-visibility-v1.js'),
-  [],(string)filemtime($path),true);
+  $asset['url'],
+  [],$asset['version'],true);
 },85);

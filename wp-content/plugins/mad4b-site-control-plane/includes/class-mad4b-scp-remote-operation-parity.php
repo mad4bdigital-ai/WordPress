@@ -748,7 +748,9 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 		$lock = get_option( self::SKILLS_LOCK_OPTION, array() );
 		$now = time();
 		$expires = is_array( $lock ) && isset( $lock['expires_at_epoch'] ) ? (int) $lock['expires_at_epoch'] : 0;
-		$lock_active = is_array( $lock ) && ! empty( $lock['owner'] ) && $expires > $now;
+        $lease = MAD4B_SCP_Managed_Skills_Lease::status( self::SKILLS_LOCK_OPTION );
+        $lock_invalid = 'INVALID_LEASE_REVIEW_REQUIRED' === $lease['state'];
+        $lock_active = false !== $lease['active'];
 		$checkpoint_state = isset( $checkpoint['status'] ) ? sanitize_key( (string) $checkpoint['status'] ) : 'idle';
 
 		$current_identity = class_exists( 'MAD4B_SCP_Live_Acceptance_Observer' ) && method_exists( 'MAD4B_SCP_Live_Acceptance_Observer', 'build_provenance_identity_status' )
@@ -765,8 +767,8 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 		$checkpoint_identity_current = ! empty( $checkpoint_identity ) && self::skills_identity_matches( $checkpoint_identity, $current_identity );
 
 		$policy = self::skills_checkpoint_resume_policy( $checkpoint, $checkpoint_identity_current, $lock_active );
-		$state = $policy['state'];
-		$ready = 'completed' === $checkpoint_state
+		$state = $lock_invalid ? 'invalid_lease_review_required' : $policy['state'];
+		$ready = ! $lock_invalid && 'completed' === $checkpoint_state
 			&& ! empty( $checkpoint['certification_ready'] )
 			&& $checkpoint_identity_current;
 		return array(
@@ -779,17 +781,18 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			'current_identity' => $current_identity,
 			'checkpoint' => $checkpoint,
 			'lock' => array(
-				'active' => $lock_active,
+				'active' => $lease['active'],
+                'state' => $lease['state'],
 				'lease_remaining_seconds' => $lock_active ? max( 0, $expires - $now ) : 0,
 				'acquired_at' => is_array( $lock ) && isset( $lock['acquired_at'] ) ? (string) $lock['acquired_at'] : '',
 				'heartbeat_at' => is_array( $lock ) && isset( $lock['heartbeat_at'] ) ? (string) $lock['heartbeat_at'] : '',
 			),
 			'reconciliation_required' => ! $ready,
-			'resume_eligible_after_fresh_permission' => $policy['resume_eligible_after_fresh_permission'],
+			'resume_eligible_after_fresh_permission' => ! $lock_invalid && $policy['resume_eligible_after_fresh_permission'],
 			'normal_batch_pause' => $policy['normal_batch_pause'],
 			'checkpoint_generation_current' => $checkpoint_identity_current,
 			'blind_retry_allowed' => false,
-			'next_action' => $ready ? 'none' : $policy['next_action'],
+			'next_action' => $lock_invalid ? 'review_invalid_lease' : ( $ready ? 'none' : $policy['next_action'] ),
 			'production_mutation' => false,
 			'read_only' => true,
 			'mutation_performed' => false,

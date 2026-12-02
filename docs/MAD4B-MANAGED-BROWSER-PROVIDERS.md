@@ -436,3 +436,26 @@ mad4b.browser-provider-preflight.v1
 ```
 
 PR CI stores the result as a bounded artifact so provider scheduling state can be inspected independently from live Browser Acceptance evidence.
+
+### Autonomous native repair queue consumption
+
+The existing runtime-diagnostics entrypoint supports an opt-in continuous
+consumer: set MAD4B_DIAGNOSTIC_QUEUE=1 and MAD4B_DIAGNOSTIC_WATCH=1 in an
+existing external browser worker with an already authorized observation
+endpoint and authentication. No new WordPress scheduler, credential store,
+or public execution route is required. Explicitly select a local or
+configured managed provider using MAD4B_DIAGNOSTIC_PROVIDER. Managed
+continuous sessions require MAD4B_DIAGNOSTIC_ALLOW_MANAGED_WATCH=1; automatic
+cross-provider fallback is not enabled in watch mode.
+
+The worker processes only native_index_repaired generations with the full
+dispatch, lease and heartbeat protocol. The server remains the authority
+for scope, eligibility and closure. Configure the per-cycle context budget
+(MAD4B_DIAGNOSTIC_MAX_REPAIR_CONTEXTS, default 2), poll interval
+(MAD4B_DIAGNOSTIC_POLL_SECONDS, default 30) and maximum backoff
+(MAD4B_DIAGNOSTIC_MAX_BACKOFF_SECONDS, default 300 or the poll interval if
+larger). SIGINT/SIGTERM request a graceful stop; active browser connections
+are released, and ambiguous claims remain fenced by the server's expiry.
+The worker emits only aggregate cycle counts, not credentials or raw
+evidence. The worker loop is not proof that a production host has been
+enrolled or that a provider has terminated its remote session.

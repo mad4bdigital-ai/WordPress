@@ -325,6 +325,17 @@ final class MAD4B_SCP_Skills_Admin_UI {
 		exit;
 	}
 
+    /** Separate local authoring from centrally managed catalog certification. */
+    public static function workspace_readiness( array $status, array $certificate ) {
+        $local = ! empty( $status['editor_enabled'] );
+        $catalog = ! empty( $status['catalog_enabled'] );
+        return array(
+            'local_authoring' => ! $local ? 'disabled' : ( ! empty( $status['storage_writable'] ) ? 'ready' : 'storage_unavailable' ),
+            'managed_catalog' => ! $catalog ? 'not_enabled' : ( ! empty( $certificate['ready'] ) && ! empty( $certificate['build_identity_current'] ) ? 'verified' : 'verification_required' ),
+            'authorizing' => false,
+        );
+    }
+
 	public static function render_page() {
 		if ( true !== current_user_can( 'manage_options' ) ) wp_die( esc_html__( 'You do not have permission to manage MAD4B Skills.', 'mad4b-site-control-plane' ) );
 
@@ -350,7 +361,11 @@ final class MAD4B_SCP_Skills_Admin_UI {
 		self::render_status( $status );
 		$certificate = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification', false )
 			? MAD4B_SCP_Skill_Runtime_Certification::persisted_status() : array();
-		if ( empty( $certificate['ready'] ) || empty( $certificate['build_identity_current'] ) ) {
+        $workspace = self::workspace_readiness( $status, $certificate );
+        if ( 'not_enabled' === $workspace['managed_catalog'] ) {
+            echo '<div class="notice notice-info inline"><p>' . esc_html__( 'Managed company Skills are not enabled. Local authoring follows the local editor and storage settings independently.', 'mad4b-site-control-plane' ) . '</p></div>';
+        }
+        if ( 'verification_required' === $workspace['managed_catalog'] ) {
 			echo '<div class="notice notice-warning inline"><p><strong>' . esc_html__( 'Managed Skills need verification', 'mad4b-site-control-plane' ) . '</strong> — ';
 			echo esc_html__( 'A current certificate is missing or stale. Use the managed reconciliation step below, then inspect the renewed certificate; this page does not grant new Write authority.', 'mad4b-site-control-plane' );
 			echo '</p></div>';
@@ -360,12 +375,12 @@ final class MAD4B_SCP_Skills_Admin_UI {
 			echo esc_html__( 'Canonical Skills are provisioned and discoverable automatically for this enrolled company. Skill authoring and scripts remain separately permissioned.', 'mad4b-site-control-plane' );
 			echo '</p></div>';
 		} elseif ( empty( $status['editor_enabled'] ) ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Skill authoring is unavailable; company enrollment and catalog readiness must be reviewed independently.', 'mad4b-site-control-plane' ) . '</p></div>';
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Local Skill authoring is disabled by the editor policy. Company enrollment and catalog readiness are separate settings.', 'mad4b-site-control-plane' ) . '</p></div>';
 		}
 		if ( isset( $status['storage_writable'] ) && false === $status['storage_writable'] ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Managed Skills storage is not writable. Review the owned filesystem directory and host permissions; do not bypass the governed Skill registry.', 'mad4b-site-control-plane' ) . '</p></div>';
 		}
-		self::render_reconcile_managed( $status );
+		if ( ! empty( $status['catalog_enabled'] ) ) self::render_reconcile_managed( $status );
 		self::render_snapshot_note();
 		self::render_skill_table( $skills );
 		self::render_editor( $status, $selected );
@@ -399,6 +414,9 @@ final class MAD4B_SCP_Skills_Admin_UI {
 		self::row( 'Registered runtime skills', isset( $status['skill_count'] ) ? (string) $status['skill_count'] : '0' );
 		self::row( 'OpenAI App mapping configured', ! empty( $status['portable_app_id_configured'] ) ? 'yes' : 'no' );
 		if ( ! empty( $status['portable_app_id'] ) ) self::row( 'OpenAI App ID', $status['portable_app_id'] );
+		$workspace = self::workspace_readiness( $status, $cert );
+		self::row( 'Local Skill authoring readiness', $workspace['local_authoring'] );
+		self::row( 'Managed catalog certification', $workspace['managed_catalog'] );
 		self::row( 'Runtime certification', isset( $cert['state'] ) ? (string) $cert['state'] : 'unavailable' );
 		if ( ! empty( $identity['identity_token'] ) ) self::row( 'Snapshot identity', $identity['identity_token'] );
 		echo '</tbody></table>';

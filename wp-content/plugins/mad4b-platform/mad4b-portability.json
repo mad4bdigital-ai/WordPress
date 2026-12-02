@@ -6,7 +6,10 @@
   "environment_policy": "any_registered_wordpress_environment",
   "features": [
     "company-adaptive-policy-owner",
-    "managed-search-context"
+    "managed-search-context",
+    "native-presentation-module-owner",
+    "local-lifecycle-access",
+    "local-media-integrity"
   ],
   "release_scope": "explicit_catalogued_components_only",
   "whole_plugin_portable": false,
@@ -23,6 +26,26 @@
       "original_authorized_target_write_required": true,
       "target_values_not_overwritten_by_source_demo": true,
       "preserve_effective_unstored_defaults_before_transition": true
+    }
+  ],
+  "ownership_claims": [
+    {
+      "resource": "php_class:mad4b_lifecycle_access",
+      "dimension": "code",
+      "capability": "local-lifecycle-access",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_class:mad4b_gallery_resolution_engine_v1",
+      "dimension": "code",
+      "capability": "local-media-integrity",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_class:mad4b_media_visual_lineage_v1",
+      "dimension": "code",
+      "capability": "local-media-integrity",
+      "contract": "mad4b.architecture.source-owner.v1"
     }
   ]
 }

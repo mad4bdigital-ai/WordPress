@@ -160,4 +160,19 @@ $malformed = MAD4B_SCP_Runtime_Maintenance_Lease::preflight( 'self_update_replac
 ok( 'STALE_REPAIR_REQUIRED' === $malformed['classification'], 'active malformed maintenance record must require repair' );
 ok( ! empty( $malformed['operator_action_required'] ) && empty( $malformed['safe_to_acquire'] ), 'active malformed maintenance record must fail closed' );
 
+$GLOBALS['mad4b_test_options']=[];
+$token=MAD4B_SCP_Runtime_Maintenance_Lease::acquire('runtime_convergence');
+$legacy=MAD4B_SCP_Runtime_Maintenance_Lease::legacy_options()[0];
+unset($GLOBALS['mad4b_test_options'][$legacy]);
+ok(!MAD4B_SCP_Runtime_Maintenance_Lease::owned($token,'runtime_convergence'),'missing mirror must invalidate ownership');
+MAD4B_SCP_Runtime_Maintenance_Lease::release($token,'runtime_convergence');
+$token=MAD4B_SCP_Runtime_Maintenance_Lease::acquire('runtime_convergence');
+foreach($GLOBALS['mad4b_test_options'] as &$row){$row['expires_at']=time()-10;$row['hard_expires_at']=time()-1;}unset($row);
+ok(!MAD4B_SCP_Runtime_Maintenance_Lease::owned($token,'runtime_convergence'),'hard-expired worker must not report ownership');
+MAD4B_SCP_Runtime_Maintenance_Lease::release($token,'runtime_convergence');
+$GLOBALS['mad4b_test_options'][MAD4B_SCP_Runtime_Maintenance_Lease::OPTION]='corrupt-lock';
+$before=$GLOBALS['mad4b_test_options'];
+$pre=MAD4B_SCP_Runtime_Maintenance_Lease::preflight('runtime_convergence');
+ok(!$pre['safe_to_acquire'] && $pre['operator_action_required'],'scalar corrupted lease must not appear clear');
+ok(is_wp_error(MAD4B_SCP_Runtime_Maintenance_Lease::acquire('runtime_convergence')) && $GLOBALS['mad4b_test_options']===$before,'corrupt lease must not be altered');
 echo "mad4b.runtime-maintenance-lease.v1: PASS\n";
