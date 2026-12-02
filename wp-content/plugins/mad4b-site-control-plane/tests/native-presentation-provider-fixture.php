@@ -2,7 +2,7 @@
 /** Native Elementor/WPML fixture: fresh isolated database, no live data or network. */
 if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||!file_exists('/fixture-socket/db.sock')||defined('ABSPATH'))throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 $phase=$argv[1]??'';
-if(!in_array($phase,['install','activate','verify','generate','readback'],true))exit(2);
+if(!in_array($phase,['install','activate','verify','generate','readback','mutate','regenerate','final'],true))exit(2);
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
 define('WP_HOME','http://fixture.invalid');define('WP_SITEURL','http://fixture.invalid');define('DISABLE_WP_CRON',true);define('WP_DEBUG',false);
@@ -44,6 +44,66 @@ if($phase==='activate'){
  // Use the provider's own subscription/feature discovery, never seed an entitlement.
  \WPML\Plugins::updateTMAllowedOption();
  $setup->finish_installation();
+ exit(0);
+}
+if(in_array($phase,['mutate','regenerate','final'],true)){
+ $record=get_option('mad4b_fixture_presentation_documents');
+ ck(is_array($record)&&count($record['ids']??[])===6,'isolated lifecycle inventory '.$phase);
+ $target=$record['ids']['es'];
+ $sitepress->switch_lang('es');
+ $files=[];$raws=[];$metas=[];
+ foreach($record['ids'] as $lang=>$id){
+  $files[$lang]=\Elementor\Core\Files\CSS\Post::create($id)->get_path();
+  $raws[$lang]=get_post_meta($id,'_elementor_data',true);
+  $metas[$lang]=get_post_meta($id,'_elementor_css',true);
+  if($lang!=='es'){
+   ck(is_file($files[$lang])&&hash_file('sha256',$files[$lang])===$record['css_hashes'][$lang],'unrelated CSS preserved '.$lang.' '.$phase);
+   if($phase!=='mutate')ck(hash('sha256',$raws[$lang])===$record['original_data_hashes'][$lang]&&$metas[$lang]===$record['original_css_meta'][$lang],'unrelated document and CSS metadata preserved '.$lang.' '.$phase);
+  }
+ }
+ if($phase==='mutate'){
+  // Exercise the original persistence primitive in this disposable test only.
+  // Public ability admission is deliberately not simulated or certified here.
+  require_once '/package/includes/adapters/class-mad4b-scp-adapter-base.php';
+  require_once '/package/includes/adapters/class-mad4b-scp-elementor-adapter.php';
+  $adapter=new MAD4B_SCP_Elementor_Adapter();
+  $method=new ReflectionMethod($adapter,'persist_elements');
+  $before=json_decode($raws['es'],true);
+  $sha=hash('sha256',$raws['es']);
+  $record['original_data_hashes']=array_map(static fn($raw)=>hash('sha256',$raw),$raws);
+  $record['original_css_meta']=$metas;
+  $noop=good($method->invoke($adapter,$target,$before,$sha));
+  ck($noop['cache_invalidation']['state']==='not_needed'&&hash_file('sha256',$files['es'])===$record['css_hashes']['es'],'native no-op leaves CSS unchanged');
+  $next=$before;
+  $next[0]['settings']['title_color']='#654321';
+  $next[0]['settings']['align_mobile']='end';
+  $stale=$method->invoke($adapter,$target,$next,str_repeat('0',64));
+  ck(is_wp_error($stale)&&$stale->get_error_code()==='mad4b_elementor_stale_document'&&get_post_meta($target,'_elementor_data',true)===$raws['es']&&is_file($files['es']),'stale preimage rejected before mutation');
+  $after=good($method->invoke($adapter,$target,$next,$sha));
+  ck($after['elements']===$next&&$after['cache_invalidation']['state']==='invalidated_pending_regeneration'&&!$after['cache_invalidation']['global_clear'],'original adapter exact mutation and scoped invalidation');
+  ck(!is_file($files['es'])&&!get_post_meta($target,'_elementor_css',true),'target physical CSS and metadata invalidated');
+  ck($next[1]===$before[1]&&$next[0]['settings']['title']===$before[0]['settings']['title'],'localized content and dynamic binding preserved');
+  foreach($record['ids'] as $lang=>$id)if($lang!=='es')ck(get_post_meta($id,'_elementor_data',true)===$raws[$lang]&&get_post_meta($id,'_elementor_css',true)===$metas[$lang]&&hash_file('sha256',$files[$lang])===$record['css_hashes'][$lang],'mutation preserves unrelated language '.$lang);
+  $record['updated_data_hash']=$after['sha256'];
+  update_option('mad4b_fixture_presentation_documents',$record);
+ }else{
+  ck(hash('sha256',$raws['es'])===$record['updated_data_hash'],'independent updated document readback '.$phase);
+  if($phase==='regenerate'){
+   ck(!is_file($files['es'])&&!$metas['es'],'invalidation survives independent process');
+   $css=\Elementor\Core\Files\CSS\Post::create($target);$css->update();
+  }
+  ck(is_file($files['es']),'regenerated CSS exists '.$phase);
+  $content=file_get_contents($files['es']);
+  $digest=hash('sha256',$content);
+  ck($digest!==$record['css_hashes']['es']&&preg_match('/color:\s*#654321/i',$content)&&!preg_match('/color:\s*#123456/i',$content)&&preg_match('/text-align:\s*end/',$content)&&strpos($content,'@media')!==false,'regenerated CSS reflects native changed settings '.$phase);
+  if($phase==='regenerate'){
+   $record['updated_css_hash']=$digest;update_option('mad4b_fixture_presentation_documents',$record);
+  }else{
+   ck($digest===$record['updated_css_hash'],'regenerated CSS persists across processes');
+   ck((get_post_meta($target,'_elementor_css',true)['status']??null)==='file','regenerated native CSS metadata');
+   echo "FIXTURE_PRESENTATION_LIFECYCLE_COMPLETE\n";
+  }
+ }
  exit(0);
 }
 if(in_array($phase,['generate','readback'],true)){
