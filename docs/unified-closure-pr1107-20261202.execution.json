@@ -427,6 +427,21 @@
           },
           "independent_readback": "git ls-remote confirmed candidate; targeted test receipts exit 0",
           "next_action": "Focused recovery passed; verify C00 and readiness/version coverage before closing. Full CI not certified."
+        },
+        {
+          "candidate_sha": "5d8d10f526681c8804d602a4612eb1f5ec14da9d",
+          "scope": "Batch 78 recovered source and current successor exact-head regression revalidation",
+          "receipt_ids": [
+            "7795070e51ba42078a4b2e9509b5aa56",
+            "5f254f4a6af34ae7accd2af565f481f9"
+          ],
+          "result_counts": {
+            "original_suites_pass": 4,
+            "delegation_cases": 56,
+            "failures": 0
+          },
+          "independent_readback": "Both Registry jobs completed exit 0; ContentJob stderr consists of expected synthetic rollback diagnostics for revoked authority and stale checkpoint.",
+          "next_action": "C01 acceptance evidence complete; retain RUNNING until prerequisite C00 is formally resolved."
         }
       ],
       "blocker": null,
@@ -441,7 +456,7 @@
         "C01"
       ],
       "acceptance": "Reproduce prior source coverage and targeted behavior tests, including the 8 batch-61 candidates and cache receipts/browser dispatch/events/impact/alerts; inspect each moved callable and facade parity. Recompute immutable PR base and coverage.",
-      "status": "OPEN",
+      "status": "RUNNING",
       "evidence": [
         {
           "candidate_sha": "665283561d19ce485f5b0221b1add2144af4afe4",
@@ -687,9 +702,32 @@
           "fix_commit": "6a36efc4535d972ab43254b7630a045a01c89c24",
           "fix_test_blob": "ae3f31c1ac78bdbfeefbf3ef837d02c0d7d3bd46",
           "next_action": "Execute expanded native principal/lease diagnostic fixture and original heartbeat fixture on exact updated checkout, then re-evaluate readiness; runner submission returned internal error, so no new pass claimed. Preserve gate and historical reviews."
+        },
+        {
+          "candidate_sha": "5d8d10f526681c8804d602a4612eb1f5ec14da9d",
+          "observed_parent_sha": "f56c1ce1b3b779c8d909b1dba4e547426f456d1c",
+          "scope": "Exact-head source coverage gate and both original companion regression fixtures. Full C02 behavioral acceptance still requires remaining batch-61 browser/cache fixtures; C00 historical workspace inventory also remains pending.",
+          "receipt_ids": [
+            "7795070e51ba42078a4b2e9509b5aa56",
+            "5c9d8dc1382c4bd5a1adef3d1b0b4480",
+            "f537c3742fcf4e20a15a81114644b310"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "changed_paths": 11,
+            "impacted_files": 7,
+            "reviewed_behavior_changes": 2,
+            "coverage_gaps": 0,
+            "sources_requiring_review": 0,
+            "controls_unchanged": 171,
+            "companion_regression_suites_pass": 2
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-5d8d10f5",
+          "independent_readback": "Exact-head and base in coverage-gaps JSON match the tested checkout. Gate exit 0; non-authorizing and no independent owner approval. Previous same_pr_behavior_regression_missing resolved without changing gate.",
+          "next_action": "Run remaining batch-61 original browser/cache fixtures, complete historical inventory, then full CI and release gates."
         }
       ],
-      "blocker": "Exact readiness uncovered one same-PR regression requirement for Remote Operation Parity. Missing companion test change has been published, execution and re-evaluation not yet confirmed.",
+      "blocker": null,
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
