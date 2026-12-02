@@ -134,3 +134,23 @@ p_check($r['state']==='frontend_verification_required'&&!$r['frontend_context']&
 p_check(!$r['authorizing']&&!$r['runtime_selection_verified'],'provider signals cannot authorize or certify');
 p_check($c::discover()['translation_readiness']===$r&&$GLOBALS['presentation_test_writes']===$beforeWrites,'read-only discovery exposes provider readiness');
 echo "TRANSLATION_READINESS_REGRESSION_PASS 8\n";
+
+$inventory=$c::document_components(11,[
+ ['id'=>'parent','elType'=>'container','settings'=>['private_value'=>'not_exported'],'elements'=>[
+   ['id'=>'same','widgetType'=>'future-registered-widget'],
+   ['id'=>'same','widgetType'=>'another-widget'],
+ ]]
+]);
+p_check($inventory['complete']&&count($inventory['components'])===3,'Generic container and arbitrary widgets discovered');
+[$parent,$first,$second]=$inventory['components'];
+p_check($first['component_key']!==$second['component_key']&&$first['parent_key']===$parent['component_key']&&$second['parent_key']===$parent['component_key'],'Repeated IDs remain separate and parent-linked');
+p_check(!str_contains(json_encode($inventory),'not_exported'),'Settings values must not appear in inventory');
+p_check(!$c::document_components(11,[['id'=>'invalid']])['complete'],'Unsupported malformed element remains incomplete');
+function get_post_meta($id,$key,$single){return $GLOBALS['presentation_document_data'][$id]??'';}
+$GLOBALS['presentation_document_data']=[11=>json_encode([['id'=>'x','elType'=>'container']]),12=>'{invalid'];
+$GLOBALS['presentation_test_rows']=[['ID'=>11,'post_type'=>'page','post_status'=>'publish'],['ID'=>12,'post_type'=>'custom','post_status'=>'publish']];
+$page=$c::component_inventory(0,1);
+p_check($page['complete']&&!$page['exhausted']&&$page['next_cursor']===11&&$page['documents'][0]['post_type']==='page','Native documents include ordinary pages with explicit continuation');
+$page=$c::component_inventory(0,2);
+p_check(!$page['complete']&&$page['exhausted']&&count($page['documents'])===2,'Malformed document prevents complete inventory');
+echo "PRESENTATION_COMPONENT_INVENTORY: PASS generic discovery, nesting, repeat identity, pagination, invalid documents\n";

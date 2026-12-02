@@ -190,3 +190,28 @@ assert.equal(compareElementorLocations(emptyNative,{header:[10]})[0].status,'fai
 assert.equal(compareElementorLocations({...emptyNative,locations:{header:{expected:[],printed:[],complete:false}}},{})[0].status,'unknown');
 assert.deepEqual(compareElementorLocations(emptyNative,{footer:[20]}).map(x=>x.status),['passed','unknown']);
 console.log('PASS native invoked empty location, unexpected visibility and unobserved location');
+
+import {collectComponentInstances} from './runtime-diagnostics.mjs';
+const fake=(attrs={},parentElement=null,css={},rect={width:100,height:20})=>({
+ parentElement,attrs,css:{display:'block',visibility:'visible',opacity:'1',...css},rect,
+ getAttribute(k){return this.attrs[k]??null;},
+ getBoundingClientRect(){return this.rect;},
+ closest(selector){for(let e=this;e;e=e.parentElement){
+  if(selector==='[data-elementor-id]'&&e.attrs['data-elementor-id'])return e;
+  if(selector==='.jet-listing-grid__item[data-post-id]'&&e.attrs['data-post-id'])return e;
+  if(selector==='[aria-hidden="true"],[inert]'&&e.attrs['aria-hidden']==='true')return e;
+ }return null;}
+});
+const doc=fake({'data-elementor-id':'101'});
+const listing1=fake({'data-post-id':'5'},doc),listing2=fake({'data-post-id':'6'},doc,{display:'none'});
+const repeated=[fake({'data-id':'same'},listing1),fake({'data-id':'same'},listing1),fake({'data-id':'same'},listing2),fake({'data-id':'contents'},doc,{display:'contents'},{width:0,height:0})];
+globalThis.document={querySelectorAll:()=>repeated};globalThis.getComputedStyle=e=>e.css;
+try{
+ const all=collectComponentInstances();
+ assert.equal(all.complete,true);assert.equal(all.total,4);
+ assert.deepEqual(all.instances.map(x=>[x.object_id,x.instance_ordinal,x.visible]),[[5,1,true],[5,2,true],[6,1,false],[null,1,null]]);
+ assert.equal(collectComponentInstances(2).complete,false);
+ repeated.push(fake({'data-id':'unbound'}));
+ assert.equal(collectComponentInstances().complete,false);
+}finally{delete globalThis.document;delete globalThis.getComputedStyle;}
+console.log('PASS repeated component instances, inherited hiding, uncertain geometry and bounded coverage');

@@ -6,6 +6,7 @@
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-scp-presentation-browser-evidence.php';
+require_once __DIR__.'/class-mad4b-scp-presentation-runtime-behavior.php';
 
 final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const CONTRACT = 'mad4b.presentation-integrity.v1';
@@ -13,6 +14,13 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     private const MAX_TEMPLATES = 700;
     private const MAX_ISSUES = 240;
     private static $complete = false;
+
+    /** Native provider decisions and observations are deliberately separate inputs. */
+    public static function evaluate_runtime_behavior(array $component,array $context,array $actual): array {
+        $expected=MAD4B_SCP_Presentation_Runtime_Behavior::resolve($component,$context);
+        return ['contract'=>MAD4B_SCP_Presentation_Runtime_Behavior::CONTRACT,
+            'result'=>MAD4B_SCP_Presentation_Runtime_Behavior::compare($expected,$actual)];
+    }
 
     public static function covered(): bool { return self::$complete; }
     public static function browser_covered(): bool {return MAD4B_SCP_Presentation_Browser_Evidence_V1::fresh();}
@@ -168,6 +176,58 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         return $report;
     }
 
+    /**
+     * Inventory every authored element, independently of widget type. Settings stay
+     * server-side; a path distinguishes repeated element IDs and nested instances.
+     * Native dependency references remain owned by Resource Dependencies.
+     */
+    public static function document_components(int $document_id, array $nodes): array {
+        $rows=[];$pending=[];$complete=true;
+        foreach(array_reverse(array_keys($nodes)) as $key)$pending[]=[$nodes[$key],[(string)$key],null];
+        while($pending){
+            [$node,$path,$parent]=array_pop($pending);
+            if(!is_array($node)||!is_string($node['id']??null)||$node['id']===''){
+                $complete=false;continue;
+            }
+            $type=$node['widgetType']??$node['elType']??null;
+            if(!is_string($type)||$type==='')$complete=false;
+            $identity=hash('sha256',wp_json_encode([$document_id,$path,$node['id']]));
+            $rows[]=['document_id'=>$document_id,'element_id'=>$node['id'],'component_key'=>$identity,
+                'parent_key'=>$parent,'path'=>$path,'type'=>$type,'definition_digest'=>hash('sha256',serialize($node['settings']??[]))];
+            $children=$node['elements']??[];
+            if(!is_array($children)){$complete=false;continue;}
+            foreach(array_reverse(array_keys($children)) as $key)$pending[]=[$children[$key],array_merge($path,[(string)$key]),$identity];
+        }
+        return ['complete'=>$complete,'components'=>$rows];
+    }
+
+    /** Cursor over native Elementor documents, not a fixed CPT/widget allowlist. */
+    public static function component_inventory(int $after=0,int $limit=100): array {
+        global $wpdb;
+        $after=max(0,$after);$limit=max(1,$limit);
+        $sql=$wpdb->prepare(
+            "SELECT p.ID,p.post_type,p.post_status FROM {$wpdb->posts} p
+             WHERE p.ID>%d AND p.post_status NOT IN ('trash','auto-draft','inherit')
+             AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id=p.ID AND pm.meta_key='_elementor_data')
+             ORDER BY p.ID LIMIT %d",$after,$limit+1);
+        $rows=$wpdb->get_results($sql,ARRAY_A);
+        $result=['contract'=>'mad4b.presentation-component-inventory.v1','complete'=>false,'documents'=>[],'next_cursor'=>null];
+        if(!is_array($rows)||$wpdb->last_error)return $result+['reason'=>'document_inventory_unavailable'];
+        $more=count($rows)>$limit;$rows=array_slice($rows,0,$limit);$valid=true;
+        foreach($rows as $row){
+            $id=(int)$row['ID'];
+            $raw=get_post_meta($id,'_elementor_data',true);
+            $nodes=is_string($raw)?json_decode($raw,true):null;
+            $entry=is_array($nodes)?self::document_components($id,$nodes):['complete'=>false,'components'=>[]];
+            $valid=$valid&&$entry['complete'];
+            $result['documents'][]=$entry+['document_id'=>$id,'post_type'=>$row['post_type'],'post_status'=>$row['post_status']];
+        }
+        $result['next_cursor']=$more?(int)end($rows)['ID']:null;
+        $result['complete']=$valid;
+        $result['exhausted']=!$more;
+        return $result;
+    }
+
     public static function discover(): array {
         self::$complete = false;
         global $wpdb;
@@ -223,6 +283,12 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     }
 
     public static function cli($args=[], $assoc=[]): void {
+        if(isset($assoc['components'])){
+            $report=self::component_inventory((int)($assoc['after']??0),(int)($assoc['limit']??100));
+            WP_CLI::line(wp_json_encode($report,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+            if(!$report['complete']) WP_CLI::error('Presentation component inventory incomplete',false);
+            return;
+        }
         $report=self::discover();
         if (isset($assoc['persist']) && $report['complete'])
             update_option('mad4b_presentation_integrity_last_audit_v1',$report,false);

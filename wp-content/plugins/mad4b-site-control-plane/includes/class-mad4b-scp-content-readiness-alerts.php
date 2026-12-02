@@ -80,10 +80,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                         $ids=array_values(array_unique(array_merge(array_map('intval',array_keys($selected)),array_map('intval',array_keys($queued)))));
                         sort($ids,SORT_NUMERIC);
                         if(in_array(0,$ids,true))throw new RuntimeException('invalid_document_id');
-                        $prior=self::$browser_frontend_locations[$location]['expected']??[];
+                        $previous=self::$browser_frontend_locations[$location]??null;
+                        $prior=$previous['expected']??[];
                         $ids=array_values(array_unique(array_merge($prior,$ids)));sort($ids,SORT_NUMERIC);
-                        self::$browser_frontend_locations[$location]=['expected'=>$ids,'complete'=>false,'printed'=>[]];
-                    }catch(Throwable $e){self::$browser_frontend_locations[$location]=['expected'=>[],'complete'=>false,'printed'=>[]];}
+                        self::$browser_frontend_locations[$location]=['expected'=>$ids,'complete'=>false,'printed'=>[],
+                            'selection_complete'=>$previous===null||(($previous['selection_complete']??false)&&($previous['complete']??false))];
+                    }catch(Throwable $e){self::$browser_frontend_locations[$location]=['expected'=>[],'complete'=>false,'printed'=>[],'selection_complete'=>false];}
                 },100,1);
                 add_action('elementor/theme/after_do_'.$location,static function($manager)use($location){
                     if(!isset(self::$browser_frontend_locations[$location]))return;
@@ -91,7 +93,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     try {
                         $row['printed']=array_values(array_filter($row['expected'],static fn($id)=>$manager->is_printed($location,$id)));
                         // A successfully invoked location with no native selection is a valid empty state.
-                        $row['complete']=true;
+                        $row['complete']=($row['selection_complete']??false)===true;
                     }catch(Throwable $e){$row['complete']=false;}
                 },100,1);
             }
@@ -301,8 +303,20 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $rendered<$requested||$rendered>$captured||$captured-$rendered>300)return false;
         $locations=$e['locations']??null;
         if(!is_array($locations)||!$locations)return false;
+        // A receipt for an unrelated registered location cannot establish target coverage.
+        foreach($impact['elementor_condition_inventory']['documents']??[] as $document){
+            $required=$document['location']??null;
+            if(is_string($required)&&$required!==''&&!array_key_exists($required,$locations))return false;
+        }
+        $valid_ids=static function($ids):bool{
+            return is_array($ids)&&array_is_list($ids)&&!array_filter($ids,static fn($id)=>!is_int($id)||$id<=0)&&
+                count($ids)===count(array_unique($ids,SORT_REGULAR));
+        };
         foreach($locations as $location=>$row){
             if(!is_string($location)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$location)||!is_array($row)||($row['complete']??null)!==true)return false;
+            if(!$valid_ids($row['expected']??null)||!$valid_ids($row['printed']??null))return false;
+            $expected=$row['expected'];$printed=$row['printed'];sort($expected,SORT_NUMERIC);sort($printed,SORT_NUMERIC);
+            if($expected!==$printed)return false;
             $matched=false;
             foreach($input['checks']??[] as $check)
                 if(($check['channel']??null)==='elementor'&&($check['kind']??null)==='elementor_location_template_parity'&&
