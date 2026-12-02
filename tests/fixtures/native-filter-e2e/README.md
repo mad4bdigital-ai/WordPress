@@ -111,3 +111,44 @@ the isolated store.
 The native commerce test is not a certification of production POST
 authorization, cache partitioning, checkout, taxes, translation
 installation migrations or every language/currency combination.
+
+## Combined commerce query and persistent cache denial
+
+Complete the native WCML setup wizard (including product translation mode)
+before seeding the commerce query. Verify that the installed String
+Translation schema exists; a pending WCML wizard can remove products from
+the translatable document types.
+
+Run seed-commerce-query.php with commerce-ids.json and write its output
+to commerce-query-ids.json. Install commerce-query-observer.php in the
+fixture MU directory, then run test-native-commerce-query-e2e.mjs with
+MAD4B_FIXTURE_COMMERCE_QUERY_MANIFEST pointing to that manifest.
+MAD4B_FIXTURE_LANGUAGE and MAD4B_FIXTURE_CURRENCY optionally limit the
+matrix. Both providers' native AJAX actions are exercised and the
+response's product identity, price, language and currency are verified.
+
+For the persistent-cache regression use a fresh isolated Redis instance
+and the original LiteSpeed object-cache drop-in. LiteSpeed 7.8.1 reads
+plain JSON from .litespeed_conf.dat (older versions use the .php form).
+Verify an independent WordPress PHP process can read a marker written by
+a previous process; the external-cache flag alone is not sufficient.
+Copy the current shared Render Query Governor, its adaptive profile
+include and the Experience site scope class into the fixture MU directory.
+Run commerce-cache-readback.php with MAD4B_ISOLATED_NATIVE_FIXTURE=1:
+
+```sh
+php commerce-cache-readback.php commerce-query-ids.json en USD seed
+for language in en es; do
+  for currency in USD EUR EGP GBP; do
+    php commerce-cache-readback.php commerce-query-ids.json "$language" "$currency"
+  done
+done
+```
+
+The seed intentionally writes a wrong translated object into the synthetic
+legacy JetEngine cache key. Each independent process verifies the entry
+still exists, executes a denied query with and without explicit setup,
+asserts the correct native result and no query-cache hit, and checks that
+the old entry is unchanged. This tests denied/shared-cache isolation,
+not admission of public queries across markets. It does not authorize
+enabling production market cache partitioning.
