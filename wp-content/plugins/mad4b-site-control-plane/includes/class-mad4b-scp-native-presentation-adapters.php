@@ -73,6 +73,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         self::$observing=true;
         self::$query_results=new WeakMap;
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
+        add_filter('jet-engine/query-builder/query/items',[self::class,'observe_term_policy_entry'],PHP_INT_MIN,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
         add_action('mad4b/native_query_policy/transformation',[self::class,'observe_policy_transformation'],PHP_INT_MAX,5);
         add_filter('jet-engine/query-builder/types/posts-query/wp-query',[self::class,'observe_wp_query'],PHP_INT_MAX,2);
@@ -391,6 +392,29 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             'missing'=>$missing,'extra'=>$extra,'order_matches'=>$expected===$actual];
     }
 
+    /** Typed destination identity, kept separate from native post IDs. */
+    private static function destination_term_ids($items):?array {
+        if(!is_array($items)||count($items)>1000)return null;
+        $ids=[];
+        foreach($items as $item){
+            if(!$item instanceof WP_Term||$item->taxonomy!=='destinations'||
+                !is_int($item->term_taxonomy_id)||$item->term_taxonomy_id<1)return null;
+            $ids[]=$item->term_taxonomy_id;
+        }
+        return $ids;
+    }
+
+    /** Earliest observed provider filter entry, not a raw database census. */
+    public static function observe_term_policy_entry($items,$query){
+        if(!is_object($query)||self::$query_results===null||($query->query_type??null)!=='terms')return $items;
+        $row=self::$query_results[$query]??null;
+        if(is_array($row)&&$row['state']==='PENDING'&&$row['depth']===1&&!$row['cached']&&!$row['ambiguous']){
+            $row['term_policy_entry']=array_key_exists('term_policy_entry',$row)?null:self::destination_term_ids($items);
+            self::$query_results[$query]=$row;
+        }
+        return $items;
+    }
+
     /** Native owner supplies decisions made during its actual filtering.
      * A receipt cannot waive a selector violation or certify pagination. */
     public static function observe_policy_transformation($query,$policy,$before,$after,$decisions):void {
@@ -402,28 +426,37 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         // is not sufficient evidence of a supported transformation.
         $chain=$row['policy_transformation']??[];
         if(array_key_exists('policy_transformation',$row)&&$row['policy_transformation']===null)return;
-        $input=self::public_post_result_ids($before);$output=self::public_post_result_ids($after);
-        $valid=in_array($policy,['service_channel_visibility.v1','recommendation_audience_visibility.v1'],true)&&
+        $rank=$policy==='destination_demand_order.v1';
+        $kind=$rank?'destination_terms':'public_posts';
+        $input=$rank?self::destination_term_ids($before):self::public_post_result_ids($before);
+        $output=$rank?self::destination_term_ids($after):self::public_post_result_ids($after);
+        $valid=in_array($policy,['service_channel_visibility.v1','recommendation_audience_visibility.v1','destination_demand_order.v1'],true)&&
             count($chain)<16&&$input!==null&&$output!==null&&is_array($decisions)&&
-            array_is_list($decisions)&&count($decisions)===count($input)&&!array_filter($decisions,static fn($v)=>!is_bool($v))&&
+            array_is_list($decisions)&&count($decisions)===count($input)&&!array_filter($decisions,$rank?static fn($v)=>!is_int($v)||$v<0:static fn($v)=>!is_bool($v))&&
             !in_array($policy,array_column($chain,'policy'),true);
         $expected=[];
         if($valid){
-            foreach($input as $i=>$id)if($decisions[$i])$expected[]=$id;
-            if($chain&&$chain[count($chain)-1]['output']!==$input)$valid=false;
+            if($rank){
+                $positions=array_keys($input);
+                usort($positions,static fn($a,$b)=>($decisions[$b]<=>$decisions[$a])?:($a<=>$b));
+                foreach($positions as $i)$expected[]=$input[$i];
+            }else foreach($input as $i=>$id)if($decisions[$i])$expected[]=$id;
+            if($chain&&($chain[count($chain)-1]['output']!==$input||$chain[count($chain)-1]['kind']!==$kind))$valid=false;
         }
         if($valid){
-            $chain[]=['input'=>$input,'output'=>$output,'expected'=>$expected,'policy'=>$policy];
+            $chain[]=['input'=>$input,'output'=>$output,'expected'=>$expected,'policy'=>$policy,'kind'=>$kind];
             $row['policy_transformation']=$chain;
         }else $row['policy_transformation']=null;
         self::$query_results[$query]=$row;
     }
 
-    private static function qualify_policy_transformation(array $row,?array $final):?array {
+    private static function qualify_policy_transformation(array $row,?array $final,$items):?array {
         if(!array_key_exists('policy_transformation',$row))return null;
         $unknown=['state'=>'UNRESOLVED','policy'=>null,'input_count'=>null,'output_count'=>null,'removed'=>null,
             'stages'=>[],'certifies_result_universe'=>false,'certifies_pagination'=>false];
-        $chain=$row['policy_transformation'];$native=$row['native_page_ids']??null;
+        $chain=$row['policy_transformation'];$kind=$chain[0]['kind']??null;
+        $native=$kind==='destination_terms'?($row['term_policy_entry']??null):($row['native_page_ids']??null);
+        if($kind==='destination_terms')$final=self::destination_term_ids($items);
         if(!is_array($chain)||!$chain||$native===null||$final===null||$chain[0]['input']!==$native||$chain[count($chain)-1]['output']!==$final)return $unknown;
         $stages=[];$matched=true;$removed=0;
         foreach($chain as $receipt){
@@ -435,7 +468,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         }
         return ['state'=>$matched?'OWNER_POLICY_MATCH':'OWNER_POLICY_MISMATCH',
             'policy'=>count($chain)===1?$chain[0]['policy']:null,'input_count'=>count($native),'output_count'=>count($final),
-            'removed'=>$removed,'stages'=>$stages,'certifies_result_universe'=>false,'certifies_pagination'=>false];
+            'removed'=>$removed,'stages'=>$stages,'identity_kind'=>$kind,'baseline'=>$kind==='destination_terms'?'PROVIDER_FILTER_ENTRY':'NATIVE_WP_QUERY_PAGE','certifies_result_universe'=>false,'certifies_pagination'=>false];
     }
 
     public static function query_finished($items,$query) {
@@ -464,7 +497,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     $depth===0&&!$previous['cached']?($previous['native_page_ids']??null):null,$ids);
                 $page_delta['certifies_result_universe']=false;
                 $page_delta['classifies_authored_filters']=false;
-                $policy_observation=$depth===0&&!$previous['cached']?self::qualify_policy_transformation($previous,$ids):null;
+                $policy_observation=$depth===0&&!$previous['cached']?self::qualify_policy_transformation($previous,$ids,in_array($state,['AVAILABLE','EMPTY'],true)?$items:null):null;
+                unset($previous['term_policy_entry']);
                 unset($previous['policy_transformation']);
                 unset($previous['native_page_ids']);
                 unset($previous['relation_selector']);

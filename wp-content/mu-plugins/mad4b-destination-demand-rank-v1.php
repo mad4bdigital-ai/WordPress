@@ -95,7 +95,8 @@ final class MAD4B_Destination_Demand_Rank_V1 {
     }
 
     /** Strict sort: keep exactly the same entries and all original tie order. */
-    public static function rank_terms(array $items, string $language = ''): array {
+    public static function rank_terms(array $items, string $language = '', ?array &$observed_scores = null): array {
+        $observed_scores=null;
         if (count($items) < 2 || count($items) > self::MAX_TERMS) return $items;
         $ids = [];
         foreach ($items as $item) {
@@ -108,6 +109,7 @@ final class MAD4B_Destination_Demand_Rank_V1 {
         foreach (array_values($items) as $i => $term) {
             $rows[] = ['term'=>$term, 'index'=>$i, 'n'=>$counts[(int)$term->term_id] ?? 0];
         }
+        $observed_scores=array_column($rows,'n');
         usort($rows, static fn($a,$b) => ($b['n'] <=> $a['n']) ?: ($a['index'] <=> $b['index']));
         return array_map(static fn($r) => $r['term'], $rows);
     }
@@ -151,7 +153,12 @@ final class MAD4B_Destination_Demand_Rank_V1 {
         if (!is_array($items) || count($items)<2 || !self::query_qualifies($query)) return $items;
         $enabled = apply_filters('mad4b/destination_demand_rank/enable', true,
             (int)($query->id??0), 'jet-query-builder');
-        return $enabled ? self::rank_terms($items) : $items;
+        if(!$enabled)return $items;
+        $scores=null;$result=self::rank_terms($items,'',$scores);
+        if($scores!==null&&has_action('mad4b/native_query_policy/transformation')){
+            try{do_action('mad4b/native_query_policy/transformation',$query,'destination_demand_order.v1',$items,$result,$scores);}catch(Throwable $e){}
+        }
+        return $result;
     }
 
     /** Legacy native Elementor Terms Listing: eligibility is owned by

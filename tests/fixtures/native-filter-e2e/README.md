@@ -872,3 +872,22 @@ property remains correct but no matching receipt is emitted. The after
 fault reinjects the ineligible transport, removes the policy qualification,
 and fails selector integrity. These are controlled fixture perturbations,
 not observed production defects.
+
+### Ordered owner policies and destination ranking
+
+The native adapter keeps a bounded ordered chain of distinct supported
+policy receipts for each execution. Post filters validate boolean
+projections against the native WP_Query page. Intermediate and final
+sequence drift prevent qualification. The isolated service-policy-chain-
+readback.php uses real WordPress query rows and actual service and audience
+callbacks with a synthetic provider definition/context.
+
+Destination demand ranking now supplies the scores from the original
+sort operation. The observer verifies a stable descending permutation
+using destination term taxonomy IDs. The baseline is the earliest
+observed provider filter entry, not a raw WP_Term_Query census.
+The isolated destination-ranking-policy-readback.php creates three test
+terms and two linked tours, verifies stable ties and unchanged membership
+with service policy loaded, and removes its own records. This is CLI
+integration with a synthetic provider lifecycle. Term policy browser
+qualification and pagination certification remain unsupported.
