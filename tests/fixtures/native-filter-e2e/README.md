@@ -1008,3 +1008,35 @@ fixture validates, stores twice, and rejects a deliberately unbound
 success claim. Term-scope browser parsing is tested with synthetic DOM
 rows; native term rendering in Chromium and cumulative policy evidence
 remain open. No live deployment or permission changes are included.
+
+### Cumulative filter policy evidence
+
+The existing JetSmartFilters generation/coverage observer retains bounded
+policy receipts from the exact native response before its wrapper is
+discarded by append. The response signature and per-item term binding
+are included in the existing region comparisons. The policy status is
+independent of selector and native-page-delta coverage. Each nonempty
+tracked group must cover the pages, preserve a consistent policy set and
+have complete typed bindings. Partial, missing, changed or invalid
+evidence is unknown; a bound owner mismatch is failed. A previously
+observed policy is not silently treated as absent after coverage loss.
+Empty coverage is not applicable. The conservative global observation
+flag can leave mixed policy/no-policy groups unresolved. Older packets
+with no policy observations remain accepted without policy credit.
+
+PHP independently validates each batch and diagnostic status. Recheck
+acknowledgement is held on failed/unknown cumulative policy coverage;
+the existing conditions remain unchanged. This is not proof of owner
+policy correctness, query completeness or a database snapshot.
+
+For the isolated native filter browser test, copy filter-policy-fixture.php
+into its MU directory and set MAD4B_FIXTURE_FILTER_POLICY=1. This enables
+the existing native service visibility owner only on the synthetic
+fixture route and matching filter POST. The regular posts in this test
+are not service objects; the owner preserves them. Three response batches
+(2,2,1) qualify and the seven-request replace/append/empty/reset sequence
+passes. Removing a bound marker invalidates coverage. The existing
+readback.php accepts an optional third argument 'policy' to validate
+and persist the covered/empty packets and reject missing and mismatched
+middle-batch evidence. Real term rendering and direct load-more policy
+coverage are not established by this test.

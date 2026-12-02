@@ -894,6 +894,9 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $groups=$raw['semantic_coverage']['groups']??null;$scopes=$result['coverage']['groups']??null;
             if(!is_array($groups)||!array_is_list($groups)||!is_array($scopes)||count($groups)!==count($scopes))return null;
             $clean=[];$uncertain=$coverage_status!=='passed';$failed=false;$nonempty=0;
+            $policy_observed=$raw['semantic_coverage']['policy_observed']??false;
+            if(!is_bool($policy_observed))return null;
+            $policy_uncertain=$uncertain;$policy_failed=false;
             foreach($groups as $i=>$group){
                 $scope=$scopes[$i];
                 if(!is_array($group)||!array_key_exists('batches',$group))return null;
@@ -903,10 +906,10 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                     $clean[]=['batches'=>[]];continue;
                 }
                 $nonempty++;
-                if($batches===null){$uncertain=true;$clean[]=['batches'=>null];continue;}
+                if($batches===null){$uncertain=true;$policy_uncertain=true;$clean[]=['batches'=>null];continue;}
                 if($scope['state']==='unknown'||!is_array($batches)||!array_is_list($batches)||!$batches||
                     count($batches)>250||count($batches)!==$scope['observed_pages'])return null;
-                $rows=[];$family=null;$total_items=0;
+                $rows=[];$family=null;$total_items=0;$policy_signature=null;
                 foreach($batches as $j=>$b){
                     if(!is_array($b)||($b['page']??null)!==$j+1||!is_int($b['result_count']??null)||
                         $b['result_count']<1||$b['result_count']>1000||!array_key_exists('query_count',$b)||
@@ -923,6 +926,21 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                         $family=$f;
                     }
                     if($receipt['delta_status']!=='passed')$uncertain=true;
+                    if(array_key_exists('policy_evidence',$b)){
+                        if(!$policy_observed)return null;
+                        $policy=self::normalize_listing_policy($b['policy_evidence'],$b,$generation_status==='passed'&&$listing_status==='passed'?'passed':'unknown','single_page');
+                        if($policy===null)return null;
+                        $kinds=[];
+                        foreach($policy as $key=>$v){
+                            $kinds[$key]=$v['receipt']['kinds']??$v['receipt']['kind']??null;
+                            if($v['status']==='failed')$policy_failed=true;
+                            elseif($v['status']!=='passed')$policy_uncertain=true;
+                        }
+                        ksort($kinds);
+                        if($policy_signature!==null&&$policy_signature!==$kinds)$policy_uncertain=true;
+                        $policy_signature=$kinds;
+                        $receipt['policy_evidence']=$policy;
+                    }else $policy_uncertain=true;
                     $rows[]=array_intersect_key($b,array_flip(['page','result_count','query_count']))+$receipt;
                 }
                 $clean[]=['batches'=>$rows];
@@ -937,8 +955,21 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if($semantic_checks!==(in_array($semantic_status,['not_observed','not_applicable'],true)?[]:[$semantic_status]))$result['complete']=false;
             $result['semantic_coverage']=['groups'=>$clean,'certifies_result_semantics'=>false,'certifies_database_snapshot'=>false];
             $result['semantic_coverage_status']=$semantic_status;
+            $policy_status='not_observed';
+            if($policy_observed){
+                if(in_array($coverage_status,['not_observed','not_applicable'],true))$policy_status=$coverage_status;
+                elseif($generation_status==='passed'&&$listing_status==='passed')
+                    $policy_status=$policy_failed?'failed':($policy_uncertain?'unknown':($nonempty?'passed':'not_applicable'));
+                else $policy_status='unknown';
+            }
+            $policy_checks=[];
+            foreach($checks as $check)
+                if(($check['channel']??null)==='filter'&&($check['kind']??null)==='native_filter_policy_coverage'&&($check['component']??null)==='page')$policy_checks[]=$check['status']??null;
+            if($policy_checks!==(in_array($policy_status,['not_observed','not_applicable'],true)?[]:[$policy_status]))$result['complete']=false;
+            $result['semantic_coverage']['policy_observed']=$policy_observed;
+            $result['policy_coverage_status']=$policy_status;
         }else{
-            foreach($checks as $check)if(($check['channel']??null)==='filter'&&($check['kind']??null)==='native_filter_semantic_coverage')$result['complete']=false;
+            foreach($checks as $check)if(($check['channel']??null)==='filter'&&in_array($check['kind']??null,['native_filter_semantic_coverage','native_filter_policy_coverage'],true))$result['complete']=false;
         }
         return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,
             'generation_status'=>$generation_status,'coverage_status'=>$coverage_status,'certifies_filter_behavior'=>false];

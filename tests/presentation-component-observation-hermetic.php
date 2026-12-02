@@ -296,6 +296,26 @@ $bad=$semantic;$bad['component_instances']['filter_events']['semantic_coverage']
 expect($c::normalize_component_observation($bad)===null,'cumulative missing batch');
 $zero=$empty;$zero['component_instances']['filter_events']['semantic_coverage']=['groups'=>[['batches'=>[]]]];
 expect($c::normalize_component_observation($zero)['filter_events']['semantic_coverage_status']==='not_applicable','empty not semantic proof');
+$policy_batch=$semantic;
+$policy_batch['component_instances']['filter_events']['semantic_coverage']['policy_observed']=true;
+$pb=&$policy_batch['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][0];
+$pb['policy_evidence']=['transformation'=>['state'=>'owner_policy_match','kinds'=>['service_channel_visibility'],'input'=>2,'output'=>2,'removed'=>0,'bound_items'=>2]];
+unset($pb);
+$policy_batch['checks'][]=array_replace($semantic['checks'][1],['kind'=>'native_filter_policy_coverage','status'=>'passed']);
+$r=$c::normalize_component_observation($policy_batch)['filter_events'];
+expect($r['complete']&&$r['policy_coverage_status']==='passed','cumulative policy readback');
+foreach(['bound_items'=>1,'state'=>'owner_policy_mismatch'] as $field=>$value){
+ $bad=$policy_batch;
+ $bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][0]['policy_evidence']['transformation'][$field]=$value;
+ $r=$c::normalize_component_observation($bad)['filter_events'];
+ expect(!$r['complete']&&$r['policy_coverage_status']===($field==='state'?'failed':'unknown'),'cumulative policy drift '.$field);
+}
+$bad=$policy_batch;
+unset($bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][0]['policy_evidence']);
+expect($c::normalize_component_observation($bad)['filter_events']['policy_coverage_status']==='unknown','missing cumulative receipt');
+$bad=$policy_batch;$bad['component_instances']['filter_events']['semantic_coverage']['policy_observed']=false;
+expect($c::normalize_component_observation($bad)===null,'contradictory policy observation flag');
+echo "PRESENTATION_CUMULATIVE_POLICY: PASS independent verdict and missing or unbound receipt\n";
 echo "PRESENTATION_CUMULATIVE_SEMANTIC: PASS independent verdict, missing batches, scope, mismatch and privacy\n";
 echo "PRESENTATION_FILTER_COVERAGE: PASS terminal and partial traversal, count conservation, privacy\n";
 

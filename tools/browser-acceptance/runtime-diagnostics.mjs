@@ -7,7 +7,7 @@ import {captureNavigationHTML,observeRawHTML} from './raw-html-observation.mjs';
 import {installHierarchyObserver,collectHierarchyState,hierarchyStatus,hierarchyResponseStatus,hierarchyParentStatus} from './filter-hierarchy-observation.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus, filterSemanticCoverageStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus, filterSemanticCoverageStatus,filterPolicyCoverageStatus} from './filter-event-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments, compareListingSelectors, compareListingNativePage, compareListingPolicy, compareListingFragmentSemantics } from './listing-result-observation.mjs';
 import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus,directListingCoverageStatus} from './direct-listing-transport-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
@@ -269,6 +269,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   if(generationStatus!=='not_observed')out.add('filter','native_filter_generation_binding','page',generationStatus);
   const coverageStatus=filterCoverageStatus(filterEvents);
   if(!['not_observed','not_applicable'].includes(coverageStatus))out.add('filter','native_filter_page_coverage','page',coverageStatus);
+  const policyCoverage=filterPolicyCoverageStatus(filterEvents);
+  if(!['not_observed','not_applicable'].includes(policyCoverage))out.add('filter','native_filter_policy_coverage','page',policyCoverage);
   const semanticCoverage=filterSemanticCoverageStatus(filterEvents);
   if(!['not_observed','not_applicable'].includes(semanticCoverage))out.add('filter','native_filter_semantic_coverage','page',semanticCoverage);
   componentInstances.filter_events=filterEvents;

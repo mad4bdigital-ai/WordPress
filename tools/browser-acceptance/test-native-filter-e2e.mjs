@@ -2,17 +2,18 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile} from 'node:fs/promises';
-import {installFilterEventObserver,collectFilterEvents,filterGenerationStatus,filterCoverageStatus,filterSemanticCoverageStatus,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
-import {collectListingResults,compareListingResult,compareListingIdentity,compareListingPagination,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterGenerationStatus,filterCoverageStatus,filterSemanticCoverageStatus,filterPolicyCoverageStatus,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,compareListingPagination,compareListingSelectors,compareListingNativePage,compareListingPolicy} from './listing-result-observation.mjs';
 if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
 const require=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url);
 const {chromium}=require('playwright');
 const seed=JSON.parse(await readFile(process.env.MAD4B_FIXTURE_SEED_MANIFEST,'utf8'));
 assert.equal(seed.posts.length,5);
 const origin='https://fixture.example.test',url=origin+'/p1-native-listing/';
+const policy=process.env.MAD4B_FIXTURE_FILTER_POLICY==='1';
 const browser=await chromium.launch({headless:true});
 try{
- const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1200,height:900}});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1200,height:900},...(policy?{extraHTTPHeaders:{'X-MAD4B-Isolated-Filter-Policy':'observe'}}:{})});
  await context.routeWebSocket('**/*',s=>s.close());
  const requests=[],responses=[],errors=[];
  await context.route('**/*',async route=>{
@@ -48,6 +49,7 @@ try{
   assert.equal(events.completed,cycles);
   assert.equal(filterGenerationStatus(events),cycles?'passed':'not_observed');
   assert.equal(filterCoverageStatus(events),coverage);
+  if(policy)assert.equal(filterPolicyCoverageStatus(events),cycles?(count===0?'not_applicable':coverage):'not_observed');
   console.log(JSON.stringify({label,count,pages,completed:cycles,generation:filterGenerationStatus(events),coverage}));
   return group;
  }
@@ -72,6 +74,8 @@ try{
   add('filter','native_filter_listing_binding','page',filterListingStatus(events));
   add('filter','native_filter_generation_binding','page',filterGenerationStatus(events));
   add('filter','native_filter_page_coverage','page',filterCoverageStatus(events));
+  const policyStatus=filterPolicyCoverageStatus(events);
+  if(!['not_observed','not_applicable'].includes(policyStatus))add('filter','native_filter_policy_coverage','page',policyStatus);
   const semantic=filterSemanticCoverageStatus(events);
   if(!['not_observed','not_applicable'].includes(semantic))add('filter','native_filter_semantic_coverage','page',semantic);
   for(const row of listing.groups){
@@ -79,6 +83,10 @@ try{
    add('listing','native_listing_loop_count_parity',key,compareListingResult(row));
    add('listing','native_listing_result_identity_parity',key,compareListingIdentity(row));
    add('listing','native_listing_pagination_parity',key,compareListingPagination(row,false));
+   for(const keyName of ['post_scope','term_scope','transformation']){
+    const status=compareListingPolicy(row,keyName);
+    if(status!=='not_observed')add('listing','native_listing_policy_'+keyName,key,status);
+   }
    for(const [kind,status] of [['native_listing_selector_integrity',compareListingSelectors(row)],['native_listing_page_delta',compareListingNativePage(row)]]){
     if(status!=='not_observed')add('listing',kind,key,status);
    }
@@ -99,6 +107,7 @@ try{
  // A late change to an earlier batch's semantic binding or identity invalidates coverage.
  const lastItem=page.locator('.jet-listing-grid__items > .jet-listing-grid__item').last();
  await lastItem.evaluate(n=>n.setAttribute('data-mad4b-listing-semantic-bound','0'));
+ if(policy)assert.equal(filterPolicyCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
  assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
  await lastItem.evaluate(n=>n.setAttribute('data-mad4b-listing-semantic-bound','1'));
  assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'passed');

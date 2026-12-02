@@ -23,6 +23,20 @@ if($expected==='covered'){
  if($r['complete']||$r['semantic_coverage_status']!=='unknown')throw new RuntimeException('unbound cumulative success accepted');
 }
 
+if(($argv[3]??null)==='policy'){
+ $status=$clean['filter_events']['policy_coverage_status']??null;
+ if($status!==($expected==='empty'?'not_applicable':'passed'))throw new RuntimeException('policy coverage status mismatch');
+ if($expected==='covered'){
+  foreach($batches as $b)if(($b['policy_evidence']['transformation']['status']??null)!=='passed')throw new RuntimeException('policy batch missing');
+  $bad=$packet;unset($bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][1]['policy_evidence']);
+  $r=$c::normalize_component_observation($bad)['filter_events'];
+  if($r['complete']||$r['policy_coverage_status']!=='unknown')throw new RuntimeException('missing policy evidence accepted');
+  $bad=$packet;$bad['component_instances']['filter_events']['semantic_coverage']['groups'][0]['batches'][1]['policy_evidence']['transformation']['state']='owner_policy_mismatch';
+  $r=$c::normalize_component_observation($bad)['filter_events'];
+  if($r['complete']||$r['policy_coverage_status']!=='failed')throw new RuntimeException('policy mismatch accepted');
+ }
+ echo wp_json_encode(['policy_coverage'=>$status,'missing_and_mismatch_validation'=>$expected==='covered']).PHP_EOL;
+}
 if(!in_array($expected,['covered','empty'],true)||($group['state']??null)!==$expected)throw new RuntimeException('unexpected coverage state');
 if($expected==='empty'&&($clean['listing_results']['groups'][0]['result_count']!==0||$group['pages']!==0))throw new RuntimeException('empty evidence mismatch');
 if(!$c::store_component_observation($clean)||!$c::store_component_observation($clean))throw new RuntimeException('database readback failed');
