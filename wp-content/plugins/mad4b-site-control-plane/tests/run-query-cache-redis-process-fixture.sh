@@ -78,7 +78,9 @@ p=Path(sys.argv[1])
 raw=p.read_bytes()
 assert hashlib.sha256(raw).hexdigest() in {
  'f542d01f5845a57fd387747c0aa6451ade65b99fe673818fbf79c302b76c5d26',
- 'ca76509a1b5f866402d4e1c5c5a7484423092a265eb58d93beb24cb31d0d950a'}
+ 'ca76509a1b5f866402d4e1c5c5a7484423092a265eb58d93beb24cb31d0d950a',
+ # Reviewed packaged 7.8.1 _key() implementation; experiment only.
+ 'e30e1fceaee05f06ba085fe65a1c32c6324448c621a3bbe892434bfbfc7b25bd'}
 needle=b"private function _key( $key, $group = 'default' ) {"
 assert raw.count(needle)==1
 p.write_bytes(raw.replace(needle,needle+b"\n\t\tif ( defined( 'MAD4B_JE_ISOLATED_FIXTURE' ) && MAD4B_JE_ISOLATED_FIXTURE && ABSPATH === '/fixture-wp/' && function_exists( 'mad4b_fixture_bind_meta_key' ) ) { $key = mad4b_fixture_bind_meta_key( $key, $group ); }",1))
