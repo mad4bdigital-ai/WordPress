@@ -559,6 +559,11 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     // provider transformation on the strength of the native page.
                     $wp_scope['provider_binding']=$page_delta['state']==='EXACT_SEQUENCE'?'EXACT_SEQUENCE':'UNRESOLVED';
                 }
+                $term_ids=$depth===0&&!$previous['cached']&&($query->query_type??null)==='terms'&&
+                    in_array($state,['AVAILABLE','EMPTY'],true)?self::destination_render_ids($items):null;
+                $term_scope=$depth===0&&!$previous['cached']&&!$previous['ambiguous']?($previous['native_term_scope']??null):null;
+                if($term_scope!==null)$term_scope['provider_binding']=$term_ids!==null&&$term_ids===($previous['native_term_ids']??null)?'EXACT_SEQUENCE':'UNRESOLVED';
+                unset($previous['native_term_scope'],$previous['native_term_ids']);
                 unset($previous['native_wp_scope']);
                 unset($previous['include_scope']);
                 unset($previous['term_policy_entry']);
@@ -568,7 +573,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 unset($previous['wp_selectors']);
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
                     'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,
-                    'public_post_ids'=>$ids,'selector_observation'=>$selector,'native_page_delta'=>$page_delta,'policy_observation'=>$policy_observation,'include_scope_observation'=>$include_observation,'native_wp_scope_observation'=>$wp_scope]);
+                    'public_post_ids'=>$ids,'selector_observation'=>$selector,'native_page_delta'=>$page_delta,'policy_observation'=>$policy_observation,'include_scope_observation'=>$include_observation,'native_wp_scope_observation'=>$wp_scope,'native_term_scope_observation'=>$term_scope,'destination_term_ids'=>$term_ids]);
             }
         }
         return $items; // never alter the provider's result
@@ -581,6 +586,26 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             !in_array($row['state']??null,['AVAILABLE','EMPTY'],true))return false;
         $ids=self::public_post_result_ids($items);
         return $ids!==null&&$ids===($row['public_post_ids']??null);
+    }
+
+    /** Bind both native taxonomy identity and the public rendered term ID. */
+    private static function destination_render_ids($items):?array {
+        if(self::destination_term_ids($items)===null||!function_exists('is_taxonomy_viewable')||!is_taxonomy_viewable('destinations'))return null;
+        $ids=[];
+        foreach($items as $item){
+            if(!is_int($item->term_id??null)||$item->term_id<1)return null;
+            $ids[]=$item->term_taxonomy_id.':'.$item->term_id;
+        }
+        return $ids;
+    }
+
+    public static function term_policy_loop_matches(object $query,int $sequence,$items):bool {
+        $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
+        if(!is_array($row)||($row['sequence']??null)!==$sequence||($row['depth']??null)!==0||
+            !in_array($row['state']??null,['AVAILABLE','EMPTY'],true)||($query->query_type??null)!=='terms'||
+            !function_exists('is_taxonomy_viewable')||!is_taxonomy_viewable('destinations'))return false;
+        $ids=self::destination_render_ids($items);
+        return $ids!==null&&$ids===($row['destination_term_ids']??null);
     }
 
     /** Request-local observation; never infer association from ID or timing. */
@@ -638,6 +663,12 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $row['native_page_delta']=$execution['native_page_delta']??null;
             $row['policy_observation']=$execution['policy_observation']??null;
             $row['native_wp_scope_observation']=$row['result_identity']['state']==='EXACT_SEQUENCE'?($execution['native_wp_scope_observation']??null):null;
+            $row['term_result_identity']=self::compare_result_ids($execution['destination_term_ids']??null,
+                ($query->query_type??null)==='terms'?self::destination_render_ids($items):null);
+            $row['native_term_scope_observation']=$row['term_result_identity']['state']==='EXACT_SEQUENCE'?($execution['native_term_scope_observation']??null):null;
+            $row['term_policy_observation']=$row['term_result_identity']['state']==='EXACT_SEQUENCE'?($execution['policy_observation']??null):null;
+            $row['term_include_scope_observation']=$row['term_result_identity']['state']==='EXACT_SEQUENCE'?($execution['include_scope_observation']??null):null;
+
         }
         self::$listing_queries[$render]=$row;
         return $items;
@@ -673,7 +704,9 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             'native_page'=>$row['native_page']??null,'native_pages'=>$row['native_pages']??null,
             'count_matches'=>$row['count']===$row['query_count'],'certifies_behavior'=>false,
             'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null),
-            'selector_observation'=>$row['selector_observation']??null,'native_page_delta'=>$row['native_page_delta']??null,'policy_observation'=>$row['policy_observation']??null,'native_wp_scope_observation'=>$row['native_wp_scope_observation']??null];
+            'selector_observation'=>$row['selector_observation']??null,'native_page_delta'=>$row['native_page_delta']??null,'policy_observation'=>$row['policy_observation']??null,'native_wp_scope_observation'=>$row['native_wp_scope_observation']??null,
+            'term_result_identity'=>$row['term_result_identity']??self::compare_result_ids(null,null),
+            'native_term_scope_observation'=>$row['native_term_scope_observation']??null,'term_policy_observation'=>$row['term_policy_observation']??null,'term_include_scope_observation'=>$row['term_include_scope_observation']??null];
     }
 
     /** Callers capture this token at the exact native execution they consume.
@@ -685,7 +718,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Only a request-local completed execution, not a query definition or cached global. */
     public static function query_observation(object $query): ?array {
         $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
-        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation','native_page_delta','policy_observation','include_scope_observation','native_wp_scope_observation'])):null;
+        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation','native_page_delta','policy_observation','include_scope_observation','native_wp_scope_observation','native_term_scope_observation'])):null;
     }
 
     public static function query_data(array $component,array $context): array {

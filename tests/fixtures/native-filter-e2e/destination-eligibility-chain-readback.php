@@ -112,6 +112,53 @@ try{
         if($a::native_wp_scope_observation($native)!==null)throw new RuntimeException('stale native receipt');
     }
     remove_filter('get_terms',$capture,PHP_INT_MAX);
+    // Native Terms_Query item execution versus its internal pagination census.
+    $consumer=MAD4B_SCP_Native_Query_Consumers::class;$consumer::register();
+    foreach(['plain','paginated','empty','late-native','late-provider','late-consumer','late-loop'] as $mode){
+        $query=new $class(['id'=>997,'type'=>'terms','query_id'=>'mad4b-home-authorized-states-cities','cache_query'=>false,
+            'query'=>['taxonomy'=>['destinations'],'include'=>$mode==='empty'?[$terms['child']]:[$terms['a'],$terms['b']],
+            'hide_empty'=>false,'fields'=>'all','orderby'=>'include']+($mode==='paginated'?['number_per_page'=>1]:[])]);
+        $render=(object)['listing_query_id'=>997,'query_vars'=>['request'=>['query_id'=>997],'page'=>1,'pages'=>1]];
+        $a::listing_query_bound($query,[],$render);
+        $native_fault=static function($items,$tax,$args,$q)use($mode,$terms){
+            if($mode==='late-native'&&($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities'&&count($items)===2)
+                return array_reverse($items);
+            return $items;
+        };
+        // This callback is registered AFTER the observer at the same priority.
+        add_filter('get_terms',$native_fault,PHP_INT_MAX,4);
+        $provider_fault=static function($items,$q)use($mode,$query){
+            return $mode==='late-provider'&&$q===$query?array_reverse($items):$items;
+        };
+        add_filter('jet-engine/query-builder/query/items',$provider_fault,1600,2);
+        $items=$query->get_items();
+        remove_filter('get_terms',$native_fault,PHP_INT_MAX);remove_filter('jet-engine/query-builder/query/items',$provider_fault,1600);
+        $scope=$a::query_observation($query)['native_term_scope_observation'];
+        $binding=in_array($mode,['late-native','late-provider'],true)?'UNRESOLVED':'EXACT_SEQUENCE';
+        if(($scope['state']??null)!=='OWNER_SCOPE_MATCH'||$scope['provider_binding']!==$binding)throw new RuntimeException('term provider '.$mode.' '.json_encode($scope));
+        if($mode==='paginated'&&$scope['returned_count']!==1)throw new RuntimeException('count helper misbound');
+        $a::listing_query_consumed($mode==='late-consumer'?array_reverse($items):$items,[],$render);
+        $receipt=$a::listing_query_observation($render,$a::listing_observation_ordinal($render));
+        $match=$mode!=='late-consumer';
+        if(($receipt['term_result_identity']['state']==='EXACT_SEQUENCE')!==$match||
+            ($receipt['native_term_scope_observation']['provider_binding']??null)!==($match?$binding:null))throw new RuntimeException('term listing '.$mode);
+        if($a::term_policy_loop_matches($query,$receipt['execution_sequence'],$items)!==true)throw new RuntimeException('term loop mismatch');
+        $attrs=$consumer::attributes([],[],$render);
+        $marked=in_array('data-mad4b-query-term-scope-state="owner_scope_match"',$attrs,true);
+        if($marked!==($match&&$binding==='EXACT_SEQUENCE'))throw new RuntimeException('term container marker '.$mode);
+        $loop=$mode==='late-loop'?array_reverse($items):$items;
+        $consumer::loop_items($loop,[],$render);
+        $bound=0;
+        foreach($loop as $i=>$item){
+            $attr=$consumer::item_attributes([],$item,$i,$render,false);
+            if(($attr['data-mad4b-listing-term-policy-bound']??null)==='1')$bound++;
+        }
+        if($bound!==($marked&&$mode!=='late-loop'?count($items):0))throw new RuntimeException('term loop marker '.$mode);
+        $consumer::finish($render);
+        echo wp_json_encode(['mode'=>'term-provider-'.$mode,'binding'=>$scope['provider_binding'],'native_count'=>$scope['returned_count'],
+            'term_identity'=>$receipt['term_result_identity']['state'],'container_marked'=>$marked,'bound_items'=>$bound]).PHP_EOL;
+    }
+
 
 }finally{
     $GLOBALS['wp_query']=$previous_wp_query;

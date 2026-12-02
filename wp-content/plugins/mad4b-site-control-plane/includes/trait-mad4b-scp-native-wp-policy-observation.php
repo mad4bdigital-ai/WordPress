@@ -76,12 +76,43 @@ trait MAD4B_SCP_Native_WP_Policy_Observation {
         }
         // Discard private decisions and IDs; repeated endpoints cannot qualify.
         self::$native_wp_policy_rows[$query]=['state'=>'FINISHED','term'=>$term,'receipt'=>$result,
-            'endpoint_ids'=>$term?self::destination_term_ids($items):self::public_post_result_ids($items),'consumed'=>false];
+            'endpoint_ids'=>$term?self::destination_render_ids($items):self::public_post_result_ids($items),'consumed'=>false];
     }
 
     public static function native_wp_policy_terms($items,$taxonomies,$args,$query){
-        self::native_wp_policy_finish($items,$query,true);return $items;
+        self::native_wp_policy_finish($items,$query,true);
+        // No provider-object hook exists for native Terms_Query. The exact
+        // direct call from its item method is observable in this stack.
+        // Reject count helpers, nested term calls and unknown provider paths.
+        if(!is_object($query)||self::$native_wp_policy_rows===null||!isset(self::$native_wp_policy_rows[$query]))return $items;
+        $frames=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS|DEBUG_BACKTRACE_PROVIDE_OBJECT,12);
+        self::bind_native_term_scope_from_stack($items,$query,$frames);
+        return $items;
     }
+    private static function bind_native_term_scope_from_stack($items,$native,array $frames):void {
+        if(!$native instanceof WP_Term_Query||self::$native_wp_policy_rows===null||self::$query_results===null)return;
+        $receipt=self::$native_wp_policy_rows[$native]??null;
+        if(!is_array($receipt)||$receipt['state']!=='FINISHED'||!$receipt['term']||$receipt['consumed'])return;
+        $provider=null;
+        foreach($frames as $i=>$frame){
+            if(($frame['function']??null)!=='get_terms'||isset($frame['class']))continue;
+            $caller=$frames[$i+1]??[];
+            if(($caller['function']??null)!=='_get_items'||($caller['class']??null)!=='Jet_Engine\\Query_Builder\\Queries\\Terms_Query')return;
+            $provider=$caller['object']??null;break;
+        }
+        if(!is_object($provider)||!is_a($provider,'Jet_Engine\\Query_Builder\\Queries\\Terms_Query'))return;
+        $row=self::$query_results[$provider]??null;
+        if(!is_array($row)||$row['state']!=='PENDING'||$row['depth']!==1||$row['cached']||$row['ambiguous'])return;
+        $ids=self::destination_render_ids($items);
+        $receipt['consumed']=true;self::$native_wp_policy_rows[$native]=$receipt;
+        if(array_key_exists('native_term_scope',$row)||$ids===null||$ids!==$receipt['endpoint_ids']){
+            $row['native_term_scope']=null;$row['native_term_ids']=null;
+        }else{
+            $row['native_term_scope']=$receipt['receipt'];$row['native_term_ids']=$ids;
+        }
+        self::$query_results[$provider]=$row;
+    }
+
     public static function native_wp_policy_posts($items,$query){
         self::native_wp_policy_finish($items,$query,false);return $items;
     }

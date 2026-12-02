@@ -959,3 +959,30 @@ receipt. The second replaces the sole eligible result with an
 ineligible transport after the provider policy; the marker is absent
 and independent selector integrity fails despite the unchanged count.
 The other three existing browser scenarios continue to pass.
+
+### Native destination term scope to provider and loop
+
+JetEngine Terms_Query does not expose a native term-query object hook.
+At the observed get_terms endpoint, a bounded argument-free stack
+sample binds the exact active provider only when global get_terms is
+called directly from Terms_Query::_get_items. Count helpers, indirect
+calls, unrelated providers, ambiguous and cached executions are not
+qualified. The observer never invokes the provider or a second query.
+Its typed public destination identities include both term taxonomy ID
+and term ID. The provider output and listing consumption must preserve
+the exact ordered endpoint sequence to carry the native scope receipt.
+The container scope marker is separate from per-item loop binding;
+the latter requires the exact loop sequence and public rendered item
+identity. Neither marker certifies browser or cumulative AJAX parity.
+Direct fragments and transformed term scopes remain unqualified.
+
+The extended isolated destination eligibility readback exercises real
+Terms_Query and WP_Term_Query instances, plus actual consumer methods
+with a synthetic renderer. Plain, paginated, and legitimate empty
+queries bind; the paginated case binds the one returned term rather
+than the two-term internal count helper. Reordering after the native
+endpoint, after provider entry, at listing consumption, or in the loop
+invalidates the corresponding binding. The loop fault preserves the
+earlier container receipt but emits zero bound-item markers. No
+browser DOM verdict, full SQL verification or pagination certification
+is issued. The existing fixture removes its synthetic records and image.

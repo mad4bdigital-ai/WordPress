@@ -105,6 +105,20 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $attributes[]='data-mad4b-query-wp-scope-returned="'.(string)$wp_scope['returned_count'].'"';
             $attributes[]='data-mad4b-query-wp-scope-outside="'.(string)$wp_scope['outside_count'].'"';
         }
+        // Term scope uses typed taxonomy identity, separate from the post
+        // semantic contract. The loop must still match before binding items.
+        $term_scope=$receipt['native_term_scope_observation']??null;
+        if(is_array($term_scope)&&($term_scope['provider_binding']??null)==='EXACT_SEQUENCE'&&
+            in_array($term_scope['state'],['OWNER_SCOPE_MATCH','OWNER_SCOPE_MISMATCH'],true)&&
+            $term_scope['policy']==='home_destination_include.v1'&&$term_scope['returned_count']===$receipt['count']&&
+            $receipt['term_result_identity']['state']==='EXACT_SEQUENCE'){
+            $attributes[]='data-mad4b-query-term-scope-state="'.strtolower($term_scope['state']).'"';
+            $attributes[]='data-mad4b-query-term-scope-kind="home_destination_include"';
+            $attributes[]='data-mad4b-query-term-scope-allowed="'.(string)$term_scope['allowed_count'].'"';
+            $attributes[]='data-mad4b-query-term-scope-returned="'.(string)$term_scope['returned_count'].'"';
+            $attributes[]='data-mad4b-query-term-scope-outside="'.(string)$term_scope['outside_count'].'"';
+            $loop=self::$loops[$renderer];$loop['term_policy_sequence']=$receipt['execution_sequence'];self::$loops[$renderer]=$loop;
+        }
         // Delta is a diagnostic, not a verdict: native result filters can
         // intentionally remove, inject or reorder items before listing.
         $delta=$receipt['native_page_delta']??null;
@@ -194,7 +208,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
             }
             $semantic=isset($loop['semantic_sequence'])&&$loop['count']===null&&
                 MAD4B_SCP_Native_Presentation_Adapters::semantic_loop_matches($loop['query'],$loop['semantic_sequence'],$filtered);
-            self::$loops[$renderer]=array_replace($loop,['count'=>$count,'identities'=>$ids,'position'=>0,'semantic_bound'=>$semantic]);
+            $term_bound=isset($loop['term_policy_sequence'])&&$loop['count']===null&&
+                MAD4B_SCP_Native_Presentation_Adapters::term_policy_loop_matches($loop['query'],$loop['term_policy_sequence'],$filtered);
+            self::$loops[$renderer]=array_replace($loop,['count'=>$count,'identities'=>$ids,'position'=>0,'semantic_bound'=>$semantic,'term_policy_bound'=>$term_bound]);
         }
         return $items;
     }
@@ -326,6 +342,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 if($actual===$expected&&!empty($loop['semantic_bound'])&&
                     MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])===$loop['semantic_sequence'])
                     $attributes['data-mad4b-listing-semantic-bound']='1';
+                if($actual===$expected&&$expected['kind']==='term'&&!empty($loop['term_policy_bound'])&&
+                    MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])===$loop['term_policy_sequence'])
+                    $attributes['data-mad4b-listing-term-policy-bound']='1';
                 if($fragment!==null&&isset($attributes['data-mad4b-listing-semantic-bound'],$loop['fragment_semantic'])){
                     $sem=$loop['fragment_semantic'];$s=$sem['selector'];$d=$sem['delta'];
                     $attributes['data-mad4b-fragment-query-count']=(string)$sem['query_count'];
