@@ -91,6 +91,8 @@ jobs:
           set -euo pipefail
           php -l wp-content/plugins/mad4b-jetengine/core/class-row-context-options.php
           php wp-content/plugins/mad4b-jetengine/tests/row-context-options.php
+          php wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.php
+          node wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.test.js
 
       - name: Verify discovery and reversible adapter contracts
         shell: bash

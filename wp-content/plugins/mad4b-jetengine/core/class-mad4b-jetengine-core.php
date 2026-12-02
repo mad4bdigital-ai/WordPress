@@ -5,7 +5,7 @@ defined('ABSPATH') || exit;
  * Install a module by adding modules/{slug}/module.php; no hard-coded loader changes.
  */
 final class MAD4B_JetEngine_Core_V1 {
-    const VERSION = '1.0.1';
+    const VERSION = '1.0.2';
     const OPTION = 'mad4b_jetengine_module_flags_v1';
     private static string $root = '';
     private static array $modules = [];
@@ -50,6 +50,8 @@ final class MAD4B_JetEngine_Core_V1 {
         self::$booted = true;
         self::$root = $root;
         require_once __DIR__ . '/class-row-context-options.php';
+        require_once __DIR__ . '/class-reactive-row-options.php';
+        MAD4B_JetEngine_Reactive_Row_Options_V1::boot();
         self::$modules = self::discover();
         $pending = self::$modules;
         $attempts = 0;
