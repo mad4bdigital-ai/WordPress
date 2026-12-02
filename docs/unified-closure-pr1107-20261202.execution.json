@@ -608,6 +608,21 @@
             "fb4a7492ca934fb7b97967bfa548aa12"
           ],
           "next_action": "Assess remaining historical workspace gaps and exact readiness evaluation before closure."
+        },
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Targeted behavior fixture verification",
+          "result_counts": {
+            "new_invocations_pass": 105,
+            "cumulative_company_runtime_invocations_pass": 160
+          },
+          "receipt_ids": [
+            "c7bb1296885749e98a15d815759b2d0c",
+            "263be432315c41e69551a2101a2c272c",
+            "700adcd3601e4764ab39003660bbf837",
+            "f6a1d5a762bf4f7db4fd089cb9ac3d85"
+          ],
+          "next_action": "Run complete exact-head readiness matrix; historical source coverage inventory remains outstanding."
         }
       ],
       "blocker": "Full readiness matrix and remaining historical source/fixture coverage not yet evaluated at exact candidate; two identified lease source gaps now reviewed after exact original tests passed.",
@@ -854,6 +869,36 @@
           },
           "independent_readback": "Both test jobs completed exit 0, empty stderr. Exact HEAD and clean tracked state preflights succeeded. Combined output includes legacy redirect, canonical rate, geography, semantic activity, asset/lifecycle ownership and all brand/provider checks.",
           "next_action": "Run remaining Company Runtime Capability Contract fixture groups and mixed-version native integration; keep O01 OPEN pending dependency and live qualification."
+        },
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Remaining Company Runtime Capability Contract functional fixture groups, PHP 8.5.12 exact tracked checkout; no live integration or PHP 8.3 claim",
+          "receipt_ids": [
+            "c7bb1296885749e98a15d815759b2d0c",
+            "263be432315c41e69551a2101a2c272c",
+            "700adcd3601e4764ab39003660bbf837",
+            "f6a1d5a762bf4f7db4fd089cb9ac3d85"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "company_core_parity_pass": 1,
+            "tour_layout_ownership_pass": 1,
+            "tour_layout_loader_modes_pass": 3,
+            "rate_authoring_modes_pass": 6,
+            "company_capability_modes_pass": 16,
+            "global_offer_owner_modes_pass": 4,
+            "component_price_loader_modes_pass": 7,
+            "presentation_projection_modes_pass": 34,
+            "native_service_policy_pass": 1,
+            "booking_form6_modes_pass": 32,
+            "total_new_invocations_pass": 105,
+            "prior_native_presentation_invocations_pass": 55,
+            "cumulative_invocations_pass": 160
+          },
+          "independent_readback": "Three functional jobs completed exit 0. Python parity test wrote normal unittest OK to stderr; other two jobs empty stderr. Preflight exact HEAD and clean tracked checkout. Prior 55 modes tested on earlier source-identical checkout; intervening commit only execution ledger.",
+          "next_action": "Complete PHP syntax receipt 31a42bb8e1b74e5c8b9ad974a78a0f38 (last observed running, 61 successful lint lines, subsequent status read failed internally). Execute exact readiness matrix and actual provider-version integration. Do not mark full CI or live certification."
         }
       ],
       "blocker": null,
@@ -1023,7 +1068,38 @@
       ],
       "acceptance": "Re-run focused PHP 7.4 lint and supported modern PHP, real WordPress/MariaDB/Chromium integration and provider contract tests on candidate. Include data loss/rollback/concurrency, full browser lifecycle, actual company independence; incorporate required tests into existing CI.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Focused Company Runtime contract fixtures on PHP 8.5.12; additional PHP versions and real integration still outstanding",
+          "receipt_ids": [
+            "c7bb1296885749e98a15d815759b2d0c",
+            "263be432315c41e69551a2101a2c272c",
+            "700adcd3601e4764ab39003660bbf837",
+            "f6a1d5a762bf4f7db4fd089cb9ac3d85"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "company_core_parity_pass": 1,
+            "tour_layout_ownership_pass": 1,
+            "tour_layout_loader_modes_pass": 3,
+            "rate_authoring_modes_pass": 6,
+            "company_capability_modes_pass": 16,
+            "global_offer_owner_modes_pass": 4,
+            "component_price_loader_modes_pass": 7,
+            "presentation_projection_modes_pass": 34,
+            "native_service_policy_pass": 1,
+            "booking_form6_modes_pass": 32,
+            "total_new_invocations_pass": 105,
+            "prior_native_presentation_invocations_pass": 55,
+            "cumulative_invocations_pass": 160
+          },
+          "independent_readback": "Three functional jobs completed exit 0. Python parity test wrote normal unittest OK to stderr; other two jobs empty stderr. Preflight exact HEAD and clean tracked checkout. Prior 55 modes tested on earlier source-identical checkout; intervening commit only execution ledger.",
+          "next_action": "Complete PHP syntax receipt 31a42bb8e1b74e5c8b9ad974a78a0f38 (last observed running, 61 successful lint lines, subsequent status read failed internally). Execute exact readiness matrix and actual provider-version integration. Do not mark full CI or live certification."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP2",
       "required_by_release_dependency_closure": true
