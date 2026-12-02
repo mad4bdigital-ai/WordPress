@@ -19,30 +19,55 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
         return [ 5, 'P5', 'other', 'not_assigned_to_priority' ];
     }
 
+    /** Preserve provider-owned rule paths without interpreting route eligibility. */
+    private static function condition_evidence($rules): array {
+        $entries = []; $unknown = 0;
+        if (!is_array($rules)) return ['rules'=>[], 'unknown_count'=>1];
+        foreach ($rules as $rule) {
+            if (!is_string($rule) || strlen($rule)>512 ||
+                !preg_match('~^(include|exclude)/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)$~D',$rule,$m)) {
+                ++$unknown; continue;
+            }
+            $path=explode('/',$m[2]);
+            $entries[]=['effect'=>$m[1],'path'=>$path,'source_rule'=>$rule];
+        }
+        return ['rules'=>$entries,'unknown_count'=>$unknown];
+    }
+
+    /** Collect typed literal references; dynamic bindings are unresolved evidence. */
+    private static function literal_reference($value): int {
+        if ((!is_int($value)&&!is_string($value)) || !preg_match('/^[1-9][0-9]*$/D',(string)$value)) return 0;
+        $id=(int)$value;
+        return (string)$id===(string)$value?$id:0;
+    }
+
     private static function flatten( array $items, array &$out, int &$total, array &$signals,
-        array $path = [], int $depth = 0 ): void {
-        if ( $depth > 35 ) return;
+        array $path = [], int $depth = 0, ?bool &$incomplete = null ): void {
+        if ( $depth > 35 ) { $incomplete = true; return; }
         foreach ( $items as $i => $node ) {
-            if ( ! is_array( $node ) ) continue;
+            if ( ! is_array( $node ) ) { $incomplete = true; continue; }
             ++$total;
             $ordinal_path = array_merge( $path, [ (int) $i + 1 ] );
             $s = $node['settings'] ?? [];
             if ( ! is_array( $s ) ) $s = [];
-            $is_conditional = ! empty( $s['jedv_enabled'] );
             $widget = (string) ( $node['widgetType'] ?? '' );
             $name = $widget ?: (string) ( $node['elType'] ?? 'unknown' );
             $jet_enabled = filter_var( $s['jedv_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN );
+            $is_conditional = $jet_enabled;
             $jet_rules = (array) ( $s['jedv_conditions'] ?? [] );
             $has_filter_ui = str_starts_with( $widget, 'jet-smart-filters-' );
             $is_listing = in_array( $widget, [ 'jet-listing-grid', 'jet-listing-dynamic-listing' ], true );
             $has_display_config = ! empty( $s['display_condition_list'] );
+            $query_switch_dynamic = $widget === 'jet-listing-grid' && !empty($s['__dynamic__']['custom_query']);
+            $query_enabled = $widget === 'jet-listing-grid' && !$query_switch_dynamic && filter_var($s['custom_query']??false,FILTER_VALIDATE_BOOLEAN);
+            $query_reference_saved = $widget === 'jet-listing-grid' && (!empty($s['custom_query_id']) || !empty($s['__dynamic__']['custom_query_id']));
             $signals['jet_visibility_active'] += $jet_enabled ? 1 : 0;
             $signals['jet_visibility_saved_rules'] += count( $jet_rules );
             $signals['jet_visibility_inactive_config'] += ! $jet_enabled && count( $jet_rules ) > 0 ? 1 : 0;
             $signals['display_condition_configured'] += $has_display_config ? 1 : 0;
             $signals['smart_filter_widgets'] += $has_filter_ui ? 1 : 0;
             $signals['listing_widgets'] += $is_listing ? 1 : 0;
-            $signals['query_builder_bindings'] += ! empty( $s['custom_query_id'] ) ? 1 : 0;
+            $signals['query_builder_bindings'] += $query_enabled && $query_reference_saved ? 1 : 0;
             $signals['filter_provider_bindings'] += $has_filter_ui && ! empty( $s['content_provider'] ) ? 1 : 0;
 
             if ( count( $out ) < self::MAX_ITEMS_PER_TEMPLATE ) {
@@ -65,7 +90,8 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
                         $has_display_config ? 'other_display_condition_settings_saved_unverified' : null,
                         $has_filter_ui ? 'jetsmartfilters_interactive_provider' : null,
                         $is_listing ? 'jetengine_listing' : null,
-                        ! empty( $s['custom_query_id'] ) ? 'jetengine_query_builder_reference' : null,
+                        $query_enabled && $query_reference_saved ? 'jetengine_query_builder_reference' : null,
+                        !$query_enabled && !$query_switch_dynamic && $query_reference_saved ? 'jetengine_query_saved_inactive' : null,
                     ] ) ),
                     'provider_condition_count' => $jet_enabled ? count( $jet_rules ) : 0,
                     'saved_condition_count' => count( $jet_rules ),
@@ -102,14 +128,51 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
                 }
                 if ( 'template' === $widget ) $entry['template_dependency'] = absint( $s['template_id'] ?? 0 );
                 if ( 'jet-listing-grid' === $widget ) {
-                    $entry['query_dependency'] = absint( $s['custom_query_id'] ?? 0 );
+                    $entry['query_dependency'] = $query_enabled && empty($s['__dynamic__']['custom_query_id']) ? self::literal_reference($s['custom_query_id']??null) : 0;
                     $entry['template_dependency'] = absint( $s['lisitng_id'] ?? 0 );
+                }
+                $entry['typed_dependencies'] = [];
+                $entry['dependency_unresolved'] = false;
+                $add_reference=static function(string $kind,string $key)use(&$entry,$s):void {
+                    $id=self::literal_reference($s[$key]??null);
+                    if(!empty($s['__dynamic__'][$key]))$entry['dependency_unresolved']=true;
+                    elseif($id)$entry['typed_dependencies'][]=['kind'=>$kind,'id'=>$id,'setting'=>$key];
+                    elseif(!empty($s[$key]))$entry['dependency_unresolved']=true;
+                };
+                if($widget==='template')$add_reference('elementor_template','template_id');
+                if($is_listing)$add_reference('jetengine_listing','lisitng_id');
+                if($query_switch_dynamic)$entry['dependency_unresolved']=true;
+                elseif($query_enabled){
+                    $add_reference('jetengine_query','custom_query_id');
+                    if(!$query_reference_saved)$entry['dependency_unresolved']=true;
+                }
+                if($widget==='shortcode' && is_string($s['shortcode']??null)){
+                    if(!empty($s['__dynamic__']['shortcode']))$entry['dependency_unresolved']=true;
+                    elseif(preg_match('/^\s*\[elementor-template\s+id\s*=\s*(?:"([1-9][0-9]*)"|\'([1-9][0-9]*)\'|([1-9][0-9]*))\s*\]\s*$/D',$s['shortcode'],$m)){
+                        $id=self::literal_reference($m[1]?:($m[2]?:$m[3]));
+                        if($id)$entry['typed_dependencies'][]=['kind'=>'elementor_template','id'=>$id,'setting'=>'shortcode'];
+                    }
+                }
+                if($has_filter_ui){
+                    if(!empty($s['__dynamic__']['filter_id']))$entry['dependency_unresolved']=true;
+                    else foreach((array)($s['filter_id']??[]) as $value){
+                        $id=self::literal_reference($value);
+                        if($id)$entry['typed_dependencies'][]=['kind'=>'jetsmartfilters_filter','id'=>$id,'setting'=>'filter_id'];
+                        elseif(!empty($value))$entry['dependency_unresolved']=true;
+                    }
+                }
+                if($jet_enabled)foreach($jet_rules as $rule){
+                    if(!is_array($rule)){$entry['dependency_unresolved']=true;continue;}
+                    $value=$rule['query_id']??null;
+                    $id=self::literal_reference($value);
+                    if($id)$entry['typed_dependencies'][]=['kind'=>'jetengine_query','id'=>$id,'setting'=>'jedv_conditions.query_id'];
+                    elseif(!empty($value))$entry['dependency_unresolved']=true;
                 }
                 // Never infer device-specific physical Y positions from stored Elementor JSON.
                 $out[] = $entry;
             }
             if ( ! empty( $node['elements'] ) && is_array( $node['elements'] ) )
-                self::flatten( $node['elements'], $out, $total, $signals, $ordinal_path, $depth + 1 );
+                self::flatten( $node['elements'], $out, $total, $signals, $ordinal_path, $depth + 1, $incomplete );
         }
     }
 
@@ -148,13 +211,21 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
                 foreach ( (array) $tr as $x ) $translations[(int) $x['element_id']] = $x;
             }
         }
+        // WPML source_language_code is the source identity, not the
+        // highest document ID. Do not inherit across conflicting origins.
         $groups = [];
         foreach ( $rows as $row ) {
             $id = (int) $row['ID'];
-            $conditions = maybe_unserialize( $row['conditions_data'] ?? '' );
-            $trid = (int) ( $translations[$id]['trid'] ?? 0 );
-            if ( $trid && is_array( $conditions ) && $conditions )
-                $groups[$trid] = $id;
+            $translation = $translations[$id] ?? [];
+            $trid = (int) ( $translation['trid'] ?? 0 );
+            if ( ! $trid || ! array_key_exists( 'source_language_code', $translation )
+                 || $translation['source_language_code'] !== null
+                 || empty( $translation['language_code'] ) ) continue;
+            $groups[$trid][$id] = [
+                'type' => (string) $row['template_type'],
+                'language' => (string) $translation['language_code'],
+                'conditions' => maybe_unserialize( $row['conditions_data'] ?? '' ),
+            ];
         }
         $templates = [];
         $assigned = 0; $translated = 0; $unassigned = 0;
@@ -162,10 +233,23 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
             $id = (int) $row['ID'];
             $type = (string) $row['template_type'];
             $rank = self::stage( $type );
-            $conditions = maybe_unserialize( $row['conditions_data'] ?? '' );
-            $conditions = is_array( $conditions ) ? array_values( array_filter( $conditions, 'is_string' ) ) : [];
+            $stored_conditions = maybe_unserialize( $row['conditions_data'] ?? '' );
+            $conditions = is_array( $stored_conditions ) ? array_values( array_filter( $stored_conditions, 'is_string' ) ) : [];
             $trid = (int) ( $translations[$id]['trid'] ?? 0 );
-            $anchor = $trid && isset( $groups[$trid] ) ? (int) $groups[$trid] : 0;
+            $anchor = 0;
+            $origins = $groups[$trid] ?? [];
+            if ( ! $truncated && count( $origins ) === 1 && ($stored_conditions==='' || $stored_conditions===[] || $stored_conditions===null) ) {
+                $source_id = (int) array_key_first( $origins );
+                $source = $origins[$source_id];
+                $source_conditions = $source['conditions'];
+                if ( $source_id !== $id && $source['type'] === $type
+                     && ! empty( $translations[$id]['language_code'] )
+                     && $translations[$id]['language_code'] !== $source['language']
+                     && ( $translations[$id]['source_language_code'] ?? null ) === $source['language']
+                     && is_array( $source_conditions ) && $source_conditions
+                     && self::condition_evidence($source_conditions)['unknown_count'] === 0 )
+                    $anchor = $source_id;
+            }
             $state = $conditions ? 'assigned_by_theme_builder'
                 : ( $anchor && $anchor !== $id ? 'translation_of_assigned_template' : 'unassigned' );
             if ( 'assigned_by_theme_builder' === $state ) ++$assigned;
@@ -179,7 +263,19 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
                 'smart_filter_widgets' => 0, 'listing_widgets' => 0,
                 'query_builder_bindings' => 0, 'filter_provider_bindings' => 0,
             ];
-            if ( is_array( $tree ) ) self::flatten( $tree, $preview, $total, $signals );
+            $incomplete = ! is_array( $tree );
+            if ( is_array( $tree ) ) self::flatten( $tree, $preview, $total, $signals, [], 0, $incomplete );
+            $rules = self::condition_evidence($stored_conditions === '' ? [] : $stored_conditions);
+            $inherited_rules = $anchor ? self::condition_evidence($source_conditions) : ['rules'=>[], 'unknown_count'=>0];
+            $dependencies=[];
+            $unresolved=false;
+            foreach($preview as $item){
+                $unresolved=$unresolved||!empty($item['dependency_unresolved']);
+                foreach($item['typed_dependencies'] as $dependency){
+                    $key=$dependency['kind'].':'.$dependency['id'];
+                    $dependencies[$key]=['kind'=>$dependency['kind'],'id'=>$dependency['id']];
+                }
+            }
             $templates[] = [
                 'document_id' => $id,
                 'name' => sanitize_text_field( (string) $row['post_title'] ),
@@ -189,10 +285,15 @@ final class MAD4B_SCP_Theme_Builder_Priority_Plan {
                 'assignment_source_id' => $conditions ? $id : $anchor,
                 'language' => sanitize_key( (string) ( $translations[$id]['language_code'] ?? '' ) ),
                 'condition_count' => $conditions ? count( $conditions ) : 0,
+                'condition_evidence' => $rules,
+                'inherited_condition_evidence' => $conditions ? ['rules'=>[], 'unknown_count'=>0] : $inherited_rules,
+                'typed_dependencies' => array_values($dependencies),
+                'dependency_inventory_partial' => $incomplete || $total>count($preview) || $unresolved,
+
                 'node_total' => $total,
                 'provider_discovery' => $signals,
                 'top_to_bottom' => $preview,
-                'preview_truncated' => $total > count( $preview ),
+                'preview_truncated' => $incomplete || $total > count( $preview ),
                 'priority_is_candidate' => true,
                 'route_eligibility_verified' => false,
                 'visual_y_verified' => false,

@@ -216,6 +216,48 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         }
     }
 
+    /** Passive provider diagnostics. Frontend-only hooks cannot be judged
+     * absent by an admin or CLI request. No provider configuration is changed. */
+    public static function translation_readiness(): array {
+        $report=['contract'=>'mad4b.presentation-translation-readiness.v1',
+            'state'=>'not_applicable','wpml_active'=>defined('ICL_SITEPRESS_VERSION'),
+            'elementor_pro_active'=>defined('ELEMENTOR_PRO_VERSION'),
+            'string_translation_loaded'=>defined('WPML_ST_VERSION'),
+            'template_translatable'=>null,'active_languages'=>[],
+            'default_language'=>null,'location_translation_hook'=>null,
+            'frontend_context'=>false,'findings'=>[],
+            'runtime_selection_verified'=>false,'authorizing'=>false];
+        if(!$report['wpml_active']||!$report['elementor_pro_active'])return $report;
+        global $sitepress;
+        try {
+        if(!is_object($sitepress)||!is_callable([$sitepress,'is_setup_complete'])||
+           !$sitepress->is_setup_complete()||!is_callable([$sitepress,'get_active_languages'])||
+           !is_callable([$sitepress,'get_default_language'])||!is_callable([$sitepress,'is_translated_post_type'])){
+            $report['state']='provider_inventory_unavailable';return $report;
+        }
+            $active=$sitepress->get_active_languages();
+            $default=$sitepress->get_default_language();
+            if(!is_array($active)||!$active||!is_string($default)||!isset($active[$default])){
+                $report['state']='provider_inventory_unavailable';return $report;
+            }
+            $report['active_languages']=array_keys($active);
+            sort($report['active_languages'],SORT_STRING);
+            $report['default_language']=$default;
+            if(count($active)<2)return $report;
+            $report['template_translatable']=$sitepress->is_translated_post_type('elementor_library');
+            $report['frontend_context']=did_action('wp')>0&&!is_admin()&&
+                !(defined('WP_CLI')&&WP_CLI)&&!(defined('REST_REQUEST')&&REST_REQUEST)&&!wp_doing_ajax()&&!wp_doing_cron();
+            $report['location_translation_hook']=has_filter('elementor/theme/get_location_templates/template_id')!==false;
+            if(!$report['template_translatable'])$report['findings'][]='elementor_library_not_translatable';
+            if(!$report['string_translation_loaded'])$report['findings'][]='wpml_string_translation_not_loaded';
+            if($report['frontend_context']&&!$report['location_translation_hook'])
+                $report['findings'][]='frontend_location_translation_hook_missing';
+            $report['state']=$report['findings']?'review_required':
+                ($report['frontend_context']?'provider_signals_present':'frontend_verification_required');
+        }catch(Throwable $e){$report['state']='provider_inventory_unavailable';}
+        return $report;
+    }
+
     /**
      * Inventory every authored element, independently of widget type. Settings stay
      * server-side; a path distinguishes repeated element IDs and nested instances.
@@ -319,6 +361,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,
                 'issues'=>self::$complete?$issues:[], 'counts'=>$counts,
+                'translation_readiness'=>self::translation_readiness(),
                 'optimization'=>[
                     'jet_engine_optimized_dom'=>!empty(((array)get_option('jet-engine-performance-tweaks',[]))['optimized_dom']),
                     'elementor_optimized_markup'=>get_option('elementor_experiment-e_optimized_markup')==='active',

@@ -182,5 +182,12 @@ namespace {
  check($c::attributes([],[],$r)===[],'changed result count unresolved');
  $wrong=new Renderer(18);$c::bind($q,[],$wrong);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$wrong);
  check($c::attributes([],[],$wrong)===[],'different query binding unresolved');
+ $c::bind($q,[],$r);$c::bind($q,[],$r);$c::bind($q,[],$r);
+ $a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$r);
+ check($c::attributes([],[],$r)===[],'repeated pending bindings remain ambiguous');
+ $c::bind($q,[],$r);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$r);
+ $a::query_started($q);$a::query_finished($items,$q);
+ check($c::attributes([],[],$r)===[],'later execution invalidates container receipt');
+ check(!array_key_exists('public_post_ids',$a::query_observation($q)),'internal identity list not exposed');
  echo "PRESENTATION_NATIVE_QUERY_CONSUMERS: PASS exact renderer, dynamic source, empty cache, stale, recursion and altered result\n";
 }

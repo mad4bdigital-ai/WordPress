@@ -2,17 +2,17 @@
 /** Passive query-to-renderer association, using JetEngine's actual consumer hooks. */
 defined('ABSPATH') || exit;
 final class MAD4B_SCP_Native_Query_Consumers {
-    private static ?WeakMap $consumers=null;
+    private static bool $registered=false;
     private static ?WeakMap $loops=null;
 
     public static function register(): void {
-        if(self::$consumers!==null||is_admin()||is_preview()||is_feed()||is_user_logged_in())return;
+        if(self::$registered||is_admin()||is_preview()||is_feed()||is_user_logged_in())return;
         $class='Jet_Engine\\Query_Builder\\Manager';
         if(!class_exists($class,false))return;
         $manager=$class::instance();
         $source=$manager->listings->source??null;
         if(!is_string($source)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$source))return;
-        self::$consumers=new WeakMap;
+        self::$registered=true;
         self::$loops=new WeakMap;
         MAD4B_SCP_Native_Presentation_Adapters::observe_queries();
         add_action('jet-engine/query-builder/listings/on-query',[self::class,'bind'],PHP_INT_MAX,3);
@@ -25,45 +25,27 @@ final class MAD4B_SCP_Native_Query_Consumers {
     }
 
     public static function bind($query,$settings,$renderer): void {
-        if(self::$consumers===null||!is_object($query)||!is_object($renderer))return;
-        if(self::$loops!==null)unset(self::$loops[$renderer]);
-        $id=filter_var($query->id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-        if($id===false){unset(self::$consumers[$renderer]);return;}
-        self::$consumers[$renderer]=['query'=>$query,'id'=>$id,
-            'baseline'=>MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($query)??0,'receipt'=>null];
+        if(self::$loops!==null&&is_object($renderer))unset(self::$loops[$renderer]);
+        MAD4B_SCP_Native_Presentation_Adapters::listing_query_bound($query,$settings,$renderer);
     }
 
     public static function consume($items,$settings,$renderer) {
-        if(self::$consumers===null||!is_object($renderer)||!isset(self::$consumers[$renderer]))return $items;
-        $row=self::$consumers[$renderer];
-        // One result per actual on-query binding. Repeated/foreign consumers are
-        // not permitted to reuse the previous completed observation.
-        if($row['receipt']!==null){unset(self::$consumers[$renderer]);return $items;}
-        $observed=MAD4B_SCP_Native_Presentation_Adapters::query_observation($row['query']);
-        $request=$renderer->query_vars['request']??[];
-        $request_id=filter_var($request['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-        $listing_id=filter_var($renderer->listing_query_id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-        if(!$observed||$observed['sequence']<=$row['baseline']||
-            $request_id!==$row['id']||$listing_id!==$row['id']){
-            unset(self::$consumers[$renderer]);return $items;
-        }
-        $state=$observed['state'];$count=$observed['count'];
-        if(!in_array($state,['AVAILABLE','EMPTY'],true)||!is_array($items)||count($items)!==$count){
-            $state='UNRESOLVED';$count=null;
-        }
-        $row['receipt']=['state'=>$state,'count'=>$count,'query_id'=>$row['id'],'sequence'=>$observed['sequence']];
-        self::$consumers[$renderer]=$row;
-        return $items;
+        return MAD4B_SCP_Native_Presentation_Adapters::listing_query_consumed($items,$settings,$renderer);
     }
 
-    /** Emit bounded count evidence only on the native result container.
-     * Lazy/hidden/unrendered grids have no such receipt. No result values leave PHP. */
+    /** Preserve legacy count markers only for exact, settled native binding.
+     * Count drift stays diagnostic and is not advertised as a matched result. */
     public static function attributes($attributes,$settings,$renderer) {
-        if(!is_array($attributes)||self::$consumers===null||!is_object($renderer)||!isset(self::$consumers[$renderer]))return $attributes;
-        $row=self::$consumers[$renderer];unset(self::$consumers[$renderer]);
-        $receipt=$row['receipt'];
-        if(!is_array($receipt)||!in_array($receipt['state'],['AVAILABLE','EMPTY'],true)||!is_int($receipt['count']))return $attributes;
-        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$row['query']];
+        if(!is_array($attributes)||!is_object($renderer))return $attributes;
+        $ordinal=MAD4B_SCP_Native_Presentation_Adapters::listing_observation_ordinal($renderer);
+        if($ordinal===null)return $attributes;
+        $receipt=MAD4B_SCP_Native_Presentation_Adapters::listing_query_observation($renderer,$ordinal);
+        $query=MAD4B_SCP_Native_Presentation_Adapters::listing_query_instance($renderer,$ordinal);
+        MAD4B_SCP_Native_Presentation_Adapters::discard_listing_observation($renderer);
+        if(($receipt['state']??null)!=='COUNT_OBSERVED'||($receipt['count_matches']??null)!==true)return $attributes;
+        $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
+        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page===false?null:$page];
+        if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
         return $attributes;
@@ -82,7 +64,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 $id=self::public_identity($item,self::$loops[$renderer]['query']);
                 $ids[]=$id;
             }
-            self::$loops[$renderer]=['count'=>$count,'identities'=>$ids,'position'=>0,'query'=>self::$loops[$renderer]['query']];
+            self::$loops[$renderer]=['count'=>$count,'identities'=>$ids,'position'=>0,'query'=>self::$loops[$renderer]['query'],'page'=>self::$loops[$renderer]['page']??null];
         }
         return $items;
     }
@@ -179,6 +161,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(!is_int($count)||!is_bool($static))return $attributes;
         $attributes['data-mad4b-listing-item-kind']=$static?'static':'result';
         $attributes['data-mad4b-listing-loop-count']=(string)$count;
+        if(is_int(self::$loops[$renderer]['page']??null))$attributes['data-mad4b-listing-item-page']=(string)self::$loops[$renderer]['page'];
         if(!$static){
             $loop=self::$loops[$renderer];
             $position=$loop['position'];

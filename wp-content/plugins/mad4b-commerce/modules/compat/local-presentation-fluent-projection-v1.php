@@ -11,13 +11,13 @@ if($commerce) MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_prov
 // The locally configured Tour Content owner, not source-site numeric IDs,
 // defines the permitted Form 6 widget surfaces. No global Form 6 fallback.
 function mad4b_form6_tour_scope_selector_v1():string {
- $master=absint(get_option('mad4b_tour_content_master_template',0));
+ $master=MAD4B_Company_Runtime_Capability_Contract_V1::tour_template_role('content');
  if(!$master)return '';
  $valid=static function(int $id):bool{
   $post=get_post($id);
   return $post && $post->post_type==='elementor_library' && $post->post_status==='publish'
     && $post->post_password==='' && in_array(get_post_meta($id,'_elementor_template_type',true),
-       ['section','container','single','single-post','page'],true);
+       ['section','container','single','single-page','single-post','page'],true);
  };
  if(!$valid($master))return '';
  $language=apply_filters('wpml_current_language',null);

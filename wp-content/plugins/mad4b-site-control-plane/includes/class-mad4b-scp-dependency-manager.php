@@ -273,6 +273,17 @@ final class MAD4B_SCP_Dependency_Manager {
 	 * Observe the active official Adapter source without trusting a version
 	 * string or hashing its bundled release. Request scoped, non-authorizing.
 	 */
+    /** Disk and loaded PHP version signals are diagnostic, not proof of
+     * provenance or authorization. Recompute on every observation. */
+    public static function adapter_generation_observation(string $installed,string $loaded):array {
+        $state='version_signal_unavailable';
+        if($installed!==''&&$loaded!=='')
+            $state=hash_equals($installed,$loaded)?'reported_versions_match':'loaded_runtime_version_differs_from_disk';
+        return ['state'=>$state,'disk_version'=>$installed,'loaded_runtime_version'=>$loaded,
+            'fresh_request_recommended'=>$state==='loaded_runtime_version_differs_from_disk',
+            'runtime_identity_verified'=>false,'write_certified'=>false,'version_gate'=>false];
+    }
+
 	public static function adapter_read_runtime_observation() {
 		$plugins = self::plugins();
 		$identity = self::resolve_mcp_plugin_file( $plugins );
@@ -291,8 +302,24 @@ final class MAD4B_SCP_Dependency_Manager {
 			'abilities_api_available' => function_exists( 'wp_register_ability' ) && function_exists( 'wp_has_ability' ),
 			'network_unsupported' => $network_unsupported,
 		);
+        $disk_version='';
+        if($installed&&!empty($provenance['runtime_from_official_plugin'])&&defined('WP_PLUGIN_DIR')&&function_exists('get_file_data')){
+            $root=realpath(WP_PLUGIN_DIR);
+            $main=realpath(trailingslashit(WP_PLUGIN_DIR).$plugin_file);
+            if($root&&$main&&is_file($main)&&is_readable($main)&&
+               strpos(wp_normalize_path($main),rtrim(wp_normalize_path($root),'/').'/')===0){
+                $header=get_file_data($main,['Version'=>'Version'],'plugin');
+                if(is_array($header)&&is_string($header['Version']??null))$disk_version=trim($header['Version']);
+            }
+        }
+        $loaded_version='';
+        if(!empty($provenance['runtime_from_official_plugin'])){
+            if(defined('WP_MCP_VERSION'))$loaded_version=(string)WP_MCP_VERSION;
+            elseif(defined('WP\\MCP\\Core\\McpAdapter::VERSION'))$loaded_version=(string)constant('WP\\MCP\\Core\\McpAdapter::VERSION');
+        }
 		return array(
 			'contract' => 'mad4b.adapter-read-runtime-observation.v1',
+            'generation_observation'=>self::adapter_generation_observation($disk_version,$loaded_version),
 			'read_runtime_ready' => self::adapter_read_runtime_ready( $evidence ),
 			'evidence' => $evidence,
 			'version_gate' => false,

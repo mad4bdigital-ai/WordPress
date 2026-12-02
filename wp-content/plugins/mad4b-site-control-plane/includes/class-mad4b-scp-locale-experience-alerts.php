@@ -130,6 +130,83 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
     }
     // General browser findings use a separate local evidence store. No WPML or site UUID dependency.
     const BROWSER_OPTION = 'mad4b_browser_experience_observations_v1';
+    const DOCUMENT_OPTION = 'mad4b_browser_elementor_documents_v1';
+    /** Advisory observation under the existing browser intake lock.
+     * Latest snapshots are not proof of absence or a route-coverage receipt. */
+    public static function store_document_observation(array $input):array {
+        $result=['stored'=>false,'authorizing'=>false,'complete_route_scope'=>false];
+        if(!current_user_can('manage_options'))return $result+['state'=>'permission_denied'];
+        $o=$input['elementor_document_observation']??null;
+        if(!is_array($o)||($o['contract']??null)!=='mad4b.elementor-dom-document-observation.v1')
+            return $result+['state'=>'invalid'];
+        $page=$o['page']??null;$device=$o['device']??null;$language=$o['language']??null;
+        $at=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+        if(!self::local_url($page)||wp_parse_url($page,PHP_URL_QUERY)!==null||wp_parse_url($page,PHP_URL_FRAGMENT)!==null
+            ||!is_string($device)||!preg_match('/^viewport-[1-9][0-9]{0,4}x[1-9][0-9]{0,4}$/D',$device)
+            ||!is_string($language)||($language!==''&&!preg_match('/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8}){0,5}$/D',$language))
+            ||$at===false||$at>time()+300||$at<time()-self::MAX_AGE
+            ||!is_array($o['documents']??null)||!array_is_list($o['documents'])||count($o['documents'])>500
+            ||!is_bool($o['truncated']??null)||!is_int($o['malformed_wrappers']??null)||$o['malformed_wrappers']<0)
+            return $result+['state'=>'invalid'];
+        $completion=false;
+        foreach((array)($input['checks']??[]) as $check){
+            if(!is_array($check)||($check['page']??null)!==$page||($check['device']??null)!==$device)
+                return $result+['state'=>'scope_mismatch'];
+            if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete'&&($check['status']??null)==='passed')$completion=true;
+        }
+        if(!$completion)return $result+['state'=>'probe_incomplete'];
+        $documents=[];$seen=[];
+        foreach($o['documents'] as $doc){
+            if(!is_array($doc)||!is_int($doc['id']??null)||$doc['id']<1||
+                !is_string($doc['type']??null)||!preg_match('/^[a-zA-Z0-9_-]{0,80}$/D',$doc['type'])||
+                !is_string($doc['post_type']??null)||!preg_match('/^[a-zA-Z0-9_-]{0,80}$/D',$doc['post_type'])||
+                !is_int($doc['instances']??null)||$doc['instances']<1||
+                !is_int($doc['visible_instances']??null)||$doc['visible_instances']<0||$doc['visible_instances']>$doc['instances'])
+                return $result+['state'=>'invalid_document'];
+            $key=wp_json_encode([$doc['id'],$doc['type'],$doc['post_type']]);
+            if(isset($seen[$key]))return $result+['state'=>'duplicate_document'];
+            $seen[$key]=true;
+            $documents[]=array_intersect_key($doc,array_flip(['id','type','post_type','instances','visible_instances']));
+        }
+        $old=(array)get_option(self::DOCUMENT_OPTION,[]);$next=$old;
+        $key=hash('sha256',wp_json_encode([$page,$device,$language]));
+        if(isset($old[$key])&&($old[$key]['at']??0)>=$at)return $result+['state'=>'older_or_equal_snapshot'];
+        foreach($next as $k=>$row)if(($row['at']??0)<time()-self::MAX_AGE)unset($next[$k]);
+        $next[$key]=['page'=>$page,'device'=>$device,'observed_language'=>$language,'at'=>$at,
+            'documents'=>$documents,'truncated'=>$o['truncated'],'malformed_wrappers'=>$o['malformed_wrappers'],
+            'complete_route_scope'=>false,'absence_proven'=>false,'authorizing'=>false];
+        if(strlen(serialize($next))>4194304)return $result+['state'=>'capacity'];
+        update_option(self::DOCUMENT_OPTION,$next,false);
+        if((array)get_option(self::DOCUMENT_OPTION,[])!==$next)return $result+['state'=>'readback_failed'];
+        return array_merge($result,['stored'=>true,'state'=>'stored','document_count'=>count($documents)]);
+    }
+    /** Positive, recent DOM evidence only. Missing matches never prove absence. */
+    public static function observed_document_pages(array $template_ids):array {
+        if(!current_user_can('manage_options'))return [];
+        $ids=[];
+        foreach($template_ids as $id)if(is_int($id)&&$id>0)$ids[$id]=true;
+        if(!$ids)return [];
+        $now=time();$pages=[];
+        foreach((array)get_option(self::DOCUMENT_OPTION,[]) as $row){
+            if(!is_array($row)||!is_int($row['at']??null)||$row['at']<$now-self::MAX_AGE||$row['at']>$now+300)continue;
+            $page=$row['page']??null;
+            if(!self::local_url($page)||wp_parse_url($page,PHP_URL_QUERY)!==null||wp_parse_url($page,PHP_URL_FRAGMENT)!==null)continue;
+            $matches=[];$visible=false;
+            foreach((array)($row['documents']??[]) as $doc){
+                if(!is_array($doc)||($doc['post_type']??null)!=='elementor_library'||!is_int($doc['id']??null)||!isset($ids[$doc['id']])||($doc['instances']??0)<1)continue;
+                $matches[$doc['id']]=true;
+                if(($doc['visible_instances']??0)>0)$visible=true;
+            }
+            if(!$matches)continue;
+            if(!isset($pages[$page]))$pages[$page]=['page'=>$page,'visible'=>false,'at'=>0,'matches'=>[]];
+            $pages[$page]['visible']=$pages[$page]['visible']||$visible;
+            $pages[$page]['at']=max($pages[$page]['at'],$row['at']);
+            $pages[$page]['matches']+=$matches;
+        }
+        $pages=array_values($pages);
+        usort($pages,static fn($a,$b)=>($b['visible']<=>$a['visible'])?: (count($b['matches'])<=>count($a['matches']))?:($b['at']<=>$a['at'])?:strcmp($a['page'],$b['page']));
+        return array_column($pages,'page');
+    }
     private static function browser_key(array $row): string {
         return hash('sha256',wp_json_encode([$row['page'],$row['device'],$row['component'],$row['channel'],$row['kind']]));
     }

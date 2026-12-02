@@ -51,6 +51,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('updated_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
         add_action('deleted_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
         add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
+        add_action('jet-engine/query-builder/after-query-update',array(__CLASS__,'browser_query_definition_changed'),100,1);
+        add_filter('rest_request_after_callbacks',array(__CLASS__,'browser_query_delete_response'),100,3);
+        foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
+            add_action($hook,array(__CLASS__,'browser_resource_meta_changed'),100,4);
+
         // Elementor saves Theme Builder rules through document metadata, independently of save_post.
         foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
             add_action($hook,array(__CLASS__,'browser_template_meta_changed'),100,4);
@@ -146,10 +151,64 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if(is_string($json))echo '<script type="application/json" id="mad4b-elementor-location-evidence">'.$json.'</script>';
     }
     const BROWSER_QUEUE='mad4b_browser_recheck_queue_v1';
+    /** Native provider identity, not guessed post type names or numeric IDs. */
+    private static function browser_definition_family($type):string {
+        if(!is_string($type)||$type==='')return '';
+        if(function_exists('jet_engine')){
+            $provider=jet_engine();
+            $post_type=$provider->listings->post_type??null;
+            if(is_object($post_type)&&is_callable([$post_type,'slug'])&&$post_type->slug()===$type)return 'listing';
+        }
+        if(function_exists('jet_smart_filters')){
+            $provider=jet_smart_filters();
+            $post_type=$provider->post_type??null;
+            if(is_object($post_type)&&is_callable([$post_type,'slug'])&&$post_type->slug()===$type)return 'smart_filter';
+        }
+        return '';
+    }
+    private static function browser_resource_root(string $family,$id):?string {
+        if(!is_int($id)&&!is_string($id))return null;
+        if(!preg_match('/^[1-9][0-9]*$/D',(string)$id)||(string)(int)$id!==(string)$id)return null;
+        if($family==='listing'){
+            $entry=get_post_meta((int)$id,'_entry_type',true);
+            if($entry==='component')$family='component';
+            elseif(!in_array($entry,['','listing'],true))return null;
+        }
+        return $family.':'.$id;
+    }
+    public static function browser_query_definition_changed($data) {
+        // This native after-update hook is emitted by successful add/edit
+        // endpoints. Creation may not have an ID in the request.
+        if(!is_object($data)||!is_a($data,\Jet_Engine\Query_Builder\Data::class))return;
+        $root=self::browser_resource_root('query',$data->request['id']??null);
+        self::queue_browser_recheck('query_definition_changed',0,$root);
+    }
+    /** Observe the native delete endpoint only; never execute or certify deletion. */
+    public static function browser_query_delete_response($response,$handler,$request) {
+        $callback=$handler['callback']??null;
+        if(!is_array($callback)||count($callback)!==2||!is_object($callback[0])
+            ||get_class($callback[0])!==\Jet_Engine\Query_Builder\Rest\Delete_Query::class
+            ||$callback[1]!=='callback'||!($request instanceof WP_REST_Request)
+            ||$request->get_method()!=='DELETE'||!current_user_can('manage_options')
+            ||!($response instanceof WP_REST_Response)
+            ||$response->get_status()<200||$response->get_status()>=300)return $response;
+        $data=$response->get_data();
+        if(is_array($data)&&($data['success']??null)===true)
+            self::queue_browser_recheck('query_definition_changed',0,self::browser_resource_root('query',$request->get_param('id')));
+        return $response;
+    }
+    public static function browser_resource_meta_changed($meta_id,$post_id,$key,$value) {
+        if(!is_string($key)||in_array($key,['_edit_lock','_edit_last'],true))return;
+        $post=get_post((int)$post_id);
+        if(!$post||$post->post_status!=='publish')return;
+        $family=self::browser_definition_family($post->post_type);
+        if($family!=='')self::queue_browser_recheck($family.'_definition_changed',0,$key==='_entry_type'?null:self::browser_resource_root($family,$post_id));
+    }
     public static function browser_post_changed($id,$post,$update) {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
         if(self::browser_is_active_kit((int)$id))self::queue_browser_recheck('runtime_changed',0);
         elseif(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
+        elseif(($family=self::browser_definition_family($post->post_type))!=='')self::queue_browser_recheck($family.'_definition_changed',0,self::browser_resource_root($family,$post->ID));
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
     }
     public static function browser_elementor_meta_changed($meta_id,$object_id,$meta_key,$value) {
@@ -165,6 +224,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if($new_status!=='publish'&&$old_status!=='publish')return;
         if(self::browser_is_active_kit((int)$post->ID))self::queue_browser_recheck('runtime_changed',0);
         elseif($post->post_type==='elementor_library')self::queue_browser_recheck('template_status_changed',(int)$post->ID);
+        elseif(($family=self::browser_definition_family($post->post_type))!=='')self::queue_browser_recheck($family.'_definition_changed',0,self::browser_resource_root($family,$post->ID));
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_status_changed',0);
     }
     public static function browser_template_meta_changed($meta_id,$post_id,$meta_key,$value) {
@@ -250,7 +310,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     public static function browser_upgrade_changed($upgrader,$extra) {
         if(in_array($extra['type']??'',['plugin','theme','core'],true))self::queue_browser_recheck('runtime_changed',0);
     }
-    public static function queue_browser_recheck($reason='manual',$object_id=0) {
+    public static function queue_browser_recheck($reason='manual',$object_id=0,$resource_root=null) {
         $reason=sanitize_key($reason);$object_id=absint($object_id);
         if(!$reason)return false;
         // Each event has its own generation; an old worker cannot acknowledge a newer event.
@@ -259,7 +319,27 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);
             $key=hash('sha256',$reason.'|'.$object_id);
+            $previous=$queue[$key]??null;
             $queue[$key]=['reason'=>$reason,'object_id'=>$object_id,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+            // These roots are diagnostic hints. Preserve broad legacy impact
+            // inventory and never reinterpret a Query ID as a WordPress post.
+            $families=['query_definition_changed'=>['query'],'listing_definition_changed'=>['listing','component'],'smart_filter_definition_changed'=>['smart_filter']];
+            if($object_id===0&&isset($families[$reason])){
+                $roots=[];
+                $unknown=is_array($previous)&&(!isset($previous['resource_roots'])||!empty($previous['resource_roots_partial']));
+                foreach(array_merge((array)($previous['resource_roots']??[]),[$resource_root]) as $root){
+                    if(!is_string($root)||!preg_match('/^([a-z_]+):([1-9][0-9]*)$/D',$root,$m)
+                        ||!in_array($m[1],$families[$reason],true)||(string)(int)$m[2]!==$m[2]){$unknown=true;continue;}
+                    $roots[$root]=true;
+                }
+                $roots=array_keys($roots);sort($roots,SORT_STRING);
+                // Limit advisory metadata only; the full recheck is unchanged.
+                if(count($roots)>200){$roots=array_slice($roots,0,200);$unknown=true;}
+                $queue[$key]['resource_roots']=$roots;
+                $queue[$key]['resource_roots_partial']=$unknown;
+                $queue[$key]['resource_scope_verified']=false;
+            }
+
             // Retain a site-wide invalidation rather than silently dropping work on overflow.
             if(count($queue)>500)$queue=['sitewide'=>['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')]];
             update_option(self::BROWSER_QUEUE,$queue,false);
@@ -397,6 +477,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             return $passed&&(array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
+    private static function browser_active_languages() {
+        return has_filter('wpml_object_id')!==false?apply_filters('wpml_active_languages',null,['skip_missing'=>0]):[];
+    }
     /** A bounded, deterministic inventory of public URLs. Never imply completeness from a partial page. */
     public static function browser_impact_candidates($id, $cursor=0, $limit=100):array {
         if(!current_user_can('manage_options'))return ['pages'=>[],'complete'=>false,'blockers'=>['permission_denied']];
@@ -421,7 +504,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         // Resolve WPML languages once per inventory, not once for every post and term.
         // A missing language registry must not silently certify translated coverage.
         $wpml_enabled=has_filter('wpml_object_id')!==false;
-        $languages=$wpml_enabled?apply_filters('wpml_active_languages',null,['skip_missing'=>0]):[];
+        $languages=self::browser_active_languages();
         if($wpml_enabled&&(!is_array($languages)||!$languages))$blockers[]='wpml_language_inventory_unavailable';
         if(!is_array($languages))$languages=[];
         // Resolve each language homepage explicitly; active_languages['url']
@@ -572,6 +655,75 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         unset($snapshot['all_pages']);
         return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
     }
+    /** Priority suggestions only: simple stored Include rules identify
+     * candidate content types, not native display-condition resolution. */
+    /** Advisory priority expansion using the native translation identity.
+     * Missing mappings never shrink the full browser verification inventory. */
+    public static function browser_priority_template_variants(array $ids,?array $language_inventory=null):array {
+        $variants=[];$valid=static function(int $id):bool {
+            $post=get_post($id);
+            return $post&&$post->post_type==='elementor_library'&&$post->post_status==='publish'&&$post->post_password==='';
+        };
+        foreach($ids as $id)if(is_int($id)&&$id>0&&$valid($id))$variants[$id]=$id;
+        if(!$variants||has_filter('wpml_object_id')===false)return array_values($variants);
+        try {
+            $languages=$language_inventory??self::browser_active_languages();
+            if(!is_array($languages))return array_values($variants);
+            foreach(array_values($variants) as $id){
+                $details=apply_filters('wpml_element_language_details',null,['element_id'=>$id,'element_type'=>'post_elementor_library']);
+                if(!is_object($details)||empty($details->language_code)||empty($details->trid))continue;
+                $type=get_post_meta($id,'_elementor_template_type',true);
+                if(!is_string($type)||$type==='')continue;
+                foreach($languages as $language=>$unused){
+                    if(!is_string($language)||$language==='')continue;
+                    $raw=apply_filters('wpml_object_id',$id,'elementor_library',false,$language);
+                    if((!is_string($raw)&&!is_int($raw))||!preg_match('/^[1-9][0-9]*$/D',(string)$raw)||(string)(int)$raw!==(string)$raw)continue;
+                    $target=(int)$raw;
+                    if(isset($variants[$target])||!$valid($target)||get_post_meta($target,'_elementor_template_type',true)!==$type)continue;
+                    $translated=apply_filters('wpml_element_language_details',null,['element_id'=>$target,'element_type'=>'post_elementor_library']);
+                    if(!is_object($translated)||($translated->language_code??null)!==$language||
+                       (string)($translated->trid??'')!==(string)$details->trid)continue;
+                    $variants[$target]=$target;
+                }
+            }
+        }catch(Throwable $e){/* Preserve known positive hints on provider failure. */}
+        sort($variants,SORT_NUMERIC);return array_values($variants);
+    }
+    private static function browser_resource_priority(array $roots,array $observations,array $languages):array {
+        $types=[];$templates=[];$observedTemplates=[];
+        foreach($roots as $root)foreach(($observations[$root]['consumers']??[]) as $consumer){
+            if(($consumer['family']??null)!=='elementor_template'||
+                !preg_match('/^elementor_template:([1-9][0-9]*)$/D',$consumer['node']??'',$m))continue;
+            $id=(int)$m[1];$doc=get_post($id);
+            if(!$doc||$doc->post_type!=='elementor_library'||$doc->post_status!=='publish'||$doc->post_password!=='')continue;
+            $observedTemplates[$id]=$id;
+            $rules=get_post_meta($id,'_elementor_conditions',true);
+            if(!is_array($rules))continue;
+            foreach($rules as $rule){
+                if(!is_string($rule)||!preg_match('~^include/singular/([a-z0-9_-]+)$~D',$rule,$match))continue;
+                $type=get_post_type_object($match[1]);
+                if($type&&!empty($type->public)&&is_post_type_viewable($type)){
+                    $types[$match[1]]=true;$templates[$id]=$id;
+                }
+            }
+        }
+        $types=array_keys($types);sort($types,SORT_STRING);sort($templates,SORT_NUMERIC);
+        $pages=[];
+        if($types){
+            $posts=get_posts(['post_type'=>$types,'post_status'=>'publish','has_password'=>false,
+                'fields'=>'ids','posts_per_page'=>100,'orderby'=>'ID','order'=>'ASC',
+                'suppress_filters'=>true,'no_found_rows'=>true]);
+            foreach((array)$posts as $id){
+                $url=get_permalink((int)$id);
+                if(is_string($url)&&$url!=='')$pages[$url]=$url;
+            }
+        }
+        $observedVariants=self::browser_priority_template_variants(array_values($observedTemplates),$languages);
+        $observedPages=MAD4B_SCP_Locale_Experience_Alerts::observed_document_pages($observedVariants);
+        return ['priority_pages'=>array_values(array_unique(array_merge($observedPages,array_values($pages)))),
+            'observed_priority_pages'=>$observedPages,'observed_priority_template_ids'=>$observedVariants,'priority_template_ids'=>array_values($templates),
+            'priority_post_types'=>$types,'priority_only'=>true,'priority_scope_verified'=>false];
+    }
     public static function browser_queue_status() {
         $plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);
@@ -581,6 +733,26 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(is_string($item['page'])&&$item['page']!=='')$item['page_scope_digest']=MAD4B_SCP_Browser_Context_Coverage::page_scope($item['page'],$plan);
             }
         }unset($item);
+        // One graph scan for the queue; no graph is needed on ordinary page events.
+        $roots=[];
+        foreach($requests as $item)foreach((array)($item['resource_roots']??[]) as $root)
+            if(is_string($root))$roots[$root]=true;
+        if($roots&&current_user_can('manage_options')&&class_exists('MAD4B_SCP_Resource_Dependencies')){
+            try {
+                $graph=MAD4B_SCP_Resource_Dependencies::inspect_resource_roots(array_keys($roots));
+                if(is_array($graph)&&is_array($graph['roots']??null)){
+                    $languages=self::browser_active_languages();
+                    if(!is_array($languages))$languages=[];
+                    foreach($requests as &$item){
+                        if(empty($item['resource_roots']))continue;
+                        $item+=self::browser_resource_priority((array)$item['resource_roots'],$graph['roots'],$languages);
+                    }
+                    unset($item);
+                }
+            }catch(\Throwable $error){
+                // Priority discovery failure must not suppress normal coverage.
+            }
+        }
         return ['contract'=>'mad4b.browser-recheck-queue.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
     }
     public static function summary($issues=null) {
@@ -926,6 +1098,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         global $wpdb;$lock='mad4b_wpml_url_jobs_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('browser_observation_ledger_busy');
         try {
+            $ajax_snapshot=null;
+            if(is_array($input)&&array_key_exists('ajax_lifecycle',$input)){
+                $ajax_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_ajax_observation($input);
+                if($ajax_snapshot===null)return new WP_Error('ajax_observation_invalid');
+            }
             $component_snapshot=null;
             if(is_array($input)&&array_key_exists('component_instances',$input)){
                 $component_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_component_observation($input);
@@ -933,6 +1110,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }
             $receipt=MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($input);
             if(is_wp_error($receipt))return $receipt;
+            if($ajax_snapshot!==null){
+                if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_ajax_observation($ajax_snapshot))
+                    return new WP_Error('ajax_observation_readback_failed');
+                $receipt['ajax_observation_readback']=true;
+            }
             if($component_snapshot!==null){
                 if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_component_observation($component_snapshot))
                     return new WP_Error('component_observation_readback_failed');
@@ -956,6 +1138,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if((array)get_option(self::STORE,[])!==$new)return new WP_Error('browser_observation_ledger_readback_failed');
             self::audit('browser_observation_reconcile',['current'=>count($seen),'resolved'=>$resolved]);
             $result=array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
+            if(isset($input['elementor_document_observation'])){
+                $result['document_observation']=MAD4B_SCP_Locale_Experience_Alerts::store_document_observation($input);
+            }
+
             if(isset($input['recheck'])){
                 $ack_input=$input;
                 // A stale native marker must invalidate that viewport's receipt;

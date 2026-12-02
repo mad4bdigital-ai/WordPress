@@ -3,6 +3,7 @@ namespace Jet_Engine\Query_Builder {
  class Manager {
   public static $instance;
   public $queries=[];
+  public $listings;
   public static function instance(){return self::$instance;}
   public function get_query_by_id($id){return $this->queries[$id]??false;}
  }
@@ -21,6 +22,9 @@ namespace {
  define('ABSPATH',__DIR__);
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
  class WP_Error {}
+ class WP_Post {public $ID;public $post_status='publish';public $post_password='';public function __construct(int $id){$this->ID=$id;}}
+ function is_post_publicly_viewable($post){return $post->ID!==99;}
+
  function is_wp_error($v){return $v instanceof WP_Error;}
  function did_action($h){return ($GLOBALS['actions_ready']??true)?1:0;}
  function is_admin(){return $GLOBALS['admin']??false;}
@@ -49,6 +53,7 @@ namespace {
   public function get_settings_for_display(){return ['jedv_conditions'=>[['jedv_condition'=>$this->rule]]];}
  }
  $manager=new \Jet_Engine\Query_Builder\Manager;
+ $manager->listings=(object)['source'=>'native-fixture-query'];
  \Jet_Engine\Query_Builder\Manager::$instance=$manager;
  $query=new NativeQuery;$manager->queries[5]=$query;
  $GLOBALS['engine']=(object)['relations'=>new RelationManager];
@@ -93,6 +98,58 @@ namespace {
  check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='allow','native allow is not render proof');
  $element->rule='unknown';$before=$GLOBALS['checker_calls'];
  check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='unresolved'&&$GLOBALS['checker_calls']===$before,'unregistered condition not silently skipped');
+ $render=(object)['query_vars'=>['request'=>['query_id'=>5]],'listing_query_id'=>5];$otherRender=clone $render;
+ check($a::query_observation($query)!==null,'settled native query observation');
+ $a::listing_query_bound($query,[],$render);
+ $ordinal=$a::listing_observation_ordinal($render);
+ $a::query_started($query);$a::query_finished($items,$query);
+ check($a::listing_query_consumed($items,[],$render)===$items,'native listing output unchanged');
+ $observed=$a::listing_query_observation($render,$ordinal);
+ check($observed['state']==='COUNT_OBSERVED'&&$observed['count']===1&&!$observed['result_identity_verified'],'exact render count not semantic proof');
+ check($a::listing_query_observation($otherRender,$ordinal)['state']==='UNRESOLVED','different render object rejected');
+ $a::query_started($query);$a::query_finished([],$query);
+ check($a::listing_query_observation($render,$ordinal)['state']==='UNRESOLVED','later execution invalidates older observation');
+ $a::listing_query_bound($query,[],$render);$next=$a::listing_observation_ordinal($render);
+ $a::query_started($query);$a::query_finished([],$query);
+ $a::listing_query_consumed([],[],$render);
+ check($a::listing_query_observation($render,$next)['count']===0,'empty native listing');
+ check($a::listing_query_observation($render,$ordinal)['state']==='UNRESOLVED','old render ordinal rejected');
+ $a::listing_query_bound($query,[],$render);
+ $a::query_started($query);$a::query_finished($items,$query);
+ $a::query_started($query);$a::query_finished($items,$query);
+ $a::listing_query_consumed($items,[],$render);
+ check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['state']==='UNRESOLVED','multiple executions ambiguous');
+ $a::listing_query_bound($query,[],$render);
+ $a::query_started($query);$a::query_finished($items,$query);
+ $a::listing_query_consumed([],[],$render);
+ check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['count_matches']===false,'count drift retained as diagnostic');
+ echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
+ $post1=new WP_Post(11);$post2=new WP_Post(12);$post3=new WP_Post(13);
+ $identity=static function($before,$after)use($a,$query,$render){
+   $a::listing_query_bound($query,[],$render);
+   $a::query_started($query);$a::query_finished($before,$query);
+   $a::listing_query_consumed($after,[],$render);
+   return $a::listing_query_observation($render,$a::listing_observation_ordinal($render));
+ };
+ foreach([
+   [[$post1,$post2],[$post1,$post2],'EXACT_SEQUENCE',0,0],
+   [[$post1,$post2],[$post2,$post1],'ORDER_DIFFERS',0,0],
+   [[$post1,$post2],[$post1,$post3],'MEMBERSHIP_DIFFERS',1,1],
+   [[$post1,$post2],[$post1],'MEMBERSHIP_DIFFERS',1,0],
+   [[$post1],[$post1,$post2],'MEMBERSHIP_DIFFERS',0,1],
+   [[$post1,$post2],[$post1,$post1],'MEMBERSHIP_DIFFERS',1,1],
+   [[$post1,$post1],[$post1,$post1],'EXACT_SEQUENCE',0,0],
+   [[],[],'EXACT_SEQUENCE',0,0],
+   [[new WP_Post(99)],[new WP_Post(99)],'UNRESOLVED',null,null],
+   [[(object)['ID'=>11]],[(object)['ID'=>11]],'UNRESOLVED',null,null],
+ ] as [$before,$after,$state,$missing,$extra]){
+   $r=$identity($before,$after);$d=$r['native_result_identity'];
+   check($d['state']===$state&&$d['missing']===$missing&&$d['extra']===$extra&&!$r['certifies_behavior']&&!$r['result_identity_verified'],'identity '.$state);
+   check(!array_key_exists('ids',$d),'raw identities not projected');
+ }
+ $protected=clone $post1;$protected->post_password='secret';
+ check($identity([$protected],[$protected])['native_result_identity']['state']==='UNRESOLVED','protected result not projected');
+ echo "NATIVE_LISTING_RESULT_IDENTITY: PASS 11 scenarios\n";
  $GLOBALS['admin']=true;
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
  echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";

@@ -36,6 +36,20 @@ final class MAD4B_SCP_Resource_Dependencies {
 			}
 			if ( is_array( $s ) ) {
 				$type = $n['widgetType'] ?? '';
+                // Native literal Template control; the existing graph resolves
+                // only local typed identities. Dynamic values stay unverified.
+                if ('template' === $type && empty($s['__dynamic__']['template_id'])) {
+                    $ref=$s['template_id']??null;
+                    if ((is_int($ref)||is_string($ref)) && preg_match('/^[1-9][0-9]*$/D',(string)$ref) && (string)(int)$ref===(string)$ref)
+                        self::edge($edges,$from,'elementor_template','id',$ref,$p.'.template_id','template_widget_native_control');
+                }
+                if ('shortcode' === $type && empty($s['__dynamic__']['shortcode']) && is_string($s['shortcode']??null)
+                    && preg_match('/^\s*\[elementor-template\s+id\s*=\s*(?:"([1-9][0-9]*)"|\'([1-9][0-9]*)\'|([1-9][0-9]*))\s*\]\s*$/D',$s['shortcode'],$match)) {
+                    $ref=$match[1]?:($match[2]?:$match[3]);
+                    if ((string)(int)$ref===$ref)
+                        self::edge($edges,$from,'elementor_template','id',$ref,$p.'.shortcode','literal_elementor_template_shortcode');
+                }
+
 				if ( isset( $widget_contracts[$type]['filter_id'] ) && empty( $s['__dynamic__']['filter_id'] ) ) foreach ( (array) ( $s['filter_id'] ?? array() ) as $i=>$id ) self::edge( $edges, $from, 'smart_filter', 'id', $id, $p . '.filter_id.' . $i, 'registered_widget_filter_control' );
 				if ( isset( $widget_contracts[$type]['content_provider'] ) && ! empty( $s['content_provider'] ) && is_string( $s['content_provider'] ) ) {
 					$key = $s['content_provider']; $signals['provider_references'][$key] = ( $signals['provider_references'][$key] ?? 0 ) + 1;
@@ -55,6 +69,43 @@ final class MAD4B_SCP_Resource_Dependencies {
 			self::edge($edges,$key,$ref['family'],'id',$ref['local_id'],$prefix.':'.wp_json_encode($ref['path']).'#'.$i,'dynamic_expression_reference_candidate');
 		}
 	}
+    /** Diagnostic reverse paths within the observed local definition graph.
+     * A shortest predecessor chain is evidence of a candidate consumer,
+     * not of route visibility, runtime membership or execution authority. */
+    public static function observed_reverse_impact(string $root,array $nodes,array $edges):array {
+        $out=['root'=>$root,'consumers'=>[],'family_counts'=>[],
+            'complete_graph'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+        if(!isset($nodes[$root]))return $out;
+        $reverse=[];
+        foreach($edges as $e){
+            $from=$e['from']??null;$to=$e['to']??null;
+            if(!is_string($from)||!is_string($to)||!isset($nodes[$from],$nodes[$to])
+                ||($e['state']??null)!=='local_identity_resolved')continue;
+            $candidate=['via'=>$to,'basis'=>$e['evidence']??'','path'=>$e['path']??''];
+            if(!isset($reverse[$to][$from])||strcmp(serialize($candidate),serialize($reverse[$to][$from]))<0)
+                $reverse[$to][$from]=$candidate;
+        }
+        foreach($reverse as &$group)ksort($group,SORT_STRING);
+        unset($group);
+        $distance=[$root=>0];$pending=[$root];
+        for($i=0;$i<count($pending);++$i){
+            $target=$pending[$i];
+            foreach($reverse[$target]??[] as $consumer=>$proof){
+                if(isset($distance[$consumer]))continue;
+                $distance[$consumer]=$distance[$target]+1;
+                $pending[]=$consumer;
+                $family=(string)($nodes[$consumer]['family']??'unknown');
+                $out['consumers'][]=['node'=>$consumer,'family'=>$family,
+                    'distance'=>$distance[$consumer],'via'=>$proof['via'],
+                    'basis'=>$proof['basis'],'source_path'=>$proof['path'],
+                    'runtime_effect_verified'=>false];
+                $out['family_counts'][$family]=($out['family_counts'][$family]??0)+1;
+            }
+        }
+        ksort($out['family_counts'],SORT_STRING);
+        return $out;
+    }
+
 	/** Dependency-first ordering of observed local edges only. Residual includes cycles and their consumers. */
 	public static function order( array $nodes, array $edges ) {
 		$requires = array_fill_keys( $nodes, array() ); $dependents = $requires;
@@ -572,7 +623,17 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function inspect( array $input = array() ) {
 		return self::inspect_internal($input,null);
 	}
-	private static function inspect_internal(array $input,?array $declarations,$metaKey=null) {
+    /** Multiple advisory roots share one authorized definition observation. */
+    public static function inspect_resource_roots(array $roots) {
+        $keys=[];
+        foreach($roots as $root){
+            if(!is_string($root)||!preg_match('/^[a-z_]+:[1-9][0-9]*$/D',$root))continue;
+            $keys[$root]=true;
+        }
+        $keys=array_keys($keys);sort($keys,SORT_STRING);
+        return self::inspect_internal([],null,null,array_slice($keys,0,32));
+    }
+    private static function inspect_internal(array $input,?array $declarations,$metaKey=null,?array $resourceRoots=null) {
 		if($metaKey!==null&&!is_string($metaKey)&&!is_array($metaKey))throw new TypeError("Meta key must be a string, array or null");
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
@@ -728,6 +789,16 @@ final class MAD4B_SCP_Resource_Dependencies {
 			return ['contract'=>'mad4b.resource-definition-consumer-candidates.v1','definition_graph_sha256'=>$sha,'coverage'=>$coverage,
 				'complete_graph'=>false,'expression_opaque_count'=>$signals['expression_opaque'],'expression_unresolved_value_count'=>$signals['expression_unresolved_value']]+$out;
 		}
+        if($resourceRoots!==null){
+            $observed=[];$missing=[];
+            foreach($resourceRoots as $key){
+                if(!isset($nodes[$key])){$missing[]=$key;continue;}
+                $observed[$key]=self::observed_reverse_impact($key,$nodes,$edges);
+            }
+            return ['contract'=>'mad4b.resource-root-observation.v1','snapshot_sha256'=>$sha,
+                'roots'=>$observed,'missing_roots'=>$missing,
+                'complete_graph'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+        }
 		$root = $input['root'] ?? null;
 		if ( null !== $root && ( ! is_string( $root ) || ! isset( $nodes[$root] ) ) ) return new WP_Error( 'dependency_root_missing', 'Exact local resource required.' );
 		$result = array( 'contract'=>'mad4b.resource-dependencies.v1', 'snapshot_sha256'=>$sha, 'node_count'=>count($nodes), 'edge_count'=>count($edges), 'coverage'=>$coverage, 'complete_graph'=>false, 'cross_site_identity_verified'=>false, 'authorizing'=>false );
@@ -772,6 +843,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			$root_edges=array_values(array_filter($edges,static fn($e)=>isset($requirements[$e['from']])));
 			$result['observed_group_plan']=self::group_plan(array_keys($requirements),$root_edges);
 			$result['root'] = $root; $result['dependent_nodes'] = array_slice($queue,1);
+			if ( true === ( $input['include_diagnostics'] ?? false ) ) $result['observed_reverse_impact']=self::observed_reverse_impact($root,$nodes,$edges);
 			$result['direct_references'] = array_values(array_filter($edges,static fn($e)=>$e['from']===$root||$e['to']===$root));
 		}
 		return $result;

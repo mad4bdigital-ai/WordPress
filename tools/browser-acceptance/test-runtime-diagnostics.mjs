@@ -46,11 +46,22 @@ console.log('PASS paginated impact inventory and all-page submission');
 const closed=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],scope_digest:'one',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',object_id:7,generation:'fresh'}}}}),run:async()=>({receipt:{recheck_acknowledged:true,recheck_closed:true}})});
 assert.equal(closed[0].status,'completed');console.log('PASS server-confirmed recheck closure');
 
-const newReasons=['taxonomy_changed','taxonomy_relationship_changed','public_status_changed','template_status_changed'];
+const newReasons=['taxonomy_changed','taxonomy_relationship_changed','public_status_changed','template_status_changed','query_definition_changed','listing_definition_changed','smart_filter_definition_changed'];
 const seenReasons=[];
 const reasonResults=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],total:1,scope_digest:'fixed',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:Object.fromEntries(newReasons.map(reason=>[reason,{reason,generation:'g',object_id:0}]))}}),run:async o=>{seenReasons.push(o.recheck.key);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
 assert.deepEqual(seenReasons,newReasons);assert(reasonResults.every(x=>x.status==='completed'));
 console.log('PASS newly introduced WordPress recheck reasons');
+const prioritized=[];
+const priorityResult=await consumeRechecks({endpoint,authorization:'test',
+ fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+ {pages:['https://target.example/a/','https://target.example/b/','https://target.example/c/'],total:3,scope_digest:'priority-fixture',complete:false,next_cursor:null}:
+ {contract:'mad4b.browser-recheck-queue.v1',requests:{p:{reason:'query_definition_changed',object_id:0,generation:'g',priority_pages:['https://target.example/c/','https://foreign.example/','https://target.example/missing/','https://target.example/c/']}}}}),
+ run:async o=>{prioritized.push(o.targetUrl);return {receipt:{recheck_acknowledged:true}};}});
+assert.deepEqual(prioritized,['https://target.example/c/','https://target.example/a/','https://target.example/b/']);
+assert.equal(priorityResult[0].status,'pending_scope_discovery');
+assert.equal(priorityResult[0].completed,3);
+console.log('PASS priority hints reorder only existing inventory pages and preserve incomplete scope');
+
 const retried=[];
 const retryResult=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/one/','https://target.example/two/'],total:2,scope_digest:'fixed',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{r:{reason:'template_changed',generation:'g',scope_digest:'fixed',observed_pages:{one:{page:'https://target.example/one/'},two:{page:'https://target.example/two/'}}}}}}),run:async o=>{retried.push(o.targetUrl);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
 assert.deepEqual(retried,['https://target.example/two/']);assert.equal(retryResult[0].status,'completed');
@@ -253,6 +264,14 @@ assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[]
 assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
 console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');
 
+const ajaxPacket={...packet,ajax_lifecycle:{observed:3,completed:1,failed:1,blocked:1,pending:0,state:'failed'}};
+await assert.rejects(deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})})}),/ajax_observation_delivery_unverified/);
+await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetchImpl:async(url,opts)=>{
+ assert.deepEqual(JSON.parse(opts.body).ajax_lifecycle,ajaxPacket.ajax_lifecycle);
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,ajax_observation_readback:true})};
+}});
+console.log('PASS AJAX count-only evidence transport and explicit readback');
+
 import {collectListingResults,compareListingResult,compareListingIdentity} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
@@ -305,3 +324,21 @@ try{
  assert(!JSON.stringify(groups).includes('data-post-id'));
 }finally{delete globalThis.document;}
 console.log('PASS published post identity, order, substitutions, static exclusion and incomplete evidence');
+
+const pageMarkers={...markers,'data-page':'2','data-pages':'4','data-mad4b-listing-render-page':'2'};
+const pageItem=(page)=>item('result','2',false,{'data-mad4b-listing-item-page':String(page)});
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(pageMarkers,[pageItem(2),pageItem(2)]),
+ listingGrid(pageMarkers,[pageItem(1),pageItem(2)]),
+ listingGrid(pageMarkers,[pageItem(2),item('result','2')]),
+ listingGrid({...pageMarkers,'data-page':'3'},[pageItem(2),pageItem(2)]),
+ listingGrid({...pageMarkers,'data-pages':'1'},[pageItem(2),pageItem(2)]),
+ listingGrid(pageMarkers,[pageItem(2)]),
+ listingGrid({...pageMarkers,'data-mad4b-query-result-count':'0'},[],true)
+]};
+try{
+ const rows=collectListingResults().groups;
+ assert.deepEqual(rows.map(x=>compareListingResult(x)),['passed','unknown','unknown','unknown','unknown','failed','passed']);
+ assert.deepEqual(rows[1].page_context.item_pages,[1,2]);
+}finally{delete globalThis.document;}
+console.log('PASS single-page parity, mixed pages, missing markers, stale page, bounds and empty results');

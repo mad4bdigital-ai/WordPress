@@ -81,3 +81,50 @@ $listing['component_instances']['listing_results']['groups'][0]['identity_qualif
 expect($c::normalize_component_observation($listing)===null,'invalid qualified count rejected');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";
+
+$GLOBALS['admin']=true;
+$ajax=$packet;
+$ajax['ajax_lifecycle']=['observed'=>3,'completed'=>1,'failed'=>1,'blocked'=>1,'pending'=>0,'state'=>'failed'];
+foreach(['ajax_network_failure'=>'failed','ajax_lifecycle_unresolved'=>'unknown'] as $kind=>$status)
+ $ajax['checks'][]=array_replace($packet['checks'][0],['channel'=>'ajax','kind'=>$kind,'status'=>$status,'component'=>'page']);
+$a=$c::normalize_ajax_observation($ajax);
+expect(is_array($a)&&$a['state']==='failed'&&!$a['certifies_behavior'],'mixed AJAX retained');
+expect($c::store_ajax_observation($a)&&$c::store_ajax_observation($a),'exact readback and replay');
+$old=$a;$old['at']--;expect(!$c::store_ajax_observation($old),'stale AJAX rejected');
+$conflict=$a;$conflict['counts']['failed']=2;expect(!$c::store_ajax_observation($conflict),'same timestamp contradiction');
+foreach(['state','observed','pending'] as $field){
+ $bad=$ajax;$bad['ajax_lifecycle'][$field]='bad';expect($c::normalize_ajax_observation($bad)===null,'invalid AJAX '.$field);
+}
+$bad=$ajax;$bad['ajax_lifecycle']['observed']=4;expect($c::normalize_ajax_observation($bad)===null,'count conservation');
+$bad=$ajax;$bad['checks'][1]['status']='passed';expect($c::normalize_ajax_observation($bad)===null,'false passing check rejected');
+$bad=$ajax;array_pop($bad['checks']);expect($c::normalize_ajax_observation($bad)===null,'missing unresolved check rejected');
+$bad=$ajax;$bad['checks'][1]['page']='https://foreign.example.invalid/';expect($c::normalize_ajax_observation($bad)===null,'mixed origin rejected');
+$bad=$ajax;$bad['checks'][1]['device']='viewport-900x900';expect($c::normalize_ajax_observation($bad)===null,'mixed device rejected');
+$bad=$ajax;$bad['ajax_lifecycle']['raw_request']='private';expect(!str_contains(json_encode($c::normalize_ajax_observation($bad)),'private'),'request content excluded');
+$none=$packet;$none['ajax_lifecycle']=['observed'=>0,'completed'=>0,'failed'=>0,'blocked'=>0,'pending'=>0,'state'=>'not_observed'];
+expect($c::normalize_ajax_observation($none)['state']==='not_observed','absence not success');
+$GLOBALS['admin']=false;expect(!$c::store_ajax_observation($a),'permission retained');
+echo "PRESENTATION_AJAX_OBSERVATION: PASS 15 count, context, privacy, replay and readback checks\n";
+
+$GLOBALS['admin']=true;
+$p=$listing;
+$p['component_instances']['listing_results']['groups'][0]=$group+['identity_qualified_count'=>2,'identity_mismatch_count'=>0,
+ 'page_context'=>['render_page'=>2,'native_page'=>2,'native_pages'=>4,'item_pages'=>[2],'unmarked_items'=>0]];
+$p['checks'][1]['status']='passed';$p['checks'][2]['status']='passed';
+$cases=[
+ ['single_page',[], 'passed'],
+ ['multi_page',['item_pages'=>[1,2]],'unknown'],
+ ['unresolved',['native_page'=>3],'unknown'],
+ ['unresolved',['native_pages'=>1],'unknown'],
+ ['unresolved',['unmarked_items'=>1],'unknown'],
+ ['unresolved',['render_page'=>null],'unknown']
+];
+foreach($cases as [$state,$change,$status]){
+ $test=$p;$test['component_instances']['listing_results']['groups'][0]['page_context']=array_replace($p['component_instances']['listing_results']['groups'][0]['page_context'],$change);
+ $test['checks'][1]['status']=$status;$test['checks'][2]['status']=$status;
+ $r=$c::normalize_component_observation($test)['listing_results'];
+ expect($r['complete']&&$r['groups'][0]['page_context_state']===$state&&$r['groups'][0]['status']===$status,'page context '.$state);
+}
+$bad=$p;$bad['component_instances']['listing_results']['groups'][0]['page_context']['item_pages']=[2,2];
+expect($c::normalize_component_observation($bad)===null,'duplicate page evidence rejected');
+echo "PRESENTATION_LISTING_PAGE_CONTEXT: PASS 7 server cases\n";

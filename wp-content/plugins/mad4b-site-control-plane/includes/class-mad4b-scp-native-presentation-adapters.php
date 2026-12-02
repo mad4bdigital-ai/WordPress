@@ -5,6 +5,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_SCP_Native_Presentation_Adapters {
     private static ?WeakMap $query_results=null;
     private static bool $observing=false;
+    private static ?WeakMap $listing_queries=null;
 
     public static function register(): void {
         add_filter('mad4b_presentation_runtime_behavior_adapters',[self::class,'adapters']);
@@ -72,6 +73,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         self::$query_results=new WeakMap;
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
+        self::$listing_queries=new WeakMap;
+
     }
     public static function query_started($query,$cached=false): void {
         if(is_object($query)&&self::$query_results!==null){
@@ -82,6 +85,33 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 'sequence'=>$sequence,'depth'=>$depth,'ambiguous'=>$depth>1||(($previous['depth']??0)>0&&!empty($previous['ambiguous']))];
         }
     }
+    /** Only typed public WP_Post objects share the native data-post-id semantics.
+     * Other providers, arbitrary arrays, users and protected posts remain unknown.
+     * Keep IDs request-local and never expose them from the observation interface. */
+    private static function public_post_result_ids($items):?array {
+        if(!is_array($items)||count($items)>1000)return null;
+        $ids=[];
+        foreach($items as $item){
+            if(!($item instanceof WP_Post)||!is_int($item->ID)||$item->ID<1||
+                $item->post_status!=='publish'||$item->post_password!==''||
+                !function_exists('is_post_publicly_viewable')||!is_post_publicly_viewable($item))return null;
+            $ids[]=$item->ID;
+        }
+        return $ids;
+    }
+
+    /** Multiset comparison: preserve duplicates and distinguish reordered results.
+     * This is evidence of data differences, not a verdict on authored injections. */
+    private static function compare_result_ids(?array $expected,?array $actual):array {
+        if($expected===null||$actual===null)return ['state'=>'UNRESOLVED','missing'=>null,'extra'=>null,'order_matches'=>null];
+        $e=array_count_values($expected);$a=array_count_values($actual);
+        $missing=0;$extra=0;
+        foreach($e as $id=>$n)$missing+=max(0,$n-($a[$id]??0));
+        foreach($a as $id=>$n)$extra+=max(0,$n-($e[$id]??0));
+        return ['state'=>$missing||$extra?'MEMBERSHIP_DIFFERS':($expected===$actual?'EXACT_SEQUENCE':'ORDER_DIFFERS'),
+            'missing'=>$missing,'extra'=>$extra,'order_matches'=>$expected===$actual];
+    }
+
     public static function query_finished($items,$query) {
         if(is_object($query)&&self::$query_results!==null){
             $previous=self::$query_results[$query]??[];
@@ -99,10 +129,82 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     if(is_string($error)&&$error!=='')$state='QUERY_ERROR';
                 }
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
-                    'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null]);
+                    'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,
+                    'public_post_ids'=>in_array($state,['AVAILABLE','EMPTY'],true)?self::public_post_result_ids($items):null]);
             }
         }
         return $items; // never alter the provider's result
+    }
+
+    /** Request-local observation; never infer association from ID or timing. */
+    public static function listing_query_bound($query,$settings,$render):void {
+        if(self::$listing_queries===null||!is_object($query)||!is_object($render))return;
+        $id=filter_var($query->id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if($id===false){self::discard_listing_observation($render);return;}
+        $old=self::$listing_queries[$render]??[];
+        self::$listing_queries[$render]=[
+            'ordinal'=>($old['ordinal']??0)+1,'query'=>$query,'query_id'=>$id,
+            'start_sequence'=>self::query_execution_sequence($query)??0,
+            'state'=>in_array($old['state']??null,['PENDING','AMBIGUOUS'],true)?'AMBIGUOUS':'PENDING',
+        ];
+    }
+
+    public static function listing_query_consumed($items,$settings,$render) {
+        if(self::$listing_queries===null||!is_object($render)||!isset(self::$listing_queries[$render]))return $items;
+        $row=self::$listing_queries[$render];
+        if($row['state']!=='PENDING'){
+            $row['state']='UNRESOLVED';self::$listing_queries[$render]=$row;return $items;
+        }
+        $query=$row['query'];$execution=self::$query_results[$query]??[];
+        $sequence=$execution['sequence']??null;
+        $count=is_array($items)?count($items):null;
+        $request=$render->query_vars['request']??[];
+        $request_id=filter_var($request['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $listing_id=filter_var($render->listing_query_id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        // Pagination/helpers may execute the same object more than once.
+        // Such evidence is ambiguous; even equal counts cannot identify it.
+        if($sequence!==$row['start_sequence']+1||
+            !in_array($execution['state']??null,['AVAILABLE','EMPTY'],true)||$count===null||
+            $request_id!==$row['query_id']||$listing_id!==$row['query_id']){
+            $row['state']='UNRESOLVED';
+        }else{
+            $row['state']='COUNT_OBSERVED';$row['sequence']=$sequence;$row['count']=$count;
+            $row['query_count']=$execution['count'];
+            $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
+        }
+        self::$listing_queries[$render]=$row;
+        return $items;
+    }
+
+    /** Request-local native object for provider identity resolution only. */
+    public static function listing_query_instance(object $render,int $ordinal):?object {
+        $receipt=self::listing_query_observation($render,$ordinal);
+        if(($receipt['state']??null)!=='COUNT_OBSERVED')return null;
+        return self::$listing_queries[$render]['query'];
+    }
+
+    public static function discard_listing_observation(object $render):void {
+        // Keep the ordinal monotonic even after emitting/invalidating a receipt.
+        if(self::$listing_queries!==null&&isset(self::$listing_queries[$render])){
+            $row=self::$listing_queries[$render];
+            self::$listing_queries[$render]=['ordinal'=>$row['ordinal'],'state'=>'UNRESOLVED'];
+        }
+    }
+
+    public static function listing_observation_ordinal(object $render):?int {
+        return self::$listing_queries!==null?(self::$listing_queries[$render]['ordinal']??null):null;
+    }
+
+    /** Exact render instance plus ordinal; count evidence is not DOM or semantic parity. */
+    public static function listing_query_observation(object $render,int $ordinal):array {
+        $unknown=['state'=>'UNRESOLVED','count'=>null,'certifies_behavior'=>false,'result_identity_verified'=>false];
+        $row=self::$listing_queries!==null?(self::$listing_queries[$render]??null):null;
+        if(!is_array($row)||$row['ordinal']!==$ordinal||$row['state']!=='COUNT_OBSERVED'||
+            self::query_execution_sequence($row['query'])!==$row['sequence'])return $unknown;
+        return ['state'=>'COUNT_OBSERVED','count'=>$row['count'],'execution_sequence'=>$row['sequence'],
+            'render_ordinal'=>$ordinal,'query_id'=>$row['query_id'],'query_count'=>$row['query_count'],
+            'count_matches'=>$row['count']===$row['query_count'],'certifies_behavior'=>false,
+            'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null)];
     }
 
     /** Callers capture this token at the exact native execution they consume.
@@ -114,7 +216,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Only a request-local completed execution, not a query definition or cached global. */
     public static function query_observation(object $query): ?array {
         $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
-        return is_array($row)&&($row['depth']??null)===0?$row:null;
+        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence'])):null;
     }
 
     public static function query_data(array $component,array $context): array {
