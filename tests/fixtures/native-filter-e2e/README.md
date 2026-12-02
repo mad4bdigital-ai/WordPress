@@ -671,3 +671,41 @@ in this focused sample. JetEngine callable reachability grew from 60
 to 62; JetSmartFilters remained at 85. This incremental gain is not
 a complete receiver graph; the analysis still needs real runtime
 receiver/factory evidence. No new live observation or grant is issued.
+
+### Native runtime stack and receiver evidence
+
+The isolated runtime-stack-observer.php uses the reusable bounded
+architecture_runtime_stack.php collector at native listing and filter
+hooks. It samples debug_backtrace without arguments, associates the
+actual receiver class and request-local object ordinal, and records
+only public initialized object-valued property names and their classes
+using raw object storage (no getters or property hooks). Adjacent
+vendor frames are linked only when no intervening frame was excluded.
+No full trace, raw parameter values, scalar property data, SQL, or
+absolute source path is exported. No target factory or method is
+invoked by the collector. The observer stores fixture-only packets
+outside the document root, in the container /tmp directory.
+
+Copy architecture_runtime_stack.php into the isolated WordPress root
+as architecture-runtime-stack.php and install runtime-stack-observer.php
+only in the isolated MU directory. The existing native diagnostic POST
+E2E produces mad4b-runtime-stack-direct.json and
+mad4b-runtime-stack-filter.json in the container /tmp. Copy to the
+trusted host and provide their JSON array to focused review with
+--runtime-stacks. Runtime frame roots are verified against exact
+immutable source blobs and definitions. The normalized review includes
+sampled adjacent edges, class bindings and property-type relationships;
+it keeps these separate from lexical reachability. The host remains
+responsible for authenticating receipt origin and request context.
+These are samples, not evidence of all factory returns, all invocations
+or method completion.
+
+In the isolated native test, five samples per provider established
+six JetEngine and ten JetSmartFilters observed callable roots, with
+three and eight distinct adjacent edges respectively. Source expansion
+from those roots extracted 321 files without extraction gaps and
+produced 162 and 305 lexical candidate callables, respectively.
+There were 26 candidate effects in the expanded scope; their execution
+is not proved by source reachability. Neither PHP Xdebug nor complete
+runtime call tracing was available. No production observer, permission
+change or automatic read-only certificate is included.
