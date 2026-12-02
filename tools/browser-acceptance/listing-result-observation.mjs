@@ -58,7 +58,6 @@ export function collectListingResults(maxGrids=250){
    page_context:{render_page:renderPage,native_page:nativePage,native_pages:nativePages,
     item_pages:[...itemPages].sort((a,b)=>a-b),unmarked_items:unmarkedPages,
     ...(batches.size<=250?{batches:[...batches.values()].sort((a,b)=>a.page-b.page).map(({counts,...b})=>({...b,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}:{})},
-   empty_marker:grid.classList.contains('jet-listing-not-found')});
    empty_marker:grid.classList.contains('jet-listing-not-found'),
    pagination:{native_page:integer(grid.getAttribute('data-mad4b-native-page'),1),native_pages:integer(grid.getAttribute('data-mad4b-native-pages'),1),
     actual_page:integer(grid.getAttribute('data-page'),1),actual_pages:integer(grid.getAttribute('data-pages'),1)}});
