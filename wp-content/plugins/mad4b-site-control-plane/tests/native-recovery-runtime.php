@@ -35,9 +35,10 @@ class MAD4B_SCP_Policy {
 }
 class MAD4B_SCP_Site_Profile {
     public static $environment = 'staging';
+    public static $bound = true;
     public static function status() {
         return array( 'configured_environment' => self::$environment,
-            'wordpress_environment' => self::$environment, 'authority_ready' => true,
+            'wordpress_environment' => self::$environment, 'authority_ready' => self::$bound,
             'origin_match' => true, 'environment_match' => true,
             'site_uuid' => 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
             'profile_digest' => str_repeat( 'a', 64 ), 'revision' => 8,
@@ -99,6 +100,16 @@ foreach ( $GLOBALS['abilities'] as $name => $spec ) {
         'mad4b/native-recovery-start', 'mad4b/native-recovery-readback',
         'mad4b/native-recovery-cleanup' ), true ), 'exact semantic allowlist' );
 }
+MAD4B_SCP_Site_Profile::$bound = false;
+$before_unbound = $GLOBALS['options'];
+$unbound = MAD4B_SCP_Native_Recovery::status();
+native_assert( is_array( $unbound ) && $unbound['state'] === 'LOCAL_DIAGNOSTIC_SCOPE_UNBOUND'
+    && $unbound['next_ability'] === 'mad4b/native-runtime-diagnostics'
+    && $unbound['read_only'] === true && $unbound['execution_authorized'] === false
+    && $unbound['production_authorized'] === false && $unbound['no_automatic_delete'] === true
+    && $GLOBALS['options'] === $before_unbound,
+    'unbound recovery status references diagnostics without mutating scratch or authorizing execution' );
+MAD4B_SCP_Site_Profile::$bound = true;
 $idle = MAD4B_SCP_Native_Recovery::status();
 native_assert( is_array( $idle ) && $idle['state'] === 'READY_TO_PLAN'
     && $idle['next_ability'] === MAD4B_SCP_Native_Recovery::PLAN,

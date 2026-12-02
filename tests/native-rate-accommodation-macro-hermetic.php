@@ -23,7 +23,7 @@ namespace {
  $GLOBALS['object']=new WP_Post(7,'tour-rates');
  $GLOBALS['plan']=['mode'=>'simple_or','properties'=>[10,10,11,12,13],'stages'=>[]];
  check(mad4b_native_rate_accommodation_ids_v1()==='10,11','simple_or published typed IDs');
- $GLOBALS['plan']=['mode'=>'staged','stages'=>[['properties'=>[11]],['properties'=>[10,11]]]];
+ $GLOBALS['plan']=['mode'=>'multi_stage','stages'=>[['properties'=>[11]],['properties'=>[10,11]]]];
  check(mad4b_native_rate_accommodation_ids_v1()==='11,10','staged');
  $GLOBALS['allowed']=false;check(mad4b_native_rate_accommodation_ids_v1()===$empty,'channel denied');$GLOBALS['allowed']=true;
  $GLOBALS['has_properties']='0';check(mad4b_native_rate_accommodation_ids_v1()===$empty,'explicit no properties');$GLOBALS['has_properties']='1';
@@ -36,5 +36,7 @@ namespace {
  $GLOBALS['object']=new WP_Post(7,'tour-rates');$GLOBALS['posts'][7][1]='draft';check(mad4b_native_rate_accommodation_ids_v1()===$empty,'draft rate');
  $legacy=['tour_rate_accommodation_ids'=>['cb'=>'legacy']];check(mad4b_native_rate_accommodation_macro_v1($legacy)===$legacy,'preserve legacy owner');
  check(mad4b_native_rate_accommodation_macro_v1([])['tour_rate_accommodation_ids']['cb']==='mad4b_native_rate_accommodation_ids_v1','register');
- echo "NATIVE_RATE_ACCOMMODATION_MACRO: PASS 11 cases\n";
+ $GLOBALS['plan']=['mode'=>'unknown','stages'=>[['properties'=>[10]]]];$GLOBALS['posts'][7][1]='publish';
+ check(mad4b_native_rate_accommodation_ids_v1()===$empty,'unknown plan mode not accepted');
+ echo "NATIVE_RATE_ACCOMMODATION_MACRO: PASS 12 cases\n";
 }

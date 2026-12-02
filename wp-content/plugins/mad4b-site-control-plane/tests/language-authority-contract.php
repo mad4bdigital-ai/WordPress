@@ -35,3 +35,13 @@ authority_assert('reference document',MAD4B_SCP_Language_Authority::document_con
 authority_assert('translated document',MAD4B_SCP_Language_Authority::document_context(12,$a)['is_default_language'],false);
 authority_assert('missing provider evidence',MAD4B_SCP_Language_Authority::document_context(13,$a)['is_default_language'],null);
 authority_assert('locale spelling',MAD4B_SCP_Language_Authority::language_key('pt_BR'),'pt-br');
+authority_assert('regional language is not collapsed',MAD4B_SCP_Language_Authority::select('pt-BR','pt-PT','en_US')['state'],'unresolved');
+authority_assert('equivalent locale spelling',MAD4B_SCP_Language_Authority::select('pt-BR','pt_BR',null)['provider'],'wpml');
+$GLOBALS['wpml_default']='nl';
+$GLOBALS['post_languages'][14]=['language_code'=>'nl'];
+$GLOBALS['post_languages'][15]=['language_code'=>'nl_NL'];
+$a=MAD4B_SCP_Language_Authority::resolve_default_language();
+authority_assert('new provider language',$a['language'],'nl');
+authority_assert('new language document',MAD4B_SCP_Language_Authority::document_context(14,$a)['is_default_language'],true);
+authority_assert('distinct regional document',MAD4B_SCP_Language_Authority::document_context(15,$a)['is_default_language'],false);
+authority_assert('invalid language syntax',MAD4B_SCP_Language_Authority::language_key('en<script>'),null);

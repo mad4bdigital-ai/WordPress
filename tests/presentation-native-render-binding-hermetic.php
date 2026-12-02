@@ -54,5 +54,13 @@ namespace {
  $manager->doc=new Doc(43);$c::before($one);$c::after($one);
  check(!$one->attrs,'ambiguous duplicate sibling cannot bind');
  check(!str_contains(json_encode($two->attrs),'two'),'only digests in render attributes');
+ $manager->doc=new Doc(42);
+ $c::before($a);$c::before($one);$c::after($b);
+ $c::before($one);$c::after($one);
+ check(!$one->attrs,'unbalanced hook cannot inherit parent identity');
+ $manager->doc=new class(42) extends Doc {public function get_post(){return (object)['ID'=>$this->id,'post_status'=>'draft'];}};
+ $c::before($a);$c::after($a);
+ check(!$a->attrs,'draft document cannot expose public identity');
+
  echo "PRESENTATION_NATIVE_RENDER_BINDING: PASS native hooks, parent-scoped duplicate IDs, revision and stale marker clearing\n";
 }

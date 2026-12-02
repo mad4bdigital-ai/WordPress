@@ -44,6 +44,14 @@ namespace {
  $next=$c::record($item,$page,$device,$plan,'new-scope',gmdate('c',$now),true);
  check(count($next['observed_contexts'])===1,'scope invalidation');
  check(!$c::page_covered($item['observed_contexts'],$page,$plan,$now),'pre-generation evidence rejected');
+ $future=$item['observed_contexts'];
+ $future[$c::key($page,$device)]['captured_at']=gmdate('c',$now+301);
+ check(!$c::page_covered($future,$page,$plan,$requested),'future receipt not accepted');
+ $foreign=$packet;$foreign['checks'][0]['page']='https://example.test/other/';
+ check($c::receipt_device($foreign,$page,$plan)===null,'foreign page receipt rejected');
+ $wrongPhase=$packet;$wrongPhase['component_instances']['context']['phase']='interaction';
+ check($c::receipt_device($wrongPhase,$page,$plan)===null,'interaction not initial viewport receipt');
+
  class FixtureDB {
   function prepare($sql,...$args){return $sql;}
   function get_var($sql){return 1;}

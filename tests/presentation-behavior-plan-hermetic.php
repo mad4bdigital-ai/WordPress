@@ -35,6 +35,11 @@ $stale=$c::project($component,$context,$expected,array_replace($actual,['definit
 check(!$stale['identity_bound']&&$stale['disposition']==='recheck','stale definition must refresh');
 $other=$c::project($component,$context,$expected,$actual,array_replace($graph,['root'=>'elementor_template:43']));
 check(!$other['dependencies']['available'],'foreign root not bound');
+$invalid=$c::project($component,$context,$expected,$actual,array_replace($graph,['required_nodes'=>['query:7','invalid value']]));
+check(!$invalid['dependencies']['available'],'invalid dependency identity is not bound');
+$incomplete=$c::project($component,array_replace($context,['complete'=>false]),$expected,$actual,$graph);
+check(!$incomplete['identity_bound']&&$incomplete['disposition']==='recheck'&&!$incomplete['execution_ready'],'incomplete context cannot verify or authorize');
+
 check($plan['plan_digest']===$c::project($component,$context,$expected,$actual,$graph)['plan_digest'],'deterministic digest');
 $GLOBALS['adapters']=['fixture'=>static fn()=>array_replace($expected,['data_state'=>'QUERY_ERROR'])];
 $r=MAD4B_SCP_Presentation_Integrity_V1::evaluate_runtime_behavior($component,$context,$actual,$graph);

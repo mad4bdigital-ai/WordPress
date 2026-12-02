@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - 'ops/company-code-release-v1/**'
+      - 'wp-content/plugins/**'
+      - 'wp-content/mu-plugins/**'
       - '.github/workflows/mad4b-capability-owner-release-contract.yml'
   push:
     branches: [master]
     paths:
       - 'ops/company-code-release-v1/**'
+      - 'wp-content/plugins/**'
+      - 'wp-content/mu-plugins/**'
       - '.github/workflows/mad4b-capability-owner-release-contract.yml'
 
 permissions:
