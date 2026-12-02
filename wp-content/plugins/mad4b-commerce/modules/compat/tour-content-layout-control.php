@@ -165,21 +165,95 @@ final class MAD4B_Tour_Layout_Control_V1 {
   }unset($field);
   return $fields;
  }
+ /** Fallback declarations owned by this layout box, not by the native CPT. */
+ static function generated_presentation_fields():array {
+  $field=static fn($name,$title)=>[
+   'object_type'=>'field','name'=>$name,'title'=>$title,'type'=>'select',
+   'width'=>'100%','options_source'=>'manual','options'=>[],'repeater-fields'=>[],'isNested'=>false];
+  return [
+   $field('tour_rates_display_style','Rates presentation (discovered from JetEngine archive)'),
+   $field('extra_options_display_mode','Optional Trips / Extras presentation'),
+  ];
+ }
+ /** Resolve only a unique, usable native declaration. Never elect an owner
+  * from the stored post value or the order of registrations. */
+ static function without_shadow_fields(array $rows,array $native):array {
+  $generated=array_column(self::generated_presentation_fields(),null,'name');
+  $counts=[];$definitions=[];$local_counts=[];
+  foreach($native as $f){
+   if(!is_array($f)||!isset($generated[$f['name']??'']))continue;
+   $name=$f['name'];$counts[$name]=($counts[$name]??0)+1;$definitions[$name]=$f;
+  }
+  foreach($rows as $f){
+   if(!is_array($f)||!isset($generated[$f['name']??'']))continue;
+   $name=$f['name'];$local_counts[$name]=($local_counts[$name]??0)+1;
+  }
+  $result=[];
+  foreach($rows as $f){
+   $name=is_array($f)?($f['name']??''):'';
+   $keep=true;
+   if(isset($generated[$name])&&($counts[$name]??0)===1&&($local_counts[$name]??0)===1){
+    $original=$generated[$name];$candidate=$f;ksort($original);ksort($candidate);
+    $owner=$definitions[$name];$options=$owner['options']??null;
+    $keys=[];
+    if(is_array($options))foreach($options as $o){
+     if(!is_array($o)||!isset($o['key'],$o['value'])||!is_scalar($o['key'])||!is_string($o['value'])||(string)$o['key']===''||trim($o['value'])===''){
+      $keys=[];break;
+     }
+     $keys[]=(string)$o['key'];
+    }
+    if($candidate===$original&&($owner['object_type']??'')==='field'
+       &&($owner['type']??'')==='select'&&($owner['options_source']??'manual')==='manual'
+       &&empty($owner['options_callback'])&&empty($owner['is_multiple'])
+       &&$keys&&count($keys)===count(array_unique($keys)))$keep=false;
+   }
+   if($keep)$result[]=$f;
+  }
+  return $result;
+ }
+ static function native_tour_fields():array {
+  if(!function_exists('jet_engine'))return [];
+  $data=jet_engine()->cpt->data??null;
+  if(!is_object($data)||!is_callable([$data,'get_items'])||!is_callable([$data,'get_item_for_edit']))return [];
+  $matches=[];
+  foreach((array)$data->get_items() as $item){
+   if(is_array($item)&&($item['slug']??'')==='tours-and-activities'&&($item['status']??'')==='publish'&&!empty($item['id']))$matches[]=$item['id'];
+  }
+  if(count($matches)!==1)return [];
+  $native=$data->get_item_for_edit($matches[0]);
+  return is_array($native['meta_fields']??null)?$native['meta_fields']:[];
+ }
+ /** Reconcile only this plugin's untouched fallback definitions. */
+ static function reconcile_shadow_fields():array {
+  if(!current_user_can('manage_options'))return ['status'=>'not_authorized'];
+  $all=get_option('jet_engine_meta_boxes',[]);
+  $box=$all[self::BOX]??null;
+  if(!is_array($box)||!is_array($box['meta_fields']??null))return ['status'=>'missing_box'];
+  $args=$box['args']??[];
+  if(($args['object_type']??'')!=='post'||($args['allowed_post_type']??null)!==['tours-and-activities'])return ['status'=>'scope_unresolved'];
+  $native=self::native_tour_fields();
+  if(!$native)return ['status'=>'native_owner_unresolved'];
+  $rows=self::without_shadow_fields($box['meta_fields'],$native);
+  if($rows===$box['meta_fields'])return ['status'=>'unchanged'];
+  $next=$all;$next[self::BOX]['meta_fields']=$rows;
+  if(get_option('jet_engine_meta_boxes',[])!==$all)return ['status'=>'preimage_changed'];
+  if(!update_option('jet_engine_meta_boxes',$next,false)||get_option('jet_engine_meta_boxes',[])!==$next)return ['status'=>'write_or_readback_failed'];
+  return ['status'=>'reconciled','removed_count'=>count($box['meta_fields'])-count($rows)];
+ }
  static function register_box():void {
   if(!current_user_can('manage_options'))return;
   $all=get_option('jet_engine_meta_boxes',[]);
-  if(!is_array($all)||isset($all[self::BOX]))return;
+  if(!is_array($all))return;
+  if(isset($all[self::BOX])){self::reconcile_shadow_fields();return;}
   add_option('mad4b_tour_layout_meta_boxes_backup_20261104',$all,'',false);
   $field=static fn($name,$title,$type,$opts=[])=>[
    'object_type'=>'field','name'=>$name,'title'=>$title,'type'=>$type,
    'width'=>'100%','options_source'=>'manual','options'=>$opts,'repeater-fields'=>[],'isNested'=>false];
-  $rows=[
-   $field('tour_rates_display_style','Rates presentation (discovered from JetEngine archive)','select'),
-   $field('extra_options_display_mode','Optional Trips / Extras presentation','select'),
-   $field(self::ORDER,'Tour Content sections — drag repeater rows to reorder','repeater')
-  ];
-  $rows[2]['description']='Drag rows by their native JetEngine repeater handle. Leave empty to inherit global section order.';
-  $rows[2]['repeater-fields']=[$field('section_id','Section from Tour Content template','select')];
+  $rows=self::without_shadow_fields(self::generated_presentation_fields(),self::native_tour_fields());
+  $order=$field(self::ORDER,'Tour Content sections — drag repeater rows to reorder','repeater');
+  $order['description']='Drag rows by their native JetEngine repeater handle. Leave empty to inherit global section order.';
+  $order['repeater-fields']=[$field('section_id','Section from Tour Content template','select')];
+  $rows[]=$order;
   $all[self::BOX]=['id'=>self::BOX,'args'=>[
    'name'=>'Tour Page Options · Presentation & Section Order',
    'object_type'=>'post','allowed_post_type'=>['tours-and-activities'],

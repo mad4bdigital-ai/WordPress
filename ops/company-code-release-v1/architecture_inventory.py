@@ -192,11 +192,79 @@ def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=N
         result.update(scope='focused',requested_paths=scope,repository_coverage_complete=False)
     return result
 
+def callable_delta(before, after):
+    """Compare exact focused inventories; lexical evidence is not coverage."""
+    for packet in (before, after):
+        if packet.get('contract') != 'mad4b.architecture.source-inventory.v1' or packet.get('scope') != 'focused':
+            raise ValueError('FOCUSED_INVENTORY_REQUIRED')
+    if before['requested_paths'] != after['requested_paths']:
+        raise ValueError('INVENTORY_SCOPE_MISMATCH')
+    def index(packet):
+        return {f['path']: f for f in packet['files']}
+    def symbols(file):
+        result = {}
+        for row in file.get('observations', []):
+            if row['operation'] in ('php_method_definition', 'php_function_definition'):
+                result.setdefault(row['literal'], []).append(row.get('callable_token_sha256'))
+        return result
+    old, new = index(before), index(after)
+    absent_before = {g['path'] for g in before['gaps'] if g['reason'] == 'FOCUSED_SOURCE_NOT_FOUND'}
+    absent_after = {g['path'] for g in after['gaps'] if g['reason'] == 'FOCUSED_SOURCE_NOT_FOUND'}
+    rows = []
+    for path in before['requested_paths']:
+        a, b = old.get(path), new.get(path)
+        source_state = 'SOURCE_REVIEW_REQUIRED'
+        if not a and b and path in absent_before:
+            a = {'blob': None, 'observations': []}
+            source_state = 'ADDED_SOURCE'
+        elif a and not b and path in absent_after:
+            b = {'blob': None, 'observations': []}
+            source_state = 'REMOVED_SOURCE'
+        if not a or not b:
+            rows.append({'path': path, 'state': 'UNRESOLVED_SOURCE', 'callables': []})
+            continue
+        if a['blob'] == b['blob']:
+            rows.append({'path': path, 'state': 'UNCHANGED_BLOB', 'callables': []})
+            continue
+        x, y = symbols(a), symbols(b)
+        changes = []
+        for name in sorted(x.keys() | y.keys()):
+            left, right = x.get(name, []), y.get(name, [])
+            if len(left)>1 or len(right)>1 or None in left+right:
+                state = 'UNRESOLVED_SYMBOL'
+            elif not left:
+                state = 'ADDED'
+            elif not right:
+                state = 'REMOVED'
+            elif left[0] != right[0]:
+                state = 'TOKEN_CHANGED'
+            else:
+                continue
+            changes.append({'symbol': name, 'state': state, 'base_token_sha256': left[0] if len(left)==1 else None,
+                            'head_token_sha256': right[0] if len(right)==1 else None})
+        rows.append({'path': path, 'state': source_state, 'base_blob': a['blob'],
+                     'head_blob': b['blob'], 'callables': changes,
+                     'non_callable_context_review_required': True})
+    additions = {r['path'] for r in rows if r['state'] == 'ADDED_SOURCE'}
+    removals = {r['path'] for r in rows if r['state'] == 'REMOVED_SOURCE'}
+    return {'contract': 'mad4b.architecture.callable-delta.v1',
+            'base_sha': before['source_commit'], 'exact_head_sha': after['source_commit'],
+            'items': rows, 'authorizing': False, 'behavior_coverage_verified': False,
+            'base_gaps': [g for g in before['gaps'] if not (g['path'] in additions and g['reason']=='FOCUSED_SOURCE_NOT_FOUND')],
+            'head_gaps': [g for g in after['gaps'] if not (g['path'] in removals and g['reason']=='FOCUSED_SOURCE_NOT_FOUND')]}
+
+
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--repo',required=True,type=Path)
     parser.add_argument('--commit',required=True)
+    parser.add_argument('--compare-base')
+    parser.add_argument('--path', action='append')
     args=parser.parse_args()
-    result=inventory(args.repo,args.commit)
+    if args.compare_base and not args.path:
+        parser.error('--compare-base requires a focused --path scope')
+    result=inventory(args.repo,args.commit,paths=args.path)
+    if args.compare_base:
+        result=callable_delta(inventory(args.repo,args.compare_base,paths=args.path),result)
     print(json.dumps(result,ensure_ascii=True))
-    raise SystemExit(bool(result['gaps']))
+    raise SystemExit(bool(result.get('gaps',[]) or result.get('base_gaps',[]) or result.get('head_gaps',[])))

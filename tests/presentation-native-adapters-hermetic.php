@@ -30,7 +30,7 @@ namespace {
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
  class WP_Error {}
  class WP_Post {public $ID;public $post_status='publish';public $post_password='';public $post_type='post';public $post_parent=0;public function __construct(int $id){$this->ID=$id;}}
- class WP_Term {public function __construct(public int $term_taxonomy_id,public string $taxonomy='fixture_tax') {}}
+ class WP_Term {public int $term_id;public function __construct(public int $term_taxonomy_id,public string $taxonomy='fixture_tax') {$this->term_id=$term_taxonomy_id;}}
  class WP_Tax_Query {public $primary_table;public $primary_id_column;public function __construct(public array $queries){} public function get_sql_for_clause(&$c,$p){$c['field']='term_taxonomy_id';if(!empty($c['include_children'])&&in_array(1,$c['terms']))$c['terms'][]=2;}}
  class WP_Meta_Query {public function __construct(public array $queries){}}
  function taxonomy_exists($t){return $t==='fixture_tax';}
@@ -39,9 +39,11 @@ namespace {
  class WP_Query {
   public $tax_query=null;public $meta_query=null;public $posts=null;
   public function __construct(public array $query_vars,private bool $singular=false,private bool $home=false){}
+  public function get($key){return $this->query_vars[$key]??null;}
   public function is_singular(){return $this->singular;}
   public function is_home(){return $this->home;}
  }
+ class WP_Term_Query {public function __construct(public array $query_vars){}}
  function is_post_publicly_viewable($post){return $post->ID!==99;}
 
  function is_wp_error($v){return $v instanceof WP_Error;}
@@ -341,6 +343,54 @@ namespace {
    check($r['state']===$expected,'destination filter-rank '.$mode);
    if($mode==='match')check(count($r['stages'])===2&&$r['input_count']===3&&$r['output_count']===2&&$r['removed']===1,'destination chain counts');
  }
+ foreach(['match','outside','empty','wrong-empty','wrong-intersection','start-drift','end-drift','duplicate','cached','reuse','unknown'] as $mode){
+   $q=(object)['query_type'=>'terms','final_query'=>['taxonomy'=>['destinations'],'include'=>[21]]];
+   $prior=[21,23];$allowed=[21,22];$applied=[21];$result=[$terms[0]];
+   if(in_array($mode,['empty','wrong-empty'],true)){$prior=[23];$applied=[0];$result=$mode==='empty'?[]:[$terms[0]];}
+   if($mode==='outside')$result=[$terms[1]];
+   if($mode==='wrong-intersection')$applied=[22];
+   $q->final_query['include']=$applied;
+   $policy=$mode==='unknown'?'unknown.v1':'destination_related_scope.v1';
+   $a::observe_include_scope($q,$policy,$prior,$allowed,$applied);
+   if($mode==='duplicate')$a::observe_include_scope($q,$policy,$prior,$allowed,$applied);
+   if($mode==='start-drift')$q->final_query['include']=[22];
+   $a::query_started($q,$mode==='cached');
+   if($mode==='start-drift')$q->final_query['include']=$applied;
+   if($mode==='end-drift')$q->final_query['include']=[22];
+   $a::query_finished($result,$q);
+   if($mode==='reuse'){$a::query_started($q);$a::query_finished($result,$q);}
+   $r=$a::query_observation($q)['include_scope_observation'];
+   $expected=match($mode){'match','empty'=>'OWNER_SCOPE_MATCH','outside','wrong-empty','wrong-intersection'=>'OWNER_SCOPE_MISMATCH','cached','reuse'=>null,default=>'UNRESOLVED'};
+   check(($r['state']??null)===$expected,'include scope '.$mode);
+   if($mode==='match')check($r['allowed_count']===1&&$r['returned_count']===1&&$r['outside_count']===0&&!$r['certifies_native_sql']&&!$r['certifies_pagination'],'include scope counts');
+ }
+ foreach(['match','duplicate','nested','outside','drift','repeated-endpoint','reset'] as $mode){
+   $q=new WP_Term_Query(['taxonomy'=>['destinations'],'include'=>[21]]);
+   $a::native_wp_policy_begin($q);
+   $a::native_wp_policy_scope($q,'home_destination_include.v1',[21,23],[21,22],[21]);
+   if($mode==='duplicate')$a::native_wp_policy_scope($q,'home_destination_include.v1',[21,23],[21,22],[21]);
+   if($mode==='nested'){$a::native_wp_policy_begin($q);$a::native_wp_policy_scope($q,'home_destination_include.v1',[21],[21],[21]);}
+   if($mode==='drift')$q->query_vars['include']=[22];
+   $a::native_wp_policy_terms($mode==='outside'?[$terms[1]]:[$terms[0]],[],[],$q);
+   if($mode==='repeated-endpoint')$a::native_wp_policy_terms([$terms[0]],[],[],$q);
+   if($mode==='reset')$a::native_wp_policy_begin($q);
+   $r=$a::native_wp_scope_observation($q);
+   $expected=match($mode){'match'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH','reset'=>null,default=>'UNRESOLVED'};
+   check(($r['state']??null)===$expected,'native WP term '.$mode);
+ }
+ foreach(['match','expanded','outside','empty'] as $mode){
+   $q=new WP_Query(['post_type'=>$mode==='empty'?['__service_not_available__']:['post']]);
+   $a::native_wp_policy_begin($q);
+   $a::native_wp_policy_scope($q,'service_post_type_scope.v1',['post','transportations'],
+    $mode==='empty'?[]:($mode==='expanded'?['properties']:['post']),$q->query_vars['post_type']);
+   $outside=new WP_Post(43);$outside->post_type='transportations';
+   $a::native_wp_policy_posts($mode==='empty'?[]:($mode==='outside'?[$outside]:[$p1]),$q);
+   $r=$a::native_wp_scope_observation($q);
+   $expected=match($mode){'match','empty'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH',default=>'UNRESOLVED'};
+   check($r['state']===$expected,'native WP post '.$mode);
+ }
+ echo "NATIVE_WP_SCOPE_POLICY: PASS native endpoint identity, duplicate, nested, reset and mismatch\n";
+ echo "NATIVE_DESTINATION_INCLUDE_SCOPE: PASS intersection, empty, outside membership, drift, duplicate, cached and replay\n";
  echo "NATIVE_DESTINATION_FILTER_RANK_CHAIN: PASS membership, empty, ordering, gap and mixed identity\n";
  echo "NATIVE_DESTINATION_RANK_POLICY: PASS stable ties, membership, lifecycle and drift\n";
  echo "NATIVE_POLICY_CHAIN: PASS ordered stages, empty result, intermediate gap, mismatch, duplicate, unknown, late, cached and nested\n";

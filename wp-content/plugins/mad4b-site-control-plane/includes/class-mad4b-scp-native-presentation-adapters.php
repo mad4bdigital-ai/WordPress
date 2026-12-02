@@ -3,13 +3,16 @@
 defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/trait-mad4b-scp-native-responsive-observation.php';
+require_once __DIR__ . '/trait-mad4b-scp-native-wp-policy-observation.php';
 
 final class MAD4B_SCP_Native_Presentation_Adapters {
     use MAD4B_SCP_Native_Responsive_Observation;
+    use MAD4B_SCP_Native_WP_Policy_Observation;
     private static ?WeakMap $query_results=null;
     private static bool $observing=false;
     private static ?WeakMap $listing_queries=null;
     private static ?WeakMap $wp_preflight=null;
+    private static ?WeakMap $include_scope_preflight=null;
 
     public static function register(): void {
         add_filter('mad4b_presentation_runtime_behavior_adapters',[self::class,'adapters']);
@@ -75,6 +78,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(self::$observing)return;
         self::$observing=true;
         self::$query_results=new WeakMap;
+        self::register_wp_policy_observation();
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'observe_term_policy_entry'],PHP_INT_MIN,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
@@ -82,6 +86,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         add_filter('jet-engine/query-builder/types/posts-query/wp-query',[self::class,'observe_wp_query'],PHP_INT_MAX,2);
         self::$listing_queries=new WeakMap;
         self::$wp_preflight=new WeakMap;
+        self::$include_scope_preflight=new WeakMap;
+        add_action('mad4b/native_query_policy/include_scope',[self::class,'observe_include_scope'],PHP_INT_MAX,5);
 
     }
     public static function query_started($query,$cached=false): void {
@@ -91,6 +97,10 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $depth=($previous['depth']??0)+1;
             self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,
                 'sequence'=>$sequence,'depth'=>$depth,'ambiguous'=>$depth>1||(($previous['depth']??0)>0&&!empty($previous['ambiguous']))];
+            $scope=self::$include_scope_preflight[$query]??null;
+            if(self::$include_scope_preflight!==null)unset(self::$include_scope_preflight[$query]);
+            if($scope!==null&&$depth===1&&$cached!==true)
+                self::$query_results[$query]['include_scope']=$scope+['start_include'=>$query->final_query['include']??null];
             // Listing consumers may initialize WP_Query while obtaining native
             // pagination, before JetEngine emits before-get-items.
             $pre=self::$wp_preflight[$query]??null;
@@ -395,6 +405,44 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             'missing'=>$missing,'extra'=>$extra,'order_matches'=>$expected===$actual];
     }
 
+    private static function scope_ids($ids,bool $zero=false):?array {
+        if(!is_array($ids)||!array_is_list($ids)||count($ids)>10000)return null;
+        foreach($ids as $id)if(!is_int($id)||$id<($zero?0:1))return null;
+        return $ids;
+    }
+
+    /** Observe a provider setup decision once. Never replay native policies. */
+    public static function observe_include_scope($query,$policy,$prior,$allowed,$applied):void {
+        if(!is_object($query)||self::$include_scope_preflight===null||($query->query_type??null)!=='terms')return;
+        $state=self::$query_results[$query]??[];
+        if(($state['depth']??0)>0)return;
+        $sequence=$state['sequence']??0;
+        $p=self::scope_ids($prior,true);$a=self::scope_ids($allowed);$actual=self::scope_ids($applied,true);
+        $valid=!isset(self::$include_scope_preflight[$query])&&in_array($policy,['destination_related_scope.v1','tour_destination_ancestor_scope.v1'],true)&&$p!==null&&$a!==null&&$actual!==null;
+        $expected=$valid?($p?array_values(array_intersect($a,$p)):$a):[];
+        self::$include_scope_preflight[$query]=['sequence'=>$sequence,'valid'=>$valid,'policy'=>$valid?$policy:null,
+            'applied'=>$actual,'expected'=>$valid?($expected?:[0]):null];
+    }
+
+    private static function qualify_include_scope(array $row,$query,$items):?array {
+        $scope=$row['include_scope']??null;
+        if(!is_array($scope))return null;
+        $unknown=['state'=>'UNRESOLVED','policy'=>null,'allowed_count'=>null,'returned_count'=>null,'outside_count'=>null,
+            'baseline'=>'PROVIDER_FINAL_QUERY_INCLUDE','certifies_native_sql'=>false,'certifies_result_universe'=>false,'certifies_pagination'=>false];
+        if(!$scope['valid']||$scope['sequence']!==$row['sequence']-1||$row['ambiguous']||$row['cached']||
+            ($scope['start_include']??null)!==$scope['applied']||($query->final_query['include']??null)!==$scope['applied']||array_values((array)($query->final_query['taxonomy']??[]))!==['destinations']||
+            self::destination_term_ids($items)===null)return $unknown;
+        $allowed=array_fill_keys(array_filter($scope['expected']),true);
+        $outside=0;
+        foreach($items as $term){
+            if(!is_int($term->term_id??null)||$term->term_id<1)return $unknown;
+            if(!isset($allowed[$term->term_id]))$outside++;
+        }
+        return ['state'=>$scope['applied']===$scope['expected']&&$outside===0?'OWNER_SCOPE_MATCH':'OWNER_SCOPE_MISMATCH',
+            'policy'=>$scope['policy'],'allowed_count'=>count($allowed),'returned_count'=>count($items),'outside_count'=>$outside,
+            'baseline'=>'PROVIDER_FINAL_QUERY_INCLUDE','certifies_native_sql'=>false,'certifies_result_universe'=>false,'certifies_pagination'=>false];
+    }
+
     /** Typed destination identity, kept separate from native post IDs. */
     private static function destination_term_ids($items):?array {
         if(!is_array($items)||count($items)>1000)return null;
@@ -502,6 +550,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 $page_delta['certifies_result_universe']=false;
                 $page_delta['classifies_authored_filters']=false;
                 $policy_observation=$depth===0&&!$previous['cached']?self::qualify_policy_transformation($previous,$ids,in_array($state,['AVAILABLE','EMPTY'],true)?$items:null):null;
+                $include_observation=$depth===0?self::qualify_include_scope($previous,$query,in_array($state,['AVAILABLE','EMPTY'],true)?$items:null):null;
+                unset($previous['include_scope']);
                 unset($previous['term_policy_entry']);
                 unset($previous['policy_transformation']);
                 unset($previous['native_page_ids']);
@@ -509,7 +559,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 unset($previous['wp_selectors']);
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
                     'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,
-                    'public_post_ids'=>$ids,'selector_observation'=>$selector,'native_page_delta'=>$page_delta,'policy_observation'=>$policy_observation]);
+                    'public_post_ids'=>$ids,'selector_observation'=>$selector,'native_page_delta'=>$page_delta,'policy_observation'=>$policy_observation,'include_scope_observation'=>$include_observation]);
             }
         }
         return $items; // never alter the provider's result
@@ -625,7 +675,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Only a request-local completed execution, not a query definition or cached global. */
     public static function query_observation(object $query): ?array {
         $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
-        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation','native_page_delta','policy_observation'])):null;
+        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation','native_page_delta','policy_observation','include_scope_observation'])):null;
     }
 
     public static function query_data(array $component,array $context): array {

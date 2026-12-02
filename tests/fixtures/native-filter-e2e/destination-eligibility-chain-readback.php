@@ -7,7 +7,7 @@ require_once ABSPATH.'observer/company-top-cities-eligibility.php';
 require_once ABSPATH.'observer/mad4b-destination-demand-rank-v1.php';
 if(!post_type_exists('tours-and-activities'))register_post_type('tours-and-activities',['public'=>true]);
 if(!taxonomy_exists('destinations'))register_taxonomy('destinations',['tours-and-activities'],['public'=>true,'hierarchical'=>true]);
-$tag='fixture-eligibility-'.bin2hex(random_bytes(6));$terms=[];$posts=[];
+$tag='fixture-eligibility-'.bin2hex(random_bytes(6));$terms=[];$posts=[];$image=null;$previous_wp_query=$GLOBALS['wp_query'];
 try{
     foreach(['country','a','b','c','child'] as $label){
         $parent=$label==='country'?0:($label==='child'?$terms['a']:$terms['country']);
@@ -39,7 +39,83 @@ try{
         array_column($r['stages'],'policy')!==['destination_featured_tour_eligibility.v1','destination_demand_order.v1'])
         throw new RuntimeException('native chain qualification failed '.json_encode($r));
     echo wp_json_encode(['state'=>$r['state'],'stages'=>$r['stages'],'ancestor_activation_check'=>true,'descendant_tour_eligibility'=>true]).PHP_EOL;
+    // Native JetEngine Terms_Query execution with exact current listing object.
+    $data=jet_engine()->listings->data;$data->set_current_object(get_post($posts[0]));
+    $class='Jet_Engine\\Query_Builder\\Queries\\Terms_Query';
+    foreach(['allowed','intersection-empty','outside','start-drift'] as $mode){
+        $prior=$mode==='intersection-empty'?[$terms['b']]:[$terms['a'],$terms['b']];
+        $query=new $class(['type'=>'terms','query_id'=>'single_tour_city','cache_query'=>false,
+            'query'=>['taxonomy'=>['destinations'],'include'=>$prior,'hide_empty'=>false,'fields'=>'all']]);
+        $fault=static function($items,$q)use($query,$terms,$mode){
+            if($q===$query&&$mode==='outside')$items[]=get_term($terms['b'],'destinations');
+            return $items;
+        };
+        add_filter('jet-engine/query-builder/query/items',$fault,1600,2);
+        if($mode==='start-drift'){
+            $query->setup_query();$query->final_query['include']=[$terms['b']];
+        }
+        $result=$query->get_items();
+        remove_filter('jet-engine/query-builder/query/items',$fault,1600);
+        $scope=$a::query_observation($query)['include_scope_observation'];
+        $expected=match($mode){'allowed','intersection-empty'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH',default=>'UNRESOLVED'};
+        if(($scope['state']??null)!==$expected)throw new RuntimeException('include scope '.$mode.' '.json_encode($scope));
+        if($mode==='allowed'&&(count($result)!==1||(int)$result[0]->term_id!==$terms['a']))throw new RuntimeException('native ancestor membership');
+        if($mode==='intersection-empty'&&count($result)!==0)throw new RuntimeException('empty intersection widened');
+        if($mode==='outside'&&$scope['outside_count']!==1)throw new RuntimeException('outside result not detected');
+        echo wp_json_encode(['mode'=>$mode,'include_scope'=>$scope]).PHP_EOL;
+    }
+
+    // Actual related-destination owner, with a native archive context
+    // and a small, valid local image fixture for its image predicate.
+    $upload=wp_get_upload_dir();
+    $image=$upload['basedir'].'/'.$tag.'.png';
+    if(file_put_contents($image,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ZPZkAAAAASUVORK5CYII='))===false)throw new RuntimeException('fixture image failed');
+    foreach(['a','b','c'] as $label)update_term_meta($terms[$label],'featured_image',$upload['baseurl'].'/'.$tag.'.png');
+    $GLOBALS['wp_query']=new WP_Query(['post_type'=>'tours-and-activities','tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[$terms['child']]]]]);
+    if(!is_tax('destinations')||(int)get_queried_object_id()!==$terms['child'])throw new RuntimeException('fixture archive context');
+    $query=new $class(['type'=>'terms','query_id'=>'mad4b-destination-related-same_country--city','cache_query'=>false,
+        'query'=>['taxonomy'=>['destinations'],'include'=>[$terms['a'],$terms['b']],'hide_empty'=>false,'fields'=>'all']]);
+    $result=$query->get_items();
+    $scope=$a::query_observation($query)['include_scope_observation'];
+    if(($scope['state']??null)!=='OWNER_SCOPE_MATCH'||$scope['policy']!=='destination_related_scope.v1'||
+       count($result)!==1||(int)$result[0]->term_id!==$terms['b'])throw new RuntimeException('related scope '.json_encode($scope));
+    echo wp_json_encode(['mode'=>'related-archive','include_scope'=>$scope]).PHP_EOL;
+    // Real WordPress get_terms wrapper, observing its actual native object.
+    $observed=null;$native=null;
+    $capture=static function($items,$tax,$args,$q)use(&$observed,&$native,$a){
+        if(($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities'){
+            $observed=$a::native_wp_scope_observation($q);$native=$q;
+        }
+        return $items;
+    };
+    add_filter('get_terms',$capture,PHP_INT_MAX,4);
+    foreach(['allowed','empty','outside','drift'] as $mode){
+        $observed=null;$native=null;
+        $fault=static function($items,$tax,$args,$q)use($terms,$mode){
+            if($mode==='outside'&&($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities')$items[]=get_term($terms['child'],'destinations');
+            return $items;
+        };
+        $drift=static function($q)use($terms,$mode){
+            if($mode==='drift'&&($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities')$q->query_vars['include']=[$terms['child']];
+        };
+        add_filter('get_terms',$fault,1600,4);add_action('pre_get_terms',$drift,32);
+        $result=get_terms(['taxonomy'=>'destinations','include'=>$mode==='empty'?[$terms['child']]:[$terms['a'],$terms['b']],
+            'hide_empty'=>false,'_mad4b_home_featured_role'=>'states_cities']);
+        remove_filter('get_terms',$fault,1600);remove_action('pre_get_terms',$drift,32);
+        $expected=match($mode){'allowed','empty'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH',default=>'UNRESOLVED'};
+        if(($observed['state']??null)!==$expected)throw new RuntimeException('native home scope '.$mode.' '.json_encode($observed));
+        if($mode==='allowed'&&count($result)!==2)throw new RuntimeException('native allowed count');
+        if($mode==='empty'&&count($result)!==0)throw new RuntimeException('native empty scope widened');
+        if($mode==='outside'&&$observed['outside_count']!==1)throw new RuntimeException('native outside count');
+        echo wp_json_encode(['mode'=>'wp-terms-'.$mode,'scope'=>$observed]).PHP_EOL;
+        $a::native_wp_policy_begin($native);
+        if($a::native_wp_scope_observation($native)!==null)throw new RuntimeException('stale native receipt');
+    }
+    remove_filter('get_terms',$capture,PHP_INT_MAX);
+
 }finally{
+    $GLOBALS['wp_query']=$previous_wp_query;
+    if($image!==null&&is_file($image))unlink($image);
     foreach($posts as $id)wp_delete_post($id,true);
     foreach(array_reverse($terms) as $id)wp_delete_term($id,'destinations');
 }

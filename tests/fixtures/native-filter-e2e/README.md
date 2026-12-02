@@ -892,3 +892,47 @@ terms and two linked tours, verifies stable ties and unchanged membership
 with service policy loaded, and removes its own records. This is CLI
 integration with a synthetic provider lifecycle. Term policy browser
 qualification and pagination certification remain unsupported.
+
+### Destination pre-query include scope evidence
+
+The related-destination and nested-tour ancestor owners emit their actual
+allowed IDs, existing include constraint and applied intersection. The
+native adapter consumes the receipt once for the same provider object
+and next uncached execution. It checks the exact expected intersection
+(including the existing empty sentinel), final_query include at execution
+start and finish, and returned typed destination term membership.
+Duplicate, stale, unknown and changed receipts cannot qualify. The
+observation exports only counts, policy and scope state. It does not
+certify actual SQL, all result membership, completeness or pagination.
+It does not replay owner queries or change their selection rules.
+The home pre_get_terms policy remains a separate unqualified path.
+
+The expanded destination-eligibility-chain-readback.php runs actual
+JetEngine Terms_Query instances in the isolated environment. Native
+ancestor membership and related archive scope pass. A disjoint include
+returns zero terms; an injected outside term is detected; an include
+change before execution leaves the observation unresolved. The fixture
+cleans up only its synthetic records and local test image.
+
+### Native WordPress scope endpoints
+
+The existing home destination pre_get_terms owner emits its actual
+include intersection, and the service pre_get_posts owner emits its
+actual retained type subsequence. The SCP native WP policy observer
+tracks the exact WP_Term_Query or WP_Query instance in a WeakMap and
+validates owner projection and membership at get_terms or the_posts.
+It discards private decisions at the observed endpoint. Duplicate,
+unfinished/reused objects and drift fail qualification. These endpoints
+do not prove that no later filter changed the results or that SQL was
+executed. Count-only, fields-only, suppressed-filter and direct term
+query paths without an observed endpoint are not certified. The native
+receipt is independently accessible by exact object; it is not yet
+bound to provider, listing, browser, or cumulative AJAX receipts.
+
+The expanded destination fixture exercises the actual home policy
+through get_terms; native-wp-post-policy-readback.php exercises the
+actual service policy through WP_Query on existing synthetic service
+posts. Both cover normal inclusion, legitimate empty results, an
+out-of-scope insertion and mutation after the owner decision. The
+observer exports counts only. No policy configuration or live data
+is changed.

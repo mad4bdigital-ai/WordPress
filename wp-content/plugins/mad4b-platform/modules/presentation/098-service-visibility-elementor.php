@@ -78,6 +78,9 @@ add_action('pre_get_posts',static function($query){
  $restricted=array_values(array_filter($types,static fn($type)=>!isset($services[$type])||service_visible_in_current_page($services[$type])));
  if(count($restricted)===count($types))return;
  $query->set('post_type',$restricted?:['__service_not_available__']);
+ if(function_exists('has_action')&&has_action('mad4b/native_wp_policy/scope')){
+  try{do_action('mad4b/native_wp_policy/scope',$query,'service_post_type_scope.v1',array_values($types),$restricted,$query->get('post_type'));}catch(Throwable $e){}
+ }
 },101);
 // Disabled services should never have publicly accessible detail pages.
 add_action('wp',static function(){
