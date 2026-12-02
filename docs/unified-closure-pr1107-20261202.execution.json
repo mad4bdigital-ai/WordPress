@@ -535,6 +535,20 @@
           "fix_commit": "4fa028babdcf0966b5bc2f856efce0d750646429",
           "independent_readback": "Historical host evidence source and test moved from SCP to Portfolio Manager; source diff and current tests confirm historical report identity and additional metadata. CompanyPolicyDisplay and CompanyPolicyNarrative functional successor is CompanyPolicyLibraryCore, legacy Platform loader and canonical bootstrap; 5 ownership/availability modes pass, no historical duplicate restored. FCP GET and provider field inventory current successors pass; reconnect suite passes with PHP 8.5 Reflection deprecation warnings; precise CIMD historical assertions not yet all independently reconciled. Brand Context old/new textual similarity .972, current missing-owner proof test pass, not complete functional equivalence. Recovered site-neutral Skill list paging test against actual ability with synthetic registry; 501 unique records over six pages, legacy list and six external abilities preserved. Registry intermittent internal errors occurred, subsequent independent read/tests succeeded; uncertain earlier request not replayed. Historical 161 semantic and other missing path candidates still open.",
           "next_action": "Integrate recovered paging regression in owned CI wrapper, reconcile exact CIMD assertions and policy revision semantics; review remaining historical paths and tracked changes."
+        },
+        {
+          "candidate_sha": "f1bd95d29ede5c95978225e9312583167429e651",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Disjoint parent Feature 007 inherited source review integration",
+          "receipt_ids": [
+            "e68d1ef51b9247cd94c11ad09b1e6ab3"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 3,
+            "feature007_regressions_pass": 8
+          },
+          "independent_readback": "GitHub compare showed disjoint paths, exact two-parent tree applied nonforce; VPS fast-forward and original eight Feature 007 tests pass."
         }
       ],
       "blocker": null,
@@ -1002,6 +1016,20 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-5686e50.VxCyYG",
           "independent_readback": "Exact candidate/base coverage passes after recorded technical review; no production authorization or independent approval."
+        },
+        {
+          "candidate_sha": "bed42f309b6d19f38d2e6b81d564a5092ac0b90b",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head coverage after native initialization fix",
+          "receipt_ids": [
+            "aa9d5ecd12cb40d3914291db5cdd4d52"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-bed42f30.fycojv",
+          "independent_readback": "Exact base/head, no uncovered, authorizing false, owner approval absent. No live changes."
         }
       ],
       "blocker": null,
@@ -1336,6 +1364,24 @@
           ],
           "independent_readback": "Default profile mixed, missing required packages provisioned via common helper used by readiness workflow, optional explicit jetengine-only profile. Existing supplied fixture versions retained for compatibility testing. Official downloaded Woo archive pinned and extracted, not committed as binary; both providers materialized in disposable /tmp/pr1113-native-provider.YtgqZm. Verified native WC_Post_Data method; exact reviewed 11.2.2 hash added while retaining previous pin and commerce restrictions. Final original mixed suite exits 0 with 665 checks, 14 JFB actions, 21 WC declarations, CPT/HPOS, ActionScheduler_HybridStore, custom transactional cache recovery in local cache mode. Fixture emits initial missing sessions/webhooks table and filesystem logging warnings; clean initialization and real shared cache remain open.",
           "next_action": "Correct isolated WooCommerce bootstrap order and logging setup; expand actual mixed provider matrix to Elementor/WPML and shared Redis/Memcached/LSMCD. No live installation."
+        },
+        {
+          "candidate_sha": "bed42f309b6d19f38d2e6b81d564a5092ac0b90b",
+          "scope": "Native mixed provider initialization and preliminary Elementor/WPML regression",
+          "receipt_ids": [
+            "e389cce738f64f70bed761d90d9a3131",
+            "d173380f0b924b8a800459b95cd8c2b1"
+          ],
+          "fix_commit": "bed42f309b6d19f38d2e6b81d564a5092ac0b90b",
+          "result_counts": {
+            "mixed_provider_assertions_pass": 667,
+            "new_native_table_readiness_assertions": 2,
+            "woocommerce_warning_lines": 0,
+            "remaining_jetformbuilder_warning_lines": 2,
+            "additional_hermetic_suites_pass": 3
+          },
+          "independent_readback": "Native WC_Install::create_tables now precedes WC init, sessions and webhooks checked physically; original runner uses isolated entrypoint and tmpfs uploads; no vendor source modifications. Mixed suite exits 0 and no prior WooCommerce warnings. Two warnings remain in JFB style-manager.php 25/26, module loader returns false; root cause cross-provider module registration requires further review. Elementor site-neutral and two WPML suites pass hermetic; Elementor widget-plan script requires initialized WP and was not executed as acceptance (standalone exit 1). Real Elementor/WPML native mixed runtime still not provisioned. PHP 8.5 reflection deprecation persists in site-neutral test.",
+          "next_action": "Investigate JFB framework module discovery against actual JetEngine provider, preserve native initialization; provision native Elementor/WPML fixtures, run actual shared cache and historical reconciliation."
         }
       ],
       "blocker": null,
