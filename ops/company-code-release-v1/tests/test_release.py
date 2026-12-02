@@ -2133,13 +2133,22 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
                 target.write_bytes(read(path))
             for case in ("native", "existing", "without_layout", "late", "missing"):
                 if case == "missing":
-                    (fixture / next(f for f in component["files"] if f.endswith("/frames.js"))).unlink()
+                    (fixture / next(f for f in component["files"] if "mad4b-experience/" in f and f.endswith("/frames.js"))).unlink()
                 result = subprocess.run(["php", str(fixture / test), case],
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("PASS " + case, result.stdout)
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-standalone-") as temporary:
+            fixture = Path(temporary)
+            for path in [f for f in component["files"] if "/mad4b-experience/" in f] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read(path))
+            result = subprocess.run(["php", str(fixture / test), "standalone"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS standalone", result.stdout)
         for path in component["files"]:
-            if "/modules/presentation/tour-gallery/" in path:
+            if "/mad4b-platform/modules/presentation/tour-gallery/" in path:
                 rel = path.split("/tour-gallery/", 1)[1]
                 self.assertEqual(read(path), read("wp-content/mu-plugins/" + rel))
 
