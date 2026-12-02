@@ -36,9 +36,12 @@ if($phase==='activate'){
  $table=$wpdb->prefix.'icl_translations';
  if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))!==$table)icl_sitepress_activate();
  ck($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table,'native translation schema installed');
- $sitepress->set_default_language('en');
  $setup=wpml_get_setup_instance();
+ $setup->finish_step1('en');
+ ck($sitepress->get_setting('existing_content_language_verified'),'native initial language migration complete');
  ck($setup->set_active_languages(['en','es','ar','fr','de','it'])===true,'native six-language configuration');
+ // Use the provider's own subscription/feature discovery, never seed an entitlement.
+ \WPML\Plugins::updateTMAllowedOption();
  $setup->finish_installation();
  exit(0);
 }
