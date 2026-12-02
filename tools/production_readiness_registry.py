@@ -1125,7 +1125,7 @@ def attach_architecture_review_candidates(plan, graph):
     return plan
 
 
-def focused_callable_review_candidates(plan, *, max_files=160, max_rounds=4, max_patterns=500):
+def focused_callable_review_candidates(plan, *, max_files=160, max_rounds=4, max_patterns=500, cache_dir=None):
     """Reuse exact Git inventories; report candidate calls separately from admission."""
     base, head = plan["base_sha"], plan["exact_head_sha"]
     paths = [row["path"] for row in plan["items"] if row["path"].endswith(".php")]
@@ -1142,9 +1142,11 @@ def focused_callable_review_candidates(plan, *, max_files=160, max_rounds=4, max
         from architecture_inventory import (inventory, callable_delta, callable_test_candidates,
                                             transitive_test_candidates, expand_callable_dependencies)
         import tempfile
-        with tempfile.TemporaryDirectory(prefix="mad4b-callable-inventory-") as cache:
+        from contextlib import nullcontext
+        with (tempfile.TemporaryDirectory(prefix="mad4b-callable-inventory-") if cache_dir is None else nullcontext(cache_dir)) as cache:
             runtime = inventory(ROOT, head, paths=paths, cache_dir=cache)
-            delta = callable_delta(inventory(ROOT, base, paths=paths, cache_dir=cache), runtime)
+            before = inventory(ROOT, base, paths=paths, cache_dir=cache)
+            delta = callable_delta(before, runtime)
             test_inventory = (inventory(ROOT, head, paths=tests, test_scope=True, cache_dir=cache) if tests else
                               {"contract": "mad4b.architecture.source-inventory.v1", "source_role": "TEST_CANDIDATE",
                                "source_commit": head, "files": [], "gaps": []})
@@ -1154,6 +1156,16 @@ def focused_callable_review_candidates(plan, *, max_files=160, max_rounds=4, max
                                                                max_patterns=max_patterns)
             report = transitive_test_candidates(candidates, runtime)
             report["dependency_expansion"] = expansion
+            report["inventory_cache"] = {
+                "persistent_enabled": cache_dir is not None,
+                "runtime_blob_hits": runtime["persistent_cache_hits"],
+                "base_blob_hits": before["persistent_cache_hits"],
+                "test_blob_hits": test_inventory.get("persistent_cache_hits", 0),
+                "runtime_extraction_requests": runtime["worker_stats"]["php_worker_requests"],
+                "base_extraction_requests": before["worker_stats"]["php_worker_requests"],
+                "test_extraction_requests": test_inventory.get("worker_stats", {}).get("php_worker_requests", 0),
+                "authorizing": False,
+            }
     finally:
         sys.path.remove(engine)
     report["scope"] = "SOURCE_REVIEW_PLAN_PHP_CANDIDATES"
@@ -1466,6 +1478,7 @@ def main():
     parser.add_argument("--callable-max-files", type=int, default=160)
     parser.add_argument("--callable-max-rounds", type=int, default=4)
     parser.add_argument("--callable-max-patterns", type=int, default=500)
+    parser.add_argument("--callable-cache-dir", help="Optional persistent non-authorizing source and dependency cache")
     args = parser.parse_args()
     if args.command == "self-test":
         self_test()
@@ -1482,7 +1495,8 @@ def main():
             ensure(1 <= args.callable_max_files <= 5000, "Invalid callable source budget")
             candidate_report = focused_callable_review_candidates(
                 result["incremental_source_review"], max_files=args.callable_max_files,
-                max_rounds=args.callable_max_rounds, max_patterns=args.callable_max_patterns)
+                max_rounds=args.callable_max_rounds, max_patterns=args.callable_max_patterns,
+                cache_dir=args.callable_cache_dir)
             (Path(args.out) / "callable-review-candidates.json").write_text(
                 json.dumps(candidate_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("DYNAMIC_READINESS_REPORT:", p)
