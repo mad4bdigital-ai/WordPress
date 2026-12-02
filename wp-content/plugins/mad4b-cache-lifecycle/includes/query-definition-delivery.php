@@ -102,12 +102,17 @@ final class MAD4B_Query_Definition_Delivery_V1 {
             $created=false;$plans=[];
             foreach($state['pending'] as $id=>$pending){
                 if(!is_int($id)||$id<1||!is_array($pending))continue;
+                // HTML invalidation must follow the observed internal epoch transitions.
+                $epoch=$pending['epoch_plan']??null;
+                if(!is_array($epoch)||!MAD4B_Query_Definition_Epochs_V1::status($epoch)['complete_observed_nodes'])continue;
                 $plan=$pending['route_plan']??null;
+                // A plan made by an older release may have verified before epoch delivery.
+                if(is_array($plan)&&($pending['route_after_epoch']??false)!==true)$plan=null;
                 if(!is_array($plan)&&!$created){
                     $preview=MAD4B_Page_Dependency_Cache::impact_preview('query_id:'.$id);
                     $urls=self::observed_urls($preview,(string)get_option('home'),[MAD4B_Cache_Lifecycle_V1::class,'safe_url']);
                     $plan=self::plan(MAD4B_Cache_Lifecycle_V1::build_route_intents($urls,'query_definition_change'),$ledger);
-                    if($plan!==null){$state['pending'][$id]['route_plan']=$plan;$created=true;}
+                    if($plan!==null){$state['pending'][$id]['route_plan']=$plan;$state['pending'][$id]['route_after_epoch']=true;$created=true;}
                 }
                 if(is_array($plan)){
                     $rebased=self::recover($plan,$ledger,static function($key,$intent){
