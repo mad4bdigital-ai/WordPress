@@ -171,10 +171,9 @@
       "control_ids": [
         "PLATFORM-10",
         "MCP-01",
-        "MCP-05",
-        "RECOVERY-01"
+        "MCP-05"
       ],
-      "review_rationale": "Review distinct read-only ability identity, governed read permission and sanitized observations without replacing scratch-recovery tools. The executed native recovery status fixture verifies the unbound diagnostic reference, unchanged scratch options and absence of execution authority.",
+      "review_rationale": "Review distinct read-only ability identity, governed read permission and sanitized observations without replacing scratch-recovery tools.",
       "needs_new_control": true,
       "new_control_ids": [
         "PLATFORM-10"
@@ -10056,6 +10055,187 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing controls cover native provider identity, bounded execution or read-only evidence as applicable; fixture tests do not authorize live mutation or promotion."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-firecrawl-cycles.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-research-workflow-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and duplicate registration checks, approved competitor identity and HTTPS boundaries, denied collection before provider access and provisional nonpublishing observations. No real provider or production evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "ability:mad4b/research-firecrawl-cycle-plan",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-research-workflow-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and duplicate registration checks, approved competitor identity and HTTPS boundaries, denied collection before provider access and provisional nonpublishing observations. No real provider or production evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "ability:mad4b/research-firecrawl-cycle-observe",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-research-workflow-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and duplicate registration checks, approved competitor identity and HTTPS boundaries, denied collection before provider access and provisional nonpublishing observations. No real provider or production evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-firecrawl.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-control-plane-bridge-test.php",
+        "tests/firecrawl-external-discovery-test.php",
+        "tests/firecrawl-unregistered-site-status-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and private Ability registration, credential-free discovery and status source contract, administrative preview admission, mocked approved HTTPS requests and transport-policy refusal. No live provider enrollment or execution evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "ability:mad4b/research-firecrawl-discovery",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-control-plane-bridge-test.php",
+        "tests/firecrawl-external-discovery-test.php",
+        "tests/firecrawl-unregistered-site-status-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and private Ability registration, credential-free discovery and status source contract, administrative preview admission, mocked approved HTTPS requests and transport-policy refusal. No live provider enrollment or execution evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "ability:mad4b/research-firecrawl-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-control-plane-bridge-test.php",
+        "tests/firecrawl-external-discovery-test.php",
+        "tests/firecrawl-unregistered-site-status-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and private Ability registration, credential-free discovery and status source contract, administrative preview admission, mocked approved HTTPS requests and transport-policy refusal. No live provider enrollment or execution evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "ability:mad4b/research-firecrawl-preview",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-control-plane-bridge-test.php",
+        "tests/firecrawl-external-discovery-test.php",
+        "tests/firecrawl-unregistered-site-status-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and private Ability registration, credential-free discovery and status source contract, administrative preview admission, mocked approved HTTPS requests and transport-policy refusal. No live provider enrollment or execution evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-provider-connection.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-provider-routing-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and administrative handler identity; read-only provider intent selection, rejected input and missing authority, no automatic SERP substitution or price updates. No live credential enrollment or provider certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "ability:mad4b/research-provider-route-plan",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-provider-routing-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and administrative handler identity; read-only provider intent selection, rejected input and missing authority, no automatic SERP substitution or price updates. No live credential enrollment or provider certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
     }
   ],
   "lifecycle": [],
@@ -29859,6 +30039,98 @@
       ],
       "review_rationale": "Review registered native filter consumer references, typed transitive dependency closure, unresolved dynamic references and bounds, exact native resource capture; no cross-site write or complete cache coverage inferred.",
       "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-firecrawl-cycles.php",
+      "source_blob_sha": "52bf35a6680bae807348d9cd366b78c4b70bf826",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-research-workflow-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and duplicate registration checks, approved competitor identity and HTTPS boundaries, denied collection before provider access and provisional nonpublishing observations. No real provider or production evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-firecrawl.php",
+      "source_blob_sha": "b68fd1f40e542d09ad561749bd94f1766361b941",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-control-plane-bridge-test.php",
+        "tests/firecrawl-external-discovery-test.php",
+        "tests/firecrawl-unregistered-site-status-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and private Ability registration, credential-free discovery and status source contract, administrative preview admission, mocked approved HTTPS requests and transport-policy refusal. No live provider enrollment or execution evidence.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-provider-connection.php",
+      "source_blob_sha": "2e47c7211e350eb3e0e00a419c7f9ca6ae32a6ae",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-provider-routing-test.php",
+        "tests/firecrawl-owner-handoff-test.php"
+      ],
+      "review_rationale": "Canonical owner and administrative handler identity; read-only provider intent selection, rejected input and missing authority, no automatic SERP substitution or price updates. No live credential enrollment or provider certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-runtime-diagnostics.php",
+      "source_blob_sha": "7472c234d3e1892f8cf96fcdee41c23be17ad4bd",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "RECOVERY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "review_rationale": "Preserve original Ability review unchanged; current exact source adds local diagnosis without site binding, distinct bound evidence availability and unbound guidance. Executed six behavioral harnesses including unbound native recovery and unchanged recovery scratch state. No execution or production authority.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-recovery.php",
+      "source_blob_sha": "05a6838317ca4aed2050a776cea63bf6a0ac66e1",
+      "control_ids": [
+        "RECOVERY-01",
+        "UPDATES-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Review exact boolean read admission and unbound local recovery status with diagnostic reference, existing scratch presence without exposing contents, unchanged recovery options and no automatic deletion or execution authorization. Six executed isolated harnesses; live recovery not certified.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
