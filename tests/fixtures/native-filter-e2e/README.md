@@ -177,3 +177,26 @@ authorization to repair a query or proof of the whole result universe.
 Taxonomy, numeric/meta predicates, relations, ordering, missing results,
 provider-specific extensions, cumulative append evidence, and independent
 browser packet normalization remain separate semantic checks.
+
+### Compound native predicates
+
+The selector observer uses the native WP_Tax_Query transformation on a
+private copy of each bounded taxonomy clause. It uses native cached term
+relationships and raw post-meta cache values to evaluate returned public
+posts. Nested AND/OR trees, hierarchy expansion, IN/NOT IN/AND/EXISTS,
+NOT EXISTS and canonical signed/unsigned integer and exact bounded
+DECIMAL comparisons are supported. Missing cache, noncanonical numeric
+values, unsupported operators, ambiguous meta key matching and unsupported
+trees remain unknown for the affected predicate family. This is not an
+independent database snapshot or proof of omitted results.
+
+The composite browser test checks taxonomy and meta predicate families
+after real native AJAX replacements. Copy predicate-fault-observer.php
+and the composite manifest into the isolated fixture (MU directory and
+WordPress root respectively), and run test-native-predicate-e2e.mjs.
+It injects one wrong-category post and one below-range post in separate
+requests, while preserving ordinary result count, type and inclusion.
+Both must report a predicate mismatch. Family receipts expose only
+supported predicate names and counts, never field names, term IDs or
+values. The cumulative and stored evidence integration is not covered
+by this increment.

@@ -46,6 +46,14 @@ try{
  const reversed=[...seed.posts].reverse();
  const tax=page.locator('label:has(input.jet-checkboxes-list__input[aria-label="Fixture Parent"])');
  const more=page.getByText('More primary results',{exact:true});
+ const predicate=()=>page.locator('#p1-primary .jet-listing-grid__items').evaluate(n=>({
+  state:n.getAttribute('data-mad4b-query-selector-state'),families:(n.getAttribute('data-mad4b-query-selector-families')??'').split(','),
+  checked:Number(n.getAttribute('data-mad4b-query-selector-checked')),mismatches:Number(n.getAttribute('data-mad4b-query-selector-mismatches'))
+ }));
+ async function checkPredicate(count,families){
+  const p=await predicate();assert.equal(p.state,'selectors_match');assert.equal(p.checked,count);assert.equal(p.mismatches,0);
+  for(const f of families)assert(p.families.includes(f));
+ }
  const min=page.locator('input.jet-range__inputs__min'),max=page.locator('input.jet-range__inputs__max');
  const search=page.locator('input.jet-search-filter__input'),submit=page.locator('.jet-search-filter__submit');
  async function waitCycle(n){await page.waitForFunction(n=>{const e=window.__mad4bFilterEventObserver?.();return e?.completed===n&&!e.pending;},n);}
@@ -71,12 +79,15 @@ try{
  await snapshot('initial',seed.posts.slice(0,2),reversed,0,'not_observed');
  await tax.click();await waitCycle(1);
  await snapshot('parent-inherits-child',seed.posts.slice(0,2),reversed,1,'unknown');
+ await checkPredicate(2,['tax_query']);
  await more.click();await waitCycle(2);
  await snapshot('parent-append',seed.posts.slice(0,3),reversed,2,'passed');
  await min.fill('20');await min.press('Tab');await waitCycle(3);
  await snapshot('taxonomy-and-minimum',seed.posts.slice(1,3),reversed,3,'passed');
+ await checkPredicate(2,['tax_query','meta_query']);
  await max.fill('30');await max.press('Tab');await waitCycle(4);
  await snapshot('taxonomy-and-bounded-range',seed.posts.slice(1,3),reversed,4,'passed');
+ await checkPredicate(2,['tax_query','meta_query']);
  await search.fill('NoMatchingFixture999');await submit.click();await waitCycle(5);
  const final=await snapshot('independent-provider-empty',seed.posts.slice(1,3),[],5,'passed');
  assert.deepEqual(final.coverage.groups,[{state:'covered',pages:1,observed_pages:1},{state:'empty',pages:0,observed_pages:0}]);
