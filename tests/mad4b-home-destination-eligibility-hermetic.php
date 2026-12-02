@@ -25,6 +25,7 @@ function get_terms($args){return $GLOBALS['country_ids']??[];}
 function is_tax($tax){return $tax==='destinations'&&!empty($GLOBALS['current']);}
 function get_queried_object(){return $GLOBALS['current']??null;}
 function get_taxonomy($name){return in_array($name,['destinations','stars','board-type','property-types','amenities','unit-type'],true)?(object)['object_type'=>['properties']]:false;}
+function taxonomy_exists($name){return $name==='tour-types';}
 define('ARRAY_A','ARRAY_A');
 class FakeDB {
  public string $prefix='wp_';public string $term_taxonomy='wp_term_taxonomy';
@@ -112,4 +113,39 @@ $r=mad4b_property_archive_scope_args($args,$dyn,$GLOBALS['terms'][32]);check($r[
 $hook=$GLOBALS['hooks']['jet-engine/query-builder/query/after-query-setup'][1003];
 $q=(object)['query_id'=>'other','query_type'=>'posts','final_query'=>$args,'dynamic_query'=>$dyn];$hook($q);check($q->final_query===$args,'unrelated query unchanged');
 $GLOBALS['current']=$star;$q->query_id='property_query_archive';$hook($q);check($q->final_query['tax_query'][2]['terms']===[99],'hook uses typed archive term');$GLOBALS['current']=null;
+
+// Independently model the classification family; no WordPress data is mutated.
+class TourTypeDB {
+ public string $prefix='wp_';public string $terms='wp_terms';public string $term_taxonomy='wp_term_taxonomy';
+ public array $anchors=[['term_id'=>'410','term_taxonomy_id'=>'510']];
+ public array $groups=[['trid'=>'77']];
+ public array $family=[['term_id'=>'410','term_taxonomy_id'=>'510','language_code'=>'de'],['term_id'=>'420','term_taxonomy_id'=>'520','language_code'=>'fr']];
+ function prepare($sql,...$args){return [$sql,$args];}
+ function get_results($query,$mode){[$sql,$args]=$query;
+  if(str_contains($sql,'t.slug=%s'))return $args[0]==='combined-tours'?$this->anchors:[];
+  if(str_contains($sql,'SELECT trid FROM'))return $this->groups;
+  if(str_contains($sql,'w.trid=%d'))return $this->family;
+  throw new RuntimeException('unrecognized classification query');
+ }
+}
+$GLOBALS['wpdb']=new TourTypeDB();
+$db=$GLOBALS['wpdb'];
+check(mad4b_tour_type_family_ids('combined-tours')===[410,420],'classification resolved through non-English default');
+$db->family[]=['term_id'=>'430','term_taxonomy_id'=>'530','language_code'=>'nl'];
+check(mad4b_tour_type_family_ids('combined-tours')===[410,420,430],'future language automatically discovered');
+check(mad4b_tour_type_family_ids('missing')===[],'missing classification returns no family');
+$db->family[]=['term_id'=>'440','term_taxonomy_id'=>'540','language_code'=>'nl'];
+check(mad4b_tour_type_family_ids('combined-tours')===[],'ambiguous language rejected');array_pop($db->family);
+$default=array_shift($db->family);check(mad4b_tour_type_family_ids('combined-tours')===[],'missing default rejected');array_unshift($db->family,$default);
+$db->anchors[]=['term_id'=>'900','term_taxonomy_id'=>'901'];check(mad4b_tour_type_family_ids('combined-tours')===[],'duplicate semantic anchor rejected');array_pop($db->anchors);
+$base=['_id'=>515,'taxonomy'=>'tour-types','operator'=>'IN','terms'=>'0'];
+$facet=['_id'=>516,'taxonomy'=>'destinations','operator'=>'IN','terms'=>[9]];
+$final=['post_type'=>['tours-and-activities'],'tax_query'=>[$base,$facet],'meta_query'=>[['key'=>'tour_public_status','value'=>'1']]];
+$q=(object)['query_id'=>'mad4b-home-featured-combined-tours','query_type'=>'posts','query'=>['tax_query'=>[$base]],'final_query'=>$final];
+$hook=$GLOBALS['hooks']['jet-engine/query-builder/query/after-query-setup'][1004];$hook($q);
+check($q->final_query['tax_query'][0]===$facet,'retain independent destination filter');
+check($q->final_query['tax_query'][1]['terms']===[410,420,430]&&$q->final_query['tax_query'][1]['custom']===true&&!$q->final_query['tax_query'][1]['include_children'],'classification mandatory and dynamically expanded');
+check($q->final_query['meta_query']===$final['meta_query'],'visibility policy unchanged');
+$db->groups=[];$q->final_query=$final;$hook($q);check($q->final_query['post__in']===[0],'missing WPML family fails closed');
+$q->query_id='unrelated';$q->final_query=$final;$hook($q);check($q->final_query===$final,'unrelated query unaffected');
 echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;
