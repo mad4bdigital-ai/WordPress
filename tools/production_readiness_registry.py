@@ -1139,12 +1139,13 @@ def focused_callable_review_candidates(plan):
     engine = str(ROOT / "ops/company-code-release-v1")
     sys.path.insert(0, engine)
     try:
-        from architecture_inventory import inventory, callable_delta, callable_test_candidates
-        delta = callable_delta(inventory(ROOT, base, paths=paths), inventory(ROOT, head, paths=paths))
+        from architecture_inventory import inventory, callable_delta, callable_test_candidates, transitive_test_candidates
+        runtime = inventory(ROOT, head, paths=paths)
+        delta = callable_delta(inventory(ROOT, base, paths=paths), runtime)
         test_inventory = (inventory(ROOT, head, paths=tests, test_scope=True) if tests else
                           {"contract": "mad4b.architecture.source-inventory.v1", "source_role": "TEST_CANDIDATE",
                            "source_commit": head, "files": [], "gaps": []})
-        report = callable_test_candidates(delta, test_inventory)
+        report = transitive_test_candidates(callable_test_candidates(delta, test_inventory), runtime)
     finally:
         sys.path.remove(engine)
     report["scope"] = "SOURCE_REVIEW_PLAN_PHP_CANDIDATES"

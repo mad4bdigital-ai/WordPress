@@ -310,8 +310,80 @@ def callable_test_candidates(delta, tests):
     return {'contract':'mad4b.architecture.callable-test-candidates.v1',
             'base_sha':delta['base_sha'],'exact_head_sha':delta['exact_head_sha'],
             'test_files_examined':len(tests['files']), 'test_extraction_gaps':tests['gaps'],
+            'entry_candidates':[{'symbol':symbol,**entry} for symbol in sorted(calls) for entry in calls[symbol]],
             'source_extraction_gaps':delta['base_gaps']+delta['head_gaps'],
             'items':items,'authorizing':False,'behavior_coverage_verified':False}
+
+
+def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=50000):
+    """Reachability in the focused lexical call graph, never runtime coverage."""
+    from collections import defaultdict, deque
+    if (report.get('contract')!='mad4b.architecture.callable-test-candidates.v1'
+            or runtime.get('contract')!='mad4b.architecture.source-inventory.v1'
+            or runtime.get('scope')!='focused' or runtime.get('source_role')=='TEST_CANDIDATE'
+            or report.get('exact_head_sha')!=runtime.get('source_commit')):
+        raise ValueError('RUNTIME_INVENTORY_REVISION_MISMATCH')
+    if type(max_depth) is not int or not 1<=max_depth<=64 or type(max_visits) is not int or not 1<=max_visits<=1000000:
+        raise ValueError('INVALID_CALL_GRAPH_BUDGET')
+    definitions=defaultdict(list)
+    for f in runtime['files']:
+        for row in f['observations']:
+            if row['operation'] in ('php_method_definition','php_function_definition') and row['literal']:
+                definitions[row['literal']].append((f['path'],f['blob']))
+    unique={name:owners[0] for name,owners in definitions.items() if len(owners)==1}
+    edges=defaultdict(dict)
+    for f in runtime['files']:
+        for row in f['observations']:
+            if row['operation']!='php_callable_site' or row.get('call_kind') not in ('METHOD','FUNCTION') or row.get('dispatch')=='PARENT':
+                continue
+            caller,target=row.get('caller'),row.get('literal')
+            if not caller or not target or unique.get(caller)!=(f['path'],f['blob']) or target not in unique:
+                continue
+            receipt={'caller':caller,'callee':target,'path':f['path'],'blob':f['blob'],'line':row['line']}
+            # Deterministic first call site, not an assertion of branch execution.
+            if target not in edges[caller] or receipt['line']<edges[caller][target]['line']:
+                edges[caller][target]=receipt
+    # Seed from all discovered explicit calls, including unchanged entry points.
+    seeds=report.get('entry_candidates',[])
+    targets={(r['source_path'],r['symbol']):r for r in report['items']
+             if r['change'] not in ('REMOVED','UNRESOLVED_SYMBOL') and
+                unique.get(r['symbol'])==(r['source_path'],r['source_blob'])}
+    found=defaultdict(list);visits=0;truncated=False
+    for seed in seeds:
+        entry=seed['symbol']
+        if entry not in unique:
+            continue
+        queue=deque([(entry,[])])
+        visited={entry}
+        while queue:
+            if visits>=max_visits:
+                truncated=True;break
+            current,chain=queue.popleft();visits+=1
+            key=(unique[current][0],current)
+            if chain and key in targets:
+                if len(found[key])<100:
+                    found[key].append({'entry':seed,'chain':chain,'executed':False,'assertion_verified':False})
+                else:
+                    truncated=True
+            for target,edge in sorted(edges[current].items()):
+                if target in visited:continue
+                if len(chain)>=max_depth:
+                    truncated=True;continue
+                visited.add(target);queue.append((target,chain+[edge]))
+        if visits>=max_visits:break
+    for row in report['items']:
+        candidates=found.get((row['source_path'],row['symbol']),[])
+        row['transitive_candidates']=candidates
+        if row['state']=='NO_DIRECT_CALL_DISCOVERED' and candidates:
+            row['state']='TRANSITIVE_CALL_CANDIDATE'
+        # Focused scope cannot prove globally unique ownership.
+        if row['symbol'] in definitions and len(definitions[row['symbol']])!=1:
+            row['state']='OWNER_OR_REMOVAL_REVIEW_REQUIRED'
+    report['transitive_analysis']={'runtime_files_examined':len(runtime['files']),
+        'runtime_extraction_gaps':runtime['gaps'],'lexical_edges':sum(map(len,edges.values())),
+        'entry_candidates':len(seeds),'visits':visits,'max_depth':max_depth,'max_visits':max_visits,
+        'truncated':truncated,'coverage_complete':False,'ownership_certified':False}
+    return report
 
 
 if __name__ == '__main__':
