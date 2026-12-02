@@ -383,3 +383,88 @@ try{
  assert(!JSON.stringify(state).includes('jet-engine'));
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
+
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus} from './filter-event-observation.mjs';
+function filterEventFixture(){
+ const listeners=new Map(),channels=new Map();
+ const group={provider:'jet-engine',queryId:'default'};
+ const bus={subscribe:(name,cb)=>channels.set(name,cb)};
+ globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':group}}};
+ globalThis.document={addEventListener:(name,cb)=>listeners.set(name,cb)};
+ installFilterEventObserver();
+ const emit=(name,queryId='default')=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,{private:'not-exported'});
+ const init=()=>{listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();};
+ return {emit,init,group,bus};
+}
+try{
+ let f=filterEventFixture();
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.init();
+ assert.equal(filterEventStatus(collectFilterEvents()),'not_observed');
+ f.emit('start-loading');
+ assert.equal(collectFilterEvents().pending,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.emit('updated');
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.emit('end-loading');
+ assert.equal(filterEventStatus(collectFilterEvents()),'passed');
+ assert.equal(collectFilterEvents().completed,1);
+ assert(!JSON.stringify(collectFilterEvents()).includes('not-exported'));
+ f.emit('start-loading');f.emit('end-loading');
+ assert.equal(collectFilterEvents().without_update,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().pending,1);
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().ambiguous,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');
+ window.JetSmartFilters.filterGroups['jet-engine/default']={...f.group};
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().ambiguous,1);
+ f=filterEventFixture();f.init();
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().orphan,2);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ window.JetSmartFilters.events={subscribe(){}};
+ assert.equal(collectFilterEvents().complete,false);
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter event order, missing update, overlap, group replacement and missing subscription');
+
+function domFilterFixture(){
+ const f=filterEventFixture();
+ let list={isConnected:true,children:[{},{}]};
+ const provider={isConnected:true,matches:()=>true,get children(){return list.children;},contains:n=>n===provider};
+ f.group.getProvider=()=>({toArray:()=>[provider]});
+ f.group.providerSelectorData={list:'.native-list'};
+ f.init();
+ return {...f,replace:()=>{list={isConnected:true,children:[{},{}]};},provider};
+}
+try{
+ let f=domFilterFixture();
+ f.emit('start-loading');f.replace();f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_changed,1);
+ assert.equal(filterDomStatus(collectFilterEvents()),'passed');
+ f=domFilterFixture();
+ f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_unchanged,1);
+ assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
+ f=domFilterFixture();
+ f.emit('start-loading');f.replace();f.emit('updated');f.replace();f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_unresolved,1);
+ f=domFilterFixture();
+ window.JetSmartFilters.filterGroups['jet-engine/extra']={...f.group,queryId:'extra'};
+ f.emit('start-loading');f.emit('start-loading','extra');f.replace();
+ f.emit('updated');f.emit('end-loading');f.emit('updated','extra');f.emit('end-loading','extra');
+ assert.equal(collectFilterEvents().completed,2);
+ assert.equal(collectFilterEvents().dom_unresolved,2);
+ assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().dom_unresolved,1);
+ assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter DOM replacement, unchanged results, later mutation and unbound provider');
