@@ -96,7 +96,7 @@ echo "mad4b.adaptive.asset.notification.contract.v2 PASS\n";
 // Read-only Theme Builder inventory: canonical WPML origins and typed references.
 define('ARRAY_A','ARRAY_A');
 function absint($v){return abs((int)$v);}
-function maybe_unserialize($v){return is_string($v)?(@unserialize($v)?:$v):$v;}
+function maybe_unserialize($v){if(!is_string($v))return $v;$decoded=@unserialize($v);return $decoded!==false||$v==='b:0;'?$decoded:$v;}
 class AdaptivePriorityFixtureDB {
  public $posts='fixture_posts',$postmeta='fixture_postmeta',$prefix='fixture_';
  public $rows=[],$translations=[];
@@ -108,7 +108,7 @@ $wpdb=new AdaptivePriorityFixtureDB;
 $widget=static fn($id,$kind,$settings)=>['id'=>$id,'elType'=>'widget','widgetType'=>$kind,'settings'=>$settings];
 $nodes=[
  $widget('a','template',['template_id'=>'45']),
- $widget('b','jet-listing-grid',['lisitng_id'=>'45','custom_query_id'=>17]),
+ $widget('b','jet-listing-grid',['lisitng_id'=>'45','custom_query'=>'yes','custom_query_id'=>17]),
  $widget('c','shortcode',['shortcode'=>'[elementor-template id="78"]']),
  $widget('d','jet-smart-filters-select',['filter_id'=>[45,46],'query_id'=>'17','content_provider'=>'jet-engine']),
  $widget('e','template',['template_id'=>123,'__dynamic__'=>['template_id'=>'dynamic']]),
@@ -146,3 +146,29 @@ check($d[301]['condition_evidence']['rules'][0]['path']===['archive','destinatio
 check($d[403]['assignment']==='unassigned','ambiguous translation origins never inherited');
 check(!$r['render_changes_enabled']&&!$r['preload_automatic_enabled']&&!$d[101]['route_eligibility_verified'],'priority inventory does not certify render or preload');
 echo "ADAPTIVE_PRIORITY_INVENTORY_PASS 10\n";
+
+$nodes=[
+ $widget('inactive','jet-listing-grid',['lisitng_id'=>45,'custom_query'=>'false','custom_query_id'=>91]),
+ $widget('active','jet-listing-grid',['lisitng_id'=>45,'custom_query'=>'yes','custom_query_id'=>92]),
+ $widget('dynamic','jet-listing-grid',['lisitng_id'=>45,'custom_query'=>'yes','custom_query_id'=>93,'__dynamic__'=>['custom_query'=>'dynamic']]),
+ $widget('unknown','heading',['custom_query'=>'yes','custom_query_id'=>94,'jedv_enabled'=>'false','jedv_conditions'=>[['query_id'=>95]]]),
+ $widget('missing','jet-listing-grid',['lisitng_id'=>45,'custom_query'=>'yes']),
+ $widget('dynamicid','jet-listing-grid',['lisitng_id'=>45,'custom_query'=>'yes','custom_query_id'=>96,'__dynamic__'=>['custom_query_id'=>'dynamic']])
+];
+$wpdb->rows[0]['elementor_data']=json_encode($nodes);
+$r=MAD4B_SCP_Theme_Builder_Priority_Plan::compile();$d=array_column($r['templates'],null,'document_id');
+$items=array_column($d[101]['top_to_bottom'],null,'id');
+check($items['inactive']['query_dependency']===0&&in_array('jetengine_query_saved_inactive',$items['inactive']['provider_signals'],true),'inactive saved query not an active dependency');
+check($items['active']['query_dependency']===92&&in_array(['kind'=>'jetengine_query','id'=>92,'setting'=>'custom_query_id'],$items['active']['typed_dependencies'],true),'enabled native query retained');
+check($items['dynamic']['dependency_unresolved']&&$items['dynamic']['query_dependency']===0,'dynamic query switch unresolved');
+check(!$items['unknown']['conditional']&&!$items['unknown']['typed_dependencies'],'unregistered control and inactive visibility not active references');
+check($items['missing']['dependency_unresolved'],'enabled query with missing ID is unresolved');
+check($items['dynamicid']['dependency_unresolved']&&$items['dynamicid']['query_dependency']===0,'dynamic query ID not coerced to literal');
+$wpdb->rows[0]['conditions_data']=serialize(['invalid/native/path']);
+$r=MAD4B_SCP_Theme_Builder_Priority_Plan::compile();$d=array_column($r['templates'],null,'document_id');
+check($d[103]['assignment']==='unassigned','invalid string condition cannot be inherited');
+$wpdb->rows[0]['conditions_data']=serialize($rules);
+$wpdb->rows[2]['conditions_data']=serialize([123]);
+$r=MAD4B_SCP_Theme_Builder_Priority_Plan::compile();$d=array_column($r['templates'],null,'document_id');
+check($d[103]['assignment']==='unassigned'&&$d[103]['condition_evidence']['unknown_count']===1,'malformed explicit rules not replaced by inheritance');
+echo "ADAPTIVE_QUERY_ACTIVATION_PASS 8\n";
