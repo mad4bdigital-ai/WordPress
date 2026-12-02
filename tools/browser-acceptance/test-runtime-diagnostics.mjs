@@ -212,3 +212,22 @@ await deliverObservations({packet:instancesPacket,endpoint,authorization:'test',
  return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,component_observation_readback:true})};
 }});
 console.log('PASS component observation transport and explicit readback acknowledgement');
+
+import {normalizeViewportPlan} from './runtime-diagnostics-runner.mjs';
+const matrixPlan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'a'.repeat(64),viewports:[{width:700,height:900},{width:701,height:900}]};
+assert.equal(normalizeViewportPlan(matrixPlan).viewports.length,2);
+assert.throws(()=>normalizeViewportPlan({...matrixPlan,viewports:[matrixPlan.viewports[0],matrixPlan.viewports[0]]}),/duplicate/);
+const matrixPage='https://target.example/';
+const matrixScope='b'.repeat(64);
+const matrixReceipt={page:matrixPage,device:'viewport-700x900',status:'passed',viewport_digest:matrixPlan.digest,captured_at:new Date().toISOString()};
+for(const reason of ['public_content_changed','template_changed']){
+ const attempted=[];
+ const job={reason,generation:'g',page:matrixPage,page_scope_digest:matrixScope,scope_digest:matrixScope,observed_contexts:{one:matrixReceipt}};
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+  {pages:[matrixPage],total:1,complete:true,scope_digest:matrixScope,next_cursor:null,viewport_plan:matrixPlan}:
+  {contract:'mad4b.browser-recheck-queue.v1',viewport_plan:matrixPlan,requests:{job}}}),
+  run:async opts=>{attempted.push(opts.viewport.width);assert.equal(opts.recheck.viewport_digest,matrixPlan.digest);assert.equal(opts.recheck.scope_digest,matrixScope);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
+ assert.deepEqual(attempted,[701]);
+ assert.equal(result[0].status,'completed');
+}
+console.log('PASS dynamic viewport queue matrix, exact receipts and legacy-independent progress');
