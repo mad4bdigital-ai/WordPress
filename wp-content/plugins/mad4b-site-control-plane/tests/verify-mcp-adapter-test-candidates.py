@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parent
 document = json.loads((ROOT / "mcp-adapter-upstream-candidates.json").read_text())
@@ -34,3 +35,33 @@ for version, row in document["candidates"].items():
         if evidence.get("candidate_only") is not True or evidence.get("ready") is not False or evidence.get("promotion_authorized") is not False:
             raise SystemExit("candidate unexpectedly authorized")
         print(result.stdout)
+        # Execute the upstream implementation in a disposable PHP fixture.
+        # Extract only the source files needed by the isolated behavioral test.
+        capabilities = row.get("transport_compatibility") or {}
+        selected = []
+        if capabilities.get("legacy_missing_protocol_header_accepted") is True:
+            selected.extend([
+                "vendor/wordpress/php-mcp-schema/src/Schemas.php",
+                "includes/Core/McpVersionNegotiator.php",
+                "includes/Transport/Infrastructure/McpWireOrchestrator.php",
+                "includes/Infrastructure/ErrorHandling/McpErrorFactory.php",
+                "includes/Transport/Infrastructure/HttpRequestHandler.php",
+            ])
+        if capabilities.get("ability_input_prepared_before_permission") is True:
+            selected.extend([
+                "includes/Domain/Utils/AbilityArgumentNormalizer.php",
+                "includes/Domain/Utils/AbilityPermissionChecker.php",
+            ])
+        if selected:
+            root = Path(tmp) / "adapter"
+            with zipfile.ZipFile(archive) as zf:
+                mains = [n for n in zf.namelist() if n == "mcp-adapter.php" or n.endswith("/mcp-adapter.php")]
+                if len(mains) != 1 or len(set(zf.namelist())) != len(zf.namelist()):
+                    raise SystemExit("candidate archive paths ambiguous")
+                prefix = mains[0][:-len("mcp-adapter.php")]
+                for rel in selected:
+                    dest = root / rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(zf.read(prefix + rel))
+            subprocess.run(["php", str(ROOT / "mcp-adapter-candidate-behavior.php"),
+                            str(root), json.dumps(capabilities)], check=True)
