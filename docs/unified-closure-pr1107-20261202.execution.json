@@ -531,9 +531,45 @@
           ],
           "source_review": "Company runtime workflow is path-filtered; stacked child delta contains only closure docs and managed-skills/recovery source/tests, so inherited native presentation changes need explicit eligible execution or parent CI. Production Readiness Matrix declares unfiltered pull_request. Reaper source excludes matching current head; actual reason for missing functional runs remains unconfirmed.",
           "next_action": "Use an authorized exact-head runner or existing workflow_dispatch entrypoint when available; validate original lease fixtures, then add technical source reviews. Do not manipulate checks or mark PASS from historical reaper jobs."
+        },
+        {
+          "candidate_sha": "b719be3dbf26204111f484af6de5531a8d0f6ba1",
+          "scope": "Exact complete canonical lease source and original maintainability domain fixture, run locally with WordPress in-memory stubs; no full repository or live runtime acceptance.",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+              "sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization-target-fingerprint.php",
+              "sha": "f37dbd6cda93b0674e6a6779116e9a8560298e2d"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php",
+              "sha": "22e6ca94470e5d86ba1081dd142f4dfa10dde27a"
+            }
+          ],
+          "result_counts": {
+            "direct_assertions_pass": 14,
+            "original_repository_fixture_pass": 1,
+            "expanded_repository_fixture_pass": 1,
+            "new_persistent_assertions": 6,
+            "exact_source_reviews_registered": 1,
+            "remaining_lease_source_reviews": 1
+          },
+          "test_invocation": "php -l <each source>; php verify.php; php tests/maintainability-domain-service-runtime.php (original and expanded)",
+          "receipt_digest": "sha256:003e6c4aa840bf24b054c85878f10a33b23149b56b992f0e6ef1793af4ed37fe",
+          "direct_harness_receipt_digest": "sha256:d940df37c2bfa44087efa86fb01eb10f39c36be2ba641ba55e38a3d4c1154120",
+          "independent_readback": "git hash-object matched all three complete source/test files; updated test blob matched local tested file after GitHub upload; exact review record fetched from b719be3d with production_authorized=false.",
+          "review_commit": "b719be3dbf26204111f484af6de5531a8d0f6ba1",
+          "test_commit": "74bd97fcdb082b96bda53a87114f6d691b6119f9",
+          "next_action": "Execute complete Remote Operation Parity source and original heartbeat fixture; review its exact blob a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f if successful. Full readiness matrix still required."
         }
       ],
-      "blocker": "No functional CI on observed current head. Available connector exposes retry of existing runs, not workflow dispatch. Repository Actions permissions/workflow-state API unavailable via connector. Prior remote execution refusal remains; no bypass attempted.",
+      "blocker": "Remote Operation Parity complete original fixture and full CI remain unverified; canonical lease exact-source review now registered. C00/C01 closure remains pending.",
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
