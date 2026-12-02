@@ -1,0 +1,513 @@
+{
+  "schema_version": 1,
+  "kind": "execution-plan",
+  "source_document": "docs/unified-closure-pr1107-20261202.md",
+  "source_commit": "4794d14a30f907a70100b32fea97112656c98451",
+  "baseline_parent_sha": "98924b9aab5194cdb8ea9776bf6a0044d07334d0",
+  "branch": "integration/unified-closure-1107-20261202",
+  "parent_pr": 1107,
+  "tracking_pr": 1113,
+  "initial_state": "PLANNED_NOT_CERTIFIED",
+  "rules": {
+    "checkpoint_is_group_not_barrier": true,
+    "dispatch": "Evaluate dependency verification and current scope, then resource and conflict admission; reuse Registry where qualified. A graph-ready task is not automatically authorized.",
+    "verification": "Require exact candidate/scope and independent readback; no historical PASS inheritance.",
+    "on_head_change": "Revalidate affected evidence; preserve historical receipts.",
+    "completion": "Every required task verified, no unresolved mandatory dependencies; defer optional work explicitly with reason, scope and acceptance authority.",
+    "evidence_fields": [
+      "candidate_sha",
+      "tree_sha",
+      "task_id",
+      "scope",
+      "provider_versions",
+      "native_owner",
+      "changed_paths",
+      "preconditions",
+      "test_invocation",
+      "result_counts",
+      "observed_at",
+      "receipt_digest",
+      "independent_readback",
+      "failure",
+      "next_action"
+    ],
+    "states": [
+      "OPEN",
+      "RUNNING",
+      "BLOCKED",
+      "VERIFIED",
+      "DEFERRED_WITH_REASON"
+    ]
+  },
+  "checkpoints": [
+    {
+      "id": "CP0",
+      "task_ids": [
+        "C00",
+        "C01",
+        "C02"
+      ]
+    },
+    {
+      "id": "CP1",
+      "task_ids": [
+        "D01",
+        "D02",
+        "D04",
+        "O01",
+        "B01"
+      ]
+    },
+    {
+      "id": "CP2",
+      "task_ids": [
+        "T01",
+        "T02",
+        "T03",
+        "T04"
+      ]
+    },
+    {
+      "id": "CP3",
+      "task_ids": [
+        "L01",
+        "L03",
+        "L04"
+      ]
+    },
+    {
+      "id": "CP4",
+      "task_ids": [
+        "A01",
+        "A02",
+        "O02",
+        "D03",
+        "E01",
+        "E02",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+        "B06",
+        "X01",
+        "X02",
+        "L02"
+      ]
+    }
+  ],
+  "required_by_release_dependency_closure": [
+    "C00",
+    "C01",
+    "D01",
+    "O01",
+    "C02",
+    "D02",
+    "D04",
+    "E02",
+    "B01",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "L01",
+    "L03",
+    "L04"
+  ],
+  "tasks": [
+    {
+      "id": "C00",
+      "priority": "P0",
+      "depends_on": [],
+      "acceptance": "Freeze candidate baseline; compare parent/child ancestry, inventory all worktrees read-only and reconcile concurrent commits; preserve untracked work; identify exact changed behavior.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP0",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "C01",
+      "priority": "P0",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Recover batch 78 at /tmp/mad4b-behavior-dispatch.MeFcNQ: compare remote-operation-parity, content-job-transaction-fault-runtime, delegation-owner-original-hermetic, enrollment-dispatch-runtime, managed-skills-heartbeat-runtime with candidate; apply only unabsorbed changes with regression tests (70 additions/7 deletions historical). No blind patch.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP0",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "C02",
+      "priority": "P0",
+      "depends_on": [
+        "C00",
+        "C01"
+      ],
+      "acceptance": "Reproduce prior source coverage and targeted behavior tests, including the 8 batch-61 candidates and cache receipts/browser dispatch/events/impact/alerts; inspect each moved callable and facade parity. Recompute immutable PR base and coverage.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP0",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "D01",
+      "priority": "P0",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Data safety: actual JetEngine last-row deletion vs absent payload, explicit delete, legacy value retention, reorder, separate storage; transactional primary/derived writes and rollback under hook failures/concurrent edits, distributed cache, stale readback; test REST/direct meta/WooCommerce/custom storage; never silently coerce.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "D02",
+      "priority": "P0",
+      "depends_on": [
+        "D01"
+      ],
+      "acceptance": "Resolve Property Unit Type (legacy query/model), Tour Extras Type (missing query ID); discover actual providers/relations/query/option schemas, effective choices and identity; verify UI->native persistence->readback; unresolved remains blocked.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "D03",
+      "priority": "P1",
+      "depends_on": [
+        "D01",
+        "D02"
+      ],
+      "acceptance": "Inspect six nonstandard fields (tour_origin_address_lat/lng/place_id, selected_tour, trans_dropoff_id, trans_pickup_id); implement radio, checkbox array/boolean map, posts single/multiple, nested repeaters and multilevel context, custom storage/option-source discovery; preserve old/new formats, glossary/query/relation semantic identity.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "D04",
+      "priority": "P0",
+      "depends_on": [
+        "D01"
+      ],
+      "acceptance": "Provider compatibility matrix for actual JetEngine 3.8.15.2/3.9.0, Elementor 4.3.5/4.4.0, WPML 4.9.5/4.9.7 and relevant WC/WCML; discover versions dynamically; test native mixed-version contracts in isolated WordPress/MariaDB/browser.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "O01",
+      "priority": "P0",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Prove company independence from Central and mixed-version load ordering; dynamically locate code/data/runtime/package owner vs consumer, inspect conflicts and bridges; no premature removal.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "O02",
+      "priority": "P1",
+      "depends_on": [
+        "O01"
+      ],
+      "acceptance": "Reclassify 206 multi-location resources, 20 registrations, 16 multiwriters; resolve harmful overlaps and ownership claims, Central-only vs company code, keep justified bridges; distinguish 27,461 unresolved elements from confirmed bugs. Remove legacy only after consumer readback; dynamically expand discovery.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "A01",
+      "priority": "P1",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Improve semantic PHP resolution, dynamic dispatch/callables, conditional dependencies, REST/Abilities/reflection, runtime/test ownership and source graph correlation; triage 1,663 unresolved API placements and 2,791 unbound operations; re-analyze dependency impact after moves.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "A02",
+      "priority": "P2",
+      "depends_on": [
+        "A01"
+      ],
+      "acceptance": "Composer autoload/classmaps, AST as compatible, persistent graph frontier/resume, adaptive budget, full reflection data flow, assertion-to-behavior mapping, runtime branch and whole-repo coverage. Do not equate lack of static proof with defect.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "E01",
+      "priority": "P1",
+      "depends_on": [
+        "D04",
+        "O01"
+      ],
+      "acceptance": "Elementor effective Theme Builder conditions, dynamic tags/listings/query dependency mapping; classify nine fingerprint differences and 465 external providers by real package and contracts; compare native render and browser.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "E02",
+      "priority": "P1",
+      "depends_on": [
+        "D02",
+        "D04"
+      ],
+      "acceptance": "WPML field policies, translation-group identity and localized resource references, no fake translations or raw ID copies.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "B01",
+      "priority": "P0",
+      "depends_on": [
+        "C02",
+        "D04"
+      ],
+      "acceptance": "Authenticated Browser-to-REST lifecycle: dispatch, lease, heartbeat, event, completion, cancellation, stale lease/recovery, independent normalization, conflicting and replayed evidence, cache receipt and origin freshness. Native real provider integration.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "B02",
+      "priority": "P1",
+      "depends_on": [
+        "C02",
+        "A01"
+      ],
+      "acceptance": "Reconcile source-discovered, runtime-observed and qualification-registry contracts in class-mad4b-scp-native-policy-contracts.php. Explicit statuses DISCOVERED_NOT_OBSERVED, OBSERVED_NOT_REGISTERED, REGISTERED_NOT_DISCOVERED, SOURCE_DRIFT, CONTRACT_VERSION_MISMATCH, QUALIFICATION_UNSUPPORTED, QUALIFIED. Require scoped proof; classify unknown rather than assume.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B03",
+      "priority": "P1",
+      "depends_on": [
+        "B02",
+        "E01"
+      ],
+      "acceptance": "Dynamic policy graph owner->hook/config/query->transformation->listing/page->cache/evidence; distinguish causal proven edges from co-location. Expand browser evidence version/contract ID/type with independent PHP validation, compatibility, unknown-contract rejection; term AJAX/direct Load More cumulative policy coverage on actual Chromium/JetSmartFilters, stale/cancel/empty/multiple providers.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B04",
+      "priority": "P1",
+      "depends_on": [
+        "B03"
+      ],
+      "acceptance": "Extend semantic validation beyond supported post/taxonomy/numeric meta/relations; qualify additional meta/SQL/provider shapes only with safe native evidence, no arbitrary SQL execution. Verify currency/language/market-sensitive cache partitioning with actual provider contexts and dynamic contract extension.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B05",
+      "priority": "P1",
+      "depends_on": [
+        "B02",
+        "B03"
+      ],
+      "acceptance": "Root cause classification: QUERY_ERROR, SELECTOR_MISMATCH, POLICY_MISMATCH, MEMBERSHIP_DIFFERS, ORDER_DIFFERS, STALE_RESPONSE, CACHE_CONTEXT_MISMATCH, RENDER_BINDING_MISMATCH, SOURCE_DRIFT, UNRESOLVED. Require independent evidence. Extend class-mad4b-scp-presentation-behavior-plan.php to produce owner, dependencies, ordered native remediation, scope, pre/postconditions and verification.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B06",
+      "priority": "P1",
+      "depends_on": [
+        "B05",
+        "D02",
+        "O01"
+      ],
+      "acceptance": "Execute supported native repair through existing Query/Elementor/Structural Localization/Taxonomy-WPML/Cache/Company Release/Native Executor/SSH adapters. Verify readback, invalidate stale evidence, recheck affected contexts; demonstrate closed-loop repair for real isolated defect with failed and partial cases.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "T01",
+      "priority": "P0",
+      "depends_on": [
+        "C02",
+        "D01",
+        "D04",
+        "O01",
+        "B01"
+      ],
+      "acceptance": "Re-run focused PHP 7.4 lint and supported modern PHP, real WordPress/MariaDB/Chromium integration and provider contract tests on candidate. Include data loss/rollback/concurrency, full browser lifecycle, actual company independence; incorporate required tests into existing CI.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "T02",
+      "priority": "P0",
+      "depends_on": [
+        "T01"
+      ],
+      "acceptance": "Stabilize final candidate; inspect and resolve actual current CI failures: Site Control Plane PHP 7.4 lint; Dynamic Skills tenant certification; Feature 007 Spec Quality baseline ancestry; MCP Client Compatibility lint/install; Dynamic Filter SEO Operational PR boundary; Local OAuth Standalone exact adapter install; Unified Source Nonregression; Feature 007 Hybrid Audit dependencies/PHP provisioning; Release Verdict exact-head attestation; Production Readiness Matrix immutable base/coverage. Also Feature Boundary Root, Runtime Integration, Adapter Coverage, Browser Acceptance Core, package gates and all required checks. Cancelled/skipped/missing not PASS. Reuse legitimate current evidence, do not change gates simply to pass.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "T03",
+      "priority": "P0",
+      "depends_on": [
+        "T02"
+      ],
+      "acceptance": "Build dynamically discovered 15 currently eligible numeric-version packages from one immutable source candidate; verify ZIP integrity, manifest, file-level source parity, dependency order, activation/uninstall compatibility, rollback and native smoke; ETG legacy compatibility only (not separate release package). Bind all receipts to exact SHA.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "T04",
+      "priority": "P0",
+      "depends_on": [
+        "T03"
+      ],
+      "acceptance": "Confirm actual final Release Verdict and required owner attestation for candidate; re-evaluate if head changes. Child PR back into parent after review; refresh parent CI on exact resulting SHA, verify gates/attestation then parent PR #1107 to master; confirm final master ancestry and rebuild/requalify if tree differs. No automatic merge from this plan.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "L01",
+      "priority": "P0",
+      "depends_on": [
+        "T04"
+      ],
+      "acceptance": "Authorized controlled release to All Royal first, then qualified Central/Wayfa/ETG (Wo Vacation where applicable) and other approved targets according to dependencies and scope; discover actual packages/provider capabilities, no Central-only plugins on company sites. Record pre/post versions, hashes, activation, origin cache, browser and rollback readback.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP3",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "L02",
+      "priority": "P1",
+      "depends_on": [
+        "L01"
+      ],
+      "acceptance": "Qualify readers for All Royal Production, ETG Production and Tourism Almallah Production; do not infer health from four qualified environments.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "L03",
+      "priority": "P0",
+      "depends_on": [
+        "L01",
+        "D02",
+        "E02"
+      ],
+      "acceptance": "Cross-site semantic mapping of JetEngine fields/options/glossary/query/relation/Elementor/WPML identities, propagate three already-confirmed Central fixes and two newly resolved references only after preflight and per-site independent readback; apply to each authorized target with local context and no blind ID copy.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP3",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "L04",
+      "priority": "P0",
+      "depends_on": [
+        "L01",
+        "L03"
+      ],
+      "acceptance": "Site-specific acceptance: real provider queries/listings/filters/pagination, language/currency/cache isolation, actual editor save/rollback, Browser Worker and origin purge; verify plugin fingerprint and operational scope. Document unsupported/unqualified sites separately.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP3",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "X01",
+      "priority": "P1",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Cross-repo orchestration discovery, contract and integration (below); WordPress owns domain semantics, transport owns durable execution.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "X02",
+      "priority": "P1",
+      "depends_on": [
+        "X01"
+      ],
+      "acceptance": "Integrate existing orchestrator for independent readbacks and bounded authorized native tasks; prove partial acceptance, resume, conflict, retry, cancellation, telemetry and receipt idempotency. Transport failure does not imply domain failure; do not make orchestrator a universal prerequisite for native operations.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    }
+  ],
+  "initial_graph_ready": [
+    "C00"
+  ]
+}
