@@ -29,10 +29,10 @@ namespace {
  define('ABSPATH',__DIR__);
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php';
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php';
- function is_admin(){return false;}
+ function is_admin(){return $GLOBALS['admin_context']??false;}
  function is_preview(){return false;}
  function is_feed(){return false;}
- function is_user_logged_in(){return false;}
+ function is_user_logged_in(){return $GLOBALS['logged_in']??false;}
  function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook]=$cb;}
  function add_filter($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook]=$cb;}
  function check($ok,$name){if(!$ok)throw new RuntimeException($name);}
@@ -64,6 +64,46 @@ namespace {
  }
  \Jet_Engine\Query_Builder\Manager::$instance=(object)['listings'=>(object)['source'=>'native_custom_source']];
  $a='MAD4B_SCP_Native_Presentation_Adapters';$c='MAD4B_SCP_Native_Query_Consumers';
+ if(($argv[1]??'')==='load-more'){
+  $GLOBALS['admin_context']=true;$GLOBALS['logged_in']=true;
+  $c::register();$c::register_load_more();
+  check(empty($GLOBALS['hooks']),'logged-in and generic admin paths remain excluded');
+  $GLOBALS['logged_in']=false;
+  $c::register();check(empty($GLOBALS['hooks']),'generic anonymous admin does not register');
+  $c::register_load_more();
+  check(isset($GLOBALS['hooks']['jet-engine/listing/query/items']),'native public load more registers observer');
+  $q=new Query(17);$r=new Renderer(17);$items=[new WP_Post(11),new WP_Post(22)];
+  $prepare=function($renderer,$page=2,$pages=4)use($c,$a,$q,$items){
+   $renderer->query_vars['page']=$page;$renderer->query_vars['pages']=$pages;
+   $c::bind($q,[],$renderer);$a::query_started($q);$a::query_finished($items,$q);
+   check($c::consume($items,[],$renderer)===$items,'native result unchanged');
+  };
+  $prepare($r);
+  check($c::loop_items($items,[],$r)===$items,'direct loop unchanged');
+  $one=$c::item_attributes([],$items[0],3,$r,false);
+  $two=$c::item_attributes([],$items[1],4,$r,false);
+  check(preg_match('/^[a-f0-9]{32}$/D',$one['data-mad4b-listing-fragment'])===1,'opaque fragment identity');
+  check($one['data-mad4b-listing-fragment']===$two['data-mad4b-listing-fragment']&&$one['data-mad4b-listing-fragment-query']==='17'&&$one['data-mad4b-listing-item-page']==='2'&&$one['data-mad4b-listing-fragment-pages']==='4','same native fragment and bounds');
+  check($one['data-mad4b-listing-result-position']==='1'&&$two['data-mad4b-listing-result-position']==='2','native offset does not affect local order');
+  $c::finish($r);
+  $c::loop_items($items,[],$r);check($c::item_attributes([],$items[0],1,$r,false)===[],'receipt cannot replay');
+  $prepare($r);$c::loop_items($items,[],$r);
+  $retry=$c::item_attributes([],$items[0],1,$r,false);
+  check($retry['data-mad4b-listing-fragment']!==$one['data-mad4b-listing-fragment'],'separate retry batch');
+  $a::query_started($q);$a::query_finished($items,$q);
+  check($c::item_attributes([],$items[1],2,$r,false)===[],'later execution invalidates fragment');
+  $prepare($r);$r->query_vars['page']=3;$c::loop_items($items,[],$r);
+  check($c::item_attributes([],$items[0],1,$r,false)===[],'handler overwrite cannot relabel native page');
+  $prepare($r,5,4);$c::loop_items($items,[],$r);
+  check($c::item_attributes([],$items[0],1,$r,false)===[],'out-of-range fragment not marked');
+  $prepare($r);$other=new Renderer(17);$c::loop_items($items,[],$other);
+  check($c::item_attributes([],$items[0],1,$other,false)===[],'unbound renderer not marked');
+  $c::loop_items($items,[],$r);$c::loop_items($items,[],$r);
+  check($c::item_attributes([],$items[0],1,$r,false)===[],'ambiguous second loop not marked');
+  $prepare($r);$c::attributes([],[],$r);$c::loop_items($items,[],$r);
+  check(!isset($c::item_attributes([],$items[0],1,$r,false)['data-mad4b-listing-fragment']),'container path not misclassified as fragment');
+  echo "NATIVE_LOAD_MORE_FRAGMENT: PASS registration, exact receipt, page bounds, retry, replay, stale execution and renderer isolation\n";exit(0);
+ }
  $c::register();
  check(isset($GLOBALS['hooks']['jet-engine/listing/grid/query/native_custom_source']),'native registered source discovered');
  $q=new Query(17);$r=new Renderer(17);$s=new Renderer(17);$items=[(object)['private'=>'not-exported']];

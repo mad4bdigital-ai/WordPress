@@ -4,9 +4,23 @@ defined('ABSPATH') || exit;
 final class MAD4B_SCP_Native_Query_Consumers {
     private static bool $registered=false;
     private static ?WeakMap $loops=null;
+    private static bool $load_more=false;
 
     public static function register(): void {
-        if(self::$registered||is_admin()||is_preview()||is_feed()||is_user_logged_in())return;
+        if(is_admin()||is_preview()||is_feed()||is_user_logged_in())return;
+        self::register_observers();
+    }
+
+    /** Native handler fires after JetEngine validates the listing query.
+     * Observe anonymous public responses only; no generic admin AJAX opt-in. */
+    public static function register_load_more(): void {
+        if(is_user_logged_in())return;
+        self::$load_more=true;
+        self::register_observers();
+    }
+
+    private static function register_observers(): void {
+        if(self::$registered)return;
         $class='Jet_Engine\\Query_Builder\\Manager';
         if(!class_exists($class,false))return;
         $manager=$class::instance();
@@ -37,12 +51,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
      * Count drift stays diagnostic and is not advertised as a matched result. */
     public static function attributes($attributes,$settings,$renderer) {
         if(!is_array($attributes)||!is_object($renderer))return $attributes;
-        $ordinal=MAD4B_SCP_Native_Presentation_Adapters::listing_observation_ordinal($renderer);
-        if($ordinal===null)return $attributes;
-        $receipt=MAD4B_SCP_Native_Presentation_Adapters::listing_query_observation($renderer,$ordinal);
-        $query=MAD4B_SCP_Native_Presentation_Adapters::listing_query_instance($renderer,$ordinal);
-        MAD4B_SCP_Native_Presentation_Adapters::discard_listing_observation($renderer);
-        if(($receipt['state']??null)!=='COUNT_OBSERVED'||($receipt['count_matches']??null)!==true)return $attributes;
+        $claim=self::take_observation($renderer);
+        if($claim===null)return $attributes;
+        [$receipt,$query]=$claim;
         $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
         $pages=filter_var($renderer->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
         if(is_array($renderer->query_vars??null)&&array_key_exists('pages',$renderer->query_vars)&&($pages===false||$page>$pages))$page=false;
@@ -59,10 +70,41 @@ final class MAD4B_SCP_Native_Query_Consumers {
         return $attributes;
     }
 
+    /** Consume exactly one settled renderer receipt, whether the native path
+     * emits a container or directly invokes posts_loop(). */
+    private static function take_observation(object $renderer): ?array {
+        $ordinal=MAD4B_SCP_Native_Presentation_Adapters::listing_observation_ordinal($renderer);
+        if($ordinal===null)return null;
+        $receipt=MAD4B_SCP_Native_Presentation_Adapters::listing_query_observation($renderer,$ordinal);
+        $query=MAD4B_SCP_Native_Presentation_Adapters::listing_query_instance($renderer,$ordinal);
+        MAD4B_SCP_Native_Presentation_Adapters::discard_listing_observation($renderer);
+        if(($receipt['state']??null)!=='COUNT_OBSERVED'||($receipt['count_matches']??null)!==true||!is_object($query))return null;
+        return [$receipt,$query];
+    }
+
+    private static function claim_fragment(object $renderer): void {
+        if(!self::$load_more||self::$loops===null||isset(self::$loops[$renderer]))return;
+        $claim=self::take_observation($renderer);
+        if($claim===null)return;
+        [$receipt,$query]=$claim;
+        $page=$receipt['native_page'];$pages=$receipt['native_pages'];
+        $actual=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
+        if(!is_int($page)||!is_int($pages)||$page>$pages||$actual!==$page)return;
+        try {$batch=bin2hex(random_bytes(16));}catch(Throwable $e){return;}
+        self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page,
+            'fragment'=>['batch'=>$batch,'query_id'=>$receipt['query_id'],'pages'=>$pages,'sequence'=>$receipt['execution_sequence']]];
+    }
+
     /** The native listing loop may intentionally transform the query result.
      * Observe its own final input; do not equate it with the raw query count. */
     public static function loop_items($items,$settings,$renderer) {
+        if(is_object($renderer))self::claim_fragment($renderer);
         if(self::$loops!==null&&is_object($renderer)&&isset(self::$loops[$renderer])){
+            $loop=self::$loops[$renderer];
+            if(isset($loop['fragment'])&&($loop['count']!==null||
+                MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])!==$loop['fragment']['sequence'])){
+                unset(self::$loops[$renderer]);return $items;
+            }
             $filtered=is_array($items)?array_values(array_filter($items)):null;
             $count=is_array($filtered)?count($filtered):null;
             // Resolve only identities proven to be public and native. Unknown
@@ -72,7 +114,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 $id=self::public_identity($item,self::$loops[$renderer]['query']);
                 $ids[]=$id;
             }
-            self::$loops[$renderer]=['count'=>$count,'identities'=>$ids,'position'=>0,'query'=>self::$loops[$renderer]['query'],'page'=>self::$loops[$renderer]['page']??null];
+            self::$loops[$renderer]=array_replace($loop,['count'=>$count,'identities'=>$ids,'position'=>0]);
         }
         return $items;
     }
@@ -165,11 +207,22 @@ final class MAD4B_SCP_Native_Query_Consumers {
 
     public static function item_attributes($attributes,$item,$index,$renderer,$static=false) {
         if(!is_array($attributes)||self::$loops===null||!is_object($renderer)||!isset(self::$loops[$renderer]))return $attributes;
+        $loop=self::$loops[$renderer];
+        $fragment=$loop['fragment']??null;
+        if($fragment!==null&&MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])!==$fragment['sequence']){
+            unset(self::$loops[$renderer]);return $attributes;
+        }
         $count=self::$loops[$renderer]['count'];
         if(!is_int($count)||!is_bool($static))return $attributes;
         $attributes['data-mad4b-listing-item-kind']=$static?'static':'result';
         $attributes['data-mad4b-listing-loop-count']=(string)$count;
         if(is_int(self::$loops[$renderer]['page']??null))$attributes['data-mad4b-listing-item-page']=(string)self::$loops[$renderer]['page'];
+        if($fragment!==null){
+            // Opaque per-render grouping, not an authorization token or proof of cumulative coverage.
+            $attributes['data-mad4b-listing-fragment']=$fragment['batch'];
+            $attributes['data-mad4b-listing-fragment-query']=(string)$fragment['query_id'];
+            $attributes['data-mad4b-listing-fragment-pages']=(string)$fragment['pages'];
+        }
         if(!$static){
             $loop=self::$loops[$renderer];
             $position=$loop['position'];

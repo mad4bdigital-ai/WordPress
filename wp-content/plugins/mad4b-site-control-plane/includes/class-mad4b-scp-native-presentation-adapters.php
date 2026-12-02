@@ -170,6 +170,9 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         }else{
             $row['state']='COUNT_OBSERVED';$row['sequence']=$sequence;$row['count']=$count;
             $row['query_count']=$execution['count'];
+            // Snapshot native pagination before the AJAX handler can overwrite the renderer page.
+            $row['native_page']=filter_var($render->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]])?:null;
+            $row['native_pages']=filter_var($render->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]])?:null;
             $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
         }
         self::$listing_queries[$render]=$row;
@@ -203,6 +206,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             self::query_execution_sequence($row['query'])!==$row['sequence'])return $unknown;
         return ['state'=>'COUNT_OBSERVED','count'=>$row['count'],'execution_sequence'=>$row['sequence'],
             'render_ordinal'=>$ordinal,'query_id'=>$row['query_id'],'query_count'=>$row['query_count'],
+            'native_page'=>$row['native_page']??null,'native_pages'=>$row['native_pages']??null,
             'count_matches'=>$row['count']===$row['query_count'],'certifies_behavior'=>false,
             'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null)];
     }
