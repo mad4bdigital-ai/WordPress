@@ -689,7 +689,7 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 
 	private static function refresh_skills_lock( $owner ) { return MAD4B_SCP_Managed_Skills_Lease::refresh( self::SKILLS_LOCK_OPTION, self::SKILLS_LOCK_TTL, $owner ); }
 	private static function acquire_skills_lock() { return MAD4B_SCP_Managed_Skills_Lease::acquire( self::SKILLS_LOCK_OPTION, self::SKILLS_LOCK_TTL ); }
-	private static function release_skills_lock( $owner ) { MAD4B_SCP_Managed_Skills_Lease::release( self::SKILLS_LOCK_OPTION, $owner ); }
+	private static function release_skills_lock( $owner ) { return MAD4B_SCP_Managed_Skills_Lease::release( self::SKILLS_LOCK_OPTION, $owner ); }
 
 	private static function skills_job_status() {
 		$state = get_option( self::SKILLS_STATE_OPTION, array() );
@@ -1587,6 +1587,7 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			return $persisted;
 		}
 
+		$release_attempted = false;
 		try {
 			$heartbeat = self::refresh_skills_lock( $skills_lock );
 			if ( is_wp_error( $heartbeat ) ) return self::block_skills_job( $state, $heartbeat );
@@ -1648,6 +1649,7 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 				if ( is_wp_error( $persisted ) ) return $persisted;
 				return array(
 					'contract' => 'mad4b.remote-managed-skills-reconciliation.v2',
+				'lease_release' => $lease_release,
 					'state' => 'in_progress',
 					'ready' => false,
 					'checkpoint' => $state,
@@ -1742,6 +1744,8 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			) );
 			if ( is_wp_error( $audit ) ) return $audit;
 
+			$release_attempted = true;
+			$lease_release = self::release_skills_lock( $skills_lock );
 			return array(
 				'contract' => 'mad4b.remote-managed-skills-reconciliation.v2',
 				'state' => 'ready',
@@ -1754,8 +1758,8 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 				'production_mutation' => false,
 			);
 		} finally {
-			self::release_skills_lock( $skills_lock );
-			self::leave( 'skills' );
+			try { if ( ! $release_attempted ) self::release_skills_lock( $skills_lock ); }
+			finally { self::leave( 'skills' ); }
 		}
 	}
 

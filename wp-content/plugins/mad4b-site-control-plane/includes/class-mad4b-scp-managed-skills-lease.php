@@ -73,8 +73,43 @@ final class MAD4B_SCP_Managed_Skills_Lease {
 		}
 		return new WP_Error( 'mad4b_remote_skill_reconciliation_busy', 'Managed Skill reconciliation already has an active durable lease.' );
 	}
+	/** Report the exact lease CAS result, never worker termination or effect settlement. */
 	public static function release( $option_name, $owner ) {
-		$current = get_option( $option_name, array() );
-		if ( is_array( $current ) && isset( $current['owner'] ) && hash_equals( (string) $current['owner'], (string) $owner ) ) self::compare_and_swap_option( $option_name, $current, null );
+		$out = array(
+			'contract' => 'mad4b.managed-skills-lease-release.v1',
+			'state' => 'LEASE_RELEASE_UNVERIFIED',
+			'cas_delete_reported' => false,
+			'option_absence_observed' => false,
+			'worker_termination_verified' => false,
+			'operation_effect_verified' => false,
+			'authorizing' => false,
+			'automatic_retry_allowed' => false,
+		);
+		if ( ! is_string( $owner ) || '' === $owner ) return $out;
+		wp_cache_delete( $option_name, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$current = get_option( $option_name, null );
+		if ( null === $current ) {
+			$out['state'] = 'NO_LEASE_RECORD_OBSERVED';
+			$out['option_absence_observed'] = true;
+			return $out;
+		}
+		if ( ! self::valid_record( $current ) ) {
+			$out['state'] = 'UNQUALIFIED_RECORD';
+			return $out;
+		}
+		if ( ! hash_equals( $current['owner'], $owner ) ) {
+			$out['state'] = 'FOREIGN_GENERATION_PRESERVED';
+			return $out;
+		}
+		if ( ! self::compare_and_swap_option( $option_name, $current, null ) ) return $out;
+		$out['cas_delete_reported'] = true;
+		wp_cache_delete( 'notoptions', 'options' );
+		$readback = get_option( $option_name, null );
+		if ( null === $readback ) {
+			$out['state'] = 'LEASE_RELEASE_REPORTED';
+			$out['option_absence_observed'] = true;
+		}
+		return $out;
 	}
 }

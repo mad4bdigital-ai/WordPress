@@ -11,7 +11,7 @@ function wp_generate_uuid4(){return '11111111-1111-4111-8111-111111111111';}
 $GLOBALS['_opts']=array();
 function get_option($n,$d=array()){return array_key_exists($n,$GLOBALS['_opts'])?$GLOBALS['_opts'][$n]:$d;}
 function add_option($n,$v,$deprecated='',$autoload=false){if(array_key_exists($n,$GLOBALS['_opts']))return false;$GLOBALS['_opts'][$n]=$v;return true;}
-class FixtureWpdb { public $options='wp_options'; public function update($table,$data,$where,$formats=array(),$where_formats=array()){ $n=$where['option_name']; if(!array_key_exists($n,$GLOBALS['_opts'])||serialize($GLOBALS['_opts'][$n])!==$where['option_value'])return 0; $GLOBALS['_opts'][$n]=unserialize($data['option_value']); return 1;} public function delete($table,$where,$formats=array()){ $n=$where['option_name']; if(!array_key_exists($n,$GLOBALS['_opts'])||serialize($GLOBALS['_opts'][$n])!==$where['option_value'])return 0; unset($GLOBALS['_opts'][$n]); return 1;} }
+class FixtureWpdb { public $options='wp_options'; public function update($table,$data,$where,$formats=array(),$where_formats=array()){ $n=$where['option_name']; if(!array_key_exists($n,$GLOBALS['_opts'])||serialize($GLOBALS['_opts'][$n])!==$where['option_value'])return 0; $GLOBALS['_opts'][$n]=unserialize($data['option_value']); return 1;} public function delete($table,$where,$formats=array()){ if(!empty($GLOBALS['_delete_failure']))return 0; $n=$where['option_name']; if(!array_key_exists($n,$GLOBALS['_opts'])||serialize($GLOBALS['_opts'][$n])!==$where['option_value'])return 0; unset($GLOBALS['_opts'][$n]); return 1;} }
 $GLOBALS['wpdb']=new FixtureWpdb();
 class MAD4B_SCP_Resource_Constraint_Set { public static function compile($ability,$provider,$input){return array('resource_set_sha256'=>hash('sha256',$ability.'|'.$provider));} }
 require __DIR__.'/../includes/class-mad4b-scp-authorization-target-fingerprint.php';
@@ -28,7 +28,10 @@ check(is_string($owner)&&''!==$owner,'skills lease acquire failed');
 check(true===MAD4B_SCP_Managed_Skills_Lease::refresh($option,900,$owner),'skills lease refresh failed');
 $fenced=MAD4B_SCP_Managed_Skills_Lease::refresh($option,900,'different-owner');
 check(is_wp_error($fenced)&&'mad4b_remote_skill_lock_fenced'===$fenced->get_error_code(),'skills lease fencing failed');
-MAD4B_SCP_Managed_Skills_Lease::release($option,$owner);
+$release=MAD4B_SCP_Managed_Skills_Lease::release($option,$owner);
+check($release['state']==='LEASE_RELEASE_REPORTED'&&$release['cas_delete_reported']&&$release['option_absence_observed'],'release result not verified');
+check(!$release['worker_termination_verified']&&!$release['operation_effect_verified']&&!$release['authorizing']&&!$release['automatic_retry_allowed'],'release must not authorize retry or certify worker exit');
+check(!str_contains(serialize($release),$owner),'owner token exposed');
 check(array()===get_option($option,array()),'skills lease release failed');
 $lease=MAD4B_SCP_Managed_Skills_Lease::class;
 check($lease::status($option)===array('state'=>'IDLE','active'=>false,'read_only'=>true),'idle state');
@@ -43,6 +46,7 @@ foreach(array(
  check($status['state']==='INVALID_LEASE_REVIEW_REQUIRED'&&$status['active']===null,'malformed state');
  check(is_wp_error($lease::refresh($option,900,'fixture-owner')),'malformed heartbeat rejected');
  check(is_wp_error($lease::acquire($option,900)),'malformed acquisition rejected');
+ check($lease::release($option,'fixture-owner')['state']==='UNQUALIFIED_RECORD','malformed release rejected');
  check($GLOBALS['_opts'][$option]===$bad,'malformed record unchanged');
 }
 $expired=array('owner'=>'expired-owner','expires_at_epoch'=>time()-5);
@@ -55,10 +59,18 @@ check(is_string($owner)&&$owner!=='expired-owner','expired lease reclaim');
 $status=$lease::status($option);
 check($status['state']==='ACTIVE'&&$status['active']===true&&!isset($status['owner']),'active status without owner');
 check(is_wp_error($lease::acquire($option,900)),'active acquisition denied');
-$lease::release($option,'expired-owner');
+$foreign=$lease::release($option,'expired-owner');
+check($foreign['state']==='FOREIGN_GENERATION_PRESERVED','foreign release reported incorrectly');
+$GLOBALS['_delete_failure']=true;
+$failed=$lease::release($option,$owner);
+check($failed['state']==='LEASE_RELEASE_UNVERIFIED'&&!$failed['cas_delete_reported'],'failed CAS reported as successful');
+check($lease::status($option)['state']==='ACTIVE','failed CAS removed active lease');
+unset($GLOBALS['_delete_failure']);
 check($lease::status($option)['state']==='ACTIVE','old owner cannot release current lease');
 $lease::release($option,$owner);
 check($lease::status($option)['state']==='IDLE','exact owner release');
+check($lease::release($option,$owner)['state']==='NO_LEASE_RECORD_OBSERVED','absence is not deletion proof');
+check($lease::release($option,'')['state']==='LEASE_RELEASE_UNVERIFIED','empty token rejected');
 // The canonical diagnostic must preserve the old status contract and never mix records.
 $observed=array('owner'=>'fixture-owner','expires_at_epoch'=>time()+300,'acquired_at'=>'first-acquired','heartbeat_at'=>'first-heartbeat');
 $GLOBALS['_opts'][$option]=$observed;

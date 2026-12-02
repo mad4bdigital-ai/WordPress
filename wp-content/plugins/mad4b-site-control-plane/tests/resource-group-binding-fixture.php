@@ -179,6 +179,19 @@ check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_
 check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
 foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
 check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema for instance consumer bridge');
+require_once '/package/includes/class-mad4b-scp-managed-skills-lease.php';
+$skillsLease=MAD4B_SCP_Managed_Skills_Lease::class;
+$skillsOption='mad4b_fixture_managed_lease';
+$skillsOwner=$skillsLease::acquire($skillsOption,120);
+check(is_string($skillsOwner),'native managed lease acquired');
+$skillsRaw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$skillsOption));
+$foreign=$skillsLease::release($skillsOption,'foreign-owner');
+check($foreign['state']==='FOREIGN_GENERATION_PRESERVED'&&$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$skillsOption))===$skillsRaw,'native managed foreign release preserves physical row');
+$released=$skillsLease::release($skillsOption,$skillsOwner);
+check($released['state']==='LEASE_RELEASE_REPORTED'&&$released['cas_delete_reported']&&!$released['worker_termination_verified'],'native managed release reports CAS without termination claim');
+check($wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name=%s",$skillsOption))==0,'native managed lease physical row absent');
+check($skillsLease::release($skillsOption,$skillsOwner)['state']==='NO_LEASE_RECORD_OBSERVED','native managed repeated release is observation only');
+
 require_once '/package/includes/class-mad4b-scp-site-profile.php';
 require_once '/package/includes/class-mad4b-scp-restore-epoch.php';
 define('MAD4B_SCP_RESTORE_EPOCH_PATH','/tmp/fixture-restore-epoch/epoch.json');
