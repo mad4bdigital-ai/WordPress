@@ -514,6 +514,27 @@
           },
           "independent_readback": "Disjoint changed paths and exact two-parent tree, GitHub comparison and VPS fast-forward; current Portfolio Manager host evidence regression passed, historical equivalence still requires old/new source comparison.",
           "next_action": "Review remaining missing-path successors and semantic deltas."
+        },
+        {
+          "candidate_sha": "4fa028babdcf0966b5bc2f856efce0d750646429",
+          "scope": "Historical missing path ownership and recovered Skill paging regression",
+          "receipt_ids": [
+            "868087012ff24e31974874557319e8d7",
+            "6c471c2076464758a19cb2f89c7cc72f",
+            "28ed5e3e74e94284a77ffcdf1a3eb323",
+            "c808f00b4ca240bc85d8ca6d75f4074d"
+          ],
+          "result_counts": {
+            "host_evidence_assertions_pass": 13,
+            "policy_ownership_modes_pass": 5,
+            "other_current_regression_suites_pass": 4,
+            "recovered_skill_paging_assertions_pass": 19,
+            "synthetic_skill_records": 501,
+            "skill_pages": 6
+          },
+          "fix_commit": "4fa028babdcf0966b5bc2f856efce0d750646429",
+          "independent_readback": "Historical host evidence source and test moved from SCP to Portfolio Manager; source diff and current tests confirm historical report identity and additional metadata. CompanyPolicyDisplay and CompanyPolicyNarrative functional successor is CompanyPolicyLibraryCore, legacy Platform loader and canonical bootstrap; 5 ownership/availability modes pass, no historical duplicate restored. FCP GET and provider field inventory current successors pass; reconnect suite passes with PHP 8.5 Reflection deprecation warnings; precise CIMD historical assertions not yet all independently reconciled. Brand Context old/new textual similarity .972, current missing-owner proof test pass, not complete functional equivalence. Recovered site-neutral Skill list paging test against actual ability with synthetic registry; 501 unique records over six pages, legacy list and six external abilities preserved. Registry intermittent internal errors occurred, subsequent independent read/tests succeeded; uncertain earlier request not replayed. Historical 161 semantic and other missing path candidates still open.",
+          "next_action": "Integrate recovered paging regression in owned CI wrapper, reconcile exact CIMD assertions and policy revision semantics; review remaining historical paths and tracked changes."
         }
       ],
       "blocker": null,
@@ -1250,7 +1271,18 @@
       ],
       "acceptance": "Provider compatibility matrix for actual JetEngine 3.8.15.2/3.9.0, Elementor 4.3.5/4.4.0, WPML 4.9.5/4.9.7 and relevant WC/WCML; discover versions dynamically; test native mixed-version contracts in isolated WordPress/MariaDB/browser.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "4fa028babdcf0966b5bc2f856efce0d750646429",
+          "scope": "Packaged provider availability inventory",
+          "receipt_ids": [
+            "868087012ff24e31974874557319e8d7",
+            "e2627203dfb14b9eb6c7afabaabe15fd"
+          ],
+          "independent_readback": "Git-tracked archives JetEngine, JetFormBuilder, Elementor, Elementor Pro, LiteSpeed, SitePress and WPML string translation found. No tracked standalone WooCommerce archive/core or local Memcached/LSMCD fixture image established; WooCommerce mixed runtime not accepted. JetFormBuilder archive found but not executed this batch.",
+          "next_action": "Materialize exact available vendor packages and obtain approved WooCommerce test dependency; qualify real mixed provider matrix."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP1",
       "required_by_release_dependency_closure": true
