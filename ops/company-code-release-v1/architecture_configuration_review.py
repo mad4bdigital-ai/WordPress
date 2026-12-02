@@ -62,6 +62,23 @@ def review_configuration(graph, snapshot, identity):
                 for field,desc in sorted(sources.items()):
                     option_links.append({'definition':rid,'field':field,'declaration':desc})
     taxonomies=snapshot.get('taxonomies') or {}
+    hook_providers=snapshot.get('option_source_providers'); option_providers=[]; provider_index=defaultdict(list)
+    for row in hook_providers if isinstance(hook_providers,list) else []:
+        source_file='source_file:'+str(row.get('source_path')); meta=files.get(source_file)
+        state=row.get('state')
+        if state=='REFLECTED_SOURCE':
+            state='SOURCE_OUTSIDE_GIT_INVENTORY' if meta is None else ('EXACT_SOURCE_BYTES_MATCH' if row.get('git_blob_candidate')==meta['blob'] else 'SOURCE_BLOB_DRIFT')
+        provider_class=row.get('provider_class_source') or {}
+        class_meta=files.get('source_file:'+str(provider_class.get('source_path')))
+        class_state=provider_class.get('state')
+        if class_state=='REFLECTED_SOURCE':
+            class_state='SOURCE_OUTSIDE_GIT_INVENTORY' if class_meta is None else ('EXACT_SOURCE_BYTES_MATCH' if class_meta['blob']==provider_class.get('git_blob_candidate') else 'SOURCE_BLOB_DRIFT')
+        record={**row,'source_match_state':state,'provider_class_match_state':class_state,'transfer_authorized':False}
+        index=len(option_providers); option_providers.append(record)
+        if row.get('state')!='REFLECTED_SOURCE':continue
+        if row.get('source_name'):provider_index[row['source_name']].append({'provider_index':index,'evidence':'REGISTERED_OBJECT_SOURCE_NAME'})
+        for candidate in row.get('selector_candidates',[]):
+            provider_index[candidate].append({'provider_index':index,'evidence':'LEXICAL_CALLBACK_SELECTOR'})
     for link in option_links:
         desc=link['declaration']; source=desc.get('source'); target=None; candidates=[]
         if source in ('glossary','query'):
@@ -72,7 +89,22 @@ def review_configuration(graph, snapshot, identity):
         elif source in ('manual','manual_bulk'): state='STORED_MANUAL_DECLARATION'
         elif source is None: state='SOURCE_UNSPECIFIED'
         else: state='EXTENSION_SOURCE_REVIEW'
-        link.update(reference_state=state,local_reference=target,definition_candidates=candidates,effective_options_verified=False,cross_site_identity_verified=False,transfer_authorized=False)
+        original_state=state
+        # The standard select/radio/checkbox render path is known, but
+        # extensions may consume these settings on any type. Preserve evidence.
+        if state=='LOCAL_REFERENCE_UNRESOLVED' and desc.get('field_type') in ('text','posts','map'):
+            state='NON_STANDARD_CHOICE_FIELD_REVIEW'
+        elif state=='LOCAL_REFERENCE_UNRESOLVED' and target is None:
+            state='MISSING_LOCAL_REFERENCE'
+        elif state=='LOCAL_REFERENCE_UNRESOLVED':
+            state='LOCAL_REFERENCE_NOT_FOUND'
+        elif state=='SOURCE_UNSPECIFIED' and desc.get('manual_option_count',0) and provider_index.get('manual'):
+            state='LEGACY_MANUAL_PROVIDER_CANDIDATE'
+        elif state=='EXTENSION_SOURCE_REVIEW' and provider_index.get(source):
+            state='REGISTERED_EXTENSION_PROVIDER_CANDIDATE'
+        link.update(reference_state=state,original_reference_state=original_state,local_reference=target,definition_candidates=candidates,
+                    provider_candidates=provider_index.get('manual' if state=='LEGACY_MANUAL_PROVIDER_CANDIDATE' else source,[]),
+                    effective_options_verified=False,cross_site_identity_verified=False,transfer_authorized=False)
     registered={(r['kind'],r['name']):r for r in providers}
     for row in snapshot.get('resources',[]):
         if row.get('type')!='elementor_library': continue
@@ -92,4 +124,4 @@ def review_configuration(graph, snapshot, identity):
     policy=snapshot.get('wpml_translation_policy') or {}; translations=[]
     for key,value in sorted((policy.get('custom_fields_translation') or {}).items()):
         translations.append({'field':key,'policy_value':value,'definition_candidates':fields.get(key,[]),'source_key_candidates':[d+':'+key for d in ('post_meta_key','term_meta_key') if d+':'+key in resource_edges],'ownership_verified':False})
-    return {'contract':'mad4b.architecture.configuration-review.v1','source_commit':graph['source_commit'],'identity':{k:identity[k] for k in ('site_uuid','origin','environment')},'snapshot_sha256':hashlib.sha256(json.dumps(snapshot,sort_keys=True,separators=(',',':')).encode()).hexdigest(),'provider_counts':dict(counts),'providers':providers,'jet_definitions':definitions_out,'option_source_links':option_links,'option_source_counts':dict(Counter(x['reference_state'] for x in option_links)),'templates':bindings,'wpml':{'languages':snapshot.get('languages'),'default_language':snapshot.get('default_language'),'field_policies':translations},'coverage':{'jet_families_observed':isinstance(families,dict),'elementor_registry_observed':availability,'glossary_definitions_verified':False,'effective_display_conditions_verified':False,'option_sources_verified':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.configuration-review.v1','source_commit':graph['source_commit'],'identity':{k:identity[k] for k in ('site_uuid','origin','environment')},'snapshot_sha256':hashlib.sha256(json.dumps(snapshot,sort_keys=True,separators=(',',':')).encode()).hexdigest(),'provider_counts':dict(counts),'providers':providers,'jet_definitions':definitions_out,'option_source_providers':option_providers,'option_source_provider_registry_observed':isinstance(hook_providers,list),'option_source_links':option_links,'option_source_counts':dict(Counter(x['reference_state'] for x in option_links)),'templates':bindings,'wpml':{'languages':snapshot.get('languages'),'default_language':snapshot.get('default_language'),'field_policies':translations},'coverage':{'jet_families_observed':isinstance(families,dict),'elementor_registry_observed':availability,'glossary_definitions_verified':False,'effective_display_conditions_verified':False,'option_sources_verified':False},'ownership_certified':False,'transfer_authorized':False}

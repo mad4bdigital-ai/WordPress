@@ -130,4 +130,38 @@ class InventoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.inventory(root,head,paths=[path],test_scope=True)
 
+    def test_transitive_candidate_unchanged_entry_cycles_and_ambiguity(self):
+        def definition(name):
+            return {'operation':'php_method_definition','literal':name}
+        def call(caller,target,line=3,dispatch='CANDIDATE'):
+            return {'operation':'php_callable_site','caller':caller,'literal':target,
+                    'call_kind':'METHOD','line':line,'dispatch':dispatch}
+        head='a'*40;blob='b'*40;path='wp-content/plugins/example/a.php'
+        runtime={'contract':'mad4b.architecture.source-inventory.v1','scope':'focused',
+                 'source_commit':head,'gaps':[],'files':[{'path':path,'blob':blob,
+                   'observations':[definition('a::entry'),definition('a::helper'),definition('a::target'),
+                    definition('a::parent_only'),call('a::entry','a::helper'),call('a::helper','a::target'),
+                    call('a::target','a::entry'),call('a::entry','a::parent_only',dispatch='PARENT')]}]}
+        def report():
+            return {'contract':'mad4b.architecture.callable-test-candidates.v1','exact_head_sha':head,
+                    'entry_candidates':[{'symbol':'a::entry','test_path':'tests/check.php','test_blob':'c'*40,'line':7}],
+                    'items':[{'source_path':path,'source_blob':blob,'symbol':name,'change':'TOKEN_CHANGED',
+                             'state':'NO_DIRECT_CALL_DISCOVERED'} for name in ('a::target','a::parent_only')]}
+        result=module.transitive_test_candidates(report(),runtime)
+        target,parent=result['items']
+        self.assertEqual(target['state'],'TRANSITIVE_CALL_CANDIDATE')
+        self.assertEqual([r['callee'] for r in target['transitive_candidates'][0]['chain']],['a::helper','a::target'])
+        self.assertFalse(target['transitive_candidates'][0]['assertion_verified'])
+        self.assertEqual(parent['state'],'NO_DIRECT_CALL_DISCOVERED')
+        self.assertFalse(result['transitive_analysis']['truncated'])
+        limited=module.transitive_test_candidates(report(),runtime,max_depth=1)
+        self.assertTrue(limited['transitive_analysis']['truncated'])
+        self.assertEqual(limited['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
+        runtime['files'].append({'path':'wp-content/plugins/example/b.php','blob':'d'*40,
+                                 'observations':[definition('a::helper')]})
+        ambiguous=module.transitive_test_candidates(report(),runtime)
+        self.assertEqual(ambiguous['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
+        with self.assertRaises(ValueError):
+            module.transitive_test_candidates(report(),{**runtime,'source_commit':'e'*40})
+
 if __name__=='__main__': unittest.main()

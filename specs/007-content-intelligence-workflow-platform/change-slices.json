@@ -10407,6 +10407,18 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-native-option-source-regression",
+      "semantic_unit": "Isolated resource inventory regression for registered option source observation.",
+      "revert_boundary": "Option source inventory regression only; preserve provider authority and production data.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "ops/company-reconcile/resource-inventory-v1/tests/test_option_source_inventory.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

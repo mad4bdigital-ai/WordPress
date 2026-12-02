@@ -19,3 +19,19 @@ class OptionSourceInventory(unittest.TestCase):
         self.assertEqual(r['glossary'][0]['local_id'],'11')
         self.assertEqual(r['glossary'][0]['glossary_option_count'],1)
         self.assertNotIn('private-value',json.dumps(r))
+
+    def test_provider_hook_reflection_does_not_call_callback(self):
+        import base64
+        fixture="""<?php
+class BaseFixture {public function apply_options($options,$field){throw new RuntimeException('must not run');}}
+class ChildFixture extends BaseFixture {public $source_name='future';}
+function fixture_cb(){return static function($options,$field){if(($field['options_source']??'')!=='shared_dynamic')return $options;throw new RuntimeException('must not run');};}
+"""
+        encoded=base64.b64encode(fixture.encode()).decode()
+        body="$tmp=sys_get_temp_dir().'/mad4b-option-fixture-'.bin2hex(random_bytes(8));mkdir($tmp,0700);$path=$tmp.'/provider.php';file_put_contents($path,base64_decode('"+encoded+"'));try{define('WP_PLUGIN_DIR',$tmp);require $path;$GLOBALS['wp_filter']=['jet-engine/meta-fields/field-options'=>(object)['callbacks'=>[10=>[['function'=>[new ChildFixture(),'apply_options'],'accepted_args'=>2]],50=>[['function'=>fixture_cb(),'accepted_args'=>2]]]]];echo json_encode(mad4b_inventory_option_source_providers());}finally{unlink($path);rmdir($tmp);}"
+        r=self.run_php(body)
+        self.assertEqual(r[0]['source_name'],'future')
+        self.assertEqual(r[0]['declaring_method_class'],'basefixture')
+        self.assertEqual(r[0]['provider_class_source']['class'],'childfixture')
+        self.assertEqual(r[1]['selector_candidates'],['shared_dynamic'])
+        self.assertTrue(all(not x['callback_executed'] for x in r))

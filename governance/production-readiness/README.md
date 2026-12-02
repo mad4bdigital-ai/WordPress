@@ -315,3 +315,16 @@ receipts are recorded in incremental-source-regression-evidence.json.
 Success is CANDIDATE_PASS_REVIEW_REQUIRED, never approved coverage.
 The original coverage failure and mandatory mapped-test execution remain
 unchanged. Deferred, unavailable and failed candidates are distinct states.
+
+### Focused callable review candidates
+
+The existing readiness evaluation emits callable-review-candidates.json in CI.
+It uses the immutable focused PHP inventories for the unresolved source paths,
+then indexes exact lexical test call sites and traverses uniquely defined
+callables in those focused runtime files (including unchanged helper methods).
+Cycles, ambiguous declarations and unresolved parent dispatch are not treated
+as verified execution. The report binds test/source blobs and intermediate
+call-site lines to the exact HEAD and records traversal budget truncation.
+This is deliberately not whole-repository call-graph coverage, branch coverage,
+assertion verification or production evidence. Neither a direct nor a
+transitive candidate closes a source-review gap.
