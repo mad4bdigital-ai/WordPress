@@ -951,6 +951,20 @@
           "result": "PASS_COVERAGE_ONLY",
           "artifact_directory": "/tmp/pr1113-readiness-e766b594.4UEJJm",
           "independent_readback": "Evaluator completed exit 0; coverage only, not release authority. Provider acceptance remains separate."
+        },
+        {
+          "candidate_sha": "37dcb8cbe7d97aefab47e1d09a7175505e1a375f",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact-head coverage following resource fixture setup and provider-optional correction",
+          "receipt_ids": [
+            "b48f1210b32647a08ef9f526bfff8941"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-37dcb8cb.5zk1Gv",
+          "independent_readback": "Exact candidate and parent, authorizing false, production_authorized false, owner approval absent."
         }
       ],
       "blocker": null,
@@ -1175,6 +1189,26 @@
           ],
           "independent_readback": "Existing generation, transaction guard, native observer and ledger retained. Preliminary generic forced reads removed before qualified native observer on core and custom metadata paths; generic/local fallback retains original positive checks. Hermetic first-read-only observer confirms ordering; actual packaged LiteSpeed negative fixture and Redis atomic-route pass. Initial hermetic run exposed missing current_user_can stub, fixed to model unauthenticated timer. Positive native absence for packaged 7.8.1, actual native custom storage recovery ordering, and production generation binding remain unqualified. Consulted upstream addyosmani API and interface design skill, no separate engine or schema created.",
           "next_action": "Qualify provider-owned distinct native read outcome; test exact custom metadata path and current real provider versions. Keep unsupported providers pending and review all writer ownership before production binding."
+        },
+        {
+          "candidate_sha": "37dcb8cbe7d97aefab47e1d09a7175505e1a375f",
+          "scope": "Real isolated WordPress/MariaDB JetEngine 3.8.15 native resource group and custom storage integration with request-local WordPress cache",
+          "receipt_ids": [
+            "17a59cf2e4e045f28701c5a19ddf6943",
+            "e2627203dfb14b9eb6c7afabaabe15fd",
+            "7fc8911e56014826803fc43f89da566c",
+            "cb5eaddbb0174a28a79a1875bf56263f"
+          ],
+          "result_counts": {
+            "successful_assertions": 591,
+            "completed_suite_exit_code": 0
+          },
+          "fix_commits": [
+            "eee1c7ef376e2867768b56a230d75179451d60c4",
+            "37dcb8cbe7d97aefab47e1d09a7175505e1a375f"
+          ],
+          "independent_readback": "Original resource group runner staged includes/config/tests in readonly disposable package. First run passed 495 checks then failed an unconditional WooCommerce observer expectation because provider absent. Provider presence now explicitly checked; absent WooCommerce scenario recorded SKIP rather than acceptance. Full native JetEngine fixture completes with 591 checks, actual row/cardinality locking, atomic generation and durable custom intent, local recovery, audit/history and original writer effect checkpoints. No distributed backend used in this suite, no WooCommerce or JetFormBuilder coverage inferred. Real shared custom recovery still requires qualified native absence; Memcached/LSMCD fixture image unavailable in local inventory.",
+          "next_action": "Qualify exact provider-owned read outcome with real shared cache, test original mixed-provider fixtures with actual WooCommerce and JFB and resolve historical ownership inventory. No live mutation."
         }
       ],
       "blocker": null,
