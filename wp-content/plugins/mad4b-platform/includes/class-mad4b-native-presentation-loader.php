@@ -24,6 +24,41 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         }
         return 'loaded';
     }
+    /** Each module declares every top-level function it owns, not just sentinels. */
+    private static function navigation_modules(): array {
+        return [
+            ['modules/compat/product-navigation.php',
+             ['product_navigation_registry','product_navigation_sections','product_navigation_build_native_node',
+              'product_navigation_canonical_key','product_navigation_native_node'], 'function'],
+            ['modules/presentation/product-navigation-listings.php',
+             ['product_navigation_source','product_navigation_eligible_post_ids','product_navigation_term_args',
+              'product_navigation_term_visible','product_navigation_custom_query_items'], 'function'],
+            ['modules/presentation/product-navigation-tags.php',
+             ['product_navigation_tag_value','product_navigation_tag_markup'], 'function'],
+        ];
+    }
+    /** Read-only evidence for migration; never unregister a competing owner. */
+    public static function navigation_ownership(): array {
+        $rows = [];
+        $root = realpath(dirname(__DIR__));
+        foreach (self::navigation_modules() as [$relative, $symbols]) {
+            $native = realpath($root . '/' . $relative);
+            $present = $owned = 0;
+            $sources = [];
+            foreach ($symbols as $symbol) {
+                $source = function_exists($symbol) ? (new ReflectionFunction($symbol))->getFileName() : false;
+                if (function_exists($symbol)) ++$present;
+                $isNative = $source && $native && realpath($source) === $native;
+                if ($isNative) ++$owned;
+                $sources[$symbol] = ['registered'=>function_exists($symbol), 'native_owner'=>(bool)$isNative,
+                    'source'=>$source ? (str_starts_with($source, ABSPATH) ? substr($source, strlen(ABSPATH)) : basename($source)) : null];
+            }
+            $state = !$present ? 'absent' : ($present !== count($symbols) ? 'partial' :
+                ($owned === $present ? 'native' : ($owned ? 'mixed' : 'external')));
+            $rows[$relative] = ['state'=>$state, 'symbols'=>$sources];
+        }
+        return $rows;
+    }
     private static function social_rail(): string {
         // A legacy MU owner may already have registered this same class.
         if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';
@@ -56,14 +91,8 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             ], ['service_channel_owner','service_channel_mode','service_channel_allowed']);
         }
         // Navigation retains the existing policy owner and runtime decisions.
-        self::$results['navigation'] = self::group([
-            ['modules/compat/product-navigation.php',
-             ['product_navigation_registry','product_navigation_sections'], 'function'],
-            ['modules/presentation/product-navigation-listings.php',
-             ['product_navigation_source','product_navigation_eligible_post_ids','product_navigation_term_args','product_navigation_term_visible'], 'function'],
-            ['modules/presentation/product-navigation-tags.php',
-             ['product_navigation_tag_value','product_navigation_tag_markup'], 'function'],
-        ], ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
+        self::$results['navigation'] = self::group(self::navigation_modules(),
+            ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
         // The native menu can read explicit local activation settings without
         // installing legacy archive/write hooks. Existing providers still veto.
         self::$results['native_destinations'] = self::group([

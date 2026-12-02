@@ -21,6 +21,9 @@ if(in_array($case,['destinations','destinations_partial','destinations_late'],tr
 }
 if($case==='destinations_partial'){function native_destination_source_language(){return 'en';}}
 if($case==='partial'){function company_presentation_text_fields(){return [];}}
+if($case==='navigation-helper-collision'){function product_navigation_native_node(array $node,string $language):array{return $node;}}
+if($case==='navigation-query-collision'){function product_navigation_custom_query_items($items,$settings,$widget){return $items;}}
+
 if(in_array($case,['late','destinations_late'],true))$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
 if(str_starts_with($case,'native-brand-')){
@@ -542,7 +545,22 @@ $s=MAD4B_Native_Presentation_Loader_V1::status();
 $expected=['social_rail'=>$case==='late'?'registration_already_completed':'loaded','company_text'=>$case==='partial'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'brand_options'=>$case==='late'?'registration_already_completed':'loaded','service_policy'=>$case==='navigation'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'policy_context'=>$case==='navigation'?'dependency_missing':($case==='late'?'dependency_missing':'loaded'),'navigation'=>$case==='navigation'?'loaded':($case==='late'?'dependency_missing':'loaded')];
 if($case==='destinations_late')$expected=['social_rail'=>'registration_already_completed','company_text'=>'registration_already_completed','brand_options'=>'registration_already_completed','service_policy'=>'registration_already_completed','policy_context'=>'dependency_missing','navigation'=>'dependency_missing'];
 $expected['native_destinations']=match($case){'independent','navigation','partial','destinations'=>'loaded','destinations_partial'=>'partial_existing_owner',default=>'dependency_missing'};
+if(in_array($case,['navigation-helper-collision','navigation-query-collision'],true)){
+ $expected['navigation']='partial_existing_owner';
+ $expected['native_destinations']='dependency_missing';
+}
 if($s!==$expected)throw new \RuntimeException(json_encode($s));
+$ownership=MAD4B_Native_Presentation_Loader_V1::navigation_ownership();
+if($case==='independent'){
+ if(count($ownership)!==3||array_filter($ownership,static fn($row)=>$row['state']!=='native'))throw new \RuntimeException('native navigation ownership incomplete');
+}
+if(in_array($case,['navigation-helper-collision','navigation-query-collision'],true)){
+ $path=$case==='navigation-helper-collision'?'modules/compat/product-navigation.php':'modules/presentation/product-navigation-listings.php';
+ $symbol=$case==='navigation-helper-collision'?'product_navigation_native_node':'product_navigation_custom_query_items';
+ if($ownership[$path]['state']!=='partial'||!$ownership[$path]['symbols'][$symbol]['registered']||$ownership[$path]['symbols'][$symbol]['native_owner'])throw new \RuntimeException('partial owner evidence');
+ if(function_exists('product_navigation_registry')||function_exists('product_navigation_tag_value'))throw new \RuntimeException('partial navigation group loaded');
+}
+
 if(!in_array($case,['late','destinations_late'],true)){
  if(!class_exists('MAD4B_Shared_Social_Rail',false))throw new \RuntimeException('social rail absent');
  if(count($GLOBALS['hooks']['init'][25]??[])!==1)throw new \RuntimeException('social rail hook count');
