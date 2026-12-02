@@ -2164,8 +2164,16 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("PASS " + case, result.stdout)
+            # Standalone must not silently resolve assets or implementation
+            # from Platform or any MU module.
+            import shutil
+            shutil.rmtree(fixture / "wp-content/plugins/mad4b-platform")
+            result = subprocess.run(["php", str(fixture / test), "standalone"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS standalone", result.stdout)
         for path in component["files"]:
-            if "/modules/presentation/tour-navigation/" in path:
+            if path.startswith("wp-content/plugins/mad4b-platform/") and "/modules/presentation/tour-navigation/" in path:
                 self.assertEqual(read(path), read("wp-content/mu-plugins/" + Path(path).name),
                                  "native and existing MU owners diverged: " + path)
 
