@@ -179,6 +179,43 @@ check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_
 check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
 foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
 check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema for instance consumer bridge');
+require_once '/package/includes/class-mad4b-scp-site-profile.php';
+require_once '/package/includes/class-mad4b-scp-restore-epoch.php';
+define('MAD4B_SCP_RESTORE_EPOCH_PATH','/tmp/fixture-restore-epoch/epoch.json');
+$epochClass=MAD4B_SCP_Restore_Epoch::class;
+check($epochClass::observe_existing_material()===null&&!file_exists(MAD4B_SCP_RESTORE_EPOCH_PATH),'epoch observation does not initialize missing material');
+$siteClass=MAD4B_SCP_Site_Profile::class;
+$env=$siteClass::current_environment();$origin=$siteClass::current_origin();
+$profile=['contract'=>$siteClass::CONTRACT,'version'=>$siteClass::VERSION,'site_uuid'=>wp_generate_uuid4(),'revision'=>1,
+ 'environment'=>$env,'canonical_origin'=>$origin,'display_name'=>'Isolated epoch fixture','chatgpt_app_id'=>'',
+ 'oauth_user_ids'=>[$uid],'related_origins'=>[$env=>$origin],
+ 'features'=>['oauth'=>false,'skills'=>false,'write'=>false,'production_write_confirmed'=>false,'provider_isolation'=>false,'managed_runtime'=>false,'acceptance'=>false],
+ 'legacy_agent_slug'=>'','legacy_zero_touch'=>false,'created_at'=>gmdate('c'),'updated_at'=>gmdate('c')];
+check(update_option($siteClass::OPTION,$profile,false),'isolated site profile stored');
+$siteClass::reset_cache();
+check($siteClass::origin_enrolled(),'isolated origin enrolled');
+$epoch=$epochClass::material();explain($epoch);
+check(is_array($epoch)&&$epoch['epoch']===1&&$epochClass::observe_existing_material()===$epoch,'physical epoch matches external record');
+$epochRaw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$epochClass::OPTION));
+$epochFile=file_get_contents(MAD4B_SCP_RESTORE_EPOCH_PATH);
+$warmBinding=get_option($epochClass::OPTION);
+$badBinding=$warmBinding;$badBinding['epoch']++;
+check($wpdb->update($wpdb->options,['option_value'=>serialize($badBinding)],['option_name'=>$epochClass::OPTION])===1,'physical epoch drift injected without cache eviction');
+// WP_INSTALLING can bypass the object cache. Model a stale option read
+// explicitly, while the real MariaDB physical row remains changed.
+$staleOption=static fn()=>$warmBinding;
+add_filter('pre_option_'.$epochClass::OPTION,$staleOption);
+try {
+ check(get_option($epochClass::OPTION)===$warmBinding,'stale option read injected');
+ check($epochClass::observe_existing_material()===null,'physical epoch mismatch refused despite stale option read');
+} finally {remove_filter('pre_option_'.$epochClass::OPTION,$staleOption);}
+check($wpdb->update($wpdb->options,['option_value'=>$epochRaw],['option_name'=>$epochClass::OPTION])===1,'physical epoch bytes restored');
+check($epochClass::observe_existing_material()===$epoch,'restored physical epoch matches');
+wp_set_current_user(0);
+check($epochClass::observe_existing_material()===null,'epoch unauthorized observer denied');
+wp_set_current_user($uid);
+check(file_get_contents(MAD4B_SCP_RESTORE_EPOCH_PATH)===$epochFile,'epoch observation leaves external file unchanged');
+
  // Real same-connection replacement transaction; do not terminate a caller's work.
  foreach(['commit','rollback'] as $finish){
   $guard=MAD4B_SCP_Database_Transaction_Guard::class;
@@ -367,7 +404,28 @@ $wpdb->update($ledger,['result_json'=>$json.' '],['scope_key'=>$scope]);
 check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'stored result byte drift refused');
 $wpdb->update($ledger,['result_json'=>$json,'status'=>'pending'],['scope_key'=>$scope]);
 check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'pending ledger not replayed or claimed');
+
+$pendingRead=static fn()=>MAD4B_SCP_Durable_Execution::observe_pending_claim($scope,'preparation-replay-v1',$request,1);
+$pendingBefore=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$ledger} WHERE scope_key=%s",$scope),ARRAY_A);
+$pending=$pendingRead();
+check($pending['state']==='PENDING_CLAIM_OBSERVED'&&!$pending['authorizing']&&!$pending['execution_ready']&&strlen($pending['claim_row_sha256'])===64,'pending claim exact nonauthorizing observation');
+check($pendingRead()===$pending,'pending observation stable');
+check(MAD4B_SCP_Durable_Execution::observe_pending_claim($scope,'preparation-replay-v1',$request,2)['state']==='PENDING_CLAIM_UNAVAILABLE','pending wrong epoch denied');
+check(MAD4B_SCP_Durable_Execution::observe_pending_claim($scope,'preparation-replay-v1',str_repeat('0',64),1)['state']==='PENDING_CLAIM_UNAVAILABLE','pending wrong request denied');
+check($wpdb->get_row($wpdb->prepare("SELECT * FROM {$ledger} WHERE scope_key=%s",$scope),ARRAY_A)===$pendingBefore,'pending observation does not mutate claim');
+$wpdb->update($ledger,['result_sha256'=>str_repeat('0',64)],['scope_key'=>$scope]);
+check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE','pending corrupt result digest denied');
+$wpdb->update($ledger,['result_sha256'=>$resultSha],['scope_key'=>$scope]);
+check($wpdb->query('START TRANSACTION')!==false,'pending external transaction fixture starts');
+try {
+ check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE'&&MAD4B_SCP_Database_Transaction_Guard::transaction_state()===1,'pending observer preserves caller transaction');
+} finally {$wpdb->query('ROLLBACK');}
+wp_set_current_user(0);
+check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE','pending unauthorized observer denied');
+wp_set_current_user($uid);
 $wpdb->update($ledger,['status'=>'completed'],['scope_key'=>$scope]);
+check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE','completed claim not observed as pending');
+
 check($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)===$recorded,'recorded map observation stable');
 
 check(MAD4B_SCP_Replay_Policy::observe_completed_execution_receipt($scope,$request,1,$resultSha)['state']==='REPLAY_CANONICAL_RECEIPT_MISSING','existing completed replay result has no canonical receipt');
