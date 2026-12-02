@@ -15,6 +15,7 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependency-identity.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-plain-projection-hermetic.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php'
@@ -103,7 +104,7 @@ jobs:
         run: |
           set -euo pipefail
           root='wp-content/plugins/mad4b-site-control-plane'
-          for test in language-authority-contract elementor-native-settings-comparison-contract resource-dependency-candidate-match-contract elementor-native-template-parity-contract elementor-cross-site-reconciliation-runtime; do
+          for test in language-authority-contract elementor-native-settings-comparison-contract resource-dependency-candidate-match-contract elementor-native-template-parity-contract elementor-cross-site-reconciliation-runtime elementor-native-plain-projection-hermetic; do
             php "$root/tests/$test.php"
           done
 
