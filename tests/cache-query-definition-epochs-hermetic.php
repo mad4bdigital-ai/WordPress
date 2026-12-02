@@ -12,3 +12,16 @@ ck($c::status($p)['complete_observed_nodes']&&!$c::status($p)['coverage_complete
 ck($c::plan([['page_hash'=>$h,'node_kind'=>'page','epoch'=>1]])===null,'page not internal epoch');
 ck($c::plan([['page_hash'=>$h,'node_kind'=>'query','epoch'=>0]])===null,'bad epoch');
 echo "QUERY_DEFINITION_EPOCHS: PASS 10 cases\n";
+
+$j=str_repeat('c',64);
+$live=[['page_hash'=>$h,'node_kind'=>'query','epoch'=>8],['page_hash'=>$j,'node_kind'=>'fragment','epoch'=>2]];
+$r=$c::refresh_plan($p,$live);
+ck($r['nodes'][$h]===$p['nodes'][$h],'existing receipt preserved');
+ck($r['nodes'][$j]['target']===3&&$r['nodes'][$j]['state']==='pending','new node target');
+ck($r['nodes'][$g]['edge_missing']===true&&!$c::status($r)['complete_observed_nodes'],'missing edge not completion');
+ck($c::refresh_plan($r,$live)===$r,'stable refresh');
+$restored=$c::refresh_plan($r,[...$live,['page_hash'=>$g,'node_kind'=>'fragment','epoch'=>9]]);
+ck(!isset($restored['nodes'][$g]['edge_missing'])&&$restored['nodes'][$g]['state']==='pending','returned edge below target');
+$reset=$c::refresh_plan($p,[['page_hash'=>$h,'node_kind'=>'query','epoch'=>1]]);
+ck($reset['nodes'][$h]['target']===2&&$reset['nodes'][$h]['state']==='pending','recreated node');
+echo "QUERY_EPOCH_REFRESH: PASS 6 cases\n";
