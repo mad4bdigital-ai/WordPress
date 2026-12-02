@@ -31459,6 +31459,25 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing controls cover exact version successor, no new authority.",
       "execution_note": "Receipt f85dd203477a42608e7c429897c206ae exit 0; version gate and cache ledger receipt 628608ab5d4b45b89b5064514875f4d6: those steps passed, overall exit 1 due missing exact review now addressed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php",
+      "source_blob_sha": "f68bd73d40465930ddb89127d7ea9f0fe39d5e80",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
+      ],
+      "owner_role": "Repository technical source review and isolated regression; CI-only",
+      "review_rationale": "Recover historical per-transaction savepoint continuity proof in original guard. A new transaction on same writer must not inherit original lease; lost marker permanently invalidates lease, no termination of replacement transaction. Existing topology, ownership token, storage and isolation checks preserved. Real MariaDB mixed-provider fixture 684 PASS and standalone two new replacement cases pass; no production changes. Two extra savepoint operations per continuity check are bounded.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing database and performance controls cover bounded transaction ownership proof, not new authority.",
+      "execution_note": "Receipt d035aa14db504e0f902a88fc0c525976 exit 0, 686 PASS markers across standalone and native fixture. Durable and restore epoch contracts and restore runtime passed in receipt 7e606d08697f4decbe280b2c640aa478; final evaluator initially required exact source review. No independent owner approval."
     }
   ],
   "code_change_rules": {
