@@ -10284,6 +10284,18 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/destination-hierarchy-dynamic-tags.php",
         "tests/mad4b-native-destination-hierarchy-tags-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1107-native-taxonomy-archive-tag",
+      "semantic_unit": "Reuse original read-only archive resolver and extract native tag registration without legacy query or template hooks.",
+      "revert_boundary": "Revert tag, loader and original provider admission with package fingerprint together.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
+        "tests/mad4b-native-taxonomy-archive-tag-hermetic.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

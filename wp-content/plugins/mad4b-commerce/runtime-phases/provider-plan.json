@@ -206,7 +206,7 @@
     "adapters/presentation-query-consumer-registry-v1.php": "0857093b54e3aaeab18e706334d3ba061cf38aff4cb70a6c2dff95fa622da17e",
     "adapters/presentation-source-field-guard-v1.php": "57eb789cfa1695ab0a7565c2962b4ed3c47612e06de1b3a695ca529c742afd48",
     "adapters/presentation-stay-selection-v1.php": "392ec4cf151388103ff17935889da616c58cbdf18125e813e5544d7043e4e561",
-    "adapters/presentation-taxonomy-archive-v1.php": "1146ada07c377d8e6057977b1fff6f1b5397513e81fbd4a910679ba8ad35e86e",
+    "adapters/presentation-taxonomy-archive-v1.php": "0c7239d8d34e3af83a0c1ca6e37187edbebe72447f0927784c7c38869ccc2e20",
     "adapters/presentation-tour-pricing-entry-v1.php": "696cc7f408561d61d4592b9811c62188f189652dc181ba1131f71e8ac38d2427",
     "adapters/presentation-tour-rate-date-facet-v1.php": "ce5730139df6b94ef950ac3372a499732e6210916a8b7501f84a898d975d392f",
     "adapters/presentation-transport-context-v1.php": "814317d054aa159cd5551eb305e4a0354a2ab517e69ee1a41016e5c0298f72c9",

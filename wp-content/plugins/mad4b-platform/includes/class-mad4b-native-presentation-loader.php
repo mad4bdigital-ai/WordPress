@@ -114,5 +114,24 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         $file=dirname(__DIR__).'/modules/presentation/destination-hierarchy-dynamic-tags.php';
         if (is_readable($file)) require_once $file;
     }
+    public static function boot_taxonomy_archive_tag(): void {
+        if (function_exists('shared_archive_presentation_current') || class_exists('Shared_Taxonomy_Archive_Dynamic_Tag',false)
+            || class_exists('MAD4B_MU_File_Resolver_V1',false)) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !class_exists('MAD4B_Commerce_Modules_V1',false)
+            || !class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)
+            || !function_exists('service_channel_allowed') || did_action('elementor/dynamic_tags/register')
+            || did_action('init')) return;
+        $file=dirname(__DIR__).'/modules/presentation/taxonomy-archive-dynamic-tag.php';
+        if (!is_readable($file)) return;
+        if (!class_exists('Shared_Product_Taxonomy_Archive_Presentation_v1',false)) {
+            $relative='adapters/presentation-taxonomy-archive-v1.php';
+            $root=MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root([$relative]);
+            if ($root===null) return;
+            require_once $root.$relative;
+        }
+        if (class_exists('Shared_Product_Taxonomy_Archive_Presentation_v1',false)) require_once $file;
+    }
     public static function status(): array { return self::$results; }
 }
