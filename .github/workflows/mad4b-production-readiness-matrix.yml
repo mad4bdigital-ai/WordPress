@@ -104,6 +104,7 @@ jobs:
           set -euo pipefail
           python3 tools/production_readiness_registry.py self-test
           python3 tests/production_readiness_registry_contract.py
+          python3 tests/test_incremental_source_review.py
       - name: Resolve immutable PR base and enforce capability coverage
         env:
           EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
