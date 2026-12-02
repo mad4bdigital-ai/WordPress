@@ -285,11 +285,35 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
                 if($t[0]===T_CLASS&&is_array($tokens[$i+2]??null)&&$tokens[$i+2][0]===T_EXTENDS)
                     $parent=$resolveName($tokens[$i+3]??null,'class');
                 $emit('php_callable_site','CALLABLE_CANDIDATE',$t[2],$parent,['caller'=>null,'call_kind'=>'CLASS_PARENT','class'=>$symbol]);
+                // Literal interface declarations are candidate contracts.
+                for($j=$i+2;$j<$n&&$tokens[$j]!=='{'&&$tokens[$j]!==';';$j++){
+                    if(is_array($tokens[$j])&&$tokens[$j][0]===T_IMPLEMENTS){
+                        do{
+                            $owner=$resolveName($tokens[++$j]??null,'class');
+                            $site($t[2],null,'CLASS_INTERFACE',$owner,['class'=>$symbol]);
+                            $j++;
+                        }while(($tokens[$j]??null)===',');
+                        break;
+                    }
+                }
                 $pending=['kind'=>'class','name'=>$symbol];
             } elseif (is_array($prev)&&$prev[0]===T_NEW) {
                 $pending=['kind'=>'class','name'=>null];
             }
             continue;
+        }
+        // Simple trait composition. Adaptation blocks are explicit gaps,
+        // not guessed aliases or precedence.
+        $directScope=$scopes[$depth]??null;
+        if($t[0]===T_USE&&($directScope['kind']??null)==='class'&&$directScope['name']!==null){
+            $j=$i+1;$traits=[];
+            while($isName($tokens[$j]??null)){
+                $traits[]=$resolveName($tokens[$j++],'class');
+                if(($tokens[$j]??null)!==',')break;
+                $j++;
+            }
+            $simple=($tokens[$j]??null)===';'&&$traits&&!in_array(null,$traits,true);
+            foreach($traits as $trait)$site($t[2],null,'CLASS_TRAIT',$trait,['class'=>$directScope['name'],'simple'=>(bool)$simple]);
         }
         if ($t[0]===T_FUNCTION && !(is_array($prev)&&$prev[0]===T_USE)) {
             $j=$i+1;
@@ -306,6 +330,19 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
                     $forward=architecture_forwarder($tokens,$j+1);
                     if ($forward!==null && !$forward['fully_qualified'] && $namespace!=='') $forward=null;
                     $emit('php_function_definition','DEFINES_SYMBOL',$t[2],$qualify($name[1],$namespace),['symbol_kind'=>'function','scope_depth'=>$depth,'lexical_guards'=>$guards[$i]??[],'forwarding_candidate'=>$forward]);
+                }
+            }
+            if($functionName!==null){
+                $params=architecture_split($tokens,')',$j+2);
+                foreach($params??[] as $param){
+                    $k=0;if(($param[0]??null)==='?')$k++;
+                    $type=$param[$k]??null;$variable=$param[$k+1]??null;
+                    if(!$isName($type)||!is_array($variable)||$variable[0]!==T_VARIABLE)continue;
+                    if(isset($param[$k+2])&&$param[$k+2]!=='=')continue;
+                    $name=strtolower($type[1]);
+                    if(in_array($name,['int','float','string','bool','array','object','mixed','callable','iterable','null','false','true','void','never','static','parent'],true))continue;
+                    $owner=$name==='self'?$methodClass:$resolveName($type,'class');
+                    if($owner!==null)$site($t[2],$functionName,'OBJECT_TYPE',$owner,['variable'=>$variable[1],'type_origin'=>'PARAMETER']);
                 }
             }
             if($functionName===null&&$caller!==null)$site($t[2],$caller,'UNRESOLVED',null,['reason'=>'CLOSURE_SCOPE']);
@@ -341,6 +378,13 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
         // Candidate method/function calls within a named lexical scope.
         // Arrow-function bodies and dynamic dispatch cannot prove execution.
         if($caller!==null&&$t[0]===T_FN)$site($t[2],$caller,'UNRESOLVED',null,['reason'=>'ARROW_FUNCTION_SCOPE']);
+        // Local new-expression type evidence is a candidate, not SSA or
+        // definite assignment. Conflicting assignments do not choose a type.
+        if($caller!==null&&$t[0]===T_VARIABLE&&$next==='='&&!(is_array($prev)&&in_array($prev[0],[T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON],true))&&is_array($tokens[$i+2]??null)&&$tokens[$i+2][0]===T_NEW){
+            $owner=$resolveName($tokens[$i+3]??null,'class');
+            if($owner!==null&&!in_array($owner,['self','static','parent'],true))
+                $site($t[2],$caller,'OBJECT_TYPE',$owner,['variable'=>$t[1],'type_origin'=>'NEW_EXPRESSION']);
+        }
         if($caller!==null&&$t[0]===T_NEW)$site($t[2],$caller,'UNRESOLVED',null,['reason'=>'CONSTRUCTOR_UNRESOLVED']);
         if($caller!==null&&$t[0]===T_VARIABLE&&$next==='(')
             $site($t[2],$caller,'UNRESOLVED',null,['reason'=>'DYNAMIC_CALL']);
@@ -372,7 +416,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
                         }
                     }
                     $site($t[2],$caller,$target!==null?'METHOD':'UNRESOLVED',$target,
-                        ['effect'=>$effect,'method'=>$name,'dispatch'=>($prevType===T_DOUBLE_COLON&&is_array($receiver)&&strtolower($receiver[1])==='parent')?'PARENT':'CANDIDATE','reason'=>$target===null?'RECEIVER_UNRESOLVED':null]);
+                        ['effect'=>$effect,'method'=>$name,'receiver_variable'=>($prevType!==T_DOUBLE_COLON&&is_array($receiver)&&$receiver[0]===T_VARIABLE&&$receiver[1]!=='$this'?$receiver[1]:null),'dispatch'=>($prevType===T_DOUBLE_COLON&&is_array($receiver)&&strtolower($receiver[1])==='parent')?'PARENT':'CANDIDATE','reason'=>$target===null?'RECEIVER_UNRESOLVED':null]);
                 }
             }elseif(!$firstClass&&!in_array($prevType,[T_FUNCTION,T_NEW,T_FN],true)&&
                 !($text($prev)==='&'&&is_array($tokens[$i-2]??null)&&$tokens[$i-2][0]===T_FUNCTION)){

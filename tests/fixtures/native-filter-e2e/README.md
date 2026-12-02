@@ -647,3 +647,27 @@ Unresolved call sites also grew as scope expanded. The isolated vendor
 source snapshot is not part of the published repository. No vendor code
 was executed during this source review, and no production grant or deploy
 is implied.
+
+### Receiver type candidates and trait/interface dependencies
+
+Callable discovery also records simple declared parameter class types and
+local new-expression assignment candidates. The analyzer follows known
+implementations of literal interfaces and simple trait compositions.
+Class-local methods retain precedence; unresolved trait adaptations and
+multiple candidates remain review gaps. It never treats a lexical type
+as an exact runtime receiver. Assignment order, reassignment, factories,
+property chains, union/intersection types, interface inheritance and
+arbitrary trait adaptations require additional evidence. A declared
+interface method is not an implementation proof.
+
+Focused expansion uses the type and composition evidence to search for
+additional definition files and literal implementers. Regression tests
+cover a typed receiver with multiple implementations, simple trait
+effects, unresolved adaptations, and cross-file discovery. In the same
+1,647-file isolated vendor snapshot and four-round budget, 245 files
+were extracted with no extraction failures, and the graph contained
+141 type hints and 19 trait links. No interface links were observed
+in this focused sample. JetEngine callable reachability grew from 60
+to 62; JetSmartFilters remained at 85. This incremental gain is not
+a complete receiver graph; the analysis still needs real runtime
+receiver/factory evidence. No new live observation or grant is issued.

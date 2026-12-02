@@ -74,11 +74,17 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
     """Follow lexical callable candidates, not arbitrary PHP execution."""
     if not isinstance(max_symbols,int) or not 1<=max_symbols<=5000:
         raise ValueError('INVALID_CALLABLE_REVIEW_LIMIT')
-    definitions=defaultdict(list);sites=defaultdict(list);subscribers=defaultdict(list);parents=defaultdict(list)
+    definitions=defaultdict(list);sites=defaultdict(list);subscribers=defaultdict(list);parents=defaultdict(list);traits=defaultdict(list);implementers=defaultdict(set);types=defaultdict(set)
     for edge in graph['edges']:
         if edge['relation']=='DEFINES_SYMBOL' and edge.get('evidence',{}).get('source_role')!='TEST_CANDIDATE' and edge['target'].startswith(('php_function:','php_method:')):
             definitions[edge['target'].split(':',1)[1]].append(edge['source'].removeprefix('source_file:'))
     for site in graph.get('callable_sites',[]):
+        if site['call_kind']=='CLASS_TRAIT':
+            traits[site['class']].append((site.get('literal'),site.get('simple',False)))
+        if site['call_kind']=='CLASS_INTERFACE' and site.get('literal'):
+            implementers[site['literal']].add(site['class'])
+        if site['call_kind']=='OBJECT_TYPE' and site.get('literal'):
+            types[(site['path'],site['caller'],site['variable'])].add(site['literal'])
         if site['call_kind']=='CLASS_PARENT':
             parents[site['class']].append(site.get('literal'))
         if site['call_kind']=='SUBSCRIPTION' and site.get('hook'):
@@ -108,6 +114,18 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
             if len(gaps)<5000:
                 gaps.append({'path':site.get('path'),'line':site.get('line'),'caller':site.get('caller'),'target':site.get('literal'),'hook':site.get('hook'),'reason':reason})
             else:truncated=True
+        def trait_targets(owner,method,seen):
+            # Do not infer adaptation precedence or missing nested traits.
+            if owner in seen or len(seen)>=100:return set(),True
+            seen=seen|{owner};found=set();unknown=False
+            for trait,simple in traits.get(owner,[]):
+                if not trait or not simple:unknown=True;continue
+                candidate=trait+'::'+method
+                if definitions.get(candidate):found.add(candidate)
+                else:
+                    more,uncertain=trait_targets(trait,method,seen)
+                    found.update(more);unknown=unknown or uncertain or trait not in parents
+            return found,unknown
         def resolve(site):
             target=site.get('literal')
             if isinstance(target,str) and '::' in target:
@@ -119,6 +137,15 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
                     candidate=owner+'::'+method
                     if not force_parent and definitions.get(candidate):
                         target=candidate;break
+                    if not force_parent:
+                        options,uncertain=trait_targets(owner,method,set())
+                        if uncertain or len(options)>1:
+                            gap(site,'TRAIT_COMPOSITION_UNRESOLVED')
+                            for candidate in sorted(options):
+                                if len(definitions[candidate])==1:queue.append((definitions[candidate][0],candidate))
+                            return
+                        if options:
+                            target=next(iter(options));break
                     force_parent=False
                     lineage=parents.get(owner,[])
                     if len(lineage)!=1 or not lineage[0]:
@@ -141,6 +168,7 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
             visited.add(key)
             for site in sites[key]:
                 kind=site['call_kind'];effect=site.get('effect')
+                if kind=='OBJECT_TYPE':continue
                 if effect:
                     if len(effects)<5000:effects.append({'path':site['path'],'line':site['line'],'caller':site['caller'],'target':site.get('literal'),'method':site.get('method'),'effect':effect})
                     else:truncated=True
@@ -150,6 +178,19 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
                     for sub in subscribers.get(event,[]):resolve(sub)
                 elif kind=='SUBSCRIPTION':gap(site,'RUNTIME_REGISTRATION_EFFECT')
                 elif kind in ('FUNCTION','METHOD','INDIRECT'):resolve(site)
+                elif site.get('receiver_variable') and site.get('method'):
+                    owners=types[(site['path'],site['caller'],site['receiver_variable'])]
+                    if owners:
+                        # Preserve uncertainty: declared types and local new
+                        # expressions do not establish the live receiver.
+                        gap(site,'RECEIVER_TYPE_CANDIDATE_UNVERIFIED')
+                        candidates=set(owners)
+                        for owner in owners:
+                            candidates.update(implementers.get(owner,()))
+                        for owner in sorted(candidates)[:100]:
+                            resolve({**site,'literal':owner+'::'+site['method']})
+                        if len(candidates)>100:truncated=True
+                    else:gap(site,site.get('reason') or 'DYNAMIC_CALL')
                 else:gap(site,site.get('reason') or 'DYNAMIC_CALL')
         rows.append({'hook':hook,'roots':[{'path':r['path'],'line':r['line'],'callback':r.get('literal')} for r in roots],
             'observed_target_roots':[{'path':p,'symbol':sym} for p,sym in sorted(set(observed[hook]))],

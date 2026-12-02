@@ -46,7 +46,7 @@ def _dependency_patterns(graph, effect_review):
     for row in effect_review['callable_review']:
         for gap in row['gaps']:
             target=gap.get('target')
-            if isinstance(target,str) and gap['reason'] in ('UNRESOLVED_CALLABLE','PARENT_CHAIN_UNRESOLVED'):
+            if isinstance(target,str) and gap['reason'] in ('UNRESOLVED_CALLABLE','PARENT_CHAIN_UNRESOLVED','TRAIT_COMPOSITION_UNRESOLVED'):
                 if '::' in target:
                     owner,method=target.rsplit('::',1)
                     definition('(class|trait|interface|enum)',owner.split(chr(92))[-1])
@@ -55,9 +55,15 @@ def _dependency_patterns(graph, effect_review):
             hook=gap.get('hook')
             if isinstance(hook,str) and re.fullmatch(r'[A-Za-z0-9_./:-]{1,180}',hook):
                 patterns.add("['\"]"+re.escape(hook)+"['\"]")
+        visited_symbols={v['symbol'] for v in row['visited']}
         visited={v['symbol'].rsplit('::',1)[0] for v in row['visited'] if '::' in v['symbol']}
         for site in graph.get('callable_sites',[]):
-            if site['call_kind']=='CLASS_PARENT' and site.get('class') in visited and site.get('literal'):
+            if site['call_kind']=='OBJECT_TYPE' and site.get('caller') in visited_symbols and site.get('literal'):
+                name=site['literal'].split(chr(92))[-1]
+                definition('(class|trait|interface|enum)',name)
+                if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',name):
+                    patterns.add('implements[[:space:]]+[^{};]*'+name+r'([^A-Za-z0-9_]|$)')
+            if site['call_kind'] in ('CLASS_PARENT','CLASS_TRAIT','CLASS_INTERFACE') and site.get('class') in visited and site.get('literal'):
                 definition('(class|trait|interface|enum)',site['literal'].split(chr(92))[-1])
     return sorted(patterns)
 

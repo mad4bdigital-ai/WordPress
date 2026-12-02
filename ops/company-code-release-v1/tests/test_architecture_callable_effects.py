@@ -117,3 +117,37 @@ add_action('wp_ajax_nopriv_fixture','render');
         self.assertFalse(report['read_only_certified'])
         with self.assertRaises(ValueError):
             review_ajax_effects(graph,[hook],observed_targets=[{**receipt,'blob':'c'*40}])
+
+
+    def test_receiver_candidates_and_simple_trait(self):
+        graph=self.make_graph({'main.php':"""<?php
+interface WriterContract { function write(); }
+trait Shared { function persist(){wp_insert_post([]);} }
+class Writer implements WriterContract {
+ use Shared;
+ function write(){ $this->persist(); }
+}
+class Other implements WriterContract { function write(){wp_mail('a','b','c');} }
+function render(WriterContract $writer){
+ $writer->write();
+ $local=new Writer();
+ $local->write();
+}
+add_action('wp_ajax_nopriv_fixture','render');
+"""})
+        report=review_ajax_effects(graph,['wp_ajax_nopriv_fixture'])['callable_review'][0]
+        self.assertTrue({'writer::write','other::write','shared::persist'}<={v['symbol'] for v in report['visited']})
+        self.assertEqual({x['effect'] for x in report['effects']},{'WRITE','EXTERNAL'})
+        self.assertTrue(any(g['reason']=='RECEIVER_TYPE_CANDIDATE_UNVERIFIED' for g in report['gaps']))
+        self.assertFalse(report['read_only_certified'])
+
+    def test_trait_conflict_not_silently_resolved(self):
+        graph=self.make_graph({'main.php':"""<?php
+trait A { function work(){wp_insert_post([]);} }
+trait B { function work(){wp_mail('a','b','c');} }
+class Provider { use A,B { A::work insteadof B; } function render(){ $this->work(); } }
+add_action('wp_ajax_nopriv_fixture',[Provider::class,'render']);
+"""})
+        report=review_ajax_effects(graph,['wp_ajax_nopriv_fixture'])['callable_review'][0]
+        self.assertTrue(any(g['reason']=='TRAIT_COMPOSITION_UNRESOLVED' for g in report['gaps']))
+        self.assertFalse(report['coverage_complete'])

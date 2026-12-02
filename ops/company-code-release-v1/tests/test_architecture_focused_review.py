@@ -71,3 +71,27 @@ class FocusedReviewTest(unittest.TestCase):
    self.assertEqual({x['symbol'] for x in r['ajax_effect_review']['callable_review'][0]['visited']},{'selected','persist'})
    self.assertFalse(r['transfer_authorized'])
    with self.assertRaises(ValueError):focused_review(root,sha,[hook],observed_targets=[{**receipt,'blob':'a'*40}])
+
+
+ def test_type_and_trait_dependencies_discovered_across_files(self):
+  with tempfile.TemporaryDirectory() as directory:
+   root=pathlib.Path(directory)
+   def git(*args):return subprocess.check_output(['git','-C',directory,*args],text=True).strip()
+   git('init','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid')
+   sources={
+    'entry/main.php':"<?php function render(WriterContract $writer){ $writer->write(); } add_action('wp_ajax_nopriv_fixture','render');",
+    'contracts/main.php':"<?php interface WriterContract { function write(); }",
+    'writer/main.php':"<?php class Writer implements WriterContract { use SharedWriter; function write(){ $this->persist(); } }",
+    'shared/main.php':"<?php trait SharedWriter { function persist(){ wp_insert_post([]); } }",
+    'unrelated/main.php':"<?php function unrelated(){ wp_mail('a','b','c'); }"}
+   for name,body in sources.items():
+    p=root/'wp-content/plugins'/name;p.parent.mkdir(parents=True);p.write_text(body)
+   p=root/CATALOG;p.parent.mkdir(parents=True);p.write_text('{"components":[]}')
+   git('add','.');git('commit','-qm','fixture');sha=git('rev-parse','HEAD')
+   r=focused_review(root,sha,['wp_ajax_nopriv_fixture'],max_rounds=4,max_files=20)
+   self.assertEqual(len(r['inventory']['files']),4)
+   row=r['ajax_effect_review']['callable_review'][0]
+   self.assertTrue({'writer::write','sharedwriter::persist'}<={v['symbol'] for v in row['visited']})
+   self.assertEqual({e['effect'] for e in row['effects']},{'WRITE'})
+   self.assertTrue(any(g['reason']=='RECEIVER_TYPE_CANDIDATE_UNVERIFIED' for g in row['gaps']))
+   self.assertFalse(row['read_only_certified'])
