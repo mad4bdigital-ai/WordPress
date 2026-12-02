@@ -93,6 +93,13 @@ namespace {
   check($next['data-mad4b-listing-filter-batch']!==$token,'fresh filter render gets independent batch');
   $c::finish($r);$c::loop_items($items,[],$r);
   check($c::item_attributes([],$items[0],1,$r,false)===[],'consumed receipt not replayed');
+  foreach([[1,0,[],true],[2,0,[],false],[1,0,$items,false],[1,3,[],true]] as [$page,$pages,$rows,$expected]){
+   $r->query_vars=['request'=>['query_id'=>17],'page'=>$page,'pages'=>$pages];
+   $c::bind($q,[],$r);$a::query_started($q);$a::query_finished($rows,$q);$c::consume($rows,[],$r);
+   $attrs=$c::attributes([],[],$r);
+   check(in_array('data-mad4b-listing-filter-pages="'.$pages.'"',$attrs,true)===$expected,'native filter zero pagination scope');
+   $c::finish($r);
+  }
   echo "NATIVE_FILTER_RENDER_RECEIPT: PASS provider scope, container-child binding, page bounds, stale execution and replay\n";exit(0);
  }
  if(($argv[1]??'')==='load-more'){

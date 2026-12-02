@@ -497,7 +497,7 @@ function listingFilterFixture(){
   matches:s=>s==='.jet-listing-grid__item',
   getAttribute:k=>({'data-mad4b-listing-item-query':String(query),'data-mad4b-listing-item-page':String(page),'data-mad4b-listing-item-kind':'result','data-mad4b-listing-loop-count':'2','data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),'data-post-id':String(id),'data-mad4b-listing-source-match':'1'})[k]??null
  });
- const list={isConnected:true,children:[make(1,11,1),make(1,12,2)],matches:s=>s==='.jet-listing-grid__items',getAttribute:k=>attrs[k]??null,contains:n=>n===list};
+ const list={isConnected:true,children:[make(1,11,1),make(1,12,2)],matches:s=>s==='.jet-listing-grid__items'||s==='.jet-listing-not-found'&&attrs['data-mad4b-query-result-count']==='0',getAttribute:k=>attrs[k]??null,contains:n=>n===list};
  f.group.getProvider=()=>({toArray:()=>[list]});
  f.group.providerSelectorData={list:'.jet-listing-grid__items'};
  f.init();
@@ -720,6 +720,22 @@ try{
  assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
  f=generationFixture();f.emit('start-loading');f.complete(f.send(first));f.emit('start-loading');f.complete(f.send(copied));f.update(first);f.update(copied);
  assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');const old=f.send(first);
+ f.emit('start-loading');old.status=0;old.statusText='abort';f.complete(old);
+ f.complete(f.send(copied));f.update(copied);
+ assert.equal(collectFilterEvents().cancelled,1);
+ assert.equal(collectFilterEvents().pending,0);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'passed');
+ // An abort without a superseding start cannot settle the lifecycle.
+ f=generationFixture();f.emit('start-loading');const single=f.send(first);
+ single.status=0;single.statusText='abort';f.complete(single);
+ assert.equal(collectFilterEvents().cancelled,0);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ // A late success or failure cannot impersonate a native abort.
+ f=generationFixture();f.emit('start-loading');const late=f.send(first);
+ f.emit('start-loading');f.complete(late);f.complete(f.send(copied));f.update(copied);
+ assert.equal(collectFilterEvents().cancelled,0);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native transport generation identity, stale responses, ambiguous overlap, foreign route and privacy');
 
@@ -730,17 +746,17 @@ function coverageFixture(){
   matches:s=>s==='.jet-listing-grid__item',
   getAttribute:k=>({'data-mad4b-listing-item-query':'17','data-mad4b-listing-item-page':String(page),'data-mad4b-listing-item-kind':'result','data-mad4b-listing-loop-count':'2','data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),'data-post-id':String(id),'data-mad4b-listing-source-match':'1','data-mad4b-listing-filter-batch':token,'data-mad4b-listing-filter-pages':String(pages)})[k]??null
  });
- const list={isConnected:true,children:[make(1,1,1),make(1,2,2)],matches:s=>s==='.jet-listing-grid__items',getAttribute:k=>attrs[k]??null,contains:n=>n===list};
+ const list={isConnected:true,children:[make(1,1,1),make(1,2,2)],matches:s=>s==='.jet-listing-grid__items'||s==='.jet-listing-not-found'&&attrs['data-mad4b-query-result-count']==='0',getAttribute:k=>attrs[k]??null,contains:n=>n===list};
  f.group.getProvider=()=>({toArray:()=>[list]});f.group.providerSelectorData={list:'.jet-listing-grid__items'};
  window.jQuery=()=>({on:(name,cb)=>ajax.set(name,cb)});
  document.createElement=()=>({set innerHTML(html){this.content={querySelectorAll:()=>[responseLists.get(html)]};}});
  f.init();
  const step=(page,pages,token,append=false,scope='same',options={})=>{
   f.emit('start-loading');
-  const items=[make(page,page*10+1,1,token,pages),make(page,page*10+2,2,token,pages)];
-  const responseAttrs={'data-mad4b-listing-filter-batch':token,'data-mad4b-listing-render-page':String(page),'data-mad4b-listing-filter-pages':String(pages),'data-mad4b-query-result-id':'17'};
-  const response={content:'inert-'+token,pagination:{page,max_num_pages:pages}};
-  responseLists.set(response.content,{children:items,getAttribute:k=>responseAttrs[k]??null});
+  const items=options.empty?[]:[make(page,page*10+1,1,token,pages),make(page,page*10+2,2,token,pages)];
+  const responseAttrs={'data-mad4b-listing-filter-batch':token,'data-mad4b-listing-render-page':String(page),'data-mad4b-listing-filter-pages':String(pages),'data-mad4b-query-result-id':'17','data-mad4b-query-result-count':options.empty?'0':'2'};
+  const response={content:'inert-'+token,pagination:{page,max_num_pages:pages,found_posts:options.badTotal?1:options.empty?0:5}};
+  responseLists.set(response.content,{children:items,matches:s=>s==='.jet-listing-not-found'&&options.empty&&!options.missingEmpty,getAttribute:k=>responseAttrs[k]??null});
   const xhr={status:200,responseJSON:response};
   ajax.get('ajaxSend.mad4bPresentation')({},xhr,{data:'action=jet_smart_filters&provider=jet-engine%2Fdefault&query%5B_tax_query_x%5D='+scope+'&props%5Bpage%5D='+String(page-1)+(page>1?'&paged='+page+Array.from({length:page},(_,i)=>'&props%5Bpages%5D%5B%5D='+String(i+1)).join(''):'')+(options.badHistory?'&props%5Bpages%5D%5B%5D=invalid':'')});
   ajax.get('ajaxComplete.mad4bPresentation')({},xhr);
@@ -775,5 +791,14 @@ try{
  assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
  f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'changed');f.step(1,1,fc,false,'changed');
  assert.equal(filterCoverageStatus(collectFilterEvents()),'passed');
+ f=coverageFixture();f.step(1,0,fa,false,'empty',{empty:true});
+ assert.deepEqual(collectFilterEvents().coverage.groups,[{state:'empty',pages:0,observed_pages:0}]);
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'passed');
+ f.step(1,2,fb,false,'reset');assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f.step(2,2,fc,true,'reset');assert.equal(filterCoverageStatus(collectFilterEvents()),'passed');
+ for(const options of [{empty:true,badTotal:true},{empty:true,missingEmpty:true}]){
+  f=coverageFixture();f.step(1,0,fa,false,'empty',options);
+  assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ }
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS observed filter page coverage, scope change, receipt mismatch, missing pages, replay, reset and later DOM mutation');

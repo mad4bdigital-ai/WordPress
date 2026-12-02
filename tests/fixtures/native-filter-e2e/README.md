@@ -37,3 +37,12 @@ PHP 8.5.12, MariaDB 11.8.9, Elementor 4.1.4, Elementor Pro 4.1.2,
 JetEngine 3.8.15, JetSmartFilters 3.8.5. Self-signed TLS is accepted only
 by this dedicated test; the production diagnostic network policy remains
 unchanged.
+
+The same browser test also performs a zero-result search, reset and complete
+re-traversal. Set MAD4B_FIXTURE_EMPTY_EVIDENCE_FILE to capture the empty
+packet and pass the second argument `empty` to readback.php (default
+`covered`). Run test-native-filter-cancellation-e2e.mjs in the same
+isolated network with MAD4B_ISOLATED_NATIVE_FIXTURE=1 to verify native
+supersession: the old server response is held back, the actual browser
+request is cancelled, and the newer native response is correlated. The
+test does not simulate a successful stale response overwriting the DOM.

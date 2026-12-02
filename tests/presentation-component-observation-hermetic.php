@@ -171,6 +171,15 @@ $bad=$generation;$bad['component_instances']['filter_events']['generation']['sta
 expect($c::normalize_component_observation($bad)===null,'generation count conservation');
 $bad=$generation;$bad['component_instances']['filter_events']['generation']['private']='secret-response';
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'secret-response'),'response contents excluded');
+$cancel=$generation;
+$cancel['component_instances']['filter_events']['events']=4;
+$cancel['component_instances']['filter_events']['cancelled']=1;
+$gr=$c::normalize_component_observation($cancel)['filter_events'];
+expect($gr['complete']&&$gr['generation_status']==='passed'&&$gr['cancelled']===1,'superseded native abort accounted separately');
+$bad=$cancel;$bad['component_instances']['filter_events']['cancelled']=2;
+expect($c::normalize_component_observation($bad)===null,'impossible cancellation accounting');
+$bad=$cancel;unset($bad['component_instances']['filter_events']['generation']);
+expect($c::normalize_component_observation($bad)===null,'cancellation requires native transport evidence');
 echo "PRESENTATION_FILTER_GENERATION: PASS independent verdict, stale, unresolved, count conservation and privacy\n";
 $coverage=$generation;
 $coverage['component_instances']['filter_events']['coverage']=['groups'=>[['state'=>'covered','pages'=>1,'observed_pages'=>1]]];
@@ -189,6 +198,18 @@ $bad['component_instances']['filter_events']['coverage']['groups'][0]['observed_
 expect($c::normalize_component_observation($bad)===null,'page count bounded by completed filter cycles');
 $bad=$coverage;$bad['component_instances']['filter_events']['coverage']['groups'][0]['scope']='not-exported';
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'not-exported'),'scope values not exported');
+$empty=$coverage;
+$empty['component_instances']['filter_events']['coverage']['groups']=[['state'=>'empty','pages'=>0,'observed_pages'=>0]];
+$empty['component_instances']['filter_events']['append_verified']=0;
+$empty['component_instances']['filter_events']['replace_verified']=1;
+$cr=$c::normalize_component_observation($empty)['filter_events'];
+expect($cr['complete']&&$cr['coverage_status']==='passed','observed zero terminal scope');
+$bad=$empty;$bad['component_instances']['filter_events']['coverage']['groups'][0]['pages']=1;
+expect($c::normalize_component_observation($bad)===null,'zero scope cannot claim positive bounds');
+$bad=$empty;$bad['component_instances']['filter_events']['coverage']['groups'][0]['observed_pages']=1;
+expect($c::normalize_component_observation($bad)===null,'empty scope cannot claim observed pages');
+$bad=$empty;$bad['component_instances']['filter_events']['replace_verified']=0;$bad['component_instances']['filter_events']['append_verified']=1;
+expect($c::normalize_component_observation($bad)===null,'empty scope requires replacement');
 echo "PRESENTATION_FILTER_COVERAGE: PASS terminal and partial traversal, count conservation, privacy\n";
 
 $events['component_instances']['filter_events']['append_verified']=0;

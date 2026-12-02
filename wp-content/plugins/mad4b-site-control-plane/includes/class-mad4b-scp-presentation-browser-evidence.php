@@ -262,7 +262,10 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if(!is_int($v)||$v<0||$v>($field==='pending'?250:10000))return null;
             $result[$field]=$v;
         }
-        if(3*$result['completed']+2*$result['without_update']+2*$result['ambiguous']+
+        $cancelled=$raw['cancelled']??0;
+        if(!is_int($cancelled)||$cancelled<0||$cancelled>10000)return null;
+        $result['cancelled']=$cancelled;
+        if(3*$result['completed']+$cancelled+2*$result['without_update']+2*$result['ambiguous']+
             $result['orphan']+$result['pending']>$result['events'])return null;
         if(($result['complete']&&$result['available']&&(!$result['attached']||!$result['initialized']))||
             (!$result['available']&&$result['attached']))return null;
@@ -270,7 +273,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         if($result['complete']&&!$result['pending']&&!$result['without_update']&&!$result['ambiguous']&&!$result['orphan']){
             if(!$result['events'])$status='not_observed';
             elseif($result['available']&&$result['attached']&&$result['initialized']&&$result['completed']>0&&
-                $result['events']===3*$result['completed'])$status='passed';
+                $result['events']===3*$result['completed']+$cancelled)$status='passed';
         }
         $observed=[];
         foreach($checks as $row)
@@ -324,7 +327,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 if(!is_int($v)||$v<0||$v>$result['completed'])return null;
                 $clean[$field]=$v;
             }
-            if($clean['verified']+$clean['stale']+$clean['unresolved']!==$result['completed']||
+            if(($cancelled&&!$clean['attached'])||$clean['verified']+$clean['stale']+$clean['unresolved']!==$result['completed']||
                (!$clean['attached']&&($clean['verified']||$clean['stale'])))return null;
             if($status==='not_observed')$generation_status='not_observed';
             elseif($status==='passed'&&$clean['attached'])
@@ -336,24 +339,28 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if($generation_checks!==($generation_status==='not_observed'?[]:[$generation_status]))$result['complete']=false;
             $result['generation']=$clean;
         }
+        if($cancelled&&!isset($result['generation']))return null;
         $coverage_status='unknown';
         if(array_key_exists('coverage',$raw)){
             $coverage=$raw['coverage'];
             if(!is_array($coverage)||!is_array($coverage['groups']??null)||!array_is_list($coverage['groups'])||
                count($coverage['groups'])>250||count($coverage['groups'])>$result['completed']+$result['ambiguous']+$result['without_update'])return null;
-            $rows=[];$all_covered=true;
+            $rows=[];$all_covered=true;$empty_groups=0;
             foreach($coverage['groups'] as $g){
                 if(!is_array($g)||!array_key_exists('pages',$g)||!is_int($g['observed_pages']??null)||
-                   !in_array($g['state']??null,['unknown','partial','covered'],true))return null;
+                   !in_array($g['state']??null,['unknown','partial','covered','empty'],true))return null;
                 $pages=$g['pages'];$observed_pages=$g['observed_pages'];
                 if($g['state']==='unknown'){
                     if($pages!==null||$observed_pages!==0)return null;
+                }elseif($g['state']==='empty'){
+                    if($pages!==0||$observed_pages!==0)return null;
+                    $empty_groups++;
                 }elseif(!is_int($pages)||$pages<1||$pages>1000000||$observed_pages<1||$observed_pages>$pages||
                     ($g['state']==='covered')!==($observed_pages===$pages))return null;
-                $all_covered=$all_covered&&$g['state']==='covered';
+                $all_covered=$all_covered&&in_array($g['state'],['covered','empty'],true);
                 $rows[]=['state'=>$g['state'],'pages'=>$pages,'observed_pages'=>$observed_pages];
             }
-            if(array_sum(array_column($rows,'observed_pages'))>$result['completed']-($result['listing_not_applicable']??0))return null;
+            if($empty_groups>($result['replace_verified']??0)||array_sum(array_column($rows,'observed_pages'))+$empty_groups>$result['completed']-($result['listing_not_applicable']??0))return null;
             if($status==='not_observed')$coverage_status='not_observed';
             elseif($status==='passed'&&$generation_status==='passed'){
                 if(!$rows)$coverage_status=($result['listing_not_applicable']??null)===$result['completed']?'not_applicable':'unknown';

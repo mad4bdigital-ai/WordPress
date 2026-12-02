@@ -12,6 +12,10 @@ $clean=$c::normalize_component_observation($packet);
 if(!$clean||!$clean['filter_events']['complete']||$clean['filter_events']['coverage_status']!=='passed'||
     $clean['filter_events']['generation_status']!=='passed'||!$clean['listing_results']['complete']||
     $clean['certifies_behavior']||$clean['complete'])throw new RuntimeException('native browser evidence rejected');
+$expected=$argv[2]??'covered';
+$group=$clean['filter_events']['coverage']['groups'][0]??[];
+if(!in_array($expected,['covered','empty'],true)||($group['state']??null)!==$expected)throw new RuntimeException('unexpected coverage state');
+if($expected==='empty'&&($clean['listing_results']['groups'][0]['result_count']!==0||$group['pages']!==0))throw new RuntimeException('empty evidence mismatch');
 if(!$c::store_component_observation($clean)||!$c::store_component_observation($clean))throw new RuntimeException('database readback failed');
 $bad=$packet;$bad['component_instances']['filter_events']['coverage']['groups'][0]['observed_pages']=2;
 if($c::normalize_component_observation($bad)!==null)throw new RuntimeException('contradictory coverage accepted');

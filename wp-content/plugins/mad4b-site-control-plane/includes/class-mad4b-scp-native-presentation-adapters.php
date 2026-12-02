@@ -172,7 +172,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $row['query_count']=$execution['count'];
             // Snapshot native pagination before the AJAX handler can overwrite the renderer page.
             $row['native_page']=filter_var($render->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]])?:null;
-            $row['native_pages']=filter_var($render->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]])?:null;
+            $pages=filter_var($render->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>1000000]]);
+            $row['native_pages']=$pages!==false&&($pages>0||$count===0)?$pages:null;
             $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
         }
         self::$listing_queries[$render]=$row;

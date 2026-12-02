@@ -4,7 +4,7 @@ export function installFilterEventObserver(){
  if(window.__mad4bFilterEventObserver)return;
  const groups=new Map(),coverage=new Map();
  const transports=new WeakMap(),responseOwners=new WeakMap();
- let serial=0,transportAttached=false,generationVerified=0,generationStale=0,generationUnresolved=0;
+ let serial=0,cancelled=0,transportAttached=false,generationVerified=0,generationStale=0,generationUnresolved=0;
  // The native AJAX module sends a provider routing key via jQuery. Inspect only
  // the action and provider. Compare request scope locally; never export values.
  function route(settings){
@@ -50,7 +50,20 @@ export function installFilterEventObserver(){
  function finished(_event,xhr){
   try{
    const owner=transports.get(xhr);
-   if(!owner||!Number.isInteger(xhr.status)||xhr.status<200||xhr.status>=300)return;
+   if(!owner)return;
+   // Native supersession starts the new lifecycle before aborting the old
+   // jqXHR. The vendor suppresses end-loading for that exact abort.
+   if(xhr.status===0&&xhr.statusText==='abort'){
+    const row=groups.get(owner.key),next=row?.replacement;
+    if(next&&row.transport===xhr&&row.serial===owner.serial&&row.pending===2&&
+       !row.updated&&!row.shared&&!next.shared&&row.transportCount===1&&!owner.finished){
+     cancelled++;
+     if(coverage.has(owner.key))invalidateCoverage(owner.key,row.group);
+     groups.set(owner.key,next);
+    }
+    return;
+   }
+   if(!Number.isInteger(xhr.status)||xhr.status<200||xhr.status>=300)return;
    owner.finished=true;
    for(const ref of references(xhr.responseJSON)){
     const existing=responseOwners.get(ref);
@@ -96,7 +109,7 @@ export function installFilterEventObserver(){
      actual:positive(n.getAttribute('data-post-id')),
      match:n.getAttribute('data-mad4b-listing-source-match')
     }));
-    listing={query,marker,page,token:list.getAttribute('data-mad4b-listing-filter-batch'),pages:positive(list.getAttribute('data-mad4b-listing-filter-pages')),items,empty:list.matches('.jet-listing-not-found'),count:list.getAttribute('data-mad4b-query-result-count')};
+    listing={query,marker,page,token:list.getAttribute('data-mad4b-listing-filter-batch'),pages:list.getAttribute('data-mad4b-listing-filter-pages')==='0'?0:positive(list.getAttribute('data-mad4b-listing-filter-pages')),items,empty:list.matches('.jet-listing-not-found'),count:list.getAttribute('data-mad4b-query-result-count')};
    }
    return {provider,list,children,listing};
   }catch{return null;}
@@ -152,14 +165,20 @@ export function installFilterEventObserver(){
     const v=list.getAttribute(k);return typeof v==='string'&&/^[1-9][0-9]*$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
    };
    const token=list.getAttribute('data-mad4b-listing-filter-batch'),page=integer('data-mad4b-listing-render-page'),
-    pages=integer('data-mad4b-listing-filter-pages'),query=integer('data-mad4b-query-result-id');
-   if(!/^[a-f0-9]{32}$/.test(token??'')||page!==owner.page||pages===null||page>pages||pages>1000000||query===null||
+    pages=list.getAttribute('data-mad4b-listing-filter-pages')==='0'?0:integer('data-mad4b-listing-filter-pages'),query=integer('data-mad4b-query-result-id');
+   if(!/^[a-f0-9]{32}$/.test(token??'')||page!==owner.page||pages===null||(pages!==0&&page>pages)||pages>1000000||query===null||
       ![page,String(page)].includes(response.pagination?.page)||![pages,String(pages)].includes(response.pagination?.max_num_pages)||
       list.children.length>1000)return null;
    const items=[...list.children].filter(n=>n.matches('.jet-listing-grid__item')&&!n.matches('.slick-cloned,.swiper-slide-duplicate'));
    if(items.some(n=>n.getAttribute('data-mad4b-listing-filter-batch')!==token||n.getAttribute('data-mad4b-listing-item-page')!==String(page)||
      n.getAttribute('data-mad4b-listing-filter-pages')!==String(pages)||n.getAttribute('data-mad4b-listing-item-query')!==String(query)))return null;
-   if(!items.length)return null; // Empty terminal results need their own explicit receipt.
+   if(!items.length){
+    if(page!==1||pages!==0||!list.matches('.jet-listing-not-found')||
+      list.getAttribute('data-mad4b-query-result-count')!=='0'||
+      ![0,'0'].includes(response.pagination?.found_posts))return null;
+    return {token,page,pages,query,scope:owner.scope,items:[],empty:true};
+   }
+   if(pages===0||list.matches('.jet-listing-not-found'))return null;
    const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind'];
    return {token,page,pages,query,scope:owner.scope,items:items.map(n=>fields.map(k=>n.getAttribute(k)))};
   }catch{return null;}
@@ -189,7 +208,8 @@ export function installFilterEventObserver(){
     fields.some((k,j)=>x.node.getAttribute(k)!==receipt.items[i][j]))){unknown();return;}
   if(verified==='replace'){
    if(receipt.page!==1||b.token!==receipt.token||b.pages!==receipt.pages){unknown();return;}
-   coverage.set(key,{group:row.group,state:'tracked',scope:receipt.scope,query:receipt.query,pages:receipt.pages,last:1,tokens:new Set([receipt.token]),snapshot:end});
+   if(receipt.empty&&(!b.empty||b.count!=='0'||b.items.length||b.page!==1)){unknown();return;}
+   coverage.set(key,{group:row.group,state:'tracked',scope:receipt.scope,query:receipt.query,pages:receipt.pages,last:receipt.empty?0:1,tokens:new Set([receipt.token]),snapshot:end});
    return;
   }
   if(previous?.state!=='tracked'||previous.group!==row.group||previous.scope!==receipt.scope||previous.query!==receipt.query||
@@ -203,7 +223,7 @@ export function installFilterEventObserver(){
   for(const [key,row] of coverage){
    const current=window.JetSmartFilters?.filterGroups?.[key];
    if(row.state!=='tracked'||row.group!==current||!exactRegion(row.snapshot,region(current)))rows.push({state:'unknown',pages:null,observed_pages:0});
-   else rows.push({state:row.last===row.pages?'covered':'partial',pages:row.pages,observed_pages:row.last});
+   else rows.push({state:row.pages===0?'empty':row.last===row.pages?'covered':'partial',pages:row.pages,observed_pages:row.last});
   }
   return {groups:rows};
  }
@@ -217,12 +237,18 @@ export function installFilterEventObserver(){
    if(!group||group.provider!==provider||group.queryId!==queryId){orphan++;return;}
    let row=groups.get(key);
    if(kind==='start'){
-    if(row){row.pending++;row.ambiguous=true;return;}
-    if(groups.size>=250){complete=false;return;}
+    if(!row&&groups.size>=250){complete=false;return;}
     const before=region(group);
     const next={group,pending:1,updated:false,ambiguous:false,before,after:null,shared:false,serial:++serial,transportCount:0,transport:null,generation:"unknown"};
+    if(row){
+     const recoverable=row.pending===1&&!row.updated&&!row.ambiguous&&!row.shared&&row.group===group&&
+      row.transportCount===1&&row.transport&&transports.get(row.transport)?.finished!==true;
+     row.pending++;row.ambiguous=true;
+     if(recoverable)row.replacement=next;else delete row.replacement;
+     return;
+    }
     for(const other of groups.values()){
-     if(overlaps(before,other.before)){other.shared=true;next.shared=true;}
+     if(overlaps(before,other.before)){other.shared=true;next.shared=true;if(other.replacement)other.replacement.shared=true;}
     }
     groups.set(key,next);
     return;
@@ -282,7 +308,7 @@ export function installFilterEventObserver(){
   const available=!!window.JetSmartFilters;
   const attached=bus!==null&&window.JetSmartFilters?.events===bus;
   return {contract:'mad4b.filter-event-observation.v1',available,attached,initialized,
-   complete:complete&&(available?attached&&initialized:bus===null),events,completed,without_update:withoutUpdate,
+   complete:complete&&(available?attached&&initialized:bus===null),events,completed,cancelled,without_update:withoutUpdate,
    ambiguous,orphan,pending:groups.size,dom_changed:domChanged,dom_unchanged:domUnchanged,dom_unresolved:domUnresolved,append_verified:appendVerified,replace_verified:replaceVerified,listing_unresolved:listingUnresolved,listing_not_applicable:listingNotApplicable,generation:{attached:transportAttached,verified:generationVerified,stale:generationStale,unresolved:generationUnresolved},coverage:coverageSnapshot()};
  };
 }
@@ -290,13 +316,13 @@ export function installFilterEventObserver(){
 export function collectFilterEvents(){
  if(typeof window.__mad4bFilterEventObserver==='function')return window.__mad4bFilterEventObserver();
  return {contract:'mad4b.filter-event-observation.v1',available:!!window.JetSmartFilters,attached:false,
-  initialized:false,complete:false,events:0,completed:0,without_update:0,ambiguous:0,orphan:0,pending:0,dom_changed:0,dom_unchanged:0,dom_unresolved:0,append_verified:0,replace_verified:0,listing_unresolved:0,listing_not_applicable:0,generation:{attached:false,verified:0,stale:0,unresolved:0},coverage:{groups:[]}};
+  initialized:false,complete:false,events:0,completed:0,cancelled:0,without_update:0,ambiguous:0,orphan:0,pending:0,dom_changed:0,dom_unchanged:0,dom_unresolved:0,append_verified:0,replace_verified:0,listing_unresolved:0,listing_not_applicable:0,generation:{attached:false,verified:0,stale:0,unresolved:0},coverage:{groups:[]}};
 }
 
 export function filterEventStatus(row){
  if(!row.complete||row.pending||row.without_update||row.ambiguous||row.orphan)return 'unknown';
  if(!row.events)return 'not_observed';
- return row.available&&row.attached&&row.initialized&&row.completed>0&&row.events===3*row.completed?'passed':'unknown';
+ return row.available&&row.attached&&row.initialized&&row.completed>0&&row.events===3*row.completed+(row.cancelled??0)?'passed':'unknown';
 }
 
 
@@ -332,5 +358,5 @@ export function filterCoverageStatus(row){
  if(event==='not_observed')return 'not_observed';
  if(event!=='passed'||!Array.isArray(groups)||filterGenerationStatus(row)!=='passed')return 'unknown';
  if(!groups.length)return row.listing_not_applicable===row.completed?'not_applicable':'unknown';
- return groups.every(g=>g.state==='covered')?'passed':'unknown';
+ return groups.every(g=>g.state==='covered'||g.state==='empty')?'passed':'unknown';
 }

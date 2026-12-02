@@ -61,8 +61,9 @@ try{
  await more.click();await waitCycle(2);await snapshot('append-2',4,[1,2],2,'unknown');
  await more.click();await waitCycle(3);await snapshot('append-3',5,[1,2,3],3,'passed');
  assert.deepEqual(requests,[1,2,3]);assert.deepEqual(responses,[200,200,200]);assert.deepEqual(errors,[]);
+ async function saveEvidence(path){
+ if(!path)return;
  const events=await page.evaluate(collectFilterEvents),listing=await page.evaluate(collectListingResults);
- if(process.env.MAD4B_FIXTURE_EVIDENCE_FILE){
   const checks=[];
   const add=(channel,kind,component,status)=>checks.push({page:url,device:'viewport-1200x900',channel,kind,component,status});
   add('observer','page_probe_complete','page','passed');
@@ -84,11 +85,25 @@ try{
    context:{viewport:{width:1200,height:900},language:'en-US',phase:'post_interaction_observation'},
    filter_events:events,listing_results:{...listing,settled:true,initial:false,lazy:{pending:0,complete:true}}
   }};
-  await writeFile(process.env.MAD4B_FIXTURE_EVIDENCE_FILE,JSON.stringify(packet));
+  await writeFile(path,JSON.stringify(packet));
  }
 
+ await saveEvidence(process.env.MAD4B_FIXTURE_EVIDENCE_FILE);
  // Observer must invalidate a later DOM removal without changing native code.
  await page.locator('.jet-listing-grid__items > .jet-listing-grid__item').last().evaluate(n=>n.remove());
  assert.equal(filterCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
- console.log('NATIVE_FILTER_E2E: PASS initial, replacement, append, generation, final short page, exact public IDs and later mutation');
+ await page.locator('input.jet-search-filter__input').fill('NoMatchingFixture999');
+ await page.locator('.jet-search-filter__submit').click();await waitCycle(4);
+ const empty=await snapshot('empty',0,[],4,'passed');
+ assert.equal(empty.empty_marker,true);assert.equal(empty.query_count,0);
+ assert.deepEqual((await page.evaluate(collectFilterEvents)).coverage.groups,[{state:'empty',pages:0,observed_pages:0}]);
+ assert.equal(await more.isVisible(),false);
+ await saveEvidence(process.env.MAD4B_FIXTURE_EMPTY_EVIDENCE_FILE);
+ await page.locator('input.jet-search-filter__input').fill('');
+ await page.locator('.jet-search-filter__submit').click();await waitCycle(5);
+ await snapshot('reset',2,[1],5,'unknown');
+ await more.click();await waitCycle(6);await snapshot('reset-append-2',4,[1,2],6,'unknown');
+ await more.click();await waitCycle(7);await snapshot('reset-append-3',5,[1,2,3],7,'passed');
+ assert.deepEqual(requests,[1,2,3,1,1,2,3]);assert.deepEqual(responses,Array(7).fill(200));assert.deepEqual(errors,[]);
+ console.log('NATIVE_FILTER_E2E: PASS initial, replacement, append, generation, final short page, exact public IDs, mutation, empty and reset');
 }finally{await browser.close();}

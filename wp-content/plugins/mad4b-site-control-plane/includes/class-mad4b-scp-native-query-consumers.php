@@ -66,7 +66,10 @@ final class MAD4B_SCP_Native_Query_Consumers {
         [$receipt,$query]=$claim;
         $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
         $pages=filter_var($renderer->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
-        if(is_array($renderer->query_vars??null)&&array_key_exists('pages',$renderer->query_vars)&&($pages===false||$page>$pages))$page=false;
+        $empty_filter=self::$filter_render&&$receipt['count']===0&&$receipt['native_page']===1&&$receipt['native_pages']===0&&
+            $page===1&&in_array($renderer->query_vars['pages']??null,[0,'0'],true);
+        if($empty_filter)$pages=0;
+        if(!$empty_filter&&is_array($renderer->query_vars??null)&&array_key_exists('pages',$renderer->query_vars)&&($pages===false||$page>$pages))$page=false;
         if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page===false?null:$page,'query_id'=>$receipt['query_id']];
         if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
@@ -110,7 +113,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         [$receipt,$query]=$claim;
         $page=$receipt['native_page'];$pages=$receipt['native_pages'];
         $actual=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
-        if(!is_int($page)||!is_int($pages)||$page>$pages||$actual!==$page)return;
+        if(!is_int($page)||!is_int($pages)||$pages<1||$page>$pages||$actual!==$page)return;
         try {$batch=bin2hex(random_bytes(16));}catch(Throwable $e){return;}
         self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page,'query_id'=>$receipt['query_id'],
             'fragment'=>['batch'=>$batch,'pages'=>$pages,'sequence'=>$receipt['execution_sequence']]];
