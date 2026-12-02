@@ -10382,7 +10382,8 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-recovery-workspace-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-contract.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-admin-preflight-runtime.php"
       ],
       "authorizing": false,
       "production_authorized": false
