@@ -213,6 +213,18 @@ jobs:
           [[ "$PHP_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "MAD4B_JE_MARIADB_IMAGE_ID=$DB_ID" >> "$GITHUB_ENV"
           echo "MAD4B_JE_PHP_IMAGE_ID=$PHP_ID" >> "$GITHUB_ENV"
+      - name: Verify native multilingual presentation and independent CSS readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/production-readiness
+          receipt=artifacts/production-readiness/native-presentation-runtime.log
+          bash wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh "$MAD4B_JETENGINE_FIXTURE_WORDPRESS_ROOT" 2>&1 | tee "$receipt"
+          grep -Fx 'FIXTURE_PRESENTATION_READBACK_COMPLETE' "$receipt"
+          if grep -E 'PHP (Fatal error|Warning|Parse error)|WordPress database error' "$receipt"; then
+            echo 'Native presentation runtime emitted errors' >&2
+            exit 1
+          fi
       - name: Verify standalone MAD4B portfolio activation in both environments
         shell: bash
         run: |
