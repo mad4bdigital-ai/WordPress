@@ -271,3 +271,36 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
  return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,ajax_observation_readback:true})};
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
+
+import {collectListingResults,compareListingResult} from './listing-result-observation.mjs';
+const item=(kind,count,clone=false)=>({
+ getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count}[k]??null;},
+ classList:{contains(k){return k==='jet-listing-grid__item';}},
+ matches(){return clone;}
+});
+const listingGrid=(attrs,children=[],empty=false,clone=false)=>({
+ children,getAttribute(k){return attrs[k]??null;},closest(){return clone?this:null;},
+ classList:{contains(k){return k==='jet-listing-not-found'&&empty;}}
+});
+const markers={'data-query-id':'17','data-mad4b-query-result-id':'17','data-mad4b-query-result-count':'5'};
+const grids=[
+ listingGrid(markers,[item('result','2'),item('static','2'),item('result','2'),item('result','2',true)]),
+ listingGrid({...markers,'data-mad4b-query-result-count':'0'},[],true),
+ listingGrid(markers,[item('result','2')]),
+ listingGrid(markers,[item('result','2'),item(null,null)]),
+ listingGrid(markers,[item('result','2'),item('result','3')]),
+ listingGrid(markers,[item('result','2')],false,true),
+ listingGrid({'data-query-id':'17'},[]),
+ listingGrid({...markers,'data-query-id':'18'},[item('result','1')]),
+ listingGrid({},[])
+];
+globalThis.document={querySelectorAll:()=>grids};
+try{
+ const observed=collectListingResults();
+ assert.equal(observed.complete,true);
+ assert.deepEqual(observed.groups.map(x=>compareListingResult(x)),['passed','passed','failed','unknown','unknown','unknown','unknown']);
+ assert.deepEqual([observed.groups[0].query_count,observed.groups[0].loop_count,observed.groups[0].result_count,observed.groups[0].static_count],[5,2,2,1]);
+ assert.equal(compareListingResult(observed.groups[0],false),'unknown');
+ assert.equal(collectListingResults(1).complete,false);
+}finally{delete globalThis.document;}
+console.log('PASS native listing loop count, static injections, carousel clones, nested grid independence, empty and unresolved evidence');
