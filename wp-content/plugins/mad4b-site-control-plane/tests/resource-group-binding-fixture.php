@@ -106,15 +106,17 @@ if($jfbLoader){
 require_once ABSPATH.'wp-content/plugins/jet-engine/includes/core/db.php';
 Jet_Engine_DB::create_all_tables();
 update_option('jet_engine_modules',array('calendar','maps-listings','custom-content-types'));
-$j->init();
-$j->components->register_components();
-$j->components->init_components();
-check(isset($j->cpt->data,$j->taxonomies->data),'native JetEngine providers loaded');
+// Native JFB after_setup_theme priority 0 precedes JetEngine init -999.
 if($jfbLoader){
  jet_form_builder()->init_plugin();
  check(is_object(\JFB_Modules\Jet_Style\Style_Manager::instance()->get_manager()),'JetFormBuilder native style manager initialized');
  check(is_object(jet_form_builder()->form_handler),'native JetFormBuilder handler available before resource operations');
 }
+$j->init();
+$j->components->register_components();
+$j->components->init_components();
+check(isset($j->cpt->data,$j->taxonomies->data),'native JetEngine providers loaded');
+
 $base='/package/includes/adapters/';
 foreach(array('schema','plan','executor') as $n)require_once $base.'class-mad4b-scp-jetengine-definition-'.$n.'.php';
 $m=\Jet_Engine\Query_Builder\Manager::instance();
