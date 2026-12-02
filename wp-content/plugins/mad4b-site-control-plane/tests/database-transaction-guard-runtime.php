@@ -60,7 +60,7 @@ class MAD4B_Fake_Transaction_DB {
 			$this->last_error = 'SAVEPOINT ' . $name . ' does not exist';
 			return false;
 		}
-		if ( 'START TRANSACTION' === $sql ) { $this->state = 1; return true; }
+		if ( 'START TRANSACTION' === $sql ) { $this->state = 1; $this->savepoints = array(); return true; }
 		if ( 'COMMIT' === $sql || 'ROLLBACK' === $sql ) { $this->state = 0; $this->savepoints = array(); return true; }
 		return true;
 	}
@@ -116,6 +116,22 @@ $check( 0 === $GLOBALS['wpdb']->state, 'commit did not leave transaction state c
 $lease = MAD4B_SCP_Database_Transaction_Guard::begin( 'rollback', array( 'operation_heads' ), false );
 $check( is_array( $lease ) && true === MAD4B_SCP_Database_Transaction_Guard::rollback( $lease ), 'owned rollback failed' );
 $check( 0 === $GLOBALS['wpdb']->state, 'rollback did not leave transaction state clean' );
+
+foreach ( ['commit','rollback'] as $finish ) {
+    $lease=MAD4B_SCP_Database_Transaction_Guard::begin('replacement',[],true);
+    $check(is_array($lease),'replacement lease begin');
+    $wpdb=$GLOBALS['wpdb'];
+    $wpdb->query('COMMIT');
+    $wpdb->query('START TRANSACTION');
+    $check(1===MAD4B_SCP_Database_Transaction_Guard::transaction_state(),'replacement is open');
+    $check('mad4b_database_transaction_owned_state_lost'===$code(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)),'replacement observation refused');
+    $offset=count($wpdb->queries);
+    $result=MAD4B_SCP_Database_Transaction_Guard::$finish($lease);
+    $check('mad4b_database_transaction_'.$finish.'_state_lost'===$code($result),'replacement termination refused');
+    $check(!in_array(strtoupper($finish),array_slice($wpdb->queries,$offset),true)&&$wpdb->state===1,'foreign transaction remains untouched');
+    $wpdb->query('ROLLBACK');
+    echo "PASS replacement $finish denied\n";
+}
 
 $GLOBALS['wpdb']->state_available = false;
 $unknown = MAD4B_SCP_Database_Transaction_Guard::preflight( array( 'operation_heads' ), false );

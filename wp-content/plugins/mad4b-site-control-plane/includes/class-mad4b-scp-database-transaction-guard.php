@@ -15,6 +15,8 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 	private static $owned_topology = array();
 	private static $owned_fingerprint = '';
 	private static $owned_requested_isolation = null;
+	private static $owned_marker = '';
+	private static $continuity_lost = false;
 
 	public static function transaction_state() {
 		global $wpdb;
@@ -131,6 +133,14 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			$wpdb->query( 'ROLLBACK' );
 			return $writer;
 		}
+		// A probe of transaction state alone cannot identify a replacement transaction.
+		$marker = MAD4B_SCP_Entropy::hex( 'database_transaction_continuity', 16 );
+		if ( is_wp_error( $marker ) || false === $wpdb->query( 'SAVEPOINT mad4b_tx_owner_' . $marker ) || $wpdb->last_error ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'mad4b_database_transaction_begin_unverified', 'Database transaction continuity marker could not be established.' );
+		}
+		self::$owned_marker = 'mad4b_tx_owner_' . $marker;
+		self::$continuity_lost = false;
 		self::$owned_token = $token;
 		self::$owned_scope = $scope;
 		self::$owned_topology = $preflight['database_topology'];
@@ -147,6 +157,24 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		);
 	}
 
+	/** Observe only the marker created at begin, never create a new proof
+	 * after a missing marker. A lost marker permanently invalidates this lease. */
+	private static function observe_continuity(): bool {
+		global $wpdb;
+		if ( self::$continuity_lost || '' === self::$owned_marker ) return false;
+		$previous = $wpdb->suppress_errors( true );
+		$ok = false;
+		try {
+			$wpdb->last_error = '';
+			$ok = false !== $wpdb->query( 'RELEASE SAVEPOINT ' . self::$owned_marker ) && ! $wpdb->last_error;
+			if ( $ok ) $ok = false !== $wpdb->query( 'SAVEPOINT ' . self::$owned_marker ) && ! $wpdb->last_error;
+		} finally {
+			$wpdb->suppress_errors( (bool) $previous );
+			if ( ! $ok ) self::$continuity_lost = true;
+		}
+		return $ok;
+	}
+
 	/** Verify an existing owner lease without beginning, committing or rolling back.
 	 * This is transaction evidence only, never operation authorization.
 	 */
@@ -156,7 +184,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( self::$owned_topology );
 		if ( is_wp_error( $writer ) ) return $writer;
 		$state = self::transaction_state();
-		if ( is_wp_error( $state ) || 1 !== $state ) return new WP_Error( 'mad4b_database_transaction_owned_state_lost', 'Owned transaction state could not be verified.' );
+		if ( is_wp_error( $state ) || 1 !== $state || ! self::observe_continuity() ) return new WP_Error( 'mad4b_database_transaction_owned_state_lost', 'Owned transaction state could not be verified.' );
 		$writer = MAD4B_SCP_Database_Topology::assert_same_writer( self::$owned_topology );
 		if ( is_wp_error( $writer ) ) return $writer;
 		return array( 'contract' => self::CONTRACT, 'scope' => self::$owned_scope,
@@ -174,7 +202,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			return $writer;
 		}
 		$state = self::transaction_state();
-		if ( is_wp_error( $state ) || 1 !== $state ) {
+		if ( is_wp_error( $state ) || 1 !== $state || ! self::observe_continuity() ) {
 			self::clear_owned();
 			return new WP_Error( 'mad4b_database_transaction_commit_state_lost', 'Owned transaction state was lost before commit; outcome requires reconciliation.' );
 		}
@@ -211,7 +239,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			self::clear_owned();
 			return $state;
 		}
-		if ( 1 !== $state ) {
+		if ( 1 !== $state || ! self::observe_continuity() ) {
 			self::clear_owned();
 			return new WP_Error( 'mad4b_database_transaction_rollback_state_lost', 'Owned transaction disappeared before rollback verification.' );
 		}
@@ -266,5 +294,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		self::$owned_topology = array();
 		self::$owned_fingerprint = '';
 		self::$owned_requested_isolation = null;
+		self::$owned_marker = '';
+		self::$continuity_lost = false;
 	}
 }

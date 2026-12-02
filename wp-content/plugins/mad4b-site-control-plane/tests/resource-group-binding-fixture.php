@@ -179,6 +179,22 @@ check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_
 check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
 foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
 check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema for instance consumer bridge');
+ // Real same-connection replacement transaction; do not terminate a caller's work.
+ foreach(['commit','rollback'] as $finish){
+  $guard=MAD4B_SCP_Database_Transaction_Guard::class;
+  $lease=$guard::begin('fixture_replaced_transaction',['outbox'],true);
+  check(is_array($lease),'native owner lease before replacement '.$finish);
+  check($wpdb->query('COMMIT')!==false&&$wpdb->query('START TRANSACTION')!==false,'native replacement transaction '.$finish);
+  try{
+   check($guard::transaction_state()===1,'native replacement open '.$finish);
+   $observed=$guard::observe_owned_transaction($lease);
+   check(is_wp_error($observed)&&$observed->get_error_code()==='mad4b_database_transaction_owned_state_lost','native continuity loss detected '.$finish);
+   $result=$guard::$finish($lease);
+   check(is_wp_error($result)&&$result->get_error_code()==='mad4b_database_transaction_'.$finish.'_state_lost','native replacement termination denied '.$finish);
+   check($guard::transaction_state()===1,'native replacement transaction preserved '.$finish);
+  }finally{$wpdb->query('ROLLBACK');}
+ }
+
 $combined=MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates((string)$tour,0);explain($combined);
 check($combined['definition_observation']['consumers']===$derived['consumers']&&strlen($combined['instance_graph_sha256'])===64&&!$combined['effect_closure_verified'],'physical instance graph linked to native definition consumers');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates('9999999999',0)),'missing physical root cannot project consumers');
