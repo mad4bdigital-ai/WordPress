@@ -94,6 +94,7 @@ namespace {
  $binding=['query_id'=>5,'runtime_instance'=>$query];
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','unobserved query not executed');
  check($resolve('jetengine_query_data',['query_id'=>6])['data_state']==='REFERENCE_BROKEN','native missing query');
+ check(MAD4B_SCP_Native_Policy_Contracts::register('fixture_selection.v2',['lane'=>'transformation','identity'=>'public_posts','projection'=>'ordered_keep']),'register fixture descriptor');
  $a::observe_queries();$a::query_started($query,false);$binding['execution_sequence']=$a::query_execution_sequence($query);
  check($resolve('jetengine_query_data',$binding)['data_state']==='PENDING','pending query');
  $items=[(object)['private_data'=>'secret']];
@@ -419,6 +420,14 @@ namespace {
  echo "NATIVE_DESTINATION_INCLUDE_SCOPE: PASS intersection, empty, outside membership, drift, duplicate, cached and replay\n";
  echo "NATIVE_DESTINATION_FILTER_RANK_CHAIN: PASS membership, empty, ordering, gap and mixed identity\n";
  echo "NATIVE_DESTINATION_RANK_POLICY: PASS stable ties, membership, lifecycle and drift\n";
+ $extensionQuery=new NativeQuery;
+ $native=new WP_Query(['post_type'=>'post']);$native->posts=[$p1,$p2];
+ $a::query_started($extensionQuery);$a::observe_wp_query($native,$extensionQuery);
+ $a::observe_policy_transformation($extensionQuery,'fixture_selection.v2',[$p1,$p2],[$p1],[true,false]);
+ $a::query_finished([$p1],$extensionQuery);
+ $extension=$a::query_observation($extensionQuery)['policy_observation'];
+ check($extension['state']==='OWNER_POLICY_MATCH'&&$extension['policy']==='fixture_selection.v2','dynamic policy qualification');
+ echo "NATIVE_POLICY_EXTENSION: PASS registered contract uses existing projection engine\n";
  echo "NATIVE_POLICY_CHAIN: PASS ordered stages, empty result, intermediate gap, mismatch, duplicate, unknown, late, cached and nested\n";
  echo "NATIVE_POLICY_TRANSFORMATION: PASS exact owner decisions, mismatch, before/after drift, duplicate and invalid receipts\n";
  echo "NATIVE_PAGE_DELTA: PASS omission, substitution, ordering, empty, duplicates, privacy and lifecycle\n";

@@ -1089,3 +1089,26 @@ The seed remains available for repeat browser tests in the disposable
 fixture; it does not modify live data or owner policy configuration.
 This qualifies the initial native term listing, not term AJAX traversal,
 policy correctness in every site or all destination policy contracts.
+
+### Native policy qualification descriptors
+
+The native adapters share MAD4B_SCP_Native_Policy_Contracts, with the eight
+existing versioned contracts mapped to their existing typed projections.
+Trusted plugin code can register bounded declarative extensions before
+observe_queries freezes the request-local descriptor inventory.
+Supported projections are ordered_keep, stable_descending_score,
+include_intersection and type_subsequence, with explicit lane and
+identity compatibility. Core contracts cannot be overridden, duplicate
+registration is refused, and no arbitrary callable or external settings
+are interpreted as a verifier. Discovery alone does not register contracts.
+The existing exact sequence, lifecycle, privacy and result limits remain.
+
+Newly registered contracts can qualify inside the PHP adapter. Browser
+wire v1 remains explicitly limited to its existing identifiers; extensions
+do not silently receive browser or cumulative acceptance credit. The
+standalone descriptor hermetic test checks registration and wire isolation;
+the existing native adapter test additionally qualifies a new versioned
+filter with the existing projection engine. The existing service and
+destination Chromium fixtures verify unchanged built-in behavior.
+Source/runtime discovery-to-descriptor reconciliation and a versioned
+extensible browser schema remain separate work.

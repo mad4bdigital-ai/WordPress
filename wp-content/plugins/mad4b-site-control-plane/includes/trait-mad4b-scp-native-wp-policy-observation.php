@@ -30,8 +30,9 @@ trait MAD4B_SCP_Native_WP_Policy_Observation {
 
     public static function native_wp_policy_scope($query,$policy,$prior,$allowed,$applied):void {
         if(!is_object($query)||self::$native_wp_policy_rows===null)return;
-        $term=$policy==='home_destination_include.v1'&&$query instanceof WP_Term_Query;
-        $post=$policy==='service_post_type_scope.v1'&&$query instanceof WP_Query;
+        $descriptor=MAD4B_SCP_Native_Policy_Contracts::lookup($policy,'wp_scope');
+        $term=($descriptor['identity']??null)==='destination_terms'&&$query instanceof WP_Term_Query;
+        $post=($descriptor['identity']??null)==='public_posts'&&$query instanceof WP_Query;
         if(!$term&&!$post)return;
         $p=$term?self::scope_ids($prior,true):self::native_wp_type_list($prior);
         $a=$term?self::scope_ids($allowed):self::native_wp_type_list($allowed);

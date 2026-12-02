@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/trait-mad4b-scp-native-responsive-observation.php';
 require_once __DIR__ . '/trait-mad4b-scp-native-wp-policy-observation.php';
+require_once __DIR__ . '/class-mad4b-scp-native-policy-contracts.php';
 require_once __DIR__ . '/trait-mad4b-scp-native-visibility-observation.php';
 
 final class MAD4B_SCP_Native_Presentation_Adapters {
@@ -78,6 +79,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Capture an executed JetEngine query; never rerun its result query. */
     public static function observe_queries(): void {
         if(self::$observing)return;
+        MAD4B_SCP_Native_Policy_Contracts::freeze();
         self::$observing=true;
         self::$query_results=new WeakMap;
         self::register_wp_policy_observation();
@@ -422,7 +424,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(($state['depth']??0)>0)return;
         $sequence=$state['sequence']??0;
         $p=self::scope_ids($prior,true);$a=self::scope_ids($allowed);$actual=self::scope_ids($applied,true);
-        $valid=!isset(self::$include_scope_preflight[$query])&&in_array($policy,['destination_related_scope.v1','tour_destination_ancestor_scope.v1'],true)&&$p!==null&&$a!==null&&$actual!==null;
+        $valid=!isset(self::$include_scope_preflight[$query])&&MAD4B_SCP_Native_Policy_Contracts::lookup($policy,'provider_scope')!==null&&$p!==null&&$a!==null&&$actual!==null;
         $expected=$valid?($p?array_values(array_intersect($a,$p)):$a):[];
         self::$include_scope_preflight[$query]=['sequence'=>$sequence,'valid'=>$valid,'policy'=>$valid?$policy:null,
             'applied'=>$actual,'expected'=>$valid?($expected?:[0]):null];
@@ -481,12 +483,13 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         // is not sufficient evidence of a supported transformation.
         $chain=$row['policy_transformation']??[];
         if(array_key_exists('policy_transformation',$row)&&$row['policy_transformation']===null)return;
-        $rank=$policy==='destination_demand_order.v1';
-        $term_policy=$rank||$policy==='destination_featured_tour_eligibility.v1';
+        $descriptor=MAD4B_SCP_Native_Policy_Contracts::lookup($policy,'transformation');
+        $rank=($descriptor['projection']??null)==='stable_descending_score';
+        $term_policy=($descriptor['identity']??null)==='destination_terms';
         $kind=$term_policy?'destination_terms':'public_posts';
         $input=$term_policy?self::destination_term_ids($before):self::public_post_result_ids($before);
         $output=$term_policy?self::destination_term_ids($after):self::public_post_result_ids($after);
-        $valid=in_array($policy,['service_channel_visibility.v1','recommendation_audience_visibility.v1','destination_demand_order.v1','destination_featured_tour_eligibility.v1'],true)&&
+        $valid=$descriptor!==null&&
             count($chain)<16&&$input!==null&&$output!==null&&is_array($decisions)&&
             array_is_list($decisions)&&count($decisions)===count($input)&&!array_filter($decisions,$rank?static fn($v)=>!is_int($v)||$v<0:static fn($v)=>!is_bool($v))&&
             !in_array($policy,array_column($chain,'policy'),true);

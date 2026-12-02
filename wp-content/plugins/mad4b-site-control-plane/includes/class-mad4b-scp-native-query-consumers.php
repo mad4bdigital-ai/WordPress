@@ -83,11 +83,11 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $attributes[]='data-mad4b-query-selector-mismatches="'.(string)$selector['mismatched_items'].'"';
         }
         $policy=$receipt['policy_observation']??null;
+        $kinds=is_array($policy)?MAD4B_SCP_Native_Policy_Contracts::browser_post_chain($policy['stages']??[]):null;
         if(is_array($policy)&&in_array($policy['state'],['OWNER_POLICY_MATCH','OWNER_POLICY_MISMATCH'],true)&&
-            !empty($policy['stages'])&&$policy['output_count']===$receipt['count']&&
+            $kinds!==null&&$policy['output_count']===$receipt['count']&&
             $receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
             $attributes[]='data-mad4b-query-policy-state="'.strtolower($policy['state']).'"';
-            $kinds=array_map(static fn($stage)=>str_replace('.v1','',$stage['policy']),$policy['stages']);
             $attributes[]='data-mad4b-query-policy-kind="'.implode(',',$kinds).'"';
             $attributes[]='data-mad4b-query-policy-stages="'.count($kinds).'"';
             $attributes[]='data-mad4b-query-policy-input="'.(string)$policy['input_count'].'"';
@@ -350,14 +350,12 @@ final class MAD4B_SCP_Native_Query_Consumers {
                     $sem=$loop['fragment_semantic'];$s=$sem['selector'];$d=$sem['delta'];
                     $attributes['data-mad4b-fragment-query-count']=(string)$sem['query_count'];
                     $policy=$sem['policy']??null;
+                    $kinds=is_array($policy)?MAD4B_SCP_Native_Policy_Contracts::browser_post_chain($policy['stages']??[]):null;
                     if(is_array($policy)&&in_array($policy['state'],['OWNER_POLICY_MATCH','OWNER_POLICY_MISMATCH'],true)&&
-                        !empty($policy['stages'])&&$policy['output_count']===$sem['query_count']){
-                        $kinds=array_map(static fn($stage)=>str_replace('.v1','',$stage['policy']),$policy['stages']);
-                        if(!array_diff($kinds,['service_channel_visibility','recommendation_audience_visibility'])){
+                        $kinds!==null&&$policy['output_count']===$sem['query_count']){
                             foreach(['state'=>strtolower($policy['state']),'kind'=>implode(',',$kinds),'stages'=>count($kinds),
                                 'input'=>$policy['input_count'],'output'=>$policy['output_count'],'removed'=>$policy['removed']] as $key=>$value)
                                 $attributes['data-mad4b-fragment-policy-'.$key]=(string)$value;
-                        }
                     }
                     $scope=$sem['wp_scope']??null;
                     if(is_array($scope)&&($scope['provider_binding']??null)==='EXACT_SEQUENCE'&&
