@@ -74,7 +74,9 @@
         "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php"
+        "wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/native-tour-layout-loader.php",
+        "wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php"
       ],
       "capabilities": [
         "company-runtime-capability",
@@ -155,7 +157,73 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-listings.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-native-destinations.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-tags.php",
-        "wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php"
+        "wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php",
+      "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-tour-navigation-loader.php",
+      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-safe-tour-context.php",
+      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-itinerary-route-navigator-v1.php",
+      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-itinerary-route-elementor-widget-v1.php",
+      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-tour-contents-widget.php",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-2-20261112.css",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-3-20261112.js",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/class-mad4b-tour-contents-widget.php",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.js"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-tour-gallery-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-tour-gallery-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-gallery-resolution-engine.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-media-visual-lineage-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-destination-activity-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-destination-activity-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-activity.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-facets.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/registry-destination-activity-count.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-contact-presentation-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-contact-presentation-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/contact/premium-fields.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-contact-delivery-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-contact-delivery-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/contact/form-delivery.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-contact-details-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/contact/public-details.php"
       ],
       "capabilities": [
         "native-presentation-module-owner"

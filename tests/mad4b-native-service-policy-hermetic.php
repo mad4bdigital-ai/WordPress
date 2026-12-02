@@ -3,7 +3,8 @@ define('ABSPATH',__DIR__.'/');
 define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 if(in_array('--presentation',$argv,true))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
 function add_action(...$args){}
-function add_filter(...$args){}
+function add_filter($hook,$callback,...$args){$GLOBALS['native_filters'][$hook][]=$callback;}
+function apply_filters($hook,$value,...$args){foreach($GLOBALS['native_filters'][$hook]??[] as $cb)$value=$cb($value,...$args);return $value;}
 function did_action($h){return 0;}
 function get_option($name,$default=[]){return $name==='service-activation'?['tours_channel_mode'=>'standalone_and_tour','properties_channel_mode'=>'tour_only','transportations_channel_mode'=>'disabled']:$default;}
 require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-native-presentation-loader.php';
@@ -15,3 +16,20 @@ if(!Presentation_Policy_Context_v1::decide('tours','navigation','discover')['all
 if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new RuntimeException('unexpected commerce activation');
 if(!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && Presentation_Policy_Context_v1::decide('tours','archive','offer')['allowed'])throw new RuntimeException('unexpected offer permission');
 echo 'PASS native service policy; no MU tree'.PHP_EOL;
+
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-runtime-behavior.php';
+$c='MAD4B_SCP_Presentation_Runtime_Behavior';
+$ctx=['complete'=>true,'context_digest'=>'context'];
+$component=['component_key'=>'component'];
+$layer=['provider'=>'native_service_visibility','mandatory'=>true,'binding'=>['service'=>'transportations','surface'=>'navigation','action'=>'discover']];
+$hidden=$c::resolve_visibility_layers($component,$ctx,[$layer]);
+if(!$hidden['complete']||$hidden['visibility']!=='hidden'||$hidden['visibility_reason']!=='service')throw new RuntimeException('native disabled service not proven');
+$actual=['component_key'=>'component','context_digest'=>'context','complete'=>true,'lifecycle'=>'settled','visible'=>false];
+if($c::compare($hidden,$actual)['classification']!=='EXPECTED_HIDDEN')throw new RuntimeException('expected service hiding');
+$layer['binding']['service']='tours';
+$allowed=$c::resolve_visibility_layers($component,$ctx,[$layer]);
+if($allowed['complete']||$allowed['visibility_gate']!=='allow')throw new RuntimeException('allowed service is not positive render proof');
+$layer['binding']['service']='unknown';
+$unknown=$c::resolve_visibility_layers($component,$ctx,[$layer]);
+if($unknown['complete']||$unknown['visibility_gate']!=='unresolved')throw new RuntimeException('unknown service not resolved');
+echo "PASS native service behavioral adapter, mandatory gates and allowed-not-render-proof\n";

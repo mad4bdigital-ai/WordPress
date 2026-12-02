@@ -18,7 +18,7 @@ console.log('PASS source-backed layout comparison, missing and intended differen
 
 import {compareInteractionContract} from './runtime-diagnostics.mjs';
 assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'},{id:'b',kind:'accordion',status:'failed'}],[{id:'a',kind:'tab',status:'failed'},{id:'b',kind:'accordion',status:'passed'}]),[{component:'a',kind:'tab_runtime_regression',status:'failed'}]);
-assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[]);
+assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[{component:'a',kind:'tab_runtime_regression',status:'unknown'}]);
 console.log('PASS source-backed interaction regression and uncertain evidence');
 import {runDiagnostics,deliverObservations} from './runtime-diagnostics-runner.mjs';
 let released=0,observed=0,posted=0;
@@ -33,7 +33,7 @@ import {consumeRechecks} from './runtime-diagnostics-runner.mjs';
 const q=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({contract:'mad4b.browser-recheck-queue.v1',requests:{a:{reason:'public_content_changed',page:'https://target.example/page/',generation:'new'},b:{reason:'template_changed'},c:{reason:'public_content_changed',page:'https://foreign.example/'}}})}),run:async o=>{assert.equal(o.recheck.generation,'new');return {receipt:{recheck_acknowledged:true}};}});assert.deepEqual(q.map(x=>x.status),['completed','pending_scope_discovery','retry_required']);console.log('PASS queue consumption, scope preservation and retry');
 const impactRuns=[];
 const iq=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/old/','https://target.example/new/','https://foreign.example/'],complete:false}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',object_id:12,generation:'g',observed_pages:{old:{page:'https://target.example/old/'}}}}}}),run:async o=>{impactRuns.push(o.targetUrl);assert.equal(o.recheck.page,o.targetUrl);return {receipt:{recheck_acknowledged:true}};}});
-assert.deepEqual(impactRuns,['https://target.example/old/','https://target.example/new/']);assert.equal(iq[0].completed,2);assert.equal(iq[0].failed,1);assert.equal(iq[0].scope_complete,false);console.log('PASS impact candidate consumption and incomplete scope preservation');
+assert.deepEqual(impactRuns,[]);assert.equal(iq[0].status,'retry_required');console.log('PASS impact candidate consumption and incomplete scope preservation');
 
 const pagedRuns=[];let reads=0;
 const pq=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>{
@@ -88,3 +88,167 @@ for(const unsafe of ['https://target.example/page/?preview=1','https://target.ex
  assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
 }
 console.log('PASS reject unsafe page-specific recheck URLs');
+
+for(const invalid of [{checks:[]},{checks:[{}]},{checks:[null]},{checks:'invalid'},{}]){
+ await assert.rejects(deliverObservations({packet:invalid,endpoint,authorization:'test'}),/diagnostic_delivery_packet_invalid/);
+}
+console.log('PASS reject empty and malformed observation delivery packets');
+
+for(const page of ['https://target.example/page/?preview=1','https://target.example/page/#section','https://target.example:bad/page/','not-a-url']){
+ await assert.rejects(deliverObservations({packet:{...packet,checks:[{page}]},endpoint,authorization:'test'}),/diagnostic_delivery_(scope|packet)_invalid/);
+}
+console.log('PASS reject unsafe or malformed observation page URLs');
+await assert.rejects(deliverObservations({packet:{...packet,checks:[{page:'https://target.example/a/'},{page:'https://target.example/b/'}]},endpoint,authorization:'test'}),/diagnostic_delivery_mixed_pages/);
+await assert.rejects(deliverObservations({packet,recheck:{key:'k',generation:'g',page:'https://target.example/other/'},endpoint,authorization:'test'}),/diagnostic_delivery_recheck_page_mismatch/);
+console.log('PASS reject mixed-page observations and mismatched recheck receipts');
+
+let gapProbes=0;
+const gap=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/one/'],total:4,scope_digest:'gap',complete:true,next_cursor:3}:{contract:'mad4b.browser-recheck-queue.v1',requests:{gap:{reason:'template_changed',generation:'g'}}}}),run:async()=>{gapProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(gap[0].status,'retry_required');assert.equal(gapProbes,0);
+console.log('PASS reject impact cursor gaps without probing');
+
+for(const invalid of [
+ {pages:[],total:2,scope_digest:'d',complete:true,next_cursor:1},
+ {pages:['https://target.example/one/'],total:2,scope_digest:'d',complete:true,next_cursor:2},
+ {pages:Array.from({length:251},(_,i)=>`https://target.example/${i}/`),total:251,scope_digest:'d',complete:true,next_cursor:null},
+]){
+ let probes=0;
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?invalid:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{probes++;return {receipt:{recheck_acknowledged:true}};}});
+ assert.equal(result[0].status,'retry_required');assert.equal(probes,0);
+}
+console.log('PASS reject empty continuation and oversized impact pages');
+
+let preflightProbes=0;
+const preflight=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/good/','https://foreign.example/bad/'],total:2,scope_digest:'preflight',complete:false,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{preflightProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(preflight[0].status,'retry_required');assert.equal(preflightProbes,0);
+console.log('PASS preflight all impact URLs before submitting any receipts');
+
+let emptyScopeProbes=0;
+const emptyScope=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:[],total:0,scope_digest:'empty',complete:true,next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async()=>{emptyScopeProbes++;return {receipt:{recheck_acknowledged:true}};}});
+assert.equal(emptyScope[0].status,'retry_required');assert.equal(emptyScopeProbes,0);
+console.log('PASS reject empty complete impact scope without browser evidence');
+
+// Multi-domain authority comes from the authenticated site inventory, not observed URLs.
+const translated='https://es.example/tour/';
+const trusted=['https://target.example','https://es.example'];
+const translatedPacket={...packet,checks:[{page:translated}]};
+let deliveries=0;
+await deliverObservations({packet:translatedPacket,endpoint,authorization:'test',trustedOrigins:trusted,fetchImpl:async (url,opts)=>{
+ assert.equal(url,endpoint);assert.equal(opts.headers.Authorization,'test');assert.equal(opts.redirect,'error');deliveries++;
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})};
+}});
+assert.equal(deliveries,1);
+await assert.rejects(deliverObservations({packet:translatedPacket,endpoint,authorization:'test'}),/scope_invalid/);
+for(const origin of ['https://127.0.0.1','https://es.example:8443','https://es.example/path','http://es.example']){
+ await assert.rejects(deliverObservations({packet:translatedPacket,endpoint,authorization:'test',trustedOrigins:[origin]}));
+}
+for(const drift of [false,true]){
+ const seen=[];
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+ {pages:[translated],total:1,complete:true,scope_digest:'multilingual',next_cursor:null,trusted_origins:drift?['https://target.example']:trusted}:
+ {contract:'mad4b.browser-recheck-queue.v1',trusted_origins:trusted,requests:{t:{reason:'template_changed',generation:'g'}}}}),
+ run:async o=>{seen.push(o.targetUrl);assert.deepEqual(o.trustedOrigins,trusted);assert.equal(o.endpoint,endpoint);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
+ assert.equal(result[0].status,drift?'retry_required':'completed');assert.deepEqual(seen,drift?[]:[translated]);
+}
+console.log('PASS WPML multi-domain delivery, authenticated origin inventory and drift rejection');
+
+import {compareElementorLocations} from './runtime-diagnostics.mjs';
+const nativeEvidence={contract:'mad4b.elementor-location-evidence.v1',locations:{header:{expected:[10],printed:[10],complete:true},footer:{expected:[20,21],printed:[20,21],complete:true}}};
+assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[10],footer:[21,20]}).map(x=>x.status),['passed','passed']);
+assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[11],footer:[20]}).map(x=>x.status),['failed','failed']);
+assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[10,10],footer:[20,21,22]}).map(x=>x.status),['unknown','failed']);
+assert.equal(compareElementorLocations({contract:nativeEvidence.contract,locations:{header:{expected:[10],printed:[],complete:false}}},{header:[10]})[0].status,'unknown');
+assert.deepEqual(compareElementorLocations(null,{}),[]);
+console.log('PASS native Elementor selected, printed and DOM template parity');
+
+const boundEvidence={contract:'mad4b.elementor-location-evidence.v1',rendered_at:new Date().toISOString(),locations:{header:{expected:[10],printed:[10],complete:true}}};
+const boundResult=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?{pages:['https://target.example/'],total:1,complete:false,scope_digest:'bound',next_cursor:null}:{contract:'mad4b.browser-recheck-queue.v1',requests:{t:{reason:'template_changed',generation:'g'}}}}),run:async o=>{
+ assert.equal(o.recheck.scope_digest,'bound');assert.equal(o.recheck.generation,'g');
+ const receipt=await deliverObservations({packet:{...packet,elementor_evidence:boundEvidence},endpoint,authorization:'test',recheck:o.recheck,fetchImpl:async(url,opts)=>{
+ const body=JSON.parse(opts.body);assert.deepEqual(body.elementor_evidence,boundEvidence);assert.equal(body.recheck.scope_digest,'bound');
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,recheck_acknowledged:true})};
+ }});
+ return {receipt};
+}});
+assert.equal(boundResult[0].status,'pending_scope_discovery');
+console.log('PASS Elementor evidence transport and generation-bound scope digest');
+
+const emptyNative={contract:nativeEvidence.contract,locations:{header:{expected:[],printed:[],complete:true}}};
+assert.equal(compareElementorLocations(emptyNative,{})[0].status,'passed');
+assert.equal(compareElementorLocations(emptyNative,{header:[10]})[0].status,'failed');
+assert.equal(compareElementorLocations({...emptyNative,locations:{header:{expected:[],printed:[],complete:false}}},{})[0].status,'unknown');
+assert.deepEqual(compareElementorLocations(emptyNative,{footer:[20]}).map(x=>x.status),['passed','unknown']);
+console.log('PASS native invoked empty location, unexpected visibility and unobserved location');
+
+import {collectComponentInstances} from './runtime-diagnostics.mjs';
+const fake=(attrs={},parentElement=null,css={},rect={width:100,height:20})=>({
+ parentElement,attrs,css:{display:'block',visibility:'visible',opacity:'1',...css},rect,
+ getAttribute(k){return this.attrs[k]??null;},
+ getBoundingClientRect(){return this.rect;},
+ closest(selector){for(let e=this;e;e=e.parentElement){
+  if(selector==='[data-elementor-id]'&&e.attrs['data-elementor-id'])return e;
+  if(selector==='.jet-listing-grid__item'&&e.attrs['data-post-id'])return e;
+  if(selector==='[aria-hidden="true"],[inert]'&&e.attrs['aria-hidden']==='true')return e;
+ }return null;}
+});
+const doc=fake({'data-elementor-id':'101'});
+const listing1=fake({'data-post-id':'5'},doc),listing2=fake({'data-post-id':'6'},doc,{display:'none'});
+const repeated=[fake({'data-id':'same'},listing1),fake({'data-id':'same'},listing1),fake({'data-id':'same'},listing2),fake({'data-id':'contents'},doc,{display:'contents'},{width:0,height:0})];
+globalThis.document={querySelectorAll:()=>repeated};globalThis.getComputedStyle=e=>e.css;
+try{
+ const all=collectComponentInstances();
+ assert.equal(all.complete,true);assert.equal(all.total,4);
+ assert.deepEqual(all.instances.map(x=>[x.object_id,x.instance_ordinal,x.visible]),[[5,1,true],[5,2,true],[6,1,false],[null,1,null]]);
+ const marker={'data-mad4b-component-key':'a'.repeat(64),'data-mad4b-definition-digest':'b'.repeat(64),'data-mad4b-document-id':'101'};
+ Object.assign(repeated[0].attrs,marker);
+ assert.deepEqual(collectComponentInstances().instances[0].native_binding,{component_key:'a'.repeat(64),definition_digest:'b'.repeat(64)});
+ repeated[0].attrs['data-mad4b-document-id']='102';
+ assert.equal(collectComponentInstances().instances[0].native_binding,null);
+ assert.equal(collectComponentInstances(2).complete,false);
+ repeated.push(fake({'data-id':'unbound'}));
+ assert.equal(collectComponentInstances().complete,false);
+}finally{delete globalThis.document;delete globalThis.getComputedStyle;}
+console.log('PASS repeated component instances, inherited hiding, uncertain geometry and bounded coverage');
+
+const instancesPacket={...packet,component_instances:{contract:'mad4b.presentation-component-observation.v1',complete:false,total:2,instances:[],context:{language:'es',viewport:{width:400,height:900},phase:'initial_observation'}}};
+await assert.rejects(deliverObservations({packet:instancesPacket,endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})})}),/component_observation_delivery_unverified/);
+await deliverObservations({packet:instancesPacket,endpoint,authorization:'test',fetchImpl:async(url,opts)=>{
+ assert.deepEqual(JSON.parse(opts.body).component_instances,instancesPacket.component_instances);
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,component_observation_readback:true})};
+}});
+console.log('PASS component observation transport and explicit readback acknowledgement');
+
+import {normalizeViewportPlan} from './runtime-diagnostics-runner.mjs';
+const matrixPlan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'a'.repeat(64),viewports:[{width:700,height:900},{width:701,height:900}]};
+assert.equal(normalizeViewportPlan(matrixPlan).viewports.length,2);
+assert.throws(()=>normalizeViewportPlan({...matrixPlan,viewports:[matrixPlan.viewports[0],matrixPlan.viewports[0]]}),/duplicate/);
+const matrixPage='https://target.example/';
+const matrixScope='b'.repeat(64);
+const matrixReceipt={page:matrixPage,device:'viewport-700x900',status:'passed',viewport_digest:matrixPlan.digest,captured_at:new Date().toISOString()};
+for(const reason of ['public_content_changed','template_changed']){
+ const attempted=[];
+ const job={reason,generation:'g',page:matrixPage,page_scope_digest:matrixScope,scope_digest:matrixScope,observed_contexts:{one:matrixReceipt}};
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+  {pages:[matrixPage],total:1,complete:true,scope_digest:matrixScope,next_cursor:null,viewport_plan:matrixPlan}:
+  {contract:'mad4b.browser-recheck-queue.v1',viewport_plan:matrixPlan,requests:{job}}}),
+  run:async opts=>{attempted.push(opts.viewport.width);assert.equal(opts.recheck.viewport_digest,matrixPlan.digest);assert.equal(opts.recheck.scope_digest,matrixScope);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
+ assert.deepEqual(attempted,[701]);
+ assert.equal(result[0].status,'completed');
+}
+console.log('PASS dynamic viewport queue matrix, exact receipts and legacy-independent progress');
+
+import {ajaxLifecycle} from './ajax-lifecycle.mjs';
+const tracker=ajaxLifecycle('https://target.example');
+const req=(type='xhr',origin='https://target.example')=>({resourceType:()=>type,url:()=>origin+'/data?private=secret'});
+const ok=req(),error=req('fetch'),blocked=req(),other=req('xhr','https://other.example'),asset=req('image');
+assert.equal(tracker.snapshot().state,'not_observed');
+tracker.start(other);tracker.start(asset);assert.equal(tracker.snapshot().observed,0);
+tracker.start(ok);tracker.start(ok);assert.equal(tracker.snapshot().pending,1);
+tracker.response(ok,200);tracker.end(ok);assert.equal(tracker.snapshot().state,'network_complete');
+tracker.start(blocked);tracker.blocked(blocked);tracker.end(blocked,true);assert.equal(tracker.snapshot().state,'unresolved');
+tracker.start(error);tracker.response(error,500);tracker.end(error);assert.equal(tracker.snapshot().state,'failed');
+assert.deepEqual(tracker.snapshot(),{observed:3,completed:1,failed:1,blocked:1,pending:0,state:'failed'});
+assert(!JSON.stringify(tracker.snapshot()).includes('secret'));
+assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[])[0].status,'unknown');
+assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
+console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');

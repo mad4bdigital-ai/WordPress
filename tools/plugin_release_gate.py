@@ -6,7 +6,9 @@ import re
 import subprocess
 from pathlib import Path
 
-VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*([0-9]+(?:\.[0-9]+){2})\s*$")
+VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\s*$")
+RAW_VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*(\S+)\s*$")
+HISTORICAL = re.compile(r"^((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?$")
 ROOT = Path("wp-content/plugins")
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
@@ -15,15 +17,21 @@ def files_at(ref, prefix):
 def version_from(text):
     m = VERSION.search(text)
     return m.group(1) if m else None
+def historical_parts(value):
+    match = HISTORICAL.fullmatch(value or "")
+    return tuple(map(int, match.group(1).split("."))) if match else None
 def version(ref, directory):
     candidates = [p for p in files_at(ref, directory) if p.endswith(".php") and p.count("/") == 3]
+    candidates.sort(key=lambda p: (Path(p).stem != Path(directory).name, p))
     for path in candidates:
         try:
-            value = version_from(git("show", f"{ref}:{path}"))
+            source = git("show", f"{ref}:{path}")
         except subprocess.CalledProcessError:
             continue
-        if value:
-            return value, path
+        if not re.search(r"(?im)^\s*\*?\s*Plugin Name:", source):
+            continue
+        match = RAW_VERSION.search(source)
+        return (match.group(1) if match else None), path
     return None, None
 def changed_plugins(base, head):
     paths = git("diff", "--name-only", "--diff-filter=ACDMRT", base, head, "--", str(ROOT)).splitlines()
@@ -34,9 +42,9 @@ def assess(base, head):
         directory = str(ROOT / slug)
         old, _ = version(base, directory)
         new, main = version(head, directory)
-        if not new:
+        if not new or not version_from(" * Version: " + new):
             failures.append(f"{slug}: missing numeric plugin header")
-        elif old and tuple(map(int, new.split("."))) <= tuple(map(int, old.split("."))):
+        elif old and (historical_parts(old) is None or historical_parts(new) <= historical_parts(old)):
             failures.append(f"{slug}: version must increase ({old} -> {new})")
         rows.append({"slug": slug, "previous": old, "version": new, "main_file": main})
     return {"schema_version": 1, "base": base, "head": head, "plugins": rows, "failures": failures, "passed": not failures}

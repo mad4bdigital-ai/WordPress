@@ -122,3 +122,11 @@ require_once __DIR__.'/modules/presentation/company-mode-pricing-defaults-v1.php
 
 require_once __DIR__.'/modules/presentation/native-component-price-loader.php';
 add_action('plugins_loaded', [MAD4B_Native_Component_Price_Loader_V1::class,'boot'], 26);
+
+// Tour Layout owns local presentation controls, not booking or pricing.
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/modules/presentation/native-tour-layout-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Tour_Layout_Loader_V1::boot();
+},27);

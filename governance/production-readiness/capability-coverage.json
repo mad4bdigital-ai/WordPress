@@ -29210,6 +29210,115 @@
       "review_rationale": "Fail closed on filtered public URLs, including WPML cross-domain language URLs, rather than falsely completing browser scope after silently dropping non-same-origin routes.",
       "coverage_reuse_rationale": "Existing browser scope, security and localization controls apply.",
       "execution_note": "PHP lint, impact contract, runtime receipts and Node browser tests pass. Multi-origin browser delivery requires explicit future trust design."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "dca830ef912876ff098ff9fef75ceea9e1167b0e",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reject invalid and missing browser receipt timestamps before queue acknowledgement rather than allowing false strtotime comparisons.",
+      "coverage_reuse_rationale": "Existing browser receipt and security controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "54be4aac8f6271396ee5547b4980f2943d3220e6",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reject browser recheck receipts dated more than five minutes in the future, preventing future timestamps from satisfying later queued verification requests.",
+      "coverage_reuse_rationale": "Existing browser receipt freshness and security controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "314c5f03decb537ada2602cf83294f2e1ffb29a4",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reject empty or non-string taxonomy and translated taxonomy URLs as unresolved impact scope, not only WP_Error, to prevent false browser coverage completion.",
+      "coverage_reuse_rationale": "Existing taxonomy and localization inventory controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "26ec8762062260ee6b00a0f01f300c86c75d6f21",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Validate every stored page receipt timestamp during final all-pages coverage closure; malformed or future-dated stored receipts cannot satisfy the queue.",
+      "coverage_reuse_rationale": "Existing browser receipt freshness and security controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "1dd96996bebedb89b2da79544e150d69d167363e",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Enumerate language home routes via WPML permalink filter rather than request-dependent language links; fail closed if language homepage resolution is unavailable.",
+      "coverage_reuse_rationale": "Existing localization and browser scope controls apply."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "d6027822aeaa4e947f536b38f52c764fa040fe6d",
+      "control_ids": [
+        "AI-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Apply Elementor Theme Builder unresolved-condition blocker only to Elementor template objects, and explicitly block missing objects.",
+      "coverage_reuse_rationale": "Existing browser impact and Elementor controls apply."
     }
   ],
   "code_change_rules": {

@@ -1,0 +1,296 @@
+<?php
+/** Read-only projections from native provider contracts, not substitute query engines. */
+defined('ABSPATH') || exit;
+
+final class MAD4B_SCP_Native_Presentation_Adapters {
+    private static ?WeakMap $query_results=null;
+    private static bool $observing=false;
+
+    public static function register(): void {
+        add_filter('mad4b_presentation_runtime_behavior_adapters',[self::class,'adapters']);
+        add_action('wp',static function(){
+            // Native owners can request passive observations in a dedicated audit.
+            if(apply_filters('mad4b_presentation_observe_native_queries',false)===true)self::observe_queries();
+        },100);
+    }
+
+    public static function adapters(array $adapters): array {
+        return $adapters+[
+            'wordpress_native_data'=>[self::class,'wordpress_data'],
+            'jetengine_query_data'=>[self::class,'query_data'],
+            'jetengine_relation_data'=>[self::class,'relation_data'],
+            'jetengine_dynamic_visibility'=>[self::class,'dynamic_visibility'],
+            'elementor_native_responsive'=>[self::class,'responsive_visibility'],
+        ];
+    }
+
+    private static function base(array $component,array $context,string $source): array {
+        return ['component_key'=>$component['component_key']??null,'context_digest'=>$context['context_digest']??null,
+            'source'=>$source,'complete'=>false];
+    }
+    private static function state(array $base,string $state,?int $count=null): array {
+        return $base+['data_state'=>$state,'data_complete'=>!in_array($state,['UNRESOLVED','PENDING'],true),'count'=>$count];
+    }
+    private static function positive_id($value): bool {
+        return is_int($value)&&$value>0;
+    }
+    private static function actual_context(array $context): bool {
+        return ($context['complete']??false)===true&&function_exists('did_action')&&did_action('wp')>0&&
+            function_exists('is_admin')&&!is_admin()&&(!function_exists('is_preview')||!is_preview())&&
+            (!function_exists('is_user_logged_in')||!is_user_logged_in());
+    }
+
+    public static function wordpress_data(array $component,array $context): array {
+        $base=self::base($component,$context,'wordpress_native');
+        $binding=$component['binding']??null;
+        if(!is_array($binding))return self::state($base,'UNRESOLVED');
+        try {
+            $type=$binding['type']??null;$id=$binding['object_id']??null;$key=$binding['key']??null;
+            if($type==='metadata'&&self::positive_id($id)&&is_string($key)&&$key!==''){
+                $data=MAD4B_SCP_Presentation_Runtime_Behavior::native_meta_state((string)($binding['object_type']??''),$id,$key);
+                return self::state($base,$data['state'])+['value_type'=>$data['value_type']??null];
+            }
+            if($type==='option'&&is_string($key)&&$key!==''){
+                $sentinel=new stdClass;$value=get_option($key,$sentinel);
+                $data=MAD4B_SCP_Presentation_Runtime_Behavior::data_state($value!==$sentinel,$value===$sentinel?null:$value);
+                return self::state($base,$data['state'])+['value_type'=>$data['value_type']];
+            }
+            if($type==='attachment'&&self::positive_id($id)){
+                $post=get_post($id);
+                if(!$post||($post->post_type??null)!=='attachment')return self::state($base,'REFERENCE_BROKEN');
+                // Native record exists; media delivery is an independent browser observation.
+                return self::state($base,'AVAILABLE')+['media_delivery_verified'=>false];
+            }
+        }catch(Throwable $e){return self::state($base,'UNRESOLVED');}
+        return self::state($base,'UNRESOLVED');
+    }
+
+    /** Capture only a query already executed by JetEngine, with no extra SQL. */
+    public static function observe_queries(): void {
+        if(self::$observing)return;
+        self::$observing=true;
+        self::$query_results=new WeakMap;
+        add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
+        add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
+    }
+    public static function query_started($query,$cached=false): void {
+        if(is_object($query)&&self::$query_results!==null){
+            $previous=self::$query_results[$query]??[];
+            $sequence=($previous['sequence']??0)+1;
+            $depth=($previous['depth']??0)+1;
+            self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,
+                'sequence'=>$sequence,'depth'=>$depth,'ambiguous'=>$depth>1||(($previous['depth']??0)>0&&!empty($previous['ambiguous']))];
+        }
+    }
+    public static function query_finished($items,$query) {
+        if(is_object($query)&&self::$query_results!==null){
+            $previous=self::$query_results[$query]??[];
+            // Never turn an observation of an arbitrary query into a known execution.
+            if(($previous['state']??null)==='PENDING'&&($previous['depth']??0)>0){
+                $depth=$previous['depth']-1;
+                $state=$depth>0?'PENDING':(!empty($previous['ambiguous'])?'UNRESOLVED':
+                    (function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
+                        (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED')));
+                self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
+                    'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null]);
+            }
+        }
+        return $items; // never alter the provider's result
+    }
+
+    /** Callers capture this token at the exact native execution they consume.
+     * A later execution of the same query object cannot verify an earlier one. */
+    public static function query_execution_sequence(object $query): ?int {
+        return self::$query_results!==null?(self::$query_results[$query]['sequence']??null):null;
+    }
+
+    /** Only a request-local completed execution, not a query definition or cached global. */
+    public static function query_observation(object $query): ?array {
+        $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
+        return is_array($row)&&($row['depth']??null)===0?$row:null;
+    }
+
+    public static function query_data(array $component,array $context): array {
+        $base=self::base($component,$context,'jetengine_native_query_items');
+        $binding=$component['binding']??null;
+        $id=is_array($binding)?($binding['query_id']??null):null;
+        $manager_class='Jet_Engine\\Query_Builder\\Manager';
+        if(!self::positive_id($id)||!class_exists($manager_class,false)||!self::actual_context($context))
+            return self::state($base,'UNRESOLVED');
+        try {
+            $manager=$manager_class::instance();
+            if(!did_action('jet-engine/query-builder/after-queries-setup')||!is_callable([$manager,'get_query_by_id']))
+                return self::state($base,'UNRESOLVED');
+            $registered=$manager->get_query_by_id($id);
+            if(!$registered)return self::state($base,'REFERENCE_BROKEN');
+            $query=$binding['runtime_instance']??null;
+            if(!is_object($query)||($query!==$registered&&(int)($query->id??0)!==$id)||self::$query_results===null||
+                !isset(self::$query_results[$query]))return self::state($base,'UNRESOLVED');
+            $observed=self::$query_results[$query];
+            if(($binding['execution_sequence']??null)!==$observed['sequence'])return self::state($base,'UNRESOLVED');
+            return self::state($base,$observed['state'],$observed['count'])+['cached'=>$observed['cached'],'execution_sequence'=>$observed['sequence']];
+        }catch(Throwable $e){return self::state($base,'UNRESOLVED');}
+    }
+
+    public static function relation_data(array $component,array $context): array {
+        $base=self::base($component,$context,'jetengine_native_relations');
+        $binding=$component['binding']??null;
+        if(!is_array($binding)||!self::actual_context($context)||!function_exists('jet_engine'))
+            return self::state($base,'UNRESOLVED');
+        $id=$binding['relation_id']??null;$object=$binding['object_id']??null;$direction=$binding['direction']??null;
+        if(!self::positive_id($id)||!self::positive_id($object)||!in_array($direction,['parents','children'],true))
+            return self::state($base,'UNRESOLVED');
+        try {
+            $manager=jet_engine()->relations??null;
+            if(!$manager||!is_callable([$manager,'get_active_relations']))return self::state($base,'UNRESOLVED');
+            $relation=$manager->get_active_relations($id);
+            if(!$relation){
+                // An inactive definition is not the same as a missing definition.
+                $data=$manager->data??null;
+                if(!$data||!is_callable([$data,'get_raw']))return self::state($base,'UNRESOLVED');
+                $definitions=$data->get_raw();
+                if(!is_array($definitions))return self::state($base,'UNRESOLVED');
+                foreach($definitions as $definition){
+                    if(!is_array($definition)||!isset($definition['id']))return self::state($base,'UNRESOLVED');
+                    if((string)$definition['id']===(string)$id)return self::state($base,'UNRESOLVED');
+                }
+                return self::state($base,'RELATION_MISSING');
+            }
+            $method=$direction==='parents'?'get_parents':'get_children';
+            if(!is_callable([$relation,$method]))return self::state($base,'UNRESOLVED');
+            $ids=$relation->$method($object,'ids');
+            global $wpdb;
+            if(!empty($wpdb->last_error)||!is_array($ids))return self::state($base,'UNRESOLVED');
+            foreach($ids as $related)if((!is_int($related)&&!is_string($related))||
+                !preg_match('/^[1-9][0-9]*$/D',(string)$related))return self::state($base,'UNRESOLVED');
+            return self::state($base,$ids?'AVAILABLE':'RELATION_EMPTY',count($ids));
+        }catch(Throwable $e){return self::state($base,'UNRESOLVED');}
+    }
+
+    /** Verify ancestry through native child objects, never matching IDs alone.
+     * A listing can instantiate the same template/element ID repeatedly.
+     * The supplied path is root-to-target and belongs to this request. */
+    public static function responsive_lineage(array $component): ?array {
+        $lineage=$component['native_element_lineage']??null;
+        $target=$component['binding']['element_instance']??null;
+        if(!is_array($lineage)||!array_is_list($lineage)||!$lineage||
+            !is_object($target)||end($lineage)!==$target)return null;
+        $seen=new SplObjectStorage;$layers=[];$parent=null;
+        try {
+            foreach($lineage as $depth=>$element){
+                if(!is_object($element)||isset($seen[$element]))return null;
+                if($parent!==null){
+                    if(!is_callable([$parent,'get_children']))return null;
+                    $children=$parent->get_children();
+                    if(!is_array($children)||count(array_filter($children,static fn($child)=>$child===$element))!==1)return null;
+                }
+                $seen[$element]=true;
+                $layers[]=['provider'=>'elementor_native_responsive','mandatory'=>true,
+                    'binding'=>['element_instance'=>$element],'lineage_depth'=>$depth];
+                $parent=$element;
+            }
+        }catch(Throwable $e){return null;}
+        return $layers;
+    }
+
+    /**
+     * Elementor registers hide_<device> switchers with native return_value.
+     * Its stylesheet uses disjoint device ranges, not cumulative max-width
+     * switches. Resolve ranges from the live breakpoint manager.
+     */
+    public static function responsive_visibility(array $component,array $context): array {
+        $base=self::base($component,$context,'elementor_native_responsive_controls')+['gate_complete'=>false];
+        $element=$component['binding']['element_instance']??null;
+        $width=$context['viewport']['width']??null;
+        $class='Elementor\\Plugin';
+        if(!self::actual_context($context)||!is_int($width)||$width<1||
+            ($context['breakpoints_complete']??false)!==true||!class_exists($class,false)||
+            !is_object($element)||!is_callable([$element,'get_controls'])||!is_callable([$element,'get_settings_for_display']))return $base;
+        try {
+            $manager=$class::$instance->breakpoints??null;
+            if(!$manager||!is_callable([$manager,'get_active_devices_list'])||
+                !is_callable([$manager,'get_active_breakpoints'])||!is_callable([$manager,'get_desktop_min_point'])||
+                !is_callable([$manager,'get_device_min_breakpoint']))return $base;
+            $points=$manager->get_active_breakpoints();$devices=$manager->get_active_devices_list();
+            if(!is_array($points)||!is_array($devices)||!$devices||
+                count($devices)!==count(array_unique($devices))||
+                count($devices)!==count($points)+1||!in_array('desktop',$devices,true))return $base;
+            $ranges=[];$native=[];$upper_min=null;
+            foreach($points as $name=>$point){
+                if(!is_string($name)||!in_array($name,$devices,true)||$name==='desktop'||
+                    !is_callable([$point,'get_value'])||!is_callable([$point,'get_direction']))return $base;
+                $value=$point->get_value();$direction=$point->get_direction();
+                if(is_string($value)&&ctype_digit($value))$value=(int)$value;
+                if(!is_int($value)||$value<1||!in_array($direction,['min','max'],true))return $base;
+                $native[$name]=['value'=>$value,'direction'=>$direction];
+                if($direction==='min'){
+                    if($upper_min!==null)return $base;
+                    $upper_min=$value;
+                    $ranges[$name]=[$value,PHP_INT_MAX];
+                }else{
+                    // The smallest active range has no CSS min-width constraint.
+                    $lower=$name===array_key_first($points)?1:$manager->get_device_min_breakpoint($name);
+                    if(!is_int($lower)||$lower<1||$lower>$value)return $base;
+                    $ranges[$name]=[$lower,$value];
+                }
+            }
+            $context_points=$context['breakpoints']??null;
+            if(!is_array($context_points))return $base;
+            foreach($context_points as &$p){
+                if(is_array($p)&&is_string($p['value']??null)&&ctype_digit($p['value']))$p['value']=(int)$p['value'];
+            }unset($p);
+            ksort($native);ksort($context_points);
+            if($native!==$context_points)return $base;
+            $desktop_min=$manager->get_desktop_min_point();
+            $desktop_max=$upper_min===null?PHP_INT_MAX:$upper_min-1;
+            if(!is_int($desktop_min)||$desktop_min<1||$desktop_min>$desktop_max)return $base;
+            $ranges['desktop']=[$desktop_min,$desktop_max];
+            $matches=[];
+            foreach($ranges as $name=>[$min,$max])if($width>=$min&&$width<=$max)$matches[]=$name;
+            if(count($matches)!==1)return $base;
+            $device=$matches[0];$key='hide_'.$device;
+            $controls=$element->get_controls();$settings=$element->get_settings_for_display();
+            if(!is_array($controls)||!is_array($settings))return $base;
+            $control=$controls[$key]??null;
+            if(!is_array($control)||($control['type']??null)!=='switcher'||
+                ($control['prefix_class']??null)!=='elementor-'||
+                ($control['return_value']??null)!=='hidden-'.$device)return $base;
+            $value=$settings[$key]??($control['default']??null);
+            if(!in_array($value,['','hidden-'.$device],true))return $base;
+            $hidden=$value==='hidden-'.$device;
+            return array_replace($base,['gate_complete'=>true,'visibility_gate'=>$hidden?'deny':'allow',
+                'visibility_reason'=>$hidden?'responsive':null,'device'=>$device]);
+        }catch(Throwable $e){return $base;}
+    }
+
+    /** Explicit audit of the native checker, using the real element and its
+     * native display settings. Never reconstruct the provider's boolean logic. */
+    public static function dynamic_visibility(array $component,array $context): array {
+        $base=self::base($component,$context,'jetengine_native_condition_checker')+['gate_complete'=>false];
+        $binding=$component['binding']??null;
+        $module_class='Jet_Engine\\Modules\\Dynamic_Visibility\\Module';
+        $checker_class='Jet_Engine\\Modules\\Dynamic_Visibility\\Condition_Checker';
+        if(!self::actual_context($context)||!is_array($binding)||($binding['evaluate_native']??null)!==true||
+            !class_exists($module_class,false)||!class_exists($checker_class,false))return $base;
+        $element=$binding['element_instance']??null;
+        if(!is_object($element)||!is_callable([$element,'get_settings'])||!is_callable([$element,'get_settings_for_display']))return $base;
+        try {
+            $settings=$element->get_settings();$display=$element->get_settings_for_display();
+            if(!is_array($settings)||!is_array($display))return $base;
+            $enabled=filter_var($settings['jedv_enabled']??false,FILTER_VALIDATE_BOOLEAN);
+            $checker=new $checker_class;
+            if($checker->prevent_check())return $base;
+            if($enabled){
+                $rules=$display['jedv_conditions']??null;
+                $registry=$module_class::instance()->conditions??null;
+                if(!is_array($rules)||!$rules||!$registry||!is_callable([$registry,'get_condition']))return $base;
+                foreach($rules as $rule)
+                    if(!is_array($rule)||!is_string($rule['jedv_condition']??null)||!$registry->get_condition($rule['jedv_condition']))return $base;
+            }
+            $visible=$checker->check_cond($settings,$display);
+            if(!is_bool($visible))return $base;
+            return array_replace($base,['gate_complete'=>true,'visibility_gate'=>$visible?'allow':'deny',
+                'visibility_reason'=>$visible?null:'dynamic_visibility']);
+        }catch(Throwable $e){return $base;}
+    }
+}

@@ -118,6 +118,7 @@ if(str_starts_with($case,'shared-asset-')){
  define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
  if($case==='shared-asset-conflict')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
  $GLOBALS['scripts']=[];
+ function add_shortcode($tag,$callback){if(isset($GLOBALS['shortcodes'][$tag]))throw new RuntimeException('duplicate shortcode '.$tag);$GLOBALS['shortcodes'][$tag]=$callback;}
  function is_admin(){return false;}
  function is_feed(){return $GLOBALS['case']==='shared-asset-feed';}
  function is_singular($type){return $type==='tours-and-activities';}
@@ -163,6 +164,52 @@ if(str_starts_with($case,'shared-asset-')){
 
 
 
+if($case==='semantic_activity_style'){
+ define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ function get_option($name,$default=[]){return $GLOBALS['style_option']??$default;}
+ $GLOBALS['fixture_slugs']=[91=>'destination-activity-hero-image-card-en',92=>'destination-activity-image-description-list-card-en',93=>'destination-activity-hero-image-card-ar',94=>'destination-activity-image-description-list-card-ar',95=>'destination-explore-activities-masonry-en',96=>'unrelated-template',97=>'destination-activity-hero-image-card-fr'];
+ define('ICL_SITEPRESS_VERSION','fixture');
+ function get_posts($args){
+  if(!isset($args['name']))return [95,96];
+  $ids=array_keys($GLOBALS['fixture_slugs'],$args['name'],true);
+  return !empty($GLOBALS['ambiguous'])&&$ids?[$ids[0],999]:$ids;
+ }
+ function get_post($id){
+  if(!isset($GLOBALS['fixture_slugs'][$id])||in_array($id,$GLOBALS['missing']??[],true))return null;
+  return (object)['post_name'=>$GLOBALS['fixture_slugs'][$id],'post_type'=>in_array($id,[95,96],true)?'elementor_library':'jet-engine','post_status'=>in_array($id,$GLOBALS['draft']??[],true)?'draft':'publish'];
+ }
+ function apply_filters($tag,$value,...$args){
+  $id=$args[0]['element_id']??0;
+  if($tag==='wpml_element_language_code')return ($GLOBALS['wrong_lang']??0)===$id?'de':substr($GLOBALS['fixture_slugs'][$id]??'',-2);
+  return $value;
+ }
+ function get_post_meta($id,$key,$single){return ['source'=>'posts','post_type'=>in_array($id,$GLOBALS['legacy']??[],true)?'locations':'tours-and-activities'];}
+ require $root.'/modules/operations/registry-destination-card-style.php';
+ foreach(['15666'=>'hero-image','15672'=>'image-description','hero-image'=>'hero-image','image-description'=>'image-description','bad'=>'hero-image'] as $old=>$name){
+  $GLOBALS['style_option']=['destination_activity_card_primary'=>$old,'destination_activity_card_alternate'=>'15666'];
+  if(registry_destination_card_style()!==['primary'=>$name,'alternate'=>'none'])throw new RuntimeException('semantic style');
+ }
+ foreach(['en'=>[91,92],'ar'=>[93,94],'fr'=>[97]] as $lang=>$ids){
+  foreach(['hero-image','image-description'] as $i=>$style){
+   if(!isset($ids[$i]))continue;
+   if(registry_destination_card_listing_map($lang,['primary'=>$style])!==['primary'=>$ids[$i],'alternate'=>0,'list'=>$ids[$i]])throw new RuntimeException('style listing mapping');
+  }
+ }
+ foreach(['missing','draft','legacy'] as $key){
+  $GLOBALS[$key]=[91];
+  if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('invalid listing selected');
+  $GLOBALS[$key]=[];
+ }
+ if(registry_destination_card_document_language(95)!=='en'||registry_destination_card_document_language(96)!=='')throw new RuntimeException('document identity');
+ if(registry_destination_card_listing_map('it',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('fabricated translation');
+ $GLOBALS['wrong_lang']=91;
+ if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('wrong listing language');
+ $GLOBALS['wrong_lang']=95;
+ if(registry_destination_card_document_language(95)!=='')throw new RuntimeException('wrong document language');
+ $GLOBALS['wrong_lang']=0;$GLOBALS['ambiguous']=true;
+ if(registry_destination_card_listing_map('en',['primary'=>'hero-image'])['primary']!==0)throw new RuntimeException('ambiguous listing');
+ echo 'SEMANTIC_ACTIVITY_STYLE_PASS'.PHP_EOL;exit;
+}
 if($case==='canonical_hub_geography'){
  class WP_Error {
   public function __construct(public string $code,public string $message='',public array $data=[]){}
@@ -195,6 +242,15 @@ if($case==='canonical_hub_geography'){
     $m->invoke(null,$legacy,$legacy,'destinations')!==[]||
     $m->invoke(null,['destinations'=>[['id'=>0],['id'=>'bad']]],['destinations'=>[['id'=>0],['id'=>'bad']]],'destinations')!==[])
     throw new RuntimeException('invalid geography evidence');
+ $mixed=['location_jet'=>[$term],'destinations'=>[['id'=>901,'slug'=>'canonical','parent'=>0]],'property-types'=>[$term],'unknown'=>[$term]];
+ $project=MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs($mixed,'properties');
+ if($project!==['property-types'=>[$term],'destinations'=>$mixed['destinations']])throw new RuntimeException('canonical operational projection');
+ if(!isset($mixed['location_jet']))throw new RuntimeException('source evidence changed');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs($legacy,'properties')!==[])throw new RuntimeException('legacy relabel');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs(['destinations'=>[$term,$term]],'properties')!==[])throw new RuntimeException('ambiguous duplicate terms');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs(['destinations'=>[]],'properties')!==[])throw new RuntimeException('empty set evidence');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs($mixed,'unknown')!==[])throw new RuntimeException('unknown type');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs(['destinations'=>[['id'=>'789','slug'=>'bad','parent'=>0]]],'properties')!==[])throw new RuntimeException('invalid IDs');
  echo 'CANONICAL_HUB_GEOGRAPHY_PASS'.PHP_EOL;exit;
 }
 if($case==='canonical_rate_origin'){

@@ -28,18 +28,15 @@ def main():
         current, main = gate.version(head, str(ROOT / slug))
         if not main:
             raise SystemExit(f"{slug}: no numeric plugin main header; manual review required")
-        if old and NUMERIC.fullmatch(old):
-            parts = tuple(map(int, old.split(".")))
-            minimum = f"{parts[0]}.{parts[1]}.{parts[2]+1}"
-        elif old:
-            raise SystemExit(f"{slug}: historical version {old} is nonnumeric; explicit migration required")
-        else:
-            minimum = current
-        if not minimum:
-            raise SystemExit(f"{slug}: missing version")
-        target = max((current, minimum), key=lambda x: tuple(map(int, x.split("."))))
-        if old and tuple(map(int, target.split("."))) <= tuple(map(int, old.split("."))):
-            raise SystemExit(f"{slug}: no increase")
+        old_parts = gate.historical_parts(old)
+        current_parts = gate.historical_parts(current)
+        if old and old_parts is None:
+            raise SystemExit(f"{slug}: unrecognized historical version {old}; explicit migration required")
+        if current_parts is None:
+            raise SystemExit(f"{slug}: missing or unrecognized current version {current}")
+        minimum = (old_parts[0], old_parts[1], old_parts[2]+1) if old_parts else current_parts
+        target_parts = max(current_parts, minimum)
+        target = ".".join(map(str, target_parts))
         main_path = pathlib.Path(main)
         original = main_path.read_text()
         revised, count = HEADER.subn(lambda m: m.group(1)+target+m.group(3), original, count=1)

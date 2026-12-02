@@ -7,7 +7,7 @@ s = source.read_text(encoding='utf-8')
 for token in (
     "private static function ack_browser_recheck(array $input):bool",
     "($item['generation']??'')!==$r['generation']",
-    "strtotime($input['captured_at'])<strtotime($item['requested_at'])",
+    "$captured===false||$requested===false||$captured<$requested||$captured>time()+300",
     "($check['kind']??null)==='page_probe_complete'",
     "($check['status']??null)!=='passed'",
     "public static function browser_impact_candidates($id, $cursor=0, $limit=100):array",
@@ -16,7 +16,7 @@ for token in (
     "current_user_can('manage_options')",
     "if($impact['complete'])",
     "for($offset=0;$offset<$impact['total'];$offset+=250)",
-    "if(isset($item['scope_digest'])",
+    "MAD4B_SCP_Browser_Context_Coverage::record(",
     "if($batch['scope_digest']!==$impact['scope_digest']",
     "'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers",
     "!isset($u['query'])",
@@ -26,7 +26,8 @@ for token in (
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":
-        assert "['recheck_acknowledged']=self::ack_browser_recheck($input)" in s
+        assert "['recheck_acknowledged']=self::ack_browser_recheck($ack_input)" in s
+        assert "$ack_input['component_instances']['complete']=false" in s
     else:
         assert token in s, token
 subprocess.run(['php', '-l', str(source)], check=True, capture_output=True, text=True)
@@ -86,3 +87,26 @@ assert "get_post_type_archive_link($type->name)" in s
 
 assert "public_url_scope_rejected:" in s
 assert "if(!$allowed)$rejected_urls++;" in s
+
+assert "$captured===false||$requested===false||$captured<$requested||$captured>time()+300" in s
+
+assert "is_wp_error($link)||!is_string($link)||$link===''" in s
+assert "is_wp_error($translated_link)||!is_string($translated_link)||$translated_link===''" in s
+
+coverage = source.with_name('class-mad4b-scp-browser-context-coverage.php').read_text()
+assert "$at===false||$at<$requested||$at>time()+300" in coverage
+assert "($item['scope_digest']??null)!==$scope" in coverage
+assert "MAD4B_SCP_Browser_Context_Coverage::page_covered(" in s
+assert s.count("'viewport_plan'=>$viewport_plan")==2
+assert "strtotime($receipt['captured_at'])<strtotime($item['requested_at'])" not in s
+
+assert "wpml_language_home_unavailable:" in s
+assert "apply_filters('wpml_permalink',home_url('/'),$language_code,true)" in s
+
+assert "if(!$impact_post)$blockers[]='impact_object_unavailable'" in s
+assert "elseif($impact_post->post_type==='elementor_library')" in s
+
+assert "$dependency_snapshot=$graph['snapshot_sha256']??null" in s
+assert s.count("'dependency_snapshot'=>$dependency_snapshot")==2
+assert "dependency_snapshot_unavailable" in s
+assert "'_elementor_data','_elementor_page_settings'" in s

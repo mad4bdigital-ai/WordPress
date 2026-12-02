@@ -181,7 +181,7 @@ final class MAD4B_Hub_Canonical_Registry_V1 {
             'source_slug'=>get_post_meta($id,'_mad4b_hub_import_source_slug',true),
             'identity_facts'=>get_post_meta($id,'_mad4b_hub_import_identity_facts',true),
             'source_metadata'=>get_post_meta($id,'_mad4b_hub_import_source_metadata',true),
-            'taxonomy_refs'=>get_post_meta($id,'_mad4b_hub_import_taxonomy_refs',true),
+            'taxonomy_refs'=>MAD4B_Hub_Source_Import_V1::operational_taxonomy_refs((int)$id,$type),
             'translation_trid'=>get_post_meta($id,'_mad4b_hub_import_translation_trid',true),
         ];
         $snapshot=[

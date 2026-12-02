@@ -1,0 +1,99 @@
+<?php
+namespace Jet_Engine\Query_Builder {
+ class Manager {
+  public static $instance;
+  public $queries=[];
+  public static function instance(){return self::$instance;}
+  public function get_query_by_id($id){return $this->queries[$id]??false;}
+ }
+}
+namespace Jet_Engine\Modules\Dynamic_Visibility {
+ class Module {
+  public static $instance;
+  public static function instance(){return self::$instance;}
+ }
+ class Condition_Checker {
+  public function prevent_check(){return $GLOBALS['prevent']??false;}
+  public function check_cond($settings,$display){$GLOBALS['checker_calls']++;return $GLOBALS['native_visible'];}
+ }
+}
+namespace {
+ define('ABSPATH',__DIR__);
+ require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
+ class WP_Error {}
+ function is_wp_error($v){return $v instanceof WP_Error;}
+ function did_action($h){return ($GLOBALS['actions_ready']??true)?1:0;}
+ function is_admin(){return $GLOBALS['admin']??false;}
+ function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook][]=$cb;}
+ function add_filter($hook,$cb,$priority=10,$args=1){$GLOBALS['filters'][$hook][]=$cb;}
+ function apply_filters($hook,$v,...$args){foreach($GLOBALS['filters'][$hook]??[] as $cb)$v=$cb($v,...$args);return $v;}
+ function get_option($key,$default=null){return $key==='zero'?0:$default;}
+ function get_post($id){return $id===12?(object)['post_type'=>'attachment']:null;}
+ function jet_engine(){return $GLOBALS['engine'];}
+ function check($v,$msg){if(!$v)throw new RuntimeException($msg);}
+ class NativeQuery {public $id=5;public function get_items(){throw new RuntimeException('audit must not execute query');}}
+ class Relation {
+  public function get_children($id,$format){return $id===9?[]:[$id+1];}
+  public function get_parents($id,$format){return false;}
+ }
+ class RelationData {public function get_raw(){return [['id'=>3],['id'=>4]];}}
+ class RelationManager {
+  public $data;
+  public function __construct(){$this->data=new RelationData;}
+  public function get_active_relations($id){return $id===3?new Relation:false;}
+ }
+ class Registry {public function get_condition($id){return $id==='registered'?new \stdClass:false;}}
+ class Element {
+  public $rule='registered';
+  public function get_settings(){return ['jedv_enabled'=>true,'jedv_relation'=>'OR'];}
+  public function get_settings_for_display(){return ['jedv_conditions'=>[['jedv_condition'=>$this->rule]]];}
+ }
+ $manager=new \Jet_Engine\Query_Builder\Manager;
+ \Jet_Engine\Query_Builder\Manager::$instance=$manager;
+ $query=new NativeQuery;$manager->queries[5]=$query;
+ $GLOBALS['engine']=(object)['relations'=>new RelationManager];
+ \Jet_Engine\Modules\Dynamic_Visibility\Module::$instance=(object)['conditions'=>new Registry];
+ $GLOBALS['checker_calls']=0;$GLOBALS['native_visible']=false;
+ $a='MAD4B_SCP_Native_Presentation_Adapters';$c='MAD4B_SCP_Presentation_Runtime_Behavior';
+ $a::register();
+ $ctx=['complete'=>true,'context_digest'=>'context'];
+ $base=['component_key'=>'element'];
+ $resolve=static fn($provider,$binding)=>$c::resolve($base+['provider'=>$provider,'binding'=>$binding],$ctx);
+ check($resolve('wordpress_native_data',['type'=>'option','key'=>'zero'])['data_state']==='AVAILABLE','zero option');
+ check($resolve('wordpress_native_data',['type'=>'option','key'=>'absent'])['data_state']==='MISSING','absent option');
+ check($resolve('wordpress_native_data',['type'=>'attachment','object_id'=>12])['media_delivery_verified']===false,'record not delivery');
+ check($resolve('wordpress_native_data',['type'=>'attachment','object_id'=>13])['data_state']==='REFERENCE_BROKEN','broken media reference');
+ $binding=['query_id'=>5,'runtime_instance'=>$query];
+ check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','unobserved query not executed');
+ check($resolve('jetengine_query_data',['query_id'=>6])['data_state']==='REFERENCE_BROKEN','native missing query');
+ $a::observe_queries();$a::query_started($query,false);$binding['execution_sequence']=$a::query_execution_sequence($query);
+ check($resolve('jetengine_query_data',$binding)['data_state']==='PENDING','pending query');
+ $items=[(object)['private_data'=>'secret']];
+ check($a::query_finished($items,$query)===$items,'query result unchanged');
+ $r=$resolve('jetengine_query_data',$binding);
+ check($r['data_state']==='AVAILABLE'&&$r['count']===1&&!str_contains(json_encode($r),'secret'),'observed count only');
+ $a::query_started($query,true);$a::query_finished([],$query);
+ check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','previous execution token stale');
+ $binding['execution_sequence']=$a::query_execution_sequence($query);
+ check($resolve('jetengine_query_data',$binding)['data_state']==='EMPTY','observed native empty');
+ $clone=clone $query;
+ check($resolve('jetengine_query_data',['query_id'=>5,'runtime_instance'=>$clone])['data_state']==='UNRESOLVED','query instance isolated');
+ $a::query_started($query);$a::query_finished(new WP_Error,$query);$binding['execution_sequence']=$a::query_execution_sequence($query);
+ check($resolve('jetengine_query_data',$binding)['data_state']==='QUERY_ERROR','native query error');
+ foreach([[3,9,'children','RELATION_EMPTY'],[3,10,'children','AVAILABLE'],[3,9,'parents','UNRESOLVED'],[4,9,'children','UNRESOLVED'],[6,9,'children','RELATION_MISSING']] as [$id,$obj,$direction,$state])
+  check($resolve('jetengine_relation_data',['relation_id'=>$id,'object_id'=>$obj,'direction'=>$direction])['data_state']===$state,'relation '.$state);
+ $element=new Element;
+ $layer=['provider'=>'jetengine_dynamic_visibility','mandatory'=>true,'binding'=>['element_instance'=>$element,'evaluate_native'=>true]];
+ $gate=$c::resolve_visibility_layers($base,$ctx,[$layer]);
+ check($gate['complete']&&$gate['visibility']==='hidden','native deny');
+ $actual=['component_key'=>'element','context_digest'=>'context','complete'=>true,'lifecycle'=>'settled','visible'=>false];
+ $result=MAD4B_SCP_Presentation_Integrity_V1::evaluate_runtime_behavior($base+['visibility_layers'=>[$layer]],$ctx,$actual);
+ check($result['result']['classification']==='EXPECTED_HIDDEN','integrated mandatory gate');
+ $GLOBALS['native_visible']=true;
+ check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='allow','native allow is not render proof');
+ $element->rule='unknown';$before=$GLOBALS['checker_calls'];
+ check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='unresolved'&&$GLOBALS['checker_calls']===$before,'unregistered condition not silently skipped');
+ $GLOBALS['admin']=true;
+ check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
+ echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";
+}

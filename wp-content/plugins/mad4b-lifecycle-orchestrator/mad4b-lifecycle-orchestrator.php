@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Lifecycle Orchestrator
  * Description: Tenant-bound central lifecycle coordination using verified controller identity; never grants provider write permissions.
- * Version: 0.4.0-lifecycle-intelligence-staging
+ * Version: 0.4.1
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;

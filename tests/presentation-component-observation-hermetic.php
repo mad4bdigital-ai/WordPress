@@ -1,0 +1,53 @@
+<?php
+define('ABSPATH',__DIR__);
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php';
+function home_url($path='/'){return 'https://tours.example.invalid'.$path;}
+function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
+function has_filter($hook){return false;}
+function wp_json_encode($v){return json_encode($v);}
+function current_user_can($cap){return $GLOBALS['admin']??true;}
+function get_option($k,$default=[]){return $GLOBALS['options'][$k]??$default;}
+function update_option($k,$value,$autoload=false){$GLOBALS['options'][$k]=$value;return true;}
+function expect($ok,$message){if(!$ok)throw new RuntimeException($message);}
+$c='MAD4B_SCP_Presentation_Browser_Evidence_V1';
+$row=['document_id'=>123,'element_id'=>'same','object_id'=>40,'instance_ordinal'=>1,
+ 'identity_complete'=>true,'rendered'=>true,'visible'=>true,'geometry'=>['width'=>80,'height'=>40],'accessibility_hidden'=>false];
+$other=array_replace($row,['object_id'=>41,'visible'=>false]);
+$now=time();$packet=['captured_at'=>gmdate('c',$now),'checks'=>[['page'=>home_url('/tours/'),'device'=>'viewport-400x900','channel'=>'observer','kind'=>'page_probe_complete','status'=>'passed']],
+ 'recheck'=>['generation'=>'g1','scope_digest'=>str_repeat('a',64)],
+ 'component_instances'=>['contract'=>$c::COMPONENT_CONTRACT,'complete'=>true,'total'=>2,'instances'=>[$row,$other],
+ 'context'=>['language'=>'es-ES','viewport'=>['width'=>400,'height'=>900],'phase'=>'initial_observation']]];
+$clean=$c::normalize_component_observation($packet);
+expect(is_array($clean)&&count($clean['instances'])===2&&$clean['certifies_behavior']===false,'normalized repeated instances');
+expect($c::store_component_observation($clean),'readback');
+expect($c::store_component_observation($clean),'idempotent retry');
+$old=$clean;$old['at']--;expect(!$c::store_component_observation($old),'stale replacement rejected');
+$conflict=$clean;$conflict['instances'][0]['visible']=false;expect(!$c::store_component_observation($conflict),'same timestamp contradiction rejected');
+$bad=$packet;$bad['component_instances']['instances'][1]=$row;expect($c::normalize_component_observation($bad)===null,'duplicate identity');
+$bad=$packet;$bad['component_instances']['total']=3;expect($c::normalize_component_observation($bad)===null,'false completeness');
+$bad['component_instances']['complete']=false;expect(is_array($c::normalize_component_observation($bad)),'partial observation accepted without certification');
+$bad=$packet;$bad['checks'][0]['page']='https://foreign.example.invalid/';expect($c::normalize_component_observation($bad)===null,'foreign origin');
+$bad=$packet;$bad['checks'][0]['device']='viewport-800x900';expect($c::normalize_component_observation($bad)===null,'viewport mismatch');
+$bad=$packet;$bad['checks'][0]['status']='unknown';expect($c::normalize_component_observation($bad)===null,'missing completion');
+$bad=$packet;$bad['captured_at']=gmdate('c',$now-30000);expect($c::normalize_component_observation($bad)===null,'expired observation');
+$bad=$packet;$bad['component_instances']['instances'][0]['secret']='private';$bad['component_instances']['context']['cookie']='private';
+expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private'),'unknown raw fields not stored');
+require_once dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
+function get_post($id){return (object)['ID'=>$id,'post_status'=>'publish'];}
+function get_post_meta($id,$key,$single){return json_encode($GLOBALS['document_nodes']??[]);}
+$GLOBALS['document_nodes']=[['id'=>'parent','elType'=>'container','settings'=>[],'elements'=>[
+ ['id'=>'same','widgetType'=>'heading','settings'=>['title'=>'one']]
+]]];
+$native=MAD4B_SCP_Presentation_Integrity_V1::document_components(123,$GLOBALS['document_nodes'])['components'][1];
+$bound=$packet;
+$bound['component_instances']['instances'][0]['native_binding']=['component_key'=>$native['component_key'],'definition_digest'=>$native['definition_digest']];
+$clean_bound=$c::normalize_component_observation($bound);
+expect($clean_bound['instances'][0]['native_binding']['state']==='current_definition_matched','native marker matches current definition');
+expect($clean_bound['instances'][0]['native_binding']['certifies_behavior']===false,'definition is not behavior proof');
+$GLOBALS['document_nodes'][0]['settings']['hide_mobile']='hidden-mobile';
+expect($c::normalize_component_observation($bound)['instances'][0]['native_binding']['state']==='stale_or_mismatched_definition','ancestor edit makes marker stale');
+$invalid=$bound;$invalid['component_instances']['instances'][0]['native_binding']['definition_digest']='bad';
+expect($c::normalize_component_observation($invalid)===null,'invalid marker rejected');
+$GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
+echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";
