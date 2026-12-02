@@ -29,3 +29,13 @@ class GraphTest(unittest.TestCase):
         edges=[e for e in result['edges'] if e['relation']=='REGISTERS']
         self.assertEqual([e['target'] for e in edges],['rest_route:shared/v1/one','rest_route:shared/v1/two'])
         self.assertEqual(edges[1]['evidence']['source_role'],'TEST_CANDIDATE')
+
+    def test_partial_rest_endpoint_evidence(self):
+        path='wp-content/plugins/a/main.php'
+        observation={'operation':'register_rest_route','edge':'REGISTERS','literal':'x/v1','route':'/a','line':1,'endpoints':[{'methods':['GET'],'callback':'read','permission_callback':'allow'},{'methods':None}], 'override':True}
+        result=m.build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':path,'placement':'wp-content/plugins/a','blob':'b'*40,'observations':[observation]}]},{'components':[]})
+        registration=[e for e in result['edges'] if e['relation']=='REGISTERS']
+        self.assertEqual([e['target'] for e in registration],['rest_endpoint:GET x/v1/a'])
+        self.assertEqual(registration[0]['evidence']['callback_resolution'],'UNVERIFIED')
+        self.assertTrue(registration[0]['evidence']['override'])
+        self.assertEqual(result['findings'][0]['classification'],'REST_METHOD_UNRESOLVED')

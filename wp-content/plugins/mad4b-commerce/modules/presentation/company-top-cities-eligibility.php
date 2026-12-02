@@ -369,3 +369,57 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     if ($context === null && is_singular('tours-and-activities')) $context = get_queried_object();
     $q->final_query = mad4b_tour_destination_query_args($q->final_query, $context, $role);
 }, 1005);
+
+/** Canonical Nile Cruise child classifications, with native WPML language filtering. */
+if (!function_exists('mad4b_nile_cruise_children')) {
+    function mad4b_nile_cruise_children(): array {
+        $family = mad4b_tour_type_family_ids('nile-cruises');
+        if (!$family) return [];
+        $terms = get_terms(['taxonomy'=>'tour-types','hide_empty'=>false,'hierarchical'=>false]);
+        if (!is_array($terms) || is_wp_error($terms)) return [];
+        $ids = [];
+        foreach ($terms as $term) {
+            if (!$term instanceof WP_Term || $term->taxonomy !== 'tour-types'
+                || !in_array((int)$term->parent, $family, true)) continue;
+            $probe = new WP_Query(['post_type'=>'tours-and-activities','post_status'=>'publish',
+                'posts_per_page'=>1,'fields'=>'ids','no_found_rows'=>true,
+                'ignore_sticky_posts'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false,
+                'tax_query'=>[['taxonomy'=>'tour-types','field'=>'term_id','terms'=>[(int)$term->term_id],'include_children'=>true]]]);
+            if (!empty($probe->posts)) $ids[] = (int)$term->term_id;
+        }
+        return array_values(array_unique($ids));
+    }
+}
+add_action('jet-engine/query-builder/query/after-query-setup', static function($q) {
+    if (!is_array($q->final_query ?? null)) return;
+    if (($q->query_id ?? '') === 'mad4b-nile-cruise-child-types' && ($q->query_type ?? '') === 'terms'
+        && array_values((array)($q->final_query['taxonomy'] ?? [])) === ['tour-types']) {
+        $ids = mad4b_nile_cruise_children();
+        if (!empty($q->final_query['include'])) $ids = array_values(array_intersect($ids, wp_parse_id_list($q->final_query['include'])));
+        unset($q->final_query['child_of'], $q->final_query['parent'], $q->final_query['object_ids']);
+        $q->final_query['hide_empty'] = false;
+        $q->final_query['include'] = $ids ?: [0];
+        return;
+    }
+    if (($q->query_id ?? '') !== 'mad4b-nile-cruise-type-count' || ($q->query_type ?? '') !== 'posts'
+        || array_values((array)($q->final_query['post_type'] ?? [])) !== ['tours-and-activities']) return;
+    $data = function_exists('jet_engine') ? (jet_engine()->listings->data ?? null) : null;
+    $term = is_object($data) && is_callable([$data,'get_current_object']) ? $data->get_current_object() : null;
+    $family = mad4b_tour_type_family_ids('nile-cruises');
+    if (!$term instanceof WP_Term || $term->taxonomy !== 'tour-types'
+        || !in_array((int)$term->parent,$family,true)) {
+        $q->final_query['post__in'] = [0]; return;
+    }
+    $base = (array)($q->query['tax_query'] ?? []);
+    if (count($base)!==1 || ($base[0]['taxonomy']??'')!=='tour-types' || !isset($base[0]['_id'])) {
+        $q->final_query['post__in'] = [0]; return;
+    }
+    $rows = [];
+    foreach ((array)($q->final_query['tax_query'] ?? []) as $row) {
+        if (!is_array($row)) continue;
+        if (($row['taxonomy']??'')==='tour-types' && ($row['_id']??null)===$base[0]['_id']) continue;
+        $rows[]=$row;
+    }
+    $rows[]=['taxonomy'=>'tour-types','field'=>'term_id','terms'=>[(int)$term->term_id],'operator'=>'IN','include_children'=>true,'custom'=>true];
+    $q->final_query['tax_query']=$rows;
+},1006);
