@@ -252,3 +252,56 @@ assert(!JSON.stringify(tracker.snapshot()).includes('secret'));
 assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[])[0].status,'unknown');
 assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
 console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');
+
+import {collectListingResults,compareListingResult,compareListingIdentity} from './listing-result-observation.mjs';
+const item=(kind,count,clone=false,identity={})=>({
+ getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
+ classList:{contains(k){return k==='jet-listing-grid__item';}},
+ matches(){return clone;}
+});
+const listingGrid=(attrs,children=[],empty=false,clone=false)=>({
+ children,getAttribute(k){return attrs[k]??null;},closest(){return clone?this:null;},
+ classList:{contains(k){return k==='jet-listing-not-found'&&empty;}}
+});
+const markers={'data-query-id':'17','data-mad4b-query-result-id':'17','data-mad4b-query-result-count':'5'};
+const grids=[
+ listingGrid(markers,[item('result','2'),item('static','2'),item('result','2'),item('result','2',true)]),
+ listingGrid({...markers,'data-mad4b-query-result-count':'0'},[],true),
+ listingGrid(markers,[item('result','2')]),
+ listingGrid(markers,[item('result','2'),item(null,null)]),
+ listingGrid(markers,[item('result','2'),item('result','3')]),
+ listingGrid(markers,[item('result','2')],false,true),
+ listingGrid({'data-query-id':'17'},[]),
+ listingGrid({...markers,'data-query-id':'18'},[item('result','1')]),
+ listingGrid({},[])
+];
+globalThis.document={querySelectorAll:()=>grids};
+try{
+ const observed=collectListingResults();
+ assert.equal(observed.complete,true);
+ assert.deepEqual(observed.groups.map(x=>compareListingResult(x)),['passed','passed','failed','unknown','unknown','unknown','unknown']);
+ assert.deepEqual([observed.groups[0].query_count,observed.groups[0].loop_count,observed.groups[0].result_count,observed.groups[0].static_count],[5,2,2,1]);
+ assert.equal(compareListingResult(observed.groups[0],false),'unknown');
+ assert.equal(collectListingResults(1).complete,false);
+}finally{delete globalThis.document;}
+console.log('PASS native listing loop count, static injections, carousel clones, nested grid independence, empty and unresolved evidence');
+
+const postItem=(position,expected,actual,sourceMatch='1')=>item('result','2',false,{
+ 'data-mad4b-listing-result-position':String(position),'data-mad4b-listing-expected-object':String(expected),'data-mad4b-listing-identity-kind':'post',
+ 'data-post-id':String(actual),'data-mad4b-listing-source-match':sourceMatch
+});
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(markers,[postItem(1,11,11),item('static','2'),postItem(2,22,22)]),
+ listingGrid(markers,[postItem(1,11,11),postItem(2,22,11)]),
+ listingGrid(markers,[postItem(2,22,22),postItem(1,11,11)]),
+ listingGrid(markers,[postItem(1,11,11),postItem(2,22,22,'0')]),
+ listingGrid(markers,[postItem(1,11,11),item('result','2')])
+]};
+try{
+ const groups=collectListingResults().groups;
+ assert.deepEqual(groups.map(x=>compareListingResult(x)),Array(5).fill('passed'));
+ assert.deepEqual(groups.map(x=>compareListingIdentity(x)),['passed','failed','failed','failed','unknown']);
+ assert.equal(compareListingIdentity(groups[0],false),'unknown');
+ assert(!JSON.stringify(groups).includes('data-post-id'));
+}finally{delete globalThis.document;}
+console.log('PASS published post identity, order, substitutions, static exclusion and incomplete evidence');

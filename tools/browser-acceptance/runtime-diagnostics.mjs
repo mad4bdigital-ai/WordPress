@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
+import { collectListingResults, compareListingResult, compareListingIdentity } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
 export function diagnosticAccumulator(page,device){
@@ -178,7 +179,16 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
     }catch{return null;}
   });
   if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
+  const listingResults=await page.evaluate(collectListingResults,250);
   const ajaxState=ajax.snapshot();
+  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed;
+  if(!listingResults.complete)out.add('listing','listing_result_inventory_incomplete','page','unknown');
+  for(const row of listingResults.groups){
+   const status=compareListingResult(row,settled);
+   out.add('listing','native_listing_loop_count_parity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,status);
+   out.add('listing','native_listing_result_identity_parity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,compareListingIdentity(row,settled));
+  }
+  componentInstances.listing_results={...listingResults,settled};
   if(ajaxState.failed)out.add('ajax','ajax_network_failure','page','failed');
   else if(ajaxState.state==='network_complete')out.add('ajax','ajax_network_failure','page','passed');
   if(ajaxState.pending||ajaxState.blocked)out.add('ajax','ajax_lifecycle_unresolved','page','unknown');
