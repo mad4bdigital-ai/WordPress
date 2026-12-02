@@ -49,6 +49,14 @@ jobs:
           for mode in inactive active_missing existing disabled; do
             php wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php "$mode"
           done
+      - name: Verify Tour Navigation ownership and asset compatibility
+        run: |
+          set -eu
+          for mode in native existing partial late mu-first native-first standalone; do
+            php tests/mad4b-native-tour-navigation-loader-hermetic.php "$mode"
+          done
+          php tests/native-navigation-widget-source-hermetic.php
+          php tests/test_mad4b_portable_archive_assets.php
       - name: Verify full brand profile ownership and historical adapter
         run: |
           set -eu

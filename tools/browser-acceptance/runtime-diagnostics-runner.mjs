@@ -136,8 +136,13 @@ export function startRepairHeartbeat({lease,binding,renew,startedAt=performance.
 export async function consumeRechecks({endpoint,authorization,run=runDiagnostics,fetchImpl=fetch,...options}){
  if(options.readPostGrant)throw Error('diagnostic_post_grant_single_scan_only');
  const u=new URL(endpoint);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||!authorization)throw Error('queue_endpoint_invalid');
+ const signal=options.signal;signal?.throwIfAborted();
+ const requestSignal=()=>signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000);
  const queueUrl=new URL(u.href);queueUrl.pathname=queueUrl.pathname.replace(/browser-observations$/,'browser-rechecks');
- const res=await fetchImpl(queueUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error('queue_read_failed');const queue=await res.json();if(queue.contract!=='mad4b.browser-recheck-queue.v1')throw Error('queue_contract_invalid');
+ const res=await fetchImpl(queueUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:requestSignal()});if(!res.ok)throw Error('queue_read_failed');const queue=await res.json();if(queue.contract!=='mad4b.browser-recheck-queue.v1')throw Error('queue_contract_invalid');
+ if(options.onlyNativeRepairs&&(queue.repair_dispatch_contract!=='mad4b.repair-dispatch-cursor.v1'||
+  queue.repair_lease_contract!=='mad4b.repair-dispatch-lease.v1'||queue.repair_heartbeat_contract!=='mad4b.repair-dispatch-lease.v1'))
+  throw Error('autonomous_repair_protocol_unavailable');
  const origins=trustedOriginSet(endpoint,queue.trusted_origins??[]);
  const trustedOrigins=[...origins];const queuePlan=normalizeViewportPlan(queue.viewport_plan);
  // Reuse the provider contract's execution budget. A queue can span
@@ -148,6 +153,8 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
  let repairAttempts=0;
  const results=[];for(const [key,item] of Object.entries(queue.requests||{})){
   const repaired=item.reason==='native_index_repaired';
+  if(signal?.aborted)break;
+  if(options.onlyNativeRepairs&&!repaired)continue;
   // The native repair worker owns invalidation. Do not start browser
   // sessions while its durable origin phase is still pending.
   if(repaired&&(item.origin_pending!==false||!Number.isSafeInteger(item.origin_acknowledged_ms)||
@@ -168,7 +175,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
     const pages=new Set();let cursor=0,digest=null,scopeComplete=true,total=null,plan=queuePlan;
     for(;;){
      impactUrl.searchParams.set('cursor',String(cursor));impactUrl.searchParams.set('limit','250');
-     const response=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});
+     const response=await fetchImpl(impactUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:requestSignal()});
      if(!response.ok)throw Error('impact_read_failed');
      const impact=await response.json();if(impact.trusted_origins!==undefined){const current=trustedOriginSet(endpoint,impact.trusted_origins);if(current.size!==origins.size||[...current].some(x=>!origins.has(x)))throw Error('impact_origin_inventory_changed');}if(!Array.isArray(impact.pages))throw Error('impact_contract_invalid');
      const incoming=normalizeViewportPlan(impact.viewport_plan);
@@ -233,6 +240,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const contexts=repaired?repairContextOrder(pages,plan,item,digest,done,scopeComplete&&allDone):
       (function*(){for(const page of pages)for(const view of plan.viewports)yield {page,view};})();
      for(const {page:raw,view} of contexts){
+      if(signal?.aborted)break;
       if(done.has(contextKey(raw,viewportDevice(view)))&&!(scopeComplete&&allDone&&raw===lastPage&&view===lastView))continue;
       if(repaired){
        if(repairAttempts>=configured){budgetDeferred=true;break;}
@@ -269,7 +277,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
       }
       try{
        heartbeat?.signal.throwIfAborted();
-       const result=await run({...options,signal:heartbeat?.signal,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,
+       const result=await run({...options,signal:heartbeat&&signal?AbortSignal.any([heartbeat.signal,signal]):heartbeat?.signal??signal,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,
         recheck:{key,generation:item.generation,page:raw,scope_digest:digest,viewport:view,viewport_digest:plan.digest,...(leaseBinding||{})},fetchImpl});
        if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt.recheck_closed===true)closed=true;}else failed++;
       }catch{failed++;}
