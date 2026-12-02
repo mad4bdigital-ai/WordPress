@@ -31,6 +31,12 @@ $bad=$packet;$bad['checks'][0]['page']='https://foreign.example.invalid/';expect
 $bad=$packet;$bad['checks'][0]['device']='viewport-800x900';expect($c::normalize_component_observation($bad)===null,'viewport mismatch');
 $bad=$packet;$bad['checks'][0]['status']='unknown';expect($c::normalize_component_observation($bad)===null,'missing completion');
 $bad=$packet;$bad['captured_at']=gmdate('c',$now-30000);expect($c::normalize_component_observation($bad)===null,'expired observation');
+$bad=$packet;$bad['captured_at']=gmdate('c',time()+600);expect($c::normalize_component_observation($bad)===null,'future observation');
+$bad=$packet;$bad['checks'][0]['page'].='?private=1';expect($c::normalize_component_observation($bad)===null,'query-bearing page not a public canonical receipt');
+$GLOBALS['admin']=false;$before=$GLOBALS['options'];
+expect(!$c::store_component_observation($clean)&&$GLOBALS['options']===$before,'unauthorized evidence store has no effect');
+$GLOBALS['admin']=true;
+
 $bad=$packet;$bad['component_instances']['instances'][0]['secret']='private';$bad['component_instances']['context']['cookie']='private';
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private'),'unknown raw fields not stored');
 require_once dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
@@ -495,3 +501,4 @@ $rules['component_instances']['filter_indexer_rules']['matched']=2;
 $rules['component_instances']['filter_indexer_rules']['mismatched']=1;
 expect($c::normalize_component_observation($rules)===null,'effect qualification cannot exceed marker matches');
 echo "PRESENTATION_FILTER_RULE_EFFECT: PASS local CSS, inherited context and inconsistent counts\n";
+echo "PASS all isolated assertions complete\n";
