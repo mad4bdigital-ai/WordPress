@@ -9983,6 +9983,79 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing native provider, source-read and nonauthorizing runtime controls cover the observed service behavior; live verification remains independently required."
+    },
+    {
+      "id": "cron:mad4b_native_index_cache_retry",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-recheck-native-events-hermetic.php"
+      ],
+      "review_rationale": "Review durable cache-only retry, scope union, native watchdog, generation mismatch and exact origin barrier; no live index rewrite or origin certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover native provider identity, bounded execution or read-only evidence as applicable; fixture tests do not authorize live mutation or promotion."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-native-index-fixture-executor.php",
+      "control_ids": [
+        "EXECUTION-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-fixture-executor-hermetic.php"
+      ],
+      "review_rationale": "Review fixture-only CLI/database/cache admission, native writer identity, stale revision, transaction rollback and independent readback; mocked writer regression is not live execution certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover native provider identity, bounded execution or read-only evidence as applicable; fixture tests do not authorize live mutation or promotion."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-calculation.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-calculation-hermetic.php"
+      ],
+      "review_rationale": "Review opt-in passive native source comparison, typed scalar and range counts, serialized values, composite-key collision and shared bounded inventory. No index mutation or live evidence claim.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover native provider identity, bounded execution or read-only evidence as applicable; fixture tests do not authorize live mutation or promotion."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-reconciliation.php",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-reconciliation-hermetic.php",
+        "tests/presentation-native-index-cache-impact-hermetic.php"
+      ],
+      "review_rationale": "Review independent object-level membership drift, full-object projection, definition revision, verified readback and conservative cache dependency scope; no repair authority or live closure.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover native provider identity, bounded execution or read-only evidence as applicable; fixture tests do not authorize live mutation or promotion."
     }
   ],
   "lifecycle": [],
@@ -29646,6 +29719,146 @@
       ],
       "owner_role": "Automated source and hermetic CI review",
       "review_rationale": "Review passive shortcode registry and expression parsing, typed query reference candidates, unknown/opaque expression classification and parser failure. Callback execution is excluded; live registry completeness not verified.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-native-index-fixture-executor.php",
+      "source_blob_sha": "a82b156c1db4629f2e94a2e24c6474622b6ad31a",
+      "control_ids": [
+        "EXECUTION-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-fixture-executor-hermetic.php"
+      ],
+      "review_rationale": "Review fixture-only CLI/database/cache admission, native writer identity, stale revision, transaction rollback and independent readback; mocked writer regression is not live execution certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-calculation.php",
+      "source_blob_sha": "90b103ce16c3138177bf262ef28429547fbc7e30",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-calculation-hermetic.php"
+      ],
+      "review_rationale": "Review opt-in passive native source comparison, typed scalar and range counts, serialized values, composite-key collision and shared bounded inventory. No index mutation or live evidence claim.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-index-reconciliation.php",
+      "source_blob_sha": "4f908c7bd1ca57901ff83c0d692ddcabbd65597f",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-reconciliation-hermetic.php",
+        "tests/presentation-native-index-cache-impact-hermetic.php"
+      ],
+      "review_rationale": "Review independent object-level membership drift, full-object projection, definition revision, verified readback and conservative cache dependency scope; no repair authority or live closure.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "c52fb3fc95bfce55f4d7d3a76425866b462d0177",
+      "control_ids": [
+        "PROVIDERS-02",
+        "AI-01",
+        "GOVERNANCE-02",
+        "DATABASE-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-recheck-native-events-hermetic.php"
+      ],
+      "review_rationale": "Review native recheck generation and cache-only recovery, retry watchdog, origin timestamp barrier, dispatch cursor and expiring lease receipt validation; server scope closure remains independent and full live browser acceptance is outstanding.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php",
+      "source_blob_sha": "15870cd101d0a91abab847d6b76b545d27321240",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-render-binding-hermetic.php"
+      ],
+      "review_rationale": "Review native render binding, authored parent identity and definition revisions, detached render lineage, native gate and field-output observations; marker evidence is not full visibility or data-state certification.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php",
+      "source_blob_sha": "adb17efd775886803b2995569c9c096ff4339ca6",
+      "control_ids": [
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-component-observation-hermetic.php"
+      ],
+      "review_rationale": "Review bounded component and raw HTML evidence normalization, source/DOM freshness binding, stale or mismatched definitions and native render decision qualification; no production browser result inferred.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "81952548a3e913677bd1eaec434c16857e660a64",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-current-document-hermetic.php",
+        "tests/presentation-transitive-document-dependencies-hermetic.php"
+      ],
+      "review_rationale": "Review current authored document identity and definition digest, native behavior comparison with changed or duplicate observations, and transitive dependencies. Inventory completeness is not evidence of rendered behavior.",
+      "owner_role": "Automated source and hermetic CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+      "source_blob_sha": "645539a781002bd2f497e6321e34548c1289c058",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "PROVIDERS-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-index-filter-consumers-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-native-capture-hermetic.php"
+      ],
+      "review_rationale": "Review registered native filter consumer references, typed transitive dependency closure, unresolved dynamic references and bounds, exact native resource capture; no cross-site write or complete cache coverage inferred.",
+      "owner_role": "Automated source and hermetic CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
