@@ -1,0 +1,11 @@
+[Unit]
+Description=MAD4B Cloud Cron remote staging health readback
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/mad4b-cloud-cron/collect_health.py
+TimeoutStartSec=110
+NoNewPrivileges=true
+PrivateTmp=true
