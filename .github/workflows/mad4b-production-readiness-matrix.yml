@@ -221,6 +221,7 @@ jobs:
           receipt=artifacts/production-readiness/native-presentation-runtime.log
           bash wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh "$MAD4B_JETENGINE_FIXTURE_WORDPRESS_ROOT" 2>&1 | tee "$receipt"
           grep -Fx 'FIXTURE_PRESENTATION_READBACK_COMPLETE' "$receipt"
+          grep -Fx 'FIXTURE_PRESENTATION_LIFECYCLE_COMPLETE' "$receipt"
           if grep -E 'PHP (Fatal error|Warning|Parse error)|WordPress database error' "$receipt"; then
             echo 'Native presentation runtime emitted errors' >&2
             exit 1
