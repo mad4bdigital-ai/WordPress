@@ -4,8 +4,9 @@ defined('ABSPATH')||exit;
 final class MAD4B_Query_Definition_Observer_V1 {
     const OPTION='mad4b_cache_query_definition_observation_v1';
     /** Preserve associative and list order: e.g. multi-column orderby is ordered. */
-    private static function valid_value($v):bool {
-        if(is_array($v)){foreach($v as $x)if(!self::valid_value($x))return false;return true;}
+    private static function valid_value($v,int $depth=0):bool {
+        if($depth>64)return false;
+        if(is_array($v)){foreach($v as $x)if(!self::valid_value($x,$depth+1))return false;return true;}
         return is_null($v)||is_scalar($v);
     }
     public static function snapshot(array $rows):?array {
