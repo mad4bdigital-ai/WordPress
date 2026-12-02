@@ -179,6 +179,20 @@ check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_
 check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
 foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
 check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema for instance consumer bridge');
+$terminationGuard=MAD4B_SCP_Database_Transaction_Guard::class;
+$priorTerminationLease=null;
+foreach(['commit','rollback'] as $terminationMode){
+ $terminationLease=$terminationGuard::begin('fixture_termination_evidence',['outbox'],true);
+ check(is_array($terminationLease)&&$terminationGuard::lease_is_current($terminationLease),'native exact transaction identity '.$terminationMode);
+ check($terminationGuard::observe_lease_continuity($terminationLease)&&$terminationGuard::lease_termination_state($terminationLease)==='ACTIVE','native original marker observed '.$terminationMode);
+ $invalidLease=$terminationLease;$invalidLease['scope']='different';
+ check(!$terminationGuard::observe_lease_continuity($invalidLease)&&$terminationGuard::lease_termination_state($invalidLease)==='UNKNOWN','foreign transaction identity rejected '.$terminationMode);
+ check($terminationGuard::$terminationMode($terminationLease)===true,'native exact termination '.$terminationMode);
+ check(!$terminationGuard::lease_is_current($terminationLease)&&$terminationGuard::lease_termination_state($terminationLease)===strtoupper($terminationMode).'_VERIFIED','native exact termination evidence '.$terminationMode);
+ if($priorTerminationLease!==null)check($terminationGuard::lease_termination_state($priorTerminationLease)==='UNKNOWN','overwritten process-local history is unknown');
+ $priorTerminationLease=$terminationLease;
+}
+
 require_once '/package/includes/class-mad4b-scp-managed-skills-lease.php';
 $skillsLease=MAD4B_SCP_Managed_Skills_Lease::class;
 $skillsOption='mad4b_fixture_managed_lease';
@@ -242,6 +256,7 @@ check(file_get_contents(MAD4B_SCP_RESTORE_EPOCH_PATH)===$epochFile,'epoch observ
    $result=$guard::$finish($lease);
    check(is_wp_error($result)&&$result->get_error_code()==='mad4b_database_transaction_'.$finish.'_state_lost','native replacement termination denied '.$finish);
    check($guard::transaction_state()===1,'native replacement transaction preserved '.$finish);
+   check($guard::lease_termination_state($lease)==='UNKNOWN','replacement transaction never certifies termination '.$finish);
   }finally{$wpdb->query('ROLLBACK');}
  }
 

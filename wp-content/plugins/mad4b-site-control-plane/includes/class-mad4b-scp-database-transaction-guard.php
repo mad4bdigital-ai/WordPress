@@ -17,6 +17,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 	private static $owned_requested_isolation = null;
 	private static $owned_marker = '';
 	private static $continuity_lost = false;
+	private static $last_termination = array();
 
 	public static function transaction_state() {
 		global $wpdb;
@@ -192,6 +193,30 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			'owned_transaction_active' => true, 'requested_isolation' => self::$owned_requested_isolation, 'authorizing' => false );
 	}
 
+	/** Process-local identity, not proof of a live database transaction. */
+	public static function lease_is_current( array $lease ): bool {
+		return ! is_wp_error( self::validate_lease( $lease ) );
+	}
+
+	/** Check exact lease and original writer/marker using the canonical observer. */
+	public static function observe_lease_continuity( array $lease ): bool {
+		return ! is_wp_error( self::observe_owned_transaction( $lease ) );
+	}
+
+	/** Bounded process-local termination evidence. Never authorizes replay. */
+	public static function lease_termination_state( array $lease ): string {
+		if ( self::lease_is_current( $lease ) ) return 'ACTIVE';
+		if ( ( self::$last_termination['identity'] ?? null ) !== self::lease_identity( $lease ) ) return 'UNKNOWN';
+		return self::$last_termination['state'];
+	}
+
+	private static function lease_identity( array $lease ): string {
+		return hash( 'sha256', serialize( array(
+			$lease['contract'] ?? null, $lease['token'] ?? null, $lease['scope'] ?? null,
+			$lease['database_topology'] ?? null, $lease['connection_fingerprint'] ?? null, $lease['requested_isolation'] ?? null
+		) ) );
+	}
+
 	public static function commit( array $lease ) {
 		global $wpdb;
 		$valid = self::validate_lease( $lease );
@@ -207,6 +232,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			return new WP_Error( 'mad4b_database_transaction_commit_state_lost', 'Owned transaction state was lost before commit; outcome requires reconciliation.' );
 		}
 		$wpdb->last_error = '';
+		$termination_topology = self::$owned_topology;
 		$committed = $wpdb->query( 'COMMIT' );
 		$commit_error = isset( $wpdb->last_error ) ? (string) $wpdb->last_error : '';
 		self::clear_owned();
@@ -222,6 +248,8 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		}
 		$after = self::transaction_state();
 		if ( is_wp_error( $after ) || 0 !== $after ) return new WP_Error( 'mad4b_database_transaction_commit_unverified', 'Database commit could not be verified.' );
+		if ( is_wp_error( MAD4B_SCP_Database_Topology::assert_same_writer( $termination_topology ) ) ) return new WP_Error( 'mad4b_database_transaction_commit_unverified', 'Database commit writer changed.' );
+		self::$last_termination['state'] = 'COMMIT_VERIFIED';
 		return true;
 	}
 
@@ -244,6 +272,7 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 			return new WP_Error( 'mad4b_database_transaction_rollback_state_lost', 'Owned transaction disappeared before rollback verification.' );
 		}
 		$wpdb->last_error = '';
+		$termination_topology = self::$owned_topology;
 		$rolled_back = $wpdb->query( 'ROLLBACK' );
 		$rollback_error = isset( $wpdb->last_error ) ? (string) $wpdb->last_error : '';
 		self::clear_owned();
@@ -259,6 +288,8 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 		}
 		$after = self::transaction_state();
 		if ( is_wp_error( $after ) || 0 !== $after ) return new WP_Error( 'mad4b_database_transaction_rollback_unverified', 'Database rollback could not be verified.' );
+		if ( is_wp_error( MAD4B_SCP_Database_Topology::assert_same_writer( $termination_topology ) ) ) return new WP_Error( 'mad4b_database_transaction_rollback_unverified', 'Database rollback writer changed.' );
+		self::$last_termination['state'] = 'ROLLBACK_VERIFIED';
 		return true;
 	}
 
@@ -289,6 +320,15 @@ final class MAD4B_SCP_Database_Transaction_Guard {
 	}
 
 	private static function clear_owned() {
+		self::$last_termination = array(
+			'identity' => self::lease_identity( array(
+				'contract' => self::CONTRACT, 'token' => self::$owned_token,
+				'scope' => self::$owned_scope, 'database_topology' => self::$owned_topology,
+				'connection_fingerprint' => self::$owned_fingerprint,
+				'requested_isolation' => self::$owned_requested_isolation
+			) ), 'state' => 'UNKNOWN'
+		);
+
 		self::$owned_token = '';
 		self::$owned_scope = '';
 		self::$owned_topology = array();
