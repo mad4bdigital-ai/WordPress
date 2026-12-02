@@ -58,6 +58,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
         MAD4B_SCP_Content_Completeness::boot();
+        MAD4B_SCP_Native_Presentation_Adapters::register();
     }
     private static $browser_frontend_locations=[];
     private static $browser_frontend_registered=false;
