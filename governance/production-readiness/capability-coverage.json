@@ -31340,6 +31340,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing database and performance controls cover nonauthorizing fail-closed diagnostics, no new mutation or authority.",
       "execution_note": "Exact source tested on e2ed55e9 (PHP lint, original diagnostics harness, real isolated fixture 17 assertions; receipts a0ca66b932034682b10e93ebf380f726 and 0329d506a1fc4b858a6102baf00b14a8). Full provider qualification remains open."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php",
+      "source_blob_sha": "2860b584f708812ec087f2f2faceb5dd8610b33e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-group-binding-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-resource-group-binding-fixture.sh"
+      ],
+      "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
+      "review_rationale": "Reviewed exact WordPress.org WooCommerce 11.2.2 WC_Post_Data::update_post_metadata implementation. Its product cache deletion is restricted to product and product_variation; float conversion is restricted to float inputs, and existing bounded text/custom owner conditions and commerce-type exclusion remain intact. Add exact source hash without admitting unknown providers, widening write scope, or relaxing observer chain. Actual native JetEngine 3.8.15, JetFormBuilder 3.6.3.1 and WooCommerce 11.2.2 with isolated WordPress/MariaDB pass 665 assertions including product metadata exclusion, native custom writer and original observer chain; no shared backend or live commerce qualification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover reviewed source-specific observer behavior.",
+      "execution_note": "Exact source 2860b584f708812ec087f2f2faceb5dd8610b33e on 3f88f99; durable receipt db1d6674b6364188bc8a12d8d25007b4 exit 0. Initial native WooCommerce initialization emitted fixture missing table and filesystem warnings; suite completed but clean initialization and shared-cache acceptance remain open."
     }
   ],
   "code_change_rules": {
