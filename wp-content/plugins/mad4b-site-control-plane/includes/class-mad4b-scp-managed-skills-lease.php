@@ -36,14 +36,20 @@ final class MAD4B_SCP_Managed_Skills_Lease {
             && $record['expires_at_epoch'] > 0;
     }
     /** Metadata-only status; never expose the lock owner or change the lease. */
-    public static function status( $option_name ) {
+    public static function status( $option_name, $include_timestamps = false ) {
         $record = get_option( $option_name, false );
         if ( false === $record ) return array( 'state' => 'IDLE', 'active' => false, 'read_only' => true );
         if ( ! self::valid_record( $record ) ) return array(
             'state' => 'INVALID_LEASE_REVIEW_REQUIRED', 'active' => null, 'read_only' => true );
         $active = time() <= $record['expires_at_epoch'];
-        return array( 'state' => $active ? 'ACTIVE' : 'EXPIRED', 'active' => $active,
+        $status = array( 'state' => $active ? 'ACTIVE' : 'EXPIRED', 'active' => $active,
             'expires_at_epoch' => $record['expires_at_epoch'], 'read_only' => true );
+        // Optional diagnostics must come from the same observed record as the expiry.
+        if ( $include_timestamps ) {
+            $status['acquired_at'] = is_string( $record['acquired_at'] ?? null ) ? $record['acquired_at'] : '';
+            $status['heartbeat_at'] = is_string( $record['heartbeat_at'] ?? null ) ? $record['heartbeat_at'] : '';
+        }
+        return $status;
     }
 	public static function refresh( $option_name, $ttl, $owner ) {
 		$current = get_option( $option_name, array() );

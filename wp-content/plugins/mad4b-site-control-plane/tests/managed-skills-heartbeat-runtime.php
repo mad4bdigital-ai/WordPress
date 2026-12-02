@@ -14,6 +14,10 @@ function maybe_serialize( $value ) {
 	return $value;
 }
 function get_option( $name, $default = false ) {
+    if ( $name === 'mad4b_scp_remote_skills_reconciliation_lock_v1' && isset( $GLOBALS['fixture_lease_reads'] ) ) {
+        $GLOBALS['fixture_lease_read_count']++;
+        return array_shift( $GLOBALS['fixture_lease_reads'] ) ?? $default;
+    }
 	return array_key_exists( $name, $GLOBALS['mad4b_test_options'] ) ? $GLOBALS['mad4b_test_options'][ $name ] : $default;
 }
 function wp_cache_delete( $key, $group = '' ) { return true; }
@@ -176,3 +180,26 @@ foreach([true,false] as $valid_expiry){
 unset($GLOBALS['mad4b_test_options'][$lock_option]);
 echo "PASS typed lease diagnostic timestamps and invalid expiry remain distinct\n";
 
+
+// Simulate an option filter or concurrent heartbeat changing the record
+// between reads. One projection must never mix two lease generations.
+$first=['owner'=>$owner,'expires_at_epoch'=>time()+300,
+    'acquired_at'=>'first-acquired','heartbeat_at'=>'first-heartbeat'];
+$second=['owner'=>'second-owner','expires_at_epoch'=>time()+900,
+    'acquired_at'=>'second-acquired','heartbeat_at'=>'second-heartbeat'];
+$GLOBALS['fixture_lease_reads']=[$first,$second];
+$GLOBALS['fixture_lease_read_count']=0;
+$status=MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status();
+if($GLOBALS['fixture_lease_read_count']!==1||$status['lock']['active']!==true||
+    $status['lock']['lease_remaining_seconds']>300||
+    $status['lock']['lease_remaining_seconds']<=0||
+    $status['lock']['acquired_at']!==$first['acquired_at']||
+    $status['lock']['heartbeat_at']!==$first['heartbeat_at'])
+    throw new RuntimeException('lease diagnostic mixed observations');
+unset($GLOBALS['fixture_lease_reads'],$GLOBALS['fixture_lease_read_count']);
+$GLOBALS['mad4b_test_options'][$lock_option]=$first;
+$plain=MAD4B_SCP_Managed_Skills_Lease::status($lock_option);
+if(array_keys($plain)!==['state','active','expires_at_epoch','read_only'])
+    throw new RuntimeException('default lease status contract changed');
+unset($GLOBALS['mad4b_test_options'][$lock_option]);
+echo "PASS single-read lease projection and original status contract\n";
