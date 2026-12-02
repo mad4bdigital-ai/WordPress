@@ -1030,6 +1030,20 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-bed42f30.fycojv",
           "independent_readback": "Exact base/head, no uncovered, authorizing false, owner approval absent. No live changes."
+        },
+        {
+          "candidate_sha": "d1d273f3486cf20a90a03473d44d1660d9c221dc",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head readiness after native lifecycle and provider profile changes",
+          "receipt_ids": [
+            "edd9e0f5dd5d41d9933de1ccd25fe086"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-d1d273f3.sFbE4P",
+          "independent_readback": "Exact base/head, no uncovered; GitHub workflows queued/pending/in progress on this candidate, no final CI acceptance or owner approval."
         }
       ],
       "blocker": null,
@@ -1382,6 +1396,34 @@
           },
           "independent_readback": "Native WC_Install::create_tables now precedes WC init, sessions and webhooks checked physically; original runner uses isolated entrypoint and tmpfs uploads; no vendor source modifications. Mixed suite exits 0 and no prior WooCommerce warnings. Two warnings remain in JFB style-manager.php 25/26, module loader returns false; root cause cross-provider module registration requires further review. Elementor site-neutral and two WPML suites pass hermetic; Elementor widget-plan script requires initialized WP and was not executed as acceptance (standalone exit 1). Real Elementor/WPML native mixed runtime still not provisioned. PHP 8.5 reflection deprecation persists in site-neutral test.",
           "next_action": "Investigate JFB framework module discovery against actual JetEngine provider, preserve native initialization; provision native Elementor/WPML fixtures, run actual shared cache and historical reconciliation."
+        },
+        {
+          "candidate_sha": "d1d273f3486cf20a90a03473d44d1660d9c221dc",
+          "scope": "Native Cherry X provider lifecycle and shared presentation package provisioning",
+          "receipt_ids": [
+            "13434a31afe44905922ae3a2ba6bab26",
+            "be9f8e2c2bda448ea08ce2d4a56d4ed0",
+            "daf18c1e36544c2db358be98fcea212c",
+            "8ea71f25583f455d82cfd569561216be",
+            "b32561b33bb248dd9c97097dc20ba836",
+            "0191b38286ff4c8f8c68fbe2012adabf"
+          ],
+          "fix_commits": [
+            "63d8aaa02750559da002293a2a7860626d9d8790",
+            "facb98e76dc083c899d3f68eb5a52aadb8f5049b",
+            "5a78e4d0089ae4a29593365f460687e37b417b77",
+            "d1d273f3486cf20a90a03473d44d1660d9c221dc"
+          ],
+          "result_counts": {
+            "mixed_provider_assertions_pass": 672,
+            "jfb_actions": 16,
+            "wc_store_declarations": 21,
+            "php_warning_lines": 0,
+            "presentation_packages_materialized": 4,
+            "all_profile_packages": 6
+          },
+          "independent_readback": "Actual loaders register all versions and select same native style module before JFB after_setup_theme initialization, then JE init. Intermediate runs exposed premature native Maps Listings handler calls; final order corrects without disabling hooks or changing vendor code. Final suite on 5a78e4d exit 0 with no runtime warnings. Shared helper supports presentation/all profiles, mixed remains default for resource fixture. New disposable root materialized four presentation archives, repeated preparation did not extract again, all profile six packages, unknown profile rejected. Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6, String Translation 3.5.3 extracted but native boot not yet tested. Local cache only in full mixed runtime.",
+          "next_action": "Build and run actual isolated Elementor/WPML fixture with native document and translation resources; integrate into original CI. Shared custom storage and LSMCD remain open."
         }
       ],
       "blocker": null,
