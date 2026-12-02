@@ -274,5 +274,13 @@ namespace {
  $a::query_started($q);$a::query_finished($items,$q);
  check($c::attributes([],[],$r)===[],'later execution invalidates container receipt');
  check(!array_key_exists('public_post_ids',$a::query_observation($q)),'internal identity list not exposed');
+ $c::finish($r);
+ $original=['data-existing'=>'keep'];
+ check($c::item_attributes($original,$items[0],1,$r,false)===$original,'finished renderer preserves authored attributes');
+ $c::bind($q,[],$r);$a::query_started($q);$a::query_finished($items,$q);
+ check($c::consume($items,[],$r)===$items,'consumer never replaces native query results');
+ check($c::loop_items($items,[],$r)===$items,'loop observer never replaces native items');
+
  echo "PRESENTATION_NATIVE_QUERY_CONSUMERS: PASS exact renderer, dynamic source, empty cache, stale, recursion and altered result\n";
+ echo "PASS native hermetic assertions complete\n";
 }

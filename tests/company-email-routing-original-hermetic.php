@@ -138,6 +138,22 @@ $forged=$c::identity();
 email_assert($forged['valid']===false &&$forged['verified']===false,
  'WP_Error from site origin enrollment must not satisfy company sender identity');
 MAD4B_SCP_Site_Profile::$matches=true;
+$before_preview=$GLOBALS['opts'];
+$original_uuid=MAD4B_SCP_Site_Profile::$uuid;
+MAD4B_SCP_Site_Profile::$uuid='33333333-3333-4333-8333-333333333333';
+$foreign_preview=$c::resolve('company_system','booking_confirmed');
+email_assert($foreign_preview['would_send']===false&&$foreign_preview['recipient_count']===0
+ &&$foreign_preview['messages_sent']===0,'foreign identity cannot inherit historical preview receipt');
+MAD4B_SCP_Site_Profile::$uuid=$original_uuid;
+$GLOBALS['test_env']='staging';
+$other_environment=$c::resolve('woocommerce','booking_confirmed');
+email_assert($other_environment['would_send']===false&&$other_environment['recipient_count']===0,
+ 'changed environment invalidates historical identity evidence');
+$GLOBALS['test_env']='production';
+$unknown_event=$c::resolve('company_system','unknown_event');
+email_assert($unknown_event['would_send']===false&&$unknown_event['recipient_count']===0,
+ 'unregistered event cannot obtain recipients');
+email_assert($GLOBALS['opts']===$before_preview,'identity and route preview leave options untouched');
 if ($addon_preview) {
  email_assert(isset($GLOBALS['actions']['mad4b_company_reconcile_native_booking_notice_v1']),
   'Existing add-on reconciliation hook must not disappear');

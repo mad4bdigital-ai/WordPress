@@ -415,6 +415,14 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Exact non-authorizing first-party provider/owner fixtures, no live WordPress.
     "tests/company-cloudflare-admission-original-hermetic.php",
     "tests/company-email-routing-original-hermetic.php",
+    # Exact offline presentation fixtures: in-memory provider stubs only.
+    "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php",
+    "tests/presentation-native-render-binding-hermetic.php",
+    "tests/browser-context-coverage-hermetic.php",
+    "tests/presentation-behavior-plan-hermetic.php",
+    "tests/presentation-native-adapters-hermetic.php",
+    "tests/presentation-native-query-consumers-hermetic.php",
+    "tests/presentation-runtime-behavior-hermetic.php",
     "tests/ai-task-routing-original-hermetic.php",
     "tests/delegation-owner-original-hermetic.php",
     # Exact original MCP transport and provider discovery read-only assertions.

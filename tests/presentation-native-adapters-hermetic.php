@@ -338,7 +338,16 @@ namespace {
   check($a::nested_tabs_projection($d,$ctx,['a'=>$pa,'b'=>$panel],['b'=>array_replace($binding,['panel_instance'=>$panel])])['state']===$state,'native predicate '.$type.' '.$mode);
  }
  echo "NATIVE_TAB_QUERY_GATES: PASS 10 cases\n";
+ $publicItems=[$post1,$post2];
+ $a::query_started($query);$a::query_finished($publicItems,$query);
+ $sequence=$a::query_execution_sequence($query);
+ check($a::semantic_loop_matches($query,$sequence,$publicItems),'exact settled native loop');
+ check(!$a::semantic_loop_matches($query,$sequence,array_reverse($publicItems)),'reordered loop not exact');
+ check(!$a::semantic_loop_matches($query,$sequence+1,$publicItems),'different execution sequence rejected');
+ check(!$a::semantic_loop_matches(clone $query,$sequence,$publicItems),'unobserved query instance rejected');
+ check(!$a::semantic_loop_matches($query,$sequence,[$protected]),'protected item cannot qualify semantic evidence');
  $GLOBALS['admin']=true;
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
  echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";
+ echo "PASS native hermetic assertions complete\n";
 }

@@ -63,4 +63,5 @@ namespace {
  check(!$a->attrs,'draft document cannot expose public identity');
 
  echo "PRESENTATION_NATIVE_RENDER_BINDING: PASS native hooks, parent-scoped duplicate IDs, revision and stale marker clearing\n";
+ echo "PASS native hermetic assertions complete\n";
 }
