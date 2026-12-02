@@ -41,12 +41,20 @@ class DestinationAdditiveReview(unittest.TestCase):
         path = self.review["original_plugin_entry"]["path"]
         current = (ROOT / path).read_bytes()
         self.reviewed_bootstrap_before_firecrawl(current, path)
-        for changed in (
-            current + b'\n',
-            current.replace(b'0.4.131', b'0.4.999', 1),
-            current.replace(b'foreign_admin_ajax', b'unguarded_ajax', 1),
-        ):
-            with self.subTest(modified_bytes=len(changed)):
+        import re
+        headers = re.findall(rb'^ \* Version: ([0-9]+\.[0-9]+\.[0-9]+)$', current, re.M)
+        self.assertEqual(len(headers), 1)
+        version = headers[0]
+        # Change only the header, deliberately breaking header/runtime parity.
+        replacement = version.rsplit(b'.', 1)[0] + b'.' + str(int(version.rsplit(b'.', 1)[1]) + 1).encode()
+        mutations = {
+            'trailing_bytes': current + b'\n',
+            'version_mismatch': current.replace(b' * Version: ' + version, b' * Version: ' + replacement, 1),
+            'ajax_guard': current.replace(b'foreign_admin_ajax', b'unguarded_ajax', 1),
+        }
+        for name, changed in mutations.items():
+            with self.subTest(mutation=name):
+                self.assertNotEqual(changed, current, 'negative fixture must actually change source')
                 with self.assertRaises(AssertionError):
                     self.reviewed_bootstrap_before_firecrawl(changed, path)
 
