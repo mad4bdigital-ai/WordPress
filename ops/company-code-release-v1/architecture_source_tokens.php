@@ -437,6 +437,23 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
             if($owner!==null&&!in_array($owner,['self','static','parent'],true))
                 $site($t[2],$caller,'OBJECT_TYPE',$owner,['variable'=>$t[1],'type_origin'=>'NEW_EXPRESSION']);
         }
+        // Recognize immediate literal ReflectionMethod invocation only.
+        // Merely constructing a reflection object is not an invocation.
+        if(($caller!==null||!$scopes)&&$t[0]===T_NEW&&$resolveName($next,'class')==='reflectionmethod'
+            &&($tokens[$i+2]??null)==='('&&$prev==='('){
+            $args=architecture_split($tokens,')',$i+3);
+            if(count($args??[])===2){
+                $end=$i+4+count($args[0])+count($args[1]);
+                if(($tokens[$end]??null)===')'&&($tokens[$end+1]??null)===')'
+                    &&is_array($tokens[$end+2]??null)&&$tokens[$end+2][0]===T_OBJECT_OPERATOR
+                    &&is_array($tokens[$end+3]??null)&&in_array(strtolower($tokens[$end+3][1]),['invoke','invokeargs'],true)
+                    &&($tokens[$end+4]??null)==='('){
+                    $array=[ '[',...$args[0],',',...$args[1],']' ];
+                    $target=$resolveCallback($array,$class);
+                    if($target!==null)$site($t[2],$caller,'REFLECTION',$target,['dispatch'=>'CANDIDATE']);
+                }
+            }
+        }
         if($caller!==null&&$t[0]===T_NEW)$site($t[2],$caller,'UNRESOLVED',null,['reason'=>'CONSTRUCTOR_UNRESOLVED']);
         if($caller!==null&&$t[0]===T_VARIABLE&&$next==='(')
             $site($t[2],$caller,'UNRESOLVED',null,['reason'=>'DYNAMIC_CALL']);
@@ -551,6 +568,11 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                             $site($t[2],$caller,'ABILITY_REQUEST',$name,['ability'=>$id,'native_api_candidate'=>true]);
                     }
                 }
+                if(!$scopes&&in_array($name,['call_user_func','call_user_func_array'],true)&&$resolveName($t,'function')===$name){
+                    $args=architecture_split($tokens,')',$i+2);
+                    $target=$resolveCallback($args[0]??[],null);
+                    if($target!==null)$site($t[2],null,'INDIRECT',$target,['dispatch'=>'CANDIDATE']);
+                }
                 if(!$scopes&&($topTarget=$resolveName($t,'function'))!==null)
                     $emit('php_top_level_call','CALLABLE_CANDIDATE',$t[2],$topTarget,['call_kind'=>'FUNCTION']);
                 if($caller!==null){
@@ -559,16 +581,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                     $extra=['effect'=>$effect];
                     if(in_array($target,['call_user_func','call_user_func_array'],true)){
                         $args=architecture_split($tokens,')',$i+2);
-                        $cb=$args[0]??[];$literal=architecture_literal($cb);$indirect=null;
-                        if($literal!==null&&preg_match('/^[A-Za-z0-9_:]+$/D',str_replace(chr(92),'',$literal)))$indirect=strtolower(ltrim($literal,chr(92)));
-                        else{
-                            $parts=architecture_array($cb);
-                            if(is_array($parts)&&count($parts)===2){
-                                $method=architecture_literal($parts[1]);$base=$parts[0];
-                                if($method!==null&&preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D',$method)&&count($base)===1&&is_array($base[0])&&$base[0][0]===T_VARIABLE&&$base[0][1]==='$this'&&$class!==null)
-                                    $indirect=$class.'::'.strtolower($method);
-                            }
-                        }
+                        $indirect=$resolveCallback($args[0]??[],$class);
                         $site($t[2],$caller,$indirect!==null?'INDIRECT':'UNRESOLVED',$indirect,['reason'=>$indirect===null?'DYNAMIC_CALLBACK':null]);
                     }
 

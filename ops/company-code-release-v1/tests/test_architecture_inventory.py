@@ -4,6 +4,9 @@ import subprocess
 import tempfile
 import unittest
 
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+
 spec=importlib.util.spec_from_file_location('inventory',pathlib.Path(__file__).resolve().parents[1]/'architecture_inventory.py')
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -243,6 +246,37 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual(rows[name]['state'],'NO_DIRECT_CALL_DISCOVERED')
             self.assertEqual(report['transitive_analysis']['api_ambiguous_requests'],1)
             self.assertFalse(receipt['assertion_verified'])
+            self.assertFalse(report['behavior_coverage_verified'])
+
+    def test_shared_resolver_inheritance_trait_receiver_and_reflection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/dynamic.php'
+            f=root/path;f.parent.mkdir(parents=True)
+            f.write_text("""<?php trait T {static function work(){return 1;}}
+            class Base {static function inherited(){return 1;}}
+            class Child extends Base {use T;static function run(){parent::inherited();self::work();$x=new Local();$x->save();}}
+            class Local {function save(){return 1;}static function hidden(){return 1;}static function unused(){return 1;}}
+            """)
+            git('add','.');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            f.write_text(f.read_text().replace('return 1','return 2'))
+            (root/'tests').mkdir()
+            (root/'tests/dynamic.php').write_text("""<?php Child::run();
+                (new ReflectionMethod(Local::class,'hidden'))->invoke(null);
+                new ReflectionMethod(Local::class,'unused');
+                call_user_func([Local::class,'hidden']);""")
+            git('add','.');git('commit','-qm','head');head=git('rev-parse','HEAD')
+            runtime=module.inventory(root,head,paths=[path])
+            delta=module.callable_delta(module.inventory(root,base,paths=[path]),runtime)
+            tests=module.inventory(root,head,paths=['tests/dynamic.php'],test_scope=True)
+            report=module.transitive_test_candidates(module.callable_test_candidates(delta,tests),runtime)
+            rows={r['symbol']:r for r in report['items']}
+            for name in ('base::inherited','t::work','local::save','local::hidden'):
+                self.assertEqual(rows[name]['state'],'TRANSITIVE_CALL_CANDIDATE',name)
+            self.assertEqual(rows['local::unused']['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertTrue(any(x['entry']['kind']=='REFLECTION' for x in rows['local::hidden']['transitive_candidates']))
             self.assertFalse(report['behavior_coverage_verified'])
 
 if __name__=='__main__': unittest.main()
