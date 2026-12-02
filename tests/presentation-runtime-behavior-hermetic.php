@@ -57,3 +57,16 @@ foreach([['a'=>'allow'],['a'=>'deny','b'=>'unknown'],['a'=>'deny','b'=>'allow','
 $d=$n;$d['elements'][1]['id']='a';check($c::project_nested_tabs($d,['a'=>'allow','b'=>'deny'])['state']==='unresolved','duplicate');
 $d=$n;$d['settings']['__dynamic__']['tabs']='tag';check($c::project_nested_tabs($d,['a'=>'allow','b'=>'deny'])['state']==='unresolved','dynamic title control');
 echo "NESTED_TABS_PROJECTION: PASS 9 cases\n";
+
+
+$tree_tab=['id'=>'tabs','widgetType'=>'nested-tabs','settings'=>['tabs'=>[['_id'=>'ta'],['_id'=>'tb']]],'elements'=>[['id'=>'a'],['id'=>'b']]];
+$tree_doc=[['id'=>'root','elements'=>[$tree_tab,['id'=>'sibling','settings'=>['text'=>'local']]]]];
+$tree_filtered=$c::project_nested_tabs_tree($tree_doc,fn($node)=>$c::project_nested_tabs($node,['a'=>'deny','b'=>'allow']));
+check(array_column($tree_filtered[0]['elements'][0]['elements'],'id')===['b'],'tree exact pair');
+check($tree_filtered[0]['elements'][1]===$tree_doc[0]['elements'][1],'tree sibling preserved');
+check($tree_doc[0]['elements'][0]===$tree_tab,'tree input immutable');
+$tree_empty=$c::project_nested_tabs_tree($tree_doc,fn($node)=>$c::project_nested_tabs($node,['a'=>'deny','b'=>'deny']));
+check($tree_empty[0]['id']==='root'&&count($tree_empty[0]['elements'])===1,'tree parent remains');
+check($c::project_nested_tabs_tree($tree_doc,fn($node)=>['state'=>'unresolved','node'=>$node])===$tree_doc,'tree unresolved');
+check($c::project_nested_tabs_tree($tree_doc,fn($node)=>throw new RuntimeException('provider'))===$tree_doc,'tree provider failure');
+echo "NESTED_TABS_TREE: PASS 6 cases\n";
