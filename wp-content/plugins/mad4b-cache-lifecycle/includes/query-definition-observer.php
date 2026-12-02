@@ -65,14 +65,16 @@ final class MAD4B_Query_Definition_Observer_V1 {
         try{
             $data=$manager::instance()->data??null;
             if(!is_object($data)||!is_callable([$data,'reset_raw_cache'])||!is_callable([$data,'get_raw']))return $unknown;
-            $data->reset_raw_cache();$rows=$data->get_raw();
-            if(!is_array($rows)||$wpdb->last_error!=='')return $unknown;
-            $hashes=self::snapshot($rows);if($hashes===null)return $unknown;
-            // Use authoritative option row, not a potentially stale object cache.
+            // Capture the authoritative baseline before the registry read.
+            // A concurrent writer must win or fail the subsequent CAS, never
+            // allow an older snapshot to overwrite a newly observed change.
             $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
             if($wpdb->last_error!=='')return $unknown;
             $previous=$raw===null?null:maybe_unserialize($raw);
             if($raw!==null&&!is_array($previous))return ['state'=>'baseline_invalid','coverage_complete'=>false];
+            $data->reset_raw_cache();$rows=$data->get_raw();
+            if(!is_array($rows)||$wpdb->last_error!=='')return $unknown;
+            $hashes=self::snapshot($rows);if($hashes===null)return $unknown;
             $next=self::next_state($previous,$hashes);
             if($next===null)return ['state'=>'snapshot_unproven','coverage_complete'=>false];
             if($next!==$previous){
