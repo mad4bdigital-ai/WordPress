@@ -56,6 +56,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     }
     private static $browser_frontend_locations=[];
     private static $browser_frontend_registered=false;
+    private static $browser_frontend_module=null;
     public static function browser_register_frontend_locations() {
         if(is_admin()||is_preview()||is_feed()||is_404()||self::$browser_frontend_registered)return;
         $class='ElementorPro\\Modules\\ThemeBuilder\\Module';
@@ -64,7 +65,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $module=$class::instance();
             $locations=$module->get_locations_manager()->get_locations();
             if(!is_array($locations)||!$locations)return;
-            self::$browser_frontend_registered=true;
+            self::$browser_frontend_registered=true;self::$browser_frontend_module=$module;
             foreach(array_keys($locations) as $location){
                 if(!is_string($location)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$location))continue;
                 add_action('elementor/theme/before_do_'.$location,static function($manager)use($module,$location){
@@ -75,6 +76,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                         $ids=array_values(array_unique(array_merge(array_map('intval',array_keys($selected)),array_map('intval',array_keys($queued)))));
                         sort($ids,SORT_NUMERIC);
                         if(in_array(0,$ids,true))throw new RuntimeException('invalid_document_id');
+                        if(function_exists('get_post_status'))foreach($ids as $id)
+                            if(get_post_status($id)!=='publish')throw new RuntimeException('nonpublic_document');
                         $previous=self::$browser_frontend_locations[$location]??null;
                         $prior=$previous['expected']??[];
                         $ids=array_values(array_unique(array_merge($prior,$ids)));sort($ids,SORT_NUMERIC);
@@ -94,8 +97,34 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }
         }catch(Throwable $e){self::$browser_frontend_registered=false;}
     }
+    /** Native do_location returns before its hooks when the selection/queue is empty.
+     * Observe missing locations in the actual request after rendering. A nonempty
+     * selection without render hooks remains unresolved, including custom layouts. */
+    private static function browser_complete_unobserved_locations(): void {
+        $module=self::$browser_frontend_module;
+        if(!$module)return;
+        try {
+            $manager=$module->get_locations_manager();
+            $conditions=$module->get_conditions_manager();
+            foreach($manager->get_locations() as $location=>$settings){
+                if(!is_string($location)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$location)||
+                    isset(self::$browser_frontend_locations[$location]))continue;
+                $row=['expected'=>[],'printed'=>[],'complete'=>false,'selection_complete'=>false,'invocation'=>'unobserved'];
+                try {
+                    $selected=$conditions->get_documents_for_location($location);
+                    $queued=$manager->get_documents_for_location($location);
+                    if(is_array($selected)&&is_array($queued)&&!$selected&&!$queued){
+                        $row['selection_complete']=true;$row['complete']=true;
+                        $row['invocation']='not_required_empty_selection';
+                    }
+                }catch(Throwable $e){/* incomplete native selection is not exclusion */}
+                self::$browser_frontend_locations[$location]=$row;
+            }
+        }catch(Throwable $e){/* retain only completed native evidence */}
+    }
     public static function browser_emit_frontend_locations() {
-        if(!self::$browser_frontend_registered||is_admin()||is_preview()||is_feed()||is_404())return;
+        if(!self::$browser_frontend_registered||is_admin()||is_preview()||is_feed()||is_404()||(function_exists('is_user_logged_in')&&is_user_logged_in()))return;
+        self::browser_complete_unobserved_locations();
         // Public template IDs already occur in Elementor markup. No credentials, rules,
         // private content or writes are exposed by this diagnostic-only marker.
         $json=wp_json_encode(['contract'=>'mad4b.elementor-location-evidence.v1','rendered_at'=>gmdate('c'),'locations'=>self::$browser_frontend_locations],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);

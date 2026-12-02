@@ -33,13 +33,14 @@ function is_404(){return false;}
 function add_action($name,$callback,$priority=10,$argc=1){$GLOBALS['hooks'][$name]=$callback;}
 function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
 class BrowserLocationsManagerFixture {
- public function get_locations(){return ['header'=>[],'footer'=>[]];}
+ public function get_locations(){return ['header'=>[],'footer'=>[],'empty'=>[],'selected'=>[]];}
  public function get_documents_for_location($location){return [];}
  public function is_printed($location,$id){return false;}
 }
 class BrowserConditionsManagerFixture {
  public function get_documents_for_location($location){
   if($location==='header')throw new RuntimeException('native selection failed');
+  if($location==='selected')return [77=>new stdClass];
   return [];
  }
 }
@@ -60,4 +61,9 @@ preg_match('~<script[^>]*>(.*)</script>~s',$html,$matches);
 $marker=json_decode($matches[1]??'',true);
 if(($marker['locations']['header']['complete']??null)!==false||($marker['locations']['footer']['complete']??null)!==true)
  throw new RuntimeException('native error must remain unresolved while confirmed empty is complete');
-echo "browser-elementor-native-selection: PASS failure vs proven empty\n";
+if(($marker['locations']['empty']['complete']??null)!==true||
+ ($marker['locations']['empty']['invocation']??null)!=='not_required_empty_selection'||
+ ($marker['locations']['selected']['complete']??null)!==false||
+ ($marker['locations']['selected']['expected']??null)!==[])
+ throw new RuntimeException('uninvoked empty selection vs selected but unobserved');
+echo "browser-elementor-native-selection: PASS failure, proven empty and uninvoked selected location\n";
