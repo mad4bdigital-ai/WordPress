@@ -516,7 +516,12 @@ final class MAD4B_SCP_Resource_Registry {
             if($cb===['WC_Post_Data','update_post_metadata']&&$priority===10&&($entry['accepted_args']??null)===5){
                 if(in_array($postType,['product','product_variation','shop_order','shop_order_refund','shop_coupon'],true))return false;
                 $method=new ReflectionMethod('WC_Post_Data','update_post_metadata');$file=$method->getFileName();
-                if(!$method->isStatic()||!is_string($file)||hash_file('sha256',$file)!=='a74bfa9157bea491533077592c63e23e0d199e00d0b5670925bc1001a1d730e6')return false;
+                if(!$method->isStatic()||!is_string($file)||!in_array(hash_file('sha256',$file),[
+                    'a74bfa9157bea491533077592c63e23e0d199e00d0b5670925bc1001a1d730e6',
+                    // Reviewed WordPress.org WooCommerce 11.2.2: product-only
+                    // deletion and float-only rewrite, not a bounded text field.
+                    '3f83222d2bdeb715977b05c6bde5f33d9f2386ced0f0dcb62e67957231cdba24',
+                ],true))return false;
                 continue;
             }
             if(!$cb instanceof Closure)return false;
