@@ -50,6 +50,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         // Elementor saves Theme Builder rules through document metadata, independently of save_post.
         foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
             add_action($hook,array(__CLASS__,'browser_template_meta_changed'),100,4);
+        // Active kit changes invalidate every responsive plan and page receipt.
+        add_action('updated_option',array(__CLASS__,'browser_option_changed'),100,1);
+        add_action('added_option',array(__CLASS__,'browser_option_changed'),100,1);
+        add_action('deleted_option',array(__CLASS__,'browser_option_changed'),100,1);
         // Taxonomy archives and term relationships can change without save_post.
         add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
         add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
@@ -193,7 +197,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     }
     public static function browser_post_changed($id,$post,$update) {
         if(wp_is_post_revision($id)||wp_is_post_autosave($id)||($post->post_status??'')!=='publish')return;
-        if(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
+        if(self::browser_is_active_kit((int)$id))self::queue_browser_recheck('runtime_changed',0);
+        elseif(($post->post_type??'')==='elementor_library')self::queue_browser_recheck('template_changed',(int)$id);
         elseif(($family=self::browser_definition_family($post->post_type))!=='')self::queue_browser_recheck($family.'_definition_changed',0,self::browser_resource_root($family,$post->ID));
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_content_changed',(int)$id);
     }
@@ -202,16 +207,33 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         // save_post handles edits to already published content. Transitions cover
         // deletion/unpublishing and newly public routes that alter archive coverage.
         if($new_status!=='publish'&&$old_status!=='publish')return;
-        if($post->post_type==='elementor_library')self::queue_browser_recheck('template_status_changed',(int)$post->ID);
+        if(self::browser_is_active_kit((int)$post->ID))self::queue_browser_recheck('runtime_changed',0);
+        elseif($post->post_type==='elementor_library')self::queue_browser_recheck('template_status_changed',(int)$post->ID);
         elseif(($family=self::browser_definition_family($post->post_type))!=='')self::queue_browser_recheck($family.'_definition_changed',0,self::browser_resource_root($family,$post->ID));
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_status_changed',0);
     }
     public static function browser_template_meta_changed($meta_id,$post_id,$meta_key,$value) {
         // Native Elementor can persist design and display settings independently of save_post.
         if(!in_array($meta_key,['_elementor_conditions','_elementor_template_type','_elementor_data','_elementor_page_settings'],true))return;
-        $post=get_post((int)$post_id);
-        if($post&&$post->post_type==='elementor_library'&&$post->post_status==='publish')
-            self::queue_browser_recheck('template_changed',(int)$post_id);
+        $id=(int)$post_id;
+        $post=get_post($id);
+        if(!$post||wp_is_post_revision($id)||wp_is_post_autosave($id))return;
+        if(self::browser_is_active_kit($id)){
+            self::queue_browser_recheck('runtime_changed',0);return;
+        }
+        if($post->post_status!=='publish')return;
+        if($post->post_type==='elementor_library')self::queue_browser_recheck('template_changed',$id);
+        elseif(is_post_type_viewable($post->post_type))
+            self::queue_browser_recheck('public_content_changed',$id);
+    }
+    private static function browser_is_active_kit(int $id): bool {
+        if($id<1)return false;
+        // Elementor Core Kits Manager::OPTION_ACTIVE; WPML may filter the option.
+        return (int)get_option('elementor_active_kit',0)===$id;
+    }
+    public static function browser_option_changed($option): void {
+        // WordPress's generic post-commit option hooks also cover add/delete.
+        if($option==='elementor_active_kit')self::queue_browser_recheck('runtime_changed',0);
     }
     // Read Elementor's registered condition definitions, never evaluate them in REST context.
     // An unresolved condition is evidence of incomplete scope, not an exclusion.
