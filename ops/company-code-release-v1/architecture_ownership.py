@@ -23,10 +23,12 @@ def resolve(graph, contracts):
         dimension=claim.get('dimension','data' if claim['resource'].startswith(('option:','site_option:','transient:','site_transient:')) else 'code')
         if dimension not in DIMENSIONS: raise ValueError('INVALID_OWNERSHIP_DIMENSION')
         claims[(claim['resource'],dimension)].add(claim['owner_placement'])
+    claim_dimensions=defaultdict(set)
+    for resource,dimension in claims: claim_dimensions[resource].add(dimension)
     findings=[]
     for resource in sorted(set(r for r,d in claims)|set(observed)):
         roles=observed[resource]
-        dimensions={d for r,d in claims if r==resource}
+        dimensions=set(claim_dimensions[resource])
         if roles['registration'] or roles['implementation']: dimensions.add('code')
         if roles['data_write']: dimensions.add('data')
         if not dimensions: continue
@@ -145,3 +147,45 @@ def plan_reconciliation(graph, ownership):
         })
     return {'contract':'mad4b.architecture.reconciliation-plan.v1','source_commit':commit,
             'plans':plans,'coverage_complete':False,'transfer_authorized':False}
+
+
+def group_ownership_candidates(graph, ownership):
+    """Group shared implementation locations, not similarly named resources.
+    Catalog membership and plugin scope remain evidence, never owner claims.
+    """
+    if graph['source_commit'] != ownership['source_commit']:
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    commit=graph['source_commit']
+    files_meta={}; memberships=defaultdict(list); profiles={}
+    for edge in graph['edges']:
+        a,b=edge['source'],edge['target']
+        evidence=edge.get('evidence',{})
+        if edge['relation']=='CONTAINS':
+            files_meta[b]={'placement':a,'blob':evidence.get('blob')}
+        elif edge['relation']=='DECLARES_RELEASE_MEMBERSHIP':
+            memberships[b].append({'component':a,'capabilities':evidence.get('capabilities',[])})
+        elif edge['relation']=='DECLARES_PLUGIN_SCOPE':
+            profiles[a]=evidence
+    grouped=defaultdict(list)
+    for finding in ownership['findings']:
+        if len(finding['observed_placements'])<2:
+            continue
+        key=(finding['dimension'],tuple(finding['source_files']),tuple(finding['observed_placements']))
+        grouped[key].append(finding)
+    result=[]
+    for (dimension,files,placements),rows in sorted(grouped.items()):
+        blobs=[files_meta.get(f,{}).get('blob') for f in files]
+        identical=bool(blobs) and all(blobs) and len(set(blobs))==1
+        owners=sorted({o for row in rows for o in row['declared_owners']})
+        resources=sorted(row['resource'] for row in rows)
+        scopes={p:profiles[p] for p in placements if p in profiles}
+        result.append({'group_id':hashlib.sha256(json.dumps([dimension,files,placements],separators=(',',':')).encode()).hexdigest(),
+                       'dimension':dimension,'source_files':list(files),'placements':list(placements),
+                       'resources':resources,'resource_count':len(resources),'declared_owner_candidates':owners,
+                       'classification':'IDENTICAL_SOURCE_REVIEW' if identical else 'DISTINCT_SOURCE_REVIEW',
+                       'file_evidence':[{'file':f,**files_meta.get(f,{}),'release_membership':memberships[f]} for f in files],
+                       'scope_evidence':scopes,
+                       'consumer_placements':sorted({p for row in rows for p in row['consumer_placements']}),
+                       'transfer_authorized':False})
+    return {'contract':'mad4b.architecture.grouped-ownership-review.v1','source_commit':commit,
+            'groups':result,'resource_count':sum(g['resource_count'] for g in result),'transfer_authorized':False}

@@ -44,7 +44,7 @@ def build_graph(inventory, catalog, portability=None):
         owner=node('release_component',component['id'])
         for path in component['files']:
             declarations[path].add(owner)
-            edge(owner,node('source_file',path),'DECLARES_RELEASE_MEMBERSHIP')
+            edge(owner,node('source_file',path),'DECLARES_RELEASE_MEMBERSHIP',capabilities=component.get('capabilities',[]))
     for file in inventory['files']:
         path=file['path']; source=node('source_file',path)
         edge(node('placement',file['placement']),source,'CONTAINS',blob=file['blob'])
@@ -148,6 +148,9 @@ def build_graph(inventory, catalog, portability=None):
             raise ValueError('SOURCE_COMMIT_MISMATCH')
         for plugin in portability['rows']:
             source=node('placement','wp-content/plugins/'+plugin['plugin'])
+            profile=plugin.get('profile')
+            if profile and profile.get('state')=='IDENTITY_MATCH':
+                edge(source,node('plugin_scope',str(profile.get('scope') or 'UNDECLARED')),'DECLARES_PLUGIN_SCOPE',scope=profile.get('scope'),features=profile.get('features',[]),sha256=profile.get('sha256'))
             for dependency in plugin['declared_dependencies']:
                 target=node('placement','wp-content/plugins/'+dependency['plugin'])
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])

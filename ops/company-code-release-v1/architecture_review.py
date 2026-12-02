@@ -7,7 +7,7 @@ from pathlib import Path
 from architecture_inventory import inventory
 from architecture_graph import build_graph
 from architecture_impact import analyze
-from architecture_ownership import resolve, plan_reconciliation
+from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates
 from plugin_portability_review import inspect, CATALOG
 
 
@@ -34,7 +34,7 @@ def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
         claims=bind_claims(read(claims_path),commit,claims_path)
     ownership=resolve(graph,claims)
     impact=analyze(graph)
-    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
+    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
 
 def focused_review(repo, commit, symbols, cache_dir=None):
     """Discover exact source candidates on demand; never infer runtime ownership.
@@ -66,7 +66,7 @@ def focused_review(repo, commit, symbols, cache_dir=None):
     ownership=resolve(graph,{'source_commit':commit,'claims':[]})
     return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,
             'matches':matches,'state':'PARTIAL_EVIDENCE' if source['gaps'] else 'FOCUSED_EVIDENCE',
-            'inventory':source,'graph':graph,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),
+            'inventory':source,'graph':graph,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
             'repository_coverage_complete':False,'runtime_certified':False,'transfer_authorized':False}
 
 if __name__=='__main__':

@@ -67,3 +67,21 @@ class OwnershipTest(unittest.TestCase):
         self.assertFalse(plan['transfer_authorized'])
         self.assertEqual(result,m.plan_reconciliation(graph,ownership))
         with self.assertRaises(ValueError): m.plan_reconciliation({**graph,'source_commit':'b'*40},ownership)
+
+    def test_group_by_implementation_without_inventing_owner(self):
+        graph={'source_commit':'a'*40,'edges':[
+            {'source':'placement:a','target':'file:a','relation':'CONTAINS','evidence':{'blob':'same'}},
+            {'source':'placement:b','target':'file:b','relation':'CONTAINS','evidence':{'blob':'same'}},
+            {'source':'release_component:b','target':'file:b','relation':'DECLARES_RELEASE_MEMBERSHIP','evidence':{'capabilities':['pricing']}},
+            {'source':'placement:b','target':'plugin_scope:tenant-portable','relation':'DECLARES_PLUGIN_SCOPE','evidence':{'scope':'tenant-portable'}},
+            *[{'source':f,'target':r,'relation':'DEFINES_SYMBOL'} for f in ('file:a','file:b') for r in ('php_class:x','php_method:x::run')],
+            {'source':'file:a','target':'option:x','relation':'WRITES'}]}
+        owner=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        grouped=m.group_ownership_candidates(graph,owner)
+        self.assertEqual(grouped['resource_count'],2)
+        self.assertEqual(len(grouped['groups']),1)
+        g=grouped['groups'][0]
+        self.assertEqual(g['classification'],'IDENTICAL_SOURCE_REVIEW')
+        self.assertEqual(g['declared_owner_candidates'],[])
+        self.assertEqual(g['file_evidence'][1]['release_membership'][0]['capabilities'],['pricing'])
+        self.assertFalse(g['transfer_authorized'])
