@@ -31056,6 +31056,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Historical Feature 007 archive regression successor covered by GOVERNANCE-01/SECURITY-01/PLATFORM-01; CI-only.",
       "execution_note": "Exact source 98b704efa4456697ff5616cd61afe9b9df79bbdc; PHP regression PASS; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "3d0cb4b16510f182f539aa2eb44eef37b6aee9b3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_are_destination_taxonomy_query_fix.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact byte comparison against reviewed 02d91e75 proves only the header and constant advance from 0.4.141 to 0.4.142. The existing exact version successor regression rejects unrelated changes, inconsistent and duplicate versions. Four successor assertions, seven destination assertions and PHP lint passed; no runtime authority is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
+      "execution_note": "Exact source d12c56cea13132a7dc6adc4072476837e08e2283; isolated VPS request a1b3c5d7e9f10234567890abcdef3110: version successor 4/4, destination 7/7, PHP lint PASS; no site mutation."
     }
   ],
   "code_change_rules": {
