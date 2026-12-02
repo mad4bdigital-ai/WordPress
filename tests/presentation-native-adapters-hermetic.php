@@ -40,7 +40,7 @@ namespace {
   public function get_children($id,$format){return $id===9?[]:[$id+1];}
   public function get_parents($id,$format){return false;}
  }
- class RelationData {public function get_raw(){return [['id'=>3],['id'=>4]];}}
+ class RelationData {public function get_raw(){if(!empty($GLOBALS['relation_db_error'])){$GLOBALS['wpdb']=(object)['last_error'=>'fixture database error'];return [];}return [['id'=>3],['id'=>4]];}}
  class RelationManager {
   public $data;
   public function __construct(){$this->data=new RelationData;}
@@ -87,6 +87,9 @@ namespace {
  check($resolve('jetengine_query_data',$binding)['data_state']==='QUERY_ERROR','native query error');
  foreach([[3,9,'children','RELATION_EMPTY'],[3,10,'children','AVAILABLE'],[3,9,'parents','UNRESOLVED'],[4,9,'children','UNRESOLVED'],[6,9,'children','RELATION_MISSING']] as [$id,$obj,$direction,$state])
   check($resolve('jetengine_relation_data',['relation_id'=>$id,'object_id'=>$obj,'direction'=>$direction])['data_state']===$state,'relation '.$state);
+ $GLOBALS['relation_db_error']=true;
+ check($resolve('jetengine_relation_data',['relation_id'=>6,'object_id'=>9,'direction'=>'children'])['data_state']==='UNRESOLVED','relation inventory database error cannot establish absence');
+ unset($GLOBALS['relation_db_error'],$GLOBALS['wpdb']);
  $element=new Element;
  $layer=['provider'=>'jetengine_dynamic_visibility','mandatory'=>true,'binding'=>['element_instance'=>$element,'evaluate_native'=>true]];
  $gate=$c::resolve_visibility_layers($base,$ctx,[$layer]);

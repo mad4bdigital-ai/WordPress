@@ -70,3 +70,17 @@ allowed by this dedicated browser test.
 Coverage refers to observed provider scopes, not every possible filter
 combination or all providers on an arbitrary page. Neither production
 network authorization nor WPML/WooCommerce behavior is certified.
+
+## Native relations
+
+Run `seed-relations.php seed-ids.json define > relation-definition.json`
+with MAD4B_ISOLATED_NATIVE_FIXTURE=1 in the WordPress root, then in a
+separate CLI process run
+`seed-relations.php seed-ids.json relation-definition.json > relation-ids.json`.
+Install relation-observer.php as a fixture-only MU plugin (it reads the
+manifest in the WordPress root and emits only native state/count headers
+on the two synthetic relation pages). Run
+test-native-relations-e2e.mjs with MAD4B_FIXTURE_RELATION_MANIFEST pointing
+at relation-ids.json and the same isolated browser settings. The native
+relation query is the same in both pages; the current object determines
+whether two related posts or an empty relation are rendered.

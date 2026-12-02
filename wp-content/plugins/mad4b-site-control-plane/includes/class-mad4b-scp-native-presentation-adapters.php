@@ -263,7 +263,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 $data=$manager->data??null;
                 if(!$data||!is_callable([$data,'get_raw']))return self::state($base,'UNRESOLVED');
                 $definitions=$data->get_raw();
-                if(!is_array($definitions))return self::state($base,'UNRESOLVED');
+                global $wpdb;
+                if(!empty($wpdb->last_error)||!is_array($definitions))return self::state($base,'UNRESOLVED');
                 foreach($definitions as $definition){
                     if(!is_array($definition)||!isset($definition['id']))return self::state($base,'UNRESOLVED');
                     if((string)$definition['id']===(string)$id)return self::state($base,'UNRESOLVED');
