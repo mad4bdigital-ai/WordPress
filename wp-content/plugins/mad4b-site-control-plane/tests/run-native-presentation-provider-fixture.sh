@@ -41,5 +41,5 @@ for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --so
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
 for phase in install activate verify; do
-  docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --tmpfs /fixture-wp/wp-content/uploads:rw,nosuid,nodev,size=48m,mode=1777 --entrypoint php "$php_image" /fixture-wp/test.php "$phase"
+  docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --tmpfs /fixture-wp/wp-content/uploads:rw,nosuid,nodev,size=48m,mode=1777 --entrypoint php "$php_image" -d memory_limit=384M /fixture-wp/test.php "$phase"
 done
