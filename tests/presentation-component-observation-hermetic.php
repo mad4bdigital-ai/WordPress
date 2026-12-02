@@ -105,3 +105,26 @@ $none=$packet;$none['ajax_lifecycle']=['observed'=>0,'completed'=>0,'failed'=>0,
 expect($c::normalize_ajax_observation($none)['state']==='not_observed','absence not success');
 $GLOBALS['admin']=false;expect(!$c::store_ajax_observation($a),'permission retained');
 echo "PRESENTATION_AJAX_OBSERVATION: PASS 15 count, context, privacy, replay and readback checks\n";
+
+$GLOBALS['admin']=true;
+$p=$listing;
+$p['component_instances']['listing_results']['groups'][0]=$group+['identity_qualified_count'=>2,'identity_mismatch_count'=>0,
+ 'page_context'=>['render_page'=>2,'native_page'=>2,'native_pages'=>4,'item_pages'=>[2],'unmarked_items'=>0]];
+$p['checks'][1]['status']='passed';$p['checks'][2]['status']='passed';
+$cases=[
+ ['single_page',[], 'passed'],
+ ['multi_page',['item_pages'=>[1,2]],'unknown'],
+ ['unresolved',['native_page'=>3],'unknown'],
+ ['unresolved',['native_pages'=>1],'unknown'],
+ ['unresolved',['unmarked_items'=>1],'unknown'],
+ ['unresolved',['render_page'=>null],'unknown']
+];
+foreach($cases as [$state,$change,$status]){
+ $test=$p;$test['component_instances']['listing_results']['groups'][0]['page_context']=array_replace($p['component_instances']['listing_results']['groups'][0]['page_context'],$change);
+ $test['checks'][1]['status']=$status;$test['checks'][2]['status']=$status;
+ $r=$c::normalize_component_observation($test)['listing_results'];
+ expect($r['complete']&&$r['groups'][0]['page_context_state']===$state&&$r['groups'][0]['status']===$status,'page context '.$state);
+}
+$bad=$p;$bad['component_instances']['listing_results']['groups'][0]['page_context']['item_pages']=[2,2];
+expect($c::normalize_component_observation($bad)===null,'duplicate page evidence rejected');
+echo "PRESENTATION_LISTING_PAGE_CONTEXT: PASS 7 server cases\n";

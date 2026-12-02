@@ -178,8 +178,30 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 if(!is_bool($row[$key]??null))return null;
                 $clean[$key]=$row[$key];
             }
+            $page_state='legacy';
+            if(array_key_exists('page_context',$row)){
+                $p=$row['page_context'];$pages=$p['item_pages']??null;
+                if(!is_array($p)||!is_array($pages)||!array_is_list($pages)||count($pages)>250||
+                   !is_int($p['unmarked_items']??null)||$p['unmarked_items']<0||
+                   $p['unmarked_items']>$clean['result_count']+$clean['static_count'])return null;
+                foreach(['render_page','native_page','native_pages'] as $key)
+                    if(!array_key_exists($key,$p)||($p[$key]!==null&&(!is_int($p[$key])||$p[$key]<1||$p[$key]>1000000)))return null;
+                $previous=0;
+                foreach($pages as $page){if(!is_int($page)||$page<=$previous||$page>1000000)return null;$previous=$page;}
+                if(count($pages)>$clean['result_count']+$clean['static_count']-$p['unmarked_items'])return null;
+                if($p['render_page']!==null||$p['native_page']!==null||$p['native_pages']!==null||$pages){
+                    if($p['render_page']===null||$p['unmarked_items']>0||$clean['unqualified_count']>0||
+                       ($p['native_page']!==null&&$p['native_page']!==$p['render_page'])||
+                       ($p['native_pages']!==null&&$p['render_page']>$p['native_pages']))$page_state='unresolved';
+                    elseif(count($pages)>1||($pages&&$pages!==[$p['render_page']]))$page_state='multi_page';
+                    elseif(!$clean['empty_marker']&&$clean['result_count']>0&&count($pages)!==1)$page_state='unresolved';
+                    else $page_state='single_page';
+                }
+                $clean['page_context']=array_intersect_key($p,array_flip(['render_page','native_page','native_pages','item_pages','unmarked_items']));
+            }
+            $clean['page_context_state']=$page_state;
             $status='unknown';
-            if($raw['settled']&&$clean['query_id']!==null&&$clean['marker_query_id']===$clean['query_id']&&
+            if(in_array($page_state,['legacy','single_page'],true)&&$raw['settled']&&$clean['query_id']!==null&&$clean['marker_query_id']===$clean['query_id']&&
                 $clean['query_count']!==null&&$clean['unqualified_count']===0&&!$clean['conflicting_loop_counts']){
                 if($clean['empty_marker'])$status=($clean['result_count']||$clean['static_count'])?'failed':($clean['query_count']===0?'passed':'unknown');
                 elseif($clean['loop_count']!==null)$status=$clean['result_count']===$clean['loop_count']?'passed':'failed';

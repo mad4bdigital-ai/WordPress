@@ -12,11 +12,19 @@ export function collectListingResults(maxGrids=250){
   const children=[...grid.children].filter(e=>e.classList.contains('jet-listing-grid__item')&&!e.matches('.slick-cloned,.swiper-slide-duplicate'));
   let results=0,staticItems=0,unqualified=0,identityQualified=0,identityMismatch=0;
   const loopCounts=new Set();
+  const renderPage=integer(grid.getAttribute('data-mad4b-listing-render-page'),1);
+  const nativePage=integer(grid.getAttribute('data-page'),1);
+  const nativePages=integer(grid.getAttribute('data-pages'),1);
+  const itemPages=new Set();
+  let unmarkedPages=0;
   for(const item of children){
    const kind=item.getAttribute('data-mad4b-listing-item-kind');
    const count=integer(item.getAttribute('data-mad4b-listing-loop-count'));
    if(count===null||!['result','static'].includes(kind)){unqualified++;continue;}
    loopCounts.add(count);
+   const itemPage=integer(item.getAttribute('data-mad4b-listing-item-page'),1);
+   if(itemPage===null)unmarkedPages++;else itemPages.add(itemPage);
+
    if(kind==='result'){
     results++;
     const position=integer(item.getAttribute('data-mad4b-listing-result-position'),1);
@@ -35,14 +43,29 @@ export function collectListingResults(maxGrids=250){
    loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
    result_count:results,static_count:staticItems,unqualified_count:unqualified,
    identity_qualified_count:identityQualified,identity_mismatch_count:identityMismatch,
+   page_context:{render_page:renderPage,native_page:nativePage,native_pages:nativePages,
+    item_pages:[...itemPages].sort((a,b)=>a-b),unmarked_items:unmarkedPages},
    empty_marker:grid.classList.contains('jet-listing-not-found')});
  }
  return {contract:'mad4b.listing-result-observation.v1',complete:grids.length<=maxGrids,groups:rows};
 }
 
+// Older count-only packets remain readable. A page marker, when present,
+ // is bound to a single native render; appended/mixed pages require their own evidence.
+export function listingPageContext(row){
+ const p=row.page_context;
+ if(!p)return 'legacy';
+ if(p.render_page===null&&p.native_page===null&&p.native_pages===null&&!p.item_pages.length)return 'legacy';
+ if(p.render_page===null||p.unmarked_items>0||row.unqualified_count>0)return 'unresolved';
+ if(p.native_page!==null&&p.native_page!==p.render_page)return 'unresolved';
+ if(p.native_pages!==null&&p.render_page>p.native_pages)return 'unresolved';
+ if(p.item_pages.length>1||p.item_pages.some(x=>x!==p.render_page))return 'multi_page';
+ if(!row.empty_marker&&row.result_count>0&&p.item_pages.length!==1)return 'unresolved';
+ return 'single_page';
+}
 export function compareListingResult(row,settled=true){
  if(!settled||row.query_id===null||row.marker_query_id!==row.query_id||row.query_count===null||
-  row.unqualified_count>0||row.conflicting_loop_counts)return 'unknown';
+  row.unqualified_count>0||row.conflicting_loop_counts||!['legacy','single_page'].includes(listingPageContext(row)))return 'unknown';
  if(row.empty_marker){
   if(row.result_count||row.static_count)return 'failed';
   return row.query_count===0?'passed':'unknown';

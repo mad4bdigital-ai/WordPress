@@ -43,7 +43,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
         $query=MAD4B_SCP_Native_Presentation_Adapters::listing_query_instance($renderer,$ordinal);
         MAD4B_SCP_Native_Presentation_Adapters::discard_listing_observation($renderer);
         if(($receipt['state']??null)!=='COUNT_OBSERVED'||($receipt['count_matches']??null)!==true)return $attributes;
-        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query];
+        $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
+        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page===false?null:$page];
+        if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
         return $attributes;
@@ -62,7 +64,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 $id=self::public_identity($item,self::$loops[$renderer]['query']);
                 $ids[]=$id;
             }
-            self::$loops[$renderer]=['count'=>$count,'identities'=>$ids,'position'=>0,'query'=>self::$loops[$renderer]['query']];
+            self::$loops[$renderer]=['count'=>$count,'identities'=>$ids,'position'=>0,'query'=>self::$loops[$renderer]['query'],'page'=>self::$loops[$renderer]['page']??null];
         }
         return $items;
     }
@@ -134,6 +136,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(!is_int($count)||!is_bool($static))return $attributes;
         $attributes['data-mad4b-listing-item-kind']=$static?'static':'result';
         $attributes['data-mad4b-listing-loop-count']=(string)$count;
+        if(is_int(self::$loops[$renderer]['page']??null))$attributes['data-mad4b-listing-item-page']=(string)self::$loops[$renderer]['page'];
         if(!$static){
             $loop=self::$loops[$renderer];
             $position=$loop['position'];

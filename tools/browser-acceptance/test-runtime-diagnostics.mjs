@@ -324,3 +324,21 @@ try{
  assert(!JSON.stringify(groups).includes('data-post-id'));
 }finally{delete globalThis.document;}
 console.log('PASS published post identity, order, substitutions, static exclusion and incomplete evidence');
+
+const pageMarkers={...markers,'data-page':'2','data-pages':'4','data-mad4b-listing-render-page':'2'};
+const pageItem=(page)=>item('result','2',false,{'data-mad4b-listing-item-page':String(page)});
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(pageMarkers,[pageItem(2),pageItem(2)]),
+ listingGrid(pageMarkers,[pageItem(1),pageItem(2)]),
+ listingGrid(pageMarkers,[pageItem(2),item('result','2')]),
+ listingGrid({...pageMarkers,'data-page':'3'},[pageItem(2),pageItem(2)]),
+ listingGrid({...pageMarkers,'data-pages':'1'},[pageItem(2),pageItem(2)]),
+ listingGrid(pageMarkers,[pageItem(2)]),
+ listingGrid({...pageMarkers,'data-mad4b-query-result-count':'0'},[],true)
+]};
+try{
+ const rows=collectListingResults().groups;
+ assert.deepEqual(rows.map(x=>compareListingResult(x)),['passed','unknown','unknown','unknown','unknown','failed','passed']);
+ assert.deepEqual(rows[1].page_context.item_pages,[1,2]);
+}finally{delete globalThis.document;}
+console.log('PASS single-page parity, mixed pages, missing markers, stale page, bounds and empty results');
