@@ -386,6 +386,70 @@ def registered_first_party_add_owner(ref, path, src, ability_name):
                           re.escape(ability_name) + r"['\"]\s*,", body))
 
 
+# A deliberately bounded lexical proof for the first-party static
+# registrar -> private helper -> WordPress registration pattern. Unknown
+# PHP syntax stays a conservative source candidate, never a grant.
+PHP_OWNER_TOKEN = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|\#[^\n]*|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\$[A-Za-z_]\w*|[A-Za-z_]\w*|::|=>|[^\s]"""
+)
+
+
+def registered_static_delegate_owner(src, ability_name):
+    if "<<<" in src:
+        return False  # heredoc/nowdoc needs a full PHP parser
+    tokens = [m.group() for m in PHP_OWNER_TOKEN.finditer(src)
+              if not m.group().startswith(("//", "/*", "#"))]
+    # One class in this bounded proof prevents accidental cross-class linking.
+    if tokens.count("class") != 1 or "trait" in tokens or "interface" in tokens:
+        return False
+    def matching(start, opening, closing):
+        depth = 0
+        for i in range(start, len(tokens)):
+            depth += (tokens[i] == opening) - (tokens[i] == closing)
+            if depth == 0:
+                return i
+        return None
+    methods = {}
+    for i in range(2, len(tokens)-3):
+        if tokens[i] != "function" or tokens[i-1] != "static" or tokens[i-2] not in ("public", "private"):
+            continue
+        name = tokens[i+1]
+        if tokens[i+2] != "(" or name in methods:
+            return False
+        end = matching(i+2, "(", ")")
+        if end is None or end+1 >= len(tokens):
+            return False
+        if tokens[end+1] != "{":
+            continue
+        last = matching(end+1, "{", "}")
+        if last is None:
+            return False
+        methods[name] = (tokens[i-2], tokens[i+3:end], tokens[end+2:last])
+    registrar = methods.get("register_abilities")
+    if not registrar or registrar[0] != "public":
+        return False
+    def contains(haystack, needle):
+        return any(haystack[i:i+len(needle)] == needle
+                   for i in range(len(haystack)-len(needle)+1))
+    for name, (visibility, params, body) in methods.items():
+        if visibility != "private" or not params or not re.fullmatch(r"\$[A-Za-z_]\w*", params[0]):
+            continue
+        param = params[0]
+        # Narrow dataflow: the same first parameter must flow unchanged into
+        # the first WP registration argument; reject writes or aliasing.
+        if not contains(body, ["wp_register_ability", "(", param, ","]):
+            continue
+        uses = [i for i, v in enumerate(body) if v == param]
+        if any(body[max(0,i-1):i] != ["("] or
+               body[i-2:i-1] not in (["wp_register_ability"], ["wp_has_ability"])
+               for i in uses):
+            continue
+        for literal in ("'" + ability_name + "'", '"' + ability_name + '"'):
+            if contains(registrar[2], ["self", "::", name, "(", literal, ","]):
+                return True
+    return False
+
+
 def registered_ability_owner(ref, ability):
     """Prove a distinct registered Ability still exists elsewhere in Git.
 
@@ -397,7 +461,7 @@ def registered_ability_owner(ref, ability):
     if not ability.startswith("ability:mad4b/"):
         return None
     identifier_value = ability[len("ability:"):]
-    needle = "'" + identifier_value + "'"
+    owners = set()
     hits = git("grep", "-l", "-F", "-e", identifier_value,
                ref, "--", PLUGIN + "includes/", checked=False)
     if hits.returncode not in (0, 1):
@@ -409,17 +473,18 @@ def registered_ability_owner(ref, ability):
         src = git_text(ref, path)
         if not src:
             continue
-        if registered_first_party_add_owner(ref, path, src, identifier_value):
-            return path
+        if (registered_first_party_add_owner(ref, path, src, identifier_value)
+                or registered_static_delegate_owner(src, identifier_value)):
+            owners.add(path)
         if re.search(r"wp_register_ability\s*\(\s*['\"]" +
                      re.escape(identifier_value) + r"['\"]", src):
-            return path
+            owners.add(path)
         for const_name in re.findall(
                 r"\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*['\"]" +
                 re.escape(identifier_value) + r"['\"]\s*;", src):
             if re.search(r"wp_register_ability\s*\(\s*(?:self|static)::" +
                          re.escape(const_name) + r"\b", src):
-                return path
+                owners.add(path)
             # The first-party Adapter Base delegates literal/constant
             # registrations through $this->add_ability(...), ultimately
             # calling wp_register_ability($name). Only recognize a constant
@@ -428,10 +493,10 @@ def registered_ability_owner(ref, ability):
             if (re.search(r"\bfunction\s+register_abilities\s*\(", src)
                     and re.search(r"\$this->add_ability\s*\(\s*(?:self|static)::" +
                                   re.escape(const_name) + r"\b", src)):
-                return path
+                owners.add(path)
             if registered_constant_map_owner(src, const_name):
-                return path
-    return None
+                owners.add(path)
+    return next(iter(owners)) if len(owners) == 1 else None
 
 
 def is_reviewed_runtime_path(path, coverage):
@@ -504,9 +569,10 @@ def new_source_ids(base, head, changed, preserve_reviewed=frozenset()):
         # tests and controls. An older registered owner can explain why a
         # reference is NOT new, but cannot silently erase a reviewed
         # capability entry or its independent test obligation.
-        if (cap.startswith("ability:") and cap not in preserve_reviewed
-                and registered_ability_owner(base, cap)):
-            added.pop(cap)
+        if cap.startswith("ability:") and cap not in preserve_reviewed:
+            owner = registered_ability_owner(base, cap)
+            if owner and owner != added[cap] and owner == registered_ability_owner(head, cap):
+                added.pop(cap)
     return old, new, added, removed
 
 
@@ -752,6 +818,13 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
     for capability, path in sorted(added.items()):
         rule = classify(path, capability, coverage)
         rec = next((x for x in reviews if x.get("id") == capability), None)
+        if (capability.startswith("ability:") and rec is not None
+                and rec == old_review_rows.get(capability)):
+            owner = registered_ability_owner(base, capability)
+            if owner and owner != path and owner == registered_ability_owner(head, capability):
+                owner_rule = classify(owner, capability, coverage)
+                rule = {**rule, "controls": sorted(set(rule["controls"]) | set(owner_rule["controls"])),
+                        "risk": "P0" if "P0" in (rule["risk"], owner_rule["risk"]) else rule["risk"]}
         missing = []
         if rec is None:
             missing = ["reviewed_coverage_missing"]
