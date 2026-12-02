@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.9
+ * Version: 0.1.10
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -16,6 +16,7 @@ add_action('plugins_loaded', static function (): void {
     if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
     if (did_action('init') || did_action('rest_api_init')) return;
     require_once __DIR__.'/modules/compat/shared-product-core-loader.php';
+    require_once __DIR__.'/modules/commerce/100-global-offers-lab.php';
 }, 7);
 
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
@@ -114,7 +115,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.9';
+ public const VERSION='0.1.10';
  public static function installed():bool {return true;}
 }
 

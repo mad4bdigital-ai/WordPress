@@ -3,6 +3,7 @@
  * Domain capabilities shared by UI, REST, generators and workers.
  */
 defined('ABSPATH')||exit;
+if (!class_exists('MAD4B_Lifecycle_Access',false)) {
 final class MAD4B_Lifecycle_Access {
  const VERSION='20261106.2';
  public static function can(string $cap,?int $id=null):bool {
@@ -89,3 +90,4 @@ final class MAD4B_Lifecycle_Access {
  }
 }
 MAD4B_Lifecycle_Access::boot();
+}

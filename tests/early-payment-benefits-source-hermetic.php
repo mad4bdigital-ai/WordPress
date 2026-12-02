@@ -9,6 +9,7 @@ namespace Commerce\Composition {
 }
 namespace {
  define('ABSPATH',__DIR__);
+ define('WP_PLUGIN_DIR',dirname(__DIR__).'/wp-content/plugins');
  class WP_Error {function __construct(public string $code){}}
  class WC_Order {
  public array $meta=[];public int $writes=0,$notes=0;
