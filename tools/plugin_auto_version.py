@@ -26,6 +26,11 @@ def main():
     for slug in gate.changed_plugins(args.base, head):
         old, _ = gate.version(args.base, str(ROOT / slug))
         current, main = gate.version(head, str(ROOT / slug))
+        if gate.legacy_compatibility(args.base, head, slug):
+            if not old or old != current or not main:
+                raise SystemExit(f"{slug}: legacy compatibility source must preserve its historical version")
+            print(f"{slug}: legacy compatibility only; no new release")
+            continue
         if not main:
             raise SystemExit(f"{slug}: no numeric plugin main header; manual review required")
         old_parts = gate.historical_parts(old)
