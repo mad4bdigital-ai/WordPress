@@ -216,6 +216,20 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
         $emit('php_callable_site','CALLABLE_CANDIDATE',$line,$target,$extra+['caller'=>$caller,'call_kind'=>$kind]);
     };
 
+    // Fingerprint the lexical declaration through its actual scope terminator.
+    // Ignore whitespace/comments, retain token kinds and literal bytes.
+    // Attributes and other file-level context remain separate review concerns.
+    $finishCallable=static function($scope,$end)use(&$out,$tokens){
+        if(($scope['kind']??null)!=='function'||!isset($scope['definition_index'],$scope['start_index']))return;
+        $index=$scope['definition_index'];$start=$scope['start_index'];
+        if($end<$start||$out[$index]['literal']!==$scope['name'])return;
+        $material=[];
+        for($k=$start;$k<=$end;$k++){
+            $token=$tokens[$k];$material[]=is_array($token)?[token_name($token[0]),$token[1]]:$token;
+        }
+        $out[$index]['callable_token_sha256']=hash('sha256',serialize($material));
+        $out[$index]['callable_extent']='LEXICAL_TOKEN_CANDIDATE';
+    };
     for ($i=0,$n=count($tokens);$i<$n;$i++) {
         $t=$tokens[$i]; $next=$tokens[$i+1]??null; $prev=$tokens[$i-1]??null;
         if ($t==='{') {
@@ -227,11 +241,12 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
         }
         if (is_array($t)&&in_array($t[0],[T_CURLY_OPEN,T_DOLLAR_OPEN_CURLY_BRACES],true)) { $depth++; continue; }
         if ($t==='}') {
+            $finishCallable($scopes[$depth]??[],$i);
             unset($scopes[$depth]);
             if (isset($namespaceScopes[$depth])) { $namespace=$namespaceScopes[$depth]; unset($namespaceScopes[$depth]); $imports=$importScopes[$depth]??['class'=>[],'function'=>[]];unset($importScopes[$depth]);$importUncertain=$importUncertainScopes[$depth]??false;unset($importUncertainScopes[$depth]); }
             $depth=max(0,$depth-1); continue;
         }
-        if ($t===';') { $pending=null; continue; }
+        if ($t===';') { $finishCallable($pending??[],$i); $pending=null; continue; }
         if (!is_array($t)) continue;
         $caller=null;$class=null;
         foreach(array_reverse($scopes,true) as $active){
@@ -319,7 +334,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
             $j=$i+1;
             if ($text($tokens[$j]??null)==='&') $j++;
             $name=$tokens[$j]??null;
-            $scope=$scopes[$depth]??null;$functionName=null;$methodClass=null;
+            $scope=$scopes[$depth]??null;$functionName=null;$methodClass=null;$definitionIndex=null;
             if ($isName($name)&&$name[0]===T_STRING&&($tokens[$j+1]??null)==='(') {
                 if (($scope['kind']??null)==='class') {
                     $methodClass=$scope['name'];
@@ -333,6 +348,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                 }
             }
             if($functionName!==null){
+                $definitionIndex=count($out)-1;
                 $params=architecture_split($tokens,')',$j+2);
                 foreach($params??[] as $param){
                     $k=0;if(($param[0]??null)==='?')$k++;
@@ -348,6 +364,12 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
             if($functionName===null&&$caller!==null)$site($t[2],$caller,'UNRESOLVED',null,['reason'=>'CLOSURE_SCOPE']);
             // Named methods and closures can contain nested scopes. Abstract methods have no body.
             $pending=['kind'=>'function','name'=>$functionName,'class'=>$methodClass];
+            if($definitionIndex!==null){
+                $start=$i;
+                while($start>0&&is_array($tokens[$start-1])&&in_array($tokens[$start-1][0],[T_PUBLIC,T_PROTECTED,T_PRIVATE,T_STATIC,T_FINAL,T_ABSTRACT],true))--$start;
+                $pending['definition_index']=$definitionIndex;
+                $pending['start_index']=$start;
+            }
             continue;
         }
         if (in_array($t[0],[T_INCLUDE,T_INCLUDE_ONCE,T_REQUIRE,T_REQUIRE_ONCE],true)) {
