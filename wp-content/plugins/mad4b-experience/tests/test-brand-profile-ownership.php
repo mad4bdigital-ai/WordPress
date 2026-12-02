@@ -1,9 +1,9 @@
 <?php
 /** Exercise the real profile owner, historical adapter and native resolver in independent processes. */
 $mode=$argv[1]??'standalone';
-if(!in_array($mode,['standalone','legacy-first','experience-first','native-first','late-standalone','missing','disabled','existing'],true))exit(2);
+if(!in_array($mode,['standalone','standalone-no-commerce','legacy-first','experience-first','native-first','late-standalone','missing','disabled','existing'],true))exit(2);
 define('ABSPATH',__DIR__);
-define('MAD4B_COMMERCE_RUNTIME_ENABLED',$mode!=='disabled');
+define('MAD4B_COMMERCE_RUNTIME_ENABLED',!in_array($mode,['disabled','standalone-no-commerce'],true));
 define('DAY_IN_SECONDS',86400);
 $plugins=dirname(__DIR__,2);
 $tmp=$mode==='missing'?sys_get_temp_dir().'/mad4b-missing-brand-'.bin2hex(random_bytes(8)):null;
@@ -69,6 +69,13 @@ if($mode==='missing'){
             check(count(array_merge(...array_values($GLOBALS['hooks'][$h]??[])))===1,'single registration '.$h);
         }
         $params=company_brand_preview_parameters('wayfa',time()+600);
+        if($mode==='standalone-no-commerce'){
+            check(!company_brand_preview_parameters_valid($params),'existing preview admission not expanded');
+            $_GET=$params;
+            check(company_brand_context()['preview']===false&&company_brand_context()['profile']==='custom','local display independent; signed preview policy unchanged');
+            require $legacy;
+            check((new ReflectionFunction('company_brand_context'))->getFileName()===$owner,'legacy disabled does not replace local owner');
+        }else{
         check(company_brand_preview_parameters_valid($params),'signed preview preserved');
         $invalid=$params;$invalid['company_brand_token']=str_repeat('0',64);
         check(!company_brand_preview_parameters_valid($invalid),'forged preview denied');
@@ -76,6 +83,7 @@ if($mode==='missing'){
         check(company_brand_context()['preview']===true&&company_brand_context()['profile']==='wayfa','preview context preserved');
         $_GET=$invalid;
         check(company_brand_context()['preview']===false&&company_brand_context()['profile']==='custom','invalid preview cannot replace local profile');
+        }
     }
 }
 echo "PASS $mode\n";

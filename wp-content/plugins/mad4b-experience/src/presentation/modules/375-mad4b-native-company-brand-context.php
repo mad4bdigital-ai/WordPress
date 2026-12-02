@@ -169,8 +169,9 @@ $mad4b_brand_select_provider=static function(): void {
     if (!MAD4B_Presentation_Experience::enabled('company-brand-context')) return;
     $options=get_option('look-and-feel',[]);
     $legacyProfile=is_array($options)&&array_key_exists('company_brand_profile',$options);
-    $previewRequested=isset($_GET['company_brand_preview'])||isset($_GET['company_brand_token']);
-    if (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED && ($legacyProfile || $previewRequested)) {
+    $previewRequested=(defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+        && (isset($_GET['company_brand_preview'])||isset($_GET['company_brand_token']));
+    if ($legacyProfile || $previewRequested) {
         $provider=__DIR__.'/company-brand-context.php';
         if (is_readable($provider)) require_once $provider;
         if (function_exists('company_brand_context')) return;

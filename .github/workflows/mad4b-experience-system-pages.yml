@@ -52,7 +52,7 @@ jobs:
       - name: Verify full brand profile ownership and historical adapter
         run: |
           set -eu
-          for mode in standalone legacy-first experience-first native-first late-standalone missing disabled existing; do
+          for mode in standalone standalone-no-commerce legacy-first experience-first native-first late-standalone missing disabled existing; do
             php wp-content/plugins/mad4b-experience/tests/test-brand-profile-ownership.php "$mode"
           done
       - name: Verify native header assets and selective Elementor CSS revision
