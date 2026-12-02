@@ -41,4 +41,18 @@ check_cache('rate_limit_backend_unavailable'===$cls::status()['ajax_rate_limit_m
 define('MAD4B_SCP_EXTERNAL_WAF_RATE_LIMIT_VERIFIED',true);
 $status=$cls::status();
 check_cache('external_waf_attested'===$status['ajax_rate_limit_mode']&&!$status['atomic_increment_proven'],'site-neutral WAF configuration remains passive evidence');
+// A provider which returns false without a distinct native miss result must
+// never qualify absence merely because its class names look familiar.
+class Fixture_Unqualified_Native_Cache {}
+class_alias('Fixture_Unqualified_Native_Cache','LiteSpeed\\Object_Cache');
+class WP_Object_Cache {}
+$GLOBALS['wp_object_cache']=new WP_Object_Cache();
+$GLOBALS['memtest_persistent']=true;
+$unqualified=$cls::observe_native_post_meta_absence(101);
+check_cache($unqualified['state']==='PROVIDER_MISS_SEMANTICS_UNQUALIFIED'
+    && !$unqualified['backend_absence_observed'] && !$unqualified['authorizing']
+    && !$unqualified['provider_receipt_verified']
+    && in_array('last_get_missed',$unqualified['missing_observation_methods'],true),
+    'missing native read semantics cannot certify a cache miss');
+check_cache($cls::observe_native_post_meta_absence(0)['state']==='UNQUALIFIED_PROVIDER','invalid owner remains unqualified');
 echo "PASS Memcached/LSMCD passive diagnostics and staging-only ephemeral acceptance\n";
