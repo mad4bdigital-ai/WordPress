@@ -10,7 +10,8 @@ in this fixture directory.
    the fresh WordPress installation. Set WP_ENVIRONMENT_TYPE to local and
    both WordPress URLs to the fixture origin.
 2. Copy observer.php into wp-content/mu-plugins. Copy the current
-   native-presentation-adapters, native-query-consumers,
+   native-presentation-adapters, trait-mad4b-scp-native-responsive-observation,
+   native-query-consumers,
    locale-experience-alerts and presentation-browser-evidence PHP classes
    from Site Control Plane into the fixture's observer directory.
 3. From the WordPress root run

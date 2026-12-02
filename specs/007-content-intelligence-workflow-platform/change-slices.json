@@ -10207,7 +10207,8 @@
         "tests/fixtures/native-filter-e2e/service-policy-chain-readback.php",
         "tests/fixtures/native-filter-e2e/service-policy-fixture.php",
         "tests/fixtures/native-filter-e2e/service-policy-transform-fixture.php",
-        "tests/fixtures/native-filter-e2e/set-service-mode.php"
+        "tests/fixtures/native-filter-e2e/set-service-mode.php",
+        "tests/fixtures/native-filter-e2e/destination-ranking-policy-readback.php"
       ],
       "authorizing": false,
       "production_authorized": false
@@ -10274,7 +10275,8 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-expression-intelligence-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-plain-projection-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-native-capture-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-native-capture-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-responsive-observation.php"
       ],
       "authorizing": false,
       "production_authorized": false
