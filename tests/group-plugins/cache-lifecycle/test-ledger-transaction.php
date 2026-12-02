@@ -1,6 +1,7 @@
 <?php
 define('ABSPATH',__DIR__);define('ARRAY_A','ARRAY_A');define('DAY_IN_SECONDS',86400);define('HOUR_IN_SECONDS',3600);
 function add_action(...$a){}function add_filter(...$a){}
+function current_user_can($capability,...$args){return false;}
 function get_option($k,$d=false){return $k==='home'?'https://fixture.invalid':$d;}
 function wp_parse_url($s,$component=-1){return parse_url($s,$component);}
 function wp_generate_uuid4(){static $n=0;return 'fixture-'.++$n;}
