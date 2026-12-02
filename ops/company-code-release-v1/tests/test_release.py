@@ -2120,6 +2120,9 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
         catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
         component = next(c for c in catalog["components"]
                          if c["id"] == "mad4b-platform-native-tour-gallery-owner")
+        experience = next(c for c in catalog["components"]
+                          if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
+        component = {**component, "files": component["files"] + experience["files"]}
         def read(path):
             local = root / path
             return local.read_bytes() if local.is_file() else subprocess.check_output(
@@ -2157,6 +2160,9 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
         catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
         component = next(c for c in catalog["components"]
                          if c["id"] == "mad4b-platform-native-presentation-module-owner")
+        experience = next(c for c in catalog["components"]
+                          if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
+        component = {**component, "files": component["files"] + experience["files"]}
         def read(path):
             local = root / path
             return local.read_bytes() if local.is_file() else subprocess.check_output(

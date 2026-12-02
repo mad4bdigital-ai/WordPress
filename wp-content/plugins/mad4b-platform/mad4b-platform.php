@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.13
+ * Version: 0.2.14
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.13';
+ public const VERSION='0.2.14';
  public static function installed():bool {return true;}
 }
 
@@ -86,6 +86,12 @@ add_action('plugins_loaded',static function():void {
 require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
 if (class_exists('MAD4B_Native_Tour_Navigation_Loader_V1', false))
     add_action('plugins_loaded', [MAD4B_Native_Tour_Navigation_Loader_V1::class, 'boot'], 8);
+
+// Media integrity is a shared service, not a gallery rendering dependency.
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php';
+    if(is_readable($loader)){require_once $loader;MAD4B_Local_Media_Integrity_Loader_V1::boot();}
+},7);
 
 // Optional separately catalogued gallery component.
 add_action('plugins_loaded', static function (): void {

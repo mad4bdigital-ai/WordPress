@@ -28,7 +28,9 @@
     "visitor-switchers-locale",
     "company-brand-context",
     "header-context-assets",
-    "elementor-css-revision"
+    "elementor-css-revision",
+    "tour-navigation",
+    "tour-gallery"
   ],
   "groups": {
     "presentation": 15,

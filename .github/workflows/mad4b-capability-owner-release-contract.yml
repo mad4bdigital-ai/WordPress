@@ -48,6 +48,11 @@ jobs:
           for mode in inactive canonical-first platform-first partial external late-inactive late-canonical; do
             php tests/mad4b-company-policy-provider-hermetic.php "$mode" || exit 1
           done
+      - name: Shared local media owner handoff
+        run: |
+          for mode in service-first mu-first platform-first existing missing; do
+            php tests/mad4b-media-integrity-owner-hermetic.php "$mode" || exit 1
+          done
       - name: Syntax and import boundary
         run: |
           python -m py_compile \

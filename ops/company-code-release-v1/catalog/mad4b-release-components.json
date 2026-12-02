@@ -169,21 +169,34 @@
       "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-3-20261112.js",
       "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/class-mad4b-tour-contents-widget.php",
       "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.js",
-      "wp-content/plugins/mad4b-experience/mad4b-experience.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/class-mad4b-native-tour-navigation-loader.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-safe-tour-context.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-itinerary-route-navigator-v1.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-itinerary-route-elementor-widget-v1.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-tour-contents-widget.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/class-mad4b-tour-contents-widget.php",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-itinerary-route-v1-2-20261112.css",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-itinerary-route-v1-3-20261112.js",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
-      "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-tour-toc-native-20261118-mobile-layout.js"
+      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.js"
       ],
       "capabilities": [
         "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-experience-tour-navigation-gallery-owner",
+      "files": [
+        "wp-content/plugins/mad4b-experience/mad4b-experience.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/class-mad4b-native-tour-navigation-loader.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-safe-tour-context.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-itinerary-route-navigator-v1.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-itinerary-route-elementor-widget-v1.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/mad4b-tour-contents-widget.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/class-mad4b-tour-contents-widget.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-itinerary-route-v1-2-20261112.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-itinerary-route-v1-3-20261112.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-tour-toc-native-20261118-mobile-layout.js",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/class-mad4b-experience-tour-gallery-loader.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js"
+      ],
+      "capabilities": [
+        "tour-navigation",
+        "tour-gallery"
       ]
     },
     {
@@ -192,13 +205,12 @@
         "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-tour-gallery-loader.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-gallery-resolution-engine.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-media-visual-lineage-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/services/media-integrity/mad4b-gallery-resolution-engine.php",
+        "wp-content/plugins/mad4b-platform/modules/services/media-integrity/mad4b-media-visual-lineage-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js",
-        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php",
-        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/class-mad4b-experience-tour-gallery-loader.php",
-        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php",
-        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
-        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js"
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php"
       ],
       "capabilities": [
         "native-presentation-module-owner"
