@@ -359,6 +359,59 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return array( 'post_id' => absint( $input['post_id'] ), 'edit_mode' => get_post_meta( absint( $input['post_id'] ), '_elementor_edit_mode', true ), 'template_type' => get_post_meta( absint( $input['post_id'] ), '_elementor_template_type', true ), 'version' => get_post_meta( absint( $input['post_id'] ), '_elementor_version', true ), 'page_settings' => get_post_meta( absint( $input['post_id'] ), '_elementor_page_settings', true ), 'sha256' => $document['sha256'], 'elements' => $document['elements'] );
 	}
 
+    /**
+     * Optional internal provider for derived-content preview. The caller owns
+     * request setup, write authority and persistence. This is not browser evidence.
+     */
+    public static function native_plain_projection(int $id,string $expected_sha256,string $expected_language): array {
+        $base=['contract'=>'mad4b.elementor.native-plain-projection.v1','post_id'=>$id,
+            'mutation_performed'=>false,'authorizing'=>false,'browser_verified'=>false];
+        $fail=static function($reason)use($base){return $base+['state'=>'unresolved','reason'=>$reason];};
+        if($id<1||!preg_match('/^[a-f0-9]{64}$/D',$expected_sha256)||!class_exists('Elementor\\Plugin',false))
+            return $fail('provider_unavailable_or_invalid_input');
+        try {
+            $post=get_post($id);$raw=get_post_meta($id,'_elementor_data',true);
+            if(!$post||get_post_meta($id,'_elementor_edit_mode',true)!=='builder'||!is_string($raw)||
+                !hash_equals($expected_sha256,hash('sha256',$raw))||!is_array(json_decode($raw,true)))
+                return $fail('document_preimage_changed');
+            $authority=MAD4B_SCP_Language_Authority::resolve_default_language();
+            $language=MAD4B_SCP_Language_Authority::document_context($id,$authority);
+            $key=MAD4B_SCP_Language_Authority::language_key($expected_language);
+            if($key===null||($language['state']??'')!=='resolved'||
+                MAD4B_SCP_Language_Authority::language_key($language['language'])!==$key)
+                return $fail('document_language_unresolved');
+            $active=$authority['provider']==='wpml'?apply_filters('wpml_current_language',null):
+                ($authority['provider']==='polylang'&&function_exists('pll_current_language')?
+                    pll_current_language('slug'):$authority['language']);
+            if(MAD4B_SCP_Language_Authority::language_key($active)!==$key)
+                return $fail('active_language_mismatch');
+            $plugin=\Elementor\Plugin::$instance;$db=$plugin->db??null;$tags=$plugin->dynamic_tags??null;
+            if(!is_callable([$db,'get_plain_text'])||!is_callable([$tags,'get_parsing_mode'])||
+                !is_callable([$tags,'set_parsing_mode'])||!defined('Elementor\\Core\\DynamicTags\\Manager::MODE_REMOVE'))
+                return $fail('native_plain_renderer_unavailable');
+            $content=(string)$post->post_content;$mode=$tags->get_parsing_mode();$level=ob_get_level();
+            ob_start();
+            try{
+                $tags->set_parsing_mode(\Elementor\Core\DynamicTags\Manager::MODE_REMOVE);
+                $html=$db->get_plain_text($id);
+            }finally{
+                try{$tags->set_parsing_mode($mode);}
+                finally{while(ob_get_level()>$level)ob_end_clean();}
+            }
+            $after=get_post($id);
+            if(!$after||(string)$after->post_content!==$content||get_post_meta($id,'_elementor_data',true)!==$raw||
+                MAD4B_SCP_Language_Authority::resolve_default_language()!==$authority||
+                MAD4B_SCP_Language_Authority::document_context($id,$authority)!==$language)
+                return $fail('projection_preimage_changed');
+            if(!is_string($html)||trim($html)==='')return $fail('empty_native_projection');
+            $context=class_exists('MAD4B_SCP_Presentation_Runtime_Behavior',false)?
+                MAD4B_SCP_Presentation_Runtime_Behavior::current_server_context($id):['complete'=>false,'reason'=>'runtime_context_unavailable'];
+            return $base+['state'=>'preview','html'=>$html,'document_sha256'=>$expected_sha256,
+                'projection_sha256'=>hash('sha256',$html),'language'=>$language,'render_context'=>$context,
+                'certifies_document_coverage'=>false];
+        }catch(Throwable $e){return $fail('native_projection_failed');}
+    }
+
     /** Capture on the owning site. No remote URLs, enrollment or credentials are consumed. */
     public function reconciliation_snapshot($input) {
         if (!$this->can_reconciliation_snapshot($input)) return new WP_Error('mad4b_reconcile_snapshot_denied','Document read and native inventory permission required.');
