@@ -547,6 +547,38 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     }
     /** Priority suggestions only: simple stored Include rules identify
      * candidate content types, not native display-condition resolution. */
+    /** Advisory priority expansion using the native translation identity.
+     * Missing mappings never shrink the full browser verification inventory. */
+    public static function browser_priority_template_variants(array $ids):array {
+        $variants=[];$valid=static function(int $id):bool {
+            $post=get_post($id);
+            return $post&&$post->post_type==='elementor_library'&&$post->post_status==='publish'&&$post->post_password==='';
+        };
+        foreach($ids as $id)if(is_int($id)&&$id>0&&$valid($id))$variants[$id]=$id;
+        if(!$variants||has_filter('wpml_object_id')===false)return array_values($variants);
+        try {
+            $languages=apply_filters('wpml_active_languages',null,['skip_missing'=>0]);
+            if(!is_array($languages))return array_values($variants);
+            foreach(array_values($variants) as $id){
+                $details=apply_filters('wpml_element_language_details',null,['element_id'=>$id,'element_type'=>'post_elementor_library']);
+                if(!is_object($details)||empty($details->language_code)||empty($details->trid))continue;
+                $type=get_post_meta($id,'_elementor_template_type',true);
+                if(!is_string($type)||$type==='')continue;
+                foreach($languages as $language=>$unused){
+                    if(!is_string($language)||$language==='')continue;
+                    $raw=apply_filters('wpml_object_id',$id,'elementor_library',false,$language);
+                    if((!is_string($raw)&&!is_int($raw))||!preg_match('/^[1-9][0-9]*$/D',(string)$raw)||(string)(int)$raw!==(string)$raw)continue;
+                    $target=(int)$raw;
+                    if(isset($variants[$target])||!$valid($target)||get_post_meta($target,'_elementor_template_type',true)!==$type)continue;
+                    $translated=apply_filters('wpml_element_language_details',null,['element_id'=>$target,'element_type'=>'post_elementor_library']);
+                    if(!is_object($translated)||($translated->language_code??null)!==$language||
+                       (string)($translated->trid??'')!==(string)$details->trid)continue;
+                    $variants[$target]=$target;
+                }
+            }
+        }catch(Throwable $e){/* Preserve known positive hints on provider failure. */}
+        sort($variants,SORT_NUMERIC);return array_values($variants);
+    }
     private static function browser_resource_priority(array $roots,array $observations):array {
         $types=[];$templates=[];$observedTemplates=[];
         foreach($roots as $root)foreach(($observations[$root]['consumers']??[]) as $consumer){
@@ -576,9 +608,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(is_string($url)&&$url!=='')$pages[$url]=$url;
             }
         }
-        $observedPages=MAD4B_SCP_Locale_Experience_Alerts::observed_document_pages(array_values($observedTemplates));
+        $observedVariants=self::browser_priority_template_variants(array_values($observedTemplates));
+        $observedPages=MAD4B_SCP_Locale_Experience_Alerts::observed_document_pages($observedVariants);
         return ['priority_pages'=>array_values(array_unique(array_merge($observedPages,array_values($pages)))),
-            'observed_priority_pages'=>$observedPages,'priority_template_ids'=>array_values($templates),
+            'observed_priority_pages'=>$observedPages,'observed_priority_template_ids'=>$observedVariants,'priority_template_ids'=>array_values($templates),
             'priority_post_types'=>$types,'priority_only'=>true,'priority_scope_verified'=>false];
     }
     public static function browser_queue_status() {
