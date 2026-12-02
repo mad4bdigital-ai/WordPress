@@ -71,3 +71,18 @@ function not_wrapper($x) { touch('x'); return replacement($x); }
         registration=[e for e in result['edges'] if e['relation']=='SUBSCRIBES'][0]
         self.assertEqual(registration['evidence']['lexical_guards'][0]['symbol'],'legacy')
         self.assertFalse(result['transfer_authorized'])
+
+    def test_parent_loader_and_identical_source_groups(self):
+        rows=extract("""<?php
+require_once dirname(__DIR__) . '/modules/owner.php';
+require dirname(__DIR__, 2) . '/shared.php';
+include dirname(__DIR__, $unknown) . '/shared.php';
+""")
+        paths=['wp-content/plugins/example/includes/loader.php','wp-content/plugins/example/modules/owner.php','wp-content/plugins/shared.php','wp-content/mu-plugins/owner.php']
+        files=[{'path':path,'placement':'/'.join(path.split('/')[:3]),'blob':('a' if i in (1,3) else str(i))*40,'observations':rows if i==0 else []} for i,path in enumerate(paths)]
+        result=graph.build_graph({'source_commit':'c'*40,'gaps':[],'files':files},{'components':[]})
+        targets={e['target'] for e in result['edges'] if e['relation']=='LOADS_CANDIDATE'}
+        self.assertEqual(targets,{'source_file:'+paths[1],'source_file:'+paths[2]})
+        self.assertEqual(len(result['symbol_resolution']['unresolved_loads']),1)
+        self.assertEqual(result['identical_source_groups'][0]['files'],sorted([paths[1],paths[3]]))
+        self.assertFalse(result['identical_source_groups'][0]['removal_authorized'])

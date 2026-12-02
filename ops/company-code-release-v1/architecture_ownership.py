@@ -90,6 +90,10 @@ def plan_reconciliation(graph, ownership):
                 reverse[evidence['target_file']].add(evidence['source_file'])
         elif e['relation'] in RELATIONS and e.get('evidence',{}).get('source_role')!='TEST_CANDIDATE':
             by_file[a].add(b)
+    identical_by_file=defaultdict(list)
+    for group in graph.get('identical_source_groups',[]):
+        for path in group['files']:
+            identical_by_file['source_file:'+path].append(group)
     plans=[]
     for finding in ownership['findings']:
         state=finding['classification']
@@ -118,6 +122,8 @@ def plan_reconciliation(graph, ownership):
         if entry.get('compatibility_bridge_candidates'): blockers.append('COMPATIBILITY_BEHAVIOR_UNVERIFIED')
         if dimension in ('shared_contract','compatibility_bridge'): blockers.append('SHARED_CONTRACT_REVIEW')
         if dimension=='data': blockers.append('DATA_MIGRATION_CONTRACT_UNVERIFIED')
+        identical_groups={group['blob']:group for f in files for group in identical_by_file[f]}
+        if identical_groups: blockers.append('IDENTICAL_SOURCE_LOAD_ORDER_UNVERIFIED')
         if len(affected_resources)>1: blockers.append('MIXED_FILE_RESPONSIBILITY_REVIEW')
         destination=owners[0] if len(owners)==1 and owners[0] in nodes else None
         action=('REVIEW_DATA_WRITER' if dimension=='data' else 'REVIEW_CODE_PLACEMENT') if destination and files else 'RESOLVE_OWNERSHIP'
@@ -130,6 +136,7 @@ def plan_reconciliation(graph, ownership):
             'destination_candidate':destination,'direct_consumers':sorted(consumers),
             'candidate_impacted_nodes':sorted(impacted),'candidate_impacted_placements':sorted(impacted_placements),
             'co_located_resources':affected_resources,
+            'identical_source_groups':[identical_groups[k] for k in sorted(identical_groups)],
             'compatibility_bridge_candidates':entry.get('compatibility_bridge_candidates',[]),
             'public_contracts_to_preserve':affected_resources,
             'required_verification':['SOURCE_CONTRACT','RUNTIME_ISOLATION','RUNTIME_INTEGRATION','PACKAGE_PARITY']+(['DATA_MIGRATION','ROLLBACK_READBACK'] if dimension=='data' else ['COMPATIBILITY_REGRESSION']),
