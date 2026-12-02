@@ -105,7 +105,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete'&&($check['status']??null)==='passed')$probe=true;
         }
         if(!$probe)return null;
-        $rows=[];$seen=[];$identity_complete=true;
+        $rows=[];$seen=[];$identity_complete=true;$native_inventories=[];
         foreach($raw['instances'] as $row){
             if(!is_array($row))return null;
             $doc=$row['document_id']??null;$object=$row['object_id']??null;$element=$row['element_id']??null;$ordinal=$row['instance_ordinal']??null;
@@ -120,8 +120,15 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $key=hash('sha256',wp_json_encode([$doc,$element,$object,$ordinal]));
             if(isset($seen[$key]))return null;
             $seen[$key]=true;$identity_complete=$identity_complete&&$identity;
+            $binding=$row['native_binding']??null;
+            if($binding!==null){
+                if(!is_array($binding)||!$identity||!is_string($binding['component_key']??null)||
+                    !preg_match('/^[a-f0-9]{64}$/D',$binding['component_key'])||
+                    !is_string($binding['definition_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$binding['definition_digest']))return null;
+                $binding=self::qualify_native_binding($doc,$element,$binding,$native_inventories);
+            }
             $rows[]=['document_id'=>$doc,'element_id'=>$element,'object_id'=>$object,'instance_ordinal'=>$ordinal,
-                'identity_complete'=>$identity,'rendered'=>true,'visible'=>$row['visible'],
+                'identity_complete'=>$identity,'native_binding'=>$binding,'rendered'=>true,'visible'=>$row['visible'],
                 'geometry'=>['width'=>$geometry['width'],'height'=>$geometry['height']],
                 'accessibility_hidden'=>$row['accessibility_hidden']];
         }
@@ -136,6 +143,35 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
             'total'=>$raw['total'],'instances'=>$rows,'certifies_behavior'=>false];
+    }
+
+    /** An observed marker must still agree with the current native document.
+     * Matching revision is diagnostic identity, not semantic/visibility proof. */
+    private static function qualify_native_binding(int $id,string $element,array $binding,array &$inventories): array {
+        $result=['component_key'=>$binding['component_key'],'definition_digest'=>$binding['definition_digest'],
+            'state'=>'native_definition_unavailable','certifies_behavior'=>false];
+        if(!array_key_exists($id,$inventories)){
+            $inventories[$id]=null;
+            try {
+                if(class_exists('MAD4B_SCP_Presentation_Integrity_V1',false)&&function_exists('get_post')&&function_exists('get_post_meta')){
+                    $post=get_post($id);
+                    if($post&&($post->post_status??null)==='publish'){
+                        $raw=get_post_meta($id,'_elementor_data',true);
+                        $nodes=is_string($raw)?json_decode($raw,true):null;
+                        if(is_array($nodes)){
+                            $inventory=MAD4B_SCP_Presentation_Integrity_V1::document_components($id,$nodes);
+                            if($inventory['complete'])$inventories[$id]=array_column($inventory['components'],null,'component_key');
+                        }
+                    }
+                }
+            }catch(Throwable $e){}
+        }
+        if(is_array($inventories[$id])){
+            $native=$inventories[$id][$binding['component_key']]??null;
+            $result['state']=$native&&$native['element_id']===$element&&
+                hash_equals($native['definition_digest'],$binding['definition_digest'])?'current_definition_matched':'stale_or_mismatched_definition';
+        }
+        return $result;
     }
 
     /** Called under the existing browser-ingestion lock. Bounded diagnostic retention,

@@ -12,6 +12,7 @@ require_once __DIR__.'/class-mad4b-scp-locale-experience-alerts.php';
 require_once __DIR__.'/class-mad4b-scp-brand-experience-quality.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-integrity.php';
 require_once __DIR__.'/class-mad4b-scp-browser-context-coverage.php';
+require_once __DIR__.'/class-mad4b-scp-native-render-binding.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-scanning.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-reconciliation.php';
 
@@ -38,6 +39,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('admin_bar_menu', array(__CLASS__, 'admin_bar'), 95);
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('wp',array(__CLASS__,'browser_register_frontend_locations'),100);
+        add_action('wp',[MAD4B_SCP_Native_Render_Binding::class,'register'],100);
         add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
@@ -1128,7 +1130,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }
 
             if(isset($input['recheck'])){
-                $result['recheck_acknowledged']=self::ack_browser_recheck($input);
+                $ack_input=$input;
+                // A stale native marker must invalidate that viewport's receipt;
+                // preserve diagnostic ingestion without claiming current coverage.
+                foreach($component_snapshot['instances']??[] as $row)
+                    if(is_array($row['native_binding']??null)&&($row['native_binding']['state']??null)!=='current_definition_matched'){
+                        $ack_input['component_instances']['complete']=false;break;
+                    }
+                $result['recheck_acknowledged']=self::ack_browser_recheck($ack_input);
                 $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;
                 $generation=is_array($input['recheck'])?($input['recheck']['generation']??null):null;
                 $queue=(array)get_option(self::BROWSER_QUEUE,[]);
