@@ -192,6 +192,14 @@ foreach($cases as [$state,$change,$status]){
 $bad=$p;$bad['component_instances']['listing_results']['groups'][0]['page_context']['item_pages']=[2,2];
 expect($c::normalize_component_observation($bad)===null,'duplicate page evidence rejected');
 echo "PRESENTATION_LISTING_PAGE_CONTEXT: PASS 7 server cases\n";
+$combined=$p;
+$combined['component_instances']['listing_results']['initial']=true;
+$combined['component_instances']['listing_results']['lazy']=['pending'=>1,'complete'=>true];
+$combined['component_instances']['listing_results']['groups'][0]['pagination']=['native_page'=>2,'native_pages'=>4,'actual_page'=>2,'actual_pages'=>4];
+$combined['checks'][]=array_replace($p['checks'][1],['kind'=>'native_listing_pagination_parity','status'=>'passed']);
+$combined['checks'][]=array_replace($p['checks'][1],['component'=>'page','kind'=>'native_listing_lazy_pending','status'=>'unknown']);
+$r=$c::normalize_component_observation($combined)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['page_context_state']==='single_page'&&$r['groups'][0]['pagination_status']==='passed'&&$r['lazy']['pending']===1,'combined page context pagination lazy evidence');
 $joint=$p;
 $joint['component_instances']['listing_results']['initial']=true;
 $joint['component_instances']['listing_results']['lazy']=['pending'=>0,'complete'=>true];

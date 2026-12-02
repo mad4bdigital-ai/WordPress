@@ -35,7 +35,7 @@ if($mode==='form-scope-discovery'){
  $GLOBALS['scope_data'][801]=[['id'=>'short','elType'=>'widget','widgetType'=>'shortcode','settings'=>['shortcode'=>'[fluentform id="6"]']]];
  $expect('.elementor-801 .elementor-element-short'.$suffix);
  $GLOBALS['scope_data'][801][0]['settings']['__dynamic__']['shortcode']='dynamic';$expect('');
- echo 'FORM_SCOPE_DISCOVERY_PASS 9 cases'.PHP_EOL;exit(0);
+ echo json_encode(['mode'=>'form-scope-discovery','passed'=>true,'cases'=>9]).PHP_EOL;exit(0);
 }
 if(str_starts_with($mode,'stay-provider-')){
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
