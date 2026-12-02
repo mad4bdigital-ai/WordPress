@@ -10255,6 +10255,46 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation and its scope; no new control or live execution permission is created.",
       "execution_note": "Exact source at 4f356cfcb8e4e3f573afc5967432f2d50ce621d6, VPS request bfb71478374148df81fcb6cc01c82e8c: selected hermetic tests passed, no live site mutation."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-visibility-observation.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Reviewed extracted methods: complete body matches preceding adapter at 489bbc6e2c^ after trimming outer whitespace. Native nested panel checks preserve exact panel and query object identities, registered option predicates, context digest and completed sequence binding, and decline unresolved or unsupported operands. Direct fixture passed native visibility, eight tab gate and ten query gate cases. No additional deployment authority or live route proof.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation; no live execution permission or new authorization is created.",
+      "execution_note": "Exact source 94f43118607d732cba7cc987ecf8eec82de630e2, VPS request bd3a28bf3d244cb4a1ae836bdf0014aa: native adapter, consumer, responsive tests and trait PHP lint passed; no live mutation."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-wp-policy-observation.php",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php",
+        "tests/presentation-native-query-consumers-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Reviewed native scope observation trait: request-local WeakMap, typed term/post query identities, ordered retained scope, native endpoint and exact sequence binding, single consumption, rejection of duplicate or unfinished observations, no SQL or pagination certification. Direct fixtures passed WP provider scope, native endpoint identity, nested, duplicate, reset, mismatch and renderer binding. No live scope or authorization is certified.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation; no live execution permission or new authorization is created.",
+      "execution_note": "Exact source 94f43118607d732cba7cc987ecf8eec82de630e2, VPS request bd3a28bf3d244cb4a1ae836bdf0014aa: native adapter, consumer, responsive tests and trait PHP lint passed; no live mutation."
     }
   ],
   "lifecycle": [],
@@ -30358,6 +30398,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation and its scope; no new control or live execution permission is created.",
       "execution_note": "Exact source at 4f356cfcb8e4e3f573afc5967432f2d50ce621d6, VPS request bfb71478374148df81fcb6cc01c82e8c: selected hermetic tests passed, no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-visibility-observation.php",
+      "source_blob_sha": "7071ba7ad4bd2bbd7eb82ed9d2f6a7d38354921e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Reviewed extracted methods: complete body matches preceding adapter at 489bbc6e2c^ after trimming outer whitespace. Native nested panel checks preserve exact panel and query object identities, registered option predicates, context digest and completed sequence binding, and decline unresolved or unsupported operands. Direct fixture passed native visibility, eight tab gate and ten query gate cases. No additional deployment authority or live route proof.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation; no live execution permission or new authorization is created.",
+      "execution_note": "Exact source 94f43118607d732cba7cc987ecf8eec82de630e2, VPS request bd3a28bf3d244cb4a1ae836bdf0014aa: native adapter, consumer, responsive tests and trait PHP lint passed; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-wp-policy-observation.php",
+      "source_blob_sha": "2baa77bd9f5a7bfbdba1bf0f62f8933a7b4e2f0d",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php",
+        "tests/presentation-native-query-consumers-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Reviewed native scope observation trait: request-local WeakMap, typed term/post query identities, ordered retained scope, native endpoint and exact sequence binding, single consumption, rejection of duplicate or unfinished observations, no SQL or pagination certification. Direct fixtures passed WP provider scope, native endpoint identity, nested, duplicate, reset, mismatch and renderer binding. No live scope or authorization is certified.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation; no live execution permission or new authorization is created.",
+      "execution_note": "Exact source 94f43118607d732cba7cc987ecf8eec82de630e2, VPS request bd3a28bf3d244cb4a1ae836bdf0014aa: native adapter, consumer, responsive tests and trait PHP lint passed; no live mutation."
     }
   ],
   "code_change_rules": {
