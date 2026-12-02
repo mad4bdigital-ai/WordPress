@@ -44,3 +44,10 @@ add_action('plugins_loaded',static function():void{
     require_once $loader;
     MAD4B_Native_Contact_Presentation_Loader_V1::boot();
 },32);
+
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/includes/class-mad4b-native-contact-delivery-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Contact_Delivery_Loader_V1::boot();
+},33);

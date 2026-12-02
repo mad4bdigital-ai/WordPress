@@ -209,6 +209,16 @@
       "capabilities": [
         "native-presentation-module-owner"
       ]
+    },
+    {
+      "id": "mad4b-platform-native-contact-delivery-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-contact-delivery-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/contact/form-delivery.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
     }
   ]
 }
