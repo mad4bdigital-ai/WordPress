@@ -283,6 +283,7 @@ final class MAD4B_SCP_Runtime_Release_Set {
             'installed_adapter_runtime_compatible' => $adapter_compatible,
             'installed_adapter_version_gate' => false,
             'installed_adapter_compatibility_observation' => $adapter_observation,
+            'installed_adapter_version_relationship' => self::adapter_version_relationship($current_adapter,$target_adapter,$adapter_observation),
             'release_pair_current' => $ready,
 			'runtime_readback' => $readback,
 			'ready' => $ready,
@@ -624,6 +625,26 @@ final class MAD4B_SCP_Runtime_Release_Set {
 			&& ! empty( $profile['critical_files'] )
 			&& ! empty( $profile['runtime_classes'] );
 	}
+
+    /** Compare release identity separately from observed compatibility.
+     * This report cannot approve a release, alter an update plan, or grant writes. */
+    public static function adapter_version_relationship(string $installed,string $target,array $observation):array {
+        $compatible=($observation['read_runtime_ready']??null)===true;
+        $relation='unknown';
+        if($installed==='')$relation='not_observed';
+        elseif($target==='')$relation='no_release_target';
+        elseif(hash_equals($installed,$target))$relation='exact_version';
+        elseif(preg_match('/^[0-9]+(?:\.[0-9]+){2}$/D',$installed)&&preg_match('/^[0-9]+(?:\.[0-9]+){2}$/D',$target)){
+            $order=version_compare($installed,$target);
+            $relation=$order>0?'newer_than_target':($order<0?'older_than_target':'different_version_notation');
+        }else $relation='different_version_unordered';
+        return ['contract'=>'mad4b.adapter-version-relationship.v1',
+            'installed_version'=>$installed,'release_target_version'=>$target,
+            'relationship'=>$relation,'read_runtime_compatible'=>$compatible,
+            'state'=>$compatible?'compatible_runtime':'runtime_capabilities_unverified',
+            'version_gate'=>false,'release_identity_verified'=>false,
+            'write_authorized'=>false,'mutation_performed'=>false];
+    }
 
     public static function installed_adapter_observation() {
         return class_exists( 'MAD4B_SCP_Dependency_Manager', false )
