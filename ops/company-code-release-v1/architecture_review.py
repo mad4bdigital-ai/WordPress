@@ -11,6 +11,17 @@ from architecture_ownership import resolve
 from plugin_portability_review import inspect, CATALOG
 
 
+def bind_claims(document, commit, path):
+    if not isinstance(document,dict) or not isinstance(document.get('claims'),list):
+        raise ValueError('INVALID_OWNERSHIP_CONTRACT')
+    if 'source_commit' in document and document['source_commit'] != commit:
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    for claim in document['claims']:
+        if not isinstance(claim,dict) or any(not isinstance(claim.get(k),str) or not claim[k].strip() for k in ('resource','owner_placement')):
+            raise ValueError('INVALID_OWNERSHIP_CLAIM')
+    return {**document,'source_commit':commit,'provenance':{'kind':'GIT_TRACKED_CONTRACT','path':path,'source_commit':commit}}
+
+
 def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
     source=inventory(repo,commit,cache_dir=cache_dir,progress=progress)
     portability=inspect(repo,commit)
@@ -20,10 +31,10 @@ def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
     graph=build_graph(source,catalog,portability)
     claims={'source_commit':commit,'claims':[]}
     if claims_path:
-        claims=read(claims_path)
+        claims=bind_claims(read(claims_path),commit,claims_path)
     ownership=resolve(graph,claims)
     impact=analyze(graph)
-    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
+    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
 
 def focused_review(repo, commit, symbols, cache_dir=None):
     """Discover exact source candidates on demand; never infer runtime ownership.
