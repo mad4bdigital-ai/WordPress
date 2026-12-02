@@ -84,8 +84,11 @@ ok('native plugin loads original WPML owner without MU bootstrap',class_exists($
 foreach($GLOBALS['hooks']['plugins_loaded'][15]??[] as $loader)$loader();
 $owners=['MAD4B_Elementor_Localization_V1','MAD4B_Elementor_Style_Parity_V1','MAD4B_WPML_ContentJob_Adapter','MAD4B_WPML_Translation_Need_V1','MAD4B_WPML_Technical_Copy_V1','MAD4B_WPML_Section_Content_Jobs'];
 foreach($owners as $owner)ok('native owner loaded '.$owner,class_exists($owner,false));
+// Other native owners (for example gallery) may share the hook priority.
+$before_hooks=$GLOBALS['hooks'];
 foreach($GLOBALS['hooks']['plugins_loaded'][15]??[] as $loader)$loader();
-ok('native loader idempotent',count($GLOBALS['hooks']['plugins_loaded'][30]??[])===1);
+$localization_boots=array_filter($GLOBALS['hooks']['plugins_loaded'][30]??[],static fn($callback)=>$callback===['MAD4B_Elementor_Localization_V1','boot']);
+ok('native loader idempotent',count($localization_boots)===1&&$GLOBALS['hooks']===$before_hooks);
 
 foreach($GLOBALS['hooks']['plugins_loaded'][60]??[] as $loader)$loader();
 foreach($GLOBALS['hooks']['plugins_loaded'][75]??[] as $boot)$boot();
