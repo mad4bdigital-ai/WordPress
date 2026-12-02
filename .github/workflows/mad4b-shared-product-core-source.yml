@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'packages/mad4b-shared-product-core/**'
+      - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js'
+      - 'tools/browser-acceptance/test-form6-native-tier-surface.mjs'
       - '.github/workflows/mad4b-shared-product-core-source.yml'
   workflow_dispatch:
 
@@ -36,6 +38,8 @@ jobs:
           coverage: none
       - name: Validate frozen-source provenance
         run: python3 packages/mad4b-shared-product-core/tests/verify-snapshot.py
+      - name: Verify Form 6 native tier and Rate fallback surfaces
+        run: node tools/browser-acceptance/test-form6-native-tier-surface.mjs
       - name: PHP syntax lint for full package
         run: |
           find packages/mad4b-shared-product-core/mu-plugins -type f -name '*.php' -print0 |

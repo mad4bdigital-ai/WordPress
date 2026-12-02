@@ -59,6 +59,104 @@
   const raw=cfg.ratePricingBasisChoices?.[String(rate)];
   return Array.isArray(raw)?['single','double','triple'].filter(x=>raw.includes(x)):[];
  };
+ // The original Elementor price rows are the primary price-tier control
+ // while expanded. Do not create another tier choice or calculate money here.
+ const tierNames=['single','double','triple'];
+ const rateCardSelector='#tour_rates_accordion, #tour_rates';
+ const tierRows=()=>[...document.querySelectorAll(
+   tierNames.map(tier=>rateCardSelector.split(', ').map(region=>
+     region+' .tour-occupancy-'+tier).join(', ')).join(', ')
+ )];
+ const nativeTierInfo=node=>{
+   const rate=asRateId(node?.closest('.jet-listing-grid__item[data-post-id]')?.dataset.postId);
+   const tier=tierNames.find(k=>node?.classList.contains('tour-occupancy-'+k));
+   return rate&&tier&&pricedTiers(rate).includes(tier)?{rate,tier}:null;
+ };
+ const tierRowVisible=node=>{
+  if(!node?.isConnected||node.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
+  const rect=node.getBoundingClientRect(),style=getComputedStyle(node);
+  return rect.width>0&&rect.height>0&&style.visibility==='visible'&&
+    style.display!=='none'&&style.opacity!=='0'&&
+    (typeof node.checkVisibility!=='function'||node.checkVisibility({opacityProperty:true,visibilityProperty:true}));
+ };
+ const eligibleNativeRate=(state,rate)=>!!rate&&!state.sourcePending&&!state.sourceNeedsApply&&
+   state.sourceContext?.source==='rate'&&
+   Array.isArray(state.sourceContext.eligible_rate_ids)&&
+   state.sourceContext.eligible_rate_ids.some(id=>Number(id)===rate);
+ const nativeTierAvailable=(state,rate)=>eligibleNativeRate(state,rate)&&
+   pricedTiers(rate).every(tier=>tierRows().some(node=>{
+    const identity=nativeTierInfo(node);
+    return identity?.rate===rate&&identity.tier===tier&&tierRowVisible(node);
+   }));
+ const nativeRateButtonsCover=(state)=>{
+  const ids=(state.sourceContext?.eligible_rate_ids||[]).map(asRateId);
+  if(!ids.length||ids.some(rate=>!eligibleNativeRate(state,rate)))return false;
+  const buttons=[...document.querySelectorAll(
+    '#tour_rates_accordion .mad4b-rate-header-select,'+
+    '#tour_rates .mad4b-rate-header-select'
+  )];
+  return ids.every(rate=>buttons.some(node=>asRateId(node.dataset.rateId)===rate&&
+    !node.disabled&&node.getAttribute('aria-disabled')!=='true'&&tierRowVisible(node)));
+ };
+ function renderOriginalPriceChoices(rate,choice){
+  for(const row of tierRows()){
+   const identity=nativeTierInfo(row);
+   if(!identity){
+    row.classList.remove('mad4b-native-tier-choice','is-price-tier-selected');
+    row.removeAttribute('data-mad4b-rate-tier');row.removeAttribute('data-mad4b-rate-id');
+    row.removeAttribute('role');row.removeAttribute('aria-pressed');
+    row.removeAttribute('tabindex');continue;
+   }
+   const active=identity.rate===rate&&identity.tier===choice;
+   row.classList.add('mad4b-native-tier-choice');
+   row.classList.toggle('is-price-tier-selected',active);
+   row.dataset.mad4bRateTier=identity.tier;
+   row.dataset.mad4bRateId=String(identity.rate);
+   row.setAttribute('role','button');row.setAttribute('tabindex','0');
+   row.setAttribute('aria-pressed',String(active));
+   row.setAttribute('aria-label',
+     (language==='ar'?'اختر فئة سعر ':'Choose ')+
+     (messages[language]?.[identity.tier]||messages.en[identity.tier])+
+     (language==='ar'?' للفرد':' price per person'));
+  }
+ }
+ function chooseOriginalPriceTier(node){
+  const identity=nativeTierInfo(node);
+  if(!identity||!tierRowVisible(node))return;
+  if(!cfg.rateChoices?.some(x=>Number(x.id)===identity.rate))return;
+  const candidates=[...forms].filter(x=>states.has(x)&&tierRowVisible(x));
+  // A card outside a Form 6 cannot unambiguously choose between multiple forms.
+  if(candidates.length!==1)return;
+  const form=candidates[0],state=states.get(form);
+  if(!eligibleNativeRate(state,identity.rate)||!appliedDateReadyForQuote(form)||
+     effectivePricingMode(state)!=='existing_rates')return;
+  const current=asRateId(broker.getSnapshot().selectedRateId);
+  if(current!==identity.rate){
+   document.dispatchEvent(new CustomEvent('rate-selection-request',{
+    detail:{tourId:Number(cfg.tourId),rateId:identity.rate,remove:false}
+   }));
+  }
+  // The original broker must actually accept the requested Rate.
+  if(asRateId(broker.getSnapshot().selectedRateId)!==identity.rate)return;
+  // An explicit click on the existing original price card is the only source
+  // of this tier choice; never silently preselect a retail price on Rate change.
+  state.lastPricingRate=identity.rate;
+  state.occupancy.value=identity.tier;
+  renderOriginalPriceChoices(identity.rate,identity.tier);
+  state.occupancy.dispatchEvent(new Event('change',{bubbles:true}));
+  schedule(form);
+ }
+ document.addEventListener('click',e=>{
+  const row=e.target.closest?.('.mad4b-native-tier-choice');
+  if(!row||e.target.closest('a,button,input,textarea,select,summary'))return;
+  chooseOriginalPriceTier(row);
+ });
+ document.addEventListener('keydown',e=>{
+  if(!['Enter',' '].includes(e.key)||e.repeat)return;
+  const row=e.target.closest?.('.mad4b-native-tier-choice');
+  if(!row||e.target!==row)return;
+  e.preventDefault();chooseOriginalPriceTier(row);
+ });
  // Accommodation comes from MU Presentation source policy, not an
  // unconditional Fluent Form field or the presence of a Tour Rate.
  function hasAccommodation(rate){
@@ -71,7 +169,14 @@
   const hasPricingChoice=!!(rate&&available.length);
   // Price tier comes from the authenticated server's Rate presentation,
   // independently from whether any accommodation stages are configured.
-  state.occupancyLabel.hidden=!hasPricingChoice;
+  renderOriginalPriceChoices(rate,state.occupancy.value);
+  const originalCardOwnsTier=hasPricingChoice&&nativeTierAvailable(state,rate)&&
+    [...forms].filter(x=>states.has(x)&&tierRowVisible(x)&&appliedDateReadyForQuote(x)).length===1&&
+    [...forms].filter(x=>states.has(x)&&tierRowVisible(x)).length===1;
+  state.occupancyLabel.hidden=!hasPricingChoice||originalCardOwnsTier;
+  if(state.occupancyLabel.hidden)
+   state.occupancyLabel.style.setProperty('display','none','important');
+  else state.occupancyLabel.style.removeProperty('display');
   state.occupancy.disabled=!hasPricingChoice;
   for(const option of state.occupancy.options) {
    if(!option.value)continue;
@@ -91,6 +196,8 @@
   state.lastPricingRate=rate;
   state.panel.dataset.accommodation=realStay?'linked':'none';
   state.panel.dataset.pricingBasis=hasPricingChoice?'selectable':'unavailable';
+  state.panel.dataset.tierChoiceSurface=originalCardOwnsTier?'native_rate_card':'form_fallback';
+  renderOriginalPriceChoices(rate,state.occupancy.value);
  }
  function selectedStays(snapshot,rate,state){
    const row=(snapshot.rates||[]).find(x=>x.rateId===rate);
@@ -742,8 +849,15 @@
     }));
     return;
   }
-  if(state.rateRow)state.rateRow.hidden=state.sourcePending||
-    sourceMode!=='existing_rates'||state.rateSelect.options.length<=1;
+  if(state.rateRow) {
+    // The original Select Rate action owns Rate selection when available.
+    // Keep the form selector as a fallback for lazy/absent native cards.
+    state.rateRow.hidden=state.sourcePending||
+      sourceMode!=='existing_rates'||state.rateSelect.options.length<=1||
+      (appliedDateReadyForQuote(form)&&nativeRateButtonsCover(state));
+    if(state.rateRow.hidden)state.rateRow.style.setProperty('display','none','important');
+    else state.rateRow.style.removeProperty('display');
+  }
   if(state.rateSelect && state.sourceContext){
    const allowed=new Set((state.sourceContext.eligible_rate_ids||[]).map(String));
    for(const option of state.rateSelect.options){
@@ -1214,6 +1328,17 @@
  }
  document.addEventListener('shared-presentation-form-projected',e=>{if(e.target?.matches?.('form.fluent_form_6'))schedule(e.target);});
  document.addEventListener('shared-presentation-selection-changed',()=>{for(const form of forms)if(form.isConnected)schedule(form);});
+ // JetTabs visibility and JetEngine's lazy Rate grid determine which tier
+ // surface is available. Only refresh existing form controllers.
+ const refreshTierSurfaces=()=>{for(const form of forms)if(form.isConnected)schedule(form);};
+ document.addEventListener('click',event=>{
+   if(event.target.closest?.('#tour_rates_accordion .jet-toggle__control,'+
+      '#tour_rates .jet-toggle__control'))
+    setTimeout(refreshTierSurfaces,390);
+ });
+ ['jet-filter-content-rendered','jet-engine/listing-grid/after-lazy-load',
+  'shared-presentation-rehydration-requested'].forEach(type=>
+   document.addEventListener(type,refreshTierSurfaces));
  // Market, passport and selected-country preferences are server owned.
  // On a persisted change, invalidate the stable quote signature and re-quote.
  // Never infer market pricing or converted amounts from the browser.
