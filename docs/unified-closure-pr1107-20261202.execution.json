@@ -481,6 +481,20 @@
           "receipt_digest": "sha256:76688c1ba506e8b136144977283407d7f0ea45e284f8999932249c429a9ab8a2",
           "independent_readback": "Historical recovery package version 0.4.130 versus candidate 0.4.142. Line multiset containment is advisory, not behavioral equivalence; missing paths require ownership and replacement review.",
           "next_action": "Review 24 absent paths for successor owner/fixtures and 161 semantic deltas. Do not treat 65 line-containment cases as accepted behavior."
+        },
+        {
+          "candidate_sha": "f63749b725273a62d8b1acaf6deb6a1a7813aa2a",
+          "scope": "Candidate replacement-owner discovery for all 24 missing historical source paths",
+          "receipt_ids": [
+            "6765d4c9d8b64975abfc78d265a75c52"
+          ],
+          "result_counts": {
+            "missing_path_pairs_examined": 24
+          },
+          "artifact_directory": "/tmp/pr1113-workspace-inventory-cj_vm0ha",
+          "receipt_digest": "sha256:88392c0b2298a1e4ee8a2fe7db0fa7cd0676ba576e48cef8cadf4b3a97e9df03",
+          "independent_readback": "Name-token matching and declaration symbol hits identify possible portfolio host evidence ownership transfer, Experience brand context, FCP observability and provider shared-meta parity. No candidate accepted solely on similarity. Four paths have no filename candidates at chosen threshold.",
+          "next_action": "Read exact old/new behaviors and verify owner transfer and replacement tests; examine unmatched CIMD, skills paging and commerce policy files."
         }
       ],
       "blocker": null,
@@ -864,6 +878,13 @@
           "artifact_directory": "/tmp/pr1113-readiness-72c36ee3.4IQvVx",
           "receipt_digest": "sha256:447f4e4c6a4bbce3d4347f5f23691123c78ab1097b6a930bea0ce4e617884853",
           "independent_readback": "JSON exact head/base and zero uncovered; non-authorizing; no independent owner approval."
+        },
+        {
+          "candidate_sha": "f63749b725273a62d8b1acaf6deb6a1a7813aa2a",
+          "scope": "Readiness after launcher remediation",
+          "result": "NOT_VERIFIED",
+          "blocker": "Exact-head readiness request refused by execution safety checks; no bypass.",
+          "next_action": "Obtain exact-head readiness evidence through approved workflow before marking C02 complete."
         }
       ],
       "blocker": null,
@@ -958,6 +979,26 @@
           "source_review": "Stage includes in disposable package directory and grant read/traverse only to fixture copy; preserve original checkout modes, readonly mount, no network, unprivileged user. No change to live authorization or runtime. Consulted upstream addyosmani debugging-and-error-recovery skill.",
           "blocker": "Post-fix VPS synchronization and original fixture rerun request refused by execution safety checks; no bypass. Definition/settings acceptance and new-head coverage not yet verified.",
           "next_action": "Run both original fixtures on exact fixed head using approved runner; confirm original checkout permissions, then re-evaluate coverage and provider matrix."
+        },
+        {
+          "candidate_sha": "f63749b725273a62d8b1acaf6deb6a1a7813aa2a",
+          "scope": "Verify permission remediation on original private checkout and real native JetEngine 3.8.15 with isolated WordPress/MariaDB",
+          "receipt_ids": [
+            "02d72743c08c4111a8ba02118e14ef9a",
+            "2e999ee438cf4424b669bf28f5c91a7f",
+            "5b57eb45715c4dc9bb02dc24869dce0f",
+            "391ada7962bf4690a861a5a767a775b0"
+          ],
+          "result_counts": {
+            "native_definition_assertions_pass": 255,
+            "native_settings_assertions_pass": 119,
+            "failed": 0,
+            "definition_contexts": 7,
+            "field_types": 21,
+            "settings_and_modules": 19
+          },
+          "independent_readback": "Both original runners exit 0; definition receipt recovered without replay. Exact rollback, stale rejection, nested field save, idempotency, option value preservation and protected settings passed. Checkout directory modes 0700 and adapter file 0600 preserved, tracked worktree clean. Prior launcher failure resolved. Native repeater 20 assertions on earlier head, cumulative 394. No live data or production authorization.",
+          "next_action": "Complete real concurrency, distributed cache, custom storage and mixed provider version acceptance; no claim D01 or D04 fully closed."
         }
       ],
       "blocker": null,
