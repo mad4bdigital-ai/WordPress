@@ -22,3 +22,12 @@ class ConfigurationReviewTest(unittest.TestCase):
         r=review_configuration(self.graph,self.snapshot,self.identity)
         self.assertTrue(all(x['state']=='AMBIGUOUS_OR_LABEL_ONLY' for x in r['jet_definitions']))
         self.assertEqual(len(r['templates'][0]['field_references'][0]['definition_candidates']),2)
+
+    def test_local_option_sources_and_unknown_extensions(self):
+        self.snapshot['jet_definition_families']={'glossary':[{'identity':'Choices','local_id':'7','glossary_option_count':3}], 'query':[{'identity':'Lookup','local_id':'8'}], 'post_type':[{'identity':'tour','identity_kind':'slug','local_id':'9','field_types':{'choice':'select'},'option_sources':{'choice':{'source':'glossary','glossary_id':'7'},'missing':{'source':'query','query_id':'99'},'extension':{'source':'future_provider'},'query':{'source':'query','query_id':'8'}}}]}
+        r=review_configuration(self.graph,self.snapshot,self.identity)
+        self.assertEqual(r['option_source_counts'],{'LOCAL_REFERENCE_MATCH':2,'LOCAL_REFERENCE_UNRESOLVED':1,'EXTENSION_SOURCE_REVIEW':1})
+        self.assertTrue(all(not x['cross_site_identity_verified'] for x in r['option_source_links']))
+        self.snapshot['jet_definition_families']['glossary']*=2
+        r=review_configuration(self.graph,self.snapshot,self.identity)
+        self.assertEqual(r['option_source_counts']['AMBIGUOUS_LOCAL_REFERENCE'],1)

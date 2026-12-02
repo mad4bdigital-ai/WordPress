@@ -25,7 +25,8 @@ def review_configuration(graph, snapshot, identity):
         for name in sorted(registry):
             row=(observed or {}).get(name,{}) if isinstance(observed,dict) else {}
             path=row.get('source_path'); symbol='php_class:'+str(row.get('class','')); source='source_file:'+str(path); meta=files.get(source)
-            state='PROVIDER_NOT_OBSERVED'
+            state=row.get('state','PROVIDER_NOT_OBSERVED')
+            if state=='UNRESOLVED_PROVIDER': state='PROVIDER_NOT_OBSERVED'
             if row.get('state')=='REFLECTED_SOURCE':
                 if meta is None: state='SOURCE_OUTSIDE_GIT_INVENTORY'
                 elif not row.get('git_blob_candidate') or meta['blob']!=row['git_blob_candidate']: state='SOURCE_BLOB_DRIFT'
@@ -36,13 +37,17 @@ def review_configuration(graph, snapshot, identity):
                               'placement_candidate':meta['placement'] if state=='EXACT_SOURCE_PROVIDER_MATCH' else None,'transfer_authorized':False})
     families=snapshot.get('jet_definition_families'); jet=snapshot.get('jet_definitions') or {}
     collection={**(families if isinstance(families,dict) else {}),'taxonomy':jet.get('jet_taxonomies'),'meta_box':snapshot.get('jet_meta_boxes')}
+    local_definitions=defaultdict(list); option_links=[]
     for family,rows in sorted(collection.items()):
         if not isinstance(rows,list): continue
         identities=Counter(r.get('identity',r.get('slug')) for r in rows)
         for row in rows:
             name=row.get('identity',row.get('slug')); kind=row.get('identity_kind','slug' if family=='taxonomy' else 'unknown')
             state='OBSERVED_IDENTITY' if name and kind=='slug' and identities[name]==1 else 'AMBIGUOUS_OR_LABEL_ONLY'
-            rid=json.dumps([snapshot['site_uuid'],family,name,row.get('definition_sha256')],separators=(',',':'))
+            local_id=row.get('local_id')
+            if not isinstance(local_id,str) or not local_id.isdigit() or local_id.startswith('0'): local_id=None
+            rid=json.dumps([snapshot['site_uuid'],family,name,row.get('definition_sha256'),local_id],separators=(',',':'))
+            if local_id: local_definitions[(family,local_id)].append(rid)
             mapped=[]
             for field,typ in sorted((row.get('field_types') or {}).items()):
                 # The key is a candidate, not proof of a particular post ID or storage encoding.
@@ -51,7 +56,23 @@ def review_configuration(graph, snapshot, identity):
                 matches=[{'resource':d+':'+key,'source_edges':resource_edges[d+':'+key]} for d in domains if key is not None and d+':'+key in resource_edges]
                 mapped.append({'field':field,'type':typ,'source_key_candidates':matches})
                 if key is not None: fields[key].append({'definition':rid,'family':family,'name':name})
-            definitions_out.append({'identity':rid,'family':family,'name':name,'state':state,'fields':mapped,'field_inventory_observed':isinstance(row.get('field_types'),dict),'transfer_authorized':False})
+            definitions_out.append({'identity':rid,'family':family,'name':name,'state':state,'local_id':local_id,'native_status':row.get('native_status'),'glossary_option_count':row.get('glossary_option_count'),'fields':mapped,'option_sources_observed':isinstance(row.get('option_sources'),dict) or row.get('option_sources')==[],'field_inventory_observed':isinstance(row.get('field_types'),dict),'transfer_authorized':False})
+            sources=row.get('option_sources')
+            if isinstance(sources,dict):
+                for field,desc in sorted(sources.items()):
+                    option_links.append({'definition':rid,'field':field,'declaration':desc})
+    taxonomies=snapshot.get('taxonomies') or {}
+    for link in option_links:
+        desc=link['declaration']; source=desc.get('source'); target=None; candidates=[]
+        if source in ('glossary','query'):
+            target=desc.get(source+'_id'); candidates=local_definitions.get((source,target),[])
+            state='LOCAL_REFERENCE_MATCH' if len(candidates)==1 else 'AMBIGUOUS_LOCAL_REFERENCE' if candidates else 'LOCAL_REFERENCE_UNRESOLVED'
+        elif source=='taxonomy':
+            target=desc.get('taxonomy'); state='REGISTERED_TAXONOMY_MATCH' if target in taxonomies else 'LOCAL_REFERENCE_UNRESOLVED'
+        elif source in ('manual','manual_bulk'): state='STORED_MANUAL_DECLARATION'
+        elif source is None: state='SOURCE_UNSPECIFIED'
+        else: state='EXTENSION_SOURCE_REVIEW'
+        link.update(reference_state=state,local_reference=target,definition_candidates=candidates,effective_options_verified=False,cross_site_identity_verified=False,transfer_authorized=False)
     registered={(r['kind'],r['name']):r for r in providers}
     for row in snapshot.get('resources',[]):
         if row.get('type')!='elementor_library': continue
@@ -71,4 +92,4 @@ def review_configuration(graph, snapshot, identity):
     policy=snapshot.get('wpml_translation_policy') or {}; translations=[]
     for key,value in sorted((policy.get('custom_fields_translation') or {}).items()):
         translations.append({'field':key,'policy_value':value,'definition_candidates':fields.get(key,[]),'source_key_candidates':[d+':'+key for d in ('post_meta_key','term_meta_key') if d+':'+key in resource_edges],'ownership_verified':False})
-    return {'contract':'mad4b.architecture.configuration-review.v1','source_commit':graph['source_commit'],'identity':{k:identity[k] for k in ('site_uuid','origin','environment')},'snapshot_sha256':hashlib.sha256(json.dumps(snapshot,sort_keys=True,separators=(',',':')).encode()).hexdigest(),'provider_counts':dict(counts),'providers':providers,'jet_definitions':definitions_out,'templates':bindings,'wpml':{'languages':snapshot.get('languages'),'default_language':snapshot.get('default_language'),'field_policies':translations},'coverage':{'jet_families_observed':isinstance(families,dict),'elementor_registry_observed':availability,'glossary_definitions_verified':False,'effective_display_conditions_verified':False,'option_sources_verified':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.configuration-review.v1','source_commit':graph['source_commit'],'identity':{k:identity[k] for k in ('site_uuid','origin','environment')},'snapshot_sha256':hashlib.sha256(json.dumps(snapshot,sort_keys=True,separators=(',',':')).encode()).hexdigest(),'provider_counts':dict(counts),'providers':providers,'jet_definitions':definitions_out,'option_source_links':option_links,'option_source_counts':dict(Counter(x['reference_state'] for x in option_links)),'templates':bindings,'wpml':{'languages':snapshot.get('languages'),'default_language':snapshot.get('default_language'),'field_policies':translations},'coverage':{'jet_families_observed':isinstance(families,dict),'elementor_registry_observed':availability,'glossary_definitions_verified':False,'effective_display_conditions_verified':False,'option_sources_verified':False},'ownership_certified':False,'transfer_authorized':False}
