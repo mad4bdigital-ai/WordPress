@@ -524,7 +524,7 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter listing binding, append page continuity, foreign query and replacement');
 
-import {collectFilterIndexerState,filterIndexerStatus} from './filter-indexer-observation.mjs';
+import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules} from './filter-indexer-observation.mjs';
 const indexInput=(value,shown,duplicates=false)=>({value,tagName:'INPUT',isConnected:true,
  closest:()=>({querySelectorAll:()=>duplicates?[{textContent:shown},{textContent:shown}]:[{textContent:shown}]})});
 const indexOption=(value,shown)=>({value,tagName:'OPTION',isConnected:true,shown,
@@ -589,3 +589,43 @@ try{
  assert.equal(rows[7].fragment_context.groups[0].runs,2);
 }finally{delete globalThis.document;}
 console.log('PASS local fragment correlation, duplicate batches, replay, order, missing pages, foreign query, bounds and privacy');
+
+
+const ruleNode=(value,{tag='INPUT',selected=false,nested=false,marked=false,wrapped=false,disabled=false}={})=>({
+ value,tagName:tag,isConnected:true,selected,nested,marked,wrapped,disabled,
+ hasAttribute:key=>key==='disabled'&&disabled
+});
+const ruleFilter={provider:'jet-engine',queryId:'default'};
+const ruleGroup={filters:[ruleFilter],isAjaxLoading:false};
+const ruleIndex={filter:ruleFilter,isCounter:false,indexerRule:'hide',rowSelector:'.jet-filter-row',
+ currentIndexerData:{positive:3,zero:0,stringZero:'0'},
+ isSelectedItem:n=>n.node.selected,hasNonEmptyNestedItems:n=>n.node.nested};
+ruleFilter.indexer=ruleIndex;
+const ruleJq=node=>({node,length:1,hasClass:()=>node.marked,closest:()=>ruleJq(node),
+ parent:()=>({length:node.wrapped?1:0})});
+globalThis.window={JetSmartFilters:{filterGroups:{'jet-engine/default':ruleGroup}},jQuery:ruleJq};
+globalThis.document={querySelector:()=>null};
+try{
+ ruleIndex.$items={toArray:()=>[
+ ruleNode('positive'),ruleNode('zero',{marked:true}),ruleNode('zero',{selected:true}),
+ ruleNode('zero',{nested:true}),ruleNode('zero',{tag:'OPTION',marked:true,wrapped:true}),
+ ruleNode('stringZero'),ruleNode('missing',{marked:true})
+ ]};
+ let result=collectFilterIndexerRules();
+ assert.equal(result.matched,7);assert.equal(filterIndexerStatus(result),'passed');
+ assert.equal(filterIndexerStatus(collectFilterIndexerState()),'not_applicable');
+ ruleIndex.$items={toArray:()=>[ruleNode('zero',{nested:true,marked:true})]};
+ assert.equal(filterIndexerStatus(collectFilterIndexerRules()),'failed');
+ ruleIndex.indexerRule='disable';
+ ruleIndex.$items={toArray:()=>[ruleNode('zero',{tag:'OPTION',marked:true,disabled:true}),ruleNode('zero',{tag:'OPTION',selected:true})]};
+ assert.equal(filterIndexerStatus(collectFilterIndexerRules()),'passed');
+ ruleIndex.$items={toArray:()=>[ruleNode('zero',{tag:'OPTION',marked:true})]};
+ assert.equal(filterIndexerStatus(collectFilterIndexerRules()),'failed');
+ ruleGroup.isAjaxLoading=true;
+ assert.equal(filterIndexerStatus(collectFilterIndexerRules()),'unknown');
+ ruleGroup.isAjaxLoading=false;
+ ruleIndex.indexerRule='show';
+ assert.equal(filterIndexerStatus(collectFilterIndexerRules()),'not_applicable');
+ assert(!JSON.stringify(result).includes('stringZero'));
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native indexer hide/disable, selected zero, nonempty descendants, option wrapper and disabled state');
