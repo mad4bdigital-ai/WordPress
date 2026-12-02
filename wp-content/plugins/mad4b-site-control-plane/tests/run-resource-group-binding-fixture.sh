@@ -25,9 +25,17 @@ mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp -r "$s/wp-content/plugins/jet-engine" "$t/wp/wp-content/plugins/"
-for vendor in jetformbuilder woocommerce; do
-  if [ -d "$s/wp-content/plugins/$vendor" ]; then cp -r "$s/wp-content/plugins/$vendor" "$t/wp/wp-content/plugins/"; fi
-done
+profile=${MAD4B_RESOURCE_FIXTURE_PROFILE:-mixed}
+case "$profile" in
+ mixed)
+  for vendor in jetformbuilder woocommerce; do
+   if [ -d "$s/wp-content/plugins/$vendor" ]; then cp -r "$s/wp-content/plugins/$vendor" "$t/wp/wp-content/plugins/"; fi
+  done
+  bash "$p/tests/prepare-resource-fixture-providers.sh" "$t/wp/wp-content/plugins"
+  ;;
+ jetengine-only) echo "RESOURCE_FIXTURE_PROFILE: explicit JetEngine-only";;
+ *) echo "Unsupported resource fixture profile" >&2; exit 2;;
+esac
 cp "$p/tests/resource-group-binding-fixture.php" "$t/wp/test.php"
 if [ -f "$p/../mad4b-cache-lifecycle/includes/runtime.php" ]; then
   cp "$p/../mad4b-cache-lifecycle/includes/runtime.php" "$t/wp/cache-lifecycle-runtime.php"
