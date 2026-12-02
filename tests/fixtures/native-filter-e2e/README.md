@@ -84,3 +84,30 @@ test-native-relations-e2e.mjs with MAD4B_FIXTURE_RELATION_MANIFEST pointing
 at relation-ids.json and the same isolated browser settings. The native
 relation query is the same in both pages; the current object determines
 whether two related posts or an empty relation are rendered.
+
+## Native commerce language and currency context
+
+Use the isolated fixture with WPML Core configured for EN (default) and ES,
+WooCommerce, WPML String Translation and a compatible official WCML
+release. The tested combination was WPML 4.9.6, WooCommerce 11.2.2,
+String Translation 3.5.3 and WCML 5.5.7 (WCML 5.6.3 declares WPML Core
+5.0.0 as its minimum). Respect native dependency admission; do not
+override it. Configure native multi-currency before seeding, and ensure
+provider installation migrations have completed.
+
+Run seed-commerce.php from the WordPress root with
+MAD4B_ISOLATED_NATIVE_FIXTURE=1 and save its stdout as commerce-ids.json.
+Install commerce-observer.php only in the isolated fixture's MU directory,
+and mount the current presentation-runtime-behavior class under observer/.
+Run test-native-commerce-e2e.mjs with MAD4B_FIXTURE_COMMERCE_MANIFEST
+pointing to the seed manifest. An optional MAD4B_FIXTURE_LANGUAGE=en
+or es selects a single language. The test sends native currency-switch
+POSTs, checks the following frontend request's native product, WPML
+translation mapping, WCML currency, numeric displayed price and context
+digest. The seed uses artificial fixed rates, not market rates.
+The fixture explicitly disables WooCommerce Coming Soon mode only in
+the isolated store.
+
+The native commerce test is not a certification of production POST
+authorization, cache partitioning, checkout, taxes, translation
+installation migrations or every language/currency combination.
