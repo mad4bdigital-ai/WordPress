@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Operations Bridge
  * Description: Local-first governed event contracts connecting WooCommerce booking activity to operational adapters.
- * Version: 0.1.3
+ * Version: 0.1.8
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  */
@@ -15,7 +15,7 @@ require_once __DIR__.'/intake-source-bridge.php';
  * No external sync, CRM enrollment, accounts posting, task creation or emails.
  */
 final class Commerce_Operations_Bridge {
-    public const VERSION = '0.1.3';
+    public const VERSION = '0.1.8';
 
     public static function sources(): array {
         return [
@@ -157,6 +157,12 @@ final class Commerce_Operations_Bridge {
     }
 
     public static function boot(): void {
+        add_filter('mad4b/jetengine/reactive_row_contracts',static function($rows,$type){
+            if($type==='tour_bookings')$rows[]=['owner_type'=>$type,'group'=>'tour_booking_property','field'=>'type','selector'=>'name','storage'=>'native_repeater_array','validate_save'=>true,'native_schema'=>true,'transactional_projection'=>true,
+                'resolver'=>static fn($owner,$row)=>Commerce_Operations_Tour_Bookings_Adapter::row_choices($owner,'tour_booking_property','type',$row)];
+            return $rows;
+        },10,2);
+
         add_action('admin_menu',[self::class,'register_admin']);
         add_action('woocommerce_new_order',[self::class,'observe_order_created'],20,1);
         add_action('woocommerce_order_status_changed',[self::class,'observe_order_status_changed'],20,4);

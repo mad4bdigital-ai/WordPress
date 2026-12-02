@@ -238,7 +238,7 @@ final class InventoryProfilePlanner {
     }
 
     private function suggestedRole( string $taxonomy ): string {
-        $map = array( 'location_jet'=>'location', 'tour-types_jet'=>'tour_type', 'tour-styles_jet'=>'style' );
+        $map = array( 'destinations'=>'location', 'tour-types_jet'=>'tour_type', 'tour-styles_jet'=>'style' );
         return $map[ $taxonomy ] ?? str_replace( '-', '_', $taxonomy );
     }
 

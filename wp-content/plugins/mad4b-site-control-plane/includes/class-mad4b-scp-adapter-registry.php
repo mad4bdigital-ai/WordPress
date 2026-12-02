@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/class-mad4b-scp-adapter-ability-contract-check.php';
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -375,6 +376,9 @@ final class MAD4B_SCP_Adapter_Registry {
 		$public_candidates = array_values( array_unique( $public_candidates ) );
 		$public_leaks = $default_server_suppressed ? array() : $public_candidates;
 
+		// Compare the declared adapter surface and rollback metadata against the
+		// actual WordPress ability registry. Read-only: never execute callbacks.
+		$adapter_ability_contract_drift = MAD4B_SCP_Adapter_Ability_Contract_Check::compare( $this->adapters, $abilities );
 		$inventory = $this->inventory();
 		$plugin_coverage = $this->plugin_coverage();
 		$active_adapter_ids = array();
@@ -499,7 +503,7 @@ final class MAD4B_SCP_Adapter_Registry {
 		$provider_contract_ok = empty( $provider_contract_blockers );
 		$unexpected_missing = array_values( array_unique( $unexpected_missing ) );
 		$registered_but_not_exposed = array_values( array_unique( $registered_but_not_exposed ) );
-		$passed = empty( $unexpected_missing ) && empty( $registered_but_not_exposed ) && empty( $public_leaks ) && $mcp_adapter && $provider_contract_ok && $server_registration_ok && $mcp_peer_governance_ok;
+		$passed = empty( $unexpected_missing ) && empty( $registered_but_not_exposed ) && empty( $public_leaks ) && $mcp_adapter && $provider_contract_ok && $server_registration_ok && $mcp_peer_governance_ok && empty( $adapter_ability_contract_drift );
 
 		return array(
 			'contract' => 'mad4b.runtime-self-test.v2',
@@ -507,6 +511,7 @@ final class MAD4B_SCP_Adapter_Registry {
 			'wordpress_abilities' => function_exists( 'wp_register_ability' ),
 			'ability_catalog_snapshot_count' => count( $abilities ),
 			'unexpected_missing_abilities' => $unexpected_missing,
+			'adapter_ability_contract_drift' => $adapter_ability_contract_drift,
 			'registered_but_not_exposed' => $registered_but_not_exposed,
 			'intentionally_unavailable' => $intentionally_unavailable,
 			'mcp_adapter' => $mcp_adapter,

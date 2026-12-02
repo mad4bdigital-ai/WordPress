@@ -483,7 +483,7 @@ final class Shared_Product_Rate_Generation {
   * providers; never grant publication, inventory or Checkout authority.
   */
  public static function selection_inspect($input){
-  if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return new WP_Error('rate_choice_permission_denied');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_choice_permission_denied');
   if(!mad4b_rate_authoring_enabled()||!is_array($input))return new WP_Error('rate_choice_context_invalid');
   $allowed=['kind','parent_id','unit_id','service_date','checkout','rooms','adults','children',
     'audience','occupancy','package_term_id','rate_scope','rate_id'];
@@ -610,7 +610,7 @@ final class Shared_Product_Rate_Generation {
  }
  /** Recheck explicit Rate against native owner immediately before a price-only preview. */
  public static function quote_for_explicit_rate($input){
-  if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return new WP_Error('rate_quote_permission_denied');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_quote_permission_denied');
   if(!mad4b_rate_authoring_enabled()||!is_array($input))return new WP_Error('rate_quote_context_invalid');
   $allowed=['kind','parent_id','rate_id','service_date','checkout','unit_id','rooms',
    'adults','children','persons','audience','occupancy','package_term_id','rate_scope'];
@@ -834,7 +834,7 @@ final class Shared_Product_Rate_Generation {
   return ['status'=>'reconciled','post_id'=>$id,'plan'=>$plan];
  }
  public static function create($input) {
-  if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return new WP_Error('rate_generator_permission_denied');
+  if(!(class_exists('MAD4B_Lifecycle_Access') && \MAD4B_Lifecycle_Access::can('commerce_manage_pricing')))return new WP_Error('rate_generator_permission_denied');
   if(!mad4b_rate_authoring_enabled())
    return new WP_Error('rate_generator_authoring_disabled');
   $plan=self::prepare($input);if(is_wp_error($plan))return $plan;

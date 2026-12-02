@@ -4,9 +4,11 @@ This is exact-head CI only, never an authority or publication certificate.
 """
 from pathlib import Path
 import hashlib
+import json
 import os
 import shutil
 import subprocess
+from test_content_readiness_browser_extraction import BASE as BROWSER_BASE, TRAITS, reconstruct
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php"
@@ -110,6 +112,52 @@ def verify_successor(path, current, historical):
     assert len(current.decode("utf-8").splitlines()) <= 900, "Readiness source budget exceeded"
 
 
+# Preserve the original proof at its historical checkpoint. The subsequent
+# behavior changes are not a byte-identical extraction of that checkpoint.
+# The exact-source review registry, not a moving HEAD, supplies their evidence.
+BROWSER_SPLIT = "0b58ca6c3e65a600ba6c961480011ece041d7333"
+BROWSER_PATHS = tuple(str(Path(SOURCE).with_name(
+    "trait-mad4b-scp-content-readiness-" + name + ".php")) for name, _ in TRAITS)
+
+def verify_current_review(path, data, records):
+    matches = [r for r in records if r.get("path") == path
+               and r.get("source_blob_sha") == blob_identity(data)]
+    assert len(matches) == 1, "Current exact-source review missing: " + path
+    row = matches[0]
+    assert row.get("status") == "reviewed_for_ci_only"
+    assert row.get("production_authorized") is False and row.get("live_evidence_required") is True
+    assert len(data.splitlines()) <= 900, "Readiness source budget exceeded"
+
+def verify_browser_successor(current):
+    for ref in (SUCCESSOR, BROWSER_BASE, BROWSER_SPLIT):
+        subprocess.run(["git", "merge-base", "--is-ancestor", ref, "HEAD"], cwd=ROOT, check=True)
+    subprocess.run(["git", "merge-base", "--is-ancestor", SUCCESSOR, BROWSER_BASE], cwd=ROOT, check=True)
+    assert git_source(BROWSER_SPLIT + "^", SOURCE) == git_source(BROWSER_BASE, SOURCE)
+    coverage = json.loads((ROOT / "governance/production-readiness/capability-coverage.json").read_text())
+    assert coverage.get("authorizing") is False and coverage.get("production_promotion_from_ci") is False
+    records = coverage["reviewed_changes"]
+    for path, data in current.items():
+        assert data == git_source("HEAD", path), "Uncommitted readiness source: " + path
+        verify_current_review(path, data, records)
+        try:
+            verify_current_review(path, data + b"\n# unreviewed", records)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("Unreviewed current bytes accepted: " + path)
+    bodies = []
+    for path, (_, cls) in zip(BROWSER_PATHS, TRAITS):
+        text = current[path].decode("utf-8")
+        marker = "trait MAD4B_SCP_Content_Readiness_" + cls + "_Trait {\n"
+        assert text.count(marker) == 1 and text.endswith("}\n")
+        bodies.append(text.split(marker, 1)[1][:-2])
+    facade = current[SOURCE].decode("utf-8")
+    original = git_source(BROWSER_BASE, SOURCE).decode("utf-8")
+    assert reconstruct(facade, bodies) == original, "Browser extraction changes reviewed method bytes"
+    altered = bodies[:]
+    altered[0] += "    // changed bytes\n"
+    assert reconstruct(facade, altered) != original
+
 def cost_fixture_php():
     # The original cost MU source uses match/union types and array_is_list.
     # The control-plane parity job remains PHP 7.4; run only the distinct
@@ -146,11 +194,11 @@ def main() -> None:
         except AssertionError:
             continue
         raise AssertionError("Source tampering accepted by Readiness trait parity")
-    # Reject every unaccounted current byte, independently of historic parity.
+    # Preserve the original pinned history and its negative tests independently.
     for path, historical in zip((SOURCE, SCAN, RECON), historic):
         current_path = ROOT / path
         assert current_path.is_file() and not current_path.is_symlink()
-        current = current_path.read_bytes()
+        current = git_source(SUCCESSOR, path)
         verify_successor(path, current, historical)
         try:
             verify_successor(path, current + b"\n", historical)
@@ -158,6 +206,12 @@ def main() -> None:
             pass
         else:
             raise AssertionError("Current readiness source tampering accepted")
+    current = {}
+    for path in (SOURCE, SCAN, RECON) + BROWSER_PATHS:
+        target = ROOT / path
+        assert target.is_file() and not target.is_symlink()
+        current[path] = target.read_bytes()
+    verify_browser_successor(current)
     assert NEW_REQUIRE in facade and NEW_USE in facade
     # Exercise the exact existing isolated fixtures for all six source commits.
     fixtures = (
@@ -176,7 +230,7 @@ def main() -> None:
             command[0] = cost_fixture_php()
             command.extend([str(fixture_root.parent), str(ROOT / "wp-content/mu-plugins")])
         subprocess.run(command, cwd=ROOT, check=True, timeout=90)
-    print("CONTENT_READINESS_BYTE_PARITY: PASS exact 2 original traits, 6 pinned successor commits, 900-line budgets, negative cases and 5 runtime fixtures")
+    print("CONTENT_READINESS_BYTE_PARITY: PASS historical extraction, reviewed current source, exact browser extraction, negative cases and 5 runtime fixtures")
 
 if __name__ == "__main__":
     main()

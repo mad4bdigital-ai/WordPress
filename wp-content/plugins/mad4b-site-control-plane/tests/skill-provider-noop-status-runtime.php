@@ -38,3 +38,21 @@ $GLOBALS['stored']['skipped_conflict'] = array( 'fixture:old_conflict' );
 $resolved = MAD4B_SCP_Skill_Provider_Discovery::reconcile();
 check( 3 === $GLOBALS['writes'] && array() === $resolved['skipped_conflict'], 'Resolved conflict was not persisted' );
 echo "PASS managed Skills status no-op, current observation, actual changes and conflict resolution\n";
+
+// UI readiness must not conflate local authoring with managed certification.
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-skills-admin-ui.php';
+foreach ( array(
+    array( array(), array(), 'disabled', 'not_enabled' ),
+    array( array( 'editor_enabled' => true, 'storage_writable' => true ), array(), 'ready', 'not_enabled' ),
+    array( array( 'editor_enabled' => true ), array(), 'storage_unavailable', 'not_enabled' ),
+    array( array( 'catalog_enabled' => true ), array(), 'disabled', 'verification_required' ),
+    array( array( 'catalog_enabled' => true, 'editor_enabled' => true, 'storage_writable' => true ), array( 'ready' => true ), 'ready', 'verification_required' ),
+    array( array( 'catalog_enabled' => true ), array( 'ready' => true, 'build_identity_current' => true ), 'disabled', 'verified' ),
+    array( array(), array( 'ready' => true, 'build_identity_current' => true ), 'disabled', 'not_enabled' ),
+) as $case ) {
+    list( $status, $certificate, $local, $managed ) = $case;
+    $result = MAD4B_SCP_Skills_Admin_UI::workspace_readiness( $status, $certificate );
+    check( $result === array( 'local_authoring' => $local, 'managed_catalog' => $managed, 'authorizing' => false ),
+        'Skill workspace dimensions must remain independent and non-authorizing' );
+}
+echo "PASS local Skill workspace readiness (7 cases)\n";

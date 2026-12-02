@@ -10,21 +10,66 @@ final class MAD4B_Archive_Hero_Price_V1 {
  const POST_TYPE='tours-and-activities';
  const TEMPLATE=34607;
  const PRICE_ID='b512fea';
+ /** The local template binding is presentation only, never price authority. */
+ public static function binding():array {
+  $cfg=get_option('mad4b_archive_hero_price_binding_v1',[]);
+  if(!is_array($cfg))return [];
+  if(!$cfg&&MAD4B_Portable_Module_Scope_V1::enabled('342-mad4b-archive-compact-hero-price'))
+   $cfg=['template_id'=>self::TEMPLATE,'widget_id'=>self::PRICE_ID,'legacy_geometry'=>true];
+  $id=(int)($cfg['template_id']??0);$widget=$cfg['widget_id']??'';
+  if(!$id||!is_string($widget)||!preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',$widget)
+     ||get_post_type($id)!=='elementor_library'||get_post_status($id)!=='publish')return [];
+  $tree=json_decode((string)get_post_meta($id,'_elementor_data',true),true);
+  if(!is_array($tree))return [];
+  $matches=0;
+  $walk=static function($nodes)use(&$walk,$widget,&$matches){
+   foreach($nodes as $node){
+    if(!is_array($node))continue;
+    if(($node['id']??'')===$widget&&($node['widgetType']??'')==='text-editor')$matches++;
+    if(is_array($node['elements']??null))$walk($node['elements']);
+   }
+  };
+  $walk($tree);
+  if($matches!==1)return [];
+  return ['template_id'=>$id,'widget_id'=>$widget,
+    'legacy_geometry'=>!empty($cfg['legacy_geometry'])&&$id===self::TEMPLATE&&$widget===self::PRICE_ID
+       &&MAD4B_Portable_Module_Scope_V1::enabled('342-mad4b-archive-compact-hero-price')];
+ }
  public static function scope():bool {
-  return MAD4B_Portable_Module_Scope_V1::enabled('342-mad4b-archive-compact-hero-price');
+  return MAD4B_Portable_Module_Scope_V1::local_available()&&(bool)self::binding();
+ }
+ private static function matching_document(int $document_id,array $binding):bool {
+  if(!$document_id||!$binding||get_post_type($document_id)!=='elementor_library')return false;
+  if($document_id===$binding['template_id'])return true;
+  $default=apply_filters('wpml_default_language',null);
+  if(!is_string($default)||$default==='')return false;
+  $canonical=(int)apply_filters('wpml_object_id',$document_id,'elementor_library',false,$default);
+  $trid=(int)apply_filters('wpml_element_trid',null,$document_id,'post_elementor_library');
+  return $canonical===$binding['template_id']&&$trid>0
+    &&(int)apply_filters('wpml_element_trid',null,$canonical,'post_elementor_library')===$trid;
  }
  public static function archive():bool {
   return self::scope()&&!is_admin()&&!is_preview()&&is_post_type_archive(self::POST_TYPE);
  }
  public static function patch_elementor($nodes,$document_id=0) {
   if(!self::archive()||!is_array($nodes))return $nodes;
-  // Resolve WPML translations by source template, not by fixed EN/ES IDs.
-  $original=(int)apply_filters('wpml_object_id',(int)$document_id,'elementor_library',true,'en');
-  if($original!==self::TEMPLATE)return $nodes;
-  $walk=static function($parts)use(&$walk){
+  $binding=self::binding();
+  if(!self::matching_document((int)$document_id,$binding))return $nodes;
+  $widget_id=$binding['widget_id'];
+  $count=0;
+  $inspect=static function($parts)use(&$inspect,$widget_id,&$count){
+   foreach($parts as $item){
+    if(!is_array($item))continue;
+    if(($item['id']??'')===$widget_id)$count++;
+    if(is_array($item['elements']??null))$inspect($item['elements']);
+   }
+  };
+  $inspect($nodes);
+  if($count!==1)return $nodes;
+  $walk=static function($parts)use(&$walk,$widget_id){
    foreach($parts as &$item) {
     if(!is_array($item))continue;
-    if(($item['id']??'')===MAD4B_Archive_Hero_Price_V1::PRICE_ID
+    if(($item['id']??'')===$widget_id
       &&($item['widgetType']??'')==='text-editor'){
      $settings=$item['settings']??[];
      unset($settings['__dynamic__']['editor'],$settings['jedv_conditions']);
@@ -42,11 +87,16 @@ final class MAD4B_Archive_Hero_Price_V1 {
  public static function render_price_widget($html,$widget) {
   // Elementor/WPML/JEDV may re-apply translated dynamic editor contents after
   // builder_content_data. Gate on the exact archive widget, AFTER rendering.
-  if(!self::archive() || !is_object($widget)
+  if(!is_object($widget)||!is_callable([$widget,'get_name'])||$widget->get_name()!=='text-editor')return $html;
+  $binding=self::binding();
+  if(!self::archive() || !$binding
     || !method_exists($widget,'get_id')
-    || (string)$widget->get_id()!==self::PRICE_ID
+    || (string)$widget->get_id()!==$binding['widget_id']
     || !method_exists($widget,'get_name')
     || (string)$widget->get_name()!=='text-editor')return $html;
+  if(!is_callable([$widget,'get_document']))return $html;
+  $doc=$widget->get_document();
+  if(!is_object($doc)||!is_callable([$doc,'get_main_id'])||!self::matching_document((int)$doc->get_main_id(),$binding))return $html;
   // The generic placeholder is filled only from verified, filter-aware REST.
   // A static 0$ or stale English amount must never reach public HTML.
   return '<div class="elementor-widget-container"><span class="mad4b-archive-price-value" hidden aria-live="polite"></span></div>';
@@ -78,7 +128,7 @@ final class MAD4B_Archive_Hero_Price_V1 {
   if($failed)return ['status'=>'unavailable','reason'=>'price_evidence_inconsistent'];
   return $best?['status'=>'available','best'=>$best]:['status'=>'on_request'];
  }
- public static function route_language(string $path,string $fallback='en'):string {
+ public static function route_language(string $path,string $fallback=''):string {
   $parsed=wp_parse_url($path);
   $route=is_array($parsed)?(string)($parsed['path']??''):'';
   $prefix=explode('/',trim($route,'/'))[0]??'';
@@ -89,7 +139,7 @@ final class MAD4B_Archive_Hero_Price_V1 {
    if(is_array($settings)&&is_array($settings['active_languages']??null))
     $langs=$settings['active_languages'];
   }
-  if(!$langs)$langs=[$fallback?:'en'];
+  if(!$langs&&$fallback!=='')$langs=[$fallback];
   return in_array($prefix,$langs,true)?$prefix:$fallback;
  }
  public static function scoped_tour_ids(string $path,array $base_ids):array {
@@ -253,8 +303,11 @@ final class MAD4B_Archive_Hero_Price_V1 {
     if(!self::scope()||!function_exists('product_navigation_eligible_post_ids')
        ||!function_exists('tour_component_price_evidence'))
       return new WP_Error('mad4b_archive_pricing_unavailable','Price provider unavailable',['status'=>503]);
-    $language=self::route_language((string)$req['path'],(string)apply_filters('wpml_current_language',null)?:'en');
-    $ids=product_navigation_eligible_post_ids('tours',$language?:'en');
+    $default=(string)apply_filters('wpml_default_language',null);
+    $current=(string)apply_filters('wpml_current_language',null);
+    $language=self::route_language((string)$req['path'],$current?:$default);
+    if($language==='')return new WP_Error('mad4b_archive_language_unresolved','Language provider unavailable',['status'=>503]);
+    $ids=product_navigation_eligible_post_ids('tours',$language);
     if(!is_array($ids))return new WP_Error('mad4b_archive_query_unavailable','Archive query unavailable',['status'=>503]);
     $scoped=self::scoped_tour_ids((string)$req['path'],$ids);
     $filtered=self::scoped_tour_ids_by_query($scoped,(string)($req['query']??''));
@@ -288,7 +341,7 @@ final class MAD4B_Archive_Hero_Price_V1 {
  public static function assets():void {
   if(!self::archive())return;
   $css=self::asset('mad4b-archive-compact-price.css');
-  if($css)wp_enqueue_style('mad4b-archive-compact-price',content_url($css),[],(string)filemtime(WP_CONTENT_DIR.'/'.$css));
+  if($css&&!empty(self::binding()['legacy_geometry']))wp_enqueue_style('mad4b-archive-compact-price',content_url($css),[],(string)filemtime(WP_CONTENT_DIR.'/'.$css));
   // Conversion CTA: lowest certified price of ALL currently filtered tours.
   // JSF AJAX updates the scoped query; never copy an individual card price.
   $js=self::asset('mad4b-archive-compact-price-context-v2.js');

@@ -27,6 +27,22 @@ final class Shared_Product_Presentation_Compatibility_v1 {
     +$binding;
  }
  public static function manifest(): array {
+  if(!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)){
+   $contract=(defined('WP_PLUGIN_DIR')?WP_PLUGIN_DIR.'/mad4b-commerce':dirname(__DIR__,3))
+     .'/modules/presentation/company-runtime-capability-contract-v1.php';
+   if(is_readable($contract))require_once $contract;
+  }
+  $assets=[];
+  foreach([
+   'presentation-selection-state-v1.js'=>'shared-presentation-selection-v1',
+   'presentation-fluent-projection-v1.js'=>'shared-presentation-fluent-projection-v1',
+   'presentation-media-visibility-v1.js'=>'',
+  ] as $file=>$handle){
+   $assets[$file]=is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_asset_observation'])
+     ?MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset_observation($file,$handle)
+     :['present'=>is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/'.$file),
+       'source'=>'legacy_mu_probe','registered'=>null,'enqueued'=>null,'browser_verified'=>false];
+  }
   $elementor=class_exists('Elementor\\Plugin');
   $jetengine=class_exists('Jet_Engine\\Query_Builder\\Manager');
   $jsf=class_exists('Jet_Smart_Filters');
@@ -35,6 +51,8 @@ final class Shared_Product_Presentation_Compatibility_v1 {
   return [
    'schema_version'=>self::SCHEMA_VERSION,
    'read_only'=>true,
+   'asset_observations'=>$assets,
+   'asset_browser_readback_required'=>true,
    'environment'=>wp_get_environment_type(),
    'capabilities'=>[
     'elementor'=>self::capability($elementor,'Elementor\\Plugin'),
@@ -50,11 +68,11 @@ final class Shared_Product_Presentation_Compatibility_v1 {
     'destination_term_presentation_v1'=>self::capability(class_exists('Shared_Product_Destination_Term_Presentation_v1'),'Read-only taxonomy ancestors, siblings, descendants, eligible sections and Elementor term dynamic fields'),
     'service_public_access_v1'=>self::capability(class_exists('Shared_Service_Public_Access_v1'),'Service Activation governs public routes and rendered link eligibility'),
     'taxonomy_archive_presentation_v1'=>self::capability(class_exists('Shared_Product_Taxonomy_Archive_Presentation_v1'),'Read-only registry of native taxonomy archives, publication and service-channel eligibility'),
-    'presentation_selection_v1'=>self::capability(is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js'),'Local in-memory, read-only selection-event facade'),
-    'fluent_form_arrival_projection_v1'=>self::capability(is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-projection-v1.js') && function_exists('shared_product_form_booking_intent') && function_exists('shared_product_booking_v2_validate'),'Existing Fluent Form #6 Arrival Date to Booking Configuration v2 read-only projection'),
+    'presentation_selection_v1'=>self::capability($assets['presentation-selection-state-v1.js']['present'],'Local in-memory, read-only selection-event facade'),
+    'fluent_form_arrival_projection_v1'=>self::capability($assets['presentation-fluent-projection-v1.js']['present'] && function_exists('shared_product_form_booking_intent') && function_exists('shared_product_booking_v2_validate'),'Existing Fluent Form #6 Arrival Date to Booking Configuration v2 read-only projection'),
     'form6_server_candidate_v1'=>self::capability(class_exists('Shared_Product_Presentation_Form6_Candidate_v1'),'Server-verified, nonfinancial Form #6/Rate/Stays/Extras candidate'),
     'tour_transport_presentation_v1'=>self::capability(class_exists('Shared_Product_Presentation_Transport_Context_v1'),'Strict local Tour/Rate/Taxonomy display context, native 45152/40299 bindings'),
-    'jetengine_gallery_lazy_visibility_v1'=>self::capability(is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-media-visibility-v1.js'),'Local reusable lazy JetEngine gallery media adapter, viewport-based and read-only'),
+    'jetengine_gallery_lazy_visibility_v1'=>self::capability($assets['presentation-media-visibility-v1.js']['present'],'Local reusable lazy JetEngine gallery media adapter, viewport-based and read-only'),
     'pricing_registry'=>self::capability(function_exists('pricing_audience_quote'),'pricing_audience_quote'),
     'booking_configuration_v2'=>self::capability(function_exists('shared_product_booking_configuration_v2_normalize') || file_exists(__DIR__.'/../pricing/booking-configuration-v2.php'),'Booking Configuration v2'),
    ],

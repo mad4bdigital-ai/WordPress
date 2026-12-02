@@ -2,6 +2,7 @@
 // Isolated asset lookup and enqueue tests. No WP runtime or data.
 define('ABSPATH','/fixture/');
 $root=sys_get_temp_dir().'/mad4b-assets-'.bin2hex(random_bytes(8));
+define('WP_PLUGIN_DIR',dirname(__DIR__).'/wp-content/plugins');
 define('WP_CONTENT_DIR',$root);define('WPMU_PLUGIN_DIR',$root.'/mu-plugins');
 $GLOBALS['actions']=[];$GLOBALS['enqueued']=[];$GLOBALS['archive']=true;$GLOBALS['singular']=false;
 function add_action($n,$f,$p=10){$GLOBALS['actions'][$n][]=$f;}

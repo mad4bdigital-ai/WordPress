@@ -61,6 +61,18 @@
         "false !== ( $mcp['projection_changes_authority'] ?? null )"
       ],
       "review_class": "exact_source_regression_only_not_signed_release"
+    },
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php": {
+      "historical_source_sha256": "44fd3e6bdbdd2648c78bfd7a39e043b117843404ea23196c3c4cc1b584585ed3",
+      "current_source_sha256": "f1c9aae56c785241b52997a89129d2ef2f670382896caa277301f450f48984ba",
+      "fail_closed_code_witnesses": [
+        "self::can_execute( $input )",
+        "'registered_policy_sha256'",
+        "Registered_Write_Admission::preflight( $ability_name )",
+        "MAD4B_SCP_Managed_Skills_Lease::status( 'mad4b_scp_remote_skills_reconciliation_lock_v1' )",
+        "$lock_active = false !== $lease['active'];"
+      ],
+      "review_class": "exact_source_regression_only_not_signed_release"
     }
   }
 }

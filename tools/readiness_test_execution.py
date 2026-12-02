@@ -33,6 +33,32 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed source-owned, isolated PHP fixtures (no live WordPress bootstrap).
+    'tests/firecrawl-control-plane-bridge-test.php',
+    'tests/firecrawl-external-discovery-test.php',
+    'tests/firecrawl-owner-handoff-test.php',
+    'tests/firecrawl-provider-routing-test.php',
+    'tests/firecrawl-research-workflow-test.php',
+    'tests/native-principal-and-lease-diagnostic-hermetic.php',
+    'tests/presentation-native-index-cache-impact-hermetic.php',
+    'tests/presentation-native-index-calculation-hermetic.php',
+    'tests/presentation-native-index-filter-consumers-hermetic.php',
+    'tests/presentation-native-index-fixture-executor-hermetic.php',
+    'tests/presentation-native-index-reconciliation-hermetic.php',
+    'tests/presentation-native-policy-contracts-hermetic.php',
+    'tests/presentation-recheck-native-events-hermetic.php',
+    'tests/presentation-responsive-adapter-hermetic.php',
+    'tests/presentation-transitive-document-dependencies-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/capability-first-mcp-adapter-gate-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/content-job-transaction-fault-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/mcp-runtime-recovery-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-admin-preflight-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-runtime.php',
     # Hermetic Firecrawl fixtures: synthetic WordPress options/permissions and HTTP
     # responses only. No real provider requests, database writes or site grants.
     "tests/firecrawl-unregistered-site-status-test.php",
@@ -44,6 +70,14 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # 12 positive/negative canonical-origin checks, PHP 7.4-compatible and
     # source-only: no network, cookies, database, grants or Production change.
     "tests/visitor-session-wpml-origin-hermetic.php",
+    # Exact CI-only, no-WordPress fixtures mapping the newly reviewed source:
+    # destination hierarchy, optional staging safeguards, adapter metadata
+    # integrity and reversible full-content Ability inventory. Each fails on
+    # assertion, emits an anchored PASS, and cannot touch a live provider/site.
+    "tests/test_are_destination_taxonomy_query_fix.php",
+    "tests/runtime/site-environment-safety.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
     # Exact source-reviewed PHP CLI contracts with isolated WordPress stubs
     # and negative site/provider grant checks. These scripts are not PHPUnit
     # suites. No real WordPress, external API, owner approval or site write.
@@ -407,6 +441,20 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Exact non-authorizing first-party provider/owner fixtures, no live WordPress.
     "tests/company-cloudflare-admission-original-hermetic.php",
     "tests/company-email-routing-original-hermetic.php",
+    # Exact offline presentation fixtures: in-memory provider stubs only.
+    "wp-content/plugins/mad4b-site-control-plane/tests/language-authority-contract.php",
+    "tests/presentation-native-render-binding-hermetic.php",
+    "tests/browser-context-coverage-hermetic.php",
+    "tests/presentation-behavior-plan-hermetic.php",
+    "tests/presentation-native-adapters-hermetic.php",
+    "tests/presentation-native-query-consumers-hermetic.php",
+    "tests/presentation-runtime-behavior-hermetic.php",
+    "tests/presentation-current-document-hermetic.php",
+    "tests/presentation-component-observation-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-template-parity-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-plain-projection-hermetic.php",
     "tests/ai-task-routing-original-hermetic.php",
     "tests/delegation-owner-original-hermetic.php",
     # Exact original MCP transport and provider discovery read-only assertions.
@@ -480,6 +528,9 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # No JetEngine provider, WordPress bootstrap, DB connection or write calls.
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-candidate-match-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-native-capture-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-expression-intelligence-hermetic.php",
     # Request-local authorization evidence and passive JetEngine provider
     # observation traits. Synthetic context only; no real provider or DB access.
     "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
@@ -503,6 +554,12 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "tests/gateway-singular-preparation-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php",
+    # Isolated in-memory SLO/maintenance and pure recovery projection fixtures.
+    "wp-content/plugins/mad4b-site-control-plane/tests/g8-automation-slo-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/runtime-maintenance-lease-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/recovery-lifecycle-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/runtime-recovery-workspace-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/capability-atlas-contract.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php",
@@ -656,6 +713,70 @@ def trusted_wordpress_readback(test, stdout):
     return False
 
 
+# Exact reviewed fixtures requiring native PHP assertions and source-owned receipts.
+ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
+    'tests/firecrawl-control-plane-bridge-test.php',
+    'tests/firecrawl-provider-routing-test.php',
+    'tests/firecrawl-research-workflow-test.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-admin-preflight-runtime.php',
+))
+
+EXACT_STANDALONE_RECEIPTS = {
+    'tests/firecrawl-external-discovery-test.php': (
+        'available PASS',
+        'enrollment_available PASS',
+        'registration_required PASS',
+        'credential_issued PASS',
+    ),
+    'tests/presentation-native-index-cache-impact-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_FULL_SCOPE: PASS native global definitions, unaffected rows, source drift, stale plans, custom writers and unresolved metadata',
+        'PRESENTATION_NATIVE_INDEX_READBACK: PASS exact row and numeric projection, stale source and duplicates',
+        'PRESENTATION_NATIVE_INDEX_CACHE_IMPACT: PASS prior membership, verified readback gate, missing graph and dependency budgets',
+        'PRESENTATION_NATIVE_INDEX_GRAPH_HANDOFF: PASS existing census, zero matches, incomplete coverage and bounded lookups',
+    ),
+    'tests/presentation-native-index-calculation-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_CALCULATION: PASS direct source scope, zero, drift, native hook, privacy and conservative qualification',
+        'PRESENTATION_NATIVE_META_INDEX: PASS scalar, inclusive range, zero, overlap, drift, ambiguity, privacy and budgets',
+        'PRESENTATION_NATIVE_META_REPRESENTATION: PASS decimal boundaries, flat serialized list/map, overlap, objects, privacy and qualified comparison',
+        'PRESENTATION_NATIVE_COMPOSITE_INDEX: PASS disjoint sources, shared budgets, collisions, partial and mismatch preservation',
+    ),
+    'tests/presentation-native-index-filter-consumers-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_FILTER_CONSUMERS: PASS native controls, zero result, transitive typed cycle, dynamic, unresolved and budgets',
+    ),
+    'tests/presentation-native-index-fixture-executor-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_FULL_SCOPE: PASS native global definitions, unaffected rows, source drift, stale plans, custom writers and unresolved metadata',
+        'PRESENTATION_NATIVE_INDEX_READBACK: PASS exact row and numeric projection, stale source and duplicates',
+        'PRESENTATION_NATIVE_INDEX_CACHE_IMPACT: PASS prior membership, verified readback gate, missing graph and dependency budgets',
+        'PRESENTATION_NATIVE_INDEX_FIXTURE_EXECUTION: PASS mocked native writer, transaction, stale plan, readback and fixture isolation',
+    ),
+    'tests/presentation-native-index-reconciliation-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_RECONCILIATION: PASS membership swaps, duplicates, source qualification, native table identity, budgets, revision and nonauthorizing plan',
+        'PRESENTATION_NATIVE_INDEX_FULL_SCOPE: PASS native global definitions, unaffected rows, source drift, stale plans, custom writers and unresolved metadata',
+        'PRESENTATION_NATIVE_INDEX_READBACK: PASS exact row and numeric projection, stale source and duplicates',
+        'PRESENTATION_NATIVE_INDEX_CACHE_IMPACT: PASS prior membership, verified readback gate, missing graph and dependency budgets',
+    ),
+    'tests/presentation-native-policy-contracts-hermetic.php': (
+        'NATIVE_POLICY_CONTRACTS: PASS builtins, extensibility, lane isolation, immutable lifecycle and wire compatibility',
+    ),
+    'tests/presentation-recheck-native-events-hermetic.php': (
+        'PRESENTATION_INDEX_CACHE_WATCHDOG: PASS configurable policy, invalid defaults and missing schedule recovery',
+        'PRESENTATION_DISPATCH_CURSOR: PASS exact route, scope, generation and revision CAS',
+        'PRESENTATION_DISPATCH_LEASE: PASS active lease, exact receipt fence, expiry and release CAS',
+        'PRESENTATION_DISPATCH_HEARTBEAT: PASS configurable policy, exact renewal, expiry, invalid token and generation',
+    ),
+    'tests/presentation-responsive-adapter-hermetic.php': (
+        'PRESENTATION_RESPONSIVE_ADAPTER: PASS native ranges, authored switchers, boundary, comparison and stale context',
+    ),
+    'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php': (
+        'LIVE_TRUTH_DYNAMIC_SUBJECT_POLICY: PASS (3 cases)',
+    ),
+    'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php': (
+        'ADAPTER_GENERATION_OBSERVATION_PASS 6',
+        'PROVIDER_VERSION_NEUTRAL_READ_RUNTIME_PASS',
+    ),
+}
+
+
 def command_for(test):
     path = (ROOT / test).resolve()
     ensure(path.is_relative_to(ROOT), "Test escapes checkout")
@@ -706,6 +827,8 @@ def command_for(test):
             return ["php", str(path), "/tmp/mad4b-readiness-certified-mcp-adapter/mcp-adapter"]
         if test in STANDALONE_PHP_REGRESSIONS:
             ensure(not path.is_symlink(), "Standalone test symlink denied " + test)
+            if test in ASSERTION_REQUIRED_PHP_REGRESSIONS:
+                return ["php", "-d", "zend.assertions=1", "-d", "assert.exception=1", str(path)]
             return ["php", str(path)]
         # Unreviewed PHP still requires a dedicated trusted PHPUnit runner.
         runner = ROOT / "vendor/bin/phpunit"
@@ -728,6 +851,9 @@ def has_assertion_pass(stdout, test=None):
     if re.search(r"(?m)^(?:FAIL(?::|\s)|[^\n]{3,130}: FAIL(?:\s|$))", stdout):
         return False
     lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    if test in EXACT_STANDALONE_RECEIPTS:
+        expected = EXACT_STANDALONE_RECEIPTS[test]
+        return tuple(lines[-len(expected):]) == expected
     if test == "tests/company-executor-time-cas-offline.php":
         try:
             result = json.loads(lines[-1]) if lines else {}
@@ -764,7 +890,7 @@ def has_assertion_pass(stdout, test=None):
 
 
 
-def run_tests(impact, head, timeout):
+def run_tests(impact, head, timeout, *, child_environment=None):
     ensure(SHA.fullmatch(head or "") and impact.get("exact_head_sha") == head,
            "Exact HEAD mismatch in regression test plan")
     ensure(impact.get("contract") == "mad4b.dynamic-readiness-capability-impact.v1"
@@ -796,7 +922,7 @@ def run_tests(impact, head, timeout):
         ensure(isinstance(name, str), "Regression path must be string")
         cmd = command_for(name)
         try:
-            child_env = os.environ.copy()
+            child_env = os.environ.copy() if child_environment is None else dict(child_environment)
             if name == "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php":
                 # Materialize real OAuth/MCP tools only in this isolated process.
                 child_env["MAD4B_SCP_MCP_CLI_REQUEST"] = "1"
@@ -841,6 +967,83 @@ def run_tests(impact, head, timeout):
         "tests": results, "authorizing": False,
         "live_evidence_verified": False, "production_authorized": False,
     }
+
+
+def admitted_candidate_paths(plan):
+    """Previously reviewed standalone fixture identities only."""
+    eligible = STANDALONE_PHP_REGRESSIONS - HOST_ROOT_HERMETIC_REGRESSIONS - WORDPRESS_RUNTIME_REGRESSIONS - set(JE_PAIRED_TESTS)
+    eligible -= {
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-official-required-preflight-runtime.php",
+    }
+    return {t["path"] for item in plan["items"] for t in item["test_candidates"]
+            if t["changed_in_pr"] and t["path"] in eligible}
+
+
+def candidate_execution_selection(plan, maximum):
+    """Only reviewed standalone PHP fixtures, never arbitrary search matches."""
+    ensure(type(maximum) is int and 1 <= maximum <= 64, "Invalid candidate execution budget")
+    eligible = admitted_candidate_paths(plan)
+    selected = set()
+    queues = [[t["path"] for t in item["test_candidates"]
+               if t["changed_in_pr"] and t["path"] in eligible]
+              for item in plan["items"]]
+    while any(queues) and len(selected) < maximum:
+        for queue in queues:
+            if queue and len(selected) < maximum:
+                selected.add(queue.pop(0))
+    return sorted(selected)
+
+
+def run_incremental_candidates(plan, head, timeout, maximum):
+    import production_readiness_registry as registry
+    ensure(plan.get("contract") == "mad4b.incremental-source-review-plan.v1"
+           and plan.get("exact_head_sha") == head and plan.get("authorizing") is False
+           and plan.get("production_authorized") is False, "Untrusted candidate plan")
+    ensure(registry.git("rev-parse", "HEAD").stdout.decode().strip() == head
+           and registry.git("diff", "--quiet", "HEAD", "--", checked=False).returncode == 0,
+           "Candidate execution requires clean exact tracked HEAD")
+    fresh = registry.evaluate(plan["base_sha"], head)["incremental_source_review"]
+    ensure(plan == fresh, "Candidate plan differs from current exact-source discovery")
+    names = candidate_execution_selection(fresh, maximum)
+    source_paths = sorted({row["path"] for row in fresh["items"]} | set(names))
+    blobs = registry.review_source_tree(head, *source_paths) if source_paths else {}
+    def verify_checkout():
+        ensure(registry.git("rev-parse", "HEAD").stdout.decode().strip() == head
+               and registry.git("diff", "--quiet", "HEAD", "--", checked=False).returncode == 0,
+               "Candidate execution changed tracked checkout")
+        for path in source_paths:
+            ensure((ROOT/path).is_file() and not (ROOT/path).is_symlink()
+                   and registry.git("hash-object", "--no-filters", "--", path).stdout.decode().strip() == blobs.get(path),
+                   "Candidate source or test blob mismatch: " + path)
+    verify_checkout()
+    # Strip inherited provider credentials. Not a new OS/network sandbox.
+    environment = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TZ", "HOME", "TMPDIR") if k in os.environ}
+    run = run_tests({"contract": "mad4b.dynamic-readiness-capability-impact.v1",
+                     "exact_head_sha": head, "authorizing": False, "production_authorized": False,
+                     "required_regression_tests": names}, head, timeout, child_environment=environment)
+    verify_checkout()
+    results = {x["path"]: {k: v for k, v in x.items() if k != "reason"} for x in run["tests"]}
+    for name, row in results.items():
+        row["test_blob"] = blobs[name]
+    sources = []
+    admitted = admitted_candidate_paths(fresh)
+    for item in fresh["items"]:
+        evidence = [results[t["path"]] for t in item["test_candidates"] if t["path"] in results]
+        deferred = sorted(t["path"] for t in item["test_candidates"] if t["path"] in admitted - set(names))
+        sources.append({"path": item["path"], "source_blob": item["head_blob"],
+                        "deferred_tests": deferred,
+                        "state": "CANDIDATE_FAILED" if any(t["result"] != "PASS" for t in evidence) else
+                                 "CANDIDATE_PASS_REVIEW_REQUIRED" if evidence else
+                                 "DEFERRED_BY_BUDGET" if deferred else "NO_ADMITTED_CANDIDATE",
+                        "tests": evidence, "review_record_created": False})
+    return {"contract": "mad4b.incremental-source-regression-evidence.v1",
+            "exact_head_sha": head, "base_sha": fresh["base_sha"],
+            "plan_sha256": hashlib.sha256(json.dumps(fresh, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "selected_count": len(names), "admitted_count": len(admitted), "passed_count": run["passed_count"],
+            "candidate_budget": maximum, "review_records_created": 0,
+            "authorizing": False, "production_authorized": False, "live_evidence_verified": False,
+            "sources": sources, "tests": list(results.values())}
 
 
 def self_test():
@@ -891,6 +1094,17 @@ def self_test():
         altered = dict(oauth_evidence)
         altered[invalid_field] = invalid_value
         assert not trusted_wordpress_readback(oauth_path, oauth_prefix + json.dumps(altered))
+    for path, receipt in EXACT_STANDALONE_RECEIPTS.items():
+        assert path in STANDALONE_PHP_REGRESSIONS
+        assert command_for(path) == ["php", str((ROOT / path).resolve())]
+        output = "\n".join(receipt) + "\n"
+        assert has_assertion_pass(output, path)
+        assert not has_assertion_pass(output.replace(receipt[-1], "PASS unrelated"), path)
+        assert not has_assertion_pass("FAIL: earlier assertion\n" + output, path)
+        assert not has_assertion_pass("No syntax errors detected\n", path)
+    for path in ASSERTION_REQUIRED_PHP_REGRESSIONS:
+        assert path in STANDALONE_PHP_REGRESSIONS
+        assert command_for(path) == ["php", "-d", "zend.assertions=1", "-d", "assert.exception=1", str((ROOT / path).resolve())]
     assert has_assertion_pass("PASS: verified real case\n")
     assert has_assertion_pass("SUMMARY pass=8 fail=0\n")
     assert has_assertion_pass("SUMMARY checks=21 failures=0\n")
@@ -1114,6 +1328,17 @@ def self_test():
     exact_kernel = "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-live-parity-runtime.php"
     assert command_for(exact_kernel) == ["php", str((ROOT / exact_kernel).resolve())]
     assert has_assertion_pass("PASS private execution flag index 8 denied\nPUBLIC_DOCUMENT_KERNEL_LIVE_PARITY_PASS 31\n")
+    # New standalone source regressions require explicit, reviewed admission
+    # and must still prove actual positive assertions, not lint-only output.
+    for reviewed in (
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/runtime/site-environment-safety.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php",
+    ):
+        assert command_for(reviewed) == ["php", str((ROOT / reviewed).resolve())]
+        assert has_assertion_pass("PASS exact hermetic regression\n", reviewed)
+        assert not has_assertion_pass("No syntax errors detected in fixture.php", reviewed)
     # No wildcard admission: unknown PHP still requires a trusted PHPUnit runner.
     try:
         command_for("wp-content/plugins/mad4b-site-control-plane/tests/private-operations-foreign-smoke.php")
@@ -1252,17 +1477,28 @@ def self_test():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("self-test", "evaluate"))
+    parser.add_argument("command", choices=("self-test", "evaluate", "candidates"))
     parser.add_argument("--head-sha", default="")
     parser.add_argument("--impact", default="artifacts/production-readiness/capability-impact.json")
     parser.add_argument("--out", default="artifacts/production-readiness")
     parser.add_argument("--timeout-seconds", type=int, default=120)
+    parser.add_argument("--candidate-plan", default="artifacts/production-readiness/incremental-source-review-plan.json")
+    parser.add_argument("--max-candidates", type=int, default=12)
     args = parser.parse_args()
     try:
         if args.command == "self-test":
             self_test()
             return 0
         ensure(1 <= args.timeout_seconds <= 300, "Bounded test timeout needed")
+        if args.command == "candidates":
+            plan = json.loads(Path(args.candidate_plan).read_text(encoding="utf-8"))
+            report = run_incremental_candidates(plan, args.head_sha, args.timeout_seconds, args.max_candidates)
+            target = Path(args.out)
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "incremental-source-regression-evidence.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print("READINESS_CANDIDATE_REGRESSIONS:", report["passed_count"], "/", report["selected_count"], "REVIEW_REQUIRED")
+            return 0 if report["passed_count"] == report["selected_count"] else 1
         plan = json.loads(Path(args.impact).read_text(encoding="utf-8"))
         report = run_tests(plan, args.head_sha, args.timeout_seconds)
         target = Path(args.out)

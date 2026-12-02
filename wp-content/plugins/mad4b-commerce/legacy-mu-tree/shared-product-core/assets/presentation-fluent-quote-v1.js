@@ -72,18 +72,32 @@
    const tier=tierNames.find(k=>node?.classList.contains('tour-occupancy-'+k));
    return rate&&tier&&pricedTiers(rate).includes(tier)?{rate,tier}:null;
  };
- const tierRowVisible=node=>!!node&&node.getBoundingClientRect().width>0&&
-   getComputedStyle(node).visibility==='visible' &&
-   getComputedStyle(node).display!=='none';
- const nativeTierAvailable=rate=>!!rate&&tierRows().some(node=>{
-   const identity=nativeTierInfo(node);
-   return identity?.rate===rate&&tierRowVisible(node);
- });
- const nativeRateButtonAvailable=rate=>!!rate&&
-  [...document.querySelectorAll(
+ const tierRowVisible=node=>{
+  if(!node?.isConnected||node.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
+  const rect=node.getBoundingClientRect(),style=getComputedStyle(node);
+  return rect.width>0&&rect.height>0&&style.visibility==='visible'&&
+    style.display!=='none'&&style.opacity!=='0'&&
+    (typeof node.checkVisibility!=='function'||node.checkVisibility({opacityProperty:true,visibilityProperty:true}));
+ };
+ const eligibleNativeRate=(state,rate)=>!!rate&&!state.sourcePending&&!state.sourceNeedsApply&&
+   state.sourceContext?.source==='rate'&&
+   Array.isArray(state.sourceContext.eligible_rate_ids)&&
+   state.sourceContext.eligible_rate_ids.some(id=>Number(id)===rate);
+ const nativeTierAvailable=(state,rate)=>eligibleNativeRate(state,rate)&&
+   pricedTiers(rate).every(tier=>tierRows().some(node=>{
+    const identity=nativeTierInfo(node);
+    return identity?.rate===rate&&identity.tier===tier&&tierRowVisible(node);
+   }));
+ const nativeRateButtonsCover=(state)=>{
+  const ids=(state.sourceContext?.eligible_rate_ids||[]).map(asRateId);
+  if(!ids.length||ids.some(rate=>!eligibleNativeRate(state,rate)))return false;
+  const buttons=[...document.querySelectorAll(
     '#tour_rates_accordion .mad4b-rate-header-select,'+
     '#tour_rates .mad4b-rate-header-select'
-  )].some(node=>asRateId(node.dataset.rateId)===rate);
+  )];
+  return ids.every(rate=>buttons.some(node=>asRateId(node.dataset.rateId)===rate&&
+    !node.disabled&&node.getAttribute('aria-disabled')!=='true'&&tierRowVisible(node)));
+ };
  function renderOriginalPriceChoices(rate,choice){
   for(const row of tierRows()){
    const identity=nativeTierInfo(row);
@@ -110,15 +124,20 @@
   const identity=nativeTierInfo(node);
   if(!identity||!tierRowVisible(node))return;
   if(!cfg.rateChoices?.some(x=>Number(x.id)===identity.rate))return;
-  const form=[...forms].find(x=>x.isConnected&&states.has(x));
-  const state=form&&states.get(form);
-  if(!state||state.sourcePending||effectivePricingMode(state)==='unavailable')return;
+  const candidates=[...forms].filter(x=>states.has(x)&&tierRowVisible(x));
+  // A card outside a Form 6 cannot unambiguously choose between multiple forms.
+  if(candidates.length!==1)return;
+  const form=candidates[0],state=states.get(form);
+  if(!eligibleNativeRate(state,identity.rate)||!appliedDateReadyForQuote(form)||
+     effectivePricingMode(state)!=='existing_rates')return;
   const current=asRateId(broker.getSnapshot().selectedRateId);
   if(current!==identity.rate){
    document.dispatchEvent(new CustomEvent('rate-selection-request',{
     detail:{tourId:Number(cfg.tourId),rateId:identity.rate,remove:false}
    }));
   }
+  // The original broker must actually accept the requested Rate.
+  if(asRateId(broker.getSnapshot().selectedRateId)!==identity.rate)return;
   // An explicit click on the existing original price card is the only source
   // of this tier choice; never silently preselect a retail price on Rate change.
   state.lastPricingRate=identity.rate;
@@ -151,7 +170,9 @@
   // Price tier comes from the authenticated server's Rate presentation,
   // independently from whether any accommodation stages are configured.
   renderOriginalPriceChoices(rate,state.occupancy.value);
-  const originalCardOwnsTier=hasPricingChoice&&nativeTierAvailable(rate);
+  const originalCardOwnsTier=hasPricingChoice&&nativeTierAvailable(state,rate)&&
+    [...forms].filter(x=>states.has(x)&&tierRowVisible(x)&&appliedDateReadyForQuote(x)).length===1&&
+    [...forms].filter(x=>states.has(x)&&tierRowVisible(x)).length===1;
   state.occupancyLabel.hidden=!hasPricingChoice||originalCardOwnsTier;
   if(state.occupancyLabel.hidden)
    state.occupancyLabel.style.setProperty('display','none','important');
@@ -833,7 +854,7 @@
     // Keep the form selector as a fallback for lazy/absent native cards.
     state.rateRow.hidden=state.sourcePending||
       sourceMode!=='existing_rates'||state.rateSelect.options.length<=1||
-      nativeRateButtonAvailable(currentRate);
+      (appliedDateReadyForQuote(form)&&nativeRateButtonsCover(state));
     if(state.rateRow.hidden)state.rateRow.style.setProperty('display','none','important');
     else state.rateRow.style.removeProperty('display');
   }

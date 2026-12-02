@@ -1,0 +1,55 @@
+name: MAD4B Plugin Auto Version
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Existing release branch (never master)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mad4b-plugin-auto-version-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch name
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_BRANCH" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/-]*$ ]]
+          [[ "$TARGET_BRANCH" != master ]]
+          [[ "$TARGET_BRANCH" != *..* ]]
+          [[ "$TARGET_BRANCH" != */ ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Calculate plugin version changes
+        run: |
+          set -euo pipefail
+          git fetch origin master
+          python3 tools/plugin_auto_version.py --base "$(git merge-base HEAD origin/master)" --apply
+          python3 -m unittest discover -s tools -p 'test_plugin_release_gate.py'
+      - name: Commit synchronized versions to release branch
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo 'No version changes needed'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- 'wp-content/plugins'
+          git diff --cached --quiet && exit 0
+          git commit -m 'chore(release): synchronize changed plugin versions'
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"

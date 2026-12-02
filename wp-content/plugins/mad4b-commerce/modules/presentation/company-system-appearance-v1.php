@@ -79,10 +79,10 @@ final class MAD4B_Company_System_Appearance_V1 {
      * No background poll, personal data, credentials, or WP authentication changes.
      */
     public static function sync_public_appearance():bool {
-        if (!class_exists('MAD4B_SCP_Site_Profile',false))return false;
-        $status=MAD4B_SCP_Site_Profile::status();
-        if (empty($status['configured'])||empty($status['origin_match'])||
-            empty($status['environment_match'])||empty($status['deployment_binding_match']))return false;
+        // A single-site public appearance snapshot contains only local public
+        // brand settings. Its shared wp-content path cannot represent multisite.
+        // Require a native administrator; never treat identity as permission.
+        if (!current_user_can('manage_options') || is_multisite()) return false;
         $name=self::name();$origin=untrailingslashit(home_url('/'));
         $colors=self::palette();
         if(!preg_match('~^https://[a-z0-9.-]+$~iD',$origin))return false;
@@ -95,7 +95,8 @@ final class MAD4B_Company_System_Appearance_V1 {
             $public[$k]=$v;
         }
         $destination=WP_CONTENT_DIR.'/mad4b-company-appearance-public.json';
-        $current=is_readable($destination)?json_decode((string)file_get_contents($destination),true):null;
+        if (is_link($destination) || (file_exists($destination) && !is_file($destination))) return false;
+        $current=is_readable($destination)&&filesize($destination)<8192?json_decode((string)file_get_contents($destination),true):null;
         if($current===$public)return true;
         // Temp files are local to wp-content to guarantee atomic same-volume rename.
         if(!is_writable(WP_CONTENT_DIR))return false;
@@ -230,6 +231,9 @@ final class MAD4B_Company_System_Appearance_V1 {
             'admin_ui_auto_scan_js_sha256'=>is_readable($uiAutoScan)?hash_file('sha256',$uiAutoScan):null,
             'maintenance_template_sha256'=>is_readable($maintenance)?hash_file('sha256',$maintenance):null,
             'live_maintenance_kit_snapshot_fresh'=>$snapshotFresh,
+            'local_snapshot_requires_site_identity'=>false,
+            'local_snapshot_scope'=>'single_site_native_administrator',
+            'central_identity_verified'=>$identity,
             'active_wpml_languages'=>$languages,
             'login_switcher_provider'=>count($languages)<2?'not_required':($native?'native_wpml':($fallback?'safe_locale_fallback':'missing')),
             'nested_notice_behavior_requires_browser_receipt'=>true,

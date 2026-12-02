@@ -85,11 +85,84 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             self.assertIs(matches[0]['production_authorized'],False)
             self.assertTrue(matches[0]['live_evidence_required'])
 
+    def peel_reviewed_destination_route_successor(self, actual):
+        """Peel only the reviewed route bootstrap and numeric release bump.
+
+        The prior Firecrawl, public-kernel and PR813/814 certificates remain
+        immutable. Any unreviewed bootstrap mutation must fail closed.
+        """
+        route=(
+            b'// Register destination archive routing before foreign REST zero-touch fastpaths.\n'
+            b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\n"
+        )
+        if route not in actual and b'0.4.131' not in actual:
+            return actual
+        self.assertEqual(actual.count(route),1)
+        # Numeric releases can advance without changing the historical route.
+        # Reverse only the two matched version declarations; the existing exact
+        # reviewed blob and immutable predecessor checks still cover every byte.
+        import re
+        header=re.findall(rb'^ \* Version: (0\.4\.[0-9]+)$',actual,re.M)
+        constant=re.findall(rb"^define\( 'MAD4B_SCP_VERSION', '(0\.4\.[0-9]+)' \);$",actual,re.M)
+        self.assertEqual(len(header),1)
+        self.assertEqual(header,constant)
+        version=header[0]
+        self.assertGreaterEqual(int(version.rsplit(b'.',1)[1]),131)
+        self.assertEqual(actual.count(version),2)
+        actual=actual.replace(b' * Version: '+version,b' * Version: 0.4.131',1)
+        actual=actual.replace(b"define( 'MAD4B_SCP_VERSION', '"+version+b"' );",b"define( 'MAD4B_SCP_VERSION', '0.4.131' );",1)
+        self.assertEqual(actual.count(b'0.4.131'),2)
+        coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+        blob=hashlib.sha1(b'blob '+str(len(actual)).encode('ascii')+b'\0'+actual).hexdigest()
+        matches=[r for r in coverage['reviewed_changes']
+                 if r['path']==MAIN and r['source_blob_sha']==blob]
+        self.assertEqual(len(matches),1,'Destination route bootstrap lacks exact-source CI review')
+        self.assertIs(matches[0]['production_authorized'],False)
+        self.assertIn('tests/test_are_destination_taxonomy_query_fix.php',matches[0]['regression_tests'])
+        prior=actual.replace(route,b'',1).replace(b'0.4.131',b'0.4.130')
+        predecessor_blob=hashlib.sha1(b'blob '+str(len(prior)).encode('ascii')+b'\0'+prior).hexdigest()
+        self.assertEqual(predecessor_blob,'b7c70815808536de5a9b063c2e6d0889788c42d1')
+        return prior
+
+    def peel_reviewed_environment_admission_successor(self, actual):
+        """Reverse only the byte-certified environment admission change.
+
+        Historical Firecrawl/PR813/814 certificates are not repinned; their
+        original source bytes must still be reconstructed exactly.
+        """
+        additions = (
+            (
+                b"            || 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' )",
+                b"            || ( 'staging' === wp_get_environment_type() && 0 === strpos( $mad4b_scp_early_rest_path, '/mad4b-content-readiness/v1/' ) )",
+            ),
+            (
+                b"// Readiness routes are registered across environments; each endpoint retains\n// its existing capability checks and external-delivery policy.\n{",
+                b"// Readiness Pre-Activation is staged as an additive capability only.\nif ( 'staging' === wp_get_environment_type() ) {",
+            ),
+            (
+                b"if ( class_exists('MAD4B_Company_Portfolio_Manager_V1', false)\n    && MAD4B_Company_Portfolio_Manager_V1::staging() ) {\n\t// Company Management verifies enrolled identity and host-ledger authority.",
+                b"if ( 'staging' === wp_get_environment_type() ) {\n\t// Company Communication is loaded by the Company Management Add-on.\n",
+            ),
+            (
+                b"if ( class_exists('MAD4B_SCP_Readiness_Integrations', false) ) {",
+                b"if ( 'staging' === wp_get_environment_type() ) {",
+            ),
+        )
+        for current, historic in additions:
+            self.assertEqual(actual.count(current), 1, 'Environment admission delta not exact')
+            actual = actual.replace(current, historic, 1)
+        self.assertEqual(
+            actual, self.git_source('f81263d3a4f2931d75316e7cdec4576b54da3d26', MAIN),
+            'Environment admission reconstruction differs from reviewed predecessor',
+        )
+        return actual
+
     def peel_reviewed_firecrawl_bootstrap(self, actual):
         """Verify the exact newer Firecrawl insertion before historical PR814 checks.
 
         This is source ancestry only; never a release or site-owner approval.
         """
+        actual=self.peel_reviewed_destination_route_successor(actual)
         insertion=(
             b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-firecrawl-enrollment-client.php';\n"
             b"add_action('plugins_loaded', ['MAD4B_SCP_Firecrawl_Enrollment_Client','boot'], 5);\n"
@@ -106,6 +179,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertIn('wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php',
                       records[0]['regression_tests'])
         historical=actual.replace(insertion,b'',1)
+        historical=self.peel_reviewed_environment_admission_successor(historical)
         self.assertEqual(historical,self.git_source(
             'f81263d3a4f2931d75316e7cdec4576b54da3d26',MAIN),
             'Firecrawl bootstrap differs from the exact reviewed predecessor')

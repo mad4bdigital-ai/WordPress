@@ -10,7 +10,9 @@ on:
       - 'tests/firecrawl-research-workflow-test.php'
       - 'tests/firecrawl-provider-routing-test.php'
       - 'tests/central-provider-endpoint-routing-test.php'
-      - 'wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php'
+      - 'wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-*.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/research-compat/**'
+      - 'tests/firecrawl-*test.php'
       - 'ops/integrations/firecrawl/skills/**'
       - 'scripts/ci/verify-firecrawl-skill-paths.py'
       - 'ops/integrations/firecrawl/**'
@@ -25,7 +27,9 @@ on:
       - 'tests/firecrawl-research-workflow-test.php'
       - 'tests/firecrawl-provider-routing-test.php'
       - 'tests/central-provider-endpoint-routing-test.php'
-      - 'wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php'
+      - 'wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-*.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/research-compat/**'
+      - 'tests/firecrawl-*test.php'
       - 'ops/integrations/firecrawl/skills/**'
       - 'scripts/ci/verify-firecrawl-skill-paths.py'
       - 'ops/integrations/firecrawl/**'
@@ -54,9 +58,15 @@ jobs:
           php -d zend.assertions=1 -d assert.exception=1 tests/firecrawl-provider-routing-test.php
           php -l wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php
           php tests/central-provider-endpoint-routing-test.php
+          php tests/firecrawl-external-discovery-test.php
+          php tests/firecrawl-unregistered-site-status-test.php
+          for mode in mu-first platform-first owner-first missing; do
+            php tests/firecrawl-owner-handoff-test.php "$mode" || exit 1
+          done
+          for file in wp-content/plugins/mad4b-site-control-plane/includes/research-compat/*.php; do php -l "$file"; done
           python3 scripts/ci/verify-firecrawl-skill-paths.py
       - name: Check no hardcoded credentials or public upstream
         run: |
-          grep -Fq 'http://gateway:8080' wp-content/mu-plugins/mad4b-research-firecrawl.php
+          grep -Fq 'http://gateway:8080' wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-firecrawl.php
           grep -Fq 'mad4b-firecrawl-production_consumers' ops/integrations/firecrawl/woo-lab.compose.override.yml
-          ! grep -nE 'password=[A-Za-z0-9_-]{40,}' wp-content/mu-plugins/mad4b-research-firecrawl.php
+          ! grep -nE 'password=[A-Za-z0-9_-]{40,}' wp-content/plugins/mad4b-site-control-plane/includes/research-compat/*.php

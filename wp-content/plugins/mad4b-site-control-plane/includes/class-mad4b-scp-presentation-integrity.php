@@ -6,6 +6,11 @@
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-scp-presentation-browser-evidence.php';
+require_once __DIR__.'/class-mad4b-scp-presentation-runtime-behavior.php';
+require_once __DIR__.'/class-mad4b-scp-native-presentation-adapters.php';
+require_once __DIR__.'/class-mad4b-scp-native-index-calculation.php';
+require_once __DIR__.'/class-mad4b-scp-native-index-reconciliation.php';
+require_once __DIR__.'/class-mad4b-scp-presentation-behavior-plan.php';
 
 final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const CONTRACT = 'mad4b.presentation-integrity.v1';
@@ -13,6 +18,93 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     private const MAX_TEMPLATES = 700;
     private const MAX_ISSUES = 240;
     private static $complete = false;
+
+    /** Native provider decisions and observations are deliberately separate inputs. */
+    public static function evaluate_runtime_behavior(array $component,array $context,array $actual,?array $graph=null): array {
+        $expected=MAD4B_SCP_Presentation_Runtime_Behavior::resolve($component,$context);
+        if(array_key_exists('visibility_layers',$component)||array_key_exists('native_element_lineage',$component)){
+            $layers=$component['visibility_layers']??[];
+            if(array_key_exists('native_element_lineage',$component)){
+                $native=MAD4B_SCP_Native_Presentation_Adapters::responsive_lineage($component);
+                // A missing/mismatched ancestor chain cannot be replaced by a
+                // same-ID instance from another listing or document.
+                if(!is_array($native)||!is_array($layers))$layers=null;
+                else $layers=array_merge($layers,$native);
+            }
+            if(!is_array($layers))$expected=['complete'=>false];
+            else {
+                $gate=MAD4B_SCP_Presentation_Runtime_Behavior::resolve_visibility_layers($component,$context,$layers);
+                if(($gate['complete']??false)===true||($gate['visibility_gate']??null)!=='allow')$expected=$gate;
+            }
+        }
+        return ['contract'=>MAD4B_SCP_Presentation_Runtime_Behavior::CONTRACT,
+            'result'=>MAD4B_SCP_Presentation_Runtime_Behavior::compare($expected,$actual),
+            'reconciliation_plan'=>MAD4B_SCP_Presentation_Behavior_Plan::project($component,$context,$expected,$actual,$graph)];
+    }
+
+    /**
+     * Batch qualification against current native document and dependency graph.
+     * Internal callers supply native provider bindings and observations; this is
+     * not an external intake endpoint and never mutates the document.
+     */
+    public static function evaluate_current_document(int $id,array $entries): array {
+        $result=['contract'=>'mad4b.presentation-current-document-behavior.v1','document_id'=>$id,
+            'complete'=>false,'results'=>[],'certifies_document_coverage'=>false,'reason'=>'native_document_unavailable'];
+        if($id<1||!array_is_list($entries)||!$entries||!function_exists('get_post')||
+            !function_exists('get_post_meta'))return $result;
+        try {
+            $post=get_post($id);
+            if(!$post||($post->post_status??null)!=='publish')return $result;
+            $raw=get_post_meta($id,'_elementor_data',true);
+            $nodes=is_string($raw)?json_decode($raw,true):null;
+            if(!is_array($nodes))return $result;
+            $inventory=self::document_components($id,$nodes);
+            if(!$inventory['complete'])return $result;
+            $by_key=array_column($inventory['components'],null,'component_key');
+            $graph=null;
+            if(($post->post_type??null)==='elementor_library'&&class_exists('MAD4B_SCP_Resource_Dependencies')&&
+                function_exists('current_user_can')&&current_user_can('manage_options')){
+                $candidate=MAD4B_SCP_Resource_Dependencies::inspect(['root'=>'elementor_template:'.$id]);
+                if(is_array($candidate))$graph=$candidate;
+            }
+            $seen=[];$complete=true;
+            foreach($entries as $entry){
+                $component=$entry['component']??null;$context=$entry['context']??null;$actual=$entry['actual']??null;
+                if(!is_array($component)||!is_array($context)||!is_array($actual)){
+                    $complete=false;continue;
+                }
+                $key=$component['component_key']??null;$ctx=$context['context_digest']??null;
+                if(!is_string($key)||!is_string($ctx)||$ctx===''){
+                    $complete=false;continue;
+                }
+                $identity=hash('sha256',serialize([$key,$ctx]));
+                if(isset($seen[$identity])){$complete=false;continue;}
+                $seen[$identity]=true;
+                $native=$by_key[$key]??null;
+                if(!$native||($component['document_id']??null)!==$id||
+                    ($component['definition_digest']??null)!==$native['definition_digest']||
+                    ($actual['definition_digest']??null)!==$native['definition_digest']){
+                    $complete=false;
+                    $result['results'][$identity]=['contract'=>MAD4B_SCP_Presentation_Runtime_Behavior::CONTRACT,
+                        'result'=>['classification'=>'UNRESOLVED','status'=>'recheck','blocking'=>true],
+                        'reason'=>'native_component_revision_changed'];
+                    continue;
+                }
+                // Structural identity comes from native source, not the caller.
+                $result['results'][$identity]=self::evaluate_runtime_behavior(array_replace($component,$native),$context,$actual,$graph);
+                if(($result['results'][$identity]['reconciliation_plan']['identity_bound']??false)!==true)$complete=false;
+            }
+            // A mid-audit native edit invalidates this entire batch.
+            if(get_post_meta($id,'_elementor_data',true)!==$raw||
+                (get_post($id)->post_status??null)!=='publish'){
+                $result['results']=[];$result['reason']='native_document_changed_during_evaluation';return $result;
+            }
+            $result['complete']=$complete;
+            $result['reason']=$complete?'observed_entries_evaluated':'one_or_more_entries_unqualified';
+            $result['certifies_document_coverage']=false;
+            return $result;
+        }catch(Throwable $e){$result['results']=[];return $result;}
+    }
 
     public static function covered(): bool { return self::$complete; }
     public static function browser_covered(): bool {return MAD4B_SCP_Presentation_Browser_Evidence_V1::fresh();}
@@ -126,6 +218,104 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         }
     }
 
+    /** Passive provider diagnostics. Frontend-only hooks cannot be judged
+     * absent by an admin or CLI request. No provider configuration is changed. */
+    public static function translation_readiness(): array {
+        $report=['contract'=>'mad4b.presentation-translation-readiness.v1',
+            'state'=>'not_applicable','wpml_active'=>defined('ICL_SITEPRESS_VERSION'),
+            'elementor_pro_active'=>defined('ELEMENTOR_PRO_VERSION'),
+            'string_translation_loaded'=>defined('WPML_ST_VERSION'),
+            'template_translatable'=>null,'active_languages'=>[],
+            'default_language'=>null,'location_translation_hook'=>null,
+            'frontend_context'=>false,'findings'=>[],
+            'runtime_selection_verified'=>false,'authorizing'=>false];
+        if(!$report['wpml_active']||!$report['elementor_pro_active'])return $report;
+        global $sitepress;
+        try {
+        if(!is_object($sitepress)||!is_callable([$sitepress,'is_setup_complete'])||
+           !$sitepress->is_setup_complete()||!is_callable([$sitepress,'get_active_languages'])||
+           !is_callable([$sitepress,'get_default_language'])||!is_callable([$sitepress,'is_translated_post_type'])){
+            $report['state']='provider_inventory_unavailable';return $report;
+        }
+            $active=$sitepress->get_active_languages();
+            $default=$sitepress->get_default_language();
+            if(!is_array($active)||!$active||!is_string($default)||!isset($active[$default])){
+                $report['state']='provider_inventory_unavailable';return $report;
+            }
+            $report['active_languages']=array_keys($active);
+            sort($report['active_languages'],SORT_STRING);
+            $report['default_language']=$default;
+            if(count($active)<2)return $report;
+            $report['template_translatable']=$sitepress->is_translated_post_type('elementor_library');
+            $report['frontend_context']=did_action('wp')>0&&!is_admin()&&
+                !(defined('WP_CLI')&&WP_CLI)&&!(defined('REST_REQUEST')&&REST_REQUEST)&&!wp_doing_ajax()&&!wp_doing_cron();
+            $report['location_translation_hook']=has_filter('elementor/theme/get_location_templates/template_id')!==false;
+            if(!$report['template_translatable'])$report['findings'][]='elementor_library_not_translatable';
+            if(!$report['string_translation_loaded'])$report['findings'][]='wpml_string_translation_not_loaded';
+            if($report['frontend_context']&&!$report['location_translation_hook'])
+                $report['findings'][]='frontend_location_translation_hook_missing';
+            $report['state']=$report['findings']?'review_required':
+                ($report['frontend_context']?'provider_signals_present':'frontend_verification_required');
+        }catch(Throwable $e){$report['state']='provider_inventory_unavailable';}
+        return $report;
+    }
+
+    /**
+     * Inventory every authored element, independently of widget type. Settings stay
+     * server-side; a path distinguishes repeated element IDs and nested instances.
+     * Native dependency references remain owned by Resource Dependencies.
+     */
+    public static function document_components(int $document_id, array $nodes): array {
+        $rows=[];$pending=[];$complete=true;
+        foreach(array_reverse(array_keys($nodes)) as $key)$pending[]=[$nodes[$key],[(string)$key],null,null];
+        while($pending){
+            [$node,$path,$parent,$parent_revision]=array_pop($pending);
+            if(!is_array($node)||!is_string($node['id']??null)||$node['id']===''){
+                $complete=false;continue;
+            }
+            $type=$node['widgetType']??$node['elType']??null;
+            if(!is_string($type)||$type==='')$complete=false;
+            $identity=hash('sha256',wp_json_encode([$document_id,$path,$node['id']]));
+            // Bind the exact native node, including structural flags and inherited
+            // ancestor settings. Child edits do not invalidate unrelated siblings.
+            $definition=$node;unset($definition['elements']);
+            $revision=hash('sha256',serialize(['mad4b.elementor-component-definition.v2',$identity,$parent_revision,$definition]));
+            $rows[]=['document_id'=>$document_id,'element_id'=>$node['id'],'component_key'=>$identity,
+                'parent_key'=>$parent,'path'=>$path,'type'=>$type,'definition_digest'=>$revision];
+            $children=$node['elements']??[];
+            if(!is_array($children)){$complete=false;continue;}
+            foreach(array_reverse(array_keys($children)) as $key)$pending[]=[$children[$key],array_merge($path,[(string)$key]),$identity,$revision];
+        }
+        return ['complete'=>$complete,'components'=>$rows];
+    }
+
+    /** Cursor over native Elementor documents, not a fixed CPT/widget allowlist. */
+    public static function component_inventory(int $after=0,int $limit=100): array {
+        global $wpdb;
+        $after=max(0,$after);$limit=max(1,$limit);
+        $sql=$wpdb->prepare(
+            "SELECT p.ID,p.post_type,p.post_status FROM {$wpdb->posts} p
+             WHERE p.ID>%d AND p.post_status NOT IN ('trash','auto-draft','inherit')
+             AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id=p.ID AND pm.meta_key='_elementor_data')
+             ORDER BY p.ID LIMIT %d",$after,$limit+1);
+        $rows=$wpdb->get_results($sql,ARRAY_A);
+        $result=['contract'=>'mad4b.presentation-component-inventory.v1','complete'=>false,'documents'=>[],'next_cursor'=>null];
+        if(!is_array($rows)||$wpdb->last_error)return $result+['reason'=>'document_inventory_unavailable'];
+        $more=count($rows)>$limit;$rows=array_slice($rows,0,$limit);$valid=true;
+        foreach($rows as $row){
+            $id=(int)$row['ID'];
+            $raw=get_post_meta($id,'_elementor_data',true);
+            $nodes=is_string($raw)?json_decode($raw,true):null;
+            $entry=is_array($nodes)?self::document_components($id,$nodes):['complete'=>false,'components'=>[]];
+            $valid=$valid&&$entry['complete'];
+            $result['documents'][]=$entry+['document_id'=>$id,'post_type'=>$row['post_type'],'post_status'=>$row['post_status']];
+        }
+        $result['next_cursor']=$more?(int)end($rows)['ID']:null;
+        $result['complete']=$valid;
+        $result['exhausted']=!$more;
+        return $result;
+    }
+
     public static function discover(): array {
         self::$complete = false;
         global $wpdb;
@@ -173,6 +363,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
         self::$complete=count($issues)<=self::MAX_ISSUES;
         return ['contract'=>self::CONTRACT,'complete'=>self::$complete,
                 'issues'=>self::$complete?$issues:[], 'counts'=>$counts,
+                'translation_readiness'=>self::translation_readiness(),
                 'optimization'=>[
                     'jet_engine_optimized_dom'=>!empty(((array)get_option('jet-engine-performance-tweaks',[]))['optimized_dom']),
                     'elementor_optimized_markup'=>get_option('elementor_experiment-e_optimized_markup')==='active',
@@ -180,6 +371,12 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     }
 
     public static function cli($args=[], $assoc=[]): void {
+        if(isset($assoc['components'])){
+            $report=self::component_inventory((int)($assoc['after']??0),(int)($assoc['limit']??100));
+            WP_CLI::line(wp_json_encode($report,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+            if(!$report['complete']) WP_CLI::error('Presentation component inventory incomplete',false);
+            return;
+        }
         $report=self::discover();
         if (isset($assoc['persist']) && $report['complete'])
             update_option('mad4b_presentation_integrity_last_audit_v1',$report,false);

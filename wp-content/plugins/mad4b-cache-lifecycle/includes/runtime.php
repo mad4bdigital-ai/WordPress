@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.16';
+ const VERSION='1.0.17';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -15,6 +15,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
  private static $archive_types=[];
  private static bool $membership_change=false;
  private static bool $taxonomy_change=false;
+ private static array $presentation_dependencies=[];
  public static function boot(){
   add_action('save_post',[__CLASS__,'post'],40);
   add_action('before_delete_post',[__CLASS__,'removed'],40);
@@ -27,11 +28,50 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('pre_delete_term',static function($id,$taxonomy){self::term($id,0,$taxonomy);},40,2);
   foreach(['created_term','edited_term','delete_term'] as $hook)add_action($hook,[__CLASS__,'term'],40,3);
   add_action('shutdown',[__CLASS__,'flush'],15);
+  foreach(['added_option','updated_option','deleted_option'] as $hook)add_action($hook,[__CLASS__,'observe_presentation_option_change'],40,1);
+  add_action('shutdown',[__CLASS__,'flush_presentation_dependencies'],16);
   add_action('init',[__CLASS__,'register_cct'],99);
   foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after'] as $hook)add_action($hook,static function($parent,$child,$unused,$relation){if(!is_object($relation)||!method_exists($relation,'get_args'))return;$a=$relation->get_args();if(str_starts_with((string)($a['parent_object']??''),'posts::'))self::post((int)$parent);if(str_starts_with((string)($a['child_object']??''),'posts::'))self::post((int)$child);},40,4);
   add_action('template_redirect',[__CLASS__,'headers'],0);
   add_filter('rest_post_dispatch',[__CLASS__,'rest_headers'],999,3);
   add_filter('wp_headers',[__CLASS__,'early_headers'],999);
+ }
+
+ /** Resolve changed storage names using the actual registered JetEngine pages.
+  * No option values are exposed and an unknown storage mode is not guessed. */
+ public static function presentation_option_dependencies(string $option,array $pages):array {
+  $deps=[];
+  foreach($pages as $slug=>$page){
+   if(!is_string($slug)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)||!is_object($page))continue;
+   $storage=$page->storage_type??null;
+   if($storage==='default'&&$option===$slug)$deps[]='option_page:'.$slug;
+   if($storage!=='separate'||!is_callable([$page,'get_separate_option_name']))continue;
+   foreach(($page->page['fields']??[]) as $key=>$field){
+    $name=is_array($field)?($field['name']??(is_string($key)?$key:null)):null;
+    if(is_string($name)&&$name!==''&&$page->get_separate_option_name($name)===$option){
+     $deps[]='option_page:'.$slug;break;
+    }
+   }
+  }
+  return array_values(array_unique($deps));
+ }
+ public static function observe_presentation_option_change($option):void {
+  if(!is_string($option)||$option===''||!function_exists('jet_engine'))return;
+  try{
+   $pages=jet_engine()->options_pages->registered_pages??null;
+   if(!is_array($pages))return;
+   foreach(self::presentation_option_dependencies($option,$pages) as $dep)self::$presentation_dependencies[$dep]=true;
+  }catch(Throwable $e){return;}
+ }
+ public static function flush_presentation_dependencies():void {
+  if(!self::$presentation_dependencies)return;
+  $deps=array_keys(self::$presentation_dependencies);
+  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false]);return;
+  }
+  self::$presentation_dependencies=[];
+  $receipt=MAD4B_Page_Dependency_Cache::invalidate($deps,'presentation_option_change');
+  do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$deps,'coverage_complete'=>false,'receipt'=>$receipt]);
  }
  /** Preserve the original old-relation dependency observation. */
  public static function observe_previous_related_tour($check,$id,$key){
@@ -843,6 +883,27 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // Protect them at WordPress origin even when the edge already bypasses queries.
   foreach(array_keys($_GET) as $key)if(preg_match('/^(?:currency|market|country|passport|travel_date|start_date|adults|children|infants|wc-ajax|wcmlc|mad4b_date_(?:mode|from|to|clear))$/i',(string)$key))return 'personalized_query';
   return null;
+ }
+
+ /** A current response already isolated by the cache owner, not a request
+  * to disable caching or certify CDN/element cache configuration. */
+ public static function render_isolation_evidence():array {
+  $unknown=['isolated'=>false,'reason'=>'private_response_not_observed'];
+  if(!defined('DONOTCACHEPAGE')||DONOTCACHEPAGE!==true||!function_exists('headers_list'))return $unknown;
+  $control=[];$policy=[];
+  foreach(headers_list() as $header){
+   if(stripos($header,'Cache-Control:')===0)$control[]=strtolower(trim(substr($header,14)));
+   if(stripos($header,'X-MAD4B-Cache-Policy:')===0)$policy[]=trim(substr($header,21));
+  }
+  return self::classify_render_isolation($control,$policy);
+ }
+ public static function classify_render_isolation(array $control,array $policy):array {
+  $unknown=['isolated'=>false,'reason'=>'private_response_not_observed'];
+  if(count($control)!==1||$policy!==['private-context']||!is_string($control[0]))return $unknown;
+  $tokens=array_map('trim',explode(',',strtolower($control[0])));
+  if(!in_array('private',$tokens,true)||!in_array('no-store',$tokens,true)||in_array('public',$tokens,true))return $unknown;
+  foreach($tokens as $token)if(str_starts_with($token,'s-maxage='))return $unknown;
+  return ['isolated'=>true,'reason'=>'native_private_response','scope'=>'current_origin_response_only'];
  }
  public static function early_headers($headers){if(self::context()){$headers['Cache-Control']='private, no-store, no-cache, max-age=0, must-revalidate';$headers['X-MAD4B-Cache-Policy']='private-context';}return $headers;}
  public static function headers(){

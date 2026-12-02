@@ -1,0 +1,44 @@
+{
+  "name": "mad4b-shared-product-core",
+  "version": "0.1.4",
+  "status": "source-only-candidate",
+  "source_environment": "Integration branch candidate derived from ETG WooCommerce Local Lab",
+  "php_test_matrix": [
+    "8.3",
+    "8.5"
+  ],
+  "source_file_count": 137,
+  "source_manifest_sha256": "b204f78d2b01f54bb4ef27984db8cf51b9ab543197b7034c7c00518460e9dc0b",
+  "activation": "local Lab only; production activation not authorized",
+  "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
+  "deploy_automatically": false,
+  "recovered_source_file": {
+    "path": "shared-product-core/adapters/tour-program-source-contract-v1.php",
+    "sha256": "2f3b25944115d01a27db9d59ee6ba0f7e0dab965ccfb6c881cf6b2dd816874ce",
+    "line_count": 182
+  },
+  "post_import_patch": {
+    "path": "shared-product-core/pricing/booking-cart-v2.php",
+    "sha256": "cac0505d58b69c890f08a58dc580f7aefe1ea7b9fc3491fdf2c61e3b3737a744",
+    "reason": "cart_quote_preview_uses_raw_validated_shape"
+  },
+  "source_snapshot_lineage": {
+    "prior_version": "0.1.3-dev.20261128",
+    "prior_manifest_path": "docs/snapshots/0.1.3-dev.20261128/release-manifest.json",
+    "prior_source_hash_path": "docs/snapshots/0.1.3-dev.20261128/source-files.sha256",
+    "prior_source_manifest_sha256": "c586ea8b4b3adab3afca7bf38f3de1bf8784a6dd859d9c01e26a3741ecb6292f",
+    "state": "source_only_not_deployment"
+  },
+  "integration_candidate": {
+    "source_head": "ce02482da062639e94b8b46f73e36735c6a7df58",
+    "changed_source_paths": [
+      "shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php",
+      "shared-product-core/adapters/presentation-form6-stay-options-v1.php",
+      "shared-product-core/assets/presentation-fluent-quote-v1.js"
+    ],
+    "state": "pending_exact_head_ci_and_semantic_runtime_review",
+    "live_parity_verified": false,
+    "native_commerce_asset_parity_verified": false,
+    "review_note": "The quote JavaScript differs from the native Commerce copy; snapshot integrity does not resolve that difference."
+  }
+}

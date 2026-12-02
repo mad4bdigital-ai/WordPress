@@ -28,6 +28,7 @@ if($mode==='symlink'){
 $GLOBALS['hooks']=[];$GLOBALS['holds']=[];
 function add_action($key,$cb,$priority=10,$n=1){$GLOBALS['hooks'][]=[$key,$cb,$priority];}
 function do_action($key,$value=[]){$GLOBALS['holds'][]=[$key,$value];}
+function add_filter($key,$cb,$priority=10,$n=1){$GLOBALS['hooks'][]=[$key,$cb,$priority];}
 require $fixture;
 $hooks=$GLOBALS['hooks'];
 $setup=array_values(array_filter($hooks,static fn($h)=>$h[0]==='plugins_loaded' && $h[1]==='mad4b_commerce_native_tour_card_price_tags_ensure_v1' && $h[2]===17));
@@ -37,7 +38,8 @@ $loaded=function_exists('tour_component_structured_price_value');
 $ready=in_array($mode,['presentation','already_loaded'],true);
 $expectHold=in_array($mode,['missing','symlink','no_evidence'],true);
 $held=$GLOBALS['holds'];$safe=!(bool)preg_match('/\b(update_post_meta|wp_insert_post|wc_create_order|wp_remote_post)\s*\(/',file_get_contents($source));
-$passed=count($setup)===1 && $loaded===$ready &&
+$macro=count(array_filter($hooks,static fn($h)=>$h===['jet-engine/listings/macros-list','mad4b_native_rate_accommodation_macro_v1',100]))===1;
+$passed=$macro && count($setup)===1 && $loaded===$ready &&
  ($registered===($mode==='presentation')) &&
  ($expectHold===(count($held)>0)) && $safe;
 $remove=function($p)use(&$remove){if(is_dir($p)&&!is_link($p)){foreach(scandir($p) as $f){if($f!=='.'&&$f!=='..')$remove($p.'/'.$f);}rmdir($p);}else unlink($p);};

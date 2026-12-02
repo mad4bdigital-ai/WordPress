@@ -114,6 +114,57 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only successor review: original archival SHA and size verified against immutable Git ancestor; current Git blob bound to existing regression suite. No live acceptance or owner authority."
+    },
+    {
+      "path": ".github/workflows/feature-007-spec-ci.yml",
+      "source_blob_sha": "e3767832dfe673b2d099504cbb294c7ed8d7ea3a",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "Exact current workflow verifies unchanged inherited metadata, append-only base reviews, and reviewed final-validator source. G6/G9 proof parity and negative source mutations are tested. CI only; no owner authority or live acceptance."
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",
+      "source_blob_sha": "69240c4dfb5741baf53e862fb4c004ee49210eb9",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "G9 delivery drift contract verifies exact archived fingerprint and guarded current source rather than rewriting the immutable evidence. Only source-backed CI review, no production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+      "source_blob_sha": "18f368551362b3ef87b70e8612cb8e98141ec2ea",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "G9 validator current source has an exact Git successor review. Historic base sha256 and byte length are checked against the correct immutable ancestor, along with negative tamper, foreign path, forged hash and wrong length evidence. No live acceptance."
     }
   ]
 }

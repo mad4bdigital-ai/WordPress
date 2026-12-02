@@ -133,7 +133,13 @@ final class MAD4B_SCP_Live_Truth {
 		if ( $eligible && empty( $audit['ready'] ) ) $blockers[] = 'audit_unavailable';
 
 		$oauth = class_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig' ) ? MAD4B_SCP_Staging_OAuth_Autoconfig::status() : array();
+		$dynamic_subject_policy = class_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig' )
+			&& method_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', 'dynamic_subject_policy' )
+			&& MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy();
 		$user_ids = isset( $oauth['oauth_user_ids'] ) && is_array( $oauth['oauth_user_ids'] ) ? array_values( array_unique( array_filter( array_map( 'absint', $oauth['oauth_user_ids'] ) ) ) ) : array();
+		if ( empty( $user_ids ) && $dynamic_subject_policy && $profile_available ) {
+			$user_ids = array_values( array_unique( array_filter( array_map( 'absint', MAD4B_SCP_Site_Profile::oauth_user_ids() ) ) ) );
+		}
 		$owner_user_id = isset( $oauth['primary_owner_user_id'] ) ? absint( $oauth['primary_owner_user_id'] ) : ( isset( $oauth['wp_user_id'] ) ? absint( $oauth['wp_user_id'] ) : 0 );
 		if ( empty( $user_ids ) && $owner_user_id > 0 ) $user_ids = array( $owner_user_id );
 		$issuer = class_exists( 'MAD4B_SCP_Local_OAuth_Server' ) ? rtrim( (string) MAD4B_SCP_Local_OAuth_Server::issuer(), '/' ) : '';

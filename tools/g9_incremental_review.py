@@ -32,18 +32,68 @@ def blob(repo,commit,path,cache=None):
     if cache is not None and len(cache)<MAX_HISTORY:cache[oid]=data
     return data,oid
 
-def baseline(repo,commit,path,record,cache):
-    # Same content-addressed incremental approach as the source reviewer:
-    # read each distinct Git blob only once per history scan.
-    history=git(repo,"log","--format=%H","-n",str(MAX_HISTORY),commit,"--",path).decode().splitlines()
-    for ancestor in history:
-        try:
-            old,oid=blob(repo,ancestor,path,cache)
-        except (ValueError,subprocess.CalledProcessError):
-            continue
-        identity=(sha(old),len(old))
-        if identity==(record["sha256"],record["bytes"]):
-            return ancestor,old
+def history_candidates(repo,commit,path,*,full=True):
+    """Index reachable path versions, including discarded merge-side versions."""
+    mode=("--full-history","-m") if full else ()
+    raw=git(repo,"log",*mode,"--root","--format=%H",
+            "--raw","--no-abbrev","--no-renames","--no-color",commit,"--",path)
+    current=None
+    candidates={}
+    for line in raw.splitlines():
+        if re.fullmatch(rb"[a-f0-9]{40}",line):
+            current=line.decode()
+        elif line.startswith(b":") and current is not None:
+            match=re.fullmatch(rb":[0-7]{6} (100(?:644|755)) [a-f0-9]{40} ([a-f0-9]{40}) [AMT]\t([^\x00]+)",line)
+            if match and match[3].decode()==path:
+                candidates.setdefault(match[2].decode(),current)
+    return candidates
+
+class HistoricalObjectsUnavailable(RuntimeError):
+    """Reachable history references objects not available locally."""
+
+def candidate_sizes(repo,candidates,history_cache=None):
+    """Reuse local object metadata without fetching every historical blob."""
+    if not candidates:return {}
+    history_cache={} if history_cache is None else history_cache
+    key=("local-object-sizes",str(repo))
+    if key not in history_cache:
+        raw=git(repo,"cat-file","--batch-all-objects","--unordered",
+                "--batch-check=%(objectname) %(objecttype) %(objectsize)")
+        index={}
+        for line in raw.splitlines():
+            match=re.fullmatch(rb"([a-f0-9]{40}) blob ([0-9]+)",line)
+            if match:index[match[1].decode()]=int(match[2])
+        history_cache[key]=index
+    index=history_cache[key]
+    return {oid:index[oid] for oid in candidates if oid in index}
+
+def baseline(repo,commit,path,record,cache,history_cache=None):
+    # Try inexpensive simplified history, then reachable merge-side history.
+    # Neither discovery mode admits a source without exact commit/path, mode,
+    # object identity, archived byte count and SHA256 verification.
+    size=record["bytes"]
+    if type(size) is not int or not 20<size<=2_000_000:return None,None
+    history_cache={} if history_cache is None else history_cache
+    seen=set()
+    missing_objects=set()
+    for full in (False,True):
+        key=(str(repo),commit,path,full)
+        if key not in history_cache:
+            candidates=history_candidates(repo,commit,path,full=full)
+            sizes=candidate_sizes(repo,candidates,history_cache)
+            history_cache[key]=(candidates,sizes)
+        candidates,sizes=history_cache[key]
+        missing_objects.update(set(candidates)-set(sizes))
+        for oid,ancestor in candidates.items():
+            if oid in seen or sizes.get(oid)!=size:continue
+            seen.add(oid)
+            try:
+                old,observed_oid=blob(repo,ancestor,path,cache)
+            except (ValueError,subprocess.CalledProcessError):
+                continue
+            if observed_oid==oid and (sha(old),len(old))==(record["sha256"],size):
+                return ancestor,old
+    if missing_objects:raise HistoricalObjectsUnavailable("Reachable blob metadata is not locally available")
     return None,None
 
 def workflow_delta(before,after,tests):
@@ -65,12 +115,13 @@ def workflow_delta(before,after,tests):
             selected.append(path)
     return ("ADDITIVE_TEST_COMMANDS_REVIEW_REQUIRED",sorted(set(selected))) if selected else ("WORKFLOW_CONTROL_REVIEW_REQUIRED",[])
 
-def review(repo,commit,*,family="g9",cache=None):
+def review(repo,commit,*,family="g9",cache=None,history_cache=None):
     if not re.fullmatch("[a-f0-9]{40}",commit) or git(repo,"cat-file","-t",commit).strip()!=b"commit":
         raise ValueError("EXACT_G9_COMMIT_REQUIRED")
     if family not in ("g6","g8","g9"):
         raise ValueError("HISTORICAL_FAMILY_NOT_SUPPORTED")
     cache={} if cache is None else cache
+    history_cache={} if history_cache is None else history_cache
     raw,_=blob(repo,commit,DELIVERY.replace("g9-delivery.json",family+"-delivery.json"),cache)
     doc=json.loads(raw)
     contract="mad4b.feature007-g9-delivery.v1" if family=="g9" else "mad4b.competitive-"+family+"-delivery.v1"
@@ -98,12 +149,18 @@ def review(repo,commit,*,family="g9",cache=None):
         row={"path":path,"historical_sha256":record["sha256"],"authorizing":False}
         try:
             data,oid=blob(repo,commit,path,cache)
-        except (ValueError,subprocess.CalledProcessError):
+        except (ValueError,OSError,subprocess.SubprocessError):
             rows.append(dict(row,state="SOURCE_UNAVAILABLE",regression_paths=g9_tests));continue
         row.update(current_sha256=sha(data),current_blob=oid)
         if (row["current_sha256"],len(data))==(record["sha256"],record["bytes"]):
             rows.append(dict(row,state="EXACT_MATCH",regression_paths=[]));continue
-        old_commit,old=baseline(repo,commit,path,record,cache)
+        try:
+            old_commit,old=baseline(repo,commit,path,record,cache,history_cache)
+        except (OSError,subprocess.SubprocessError,HistoricalObjectsUnavailable) as exc:
+            rows.append(dict(row,state="HISTORICAL_LOOKUP_INCOMPLETE",
+                             historical_commit=None,regression_paths=g9_tests,
+                             observation_error=type(exc).__name__))
+            continue
         state="HISTORICAL_BASELINE_UNAVAILABLE" if old is None else "SOURCE_DELTA_REVIEW_REQUIRED"
         regression=g9_tests
         if path==WORKFLOW and old is not None:
@@ -123,10 +180,11 @@ def review(repo,commit,*,family="g9",cache=None):
 def family_review(repo,commit):
     """Share exact Git blob reads across the existing delivery inventories."""
     cache={}
+    history_cache={}
     results={}
     for family in ("g6","g8","g9"):
         try:
-            results[family]=review(repo,commit,family=family,cache=cache)
+            results[family]=review(repo,commit,family=family,cache=cache,history_cache=history_cache)
         except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
             results[family]={"state":"OBSERVATION_UNAVAILABLE","authorizing":False}
     return {"contract":"mad4b.historical-delivery-incremental-review.v1",

@@ -38,4 +38,62 @@ dependency_check(in_array('expression_runtime_review',$ga['review_reasons'],true
 $permuted=$c::order(array('E','D','C','B','A'),array_reverse($edges));
 dependency_check($permuted['layers']===$o['layers'],'resource dependency ordering is input-order independent');
 
+// Stored native widget references are typed, not arbitrary numeric matches.
+$widget=static fn($type,$settings)=>['widgetType'=>$type,'settings'=>$settings];
+$tree=[
+ $widget('template',['template_id'=>'45']),
+ ['elType'=>'container','elements'=>[
+  $widget('shortcode',['shortcode'=>'[elementor-template id="78"]']),
+  $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>true,'custom_query_id'=>45]),
+  $widget('jet-smart-filters-select',['filter_id'=>[45,46],'content_provider'=>'jet-engine']),
+ ]],
+ $widget('template',['template_id'=>123,'__dynamic__'=>['template_id'=>'dynamic']]),
+ $widget('template',['template_id'=>'045']),
+ $widget('template',['template_id'=>'9999999999999999999999999']),
+ $widget('shortcode',['shortcode'=>'[elementor-template id=79]']),
+ $widget('shortcode',['shortcode'=>"[elementor-template id='80']"]),
+ $widget('shortcode',['shortcode'=>'[elementor-template id="81"]','__dynamic__'=>['shortcode'=>'dynamic']]),
+ $widget('shortcode',['shortcode'=>'[other id="82"]']),
+];
+$literal_edges=[];$signals=['dynamic_bindings'=>0,'provider_references'=>[]];
+$contracts=['jet-smart-filters-select'=>['filter_id'=>true,'content_provider'=>true]];
+$parser=new ReflectionMethod($c,'widgets');
+$parser->invokeArgs(null,[&$literal_edges,'elementor_template:101',$tree,$contracts,&$signals]);
+$keys=array_map(static fn($e)=>$e['target_family'].':'.$e['reference'],$literal_edges);sort($keys);
+$expected=['elementor_template:45','elementor_template:78','elementor_template:79','elementor_template:80','listing:45','query:45','smart_filter:45','smart_filter:46'];sort($expected);
+dependency_check($keys===$expected,'literal template controls and shortcodes preserve typed identities and reject invalid or dynamic IDs');
+dependency_check($signals['dynamic_bindings']===2,'dynamic widget references remain observations');
+$nested=array_values(array_filter($literal_edges,static fn($e)=>$e['reference']==='78'))[0];
+dependency_check($nested['path']==='elements.1.elements.0.shortcode','nested shortcode retains exact source path');
+
+// Exact typed roots with shared numeric IDs and cycles.
+$impact_nodes=[];
+foreach(['query:45','listing:45','smart_filter:45','elementor_template:45','elementor_template:78','elementor_template:99','elementor_template:120'] as $key)
+ $impact_nodes[$key]=['family'=>explode(':',$key)[0]];
+$edge=static fn($from,$to,$state='local_identity_resolved')=>['from'=>$from,'to'=>$to,'state'=>$state,'evidence'=>'fixture_literal','path'=>'elements.0'];
+$impact_edges=[
+ $edge('listing:45','query:45'),$edge('smart_filter:45','query:45'),
+ $edge('elementor_template:78','listing:45'),$edge('elementor_template:78','smart_filter:45'),
+ $edge('elementor_template:99','elementor_template:78'),
+ $edge('elementor_template:78','elementor_template:99'),
+ $edge('elementor_template:120','elementor_template:45'),
+ $edge('elementor_template:120','query:45','ambiguous'),
+];
+$impact=$c::observed_reverse_impact('query:45',$impact_nodes,$impact_edges);
+$consumers=array_column($impact['consumers'],null,'node');
+dependency_check(array_keys($consumers)===['listing:45','smart_filter:45','elementor_template:78','elementor_template:99'],'typed reverse impact traverses direct and transitive consumers without merging numeric IDs');
+dependency_check($consumers['elementor_template:99']['distance']===3&&$consumers['elementor_template:78']['via']==='listing:45','shortest observed predecessor chain is stable');
+dependency_check($impact['family_counts']===['elementor_template'=>2,'listing'=>1,'smart_filter'=>1]&&!$impact['complete_graph']&&!$impact['authorizing'],'reverse diagnostics preserve family counts and nonauthorizing status');
+dependency_check($impact===$c::observed_reverse_impact('query:45',array_reverse($impact_nodes,true),array_reverse($impact_edges)),'reverse diagnostics invariant to input enumeration order');
+foreach(['listing:45','smart_filter:45'] as $key){
+ $other=$c::observed_reverse_impact($key,$impact_nodes,$impact_edges);
+ dependency_check(array_column($other['consumers'],'node')===['elementor_template:78','elementor_template:99'],'reverse impact accepts exact '.$key.' root');
+}
+dependency_check($c::observed_reverse_impact('elementor_template:45',$impact_nodes,$impact_edges)['family_counts']===['elementor_template'=>1],'template with same numeric ID has independent impact');
+dependency_check($c::observed_reverse_impact('query:404',$impact_nodes,$impact_edges)['consumers']===[],'missing diagnostic root never invents consumers');
+
+$refs=$c::authored_document_references($tree);
+$actual=array_map(static fn($r)=>$r['target_family'].':'.$r['reference'],$refs);sort($actual);
+dependency_check($actual===['elementor_template:45','elementor_template:78','elementor_template:79','elementor_template:80','listing:45'],'public document graph uses only typed native template and listing controls');
+dependency_check($c::authored_document_references([])===[],'empty definition has no invented references');
 echo "RESOURCE_DEPENDENCY_ORDER_HERMETIC: PASS".PHP_EOL;

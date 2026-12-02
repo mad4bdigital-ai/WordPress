@@ -23,8 +23,15 @@ final class MAD4B_SCP_Policy {
 		$user = get_userdata( $user_id );
 		if ( ! $user ) return false;
 		$profile_configured = class_exists( 'MAD4B_SCP_Site_Profile' ) && MAD4B_SCP_Site_Profile::configured();
+		$dynamic = $profile_configured && class_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', false )
+			&& method_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', 'dynamic_subject_policy' )
+			&& MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy();
 		if ( $profile_configured && ( ! MAD4B_SCP_Site_Profile::origin_enrolled()
-			|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) ) ) return false;
+			|| ( ! $dynamic && ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) ) ) ) return false;
+		if ( $dynamic && ( ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
+			|| ! MAD4B_SCP_Site_Profile::oauth_enabled()
+			|| ( function_exists( 'is_multisite' ) && is_multisite()
+				&& ( ! function_exists( 'is_user_member_of_blog' ) || ! is_user_member_of_blog( $user_id ) ) ) ) ) return false;
 		// An explicitly enrolled WordPress user may connect in the default
 		// delegation mode even without administrative privileges; actual MCP
 		// abilities still check their exact WordPress capabilities and scopes.

@@ -13,7 +13,7 @@ function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_-]/', '', strt
 function wp_generate_uuid4() { return bin2hex( random_bytes( 16 ) ); }
 function wp_next_scheduled( $hook ) { return $GLOBALS['scheduled']; }
 function wp_unschedule_event( ...$args ) { $GLOBALS['scheduled'] = 0; }
-function wp_schedule_single_event( $when, $hook ) { $GLOBALS['scheduled'] = $when; return true; }
+function wp_schedule_single_event( $when, $hook ) { if (!empty($GLOBALS['cron_fail'])) return false; $GLOBALS['scheduled'] = $when; return true; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 class WP_Error { private $code; public function __construct( $code = 'fixture_error', $message = '' ) { $this->code = $code; } public function get_error_code() { return $this->code; } }
 class MAD4B_SCP_Policy {static $admin=false;static function can_admin(){return self::$admin;}}
@@ -427,6 +427,28 @@ MAD4B_SCP_Adaptive_Runtime_Convergence::enqueue(); MAD4B_SCP_Adaptive_Runtime_Co
 check( $before === $GLOBALS['writes'], 'Production observation mutated state' );
 check( 'HIGH_RISK_GATED' === MAD4B_SCP_Adaptive_Runtime_Convergence::reduce_capability( array( 'risk' => 'high_risk_write', 'structural_compatible' => true ) )['state'], 'High-risk capability auto-promoted' );
 check( 'EXTERNAL_ACTION_REQUIRED' === MAD4B_SCP_Adaptive_Runtime_Convergence::reduce_capability( array( 'risk' => 'bounded_write', 'structural_compatible' => true, 'artifact_authority_required' => true ) )['state'], 'New artifact authority was not gated' );
+// A lost cron event must recover from the exact durable lifecycle generation.
+MAD4B_SCP_Site_Profile::$environment = 'staging';
+MAD4B_SCP_Adaptive_Runtime_Convergence::enqueue();
+$lost_event = get_option(MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION);
+$GLOBALS['scheduled']=0;
+MAD4B_SCP_Adaptive_Runtime_Convergence::maybe_schedule();
+check($GLOBALS['scheduled']>time() && get_option(MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION)===$lost_event,
+    'Missing cron event abandoned or replaced the durable generation');
+$GLOBALS['scheduled']=0;$GLOBALS['cron_fail']=true;
+$failed_schedule=MAD4B_SCP_Adaptive_Runtime_Convergence::enqueue();
+check(false===$failed_schedule && !MAD4B_SCP_Adaptive_Runtime_Convergence::status()['scheduler_event_present'],'failed schedule was presented as scheduled');
+$generation_after_failure=get_option(MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION);
+$GLOBALS['cron_fail']=false;
+MAD4B_SCP_Adaptive_Runtime_Convergence::maybe_schedule();
+check($GLOBALS['scheduled']>time() && get_option(MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION)===$generation_after_failure,'schedule recovery changed durable generation');
+$GLOBALS['scheduled']=0;
+$retry=$generation_after_failure;
+$retry['failure_code']='runtime_observation_failed';$retry['failure_state']='RETRY_PENDING';$retry['attempts']=2;$retry['retry_not_before']=time()+120;
+$GLOBALS['options'][MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION]=$retry;
+MAD4B_SCP_Adaptive_Runtime_Convergence::maybe_schedule();
+check($GLOBALS['scheduled']>=$retry['retry_not_before'] && get_option(MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION)===$retry,'lost retry ignored existing backoff');
+
 // A disabled WP-Cron scheduler cannot promise hands-off observation even in
 // Staging. No read should repair or mutate the current persisted receipt.
 MAD4B_SCP_Site_Profile::$environment = 'staging';

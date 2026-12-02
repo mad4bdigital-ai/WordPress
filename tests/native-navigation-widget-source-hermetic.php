@@ -3,6 +3,7 @@ namespace Elementor { class Widget_Base {} }
 namespace {
 define('ABSPATH',__DIR__);
 define('WP_CONTENT_DIR',dirname(__DIR__).'/wp-content');
+define('WP_PLUGIN_DIR',WP_CONTENT_DIR.'/plugins');
 define('WPMU_PLUGIN_DIR',WP_CONTENT_DIR.'/mu-plugins');
 $GLOBALS['actions']=[];$GLOBALS['styles']=[];$GLOBALS['scripts']=[];$GLOBALS['dequeues']=[];$GLOBALS['enqueued']=false;
 function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['actions'][$hook][]=$cb;}
@@ -32,7 +33,8 @@ check(mad4b_native_navigation_asset_v1('missing.css')===null,'missing asset unre
 check(mad4b_native_navigation_asset_v1('../missing.css')===null,'invalid asset name rejected');
 foreach($GLOBALS['actions']['wp_enqueue_scripts'] as $cb)$cb();
 foreach(['mad4b-destination-contents-native','mad4b-tour-toc-native','mad4b-itinerary-route'] as $h){
- check(isset($GLOBALS['styles'][$h],$GLOBALS['scripts'][$h])&&str_contains($GLOBALS['styles'][$h],'/mad4b-platform/legacy-mu-tree/assets/')&&str_contains($GLOBALS['scripts'][$h],'/mad4b-platform/legacy-mu-tree/assets/'),$h.' canonical assets');
+ $prefix=$h==='mad4b-destination-contents-native'?'/mad4b-platform/legacy-mu-tree/assets/':'/mad4b-experience/src/presentation/modules/tour-navigation/assets/';
+ check(isset($GLOBALS['styles'][$h],$GLOBALS['scripts'][$h])&&str_contains($GLOBALS['styles'][$h],$prefix)&&str_contains($GLOBALS['scripts'][$h],$prefix),$h.' canonical assets');
 }
 check($GLOBALS['dequeues']===[],'legacy fallback remains until native script enqueued');
 $GLOBALS['enqueued']=true;MAD4B_Tour_Contents_Widget_Loader::suppress_legacy();

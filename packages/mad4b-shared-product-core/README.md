@@ -56,3 +56,7 @@ The first live WordPress test exposed a normalized-cart-to-raw-quote mismatch: `
 
 
 **2026-11-28 integration candidate (`0.1.3-dev.20261128`):** Captures the exact six changed source files in the integration parent without changing runtime code. The `0.1.2-dev.20261117` source manifest and release metadata are archived byte-for-byte. This is a source-only candidate pending exact-head CI and semantic/runtime review, not a live parity assertion or deployment authorization.
+
+**2026-12-02 source-only successor (0.1.4):** Records the three changed Form 6 source files against the immutable 0.1.3-dev.20261128 manifest. The native Commerce quote JavaScript differs; this snapshot verifies source integrity only and does not establish native or live runtime parity.
+
+**2026-12-02 source-only successor (0.1.5):** Converges the Form 6 quote asset with the native Commerce copy and preserves fallback controls unless eligible Rate/tier controls are visible and complete. Exact byte parity and isolated tests do not establish live browser or release certification.

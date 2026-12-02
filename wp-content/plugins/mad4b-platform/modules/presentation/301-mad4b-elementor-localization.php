@@ -6,6 +6,7 @@
  */
 defined('ABSPATH') || exit;
 require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
+require_once dirname(__DIR__,2).'/includes/wpml-design-sync-policy.php';
 final class MAD4B_Elementor_Localization_V1 {
     const OPTION='mad4b_elementor_localization_outbox_v1';
     const REPORT='mad4b_elementor_localization_health_v1';
@@ -19,12 +20,16 @@ final class MAD4B_Elementor_Localization_V1 {
             && wp_parse_url(home_url(),PHP_URL_HOST)==='tours.dev.mad4b.com'
             && defined('ICL_SITEPRESS_VERSION');
     }
-    private static function enabled() {
-        return self::central_enabled() || (defined('ICL_SITEPRESS_VERSION')
-            && MAD4B_Portable_Module_Scope_V1::tenant_context()
-            && MAD4B_Portable_Module_Scope_V1::enabled('301-mad4b-elementor-localization'));
+    public static function enabled() {
+        return mad4b_wpml_native_available_v1();
     }
-    private static function types(){return ['page','tours-and-activities','elementor_library','product'];}
+    private static function types(){
+        $types=get_post_types(['public'=>true],'names');
+        foreach(['tours-and-activities','product'] as $type)if(post_type_exists($type))$types[]=$type;
+        if(post_type_exists('elementor_library'))$types[]='elementor_library';
+        $excluded=(array)get_option('mad4b_wpml_design_excluded_post_types_v1',[]);
+        return array_values(array_diff(array_unique($types),$excluded));
+    }
     public static function languages() {
         // The original owner must use the actual company WPML language policy;
         // an English/Arabic or six-language literal can silently drop a locale.
@@ -373,7 +378,7 @@ final class MAD4B_Elementor_Localization_V1 {
         $id=(int)$id;$post=get_post($id);
         if(!self::enabled()||!$post||!in_array($post->post_type,self::types(),true)||self::lang($id)!==self::default_lang())
             return new WP_Error('mad4b_localization_source_invalid');
-        if($apply&&!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id))return new WP_Error('mad4b_wpml_design_sync_disabled_or_excluded');
+        if($apply&&(!current_user_can('edit_post',$id)||!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id)))return new WP_Error('mad4b_wpml_design_sync_disabled_or_excluded');
         $source=self::tree($id);
         if(!$source)return new WP_Error('mad4b_localization_not_elementor');
         $results=[];$langs=self::languages();
@@ -384,7 +389,7 @@ final class MAD4B_Elementor_Localization_V1 {
                 ||!(int)apply_filters('wpml_element_trid',null,$id,'post_'.$post->post_type)
                 ||(int)apply_filters('wpml_element_trid',null,$target_id,'post_'.$post->post_type)
                     !==(int)apply_filters('wpml_element_trid',null,$id,'post_'.$post->post_type))continue;
-            if($apply&&!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id,$target_id))continue;
+            if($apply&&(!current_user_can('edit_post',$target_id)||!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id,$target_id)))continue;
             $old=get_post_meta($target_id,'_elementor_data',true);
             $before=is_string($old)?json_decode($old,true):$old;
             if(!is_array($before)||!$before)continue;
@@ -405,7 +410,7 @@ final class MAD4B_Elementor_Localization_V1 {
                     ||get_post_meta($target_id,'_elementor_data',true)!==$old)
                     return new WP_Error('mad4b_localization_backup_failed');
                 self::$busy=true;
-                try{$ok=update_post_meta($target_id,'_elementor_data',wp_slash(wp_json_encode($after)));}
+                try{$ok=update_post_meta($target_id,'_elementor_data',wp_slash(wp_json_encode($after)),$old);}
                 finally{self::$busy=false;}
                 if(!$ok||self::tree($target_id)!==$after)return new WP_Error('mad4b_localization_sync_readback_failed');
                 // Invalidate only the affected translated Elementor CSS asset;
@@ -414,8 +419,7 @@ final class MAD4B_Elementor_Localization_V1 {
                 if(class_exists('Elementor\Core\Files\CSS\Post')){
                     try{
                         $css=new \Elementor\Core\Files\CSS\Post($target_id);
-                        $css->delete();
-                        $row['elementor_css_invalidated']=true;
+                        $row['elementor_css_invalidated']=$css->delete()!==false;
                     }catch(\Throwable $e){error_log('[MAD4B Localization] CSS invalidate failed for post '.$target_id);}
                 }
                 $row['updated']=true;$row['rollback_option']=$backup;
@@ -429,7 +433,7 @@ final class MAD4B_Elementor_Localization_V1 {
         if(self::$busy||$key!=='_elementor_data'||!self::enabled())return;
         if(!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id))return;
         if(self::lang($id)!==self::default_lang())return;
-        self::sync_source($id,true);
+        if(!class_exists('MAD4B_WPML_Design_Reconciliation_V1',false))self::sync_source($id,true);
         wp_schedule_single_event(time()+30,'mad4b_localization_scan_v1');
     }
     public static function cron_scan(){
@@ -444,7 +448,7 @@ final class MAD4B_Elementor_Localization_V1 {
             return;
         }
         if($mode==='preview'){
-            $id=(int)($opts['source']??(self::central_enabled()?35138:0));
+            $id=(int)($opts['source']??0);
             $r=self::sync_source($id,false);
         }elseif($mode==='scan'){$r=self::queue_scan();}
         elseif($mode==='recover'){
@@ -744,14 +748,16 @@ final class MAD4B_Elementor_Localization_V1 {
             ' Elementor/WPML gaps; MCP client jobs queued: '.esc_html((string)($h['pending']??'unknown')).
             ' — <a href="'.esc_url(admin_url('admin.php?page=mad4b-content-readiness-alerts')).'">Content Readiness</a></p></div>';
     }
+    private static bool $booted=false;
     public static function boot(){
-        if(!self::enabled())return;
+        if(self::$booted||!self::enabled())return;
+        self::$booted=true;
         add_filter('mad4b/content_readiness/external_issues',[__CLASS__,'external'],30,2);
         add_action('updated_post_meta',[__CLASS__,'after_meta'],20,4);
         add_action('added_post_meta',[__CLASS__,'after_meta'],20,4);
         add_action('elementor/editor/after_save',static function($post_id){
             if(self::$busy||!self::enabled())return;
-            $r=self::sync_source((int)$post_id,true);
+            $r=class_exists('MAD4B_WPML_Design_Reconciliation_V1',false)?true:self::sync_source((int)$post_id,true);
             if(!is_wp_error($r))wp_schedule_single_event(time()+30,'mad4b_localization_scan_v1');
         },100,1);
         add_action('mad4b_localization_scan_v1',[__CLASS__,'cron_scan']);
@@ -765,3 +771,5 @@ final class MAD4B_Elementor_Localization_V1 {
     }
 }
 add_action('plugins_loaded',['MAD4B_Elementor_Localization_V1','boot'],30);
+
+add_action('init',['MAD4B_Elementor_Localization_V1','boot'],5);

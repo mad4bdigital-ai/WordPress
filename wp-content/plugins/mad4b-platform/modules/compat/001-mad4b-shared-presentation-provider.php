@@ -13,17 +13,18 @@ if (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
 // A host may explicitly suspend this presentation-only runtime. No condition
 // on staging, production, brand, environment name, or tenant domain.
 if (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && !MAD4B_PRESENTATION_RUNTIME_ENABLED) return;
-// The resolver is provided by the modular MU router, not by this plugin.
-// A missing resolver must not mark a presentation runtime as enabled.
-if (!class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
-if (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
+// The legacy router may still establish the historical presentation mode.
+// The native lane consumes only explicit presentation configuration, never
+// defines a runtime flag or activates an inactive Commerce plugin.
+$hasRouter = class_exists('MAD4B_MU_File_Resolver_V1', false);
+if (!$hasRouter && (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+    || !class_exists('MAD4B_Commerce_Modules_V1', false))) return;
+if ($hasRouter && !defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
 
-// Use the original core presentation policy wherever its source module is installed.
-$originalPolicy = MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-context.php');
-if (is_readable($originalPolicy) && !class_exists('Presentation_Policy_Context_v1', false)) {
-    require_once $originalPolicy;
-}
-$root = WPMU_PLUGIN_DIR . '/shared-product-core/';
+// Resolve the original policy from the active owner, without requiring MU.
+$originalPolicy = $hasRouter
+    ? MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-context.php')
+    : __DIR__ . '/098-presentation-policy-context.php';
 $modules = [
     'core.php',
     'adapters/presentation-context-registry-v2.php',
@@ -43,13 +44,35 @@ $modules = [
     'pricing/price-presenter.php',
     'pricing/price-resolver.php',
 ];
-foreach ($modules as $relative) {
+// Commerce owns the shared provider tree. Resolve a single complete group,
+// including the two source-native nested includes, without changing admission.
+$dependencies = ['adapters/company-term-eligibility-v1.php','admin/pricing-policy-readiness.php'];
+$group = array_merge($modules, $dependencies);
+$contract = WP_PLUGIN_DIR . '/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
+if (!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false) && is_readable($contract)) require_once $contract;
+$root = is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_provider_root'])
+    ? MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root($group)
+    : WPMU_PLUGIN_DIR . '/shared-product-core/';
+if ($root === null) return;
+$alternate = $root === WPMU_PLUGIN_DIR . '/shared-product-core/'
+    ? WP_PLUGIN_DIR . '/mad4b-commerce/legacy-mu-tree/shared-product-core/'
+    : WPMU_PLUGIN_DIR . '/shared-product-core/';
+$included = array_fill_keys(get_included_files(), true);
+foreach ($group as $relative) {
+    $other = realpath($alternate . $relative);
+    if ($other !== false && $other !== realpath($root . $relative) && isset($included[$other])) return;
+}
+foreach ($group as $relative) {
     $file = $root . $relative;
     if (!is_file($file) || !is_readable($file)) {
         // Keep the original WordPress site alive if a company bundle is
         // incomplete. Do not attempt any commercial fallback.
         return;
     }
+}
+if (!class_exists('Presentation_Policy_Context_v1', false)) {
+    if (!is_file($originalPolicy) || !is_readable($originalPolicy)) return;
+    require_once $originalPolicy;
 }
 foreach ($modules as $relative) require_once $root . $relative;
 

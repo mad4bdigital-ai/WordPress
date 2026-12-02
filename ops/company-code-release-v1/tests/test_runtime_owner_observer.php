@@ -72,6 +72,22 @@ echo 'PASS unenrolled origin rejected'.PHP_EOL;
 MAD4B_SCP_Site_Profile::$enrolled=true;MAD4B_Authority_Enrollment_Read_Interface::$authorizing=true;
 if(mad4b_company_owner_observe_v1()['native_principal_observation']!==null)throw new RuntimeException('authorizing metadata accepted');
 echo 'PASS authorizing metadata rejected'.PHP_EOL;
+$GLOBALS['wp_filter']=[
+ 'wp_ajax_nopriv_fixture_read'=>(object)['callbacks'=>[10=>[['function'=>['TestPluginModule','handler'],'accepted_args'=>1]]]],
+ 'wp_ajax_fixture_write'=>(object)['callbacks'=>[10=>[['function'=>['TestLegacyModule','handler']]]]],
+ 'wp_ajax_nopriv_fixture_unknown'=>(object)['callbacks'=>[10=>[['function'=>static function(){}]]]]
+];
+$inventory=mad4b_ajax_operation_observe_v1();$ops=array_column($inventory['operations'],null,'action');
+if(count($ops)!==3||!$ops['fixture_read']['resolved']||!$ops['fixture_read']['anonymous']||
+    !$ops['fixture_write']['resolved']||$ops['fixture_write']['anonymous']||
+    $ops['fixture_unknown']['resolved']||$ops['fixture_unknown']['callback_digest']!==null||
+    $inventory['authorizing']||$inventory['read_only_certified'])throw new RuntimeException('ajax discovery invalid');
+if(str_contains(json_encode($inventory),$root))throw new RuntimeException('absolute path leaked');
+$before=$ops['fixture_read']['callback_digest'];
+file_put_contents($new,"\n// fixture source drift",FILE_APPEND);
+$after=array_column(mad4b_ajax_operation_observe_v1()['operations'],null,'action')['fixture_read']['callback_digest'];
+if($before===$after)throw new RuntimeException('source drift not detected');
+echo 'PASS dynamic AJAX inventory, unresolved closures, source fingerprints and privacy'.PHP_EOL;
 $files=glob($root.'/wp-content/plugins/mad4b-example/*');
 if(!is_file($old)||!is_file($new))throw new RuntimeException('read-only probe modified files');
 $paths=[$pluginDir.'/mad4b-example/mad4b-portability.json',$old,$new];

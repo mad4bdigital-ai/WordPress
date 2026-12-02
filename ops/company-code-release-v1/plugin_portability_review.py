@@ -75,6 +75,8 @@ def inspect(repo,commit):
                     raise ValueError("profile identity")
                 profile={"state":"IDENTITY_MATCH","scope":obj.get("scope"),"features":obj.get("features",[]),
                     "sha256":hashlib.sha256(data).hexdigest(),"exact_release_files":obj.get("release_files",[]),
+                    "ownership_claims":obj.get("ownership_claims",[]),
+                    "legacy_replacements":obj.get("company_specific_legacy_mu_replacements",[]),
                     "tenant_portable_declared":obj.get("scope")=="tenant-portable",
                     "sensitive_central_authority_not_included":obj.get("sensitive_central_authority_not_included"),
                     "financial_or_customer_data_automatic_write":obj.get("financial_or_customer_data_automatic_write")}

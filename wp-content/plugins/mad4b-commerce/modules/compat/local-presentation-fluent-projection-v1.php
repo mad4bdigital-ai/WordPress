@@ -6,12 +6,73 @@
 defined('ABSPATH') || exit;
 $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
 $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
-if($commerce) require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-stay-options-v1.php';
+require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
+if($commerce) MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider(true);
+// The locally configured Tour Content owner, not source-site numeric IDs,
+// defines the permitted Form 6 widget surfaces. No global Form 6 fallback.
+function mad4b_form6_tour_scope_selector_v1():string {
+ $master=MAD4B_Company_Runtime_Capability_Contract_V1::tour_template_role('content');
+ if(!$master)return '';
+ $valid=static function(int $id):bool{
+  $post=get_post($id);
+  return $post && $post->post_type==='elementor_library' && $post->post_status==='publish'
+    && $post->post_password==='' && in_array(get_post_meta($id,'_elementor_template_type',true),
+       ['section','container','single','single-page','single-post','page'],true);
+ };
+ if(!$valid($master))return '';
+ $language=apply_filters('wpml_current_language',null);
+ $ids=[$master];
+ if(is_string($language)&&$language!==''){
+  $localized=absint(apply_filters('wpml_object_id',$master,'elementor_library',false,$language));
+  if($localized && $localized!==$master){
+   $default=apply_filters('wpml_default_language',null);
+   if(is_string($default)&&$default!=='' &&
+      absint(apply_filters('wpml_object_id',$localized,'elementor_library',false,$default))===$master)
+     $ids=[$localized,$master];
+  }
+ }
+ $selectors=[];
+ foreach($ids as $id){
+  if(!$valid($id))continue;
+  $raw=get_post_meta($id,'_elementor_data',true);
+  if(!is_string($raw)||strlen($raw)>4000000)continue;
+  $tree=json_decode($raw,true,64);
+  if(!is_array($tree))continue;
+  $budget=4000;$widgets=[];$duplicate=false;$seen=[];
+  $walk=static function(array $nodes,int $depth=0)use(&$walk,&$budget,&$widgets,&$duplicate,&$seen):void{
+   if($depth>40){$budget=-1;return;}
+   foreach($nodes as $node){
+    if(--$budget<0)return;
+    if(!is_array($node))continue;
+    $key=$node['id']??null;
+    if(is_string($key)&&preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',$key)){
+     if(isset($seen[$key]))$duplicate=true;
+     $seen[$key]=true;
+     $settings=$node['settings']??[];
+     if(!is_array($settings))$settings=[];
+     $kind=$node['widgetType']??'';
+     $native=$kind==='fluent-form-widget' && in_array($settings['form_list']??null,[6,'6'],true)
+       && empty($settings['__dynamic__']['form_list']);
+     $shortcode=$kind==='shortcode' && is_string($settings['shortcode']??null)
+       && preg_match('/^\s*\[fluentform\s+id\s*=\s*(?:"6"|\'6\'|6)\s*\]\s*$/D',$settings['shortcode'])
+       && empty($settings['__dynamic__']['shortcode']);
+     if(($node['elType']??'')==='widget' && ($native||$shortcode))$widgets[]=$key;
+    }
+    if(is_array($node['elements']??null))$walk($node['elements'],$depth+1);
+   }
+  };
+  $walk($tree);
+  if($budget<0||$duplicate||count($widgets)!==1)continue;
+  $selectors[]='.elementor-'.$id.' .elementor-element-'.$widgets[0].
+   ' form.fluent_form_6:not(.elementor-popup-modal form):not(.jet-popup form)';
+ }
+ return implode(',',array_unique($selectors));
+}
 add_action('wp_enqueue_scripts',static function():void {
  global $wp_the_query;
  $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
  $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
- if ((!$commerce && !$presentation) ||
+ if (!in_array(MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode(),['commerce','presentation'],true) ||
    !$wp_the_query instanceof WP_Query ||
    !$wp_the_query->is_singular('tours-and-activities')) return;
  // Tenant presentation may only project the existing Form 6 when its
@@ -33,8 +94,9 @@ add_action('wp_enqueue_scripts',static function():void {
  if($tour<1||get_post_type($tour)!=='tours-and-activities'
   ||(get_post_status($tour)!=='publish'&&!$editorPreview))return;
  if(!wp_script_is('shared-presentation-selection-v1','enqueued'))return;
- $path=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-projection-v1.js';
- if(!is_readable($path))return;
+ require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
+ $projectionAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-fluent-projection-v1.js');
+ if($projectionAsset===null)return;
  $extraNames=[];$extraDetails=[];
  // Use the exact same native selection-plan IDs that back the Elementor
  // optional-activity listing, rather than a second raw-meta availability rule.
@@ -113,8 +175,37 @@ add_action('wp_enqueue_scripts',static function():void {
    }
   }
  }
- require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-occupancy-policy-v1.php';
+ if(!MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider())return;
  $accommodationPolicy=shared_form6_accommodation_policy_v1($tour);
+ // The existing source-owned stay plan contains IDs, not browser labels.
+ // Project only public Property labels; never synthesize room availability.
+ foreach($accommodationPolicy['plans_by_rate'] as $rateId=>&$rateStayPlan){
+  $ratePost=get_post((int)$rateId);
+  if(!$ratePost||$ratePost->post_type!=='tour-rates'||$ratePost->post_status!=='publish'||
+     $ratePost->post_password!==''||get_post_meta((int)$rateId,'_booking_experience_qa_pricing_fixture',true)!==''){
+   unset($accommodationPolicy['plans_by_rate'][$rateId],$accommodationPolicy['rates_with_stay'][$rateId]);
+   continue;
+  }
+  foreach($rateStayPlan['stages'] as $stageIndex=>&$stage){
+   $sourceCount=count(array_unique(array_map('intval',$stage['properties'])));
+   $stage['options']=[];
+   foreach($stage['properties'] as $property){
+    $post=get_post((int)$property);
+    if(!$post||$post->post_type!=='properties'||$post->post_status!=='publish'||$post->post_password!==''
+       ||get_post_meta((int)$property,'_booking_experience_qa_pricing_fixture',true)!=='')continue;
+    $name=wp_strip_all_tags(get_the_title((int)$property));
+    if($name!=='')$stage['options'][]=['id'=>(int)$property,'name'=>$name];
+   }
+   $stage['properties']=array_column($stage['options'],'id');
+   // A filtered multiple-choice stage must not become an automatic sole stay.
+   if(!$stage['properties']||($sourceCount>1&&count($stage['properties'])===1))
+    unset($rateStayPlan['stages'][$stageIndex]);
+  }
+  unset($stage);
+  $rateStayPlan['stages']=array_values($rateStayPlan['stages']);
+  if(!$rateStayPlan['stages'])unset($accommodationPolicy['plans_by_rate'][$rateId],$accommodationPolicy['rates_with_stay'][$rateId]);
+ }
+ unset($rateStayPlan);
  $rateSourceTour=$tour;
  if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false)){
   $resolved=MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour);
@@ -236,12 +327,11 @@ add_action('wp_enqueue_scripts',static function():void {
  // Only the known Tour Content templates own this booking projection.
  // A Form #6 instance inside a popup, property, transport or a generic
  // Elementor template is NOT automatically a Tour booking form.
- $tourTemplateIds=[24784,35119,35121,35123,40121,42179];
- $scopeSelector=implode(',',array_map(
-   static fn($id)=>'.elementor-'.$id.' form.fluent_form_6',$tourTemplateIds));
+ $scopeSelector=mad4b_form6_tour_scope_selector_v1();
+ if($scopeSelector==='')return;
  $name='shared-presentation-fluent-projection-v1';
- wp_register_script($name,content_url('mu-plugins/shared-product-core/assets/presentation-fluent-projection-v1.js'),
-  ['shared-presentation-selection-v1'],(string)filemtime($path),true);
+ wp_register_script($name,$projectionAsset['url'],
+  ['shared-presentation-selection-v1'],$projectionAsset['version'],true);
  wp_add_inline_script($name,'window.SharedPresentationFluentConfigV1='.
   wp_json_encode(['tourId'=>$tour,'schemaVersion'=>'1.0.0','formId'=>6,
     'scope'=>'tour_single_booking','formScopeSelector'=>$scopeSelector,
@@ -265,24 +355,24 @@ add_action('wp_enqueue_scripts',static function():void {
          ?rest_url('shared-product/v1/tour-form-indicative-qa-preview'):null,
     'stayOptionsEndpoint'=>rest_url('shared-product/v1/tour-form-stay-options')],JSON_UNESCAPED_SLASHES).';','before');
  wp_enqueue_script($name);
- $style=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-tour-price-first-qa.css';
- if(is_readable($style)){
+ $styleAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-tour-price-first-qa.css');
+ if($styleAsset!==null){
   wp_enqueue_style('shared-presentation-price-first-qa',
-   content_url('mu-plugins/shared-product-core/assets/presentation-tour-price-first-qa.css'),
-   [],(string)filemtime($style));
+   $styleAsset['url'],
+   [],$styleAsset['version']);
  }
 
- $quotePath=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-quote-v1.js';
- if(is_readable($quotePath)){
+ $quoteAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-fluent-quote-v1.js');
+ if($quoteAsset!==null){
   $handle='shared-presentation-fluent-quote-v1';
-  wp_register_script($handle,content_url('mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js'),
-   [$name],(string)filemtime($quotePath),true);
+  wp_register_script($handle,$quoteAsset['url'],
+   [$name],$quoteAsset['version'],true);
   wp_enqueue_script($handle);
  }
- $pricingCss=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-pricing-basis-v1.css';
- if(is_readable($pricingCss)){
+ $pricingAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-pricing-basis-v1.css');
+ if($pricingAsset!==null){
   wp_enqueue_style('shared-presentation-pricing-basis-v1',
-    content_url('mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css'),
-    [],(string)filemtime($pricingCss));
+    $pricingAsset['url'],
+    [],$pricingAsset['version']);
  }
 },30);

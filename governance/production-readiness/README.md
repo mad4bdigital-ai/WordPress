@@ -287,3 +287,85 @@ final release CI. Completion reconciliation and authenticated Staging
 evidence remain distinct release gates.
 
 Neither passing CI nor a changed test file represents Production approval.
+
+### Incremental source review planning
+
+Every capability evaluation also emits incremental-source-review-plan.json.
+Already-reviewed exact source blobs are reused, while uncovered changed sources
+retain their existing review gaps. Candidate tests are discovered from base and
+historical review mappings, plus literal source-file references in changed
+tracked PHP/Python tests. Each candidate carries its current Git blob and
+provenance. This includes fixture sources and lexical references that may
+require an actual harness; a match does not establish executable coverage.
+
+An existing Architecture Intelligence graph may be supplied through
+--architecture-graph with its exact HEAD identity. The existing dependency
+analyzer supplies declared and lexical impacted nodes separately. Missing
+roots are reported, and no graph is required for the default CI planner.
+Neither mode executes or approves proposed regressions, writes reviewed
+coverage, or grants runtime or production authority. The original exact-source
+review and test-execution gates remain mandatory.
+
+When the coverage gate detects unresolved source changes, CI invokes the existing
+readiness test executor in candidate mode. It re-derives the exact Git plan,
+checks source and test blobs before and after execution, admits only already
+reviewed standalone PHP fixtures (no privileged, WordPress, or paired-engine
+execution), and bounds the batch by source-aware round robin. Candidate
+receipts are recorded in incremental-source-regression-evidence.json.
+Success is CANDIDATE_PASS_REVIEW_REQUIRED, never approved coverage.
+The original coverage failure and mandatory mapped-test execution remain
+unchanged. Deferred, unavailable and failed candidates are distinct states.
+
+### Focused callable review candidates
+
+The existing readiness evaluation emits callable-review-candidates.json in CI.
+It uses the immutable focused PHP inventories for the unresolved source paths,
+then indexes exact lexical test call sites and traverses uniquely defined
+callables in those focused runtime files (including unchanged helper methods).
+Cycles, ambiguous declarations and unresolved parent dispatch are not treated
+as verified execution. The report binds test/source blobs and intermediate
+call-site lines to the exact HEAD and records traversal budget truncation.
+This is deliberately not whole-repository call-graph coverage, branch coverage,
+assertion verification or production evidence. Neither a direct nor a
+transitive candidate closes a source-review gap.
+
+Callable review now expands the focused inventory on demand using the same
+immutable Git definition discovery and inventory merge helpers as AJAX effect
+review. Unresolved test entry owners are prioritized before additional
+callable and class/trait references. The original source-review targets do
+not change. A temporary content-addressed cache is shared by base, head,
+test and dependency extraction during evaluation. The default discovery
+budgets are 160 source files, four rounds and 500 search patterns per round;
+they are configurable with --callable-max-files, --callable-max-rounds and
+--callable-max-patterns (the original review scope is always retained).
+Deferred files, unsearched patterns and extraction failures remain visible.
+Expansion does not claim complete ownership, branch coverage or test assertions.
+
+### Persistent advisory dependency index
+
+Use --callable-cache-dir to retain the existing content-addressed extraction
+cache and the dependency-search index across evaluations. The CI job restores
+and saves this dedicated cache even for unresolved review gaps. Search entries
+are bound to the exact Git plugin and MU-plugin tree identities, the discovery
+implementation fingerprint and the normalized search batch. A documentation
+or external test-only revision can reuse the index if those trees are unchanged;
+runtime tree changes cause new searches, while unchanged blobs retain their
+existing tokenizer/PHP-version cache identity. Corrupt entries are rejected,
+failed searches are not cached, and writes are atomic. Cached paths are checked
+against the current regular-file inventory. Cache data is advisory, not a
+source of review approval or trusted execution evidence. Entry-owner candidates
+receive priority over ordinary referenced definitions, but reachability and
+runtime assertions still require independent evidence.
+
+### Incremental callable graph fragments
+
+The persistent advisory cache also stores resolved lexical call edges per
+source fragment, keyed by exact source blob, lexical observations and the
+resolver implementation. Each fragment records every positive and negative
+definition, ownership, inheritance, trait and receiver-implementation lookup
+that affected its resolution. The current symbol tables are rebuilt on every
+run. A changed or newly defined dependency invalidates affected fragments;
+unrelated fragments can be reused. Dispatch registration matching and
+reachability are recomputed against the assembled current graph. Cached
+fragments are not proof of execution, complete ownership or assertion coverage.
+The report includes reuse, invalidation and rebuild counters.

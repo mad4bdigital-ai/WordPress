@@ -33,9 +33,9 @@ CASES = {
     "class-mad4b-scp-wp-native-build.php":
         ("class MAD4B_SCP_WP_Native_Build", "public static function"),
     "trait-mad4b-scp-content-readiness-reconciliation.php":
-        ("function scheduled_window(", "function run_scheduled(", "hash_equals"),
+        ("function scheduled_window(", "function run_scheduled(", "hash_equals", "mad4b-locale-experience"),
     "trait-mad4b-scp-content-readiness-scanning.php":
-        ("function discover(", "function validate_external_rows(", "read_only"),
+        ("function discover(", "function validate_external_rows(", "read_only", "browser_discover()", "translation_readiness"),
 }
 TESTS = (
     "wp-content/plugins/mad4b-site-control-plane/tests/catalog-table-backend-contract.py",

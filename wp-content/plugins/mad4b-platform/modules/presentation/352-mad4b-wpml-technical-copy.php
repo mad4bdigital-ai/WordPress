@@ -14,7 +14,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
    && class_exists('MAD4B_SCP_Policy')
    && function_exists('mad4b_wpml_auto_sync_allowed_v1');
  }
- private static function source($id,$lang){
+ private static function source($id,$lang,$apply=false){
   if(!self::ready())return new WP_Error('technical_copy_not_ready');
   $id=absint($id);$lang=sanitize_key((string)$lang);
   $policy=class_exists('MAD4B_WPML_Design_Reconciliation_V1')
@@ -24,7 +24,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
   $post=get_post($id);
   if(!$post||$post->post_status!=='publish'||!in_array($post->post_type,['elementor_library','jet-engine'],true))
    return new WP_Error('technical_copy_ineligible_source');
-  if(!mad4b_wpml_auto_sync_allowed_v1($id))return new WP_Error('technical_copy_master_or_post_exclusion');
+  if($apply&&!mad4b_wpml_native_auto_sync_v1($id))return new WP_Error('technical_copy_master_or_post_exclusion');
   $lc=apply_filters('wpml_post_language_details',null,$id);
   if(($lc['language_code']??'')!==(string)apply_filters('wpml_default_language',null))return new WP_Error('technical_copy_not_default_source');
   $analysis=MAD4B_WPML_Translation_Need_V1::source($id);
@@ -34,7 +34,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
   if(!$trid)return new WP_Error('technical_copy_no_wpml_trid');
   $links=(array)apply_filters('wpml_get_element_translations',null,$trid,'post_'.$post->post_type);
   $existing=isset($links[$lang])?(int)($links[$lang]->element_id??0):0;
-  if($existing||!mad4b_wpml_auto_sync_allowed_v1($id,$existing))return new WP_Error('technical_copy_existing_or_excluded');
+  if($existing||($apply&&!mad4b_wpml_native_auto_sync_v1($id,$existing)))return new WP_Error('technical_copy_existing_or_excluded');
   return ['post'=>$post,'lang'=>$lang,'trid'=>$trid,'analysis'=>$analysis];
  }
  public static function preview($id,$lang){
@@ -45,7 +45,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
    'source_id'=>(int)$id,'post_type'=>$r['post']->post_type,'target_locale'=>$lang,
    'source_sha256'=>$r['analysis']['audited_source_sha256'],
    'visible_literals'=>$r['analysis']['visible_literals'],
-   'target_status'=>'draft_for_review','mutation_performed'=>false];
+   'target_status'=>'draft_for_review','local_write_policy_enabled'=>mad4b_wpml_native_auto_sync_v1((int)$id),'mutation_performed'=>false];
  }
  public static function create($id,$lang){
   if(!self::ready()||true!==MAD4B_SCP_Policy::can_mutate())
@@ -54,7 +54,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
   if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,3)','mad4b_wpml_technical_copy_v1'))!=='1')
    return new WP_Error('technical_copy_lock_busy');
   try{
-   $r=self::source($id,$lang);if(is_wp_error($r))return $r;
+   $r=self::source($id,$lang,true);if(is_wp_error($r))return $r;
    $source=$r['post'];$locale=$r['lang'];$trid=$r['trid'];
    $id=(int)$source->ID;
    $post_type=$source->post_type;
@@ -109,7 +109,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
   $source_id=absint($source_id);$locale=sanitize_key((string)$locale);
   $source=get_post($source_id);
   if(!$source||$source->post_status!=='publish'||
-     !mad4b_wpml_auto_sync_allowed_v1($source_id))
+     !mad4b_wpml_native_auto_sync_v1($source_id))
    return new WP_Error('technical_publish_source_not_eligible');
   $kind=MAD4B_WPML_Translation_Need_V1::source($source_id);
   if(is_wp_error($kind)||($kind['classification']??'')!=='technical_only')
@@ -129,7 +129,7 @@ final class MAD4B_WPML_Technical_Copy_V1 {
   if(!$target||$target->post_type!==$source->post_type||
      $target->post_status!=='draft'||!$trid||$target_trid!==$trid||
      ($link['language_code']??'')!==$locale||
-     !mad4b_wpml_auto_sync_allowed_v1($source_id,$target_id))
+     !mad4b_wpml_native_auto_sync_v1($source_id,$target_id))
    return new WP_Error('technical_publish_wpml_link_or_draft_invalid');
   if(get_post_meta($target_id,'_mad4b_wpml_technical_copy_contract',true)!==self::CONTRACT||
      (int)get_post_meta($target_id,'_mad4b_wpml_technical_source_id',true)!==$source_id||

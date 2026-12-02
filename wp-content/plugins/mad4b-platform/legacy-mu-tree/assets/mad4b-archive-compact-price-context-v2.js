@@ -10,7 +10,6 @@
   if(safe.origin!==location.origin||safe.protocol!==location.protocol)return;
   endpoint=safe.href;
  }catch(error){return;}
- var widgetSelector='.elementor-34607 .elementor-element-b512fea';
  var sequence=0, timer=null, controller=null, loading=false, subscribed=false;
  var lastSignature='';
  function group(){
@@ -28,7 +27,11 @@
   Object.keys(q).sort().forEach(function(k){sorted[k]=q[k]});
   try{return JSON.stringify(sorted)}catch(e){return null}
  }
- function priceWidget(){return document.querySelector(widgetSelector)}
+ function priceWidget(){
+  var slots=document.querySelectorAll('.mad4b-archive-price-value');
+  if(slots.length!==1)return null;
+  return slots[0].closest('.elementor-widget-text-editor');
+ }
  function clearStale(){
   var widget=priceWidget();
   if(!widget)return null;

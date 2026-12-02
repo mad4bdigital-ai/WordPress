@@ -1,0 +1,145 @@
+name: Vendor dependency reconciliation
+on:
+  workflow_dispatch:
+    inputs:
+      fetch_packages:
+        description: 'Fetch official ZIPs for isolated inspection (no deployment)'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 5 * * 1'
+  pull_request:
+    paths:
+      - 'tools/vendor-reconciliation/**'
+      - '.github/workflows/vendor-dependency-reconciliation.yml'
+
+concurrency:
+  group: vendor-dependency-reconciliation-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-vendor-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python -m unittest discover -s tools/vendor-reconciliation -p 'test_*.py'
+      - name: Compile Python modules
+        run: python -m compileall -q tools/vendor-reconciliation
+      - name: Compare with WordPress.org
+        run: python tools/vendor-reconciliation/reconcile.py --output vendor-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vendor-reconciliation-report
+          path: vendor-report.json
+          if-no-files-found: warn
+
+      - name: Fetch and inspect vendor ZIPs
+        if: github.event_name == 'workflow_dispatch' && inputs.fetch_packages
+        run: python tools/vendor-reconciliation/fetch_packages.py --directory /tmp/mad4b-vendor-zips --report vendor-package-report.json
+      - name: Verify compatibility evidence (fail closed)
+        if: github.event_name == 'workflow_dispatch' && inputs.fetch_packages
+        run: |
+          if [ ! -f tools/vendor-reconciliation/compatibility-evidence.json ]; then
+            echo 'Compatibility evidence absent: packages remain unapproved'
+            exit 1
+          fi
+          python tools/vendor-reconciliation/compatibility_gate.py \
+            --package-report vendor-package-report.json \
+            --evidence tools/vendor-reconciliation/compatibility-evidence.json \
+            --output vendor-compatibility-verdict.json
+      - name: Upload package inspection report
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.fetch_packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-package-inspection
+          path: |
+            vendor-package-report.json
+            vendor-compatibility-verdict.json
+          if-no-files-found: error
+
+  wordpress-mcp-integration:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: integration-only
+          MARIADB_DATABASE: wordpress
+          MARIADB_USER: wordpress
+          MARIADB_PASSWORD: integration-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      WP_PATH: /tmp/mad4b-wordpress-integration
+      WP_URL: http://localhost:8080
+      WP_ADMIN_USER: integration
+      WP_ADMIN_PASSWORD: integration-only
+      WP_ADMIN_EMAIL: integration@example.invalid
+      WP_DB_HOST: 127.0.0.1:3306
+      WP_DB_NAME: wordpress
+      WP_DB_USER: wordpress
+      WP_DB_PASSWORD: integration-only
+      PACKAGE_DIR: /tmp/mad4b-vendor-zips
+      VENDOR_MANIFEST: tools/vendor-reconciliation/vendor-manifest.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install WP-CLI and PHP extensions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php-cli php-mysql php-xml php-mbstring php-curl php-zip unzip
+          curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/wp-cli.phar
+          php /tmp/wp-cli.phar --info
+          sudo install -m 0755 /tmp/wp-cli.phar /usr/local/bin/wp
+      - name: Fetch real vendor packages
+        run: python tools/vendor-reconciliation/fetch_packages.py --directory "$PACKAGE_DIR" --report vendor-package-report.json
+      - name: Bootstrap WordPress and smoke-test MCP
+        run: bash tools/vendor-reconciliation/wordpress_mcp_smoke.sh
+      - name: Generate review-only contracts from observed capabilities
+        run: |
+          python tools/vendor-reconciliation/generate_contract_candidates.py \
+            --discovered vendor-discovered-capabilities.json \
+            --packages vendor-package-report.json \
+            --output vendor-contract-candidates.json
+      - name: Autonomously verify generated contracts
+        run: |
+          python tools/vendor-reconciliation/auto_verify_contracts.py \
+            --candidate vendor-contract-candidates.json \
+            --observed vendor-discovered-capabilities.json \
+            --packages vendor-package-report.json \
+            --combined vendor-combined-runtime.json \
+            --output vendor-auto-contract-verdict.json
+      - name: Upload integration inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wordpress-mcp-integration-report
+          path: |
+            vendor-package-report.json
+            vendor-discovered-capabilities.json
+            vendor-runtime-verdict.json
+            vendor-contract-candidates.json
+            vendor-auto-contract-verdict.json
+            vendor-ability-metadata.json
+            vendor-combined-runtime.json
+          if-no-files-found: warn

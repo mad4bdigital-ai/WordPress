@@ -57,5 +57,15 @@ mad4b_recovery_assert( 'BLOCKED' === MAD4B_SCP_Recovery_Lifecycle::compile( $ove
 $mutated = $plan; $mutated['mutation_performed'] = true;
 mad4b_recovery_assert( 'BLOCKED' === MAD4B_SCP_Recovery_Lifecycle::compile( $mutated, $id, $id )['state'], 'mutating source plan refused' );
 $empty_ready = mad4b_recovery_plan(); $empty_ready['blocking_gates'] = array(); $empty_ready['current_ready'] = true;
+$empty_ready['gate_coverage_complete']=true;$empty_ready['plan_integrity_blockers']=[];
+$empty_ready['plan_sha256']=str_repeat('a',64);$empty_ready['plan_binding']=['source_commit_sha'=>$id['source_commit_sha']];
 mad4b_recovery_assert( 'OBSERVED_READY' === MAD4B_SCP_Recovery_Lifecycle::compile( $empty_ready, $id, $id )['state'], 'ready requires no gates or actions' );
-fwrite( STDOUT, "PASS: lifecycle identity/DAG/denial invariants (12 scenarios)\n" );
+$incomplete = $empty_ready; unset($incomplete['blocking_gates']);
+mad4b_recovery_assert('OBSERVED_READY' !== MAD4B_SCP_Recovery_Lifecycle::compile($incomplete,$id,$id)['state'],'missing blocker inventory is not ready');
+$truthy=$empty_ready;$truthy['current_ready']=1;
+mad4b_recovery_assert('OBSERVED_READY' !== MAD4B_SCP_Recovery_Lifecycle::compile($truthy,$id,$id)['state'],'truthy readiness not accepted');
+$missing_coverage=$empty_ready;unset($missing_coverage['gate_coverage_complete']);
+mad4b_recovery_assert('REVIEW_REQUIRED'===MAD4B_SCP_Recovery_Lifecycle::compile($missing_coverage,$id,$id)['state'],'missing gate coverage cannot pass');
+$wrong_binding=$empty_ready;$wrong_binding['plan_binding']['source_commit_sha']=str_repeat('f',40);
+mad4b_recovery_assert('REVIEW_REQUIRED'===MAD4B_SCP_Recovery_Lifecycle::compile($wrong_binding,$id,$id)['state'],'different plan source cannot pass');
+fwrite( STDOUT, "PASS: lifecycle identity/DAG/denial invariants (16 scenarios)\n" );

@@ -1,5 +1,6 @@
 <?php
 define('ABSPATH','/tmp');
+define('WP_PLUGIN_DIR',dirname(__DIR__).'/wp-content/plugins');
 $GLOBALS['admin']=false;
 $GLOBALS['abilities']=array();
 $GLOBALS['actions']=array();

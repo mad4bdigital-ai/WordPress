@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {qualifyDiagnosticOperations} from './diagnostic-operation-qualification.mjs';
+import {diagnosticPostDigest} from './diagnostic-post-policy.mjs';
+const now=100000,page='https://example.com/destination/';
+const cb={priority:10,symbol:'Provider\\Render::apply',path:'wp-content/plugins/example/render.php',sha256:'a'.repeat(64),line:10,accepted_args:1};
+const row={hook:'wp_ajax_nopriv_jet_smart_filters',action:'jet_smart_filters',anonymous:true,resolved:true,callbacks:[cb],
+ callback_digest:diagnosticPostDigest(JSON.stringify([cb])),read_only_certified:false,authorizing:false};
+const inventory={contract:'mad4b.ajax-operation-observation.v1',site_url:'https://example.com/',observed_epoch:100,lane:'read_only_wp_cli',complete:true,operations:[row],authorizing:false,read_only_certified:false};
+const op={kind:'jetsmartfilters_render',url:'https://example.com/wp-admin/admin-ajax.php',body_sha256:'b'.repeat(64),callback_digest:row.callback_digest,read_only_reviewed:true,uses:1};
+const review={contract:'mad4b.diagnostic-operation-review.v1',page,review_digest:'c'.repeat(64),expires_at:now+10000,operations:[op]};
+const run=(i=inventory,r=review)=>qualifyDiagnosticOperations({page,inventory:i,review:r,now});
+const good=run();assert(good.complete&&good.grant&&!good.certifies_read_only&&!good.review_authority_verified);
+assert.equal(good.decisions[0].state,'REVIEW_MATCHED');
+assert.equal(run({...inventory,operations:[]}).decisions[0].state,'REGISTRATION_NOT_OBSERVED');
+assert.equal(run({...inventory,operations:[{...row,resolved:false}]}).decisions[0].state,'CALLBACK_UNRESOLVED');
+const changed={...cb,sha256:'d'.repeat(64)};
+assert.equal(run({...inventory,operations:[{...row,callbacks:[changed],callback_digest:diagnosticPostDigest(JSON.stringify([changed]))}]}).decisions[0].state,'CALLBACK_SOURCE_DRIFT');
+assert.equal(run({...inventory,operations:[{...row,callbacks:[changed]}]}).grant,null);
+assert.throws(()=>run({...inventory,operations:[row,row]}));
+assert.throws(()=>run({...inventory,site_url:'https://another.example/'}));
+assert.throws(()=>run({...inventory,observed_epoch:-1000}));
+assert.throws(()=>run(inventory,{...review,operations:[{...op,read_only_reviewed:false}]}));
+const missing={...op,kind:'jetengine_listing_load_more',url:page};
+assert.equal(run(inventory,{...review,operations:[op,missing]}).grant,null);
+console.log('DIAGNOSTIC_OPERATION_QUALIFICATION: PASS reviewed callbacks, source drift, conditional registration, atomic scope, origin and freshness');
+
+const conditionalRow={...row,action:'jet_engine_ajax',hook:'wp_ajax_nopriv_jet_engine_ajax'};
+const conditional={contract:'mad4b.ajax-dispatch-observation.v1',site_url:inventory.site_url,observed_epoch:100,
+ lane:'native_pre_dispatch',url:page+'?nocache=1',body_sha256:op.body_sha256,operation:conditionalRow,authorizing:false,read_only_certified:false};
+const directReview={...review,operations:[{...missing,url:conditional.url}]};
+const qualify=(d,r=directReview,i=inventory)=>qualifyDiagnosticOperations({page,inventory:i,review:r,dispatchObservations:d,now});
+assert.equal(qualify([conditional]).decisions[0].state,'CONDITIONAL_REVIEW_MATCHED');
+assert(qualify([conditional]).grant);
+assert.equal(qualify([{...conditional,body_sha256:'e'.repeat(64)}]).grant,null);
+assert.equal(qualify([{...conditional,url:page}]).grant,null);
+assert.equal(qualify([{...conditional,operation:{...conditionalRow,resolved:false}}]).decisions[0].state,'CALLBACK_UNRESOLVED');
+assert.throws(()=>qualify([{...conditional,observed_epoch:-1000}]));
+assert.throws(()=>qualify([conditional,conditional]));
+const conflicting={...conditionalRow,callbacks:[changed],callback_digest:diagnosticPostDigest(JSON.stringify([changed]))};
+assert.equal(qualify([conditional],directReview,{...inventory,operations:[row,conflicting]}).grant,null);
+console.log('CONDITIONAL_AJAX_QUALIFICATION: PASS exact request scope, callback drift, freshness, duplicate and inventory conflict');

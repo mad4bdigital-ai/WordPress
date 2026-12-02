@@ -1,5 +1,7 @@
 # MAD4B SEO Opportunities — staging candidate
 
+Current source candidate version: 0.1.1. Numeric version normalization only; release approval and deployment status are unchanged.
+
 Site-wide SEO opportunity discovery for public, published WordPress posts, pages, and custom post types. WordPress multilingual content is resolved through WPML native language permalinks. Excludes Elementor templates, attachments, unpublished content, noindex records, and same-URL duplicates.
 
 ## Invariants

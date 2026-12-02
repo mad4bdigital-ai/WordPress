@@ -1,0 +1,165 @@
+import importlib.util
+import pathlib
+import unittest
+spec=importlib.util.spec_from_file_location('ownership',pathlib.Path(__file__).resolve().parents[1]/'architecture_ownership.py')
+m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+class OwnershipTest(unittest.TestCase):
+    def test_explicit_claims_not_inferred_from_names(self):
+        graph={'source_commit':'a'*40,'edges':[{'source':'placement:central','target':'file:a','relation':'CONTAINS'},{'source':'file:a','target':'option:company','relation':'WRITES'},{'source':'file:a','target':'option:unknown','relation':'WRITES'}]}
+        claims={'source_commit':'a'*40,'claims':[{'resource':'option:company','owner_placement':'placement:company'}]}
+        result=m.resolve(graph,claims)
+        self.assertEqual([f['classification'] for f in result['findings']],['DATA_WRITER_REVIEW_REQUIRED','UNRESOLVED_OWNERSHIP'])
+        self.assertFalse(result['transfer_authorized'])
+        claims['claims'].append({'resource':'option:company','owner_placement':'placement:central'})
+        self.assertEqual(m.resolve(graph,claims)['findings'][0]['classification'],'DUPLICATE_OWNER')
+        claims['source_commit']='b'*40
+        with self.assertRaises(ValueError): m.resolve(graph,claims)
+
+    def test_code_data_and_consumer_are_independent(self):
+        graph={'source_commit':'a'*40,'edges':[{'source':'placement:central','target':'file:a','relation':'CONTAINS'},{'source':'placement:company','target':'file:b','relation':'CONTAINS'},{'source':'file:a','target':'resource:x','relation':'REGISTERS'},{'source':'file:b','target':'resource:x','relation':'WRITES'},{'source':'file:b','target':'resource:x','relation':'READS'}]}
+        claims={'source_commit':'a'*40,'claims':[{'resource':'resource:x','dimension':'code','owner_placement':'placement:central'},{'resource':'resource:x','dimension':'data','owner_placement':'placement:company'}]}
+        findings=m.resolve(graph,claims)['findings']
+        self.assertEqual([f['dimension'] for f in findings],['code','data'])
+        self.assertEqual([f['classification'] for f in findings],['DECLARED_PLACEMENT_MATCH']*2)
+        self.assertEqual(findings[0]['consumer_placements'],['placement:company'])
+
+    def test_registry_discovers_consumers_and_excludes_test_providers(self):
+        graph={'source_commit':'a'*40,'edges':[
+            {'source':'placement:provider','target':'file:p','relation':'CONTAINS'},
+            {'source':'placement:consumer','target':'file:c','relation':'CONTAINS'},
+            {'source':'placement:test','target':'file:t','relation':'CONTAINS'},
+            {'source':'release_component:one','target':'file:p','relation':'DECLARES_RELEASE_MEMBERSHIP'},
+            {'source':'file:p','target':'hook:x','relation':'REGISTERS'},
+            {'source':'file:c','target':'hook:x','relation':'CONSUMES'},
+            {'source':'file:t','target':'hook:x','relation':'REGISTERS','evidence':{'source_role':'TEST_CANDIDATE'}},
+            {'source':'file:c','target':'option:read_only','relation':'READS'}]}
+        result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        entries={r['capability_identity']:r for r in result['registry']['entries']}
+        self.assertEqual(entries['hook:x']['runtime_provider_candidates'],['placement:provider'])
+        self.assertEqual(entries['hook:x']['consumer_scope_candidates'],['placement:consumer'])
+        self.assertEqual(entries['hook:x']['package_membership_candidates'],['release_component:one'])
+        self.assertEqual(len(entries['hook:x']['evidence_provenance']),3)
+        self.assertEqual(entries['option:read_only']['consumer_scope_candidates'],['placement:consumer'])
+        self.assertEqual(entries['hook:x']['declared_owners'],{})
+        self.assertFalse(entries['hook:x']['transfer_authorized'])
+
+    def test_reconciliation_plan_preserves_evidence_and_impact(self):
+        commit='a'*40
+        nodes=['placement:central','placement:company','source_file:provider.php','source_file:consumer.php','source_file:downstream.php','php_function:legacy','option:local']
+        graph={'source_commit':commit,'nodes':[{'id':n} for n in nodes],'coverage_gaps':[],
+               'compatibility_bridge_candidates':[{'symbol':'php_function:legacy','classification':'FORWARDING_WRAPPER_CANDIDATE','runtime_verified':False}],
+               'edges':[
+                   {'source':'placement:central','target':'source_file:provider.php','relation':'CONTAINS'},
+                   {'source':'placement:company','target':'source_file:consumer.php','relation':'CONTAINS'},
+                   {'source':'source_file:provider.php','target':'php_function:legacy','relation':'DEFINES_SYMBOL'},
+                   {'source':'source_file:provider.php','target':'option:local','relation':'WRITES'},
+                   {'source':'source_file:consumer.php','target':'php_function:legacy','relation':'REFERENCES_SYMBOL'},
+                   {'source':'source_file:downstream.php','target':'source_file:consumer.php','relation':'LOADS_CANDIDATE'}]}
+        ownership=m.resolve(graph,{'source_commit':commit,'claims':[{'resource':'php_function:legacy','dimension':'code','owner_placement':'placement:company'}]})
+        result=m.plan_reconciliation(graph,ownership)
+        plans={p['resource']:p for p in result['plans']}
+        plan=plans['php_function:legacy']
+        self.assertEqual(plan['destination_candidate'],'placement:company')
+        self.assertIn('source_file:downstream.php',plan['candidate_impacted_nodes'])
+        self.assertIn('option:local',plan['public_contracts_to_preserve'])
+        self.assertIn('COMPATIBILITY_BEHAVIOR_UNVERIFIED',plan['blockers'])
+        self.assertIsNone(plans['option:local']['destination_candidate'])
+        self.assertFalse(plan['transfer_authorized'])
+        self.assertEqual(result,m.plan_reconciliation(graph,ownership))
+        with self.assertRaises(ValueError): m.plan_reconciliation({**graph,'source_commit':'b'*40},ownership)
+
+    def test_group_by_implementation_without_inventing_owner(self):
+        graph={'source_commit':'a'*40,'edges':[
+            {'source':'placement:a','target':'file:a','relation':'CONTAINS','evidence':{'blob':'same'}},
+            {'source':'placement:b','target':'file:b','relation':'CONTAINS','evidence':{'blob':'same'}},
+            {'source':'release_component:b','target':'file:b','relation':'DECLARES_RELEASE_MEMBERSHIP','evidence':{'capabilities':['pricing']}},
+            {'source':'placement:b','target':'plugin_scope:tenant-portable','relation':'DECLARES_PLUGIN_SCOPE','evidence':{'scope':'tenant-portable'}},
+            *[{'source':f,'target':r,'relation':'DEFINES_SYMBOL'} for f in ('file:a','file:b') for r in ('php_class:x','php_method:x::run')],
+            {'source':'file:a','target':'option:x','relation':'WRITES'}]}
+        owner=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        grouped=m.group_ownership_candidates(graph,owner)
+        self.assertEqual(grouped['resource_count'],2)
+        self.assertEqual(len(grouped['groups']),1)
+        g=grouped['groups'][0]
+        self.assertEqual(g['classification'],'IDENTICAL_SOURCE_REVIEW')
+        self.assertEqual(g['declared_owner_candidates'],[])
+        self.assertEqual(g['file_evidence'][1]['release_membership'][0]['capabilities'],['pricing'])
+        self.assertFalse(g['transfer_authorized'])
+
+    def test_profile_detects_single_misplaced_provider(self):
+        resource='php_function:resolve_offer'
+        evidence={'profile_path':'company/mad4b-portability.json','sha256':'a'*64,'features':['offers'],'ownership_claims':[{'resource':resource,'capability':'offers','contract':'owner.v1'}]}
+        graph={'source_commit':'a'*40,'edges':[
+            {'source':'placement:company','target':'plugin_scope:tenant-portable','relation':'DECLARES_PLUGIN_SCOPE','evidence':evidence},
+            {'source':'placement:central','target':'file:only','relation':'CONTAINS'},
+            {'source':'file:only','target':resource,'relation':'DEFINES_SYMBOL'}]}
+        result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        row=result['findings'][0]
+        self.assertEqual(row['classification'],'MISPLACED_COMPONENT_CANDIDATE')
+        self.assertTrue(row['single_placement'])
+        self.assertEqual(row['declared_owners'],['placement:company'])
+        self.assertFalse(result['transfer_authorized'])
+        self.assertEqual(m.group_ownership_candidates(graph,result)['groups'],[])
+        evidence['ownership_claims'][0]['capability']='unregistered'
+        result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        self.assertEqual(result['findings'][0]['classification'],'UNRESOLVED_OWNERSHIP')
+        self.assertEqual(len(result['registry']['profile_claim_discovery']['gaps']),1)
+
+    def test_semantic_affinity_requires_corroboration_and_preserves_ambiguity(self):
+        a='source_file:a.php'; b='source_file:b.php'; c='source_file:c.php'
+        owner='placement:provider'; foreign='placement:other'
+        def edge(src,dst,kind,**evidence):
+            return {'source':src,'target':dst,'relation':kind,'evidence':evidence}
+        def call(path,caller,target,**extra):
+            return {'path':path,'caller':caller,'literal':target,'call_kind':'METHOD' if '::' in target else 'FUNCTION','line':1,**extra}
+        graph={'source_commit':'a'*40,'edges':[
+            edge(owner,a,'CONTAINS'),edge(foreign,b,'CONTAINS'),edge('placement:third',c,'CONTAINS'),
+            edge(a,'php_class:anchor','DEFINES_SYMBOL'),edge(a,'php_method:anchor::run','DEFINES_SYMBOL'),
+            edge(b,'php_function:bridge','DEFINES_SYMBOL'),edge(b,'php_function:consumer','DEFINES_SYMBOL'),
+            edge(b,'php_function:ambiguous','DEFINES_SYMBOL'),edge(c,'php_function:ambiguous','DEFINES_SYMBOL'),
+            edge(b,'php_function:local','DEFINES_SYMBOL'),edge(b,'php_function:unsupported','DEFINES_SYMBOL')],
+            'callable_sites':[call('a.php','anchor::run','bridge'),call('b.php','bridge','anchor::run'),call('b.php','consumer','anchor::run'),call('a.php','anchor::run','ambiguous'),call('b.php','unsupported','anchor::run',dispatch='PARENT')]}
+        own=m.resolve(graph,{'source_commit':'a'*40,'claims':[{'resource':'php_class:anchor','owner_placement':owner},{'resource':'php_function:local','owner_placement':foreign}]})
+        report=m.review_semantic_ownership(graph,own); rows={r['resource']:r for r in report['candidates']}
+        self.assertEqual(rows['php_function:bridge']['classification'],'CROSS_PLACEMENT_SEMANTIC_REVIEW')
+        self.assertEqual(rows['php_function:bridge']['owner_candidate'],owner)
+        self.assertEqual(rows['php_function:consumer']['classification'],'ONE_WAY_AFFINITY_ONLY')
+        self.assertIsNone(rows['php_function:consumer']['owner_candidate'])
+        self.assertEqual(rows['php_method:anchor::run']['classification'],'LOCAL_SEMANTIC_AFFINITY')
+        self.assertNotIn('php_function:ambiguous',rows)
+        self.assertNotIn('php_function:unsupported',rows)
+        self.assertEqual(report['mixed_file_candidates'][0]['source_file'],b)
+        self.assertFalse(report['transfer_authorized'])
+        self.assertEqual(report,m.review_semantic_ownership(graph,own))
+        self.assertEqual(next(r for r in own['findings'] if r['resource']=='php_function:bridge')['classification'],'UNRESOLVED_OWNERSHIP')
+
+    def test_semantic_conflict_does_not_select_destination(self):
+        graph={'source_commit':'a'*40,'edges':[], 'callable_sites':[]}
+        for name in ('a','b','c'):
+            graph['edges'] += [{'source':'placement:'+name,'target':'source_file:'+name+'.php','relation':'CONTAINS'}, {'source':'source_file:'+name+'.php','target':'php_function:'+name,'relation':'DEFINES_SYMBOL'}]
+        for caller,target in [('a','c'),('c','a'),('b','c'),('c','b')]:
+            graph['callable_sites'].append({'path':caller+'.php','caller':caller,'literal':target,'call_kind':'FUNCTION','line':1})
+        own=m.resolve(graph,{'source_commit':'a'*40,'claims':[{'resource':'php_function:'+n,'owner_placement':'placement:'+n} for n in ('a','b')]})
+        row=m.review_semantic_ownership(graph,own)['candidates'][0]
+        self.assertEqual(row['classification'],'CONFLICTING_AFFINITY_REVIEW')
+        self.assertIsNone(row['owner_candidate'])
+
+    def test_resource_roles_do_not_turn_consumers_into_owners(self):
+        g={'source_commit':'a'*40,'edges':[]}
+        for name in ('schema','writer','reader','test'):
+            file='source_file:'+name+'.php'
+            g['edges'] += [{'source':'placement:'+name,'target':file,'relation':'CONTAINS'}, {'source':file,'target':'php_function:'+name,'relation':'DEFINES_SYMBOL'}]
+        for name,relation in [('schema','REGISTERS'),('writer','WRITES'),('reader','READS'),('test','WRITES')]:
+            g['edges'].append({'source':'source_file:'+name+'.php','target':'option:shared','relation':relation,'evidence':{'caller':name,'api_binding':'LEXICAL_GLOBAL_CANDIDATE','source_role':'TEST_CANDIDATE' if name=='test' else 'RUNTIME_CANDIDATE','line':1}})
+        g['edges'].append({'source':'source_file:reader.php','target':'option:shared','relation':'WRITES','evidence':{'caller':'reader','api_binding':'UNRESOLVED'}})
+        own=m.resolve(g,{'source_commit':'a'*40,'claims':[]})
+        result=m.review_resource_ownership(g,own); row=result['resources'][0]
+        self.assertEqual(row['classification'],'CROSS_PLACEMENT_WRITE_REVIEW')
+        self.assertEqual(row['registration_placements'],['placement:schema'])
+        self.assertEqual(row['writer_placements'],['placement:writer'])
+        self.assertEqual(row['consumer_placements'],['placement:reader'])
+        self.assertEqual(row['declared_data_owners'],[])
+        self.assertEqual(result['callable_count'],3)
+        self.assertEqual(result['observation_counts']['UNRESOLVED_API_OR_PLACEMENT'],1)
+        self.assertFalse(result['transfer_authorized'])
+        self.assertEqual(result,m.review_resource_ownership(g,own))

@@ -29,7 +29,11 @@ $checks=[
   str_contains($jsData,"state.occupancy.value=''; // never silently select"),
  'no room assignment unless an explicit linked stay'=>
   str_contains($jsData,'if(!row||!hasAccommodation(rate))return [];') &&
-  str_contains($jsData,'state.stayPicker.hidden=stages.length===0;'),
+  str_contains($jsData,"spec.ui_contract.detail_controls==='verified_catalog_only'") &&
+  str_contains($jsData,'const visibleStages=stages.filter(needsStayDetail);') &&
+  str_contains($jsData,'setVisible(row,false);') &&
+  str_contains($jsData,'if(!units.length){') &&
+  str_contains($jsData,'updatePickerVisibility();'),
  'rate changes clear previously chosen pricing tier'=>
   str_contains($jsData,'state.lastPricingRate!==rate'),
  'no Rate of unknown pricing authority becomes sale-ready'=>

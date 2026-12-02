@@ -187,4 +187,43 @@ if ( empty( $links['mad4b_update_check'] ) ) {
     exit( 11 );
 }
 
+// Inspect metadata without an enrolled profile, without network or mutations.
+$local_observation = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'local_package_observation' );
+$local_observation->setAccessible( true );
+$state = $local_observation->invoke( null );
+if ( 'root_unavailable' !== $state['provenance_file_state']
+    || $state['site_profile_required_for_observation'] || $state['integrity_verified']
+    || $state['mutation_performed'] || $state['authorizing'] ) {
+    throw new RuntimeException( 'Local package diagnostic conflated observation and admission' );
+}
+$root = sys_get_temp_dir() . '/mad4b-package-observation-' . bin2hex( random_bytes( 8 ) );
+mkdir( $root, 0700 );
+define( 'MAD4B_SCP_DIR', $root . '/' );
+$file = $root . '/MAD4B-BUILD-PROVENANCE.json';
+try {
+    if ( 'missing' !== $local_observation->invoke( null )['provenance_file_state'] ) {
+        throw new RuntimeException( 'Missing provenance not observed' );
+    }
+    file_put_contents( $file, '{}' );
+    $state = $local_observation->invoke( null );
+    if ( 'present_unverified' !== $state['provenance_file_state'] || $state['integrity_verified'] ) {
+        throw new RuntimeException( 'File presence incorrectly treated as verified' );
+    }
+    unlink( $file );
+    mkdir( $file );
+    if ( 'unreadable_or_invalid_type' !== $local_observation->invoke( null )['provenance_file_state'] ) {
+        throw new RuntimeException( 'Invalid provenance type not observed' );
+    }
+    rmdir( $file );
+    symlink( $root . '/missing-target', $file );
+    if ( 'unexpected_link' !== $local_observation->invoke( null )['provenance_file_state'] ) {
+        throw new RuntimeException( 'Dangling symlink not observed' );
+    }
+} finally {
+    if ( is_link( $file ) || is_file( $file ) ) unlink( $file );
+    elseif ( is_dir( $file ) ) rmdir( $file );
+    rmdir( $root );
+}
+echo "LOCAL_PACKAGE_OBSERVATION: PASS\n";
+
 echo "mad4b.wordpress-plugin-auto-update-observation.v1 runtime: PASS\n";

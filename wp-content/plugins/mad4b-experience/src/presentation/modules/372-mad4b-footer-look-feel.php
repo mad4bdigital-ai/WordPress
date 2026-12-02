@@ -267,8 +267,12 @@ final class MAD4B_Footer_LookFeel {
         $o=self::options();
         $id=self::image_id($o['footer_logo_inverse']??0);
         if (!$id) $id=self::image_id($o['company_brand_logo_inverse']??0);
-        if (!$id && function_exists('company_brand_context')) {
-            $c=company_brand_context();
+        if (!$id) {
+            // A local read adapter is sufficient for rendering; never install
+            // a competing global provider or alter artwork review authority.
+            $c=function_exists('company_brand_context') ? company_brand_context()
+                : (class_exists('MAD4B_Experience_Native_Brand_Context_V1', false)
+                    ? MAD4B_Experience_Native_Brand_Context_V1::display_context() : []);
             $id=self::image_id($c['media_ids']['logo_inverse']??0);
         }
         $fallback=false;

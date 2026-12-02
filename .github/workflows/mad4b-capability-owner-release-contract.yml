@@ -4,11 +4,17 @@ on:
   pull_request:
     paths:
       - 'ops/company-code-release-v1/**'
+      - 'wp-content/plugins/**'
+      - 'wp-content/mu-plugins/**'
+      - 'tests/mad4b-company-policy-provider-hermetic.php'
       - '.github/workflows/mad4b-capability-owner-release-contract.yml'
   push:
     branches: [master]
     paths:
       - 'ops/company-code-release-v1/**'
+      - 'wp-content/plugins/**'
+      - 'wp-content/mu-plugins/**'
+      - 'tests/mad4b-company-policy-provider-hermetic.php'
       - '.github/workflows/mad4b-capability-owner-release-contract.yml'
 
 permissions:
@@ -35,6 +41,18 @@ jobs:
           python-version: '3.12'
       - name: Install test-only signed-grant verifier
         run: python -m pip install 'cryptography>=42,<49'
+      - name: Architecture evidence contract regression
+        run: python -m unittest discover -s ops/company-code-release-v1/tests -p "test_architecture_*.py" -v
+      - name: Company policy capability provider regression
+        run: |
+          for mode in inactive canonical-first platform-first partial external late-inactive late-canonical; do
+            php tests/mad4b-company-policy-provider-hermetic.php "$mode" || exit 1
+          done
+      - name: Shared local media owner handoff
+        run: |
+          for mode in service-first mu-first platform-first existing missing; do
+            php tests/mad4b-media-integrity-owner-hermetic.php "$mode" || exit 1
+          done
       - name: Syntax and import boundary
         run: |
           python -m py_compile \
@@ -68,6 +86,11 @@ jobs:
           php -l ops/company-code-release-v1/runtime_owner_observer.php
           php -l ops/company-code-release-v1/tests/test_runtime_owner_observer.php
           php ops/company-code-release-v1/tests/test_runtime_owner_observer.php
+          php ops/company-code-release-v1/tests/test_architecture_runtime_stack.php
+          php ops/company-code-release-v1/tests/test_architecture_runtime_policy.php
+          php ops/company-code-release-v1/tests/test_architecture_runtime_effects.php
+          php ops/company-code-release-v1/tests/test_architecture_runtime_channels.php
+          php ops/company-code-release-v1/tests/test_architecture_filesystem_observation.php
       - name: Reject accidental third-party/site-write artifacts
         shell: bash
         run: |

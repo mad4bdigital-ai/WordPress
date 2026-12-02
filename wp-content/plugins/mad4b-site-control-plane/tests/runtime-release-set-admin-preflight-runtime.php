@@ -48,3 +48,23 @@ mad4b_preflight_assert( $apply( $committed, $input ), 'PASS', 'committed transac
 $next_same_version = $runtime; $next_same_version['target']['control_plane']['version'] = '0.4.0-rc.96';
 mad4b_preflight_assert( $apply( $next_same_version, $input ), 'PASS', 'same version different exact SHA requires independent plan' );
 echo "PASS: runtime update admin form immutable source/target and downgrade/transaction boundaries\n";
+
+$cases = array(
+    array('0.7.1','0.7.1',true,'exact_version',false),
+    array('0.8.0','0.7.1',true,'newer_than_target',true),
+    array('0.8.0','0.7.1',false,'newer_than_target',true),
+    array('0.6.1','0.7.1',true,'older_than_target',false),
+    array('','0.7.1',false,'not_observed',false),
+    array('0.8.0','',true,'no_release_target',false),
+    array('0.8.0-rc.1','0.7.1',true,'different_version_unordered',false),
+    array('00.7.1','0.7.1',true,'different_version_notation',false),
+    array('0.7.1','0.7.1',false,'exact_version',false),
+);
+foreach ($cases as [$installed,$target,$compatible,$relationship,$downgrade]) {
+    $r=MAD4B_SCP_Runtime_Release_Set::adapter_version_relationship($installed,$target,['read_runtime_ready'=>$compatible]);
+    mad4b_preflight_assert($r['relationship']===$relationship && $r['forward_release_downgrade_blocked']===$downgrade, 'PASS', 'version relation '.$relationship);
+    mad4b_preflight_assert($r['read_runtime_compatible']===$compatible && !$r['version_gate'] &&
+        !$r['release_identity_verified'] && !$r['write_authorized'] && !$r['mutation_performed'], 'PASS', 'observation does not certify release identity');
+    if ($downgrade) mad4b_preflight_assert($r['ordinary_update_recommendation']==='retain_installed_review_release_target', 'PASS', 'retain newer adapter');
+}
+echo "PASS: adapter release relationship ".count($cases)." scenarios; no version gate or release grant\n";

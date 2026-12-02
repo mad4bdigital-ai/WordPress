@@ -13,6 +13,7 @@ function get_current_user_id(){return $GLOBALS['user_id'];}
 function get_userdata($id){return $id===7?(object)['ID'=>7]:null;}
 function get_user_by($what,$value){return $what==='login' && $value==='demo_admin'?get_userdata(7):null;}
 function wp_validate_auth_cookie($cookie,$scheme){return $GLOBALS['session_valid'] ? 7 : 0;}
+function current_user_can($cap){return user_can(get_userdata(get_current_user_id()),$cap);}
 function user_can($user,$cap){return $cap==='read' || ($cap==='manage_options' && $GLOBALS['admin']);}
 function apply_filters($hook,$value){return $value;}
 function is_wp_error($r){return $r instanceof WP_Error;}
@@ -43,9 +44,9 @@ require dirname(__DIR__).'/includes/class-mad4b-scp-policy.php';
 require dirname(__DIR__).'/includes/class-mad4b-scp-execution-commit-guard.php';
 function sanitize_text_field($value){return trim((string)$value);}
 $guard=new ReflectionMethod('MAD4B_SCP_Execution_Commit_Guard','actor_mutation_gate_status');
-$guard->setAccessible(true);
+if(PHP_VERSION_ID<80100)$guard->setAccessible(true);
 $kill=new ReflectionMethod('MAD4B_SCP_Execution_Commit_Guard','kill_switch_material');
-$kill->setAccessible(true);
+if(PHP_VERSION_ID<80100)$kill->setAccessible(true);
 $n=0;function ok($what,$valid){global $n;if(!$valid){fwrite(STDERR,'FAIL '.$what."\n");exit(10);} $n++;echo 'PASS '.$what."\n";}
 $cls='MAD4B_SCP_Policy';
 $gate=$cls::mutation_gate_status();
@@ -87,6 +88,15 @@ $GLOBALS['identity']=[];$GLOBALS['enrolled']=false;ok('unenrolled_admin_denied',
 $GLOBALS['enrolled']=true;$GLOBALS['admin']=false;ok('reader_without_manage_options_denied',!$cls::can_mutate());
 $GLOBALS['admin']=true;$GLOBALS['write']=false;ok('site_write_feature_off_denied',!$cls::can_mutate());
 $GLOBALS['write']=true;$GLOBALS['origin']=false;ok('non_enrolled_origin_denied',!$cls::can_mutate());
+$d=MAD4B_SCP_Delegation_Mode::diagnostic_status();
+ok('local CLI session observed without enrollment but no execution grant',$d['local_session_observed']&&!$d['site_origin_bound']&&!$d['execution_authorized']);
+$GLOBALS['cli_user']='8';
+ok('wrong CLI user not observed',!MAD4B_SCP_Delegation_Mode::diagnostic_status()['local_session_observed']);
+$GLOBALS['cli_user']='7';
+$GLOBALS['identity']=['authenticated'=>true,'subject_type'=>'oauth'];
+ok('remote subject not treated as local session',!MAD4B_SCP_Delegation_Mode::diagnostic_status()['local_session_observed']);
+$GLOBALS['identity']=[];
+
 $GLOBALS['origin']=true;$GLOBALS['schema']=false;ok('schema_not_ready_denied',!$cls::can_mutate());
 $GLOBALS['schema']=true;$GLOBALS['env']='staging';ok('staging_admin_baseline_retained',$cls::can_mutate());
 $GLOBALS['write']=false;ok('staging_write_off_denied',!$cls::can_mutate());

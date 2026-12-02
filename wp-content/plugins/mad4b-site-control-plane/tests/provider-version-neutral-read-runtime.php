@@ -36,4 +36,17 @@ $bad=$healthy;$bad['plugin_identity_ambiguous']=true;
 assertion(!MAD4B_SCP_Dependency_Manager::adapter_read_runtime_ready($bad),'ambiguous runtime source denied');
 $bad=$healthy;$bad['network_unsupported']=true;
 assertion(!MAD4B_SCP_Dependency_Manager::adapter_read_runtime_ready($bad),'network unsupported denied');
+foreach([
+ ['0.8.0','0.7.1','loaded_runtime_version_differs_from_disk',true],
+ ['0.8.0','0.8.0','reported_versions_match',false],
+ ['0.7.1','0.8.0','loaded_runtime_version_differs_from_disk',true],
+ ['0.8.0','','version_signal_unavailable',false],
+ ['','0.8.0','version_signal_unavailable',false],
+ ['','','version_signal_unavailable',false],
+] as [$disk,$loaded,$state,$fresh]){
+ $r=MAD4B_SCP_Dependency_Manager::adapter_generation_observation($disk,$loaded);
+ assertion($r['state']===$state&&$r['fresh_request_recommended']===$fresh&&
+ !$r['runtime_identity_verified']&&!$r['write_certified']&&!$r['version_gate'],'generation observation '.$state);
+}
+echo "ADAPTER_GENERATION_OBSERVATION_PASS 6\n";
 echo "PROVIDER_VERSION_NEUTRAL_READ_RUNTIME_PASS\n";

@@ -39,6 +39,7 @@ jobs:
           assert m['schema']=='commerce-composition-source-manifest.v1'
           items=m['files']
           assert m['file_count']==len(items) and len(items)>=60
+          assert m['total_bytes']==sum(entry['bytes'] for entry in items), 'manifest total_bytes drift'
           expected={x['path'] for x in items}
           actual={'composition.php'} | {'includes/'+p.name for p in (root/'includes').glob('*.php')} | {'README.md','CHANGELOG.md','bin/process-workflow-queue.php'}
           assert expected==actual,(sorted(actual-expected),sorted(expected-actual))

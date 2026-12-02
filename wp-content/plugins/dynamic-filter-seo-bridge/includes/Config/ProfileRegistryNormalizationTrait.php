@@ -60,7 +60,16 @@ trait ProfileRegistryNormalizationTrait {
 		$profile['max_filters']=(int)$this->config->get('max_filters',$profile['max_filters']);
 		$profile['require_provider_observation_for_index']=(bool)$this->config->get('require_provider_observation_for_index',$profile['require_provider_observation_for_index']);
 		$legacyTravel='alpha13'===(string)$this->config->get('compatibility_profile','')&&'travel'===(string)($profile['composition_mode']??'generic');
-		if($legacyTravel&&isset($profile['taxonomy_rules']['location_jet'])){$profile['taxonomy_rules']['location_jet']['min_results']=(int)$this->config->get('min_results_location',$profile['taxonomy_rules']['location_jet']['min_results']??1);$profile['taxonomy_rules']['location_jet']['required_meta_values']=(array)$this->config->get('indexable_location_levels',$profile['taxonomy_rules']['location_jet']['required_meta_values']??array());}
+		// Interpret saved historical level rules by their declared schema, not a
+		// retired taxonomy name. Never project location_level values into destination_type.
+		if($legacyTravel){
+			foreach($profile['taxonomy_rules'] as &$rule){
+				if(($rule['role']??'')!=='location'||($rule['required_meta_key']??'')!=='location_level')continue;
+				$rule['min_results']=(int)$this->config->get('min_results_location',$rule['min_results']??1);
+				$rule['required_meta_values']=(array)$this->config->get('indexable_location_levels',$rule['required_meta_values']??array());
+			}
+			unset($rule);
+		}
 		if($legacyTravel&&isset($profile['taxonomy_rules']['tour-types'])){$profile['taxonomy_rules']['tour-types']['index_single']=(bool)$this->config->get('index_single_tour_type',$profile['taxonomy_rules']['tour-types']['index_single']??false);}
 		if($legacyTravel){$profile['min_results_by_depth']['1']=(int)$this->config->get('min_results_location',$profile['min_results_by_depth']['1']??1);$profile['min_results_by_depth']['2']=(int)$this->config->get('min_results_pair',$profile['min_results_by_depth']['2']??3);$profile['min_results_by_depth']['3']=(int)$this->config->get('min_results_triple',$profile['min_results_by_depth']['3']??3);}
 		$profile['require_exact_combination_approval']=(bool)$this->config->get('require_exact_combination_approval',$profile['require_exact_combination_approval']);

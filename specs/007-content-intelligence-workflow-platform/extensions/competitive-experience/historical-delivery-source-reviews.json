@@ -150,6 +150,59 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/g7-ownership-reconciliation-runtime.php"
       ],
       "review_rationale": "Exact historical delivery regression fixture reviewed against Git source; archived SHA remains immutable and runtime production authority is not granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "2313943cc687f05e98e1bde3f647b59c24609aac",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "The Control Plane runtime-build evidence changes only its numeric release marker to 0.4.141, matching the plugin header and constant. Exact Git source is reviewed against the frozen UI archive and unit regression; review is CI-only, not installed-site or owner evidence. Exact PR-local review successor: the only byte change is 0.4.141 to 0.4.142; the previous reviewed blob is retained above as prior_source_blob_sha and in Git history. Base registry and delivery archives are unchanged.",
+      "prior_source_blob_sha": "f4c9bd38c642933a4e114c5b8a0356f8994f11ba"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "d95508e677d64cce31afd8a2cf0b0b0fa94473c9",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "The Control Plane README changes its displayed current plugin version to 0.4.141. Numeric header, runtime evidence and README are cross-tested; the immutable UI delivery snapshot and earlier source reviews remain intact. No Production authority or live acceptance. Exact PR-local review successor: the only byte change is 0.4.141 to 0.4.142; the previous reviewed blob is retained above as prior_source_blob_sha and in Git history. Base registry and delivery archives are unchanged.",
+      "prior_source_blob_sha": "655433bfa9b362498cb9e22e113dc64e3d247c78"
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
+      "source_blob_sha": "d8e5e16fbc1b5673de78080be0f152e4d2c82c81",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "review_rationale": "Final Feature 007 validator delegates existing G6/G9 immutable archive records to the same exact CI successor proof as the delivery fingerprint auditor. Historical records remain unchanged. Regression tests cover both entry points, incorrect hashes and lengths, and modified current bytes. CI only; no live or owner authority."
     }
   ]
 }

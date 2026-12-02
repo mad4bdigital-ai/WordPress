@@ -5,19 +5,7 @@ $mad4bStrategyReadAllowed =
  (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true)
  || (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true);
 if (!$mad4bStrategyReadAllowed) return;
-function shared_product_tour_context($rate_id) {
-    $rate_id=absint($rate_id);
-    if (get_post_type($rate_id)!=='tour-rates' || get_post_status($rate_id)!=='publish') return new WP_Error('invalid_rate');
-    $raw=get_post_meta($rate_id,'related_tour_id',true);
-    if (!is_scalar($raw) || !ctype_digit((string)$raw)) return new WP_Error('missing_tour_relation');
-    $tour_id=absint($raw);
-    if(get_post_type($tour_id)!=='tours-and-activities' || get_post_status($tour_id)!=='publish')return new WP_Error('invalid_related_tour');
-    $raw_mode=get_post_meta($tour_id,'tour_mode',true);
-    if (!is_string($raw_mode) || $raw_mode==='') return new WP_Error('tour_mode_unconfigured');
-    $mode=sanitize_key($raw_mode);
-    if ($mode!==$raw_mode) return new WP_Error('invalid_tour_mode');
-    return ['rate_id'=>$rate_id,'tour_id'=>$tour_id,'tour_mode'=>$mode];
-}
+require_once __DIR__.'/tour-context-readonly.php';
 function shared_product_strategy_types(){
     $types=['group_size_tiered'=>'Group Size Tiered','seasonal_occupancy'=>'Seasonal Occupancy','accommodation_matrix'=>'Accommodation Matrix','rate_occupancy'=>'Rate Occupancy'];
     return apply_filters('shared_product_pricing_strategy_types',$types);

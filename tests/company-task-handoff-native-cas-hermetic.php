@@ -98,7 +98,17 @@ class MAD4B_SCP_Company_Operations_Policy {
 function verify_handoff($ok,$reason){
  if(!$ok)throw new \RuntimeException('FAIL NATIVE HANDOFF: '.$reason);
 }
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-task-handoff.php';
+$owner_core=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-task-handoff.php';
+$owner_compat=dirname(__DIR__).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-task-handoff.php';
+if (($argv[1]??'')==='compat-first') { require_once $owner_compat; }
+else { require_once $owner_core; }
+$owner_hooks_before=$GLOBALS['handoff_hooks'];
+require_once $owner_core;
+require_once $owner_compat;
+if (realpath((new ReflectionClass('MAD4B_SCP_Company_Task_Handoff'))->getFileName())!==realpath($owner_core)
+    || $owner_hooks_before!==$GLOBALS['handoff_hooks']) {
+    throw new RuntimeException('Canonical owner or duplicate registration mismatch: company-task-handoff');
+}
 $c='MAD4B_SCP_Company_Task_Handoff';
 $c::routes();
 verify_handoff(count($GLOBALS['handoff_routes'])===6,'Expected six exact tenant task routes');

@@ -953,7 +953,7 @@ final class MAD4B_SCP_Reconnect_Hardening {
 	 * This never certifies those dependencies as ready and never authorizes
 	 * target execution. The current build must have valid disk provenance.
 	 */
-	private static function historical_exact_package_recovery_lane( $grace ) {
+	private static function historical_exact_package_recovery_lane( $grace, $capability_scoped = false ) {
 		if ( ! is_array($grace) || empty($grace['active'])
 			|| empty($grace['persisted_checkpoint_pending'])
 			|| 'pending_manual_resume' !== ($grace['state']??null)
@@ -963,7 +963,7 @@ final class MAD4B_SCP_Reconnect_Hardening {
 			|| ! is_int($grace['checkpoint_age_seconds']??null)
 			|| $grace['checkpoint_age_seconds'] < 60
 			|| ! class_exists('MAD4B_SCP_Environment',false)
-			|| 'staging' !== MAD4B_SCP_Environment::effective()
+			|| ( ! $capability_scoped && 'staging' !== MAD4B_SCP_Environment::effective() )
 			|| ! class_exists('MAD4B_SCP_Site_Profile',false)
 			|| ! MAD4B_SCP_Site_Profile::origin_enrolled()
 			|| ! class_exists('MAD4B_SCP_OAuth_Resource_Bridge',false)
@@ -988,7 +988,55 @@ final class MAD4B_SCP_Reconnect_Hardening {
 				|| ! is_string($current[$key]) || ! is_string($verified[$key])
 				|| ! hash_equals($current[$key],$verified[$key]) ) return false;
 		}
+		if ( $capability_scoped ) {
+			foreach ( array( 'artifact_identity', 'version' ) as $field ) {
+				if ( empty( $current[$field] ) || empty( $verified[$field] )
+					|| ! is_string( $current[$field] ) || ! is_string( $verified[$field] )
+					|| ! hash_equals( $current[$field], $verified[$field] ) ) return false;
+			}
+		}
 		return true;
+	}
+
+	/** Allow authenticated diagnostics when a legacy checkpoint lacks build provenance.
+	 * Never admit data exports, mutation, or tool execution on this recovery lane. */
+	private static function unproven_runtime_diagnostic_admission( $request, $grace, $post_auth_phase ) {
+		if ( ! $post_auth_phase || empty( $grace['active'] )
+			|| empty( $grace['missing_build_provenance'] )
+			|| 'pending_manual_resume' !== ( $grace['state'] ?? '' )
+			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
+			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
+			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
+		$rpc = $request->get_json_params();
+		if ( ! is_array( $rpc ) || ! is_string( $rpc['method'] ?? null ) ) return false;
+		if ( in_array( $rpc['method'], array( 'initialize', 'notifications/initialized', 'ping', 'tools/list' ), true ) ) return true;
+		if ( 'tools/call' !== $rpc['method'] || ! is_array( $rpc['params'] ?? null ) ) return false;
+		return in_array( $rpc['params']['name'] ?? null, array(
+			'mad4b-site-info', 'mad4b-site-profile-status',
+			'mad4b-session-safe-diagnostics', 'mad4b-runtime-gates-handshake',
+		), true );
+	}
+
+	/** Independent historical read admission, not an execution permission.
+	 * The existing OAuth/registration/maintenance and per-tool guards still run. */
+	private static function capability_scoped_verified_read_admission( $request, $grace, $post_auth_phase ) {
+		if ( ! $post_auth_phase || empty( $grace['historical_capability_read_safe'] )
+			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
+			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
+			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' )
+			|| ! class_exists( 'MAD4B_SCP_Site_Profile', false )
+			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
+			|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() ) ) return false;
+		$rpc = $request->get_json_params();
+		if ( ! is_array( $rpc ) || ! is_string( $rpc['method'] ?? null ) ) return false;
+		$protocol = in_array( $rpc['method'], array( 'initialize', 'notifications/initialized', 'ping', 'tools/list' ), true );
+		$read = 'tools/call' === $rpc['method'] && is_array( $rpc['params'] ?? null )
+			&& in_array( $rpc['params']['name'] ?? null, array(
+				'mad4b-site-info', 'mad4b-site-profile-status', 'mad4b-tool-discover',
+				'mad4b-tool-info', 'mad4b-read-execute', 'mad4b-session-safe-diagnostics',
+				'mad4b-runtime-gates-handshake',
+			), true );
+		return ( $protocol || $read ) && self::historical_exact_package_recovery_lane( $grace, true );
 	}
 
 	private static function historical_authenticated_read_tool_admission( $request, $grace, $post_auth_phase ) {
@@ -1185,7 +1233,9 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		$historical_read_admission = ( '/mcp/mad4b-read' === $route
 			&& ! empty( $restart_grace['historical_mcp_read_safe'] ) )
 			|| ( '/mcp/mad4b-chatgpt' === $route
-				&& self::historical_authenticated_read_tool_admission( $request, $restart_grace, $post_auth_phase ) );
+				&& ( self::historical_authenticated_read_tool_admission( $request, $restart_grace, $post_auth_phase )
+					|| self::unproven_runtime_diagnostic_admission( $request, $restart_grace, $post_auth_phase )
+					|| self::capability_scoped_verified_read_admission( $request, $restart_grace, $post_auth_phase ) ) );
 		if ( ! empty( $restart_grace['active'] ) && ! $historical_read_admission ) {
 			$retryable = ! array_key_exists( 'retryable', $restart_grace ) || ! empty( $restart_grace['retryable'] );
 			$retry = isset( $restart_grace['retry_after_seconds'] ) ? min( 120, absint( $restart_grace['retry_after_seconds'] ) ) : 0;

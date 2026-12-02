@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "baseline": "ETG Staging observed 2026-12-01; not a claim about repository-vendored versions",
+  "plugins": [
+    {
+      "slug": "fluent-boards",
+      "version": "2.3.0"
+    },
+    {
+      "slug": "fluent-crm",
+      "version": "3.3.1"
+    },
+    {
+      "slug": "mcp-adapter",
+      "version": "0.7.1"
+    }
+  ]
+}

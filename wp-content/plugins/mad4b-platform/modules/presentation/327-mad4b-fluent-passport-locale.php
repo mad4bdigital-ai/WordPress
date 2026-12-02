@@ -10,13 +10,15 @@ final class MAD4B_Fluent_Passport_Locale_V1 {
  private static bool $has_nationality_field=false;
  private const LEGACY_VALUES_SHA='b245925f0bb1c3ee0aa5ac9d9a70c6703c97da9f2aa13f798f9738249610d5b7';
  private const LEGACY_CODES='AF AL DZ US AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF MM BI CV KH CM CA CF TD CL CN CO KM CG CD CR HR CU CY CZ DK DJ DO DM NL TL EC EG AE GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IR IQ IE IL IT CI JM JP JO KZ KE KI KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ NA NR NP NZ NI NE NG KP MK NO OM PK PW PS PA PG PY PE PH PL PT QA RO RU RW LC VC SV WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SD SR SZ SE CH SY TW TJ TZ TH TG TO TT TN TR TM TV UG UA UY UZ VU VA VE VN YE ZM ZW';
- private const LOCALES=['en'=>'en','fr'=>'fr','de'=>'de','ar'=>'ar','es'=>'es','it'=>'it'];
  public static function language():string {
   $lang=(string)apply_filters('wpml_current_language',null);
-  return self::LOCALES[$lang]??'';
+  if($lang==='')$lang=(string)apply_filters('wpml_default_language',null);
+  if($lang===''&&function_exists('determine_locale'))$lang=(string)determine_locale();
+  $lang=str_replace('_','-',$lang);
+  return preg_match('/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/D',$lang)?$lang:'';
  }
  public static function site_active():bool {
-  return MAD4B_Portable_Module_Scope_V1::enabled('327-mad4b-fluent-passport-locale') && class_exists('Locale') && self::language()!=='';
+  return MAD4B_Portable_Module_Scope_V1::local_available() && class_exists('Locale') && self::language()!=='';
  }
  public static function active():bool {
   return self::site_active() && function_exists('getFluentFormCountryList');
@@ -37,8 +39,8 @@ final class MAD4B_Fluent_Passport_Locale_V1 {
   return is_string($code)&&preg_match('/^[A-Z]{2}$/D',$code)?$code:'';
  }
  public static function label(string $code,string $lang):string {
-  if(!preg_match('/^[A-Z]{2}$/D',$code)||!isset(self::LOCALES[$lang]))return '';
-  $name=Locale::getDisplayRegion('und_'.$code,self::LOCALES[$lang]);
+  if(!preg_match('/^[A-Z]{2}$/D',$code)||!preg_match('/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/D',$lang))return '';
+  $name=Locale::getDisplayRegion('und_'.$code,$lang);
   if(!is_string($name)||$name===''||$name===$code)return '';
   return $name;
  }
@@ -51,7 +53,11 @@ final class MAD4B_Fluent_Passport_Locale_V1 {
    'es'=>['País emisor del pasaporte','Selecciona el país del pasaporte'],
    'it'=>['Paese di rilascio del passaporto','Seleziona il paese del passaporto'],
   ];
-  return $names[$lang]??$names['en'];
+  if(isset($names[$lang]))return $names[$lang];
+  return [
+    (string)apply_filters('wpml_translate_single_string',$names['en'][0],'MAD4B Passport','label',$lang),
+    (string)apply_filters('wpml_translate_single_string',$names['en'][1],'MAD4B Passport','placeholder',$lang)
+  ];
  }
  private static function is_nationality_field(array $data):bool {
   $name=strtolower((string)($data['attributes']['name']??''));
@@ -192,7 +198,11 @@ JS;
   $id=(int)$form->id;
   $title=strtolower((string)($form->title??''));
   // Allow listed legacy booking/inquiry forms, plus new tour or booking forms that are created later.
-  if(!in_array($id,[3,5,6,7,8,11],true)&&!preg_match('/tour|booking|reservation/i',$title))return $form;
+  $configured=(array)get_option('mad4b_passport_booking_form_ids_v1',[]);
+  $allowed=in_array($id,array_map('intval',$configured),true);
+  if(!$allowed&&MAD4B_Portable_Module_Scope_V1::enabled('327-mad4b-fluent-passport-locale'))
+   $allowed=in_array($id,[3,5,6,7,8,11],true)||preg_match('/tour|booking|reservation/i',$title);
+  if(!$allowed)return $form;
   if(self::fields_include_passport($form->fields['fields']))return $form;
   [$label,$placeholder]=self::captions(self::language());
   $manual=self::manual_country();
@@ -218,12 +228,16 @@ JS;
   * passport choices. Never change option values or stored submissions.
   */
  private static function legacy_rows():array {
-  $cacheKey='mad4b_passport_legacy_form6_v1';
-  $rows=wp_cache_get($cacheKey,'mad4b_passport');
-  if(is_array($rows))return $rows;
+  $id=(int)get_option('mad4b_passport_legacy_form_id_v1',0);
+  if(!$id&&MAD4B_Portable_Module_Scope_V1::enabled('327-mad4b-fluent-passport-locale'))$id=6;
+  if(!$id)return [];
   global $wpdb;
   $table=$wpdb->prefix.'fluentform_forms';
-  $json=$wpdb->get_var($wpdb->prepare("SELECT form_fields FROM {$table} WHERE id=%d LIMIT 1",6));
+  $json=$wpdb->get_var($wpdb->prepare("SELECT form_fields FROM {$table} WHERE id=%d LIMIT 1",$id));
+  if(!is_string($json))return [];
+  $cacheKey='mad4b_passport_legacy_'.hash('sha256',$id.'|'.$json);
+  $rows=wp_cache_get($cacheKey,'mad4b_passport');
+  if(is_array($rows))return $rows;
   $tree=is_string($json)?json_decode($json,true):null;
   if(!is_array($tree))return [];
   $opts=null;
@@ -259,7 +273,8 @@ JS;
   if(!self::active())return new \WP_Error('passport_search_not_ready','Country search unavailable',['status'=>503]);
   $q=(string)$request->get_param('q');
   $lang=(string)$request->get_param('lang');
-  if(!isset(self::LOCALES[$lang]))return new \WP_Error('passport_search_locale_invalid','Unsupported language',['status'=>400]);
+  if($lang==='')$lang=self::language();
+  if(!preg_match('/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/D',$lang))return new \WP_Error('passport_search_locale_invalid','Unsupported language',['status'=>400]);
   if(strlen($q)>64)return new \WP_Error('passport_search_query_too_long','Search too long',['status'=>400]);
   $q=self::normalized(trim(sanitize_text_field($q)));
   $rows=self::legacy_rows();
@@ -292,24 +307,26 @@ JS;
    'callback'=>[self::class,'search_passport'],
    'args'=>[
     'q'=>['type'=>'string','required'=>false,'default'=>''],
-    'lang'=>['type'=>'string','required'=>false,'default'=>'en']
+    'lang'=>['type'=>'string','required'=>false,'default'=>'']
    ]
   ]);
  }
  public static function enqueue_passport_search():void {
   if(!self::active()||!is_singular('tours-and-activities')||
      count(self::legacy_rows())!==195)return;
-  $script=WPMU_PLUGIN_DIR.'/assets/mad4b-passport-country-ajax-v1.js';
-  $css=WPMU_PLUGIN_DIR.'/assets/mad4b-passport-country-ajax-v1.css';
+  $root='plugins/mad4b-platform/legacy-mu-tree/assets/';
+  if(!is_readable(WP_CONTENT_DIR.'/'.$root.'mad4b-passport-country-ajax-v1.js'))$root='mu-plugins/assets/';
+  $script=WP_CONTENT_DIR.'/'.$root.'mad4b-passport-country-ajax-v1.js';
+  $css=WP_CONTENT_DIR.'/'.$root.'mad4b-passport-country-ajax-v1.css';
   if(!is_readable($script)||!is_readable($css))return;
   $handle='mad4b-passport-country-ajax-v1';
-  wp_enqueue_script($handle,content_url('mu-plugins/assets/mad4b-passport-country-ajax-v1.js'),
+  wp_enqueue_script($handle,content_url($root.'mad4b-passport-country-ajax-v1.js'),
     [],(string)filemtime($script),true);
   wp_add_inline_script($handle,'window.MAD4BPassportSearchV1='.wp_json_encode([
    'endpoint'=>rest_url('mad4b/v1/passport-countries'),
    'lang'=>self::language(),
   ],JSON_UNESCAPED_SLASHES).';','before');
-  wp_enqueue_style($handle,content_url('mu-plugins/assets/mad4b-passport-country-ajax-v1.css'),
+  wp_enqueue_style($handle,content_url($root.'mad4b-passport-country-ajax-v1.css'),
     [],(string)filemtime($css));
  }
  public static function boot():void {

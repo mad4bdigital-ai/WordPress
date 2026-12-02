@@ -46,7 +46,8 @@ $check( serialize( $before ) === serialize( $after ), 'Passive identity projecti
 $check( defined( 'MAD4B_MCP_OAUTH_ENABLED' ) && true === constant( 'MAD4B_MCP_OAUTH_ENABLED' ), 'OAuth resource bridge was not projected.' );
 $check( defined( 'MAD4B_MCP_LOCAL_OAUTH_ENABLED' ) && true === constant( 'MAD4B_MCP_LOCAL_OAUTH_ENABLED' ), 'Local OAuth was not projected.' );
 $check( defined( 'MAD4B_MCP_OAUTH_MODE' ) && 'local' === constant( 'MAD4B_MCP_OAUTH_MODE' ), 'Local OAuth mode was not projected.' );
-$check( defined( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) && get_current_user_id() === absint( constant( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) ), 'Projected primary OAuth user drifted.' );
+$dynamic_subjects = MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy();
+$check( $dynamic_subjects ? ! defined( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) : ( defined( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) && get_current_user_id() === absint( constant( 'MAD4B_MCP_OAUTH_WP_USER_ID' ) ) ), 'Projected OAuth subject policy drifted.' );
 
 $kernel = MAD4B_SCP_Connection_Identity_Resolver::kernel();
 $check( 'exact_site_profile' === ( isset( $kernel['source'] ) ? $kernel['source'] : '' ), 'Canonical kernel source drifted after projection.' );

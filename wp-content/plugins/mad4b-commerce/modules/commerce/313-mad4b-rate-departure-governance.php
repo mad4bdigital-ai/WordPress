@@ -30,8 +30,10 @@ final class MAD4B_Rate_Departure_Details_V1 {
  }
  static function is_enabled($rate){return $rate>0 && (string)get_post_meta($rate,self::FIELD,true)==='1';}
  static function valid_origin_term($id){
-  $t=$id>0?get_term($id):null;
-  if(!$t||is_wp_error($t)||!in_array($t->taxonomy,['destinations','location_jet'],true))return null;
+  // Runtime geography is the canonical destinations taxonomy only.
+  // Resolve legacy IDs during data reconciliation, not during rendering.
+  $t=$id>0?get_term($id,'destinations'):null;
+  if(!$t instanceof WP_Term||$t->taxonomy!=='destinations')return null;
   $type=strtolower(trim((string)get_term_meta($t->term_id,'destination_type',true)));
   if($t->parent===0||in_array($type,['continent','country'],true))return null;
   return $t;

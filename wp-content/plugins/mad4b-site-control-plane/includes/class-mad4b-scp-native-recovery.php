@@ -66,7 +66,7 @@ final class MAD4B_SCP_Native_Recovery {
     }
     public static function can_read() {
         return function_exists( 'current_user_can' ) && current_user_can( 'manage_options' )
-            && class_exists( 'MAD4B_SCP_Policy' ) && MAD4B_SCP_Policy::can_read();
+            && class_exists( 'MAD4B_SCP_Policy' ) && true === MAD4B_SCP_Policy::can_read();
     }
     public static function can_start( $input = null ) {
         return self::can_write( $input, self::START );
@@ -128,8 +128,19 @@ final class MAD4B_SCP_Native_Recovery {
         if ( ! self::can_read() || ! self::valid_input( $input, array() ) )
             return self::denied( 'status_input' );
         $site = self::site();
-        if ( is_wp_error( $site ) ) return $site;
         $scratch = get_option( self::OPTION, null );
+        if ( is_wp_error( $site ) ) return array(
+            'contract' => self::CONTRACT . '.status.v1',
+            'state' => 'LOCAL_DIAGNOSTIC_SCOPE_UNBOUND',
+            'scratch_present' => null !== $scratch && false !== $scratch,
+            'scratch_identity_verified' => false,
+            'active_job' => null,
+            'next_ability' => 'mad4b/native-runtime-diagnostics',
+            'error_code' => $site->get_error_code(),
+            'recovery_requires_owner_review' => true,
+            'no_automatic_delete' => true,
+            'read_only' => true, 'mutation_performed' => false,
+            'production_authorized' => false, 'execution_authorized' => false );
         if ( ! is_array( $scratch ) ) return array(
             'contract' => self::CONTRACT . '.status.v1',
             'state' => 'READY_TO_PLAN', 'active_job' => false,

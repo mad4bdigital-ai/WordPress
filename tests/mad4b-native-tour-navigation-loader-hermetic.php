@@ -1,0 +1,78 @@
+<?php
+namespace Elementor { class Widget_Base {} }
+namespace {
+define('ABSPATH',__DIR__);
+define('WP_CONTENT_DIR',dirname(__DIR__).'/wp-content');
+define('WP_PLUGIN_DIR',WP_CONTENT_DIR.'/plugins');
+define('WPMU_PLUGIN_DIR',WP_CONTENT_DIR.'/absent-mu-fixture');
+$root=WP_CONTENT_DIR.'/plugins/mad4b-platform';
+$case=$argv[1]??'native';
+$owner=WP_PLUGIN_DIR.'/mad4b-experience/src/presentation/modules/tour-navigation';
+function do_action($h,...$args){$GLOBALS['events'][]=$h;}
+$GLOBALS['actions']=[];$GLOBALS['styles']=[];$GLOBALS['scripts']=[];$GLOBALS['shortcodes']=[];
+function add_action($h,$cb,$priority=10,$args=1){$GLOBALS['actions'][$h][]=$cb;}
+function add_shortcode($name,$cb){$GLOBALS['shortcodes'][$name]=$cb;}
+function did_action($h){return (int)($GLOBALS['case']==='late'&&$h==='elementor/widgets/register');}
+function content_url($path){return 'https://example.invalid/wp-content/'.ltrim($path,'/');}
+function wp_register_style($h,$u,$d,$v){$GLOBALS['styles'][$h]=$u;}
+function wp_register_script($h,$u,$d,$v,$f){$GLOBALS['scripts'][$h]=$u;}
+function wp_script_is($h,$s){return false;}
+function is_singular($type=null){return true;}
+function is_preview(){return false;}
+function wp_enqueue_style($h){}
+function wp_enqueue_script($h){}
+class WP_Post {public $post_type='tours-and-activities';}
+function get_queried_object(){return new WP_Post();}
+function check($ok,$name){if(!$ok)throw new \RuntimeException($name);}
+if($case==='partial'){function mad4b_is_main_tour_singular():bool{return true;}}
+if($case==='mu-first'){
+    require WP_CONTENT_DIR.'/mu-plugins/mad4b-safe-tour-context.php';
+}
+if($case==='existing'){
+    foreach(['mad4b-safe-tour-context.php','mad4b-itinerary-route-navigator-v1.php','mad4b-tour-contents-widget.php'] as $f)
+        require $root.'/modules/presentation/tour-navigation/'.$f;
+}
+require $case==='standalone'?$owner.'/class-mad4b-native-tour-navigation-loader.php':$root.'/includes/class-mad4b-native-tour-navigation-loader.php';
+MAD4B_Native_Tour_Navigation_Loader_V1::boot();
+$s=MAD4B_Native_Tour_Navigation_Loader_V1::status();
+if($case==='partial'){
+    check($s===['context'=>'partial_existing_owner','itinerary'=>'dependency_missing','contents'=>'dependency_missing'],'partial owner');
+    check(empty($GLOBALS['actions']),'partial owner hooks');
+}elseif($case==='late'){
+    check($s===['context'=>'loaded','itinerary'=>'registration_already_completed','contents'=>'registration_already_completed'],'late boot');
+    check(empty($GLOBALS['actions']),'late registration');
+}else{
+    $state=$case==='existing'?'existing_owner':'loaded';
+    $contextState=$case==='mu-first'?'existing_owner':$state;
+    check($s===['context'=>$contextState,'itinerary'=>$state,'contents'=>$state],'owner status '.json_encode($s));
+    if(in_array($case,['mu-first','native-first'],true)){
+        $before=(new ReflectionFunction('mad4b_is_main_tour_singular'))->getFileName();
+        if($case==='native-first')require WP_CONTENT_DIR.'/mu-plugins/mad4b-safe-tour-context.php';
+        else require $root.'/modules/presentation/tour-navigation/mad4b-safe-tour-context.php';
+        $expected=$owner.'/mad4b-safe-tour-context.php';
+        foreach(['mad4b_is_main_tour_singular','mad4b_native_asset_v1','mad4b_native_navigation_asset_v1'] as $symbol){
+            check((new ReflectionFunction($symbol))->getFileName()===$expected,'preserve actual provider '.$symbol);
+        }
+        check($before===$expected,'provider before compatibility load');
+    }
+    check((new ReflectionClass('MAD4B_Native_Tour_Navigation_Loader_V1'))->getFileName()===$owner.'/class-mad4b-native-tour-navigation-loader.php','canonical loader');
+    check((new ReflectionClass('MAD4B_Itinerary_Route_Navigator_V1'))->getFileName()===$owner.'/mad4b-itinerary-route-navigator-v1.php','canonical navigator');
+    check(count($GLOBALS['actions']['elementor/widgets/register']??[])===2,'two widget hooks');
+    MAD4B_Native_Tour_Navigation_Loader_V1::boot();
+    check(count($GLOBALS['actions']['elementor/widgets/register'])===2,'idempotent widget hooks');
+    check(MAD4B_Native_Tour_Navigation_Loader_V1::status()===['context'=>'existing_owner','itinerary'=>'existing_owner','contents'=>'existing_owner'],'idempotent owner status');
+    $m=new class{public array $names=[];function register($w){$this->names[]=$w->get_name();}};
+    foreach($GLOBALS['actions']['elementor/widgets/register'] as $cb)$cb($m);
+    sort($m->names);
+    check($m->names===['mad4b-itinerary-route','mad4b-tour-contents'],'native registrations');
+    check(isset($GLOBALS['shortcodes']['mad4b_itinerary_route']),'legacy shortcode');
+    check(mad4b_is_main_tour_singular(),'tour context');
+    foreach($GLOBALS['actions']['wp_enqueue_scripts'] as $cb)$cb();
+    foreach(['mad4b-itinerary-route','mad4b-tour-toc-native'] as $h){
+        check(isset($GLOBALS['styles'][$h],$GLOBALS['scripts'][$h]),'asset handles '.$h);
+        check(str_contains($GLOBALS['styles'][$h],'/mad4b-experience/src/presentation/modules/tour-navigation/assets/'),'portable CSS '.$h);
+        check(str_contains($GLOBALS['scripts'][$h],'/mad4b-experience/src/presentation/modules/tour-navigation/assets/'),'portable JS '.$h);
+    }
+}
+echo "PASS $case\n";
+}

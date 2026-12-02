@@ -11,12 +11,24 @@ require_once __DIR__.'/class-mad4b-scp-geo-quality.php';
 require_once __DIR__.'/class-mad4b-scp-locale-experience-alerts.php';
 require_once __DIR__.'/class-mad4b-scp-brand-experience-quality.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-integrity.php';
+require_once __DIR__.'/class-mad4b-scp-browser-context-coverage.php';
+require_once __DIR__.'/class-mad4b-scp-native-render-binding.php';
+require_once __DIR__.'/class-mad4b-scp-native-query-consumers.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-scanning.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-reconciliation.php';
+require_once __DIR__.'/trait-mad4b-scp-content-readiness-browser-events.php';
+require_once __DIR__.'/trait-mad4b-scp-content-readiness-cache-receipts.php';
+require_once __DIR__.'/trait-mad4b-scp-content-readiness-browser-impact.php';
+require_once __DIR__.'/trait-mad4b-scp-content-readiness-browser-dispatch.php';
 
 final class MAD4B_SCP_Content_Readiness_Alerts {
     use MAD4B_SCP_Content_Readiness_Scanning_Trait;
     use MAD4B_SCP_Content_Readiness_Reconciliation_Trait;
+    use MAD4B_SCP_Content_Readiness_Browser_Events_Trait;
+    use MAD4B_SCP_Content_Readiness_Cache_Receipts_Trait;
+    use MAD4B_SCP_Content_Readiness_Browser_Impact_Trait;
+    use MAD4B_SCP_Content_Readiness_Browser_Dispatch_Trait;
+    const BROWSER_QUEUE='mad4b_browser_recheck_queue_v1';
     const VERSION = '1.0.0';
     const PAGE = 'mad4b-content-readiness-alerts';
     const STORE = 'mad4b_content_readiness_issues_v1';
@@ -36,9 +48,47 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('admin_post_mad4b_readiness_export', array(__CLASS__, 'handle_export'));
         add_action('admin_bar_menu', array(__CLASS__, 'admin_bar'), 95);
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
+        add_action('wp',array(__CLASS__,'browser_register_frontend_locations'),100);
+        add_action('wp',[MAD4B_SCP_Native_Render_Binding::class,'register'],100);
+        add_action('wp',[MAD4B_SCP_Native_Query_Consumers::class,'register'],100);
+        add_action('jet-engine/listings/ajax/load-more',[MAD4B_SCP_Native_Query_Consumers::class,'register_load_more'],PHP_INT_MAX);
+        add_action('jet-smart-filters/render/ajax/before',[MAD4B_SCP_Native_Query_Consumers::class,'register_filter_render'],PHP_INT_MAX,4);
+        add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
+        add_action('wp_footer',array(__CLASS__,'browser_emit_response_freshness'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
+        add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
+        // Direct native metadata writes need not fire save_post. Exclude generated
+        // CSS/cache metadata, otherwise regeneration itself would create a new alert.
+        add_action('added_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('updated_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('deleted_post_meta',array(__CLASS__,'browser_elementor_meta_changed'),100,4);
+        add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
+        add_action('jet-engine/query-builder/after-query-update',array(__CLASS__,'browser_query_definition_changed'),100,1);
+        add_filter('rest_request_after_callbacks',array(__CLASS__,'browser_query_delete_response'),100,3);
+        foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
+            add_action($hook,array(__CLASS__,'browser_resource_meta_changed'),100,4);
+
+        // Elementor saves Theme Builder rules through document metadata, independently of save_post.
+        foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
+            add_action($hook,array(__CLASS__,'browser_template_meta_changed'),100,4);
+        // Active kit changes invalidate every responsive plan and page receipt.
+        add_action('updated_option',array(__CLASS__,'browser_option_changed'),100,1);
+        add_action('added_option',array(__CLASS__,'browser_option_changed'),100,1);
+        add_action('deleted_option',array(__CLASS__,'browser_option_changed'),100,1);
+        // Taxonomy archives and term relationships can change without save_post.
+        add_action('created_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('edited_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('delete_term',array(__CLASS__,'browser_term_changed'),100,3);
+        add_action('set_object_terms',array(__CLASS__,'browser_object_terms_changed'),100,6);
+        add_action('upgrader_process_complete',array(__CLASS__,'browser_upgrade_changed'),100,2);
+        add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
+        add_action('mad4b_native_index_cache_retry',[self::class,'retry_index_cache_cron'],10,1);
+        add_action('mad4b_native_index_cache_watchdog',[self::class,'index_cache_watchdog']);
+        add_action('init',[self::class,'ensure_index_cache_recovery_schedule'],35);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
         MAD4B_SCP_Content_Completeness::boot();
+        MAD4B_SCP_Native_Presentation_Adapters::register();
+        MAD4B_SCP_Native_Index_Calculation::register();
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
@@ -61,6 +111,51 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     /** Read endpoints plus local-client-only, governed task synchronization. */
     public static function register_rest_routes() {
         $namespace='mad4b-content-readiness/v1';
+        register_rest_route($namespace, '/browser-impact', array(
+            'methods'=>'GET',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static fn($request)=>self::browser_impact_candidates($request->get_param('object_id'),$request->get_param('cursor'),$request->get_param('limit')),
+            'args'=>['object_id'=>['type'=>'integer','required'=>true],'cursor'=>['type'=>'integer','default'=>0],'limit'=>['type'=>'integer','default'=>100]],
+        ));
+        register_rest_route($namespace, '/browser-rechecks', array(
+            'methods'=>'GET',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>array(__CLASS__,'browser_queue_status'),
+        ));
+        register_rest_route($namespace, '/browser-repair-renew', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static function($request){
+                $input=$request->get_json_params();
+                return self::renew_repair_dispatch(is_array($input)?$input:[]);
+            },
+        ));
+        register_rest_route($namespace, '/browser-repair-release', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static function($request){
+                $input=$request->get_json_params();
+                return self::release_repair_dispatch(is_array($input)?$input:[]);
+            },
+        ));
+        register_rest_route($namespace, '/browser-repair-dispatch', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static function($request){
+                $input=$request->get_json_params();
+                return self::record_repair_dispatch(is_array($input)?$input:[]);
+            },
+        ));
+        register_rest_route($namespace, '/browser-observations', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static fn($request)=>self::ingest_browser_observations($request->get_json_params()),
+        ));
+        register_rest_route($namespace, '/browser-observations', array(
+            'methods'=>'GET',
+            'permission_callback'=>array(__CLASS__,'rest_permission'),
+            'callback'=>static fn()=>MAD4B_SCP_Locale_Experience_Alerts::browser_discover(),
+        ));
         register_rest_route($namespace, '/summary', array(
             'methods' => 'GET',
             'callback' => array(__CLASS__, 'rest_summary'),
@@ -296,7 +391,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         header('Content-Disposition: attachment; filename="mad4b-content-readiness-'.gmdate('Ymd').'.csv"');
         $output=fopen('php://output','w');
         fputcsv($output,array('issue_id','severity','status','post_type','post_id','content_title','code',
-            'source_taxonomy','source_term_id','source_level','description','edit_url','last_seen'));
+            'source_taxonomy','source_term_id','source_level','description','edit_url','last_seen'),',','"','');
         foreach($rows as $row){
             $e=(array)($row['source_evidence']??array());
             $id=absint($row['object_id']??0);
@@ -311,7 +406,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 $v=(string)$v;
                 return preg_match('/^[=+@\-\t\r]/',$v)?"'".$v:$v;
             },$values);
-            fputcsv($output,$values);
+            fputcsv($output,$values,',','"','');
         }
         fclose($output);
         exit;
@@ -355,6 +450,134 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         update_option(self::POLICY,$settings,false);
         self::audit('rule_update',array('post_types'=>$settings['post_types']));
         wp_safe_redirect(admin_url('admin.php?page='.self::PAGE));exit;
+    }
+    /** Browser-only intake; serialize observations and shared ledger under the existing lock. */
+    public static function ingest_browser_observations($input) {
+        if(!current_user_can('manage_options'))return new WP_Error('browser_observation_permission_denied');
+        global $wpdb;$lock='mad4b_wpml_url_jobs_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('browser_observation_ledger_busy');
+        try {
+            $ajax_snapshot=null;
+            if(is_array($input)&&array_key_exists('ajax_lifecycle',$input)){
+                $ajax_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_ajax_observation($input);
+                if($ajax_snapshot===null)return new WP_Error('ajax_observation_invalid');
+            }
+            $component_snapshot=null;
+            if(is_array($input)&&array_key_exists('component_instances',$input)){
+                $component_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_component_observation($input);
+                if($component_snapshot===null)return new WP_Error('component_observation_invalid');
+            }
+            $receipt=MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($input);
+            if(is_wp_error($receipt))return $receipt;
+            if($ajax_snapshot!==null){
+                if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_ajax_observation($ajax_snapshot))
+                    return new WP_Error('ajax_observation_readback_failed');
+                $receipt['ajax_observation_readback']=true;
+            }
+            if($component_snapshot!==null){
+                if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_component_observation($component_snapshot))
+                    return new WP_Error('component_observation_readback_failed');
+                $receipt['component_observation_readback']=true;
+            }
+            $old=(array)get_option(self::STORE,[]);$new=$old;$now=gmdate('c');
+            $archive=(array)get_option(self::RESOLVED_ARCHIVE,[]);$seen=[];$resolved=0;
+            foreach(MAD4B_SCP_Locale_Experience_Alerts::browser_discover()['issues'] as $row){
+                $key=$row['id'];$before=$old[$key]??$archive[$key]??[];
+                if($before&&($before['source']??'')!=='mad4b-browser-experience')return new WP_Error('browser_observation_scope_collision');
+                $seen[$key]=true;
+                $new[$key]=array_merge($before,$row,['status'=>($before['status']??'')==='resolved'?'open':($before['status']??'open'),'first_seen'=>$before['first_seen']??$now,'last_seen'=>$now,'resolved_at'=>null,'reopens'=>(int)($before['reopens']??0)+(($before['status']??'')==='resolved'?1:0)]);
+            }
+            foreach($new as $key=>$row){
+                if(($row['source']??'')!=='mad4b-browser-experience'||isset($seen[$key])||($row['status']??'')==='resolved')continue;
+                if(!MAD4B_SCP_Locale_Experience_Alerts::browser_can_resolve($row))continue;
+                $new[$key]['status']='resolved';$new[$key]['resolved_at']=$now;$resolved++;
+            }
+            if(count($new)>self::MAX_ISSUES)return new WP_Error('browser_observation_ledger_capacity');
+            if($new!==$old)update_option(self::STORE,$new,false);
+            if((array)get_option(self::STORE,[])!==$new)return new WP_Error('browser_observation_ledger_readback_failed');
+            self::audit('browser_observation_reconcile',['current'=>count($seen),'resolved'=>$resolved]);
+            $result=array_merge($receipt,['ledger_reconciled'=>true,'active_findings'=>count($seen),'resolved'=>$resolved]);
+            if(isset($input['elementor_document_observation'])){
+                $result['document_observation']=MAD4B_SCP_Locale_Experience_Alerts::store_document_observation($input);
+            }
+
+            if(isset($input['recheck'])){
+                $ack_input=$input;
+                $raw_source=$component_snapshot['raw_html']??null;
+                if(is_array($raw_source)&&(!$raw_source['complete']||
+                    (isset($raw_source['location_alignment'])&&
+                    !in_array($raw_source['location_alignment']['status'],['passed','not_applicable'],true))||
+                    (isset($input['elementor_evidence'])&&empty($raw_source['location_alignment']['receipt_bound']))))
+                    $ack_input['component_instances']['complete']=false;
+                $render_decisions=$raw_source['render_decisions']??null;
+                if(is_array($render_decisions)&&(in_array($render_decisions['state'],['UNRESOLVED','PARTIAL'],true)||
+                    ($render_decisions['source_count_comparison']['different']??0)>0||
+                    ($render_decisions['source_count_comparison']['unresolved']??0)>0))
+                    $ack_input['component_instances']['complete']=false;
+                $source_alignment=$raw_source['component_alignment']??null;
+                if(is_array($source_alignment)&&(($source_alignment['summary']['stale']??0)>0||
+                    ($source_alignment['summary']['unresolved']??0)>0||!empty($source_alignment['truncated'])))
+                    $ack_input['component_instances']['complete']=false;
+                // A stale native marker must invalidate that viewport's receipt;
+                // preserve diagnostic ingestion without claiming current coverage.
+                foreach($component_snapshot['instances']??[] as $row)
+                    if(is_array($row['native_binding']??null)&&($row['native_binding']['state']??null)!=='current_definition_matched'){
+                        $ack_input['component_instances']['complete']=false;break;
+                    }
+                $filters=$component_snapshot['filter_providers']??null;
+                if(is_array($filters)&&(!$filters['complete']||!in_array($filters['status'],['passed','not_applicable'],true)))
+                    $ack_input['component_instances']['complete']=false;
+                $filter_indexer=$component_snapshot['filter_indexer']??null;
+                if(is_array($filter_indexer)&&(!$filter_indexer['complete']||
+                    !in_array($filter_indexer['status'],['passed','not_applicable'],true)))
+                    $ack_input['component_instances']['complete']=false;
+                $filter_indexer_rules=$component_snapshot['filter_indexer_rules']??null;
+                if(is_array($filter_indexer_rules)&&(!$filter_indexer_rules['complete']||
+                    !in_array($filter_indexer_rules['status'],['passed','not_applicable'],true)||
+                    ($filter_indexer_rules['filters']>0&&($filter_indexer_rules['effect_status']??null)!=='passed')))
+                    $ack_input['component_instances']['complete']=false;
+                $filter_hierarchy=$component_snapshot['filter_hierarchy']??null;
+                if(is_array($filter_hierarchy)&&(!$filter_hierarchy['complete']||
+                    !in_array($filter_hierarchy['status'],['passed','not_applicable'],true)||
+                    (($filter_hierarchy['events']['updates']??0)>0&&
+                        (($filter_hierarchy['response_status']??null)!=='passed'||($filter_hierarchy['parent_status']??null)!=='passed'))))
+                    $ack_input['component_instances']['complete']=false;
+                $filter_events=$component_snapshot['filter_events']??null;
+                if(is_array($filter_events)&&(!$filter_events['complete']||!in_array($filter_events['status'],['passed','not_observed'],true)||
+                    ($filter_events['completed']>0&&(($filter_events['dom_status']??null)!=='passed'||
+                        !in_array($filter_events['listing_status']??null,['passed','not_applicable'],true)||
+                        ($filter_events['generation_status']??null)!=='passed'||
+                        (isset($filter_events['semantic_coverage_status'])&&!in_array($filter_events['semantic_coverage_status'],['passed','not_applicable'],true))))))
+                    $ack_input['component_instances']['complete']=false;
+                if(is_array($filter_events)&&isset($filter_events['policy_coverage_status'])&&
+                    !in_array($filter_events['policy_coverage_status'],['passed','not_applicable','not_observed'],true))
+                    $ack_input['component_instances']['complete']=false;
+                $direct=$component_snapshot['direct_listing_transport']??null;
+                if(is_array($direct)&&(!$direct['complete']||!in_array($direct['generation_status'],['passed','not_observed'],true)||
+                    !in_array($direct['coverage_status'],['passed','not_observed'],true)||
+                    !in_array($direct['policy_coverage_status']??'not_observed',['passed','not_observed'],true)))
+                    $ack_input['component_instances']['complete']=false;
+                $listing=$component_snapshot['listing_results']??null;
+                if(is_array($listing)){
+                    $lazy=$listing['lazy']??null;
+                    if(($listing['complete']??false)!==true||!is_array($lazy)||!$lazy['complete']||$lazy['pending']>0)
+                        $ack_input['component_instances']['complete']=false;
+                    foreach($listing['groups'] as $group)
+                        if($group['status']!=='passed'||($group['identity_status']??null)!=='passed'||
+                            !in_array($group['pagination_status']??null,['passed','not_applicable'],true)||
+                            (isset($group['semantic']['selector_status'])&&$group['semantic']['selector_status']!=='passed')||
+                            (isset($group['semantic']['delta_status'])&&$group['semantic']['delta_status']!=='passed')){
+                            $ack_input['component_instances']['complete']=false;break;
+                        }
+                }
+                $result['recheck_acknowledged']=self::ack_browser_recheck($ack_input,$raw_source);
+                $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;
+                $generation=is_array($input['recheck'])?($input['recheck']['generation']??null):null;
+                $queue=(array)get_option(self::BROWSER_QUEUE,[]);
+                $result['recheck_closed']=$result['recheck_acknowledged']&&is_string($key)&&is_string($generation)&&!isset($queue[$key]);
+            }
+            return $result;
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
     /** Provider-scoped reconciliation: never resolves another source or an unexamined Tour. */
     public static function reconcile_rate_plan(array $rows,array $covered,string $scope) {

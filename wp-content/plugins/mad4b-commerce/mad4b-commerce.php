@@ -2,19 +2,31 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.4
+ * Version: 0.1.10
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
 // Read-only company capability inventory; never a booking/payment grant.
 require_once __DIR__.'/modules/presentation/company-runtime-capability-contract-v1.php';
+// Native plugin lane: preserve the original early MU owner if present.
+// All regular plugins are available at plugins_loaded, before the later
+// presentation and pricing fallback callbacks. No mode is selected here.
+add_action('plugins_loaded', static function (): void {
+    if (MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
+    if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+    if (did_action('init') || did_action('rest_api_init')) return;
+    require_once __DIR__.'/modules/compat/shared-product-core-loader.php';
+    require_once __DIR__.'/modules/commerce/100-global-offers-lab.php';
+}, 7);
+
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
+// Request-local presentation owner, without requiring the legacy MU bootstrap.
+add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_tour_css_stability'], 15);
 require_once __DIR__.'/modules/presentation/company-booking-v2-readonly-bootstrap-v1.php';
 // Shared read-only price card recovery for both Commerce and Presentation.
 require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.php';
-// Runtime modules are loaded early from the one MU bootstrap, in original
-// order, to preserve authority and inter-module dependencies. This plugin
-// supplies the inventory/Settings surface, not a second module-loader.
+// The original MU bootstrap and native plugin lane share one phase loader.
+// Both preserve existing runtime mode and inter-module dependencies.
 // Source must not rely on the central MU Router for tenant UI parity.
 // The following first-party adapter only restores original *read-only*
 // native Rate price tags and Rate selection controls on Presentation-only
@@ -24,14 +36,15 @@ require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
 // It must remain available even when checkout/supplier Commerce Runtime is
 // disabled. Never load a financial mutation adapter from this boot path.
 add_action('plugins_loaded', static function (): void {
-    $root = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
+    $pending = [];
     foreach (MAD4B_Company_Runtime_Capability_Contract_V1::shared_preview_load_plan() as $provider) {
         $loaded = $provider['kind'] === 'function'
             ? function_exists($provider['symbol']) : class_exists($provider['symbol'], false);
-        if (!$loaded && is_readable($root . $provider['file'])) {
-            require_once $root . $provider['file'];
-        }
+        if (!$loaded) $pending[] = $provider;
     }
+    $root = MAD4B_Company_Runtime_Capability_Contract_V1::shared_pricing_root(array_column($pending, 'file'));
+    if ($root === null) return;
+    foreach ($pending as $provider) require_once $root . $provider['file'];
 }, 10);
 
 require_once __DIR__ . '/modules/presentation/extra-selection-ui.php';
@@ -48,6 +61,7 @@ require_once __DIR__ . '/modules/presentation/company-system-appearance-v1.php';
 require_once __DIR__ . '/modules/presentation/company-admin-ui-translation-contentjobs-v1.php';
 require_once __DIR__ . '/modules/presentation/local-presentation-selection-registry-v1.php';
 add_action('plugins_loaded', static function (): void {
+    MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_projection_group();
     MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_preview_group();
 }, 12);
 // The native Fluent Forms and Woo travel-logistics adapter is part of the
@@ -101,8 +115,19 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.4';
+ public const VERSION='0.1.10';
  public static function installed():bool {return true;}
 }
 
 require_once __DIR__.'/modules/presentation/company-mode-pricing-defaults-v1.php';
+
+require_once __DIR__.'/modules/presentation/native-component-price-loader.php';
+add_action('plugins_loaded', [MAD4B_Native_Component_Price_Loader_V1::class,'boot'], 26);
+
+// Tour Layout owns local presentation controls, not booking or pricing.
+add_action('plugins_loaded',static function():void{
+    $loader=__DIR__.'/modules/presentation/native-tour-layout-loader.php';
+    if(!is_readable($loader))return;
+    require_once $loader;
+    MAD4B_Native_Tour_Layout_Loader_V1::boot();
+},27);

@@ -8,7 +8,8 @@
   "features": [
     "company-runtime-capability",
     "readonly-price-presentation",
-    "adaptive-policy-projection"
+    "adaptive-policy-projection",
+    "global-offer-campaign"
   ],
   "release_scope": "explicit_catalogued_runtime_policy_and_readonly_presentation_files_only",
   "runtime_modes": [
@@ -29,5 +30,25 @@
       "owner_class": "Shared_Product_Presentation_Transport_Context_v1"
     }
   ],
-  "reconciliation": "source_file_sha256_and_exact_tenant_site_uuid_readback"
+  "reconciliation": "source_file_sha256_and_exact_tenant_site_uuid_readback",
+  "ownership_claims": [
+    {
+      "resource": "php_function:global_offer_resolved",
+      "dimension": "code",
+      "capability": "global-offer-campaign",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_function:global_offer_certified_discount_valid",
+      "dimension": "code",
+      "capability": "global-offer-campaign",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_function:tour_rate_structured_quote",
+      "dimension": "code",
+      "capability": "readonly-price-presentation",
+      "contract": "mad4b.architecture.source-owner.v1"
+    }
+  ]
 }

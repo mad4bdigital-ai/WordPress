@@ -9,9 +9,9 @@ def source(path):
 
 
 def test_focal_point_is_native_elementor_dynamic_tag_not_javascript_overlay():
-    tag = source("mu-plugins/mad4b-tour-gallery-popup-layout/frame-focus-tag.php")
-    gallery = source("mu-plugins/mad4b-tour-gallery-popup-layout.php")
-    frames = source("mu-plugins/mad4b-tour-gallery-popup-layout/frames.js")
+    tag = source("plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php")
+    gallery = source("plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php")
+    frames = source("plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js")
     assert "Elementor\\Core\\DynamicTags\\Tag" in tag
     assert "mad4b-jetengine-frame-focus" in tag
     assert "elementor/dynamic_tags/register" in gallery
@@ -39,7 +39,7 @@ def test_existing_jetengine_tour_page_options_owns_extensible_per_photo_fields()
 
 
 def test_photo_identity_binding_fail_closed_and_cache_wpml_contract():
-    gallery = source("mu-plugins/mad4b-tour-gallery-popup-layout.php")
+    gallery = source("plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php")
     quality = source("mu-plugins/mad4b-tour-photo-quality.php")
     assert "hash_equals($sha,$rowSha)" in gallery
     assert "if($validOld&&!empty($row['rebind_on_save']))$old='';" in gallery

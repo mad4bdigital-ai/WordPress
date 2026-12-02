@@ -73,6 +73,162 @@ def audit(live: Path, tracked: Path, source: Path | None) -> dict:
 
 
 
+def preflight_media_rights_cct(source_rows: list[dict], attachment_map: dict,
+                               destination_registered: bool) -> dict:
+    """Read-only gate: never import credits before CCT and attachment identity resolve.
+
+    This intentionally does not infer target attachment IDs from source numeric IDs,
+    and never upgrades a draft credit to published status.
+    """
+    issues = []
+    keys = set()
+    mapped = 0
+    for index, row in enumerate(source_rows):
+        key = row.get('credit_key') if isinstance(row, dict) else None
+        status = row.get('cct_status') if isinstance(row, dict) else None
+        source_id = row.get('attachment_id') if isinstance(row, dict) else None
+        if not isinstance(key, str) or not key.strip() or key in keys:
+            issues.append({'row': index, 'reason': 'invalid_or_duplicate_credit_key'})
+        else:
+            keys.add(key)
+        if status not in ('draft', 'publish'):
+            issues.append({'row': index, 'reason': 'missing_source_status'})
+        if source_id not in (None, '', 0, '0'):
+            target_id = attachment_map.get(str(source_id))
+            if not isinstance(target_id, int) or isinstance(target_id, bool) or target_id <= 0:
+                issues.append({'row': index, 'reason': 'unresolved_attachment_identity'})
+            else:
+                mapped += 1
+    if not destination_registered:
+        issues.append({'reason': 'destination_cct_not_registered'})
+    return {
+        'contract': 'mad4b.media-rights-cct-migration-preflight.v1',
+        'read_only': True, 'source_rows': len(source_rows),
+        'mapped_attachment_references': mapped,
+        'status': 'ready_for_reviewed_import' if not issues else 'hold',
+        'preserve_source_cct_status': True,
+        'never_assume_attachment_id_parity': True,
+        'issues': issues,
+    }
+
+
+def validate_media_rights_schema(cct: dict) -> list[str]:
+    """Check the actual source CCT definition, never synthesize a replacement."""
+    if not isinstance(cct, dict) or cct.get('slug') != 'media_rights':
+        return ['invalid_source_cct_slug']
+    args = cct.get('args')
+    fields = cct.get('fields')
+    if not isinstance(args, dict) or not isinstance(fields, list):
+        return ['invalid_source_cct_definition']
+    errors = []
+    if args.get('capability') != 'manage_options':
+        errors.append('source_cct_capability_not_manage_options')
+    for action in ('get', 'put', 'post', 'delete'):
+        if args.get('rest_' + action + '_enabled') is not False:
+            errors.append('source_cct_rest_' + action + '_not_disabled')
+    names = [f.get('name') for f in fields if isinstance(f, dict)]
+    if len(names) != len(fields) or len(set(names)) != len(names):
+        errors.append('invalid_or_duplicate_source_field')
+    required = {'credit_key', 'subject', 'author', 'source_url', 'license_url',
+                'license_label', 'source_sha256', 'attachment_id', 'cct_status',
+                'cct_author_id', 'cct_created', 'cct_modified'}
+    if not required.issubset(set(names)):
+        errors.append('missing_source_cct_fields')
+    return errors
+
+
+def media_rights_binary_evidence_preflight(report: dict) -> dict:
+    """Require exact source/target hashes; distinguish files from WP attachment rows."""
+    if report.get('contract') != 'mad4b.media-rights-binary-evidence.v1':
+        raise ValueError('invalid_binary_evidence_contract')
+    rows = report.get('results')
+    if not isinstance(rows, list) or len(rows) != report.get('count'):
+        raise ValueError('invalid_binary_evidence_count')
+    counters = Counter()
+    for row in rows:
+        if not isinstance(row, dict) or row.get('bucket') not in ('exact_id_and_path', 'unique_path', 'missing'):
+            raise ValueError('invalid_binary_evidence_row')
+        source, target = row.get('source'), row.get('target')
+        if not isinstance(source, dict) or not isinstance(source.get('sha256'), str) or len(source['sha256']) != 64:
+            counters['source_missing_or_invalid'] += 1
+        elif not isinstance(target, dict):
+            counters['destination_file_missing'] += 1
+        elif source['sha256'] != target.get('sha256') or source.get('size') != target.get('size'):
+            counters['destination_binary_mismatch'] += 1
+        elif row['bucket'] == 'missing':
+            counters['file_present_attachment_unresolved'] += 1
+        else:
+            counters['file_and_attachment_matched'] += 1
+    return {'contract': 'mad4b.media-rights-binary-readiness.v1', 'read_only': True,
+            'counts': dict(sorted(counters.items())),
+            'status': 'ready_for_attachment_identity_review' if not (counters['source_missing_or_invalid'] or counters['destination_file_missing'] or counters['destination_binary_mismatch']) else 'hold_for_binary_reconciliation',
+            'binary_equality_does_not_prove_wp_attachment_identity': True}
+
+
+def media_rights_snapshot_preflight(snapshot: dict, resolution: dict,
+                                    destination_registered: bool) -> dict:
+    """Bridge source snapshot and evidence-based identity resolution to import gate."""
+    if snapshot.get('contract') != 'mad4b.media-rights.source-snapshot.v1':
+        raise ValueError('unrecognized_media_rights_snapshot_contract')
+    rows = snapshot.get('rows')
+    if not isinstance(rows, list):
+        raise ValueError('invalid_media_rights_rows')
+    if not isinstance(resolution, dict):
+        raise ValueError('invalid_attachment_resolution')
+    mapping = {}
+    conflicts = []
+    evidence_errors = []
+    by_row = {}
+    for index, row in enumerate(rows):
+        if isinstance(row, dict):
+            try:
+                source_row_id = int(row.get('_ID', index + 1))
+            except (TypeError, ValueError):
+                source_row_id = -1
+            if source_row_id > 0:
+                by_row[source_row_id] = row
+    for bucket in ('exact_id_and_path', 'unique_path'):
+        entries = resolution.get(bucket, [])
+        if not isinstance(entries, list):
+            raise ValueError('invalid_resolution_bucket')
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise ValueError('invalid_resolution_entry')
+            source_id, target_id = entry.get('source_id'), entry.get('target_id')
+            row_index = entry.get('row')
+            if row_index is not None:
+                original = by_row.get(row_index) if isinstance(row_index, int) and not isinstance(row_index, bool) else None
+                if not original or str(original.get('attachment_id')) != str(source_id):
+                    evidence_errors.append({'reason': 'resolution_row_source_mismatch', 'row': row_index})
+            if isinstance(source_id, bool) or not isinstance(source_id, int) or source_id <= 0:
+                raise ValueError('invalid_source_attachment_id')
+            if isinstance(target_id, bool) or not isinstance(target_id, int) or target_id <= 0:
+                raise ValueError('invalid_target_attachment_id')
+            key = str(source_id)
+            if key in mapping and mapping[key] != target_id:
+                conflicts.append(key)
+            mapping[key] = target_id
+    result = preflight_media_rights_cct(rows, mapping, destination_registered)
+    if evidence_errors:
+        result['issues'].extend(evidence_errors)
+        result['status'] = 'hold'
+    if conflicts:
+        result['issues'].append({'reason': 'conflicting_attachment_mapping',
+                                 'source_ids': sorted(set(conflicts))})
+        result['status'] = 'hold'
+    schema_errors = validate_media_rights_schema(snapshot.get('cct'))
+    if schema_errors:
+        result['issues'].extend({'reason': reason} for reason in schema_errors)
+        result['status'] = 'hold'
+    result['source_cct_schema_verified'] = not schema_errors
+    result['source_contract'] = snapshot['contract']
+    result['source_status_counts'] = dict(sorted(Counter(str(row.get('cct_status', ''))
+                                            for row in rows if isinstance(row, dict)).items()))
+    result['unresolved_source_attachments'] = len(resolution.get('missing', []))
+    result['source_snapshot_is_not_import_authorization'] = True
+    return result
+
+
 def verify_company_overlay(live: Path, overlay: Path) -> dict:
     """Verify every mirrored file against both its manifest and live bytes.
 
@@ -187,8 +343,13 @@ def verify_company_ownership(report: dict, contract_file: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--live-wp-content', type=Path, required=True)
-    parser.add_argument('--git-wp-content', type=Path, required=True)
+    parser.add_argument('--media-rights-binary-evidence', type=Path, help='read-only source and destination file hashes')
+    parser.add_argument('--media-rights-snapshot', type=Path, help='read-only source CCT snapshot')
+    parser.add_argument('--attachment-resolution', type=Path, help='read-only identity evidence')
+    parser.add_argument('--destination-cct-registered', action='store_true')
+    parser.add_argument('--require-media-rights-ready', action='store_true', help='exit 7 on CCT migration hold')
+    parser.add_argument('--live-wp-content', type=Path)
+    parser.add_argument('--git-wp-content', type=Path)
     parser.add_argument('--source-wp-content', type=Path)
     parser.add_argument('--require-parity', action='store_true', help='exit 4 on unresolved source ownership')
     parser.add_argument('--company-overlay', type=Path, help='verify exact company-owned source mirror')
@@ -196,6 +357,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--require-company-source', action='store_true', help='exit 6 if company-scope source mapping is not exact')
     parser.add_argument('--require-overlay-match', action='store_true', help='exit 5 if saved company files drift from live')
     args = parser.parse_args(argv)
+    if args.media_rights_binary_evidence:
+        binary = media_rights_binary_evidence_preflight(json.loads(args.media_rights_binary_evidence.read_text()))
+        print(json.dumps(binary, indent=2, ensure_ascii=False))
+        return 8 if binary['status'] != 'ready_for_attachment_identity_review' else 0
+    if args.media_rights_snapshot or args.attachment_resolution:
+        if not args.media_rights_snapshot or not args.attachment_resolution:
+            parser.error('both snapshot and attachment resolution are required')
+        snapshot = json.loads(args.media_rights_snapshot.read_text())
+        resolution = json.loads(args.attachment_resolution.read_text())
+        report = media_rights_snapshot_preflight(snapshot, resolution, args.destination_cct_registered)
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 7 if args.require_media_rights_ready and report['status'] != 'ready_for_reviewed_import' else 0
+    if args.live_wp_content is None or args.git_wp_content is None:
+        parser.error('both live and Git wp-content directories are required for source parity audit')
     if not args.live_wp_content.is_dir() or not args.git_wp_content.is_dir():
         parser.error('both live and Git wp-content directories must exist')
     report = audit(args.live_wp_content, args.git_wp_content, args.source_wp_content)

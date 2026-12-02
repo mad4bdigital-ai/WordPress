@@ -5,17 +5,15 @@
  * Version: 0.1.0-staging
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__,2).'/includes/wpml-design-sync-policy.php';
 final class MAD4B_WPML_ContentJob_Adapter {
  const MAP='mad4b_wpml_content_job_map_v1';
  const EVENT='mad4b_wpml_content_job_sync_v1';
  const AUDIT='mad4b_wpml_content_job_sync_audit_v1';
  public static function ready(){
-  return wp_get_environment_type()==='staging'
-   && rtrim(home_url(),'/')==='https://tours.dev.mad4b.com'
-   && defined('ICL_SITEPRESS_VERSION')
+  return mad4b_wpml_native_available_v1()
    && class_exists('MAD4B_SCP_Content_Jobs')
-   && class_exists('MAD4B_SCP_Operational_Integrity')
-   && function_exists('mad4b_wpml_auto_sync_allowed_v1');
+   && class_exists('MAD4B_SCP_Operational_Integrity');
  }
  private static function scope(){
   $r=MAD4B_SCP_Operational_Integrity::capture();
@@ -94,7 +92,7 @@ final class MAD4B_WPML_ContentJob_Adapter {
        !array_filter($r['gaps'],static fn($gap)=>!str_starts_with((string)$gap,'section:'))
        &&!$r['native_jobs'];
    $r['eligible']=get_post_status($r['src'])==='publish'&&$r['lang']!==$origin
-     &&mad4b_wpml_auto_sync_allowed_v1($r['src'],$r['dst']);
+     &&mad4b_wpml_native_auto_sync_v1($r['src'],$r['dst']);
    $target=(int)($r['dst']??0);
    $status=$target?(string)get_post_status($target):'missing';
    $r['target_post_status']=$status;
@@ -137,7 +135,7 @@ final class MAD4B_WPML_ContentJob_Adapter {
  }
  public static function preview(){
   if(!self::ready())return new WP_Error('bridge_wrong_site');
-  $scope=self::scope();if(is_wp_error($scope))return $scope;
+  $scope=self::scope();$scope_ready=!is_wp_error($scope)&&is_array($scope)&&!empty($scope['site_uuid']);
   $scan=self::discover();$map=(array)get_option(self::MAP,[]);
   $summary=['eligible'=>0,'excluded'=>0,'mapped'=>0,'total'=>count($scan['items']),
     'technical_design_only'=>0,'render_review_required'=>0,'draft_pending_review'=>0,
@@ -152,7 +150,7 @@ final class MAD4B_WPML_ContentJob_Adapter {
       $summary['native_technical_or_locale_readback_pending']++;
    if(($r['work_kind']??'')==='existing_section_content_job_readback')
       $summary['existing_section_content_job_readback']++;
-   if(!empty($map[self::key($scope,$r)]['job_id']))$summary['mapped']++;
+   if($scope_ready&&!empty($map[self::key($scope,$r)]['job_id']))$summary['mapped']++;
    if(count($examples)<12)$examples[]=['source'=>$r['src'],'lang'=>$r['lang'],'gaps'=>$r['gaps'],
     'native_wpml_jobs'=>$r['native_jobs'],'eligible'=>$r['eligible'],
     'work_kind'=>$r['work_kind']??'editorial_translation',
@@ -161,7 +159,7 @@ final class MAD4B_WPML_ContentJob_Adapter {
     'classification'=>$r['classification']??'content_post'];
   }
   return ['contract'=>'mad4b.wpml.content-job-intake.v1','summary'=>$summary,'sources'=>$scan['counts'],
-    'samples'=>$examples,'no_publish'=>true,'mutation'=>false];
+    'samples'=>$examples,'scope_mapping_available'=>$scope_ready,'no_publish'=>true,'mutation'=>false];
  }
  private static function native_lookup($scope,$key) {
   global $wpdb;

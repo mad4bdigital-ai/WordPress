@@ -2,6 +2,9 @@
   "contract": "mad4b.site-neutrality-policy.v1",
   "authorizing": false,
   "reviewed_literal_endpoints": {
+    "includes/research-compat/mad4b-research-firecrawl-cycles.php": {"hosts": ["example.com"], "rationale": "Relocated existing reserved demo target only; provider allowlist and source scope unchanged."},
+    "includes/research-compat/mad4b-research-firecrawl.php": {"hosts": ["example.com", "gateway"], "rationale": "Relocated existing reserved demo target and private Docker service fallback; configured HTTPS endpoint, credentials and provider admission remain independently enforced. Static inventory only."},
+    "includes/research-compat/mad4b-research-provider-connection.php": {"hosts": ["example.com"], "rationale": "Relocated existing reserved demo preview used by provider administration; no tenant origin or new runtime authority."},
     "includes/class-mad4b-scp-company-code-release-readiness.php": {
       "hosts": ["tours.dev.mad4b.com"],
       "rationale": "Canonical first-party Central installed-source identity displayed only in the non-authorizing Company Code Release readiness report. Not a tenant origin default, network destination, or release grant."

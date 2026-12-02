@@ -2010,5 +2010,235 @@ class CodeReleaseTests(unittest.TestCase):
             self.authorized_apply()
 
 
+class NativeLoaderCatalogClosureTests(unittest.TestCase):
+    def test_native_contact_details_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-contact-details-owner")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-details-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-contact-details-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                local = root / path
+                target.write_bytes(local.read_bytes() if local.is_file() else
+                    subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
+            for case in ("native", "existing", "legacy"):
+                result = subprocess.run(["php", str(fixture / test), case], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+
+    def test_native_contact_delivery_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-contact-delivery-owner")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-delivery-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-contact-delivery-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                local = root / path
+                target.write_bytes(local.read_bytes() if local.is_file() else
+                    subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
+            for case in ("native", "existing", "shortcode", "late", "missing"):
+                if case == "missing":
+                    (fixture / next(f for f in component["files"] if f.endswith("/form-delivery.php"))).unlink()
+                result = subprocess.run(["php", str(fixture / test), case], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+
+    def test_native_contact_presentation_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-contact-presentation-owner")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-contact-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-contact-presentation-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                local = root / path
+                target.write_bytes(local.read_bytes() if local.is_file() else
+                    subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
+            for case in ("native", "existing", "existing_title", "partial", "late", "missing"):
+                if case == "missing":
+                    (fixture / next(f for f in component["files"] if f.endswith("/premium-fields.php"))).unlink()
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+
+    def test_native_tour_layout_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-commerce-runtime-policy-presentation")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-layout-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-tour-layout-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                local = root / path
+                target.write_bytes(local.read_bytes() if local.is_file() else
+                    subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
+            for case in ("native", "existing", "late", "missing"):
+                if case == "missing":
+                    (fixture / next(f for f in component["files"] if f.endswith("/tour-content-layout-control.php"))).unlink()
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+
+    def test_native_destination_activity_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-destination-activity-owner")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-activity-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-destination-activity-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                local = root / path
+                target.write_bytes(local.read_bytes() if local.is_file() else
+                    subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
+            for case in ("native", "existing", "missing_owner", "partial", "late"):
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+
+    def test_native_gallery_owner_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-tour-gallery-owner")
+        experience = next(c for c in catalog["components"]
+                          if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
+        component = {**component, "files": component["files"] + experience["files"]}
+        def read(path):
+            local = root / path
+            return local.read_bytes() if local.is_file() else subprocess.check_output(
+                ["git", "-C", str(root), "show", "HEAD:" + path])
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-tour-gallery-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read(path))
+            for case in ("native", "existing", "without_layout", "late", "missing"):
+                if case == "missing":
+                    (fixture / next(f for f in component["files"] if "mad4b-experience/" in f and f.endswith("/frames.js"))).unlink()
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-standalone-") as temporary:
+            fixture = Path(temporary)
+            for path in [f for f in component["files"] if "/mad4b-experience/" in f] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read(path))
+            result = subprocess.run(["php", str(fixture / test), "standalone"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS standalone", result.stdout)
+        for path in component["files"]:
+            if "/mad4b-platform/modules/presentation/tour-gallery/" in path:
+                rel = path.split("/tour-gallery/", 1)[1]
+                self.assertEqual(read(path), read("wp-content/mu-plugins/" + rel))
+
+    def test_native_tour_navigation_boots_from_exact_component_files(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-presentation-module-owner")
+        experience = next(c for c in catalog["components"]
+                          if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
+        component = {**component, "files": component["files"] + experience["files"]}
+        def read(path):
+            local = root / path
+            return local.read_bytes() if local.is_file() else subprocess.check_output(
+                ["git", "-C", str(root), "show", "HEAD:" + path])
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-tour-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-tour-navigation-loader-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(read(path))
+            for case in ("native", "existing", "partial", "late"):
+                result = subprocess.run(["php", str(fixture / test), case],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+            # Standalone must not silently resolve assets or implementation
+            # from Platform or any MU module.
+            import shutil
+            shutil.rmtree(fixture / "wp-content/plugins/mad4b-platform")
+            result = subprocess.run(["php", str(fixture / test), "standalone"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS standalone", result.stdout)
+        for path in component["files"]:
+            if path.startswith("wp-content/plugins/mad4b-platform/") and "/modules/presentation/tour-navigation/" in path:
+                self.assertEqual(read(path), read("wp-content/mu-plugins/" + Path(path).name),
+                                 "native and existing MU owners diverged: " + path)
+
+    def test_native_presentation_component_includes_relocated_tag_definitions(self):
+        import re
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-presentation-module-owner")
+        files = set(component["files"])
+        prefix = "wp-content/plugins/mad4b-platform/"
+        dependencies = set()
+        for path in sorted(files):
+            if not path.startswith(prefix + "modules/") or not path.endswith(".php"):
+                continue
+            file = root / path
+            text = file.read_text() if file.is_file() else subprocess.check_output(
+                ["git", "-C", str(root), "show", "HEAD:" + path], text=True)
+            dependencies.update(prefix + rel.lstrip("/") for rel in re.findall(
+                r"""['"]/((?:legacy-mu-tree)/[A-Za-z0-9_./-]+[.]php)['"]""", text))
+        self.assertTrue(dependencies, "relocated tag definitions not discovered")
+        self.assertFalse(dependencies - files, sorted(dependencies - files))
+
+    def test_catalogued_native_loaders_include_declared_module_paths(self):
+        # The loader selects module paths through variables at runtime, so the
+        # ordinary literal require(__DIR__) scanner cannot discover them.
+        import re
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        def source(path):
+            file = root / path
+            if file.is_file():
+                return file.read_text()
+            return subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path], text=True)
+        discovered = 0
+        for component in catalog["components"]:
+            files = set(component["files"])
+            for path in sorted(files):
+                if not path.endswith("native-presentation-loader.php"):
+                    continue
+                prefix = path.split("/includes/", 1)[0] + "/"
+                text = source(path)
+                dependencies = {prefix + rel for rel in re.findall(
+                    r"['\x22]/?(modules/[A-Za-z0-9_./-]+\.php)['\x22]", text)}
+                self.assertTrue(dependencies, path)
+                for dependency in dependencies:
+                    self.assertTrue(source(dependency), dependency)
+                self.assertFalse(dependencies - files, sorted(dependencies - files))
+                discovered += 1
+        self.assertGreater(discovered, 0, "native presentation loader catalog entry absent")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

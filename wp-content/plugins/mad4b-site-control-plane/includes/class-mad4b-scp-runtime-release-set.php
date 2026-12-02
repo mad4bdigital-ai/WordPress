@@ -283,6 +283,7 @@ final class MAD4B_SCP_Runtime_Release_Set {
             'installed_adapter_runtime_compatible' => $adapter_compatible,
             'installed_adapter_version_gate' => false,
             'installed_adapter_compatibility_observation' => $adapter_observation,
+            'installed_adapter_version_relationship' => self::adapter_version_relationship($current_adapter,$target_adapter,$adapter_observation),
             'release_pair_current' => $ready,
 			'runtime_readback' => $readback,
 			'ready' => $ready,
@@ -355,6 +356,11 @@ final class MAD4B_SCP_Runtime_Release_Set {
         // actually present in the certified release manifest (with SHA).
         $adapter_update_required = '' !== $target_adapter &&
             ( '' === $current_adapter || ! hash_equals( $target_adapter, $current_adapter ) );
+        $adapter_relationship=self::adapter_version_relationship($current_adapter,$target_adapter,$adapter_observation);
+        // The signed pair remains exact. Never silently downgrade the installed
+        // Adapter in a forward release transaction, including its first phase.
+        if($adapter_update_required && $adapter_relationship['forward_release_downgrade_blocked'])
+            $blockers[]='adapter_forward_release_would_downgrade';
         if ( $control_update_required && '' === $target_adapter )
             $blockers[] = 'certified_release_set_adapter_component_missing';
 
@@ -409,6 +415,7 @@ final class MAD4B_SCP_Runtime_Release_Set {
                 'runtime_compatible' => $adapter_compatible,
                 'version_gate' => false,
                 'compatibility_observation' => $adapter_observation,
+                'version_relationship' => $adapter_relationship,
 				'update_required' => $adapter_update_required,
 				'current_version' => $current_adapter,
 				'target_version' => $target_adapter,
@@ -624,6 +631,28 @@ final class MAD4B_SCP_Runtime_Release_Set {
 			&& ! empty( $profile['critical_files'] )
 			&& ! empty( $profile['runtime_classes'] );
 	}
+
+    /** Compare release identity separately from observed compatibility.
+     * This report cannot approve a release, alter an update plan, or grant writes. */
+    public static function adapter_version_relationship(string $installed,string $target,array $observation):array {
+        $compatible=($observation['read_runtime_ready']??null)===true;
+        $relation='unknown';
+        if($installed==='')$relation='not_observed';
+        elseif($target==='')$relation='no_release_target';
+        elseif(hash_equals($installed,$target))$relation='exact_version';
+        elseif(preg_match('/^[0-9]+(?:\.[0-9]+){2}$/D',$installed)&&preg_match('/^[0-9]+(?:\.[0-9]+){2}$/D',$target)){
+            $order=version_compare($installed,$target);
+            $relation=$order>0?'newer_than_target':($order<0?'older_than_target':'different_version_notation');
+        }else $relation='different_version_unordered';
+        return ['contract'=>'mad4b.adapter-version-relationship.v1',
+            'installed_version'=>$installed,'release_target_version'=>$target,
+            'relationship'=>$relation,'read_runtime_compatible'=>$compatible,
+            'state'=>$compatible?'compatible_runtime':'runtime_capabilities_unverified',
+            'ordinary_update_recommendation'=>$relation==='newer_than_target'?'retain_installed_review_release_target':($compatible?'retain_compatible_runtime':'review_runtime_capabilities'),
+            'forward_release_downgrade_blocked'=>$relation==='newer_than_target',
+            'version_gate'=>false,'release_identity_verified'=>false,
+            'write_authorized'=>false,'mutation_performed'=>false];
+    }
 
     public static function installed_adapter_observation() {
         return class_exists( 'MAD4B_SCP_Dependency_Manager', false )

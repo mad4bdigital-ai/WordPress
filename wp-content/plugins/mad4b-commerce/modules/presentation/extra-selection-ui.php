@@ -30,10 +30,11 @@ final class MAD4B_Extra_Selection_Presentation_V1 {
     private static bool $fallback = false;
 
     public static function init(): void {
-        if (!class_exists('MAD4B_SCP_Site_Profile', false)) return;
-        $profile = MAD4B_SCP_Site_Profile::status();
-        if (empty($profile['configured']) || empty($profile['origin_match']) ||
-            empty($profile['environment_match']) || empty($profile['deployment_binding_match'])) return;
+        // Public view controls follow the site's explicit local runtime mode.
+        // The separate company reconciliation and financial owners are unchanged.
+        $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+        $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+        if ($presentation === $commerce) return;
         foreach (['select','remove'] as $kind) {
             $english = $kind === 'select' ? 'Select extra' : 'Remove selected extra';
             do_action('wpml_register_single_string', 'MAD4B Extra Selection UI', $english, $english);
@@ -79,6 +80,8 @@ final class MAD4B_Extra_Selection_Presentation_V1 {
             get_post_type($extra) !== 'tours-and-activities' ||
             (get_post_status($parent) !== 'publish' && !$editorPreview) ||
             get_post_status($extra) !== 'publish' ||
+            post_password_required($extra) ||
+            (post_password_required($parent) && !$editorPreview) ||
             ((string)get_post_meta($extra,'tour_public_status',true)==='0' && !$editorPreview) ||
             !in_array((string)get_post_meta($extra, 'tour_mode', true),
                 ['activity','extra_trip'], true)) return '';

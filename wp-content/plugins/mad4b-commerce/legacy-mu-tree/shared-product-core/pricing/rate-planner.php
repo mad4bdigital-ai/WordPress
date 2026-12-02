@@ -12,7 +12,10 @@ final class MAD4B_Rate_Planner {
   foreach($components as $index=>$component){
    $component=is_array($component)?$component:[];
    $key=(string)($component['key']??$index);
-   if(array_key_exists($key,$known)||in_array($key,$missing,true))$key.='#'.$index;
+   if(array_key_exists($key,$known)||in_array($key,$missing,true)){
+    $base=$key;$key.='#'.$index;
+    while(array_key_exists($key,$known)||in_array($key,$missing,true))$key.='#'.$index;
+   }
    $amount=$component['cost']??null;
    $currency=$component['currency']??null;
    if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||
@@ -44,6 +47,15 @@ final class MAD4B_Rate_Planner {
    'single_currency'=>count($currencies)===1?array_key_first($currencies):null,
    'display_estimate_only'=>true,
    'checkout_ready'=>false];
+ }
+ /** Both hotels and Nile cruises are accommodation; their cost engines differ. */
+ public static function accommodationStageKind(string $kind):bool {
+  return in_array($kind,['hotel','cruise'],true);
+ }
+ /** Only hotel lodging stages may consume the hotel-night cost normalization. */
+ public static function hotelStayStageEligible(string $kind,string $postType,string $priceUnit,bool $receiptQualified):bool {
+  return self::accommodationStageKind($kind)&&$kind==='hotel'&&$postType==='property-rates'&&$receiptQualified&&
+   in_array($priceUnit,['per_stay','per_room_night','per_person_night','per_person'],true);
  }
  /** Normalize one verified hotel rate for a double-occupancy stay. */
  public static function stageStayCost($amount,string $unit,int $nights):?string {
@@ -82,7 +94,7 @@ final class MAD4B_Rate_Planner {
   $result['amount']=number_format($selling/100,2,'.','');
   $result['currency']=$currency;
   $result['company_profit_preview']=$quote;
-  $result['partial']=empty($coverage['complete']);
+  $result['partial']=empty($coverage['complete'])||empty($coverage['package_cost_complete']);
   return $result;
  }
  public static function allowed():bool {if(get_current_user_id()&&get_user_meta(get_current_user_id(),'mad4b_company_suspension_v1',true))return false;return class_exists('MAD4B_Lifecycle_Access')&&MAD4B_Lifecycle_Access::can('commerce_manage_pricing');}
@@ -308,17 +320,61 @@ final class MAD4B_Rate_Planner {
           // Only an explicitly typed, verified cost may enter a subtotal.
           // Supported hotel units are normalized to stage nights and two adults.
           // Other component types remain missing until composed by their provider.
-          $valid=$rate>0&&get_post_type($rate)==='property-rates'&&
+          // Stay-stage normalization is hotel-specific. Property-rates remain
+          // available to other property/service types through their own pricing
+          // components; meals and venues must not inherit a nightly multiplier.
+          $valid=$rate>0&&self::hotelStayStageEligible(
+             (string)($stage['kind']??''),
+             (string)get_post_type($rate),
+             (string)get_post_meta($rate,'prop_price_unit',true),
+             (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true))&&
              get_post_status($rate)==='publish'&&
              (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
-             in_array((string)get_post_meta($rate,'prop_price_unit',true),['per_stay','per_room_night','per_person_night','per_person'],true)&&
              (string)get_post_meta($rate,'stop_sale',true)==='0'&&
              !get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)&&
-             !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
-             (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true);
+             !get_post_meta($rate,'_shared_generation_supplier_proposal',true);
+          $stageCost=$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null;
+          $native=(array)($stage['native_component_review']??[]);
+          $double=(array)($native['cohorts']['double']??[]);
+          $nativeCostUsed=false;
+          if(in_array((string)($stage['kind']??''),['cruise','sleeper_train'],true)&&
+             ($native['native_assignment_verified']??false)===true&&
+             ($double['receipt_qualified']??false)===true&&
+             empty($native['blockers'])&&isset($double['composed_reference_cost'],$double['composed_reference_currency'])){
+             $stageCost=$double['composed_reference_cost'];
+             $nativeCostUsed=true;
+          }
           $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
-             'cost'=>$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null,
-             'currency'=>$valid?get_post_meta($rate,'currency',true):null];
+             'cost'=>$stageCost,
+             'currency'=>$stageCost!==null?($nativeCostUsed?($double['composed_reference_currency']??null):get_post_meta($rate,'currency',true)):null];
+       }
+       // Keep non-hotel source readiness visible without treating an uncomposed
+       // cabin/rail reference as a complete package-stage cost.
+       $nonHotelGaps=[];
+       foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
+          $kind=(string)($stage['kind']??'');
+          if(!in_array($kind,['cruise','sleeper_train'],true))continue;
+          $review=(array)($stage['native_component_review']??[]);
+          $double=(array)($review['cohorts']['double']??[]);
+          $nativeReady=($double['reference_cost_available']??false)===true&&
+             ($double['receipt_qualified']??false)===true&&
+             ($review['native_assignment_verified']??false)===true&&
+             empty($review['blockers'])&&
+             isset($double['composed_reference_cost'],$double['composed_reference_currency']);
+          $nonHotelGaps[]=['stage_key'=>(string)($stage['key']??$stageIndex),
+             'kind'=>$kind,
+             'reference_cost_available'=>($double['reference_cost_available']??false)===true,
+             'receipt_qualified'=>($double['receipt_qualified']??false)===true,
+             'native_assignment_verified'=>($review['native_assignment_verified']??false)===true,
+             'blockers'=>array_values((array)($review['blockers']??[])),
+             'cost_included_in_subtotal'=>$nativeReady,
+             'status'=>$nativeReady?'verified_cost_included':((($double['reference_cost_available']??false)!==true
+                ?'supplier_cost_reference_missing'
+                :(($double['receipt_qualified']??false)!==true
+                   ?'supplier_cost_receipt_unqualified'
+                   :(($review['native_assignment_verified']??false)!==true
+                      ?'native_stage_assignment_unverified'
+                      :'requires_native_stage_cost_composition'))))];
        }
        // Rechecks must observe changes in source cost amounts and status,
        // even when the stage assignment itself has not changed.
@@ -341,6 +397,18 @@ final class MAD4B_Rate_Planner {
        $c['package_stage_review']['cost_source_digest']=hash('sha256',wp_json_encode($sourceEvidence));
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
        $c['package_stage_review']['cost_coverage']['basis']='verified_double_occupancy_stage_cost_reference_only';
+       $c['package_stage_review']['cost_coverage']['package_cost_complete']=false;
+       $c['package_stage_review']['cost_coverage']['package_cost_scope']='lodging_stages_only_excludes_transport_guides_activities_and_extras';
+       $c['package_stage_review']['cost_coverage']['non_hotel_stage_gaps']=$nonHotelGaps;
+       // These costs are not in lodging stage coverage. A published guide policy
+       // is not proof of guide days, assignment or supplier availability.
+       $c['package_stage_review']['cost_coverage']['excluded_components']=[
+          'ground_transport'=>['status'=>'composition_not_verified','included_in_subtotal'=>false],
+          'guides'=>['status'=>'guided_days_and_assignment_not_verified','included_in_subtotal'=>false],
+          'activities'=>['status'=>'supplier_cost_composition_not_verified','included_in_subtotal'=>false],
+          'extras'=>['status'=>'supplier_cost_composition_not_verified','included_in_subtotal'=>false],
+       ];
+
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';

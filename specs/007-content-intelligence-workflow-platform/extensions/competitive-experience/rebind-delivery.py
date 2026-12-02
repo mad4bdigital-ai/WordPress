@@ -76,6 +76,23 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
     if historic_bytes is not None and (
             type(historic_bytes) is not int or historic_bytes < 0):
         return False
+    # G9's two immutable archived CI sources have a separate exact-source
+    # reviewer. The test was archived from the PR base, not the older
+    # Feature 007 runtime fixture snapshot. Other paths remain unchanged.
+    if path in (
+        ".github/workflows/feature-007-spec-ci.yml",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py",
+    ):
+        proof = repo / "tools/feature007_g9_reviewed_workflow.py"
+        if not proof.is_file() or proof.is_symlink():
+            return False
+        spec = importlib.util.spec_from_file_location("feature007_g9_source_proof", proof)
+        if spec is None or spec.loader is None:
+            return False
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        if module.admitted(repo, path, historic_sha, historic_bytes, current):
+            return True
     import subprocess
     try:
         blob = subprocess.check_output(

@@ -66,10 +66,12 @@ final class MAD4B_SCP_Runtime_Convergence {
 		// quarantine a later independently-ready build. Never replay or delete it.
 		// All other pending/blocked states remain fail-closed.
 		$historical_read_safe = false;
+		$historical_capability_read_safe = false;
 		$historical_audit_only = $convergence_pending && 'pending_manual_resume' === $state
-			&& ! $identity_match && self::superseded_restart_checkpoint_ready( $checkpoint, $current, $not_before, $historical_read_safe );
+			&& ! $identity_match && self::superseded_restart_checkpoint_ready( $checkpoint, $current, $not_before, $historical_read_safe, $historical_capability_read_safe );
 		$active = $convergence_pending && ! $historical_audit_only;
 		$quiet_period_active = $active && $not_before > $now;
+		$missing_build_provenance = $active && ! $identity_match && empty( $current['source_commit_sha'] );
 		$operator_action_required = $active && in_array( $state, array( 'pending_manual_resume', 'blocked' ), true );
 		$retryable = $active && ! $operator_action_required;
 		$retry_after = $retryable ? ( $quiet_period_active ? max( 1, $not_before - $now ) : 5 ) : 0;
@@ -87,6 +89,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'persisted_checkpoint_pending' => $convergence_pending,
 			'historical_checkpoint_audit_only' => $historical_audit_only,
 			'historical_mcp_read_safe' => $historical_read_safe && $active,
+			'historical_capability_read_safe' => $historical_capability_read_safe && $active,
 			'quiet_period_active' => $quiet_period_active,
 			'diagnostic_classification' => $classification,
 			'checkpoint_created_at_utc' => false !== $created && $created > 0 ? gmdate( 'c', $created ) : '',
@@ -95,6 +98,8 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'checkpoint_update_age_seconds' => false !== $updated && $updated > 0 ? max( 0, $now - $updated ) : null,
 			'quiet_period_elapsed_but_pending' => $active && ! $quiet_period_active,
 			'operator_action_required' => $operator_action_required,
+			'missing_build_provenance' => $missing_build_provenance,
+			'remediation_hint' => $missing_build_provenance ? 'install_verified_build_provenance_and_recheck_independent_phase_gates' : '',
 			'resume_blocker' => is_array( $checkpoint ) ? sanitize_key( (string) ( $checkpoint['resume_blocker'] ?? '' ) ) : '',
 			'last_error_code' => is_array( $checkpoint ) ? sanitize_key( (string) ( $checkpoint['last_error_code'] ?? '' ) ) : '',
 			'transient_retry_count' => is_array( $checkpoint ) ? absint( $checkpoint['transient_retry_count'] ?? 0 ) : 0,
@@ -120,7 +125,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 	 * Recursion guard prevents diagnostic providers from resolving their own
 	 * readiness against the restart barrier they are evaluating.
 	 */
-	private static function superseded_restart_checkpoint_ready( $checkpoint, $current, $not_before, &$historical_read_safe = false ) {
+	private static function superseded_restart_checkpoint_ready( $checkpoint, $current, $not_before, &$historical_read_safe = false, &$historical_capability_read_safe = false ) {
 		// Only inspect the expensive independent graph when the record is
 		// provably a different, well-identified build, and outside quiet time.
 		if ( ! is_array( $checkpoint ) || 'self_update' !== ( $checkpoint['source'] ?? '' )
@@ -140,6 +145,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 		$inspecting = true;
 		try {
 			$graph = self::status();
+			$historical_capability_read_safe = self::historical_capability_read_ready( $checkpoint, $current, $graph );
 			$historical_read_safe = self::superseded_checkpoint_mcp_read_safe( $checkpoint, $current, $not_before, $graph );
 			return self::superseded_checkpoint_graph_safe( $checkpoint, $current, $not_before, $graph );
 		} catch ( Throwable $error ) {
@@ -664,6 +670,8 @@ final class MAD4B_SCP_Runtime_Convergence {
 			if ( empty( $phase['required'] ) ) continue;
 			if ( 'ready' !== $phase['state'] ) $required_blockers[] = $phase_id . ':' . $phase['state'];
 		}
+		// Capability projection is separate from the original global release decision.
+		$capability_blockers = self::capability_blocker_projection( $required_blockers, $graph_valid );
 		$checkpoint = get_option( self::CHECKPOINT_OPTION, array() );
 		$checkpoint_state = is_array( $checkpoint ) && isset( $checkpoint['state'] ) ? sanitize_key( (string) $checkpoint['state'] ) : '';
 		$checkpoint_source = is_array( $checkpoint ) && isset( $checkpoint['source'] ) ? sanitize_key( (string) $checkpoint['source'] ) : '';
@@ -698,6 +706,9 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'phase_graph_error' => $graph_valid ? '' : $order_result->get_error_code(),
 			'phases' => $phases,
 			'required_blockers' => $required_blockers,
+			'capability_blockers' => $capability_blockers,
+			'capability_readiness' => array_map( static function ( $blockers ) { return empty( $blockers ); }, $capability_blockers ),
+			'capability_diagnostics_only' => true,
 			'checkpoint' => is_array( $checkpoint ) ? $checkpoint : array(),
 			'checkpoint_operator_state' => self::checkpoint_operator_state( $checkpoint, $identity, $required_blockers ),
 			'optional_diagnostic_incidents' => $optional_incidents,
@@ -708,6 +719,70 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'read_only' => true,
 			'mutation_performed' => false,
 		);
+	}
+
+	/** Project independently relevant blockers; unknown phases always fail closed.
+	 * This is not authority and never removes blockers from release or mutation. */
+	public static function capability_blocker_projection( array $required_blockers, $graph_valid ) {
+		$capability_blockers = array( 'read' => array(), 'managed_skills' => array(), 'write' => array(), 'release' => array() );
+		if ( true !== $graph_valid ) {
+			foreach ( $capability_blockers as $capability => $unused ) $capability_blockers[ $capability ][] = 'phase_graph:invalid';
+		}
+		foreach ( $required_blockers as $blocker ) {
+			if ( ! is_string( $blocker ) || false === strpos( $blocker, ':' ) ) $blocker = 'phase_graph:invalid_blocker';
+			$phase_name = explode( ':', $blocker, 2 )[0];
+			// Keep the complete original requirements for any release or mutation.
+			$capability_blockers['release'][] = $blocker;
+			$capability_blockers['write'][] = $blocker;
+			if ( 'managed_skills' === $phase_name || 'deployment' === $phase_name ) {
+				$capability_blockers['managed_skills'][] = $blocker;
+			} elseif ( 'authority_binding' === $phase_name ) {
+				continue;
+			} else {
+				$capability_blockers['read'][] = $blocker;
+				$capability_blockers['managed_skills'][] = $blocker;
+			}
+		}
+		return array_map( static function ( $items ) { return array_values( array_unique( $items ) ); }, $capability_blockers );
+	}
+
+	/** Historical observation only. Independent package/site/auth checks are
+	 * still mandatory at the authenticated transport, never a write grant. */
+	private static function historical_capability_read_ready( $checkpoint, $current, $graph ) {
+		if ( ! is_array( $checkpoint ) || ! is_array( $current ) || ! is_array( $graph )
+			|| 'self_update' !== ( $checkpoint['source'] ?? '' )
+			|| 'pending_manual_resume' !== ( $checkpoint['state'] ?? '' )
+			|| true !== ( $graph['phase_graph_valid'] ?? false )
+			|| ! self::automatic_identity_safe( $current )
+			|| ! is_array( $graph['current_identity'] ?? null )
+			|| ! self::identity_matches( $current, $graph['current_identity'] ) ) return false;
+		$target = $checkpoint['target_identity'] ?? null;
+		$stored = $graph['checkpoint'] ?? null;
+		if ( ! self::automatic_identity_safe( $target ) || ! is_array( $stored )
+			|| 'self_update' !== ( $stored['source'] ?? '' )
+			|| 'pending_manual_resume' !== ( $stored['state'] ?? '' )
+			|| ! self::automatic_identity_safe( $stored['target_identity'] ?? null )
+			|| $target['version'] !== $stored['target_identity']['version']
+			|| ! self::identity_matches( $target, $stored['target_identity'] )
+			|| hash_equals( $target['source_commit_sha'], $current['source_commit_sha'] )
+			|| ! version_compare( $current['version'], $target['version'], '>' )
+			|| ! in_array( $graph['checkpoint_operator_state']['state'] ?? '', array( 'historical_checkpoint_independent_blockers', 'superseded_audit_only' ), true )
+			|| false !== ( $graph['checkpoint_operator_state']['replay_old_checkpoint_allowed'] ?? null ) ) return false;
+		$phases = $graph['phases'] ?? null;
+		$blockers = $graph['required_blockers'] ?? null;
+		if ( ! is_array( $phases ) || ! is_array( $blockers )
+			|| 'ready' !== ( $phases['schema']['state'] ?? '' )
+			|| ! isset( $phases['local_oauth_store'] )
+			|| ( ! empty( $phases['local_oauth_store']['required'] ) && 'ready' !== ( $phases['local_oauth_store']['state'] ?? '' ) ) ) return false;
+		// Recompute from the authoritative phase snapshot rather than trusting
+		// a stored or caller-provided capability_readiness boolean.
+		foreach ( $phases as $id => $phase ) {
+			if ( ! is_array( $phase ) ) return false;
+			if ( ! empty( $phase['required'] ) && 'ready' !== ( $phase['state'] ?? '' )
+				&& ! in_array( $id . ':' . ( $phase['state'] ?? '' ), $blockers, true ) ) return false;
+		}
+		$projected = self::capability_blocker_projection( $blockers, true );
+		return empty( $projected['read'] );
 	}
 
 	/** Fail-closed optional read adapter; never expose raw exception messages. */

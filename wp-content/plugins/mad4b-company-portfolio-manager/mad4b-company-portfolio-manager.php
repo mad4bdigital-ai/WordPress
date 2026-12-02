@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Management
  * Description: Company management add-on for MAD4B Control Plane; delegates capabilities and execution to the existing Core.
- * Version: 0.4.5
+ * Version: 0.4.7
  * Requires PHP: 8.0
  * Requires Plugins: mad4b-site-control-plane
  */
@@ -1654,7 +1654,9 @@ add_action('plugins_loaded', static function (): void {
     // Its existing lifecycle decides whether to register; never replay it here.
     if (!class_exists('MAD4B_SCP_Company_Code_Reconciliation', false)) {
         require_once __DIR__ . '/includes/class-mad4b-scp-company-code-reconciliation.php';
-        MAD4B_SCP_Company_Code_Reconciliation::boot();
+        if (class_exists('MAD4B_SCP_Company_Code_Reconciliation', false)) {
+            MAD4B_SCP_Company_Code_Reconciliation::boot();
+        }
     }
     require_once __DIR__ . '/includes/class-mad4b-scp-company-local-wpcli.php';
     MAD4B_SCP_Company_Local_WPCLI::boot();

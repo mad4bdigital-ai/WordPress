@@ -12,6 +12,7 @@ final class MAD4B_WPML_Visible_UI_Alerts_V1 {
         if($source>0)self::$evaluatedStructuralSources[$source]=true;
     }
     public static function observe($tree,$document_id) {
+        if(!MAD4B_WPML_Design_Reconciliation_V1::available())return $tree;
         if(is_admin() || wp_doing_ajax() || (defined('REST_REQUEST')&&REST_REQUEST))return $tree;
         $id=absint($document_id);
         if(!$id || get_post_type($id)!=='elementor_library' || !is_array($tree))return $tree;
@@ -64,7 +65,7 @@ final class MAD4B_WPML_Visible_UI_Alerts_V1 {
         return array_merge($recent,array_slice($older,$window*$slots,$slots));
     }
     public static function external($out,$policy=[]) {
-        if(!is_array($out)||!MAD4B_WPML_Design_Reconciliation_V1::enabled())return $out;
+        if(!is_array($out)||!MAD4B_WPML_Design_Reconciliation_V1::available())return $out;
         $rows=self::observed_slice();
         $seen=[];foreach($out as $v)if(is_array($v)&&isset($v['id']))$seen[(string)$v['id']]=true;
         $processed=[];
@@ -73,7 +74,7 @@ final class MAD4B_WPML_Visible_UI_Alerts_V1 {
             $src=absint($row['source_id']??0);
             if(!$src || isset($processed[$src]) || get_post_type($src)!=='elementor_library'
                 || get_post_status($src)!=='publish'
-                || !mad4b_wpml_auto_sync_allowed_v1($src))continue;
+                )continue;
             if(count($processed)>=12)break;
             $processed[$src]=true;
             $result=MAD4B_WPML_Design_Reconciliation_V1::reconcile($src,false);
@@ -82,7 +83,7 @@ final class MAD4B_WPML_Visible_UI_Alerts_V1 {
             $context=sanitize_key((string)($row['page_context']??'unknown'));
             foreach((array)($result['translations']??[]) as $tr){
                 $lang=sanitize_key((string)($tr['lang']??''));
-                if(!in_array($lang,['ar','de','es','fr','it','en'],true)
+                if(!in_array($lang,$result['required_languages']??[],true)
                     || !empty($tr['skipped']))continue;
                 $groups=[];
                 foreach((array)($tr['issues']??[]) as $issue){

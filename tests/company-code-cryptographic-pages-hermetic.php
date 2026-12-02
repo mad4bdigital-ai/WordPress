@@ -50,7 +50,14 @@ function site_page($company,$uuid,$origin,$files) {
  );
  return array('manifest'=>$manifest,'receipt'=>$receipt);
 }
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-code-reconciliation.php';
+$plugins=dirname(__DIR__).'/wp-content/plugins';
+$core=$plugins.'/mad4b-site-control-plane/includes/class-mad4b-scp-company-code-reconciliation.php';
+$compat=$plugins.'/mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-code-reconciliation.php';
+if (($argv[1]??'')==='compat-first') require_once $compat;
+require_once $core;
+require_once $compat;
+test_code(realpath((new ReflectionClass('MAD4B_SCP_Company_Code_Reconciliation'))->getFileName())===realpath($core),
+ 'Canonical Core implementation must own reconciliation regardless of include order');
 $c='MAD4B_SCP_Company_Code_Reconciliation';
 $c::register_abilities();
 test_code(count($GLOBALS['code_abilities'])===2

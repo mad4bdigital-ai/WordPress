@@ -5,12 +5,10 @@
  * Version: 0.1.0-staging
  */
 defined('ABSPATH')||exit;
+require_once dirname(__DIR__,2).'/includes/wpml-design-sync-policy.php';
 final class MAD4B_WPML_Translation_Need_V1 {
- private static $memo=[];
  public static function ready(){
-  return wp_get_environment_type()==='staging'
-   && rtrim(home_url(),'/')==='https://tours.dev.mad4b.com'
-   && defined('ICL_SITEPRESS_VERSION');
+  return mad4b_wpml_native_available_v1();
  }
  private static function visible_key($key){
   if(preg_match('/(^_|^flex_|^grid_|^preset|^container_|^background_|^overlay|css|style|typography|font|alignment|padding|margin|border|background|position|transition|animation|query|source|taxonomy|slug|redirect|url$|icon|color|width|height|size|template|filter_id|listing_id|selected|default_value|class|attribute|html_tag)/i',$key))return false;
@@ -83,7 +81,7 @@ final class MAD4B_WPML_Translation_Need_V1 {
   }
  }
  public static function source($id){
-  $id=(int)$id;if(isset(self::$memo[$id]))return self::$memo[$id];
+  $id=(int)$id;
   $post=get_post($id);
   if(!$post)return new WP_Error('wpml_classify_post_not_found');
   $kind=$post->post_type;$texts=[];
@@ -109,7 +107,7 @@ final class MAD4B_WPML_Translation_Need_V1 {
   $classification=$texts?'translation_required':($shared_shortcode?'shared_dynamic_provider':($eligible_type
     && !$technical['shortcode_widgets'] && $technical['widget_count']>0
     ?'technical_only':'needs_render_review'));
-  return self::$memo[$id]=[
+  return [
    'classification'=>$classification,'source_post_id'=>$id,'type'=>$kind,
    'visible_literals'=>count($texts),'examples'=>array_slice($texts,0,12),
    'technical_evidence'=>$technical,
