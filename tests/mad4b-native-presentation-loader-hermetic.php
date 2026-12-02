@@ -101,6 +101,15 @@ if($case==='canonical_hub_geography'){
     $m->invoke(null,$legacy,$legacy,'destinations')!==[]||
     $m->invoke(null,['destinations'=>[['id'=>0],['id'=>'bad']]],['destinations'=>[['id'=>0],['id'=>'bad']]],'destinations')!==[])
     throw new RuntimeException('invalid geography evidence');
+ $mixed=['location_jet'=>[$term],'destinations'=>[['id'=>901,'slug'=>'canonical','parent'=>0]],'property-types'=>[$term],'unknown'=>[$term]];
+ $project=MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs($mixed,'properties');
+ if($project!==['property-types'=>[$term],'destinations'=>$mixed['destinations']])throw new RuntimeException('canonical operational projection');
+ if(!isset($mixed['location_jet']))throw new RuntimeException('source evidence changed');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs($legacy,'properties')!==[])throw new RuntimeException('legacy relabel');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs(['destinations'=>[$term,$term]],'properties')!==[])throw new RuntimeException('ambiguous duplicate terms');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs(['destinations'=>[]],'properties')!==[])throw new RuntimeException('empty set evidence');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs($mixed,'unknown')!==[])throw new RuntimeException('unknown type');
+ if(MAD4B_Hub_Source_Import_V1::canonical_taxonomy_refs(['destinations'=>[['id'=>'789','slug'=>'bad','parent'=>0]]],'properties')!==[])throw new RuntimeException('invalid IDs');
  echo 'CANONICAL_HUB_GEOGRAPHY_PASS'.PHP_EOL;exit;
 }
 if($case==='canonical_rate_origin'){
