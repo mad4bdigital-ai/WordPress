@@ -1,5 +1,6 @@
 <?php
 define( 'ABSPATH', '/tmp' );
+define('WP_PLUGIN_DIR',dirname(__DIR__).'/wp-content/plugins');
 $GLOBALS['allowed'] = false;
 $GLOBALS['calls'] = 0;
 $GLOBALS['abilities'] = array();
