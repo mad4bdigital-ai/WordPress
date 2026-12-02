@@ -1,6 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-choice-storage-codec.php';
+require_once __DIR__.'/class-repeater-projection-save.php';
 /** Native single-select repeater enhancement; registered contracts are server-owned. */
 final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
     const ACTION='mad4b_jetengine_row_options';
@@ -118,11 +119,37 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
         $owner=(int)$owner;
         if(!current_user_can('edit_post',$owner))return;
         foreach(self::registry($owner)['guarded_groups'] as $group=>$unused){
+            // Opt-in contracts only. The native provider remains the writer.
+            add_filter('cx_post_meta/pre_process_key/'.$group,static function($processed,$id,$key,$field,$instance)use($owner,$group,$provider){
+                if($processed||(int)$id!==$owner||$key!==$group||$instance!==$provider)return $processed;
+                return self::process_separate($owner,$group,$field,$provider);
+            },PHP_INT_MAX,5);
             add_action('cx_post_meta/before_save_meta/'.$group,static function($id,$value,$key,$field,$instance)use($owner,$group,$provider){
                 if((int)$id!==$owner||$key!==$group||$instance!==$provider)return;
                 self::native_preflight($owner,$group,$value);
             },PHP_INT_MAX,5);
         }
+    }
+    public static function process_separate(int $owner,string $group,array $field,$provider): bool {
+        if(empty($field['save_separate']))return false;
+        $enabled=false;
+        foreach(self::registry($owner)['contracts'] as $r)if($r['group']===$group&&($r['transactional_projection']??false)===true&&($r['validate_save']??false)===true)$enabled=true;
+        if(!$enabled)return false;
+        // A missing input is not proof the user intended to clear the group.
+        if(!array_key_exists($group,$_POST))return true;
+        $manager=function_exists('jet_engine')?(jet_engine()->meta_boxes??null):null;
+        $registered=is_object($manager)&&is_callable([$manager,'get_meta_fields_for_object'])?$manager->get_meta_fields_for_object(get_post_type($owner)):null;
+        if(!is_array($registered)||!is_callable([$provider,'sanitize_meta']))$result=new WP_Error('row_projection_native_definition_unavailable');
+        else{
+            $names=array_column($registered,'name');
+            $value=$_POST[$group]===''?false:$provider->sanitize_meta($group,$_POST[$group]);
+            $result=MAD4B_JetEngine_Repeater_Projection_Save_V1::execute($owner,$group,$field,$value,$provider,$names);
+        }
+        if(is_wp_error($result)){
+            do_action('mad4b/jetengine/reactive_row_save_rejected',$owner,$group,$result->get_error_code());
+            wp_die('Dependent repeater save failed. Reload before retrying.','Invalid dependent choices',['response'=>422,'back_link'=>true]);
+        }
+        return true;
     }
     public static function native_preflight(int $owner,string $group,$value): void {
         $stored=get_post_meta($owner,$group,false);
@@ -192,7 +219,7 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
         $contracts=self::contracts($owner);if(!$contracts)return;
         $public=[];
         foreach($contracts as $key=>$r)$public[]=['key'=>$key,'group'=>$r['group'],'field'=>$r['field'],'selector'=>$r['selector']];
-        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.4',true);
+        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.5',true);
         wp_localize_script('mad4b-reactive-row-options','MAD4BReactiveRowOptions',['url'=>admin_url('admin-ajax.php'),'action'=>self::ACTION,'nonce'=>wp_create_nonce(self::ACTION),'owner'=>$owner,'contracts'=>$public]);
     }
     public static function resolve(int $owner,string $key,$selected) {
