@@ -343,6 +343,21 @@
           },
           "independent_readback": "PR 1113 mergeable=true, draft=true; GitHub compare shows no divergence from current parent. No additional merge needed.",
           "next_action": "Preserve synchronized baseline; remaining historical untracked inventory not resolved."
+        },
+        {
+          "candidate_sha": "0236c3e348541aacebceba4aee8ab3c355885200",
+          "tree_sha": "c4d958aaacb9be0a6a3ac32beee3890cac78561e",
+          "observed_parent_sha": "064c5fdfd9f9167e9c9fb7c6423608952a084440",
+          "scope": "Disjoint exact-blob parent synchronization",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 2,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 8
+          },
+          "independent_readback": "GitHub compare confirms parent ancestry, eight child paths retained; mergeable reported false at last observation despite ancestry; no conflict diagnosis inferred.",
+          "next_action": "Preserve synchronized baseline; historical workspace inventory still outstanding."
         }
       ],
       "blocker": null,
@@ -500,9 +515,25 @@
           ],
           "blocker": "No full repository fixture or exact-head CI execution observed in this turn. Prior reduced-harness results are not independently reproduced here. Do not treat them as certification.",
           "next_action": "Execute original fixture in approved runner, review exact source blobs only after actual evidence; no governance relaxation."
+        },
+        {
+          "candidate_sha": "0236c3e348541aacebceba4aee8ab3c355885200",
+          "scope": "CI trigger diagnosis and historical run verification",
+          "result_counts": {
+            "functional_runs_at_previous_head": 0,
+            "historical_branch_runs": 2,
+            "historical_reaper_runs": 2,
+            "full_fixture_runs_this_turn": 0
+          },
+          "historical_runs": [
+            46926689660,
+            46926070394
+          ],
+          "source_review": "Company runtime workflow is path-filtered; stacked child delta contains only closure docs and managed-skills/recovery source/tests, so inherited native presentation changes need explicit eligible execution or parent CI. Production Readiness Matrix declares unfiltered pull_request. Reaper source excludes matching current head; actual reason for missing functional runs remains unconfirmed.",
+          "next_action": "Use an authorized exact-head runner or existing workflow_dispatch entrypoint when available; validate original lease fixtures, then add technical source reviews. Do not manipulate checks or mark PASS from historical reaper jobs."
         }
       ],
-      "blocker": "Full repository fixture/CI evidence unavailable; GitHub current candidate and parent check-runs total_count=0. Two modified managed-skills source blobs await exact review after original regression execution.",
+      "blocker": "No functional CI on observed current head. Available connector exposes retry of existing runs, not workflow dispatch. Repository Actions permissions/workflow-state API unavailable via connector. Prior remote execution refusal remains; no bypass attempted.",
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
@@ -685,6 +716,27 @@
           "receipt_digest": "sha256:1a9e3b8bed2199f82173dea2a1a3f36e2740f015149054132c5cccc0deed6153",
           "independent_readback": "Local git hash-object equals GitHub source blobs for three complete files; six PHP processes returned zero; no full-repository or WordPress integration execution.",
           "next_action": "Execute full exact repository fixture plus mixed-version integration; retain O01 OPEN."
+        },
+        {
+          "candidate_sha": "0236c3e348541aacebceba4aee8ab3c355885200",
+          "scope": "Parent CI fixture enrollment and package source registration, not execution",
+          "changed_paths": [
+            ".github/workflows/mad4b-company-runtime-capability-contract.yml",
+            "ops/company-code-release-v1/catalog/mad4b-release-components.json"
+          ],
+          "source_blobs": [
+            "0b056c6fcec4dfc5d9e754777a70aa9a0108a280",
+            "9dc20d71ae474e27e8019dc8a135059021d1c0c8"
+          ],
+          "result_counts": {
+            "hierarchy_modes": 3,
+            "destination_tag_modes": 5,
+            "taxonomy_tag_modes": 6,
+            "php_matrix_versions": 2,
+            "planned_fixture_invocations": 28,
+            "executed_fixture_invocations_this_turn": 0
+          },
+          "next_action": "Obtain exact-head functional CI evidence; no live acceptance inferred."
         }
       ],
       "blocker": null,
