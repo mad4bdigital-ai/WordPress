@@ -1,7 +1,10 @@
 // Separate active diagnostic mode; never produces acceptance certification.
 import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
+import {createDiagnosticPostPolicy,forwardDiagnosticPost} from './diagnostic-post-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
+import {captureNavigationHTML,observeRawHTML} from './raw-html-observation.mjs';
+import {installHierarchyObserver,collectHierarchyState,hierarchyStatus,hierarchyResponseStatus,hierarchyParentStatus} from './filter-hierarchy-observation.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus, filterSemanticCoverageStatus} from './filter-event-observation.mjs';
@@ -145,16 +148,23 @@ export function collectComponentInstances(maxInstances=1000){
  }
  return {contract:'mad4b.presentation-component-observation.v1',complete:rows.length===nodes.length&&rows.every(x=>x.identity_complete),total:nodes.length,instances:rows};
 }
-export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000}){
+export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000,readPostGrant}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
+ const postPolicy=createDiagnosticPostPolicy({target:target.href,grant:readPostGrant,env});
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
  const blocked=new Set();const ajax=ajaxLifecycle(target.origin);
  try{
   if(typeof context.routeWebSocket!=='function')throw Error('runtime_websocket_boundary_unavailable');
   await context.routeWebSocket('**/*',s=>s.close());
-  await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow){blocked.add(r);ajax.blocked(r);return route.abort('blockedbyclient');}return route.continue();});
+  await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow&&decision.allow&&r.method()==='POST'){
+   let admission;try{admission=postPolicy.admit({url:r.url(),method:r.method(),resourceType:r.resourceType(),
+    mainFrame:r.frame()===page.mainFrame(),body:r.postData(),headers:await r.allHeaders(),redirected:!!r.redirectedFrom()});}catch{}
+   if(admission?.allow)return forwardDiagnosticPost(route);
+  }
+  if(!allow){blocked.add(r);ajax.blocked(r);return route.abort('blockedbyclient');}return route.continue();});
   await context.addInitScript(installFilterEventObserver);
+  await context.addInitScript(installHierarchyObserver);
   await context.addInitScript(installDirectListingTransportObserver);
   const page=await context.newPage();
   page.on('pageerror',e=>out.add('javascript','pageerror','error:'+digest(e.name||'Error')));
@@ -165,6 +175,7 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   page.on('requestfailed',r=>{ajax.end(r,true);if(!blocked.has(r))out.add('network','request_failed',resourceComponent(r.url()));});
   try{const cdp=await context.newCDPSession(page);await cdp.send('Audits.enable');cdp.on('Audits.issueAdded',({issue})=>{const detail=Object.values(issue.details||{})[0]||{};out.add('devtools',issue.code,resourceComponent(detail.sourceCodeLocation?.url||detail.url));});}catch{out.add('observer','devtools_unavailable','page','unknown');}
   const response=await page.goto(target.href,{waitUntil:'domcontentloaded',timeout:30000});if(page.url()!==target.href||!response?.ok())return out.packet();
+  const rawHTML=await captureNavigationHTML(response,target.href);
   const carouselSnapshot=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.swiper,.swiper-container,.jet-listing-grid__items')).filter(e=>e.swiper&&e.getBoundingClientRect().height>0).map(e=>{const s=e.swiper;return {id:e.closest('[data-id]')?.getAttribute('data-id')||'',index:s.realIndex,enabled:s.params?.autoplay?.enabled===true,running:s.autoplay?.running===true,paused:s.autoplay?.paused===true,delay:Number(s.params?.autoplay?.delay||0),slides:s.slides?.length||0,locked:!!s.isLocked,loop:!!s.params?.loop,end:!!s.isEnd,stop:!!s.params?.autoplay?.stopOnLastSlide};}).filter(x=>x.id));
   await page.waitForTimeout(1500);
   const before=await carouselSnapshot();
@@ -192,6 +203,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const componentInstances=await page.evaluate(collectComponentInstances,1000);
   const observedContext=await page.evaluate(()=>({language:document.documentElement.lang||null,viewport:{width:innerWidth,height:innerHeight}}));
   componentInstances.context={...observedContext,phase:probeInteractions?'post_interaction_observation':'initial_observation'};
+  componentInstances.raw_html=await observeRawHTML(page,rawHTML);
+  out.add('source','raw_navigation_evidence','page',componentInstances.raw_html.complete?'passed':'unknown');
   const templateEvidence=await page.evaluate(()=>{
     const marker=document.querySelectorAll('#mad4b-elementor-location-evidence');
     if(marker.length!==1)return null;
@@ -209,7 +222,18 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
       return {evidence,actual};
     }catch{return null;}
   });
-  if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
+  const alignment=componentInstances.raw_html.location_alignment;
+  if(alignment&&alignment.status!=='not_applicable')out.add('source','native_location_source_dom_alignment','page',alignment.status);
+  // Preserve the existing parity channel, but do not call a client-side
+  // transition a native rendering defect.
+  if(alignment?.receipt_bound){
+   for(const row of alignment.locations){
+    const status=['CONSISTENT','NATIVE_EMPTY'].includes(row.state)?'passed':
+      ['NATIVE_PRINT_DIFFERS','SOURCE_MARKER_DIFFERS'].includes(row.state)?'failed':'unknown';
+    out.add('elementor','elementor_location_template_parity',row.location,status);
+   }
+  }else if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))
+   out.add('elementor',check.kind,check.component,alignment?'unknown':check.status);
   const elementorDocuments=await observeElementorDocuments(page);
 
   const filterProviders=await page.evaluate(collectFilterProviderState,250);
@@ -226,6 +250,14 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const effectStatus=filterIndexerEffectStatus(indexerRules);
   if(effectStatus!=='not_applicable')out.add('filter','native_indexed_rule_effect','page',effectStatus);
   componentInstances.filter_indexer_rules=indexerRules;
+  const hierarchy=await page.evaluate(collectHierarchyState,250);
+  const hierarchyVerdict=hierarchyStatus(hierarchy);
+  if(hierarchyVerdict!=='not_applicable')out.add('filter','native_hierarchy_consistency','page',hierarchyVerdict);
+  const hierarchyResponse=hierarchyResponseStatus(hierarchy);
+  if(hierarchyResponse!=='not_observed')out.add('filter','native_hierarchy_response_parity','page',hierarchyResponse);
+  const hierarchyParent=hierarchyParentStatus(hierarchy);
+  if(hierarchyParent!=='not_observed')out.add('filter','native_hierarchy_parent_binding','page',hierarchyParent);
+  componentInstances.filter_hierarchy=hierarchy;
   const filterEvents=await page.evaluate(collectFilterEvents);
   const eventStatus=filterEventStatus(filterEvents);
   if(eventStatus!=='not_observed')out.add('filter','native_filter_event_sequence','page',eventStatus);
@@ -272,6 +304,6 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   else if(ajaxState.state==='network_complete')out.add('ajax','ajax_network_failure','page','passed');
   if(ajaxState.pending||ajaxState.blocked)out.add('ajax','ajax_lifecycle_unresolved','page','unknown');
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:alignment?.receipt_bound?componentInstances.raw_html.native_source.evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

@@ -710,6 +710,120 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;delete globalThis.getComputedStyle;}
 console.log('PASS indexer CSS suppression, pointer override, inherited visibility, select control and unresolved marker');
 
+import {installHierarchyObserver,collectHierarchyState,hierarchyStatus,hierarchyResponseStatus,hierarchyParentStatus} from './filter-hierarchy-observation.mjs';
+function hierarchyFixture(withTransport=false){
+ const listeners=new Map(),channels=new Map(),bus={subscribe:(event,cb)=>channels.set(event,cb)};
+ const nodes=[{tagName:'SELECT',isConnected:true,value:'parent'},{tagName:'SELECT',isConnected:true,value:''}];
+ const instance={isHierarchy:true,filterId:42,filters:[]};
+ instance.filters=nodes.map((node,depth)=>({isHierarchy:true,provider:'jet-engine',queryId:'default',depth,
+  hierarchicalInstance:instance,dataValue:node.value,$filter:{hasClass:()=>false},$select:{toArray:()=>[node]}}));
+ instance.lastFilter=instance.filters[1];
+ globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':{filters:instance.filters}}}};
+ globalThis.document={addEventListener:(event,cb)=>listeners.set(event,cb),querySelector:()=>null};
+ const transportEvents=new Map();
+ if(withTransport){
+  window.jQuery=()=>({on:(event,cb)=>transportEvents.set(event,cb)});
+  for(const level of instance.filters){
+   level.queryVar='destinations';
+   Object.defineProperty(level,'data',{get(){return this.dataValue;}});
+  }
+ }
+ installHierarchyObserver();listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();
+ return {instance,nodes,update:(data={private:'not-exported'})=>channels.get('hierarchyFilters/updateLevels')(instance,data),
+ end:()=>channels.get('hierarchyFilters/levelsUpdated')(42),
+ send:(value='parent',status=200)=>{
+  const callbacks=[],xhr={status,done(cb){callbacks.push(cb);return this;}};
+  const data=new URLSearchParams({action:'jet_smart_filters_get_hierarchy_level',filter_id:'42',depth:'1',
+    'values[0][tax]':'destinations','values[0][value]':value}).toString();
+  transportEvents.get('ajaxSend.mad4bHierarchy')({},xhr,{data});
+  return {finish:response=>{for(const cb of callbacks)cb(response,'success',xhr);}};
+ }};
+}
+try{
+ let h=hierarchyFixture();
+ assert.equal(hierarchyStatus(collectHierarchyState()),'passed');
+ h.update();assert.equal(hierarchyStatus(collectHierarchyState()),'unknown');
+ h.end();assert.equal(hierarchyStatus(collectHierarchyState()),'passed');
+ h.nodes[1].value='stale-child';
+ assert.equal(hierarchyStatus(collectHierarchyState()),'failed');
+ assert(!JSON.stringify(collectHierarchyState()).includes('stale-child'));
+ h.instance.filters[1].$filter.hasClass=()=>true;
+ assert.equal(hierarchyStatus(collectHierarchyState()),'unknown');
+ h=hierarchyFixture();h.update();h.update();h.end();h.end();
+ assert.equal(collectHierarchyState().events.ambiguous,1);
+ assert.equal(hierarchyStatus(collectHierarchyState()),'unknown');
+ h=hierarchyFixture();h.end();
+ assert.equal(collectHierarchyState().events.orphan,1);
+ h=hierarchyFixture();h.instance.filters[1].depth=0;
+ assert.equal(collectHierarchyState().unresolved,1);
+ h=hierarchyFixture();window.JetSmartFilters.filterGroups={};document.querySelector=()=>({});
+ assert.equal(hierarchyStatus(collectHierarchyState()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native hierarchical registry, selected value drift, pending, ambiguous and orphan completion');
+
+
+function hierarchyResponseFixture(){
+ const h=hierarchyFixture();
+ const option=value=>({value,hasAttribute:key=>key==='value'});
+ const expected=[option(''),option('child-a'),option('child-b')];
+ h.nodes[1].querySelectorAll=()=>expected;
+ document.createElement=tag=>{
+  assert.equal(tag,'template');
+  return {content:{querySelectorAll:()=>[{querySelectorAll:()=>expected}]}};
+ };
+ return {...h,expected,option};
+}
+try{
+ let h=hierarchyResponseFixture();
+ assert.equal(hierarchyResponseStatus(collectHierarchyState()),'not_observed');
+ h.update({level_1:'<select>fixture</select>'});
+ assert.equal(hierarchyResponseStatus(collectHierarchyState()),'unknown');
+ h.end();
+ assert.equal(hierarchyResponseStatus(collectHierarchyState()),'passed');
+ assert(!JSON.stringify(collectHierarchyState()).includes('child-a'));
+ h=hierarchyResponseFixture();
+ h.nodes[1].querySelectorAll=()=>[...h.expected].reverse();
+ h.update({level_1:'<select>fixture</select>'});h.end();
+ assert.equal(hierarchyResponseStatus(collectHierarchyState()),'failed');
+ h=hierarchyResponseFixture();
+ h.update({level_99:'<select>fixture</select>'});h.end();
+ assert.equal(hierarchyResponseStatus(collectHierarchyState()),'unknown');
+ h=hierarchyResponseFixture();
+ h.update({level_0:'<select>fixture</select>'});h.end();
+ assert.equal(hierarchyResponseStatus(collectHierarchyState()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native hierarchy response option parity, order, invalid depth, root-only and privacy');
+
+
+try{
+ let h=hierarchyFixture(true);
+ const response={success:true,data:{level_1:'fixture'}};
+ const first=h.send();first.finish(response);h.update(response.data);h.end();
+ assert.equal(hierarchyParentStatus(collectHierarchyState()),'passed');
+ assert(!JSON.stringify(collectHierarchyState()).includes('parent"'));
+ h=hierarchyFixture(true);
+ const stale=h.send();
+ h.instance.filters[0].dataValue='new-parent';h.nodes[0].value='new-parent';
+ h.send('new-parent');
+ stale.finish(response);h.update(response.data);h.end();
+ assert.equal(hierarchyParentStatus(collectHierarchyState()),'failed');
+ h=hierarchyFixture(true);
+ const request=h.send();request.finish(response);
+ h.instance.filters[0].dataValue='new-parent';h.nodes[0].value='new-parent';
+ h.update(response.data);h.end();
+ assert.equal(hierarchyParentStatus(collectHierarchyState()),'failed');
+ h=hierarchyFixture(true);
+ h.send().finish(response);h.update({...response.data});h.end();
+ assert.equal(hierarchyParentStatus(collectHierarchyState()),'unknown');
+ h=hierarchyFixture(true);
+ h.send('foreign-parent').finish(response);h.update(response.data);h.end();
+ assert.equal(hierarchyParentStatus(collectHierarchyState()),'unknown');
+ h=hierarchyFixture(true);
+ h.send('parent',500).finish(response);h.update(response.data);h.end();
+ assert.equal(hierarchyParentStatus(collectHierarchyState()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native hierarchy parent binding, stale generations, changed parent, foreign selection and response identity');
+
 function generationFixture(){
  const f=filterEventFixture(),ajax=new Map();
  window.jQuery=()=>({on:(name,cb)=>ajax.set(name,cb)});
@@ -828,3 +942,63 @@ try{
  }
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS observed filter page coverage, scope change, receipt mismatch, missing pages, replay, reset and later DOM mutation');
+
+// Native index repair dispatch must wait for exact origin acknowledgment,
+// use server-owned viewport scope and never downgrade to legacy coverage.
+{
+ const page='https://target.example/native-repair/';
+ const view={width:1280,height:900};
+ const plan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'a'.repeat(64),viewports:[view]};
+ const barrier=Date.now()-2000;
+ const base={reason:'native_index_repaired',object_id:0,generation:'repair-g',requested_at:new Date(barrier-10000).toISOString()};
+ const ready={...base,origin_pending:false,origin_acknowledged_ms:barrier,origin_path_count:1};
+ const repairScope='c'.repeat(64);
+ let scans=0,impacts=0;
+ const execute=(item,viewportPlan=plan)=>consumeRechecks({endpoint,authorization:'test',
+  fetchImpl:async url=>({ok:true,json:async()=>{
+   if(url.includes('browser-impact')){impacts++;return {pages:[page],total:1,complete:true,next_cursor:null,scope_digest:repairScope,...(viewportPlan?{viewport_plan:viewportPlan}:{})};}
+   return {contract:'mad4b.browser-recheck-queue.v1',...(viewportPlan?{viewport_plan:viewportPlan}:{}),requests:{repair:item}};
+  }}),
+  run:async opts=>{
+   scans++;assert.equal(opts.recheck.generation,'repair-g');assert.equal(opts.recheck.scope_digest,repairScope);
+   assert.deepEqual(opts.recheck.viewport,view);assert.equal(opts.targetUrl,page);
+   return {receipt:{recheck_acknowledged:true,recheck_closed:true}};
+  }});
+ assert.equal((await execute({...base,origin_pending:true}))[0].status,'pending_origin_acknowledgment');
+ assert.equal((await execute({...base,origin_pending:false}))[0].status,'pending_origin_acknowledgment');
+ assert.equal(scans,0);assert.equal(impacts,0);
+ assert.equal((await execute(ready,null))[0].status,'pending_viewport_inventory');
+ assert.equal(scans,0);
+ assert.equal((await execute(ready))[0].status,'completed');
+ assert.equal(scans,1);
+ assert.equal((await execute({...ready,origin_path_count:0}))[0].status,'pending_origin_acknowledgment');
+ const old={page,device:'viewport-1280x900',status:'passed',viewport_digest:plan.digest,captured_at:new Date(barrier-1).toISOString()};
+ assert.equal((await execute({...ready,scope_digest:repairScope,observed_contexts:{old}}))[0].status,'completed');
+ assert.equal(scans,2,'old progress cannot suppress fresh probe');
+ console.log('PASS native repair queue waits for origin acknowledgment, requires native viewport plan and consumes exact repair generation');
+}
+
+// Bound an individual repair queue cycle using the existing provider contract.
+{
+ const pages=['https://target.example/a/','https://target.example/b/','https://target.example/c/'];
+ const view={width:1280,height:900},plan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'e'.repeat(64),viewports:[view]};
+ const scope='f'.repeat(64),barrier=Date.now()-2000;
+ const base={reason:'native_index_repaired',object_id:0,generation:'repair-budget',origin_pending:false,
+  origin_acknowledged_ms:barrier,origin_path_count:3,requested_at:new Date(barrier-1000).toISOString(),scope_digest:scope};
+ const seen=[],observations={};
+ const cycle=()=>consumeRechecks({endpoint,authorization:'test',maxRepairContexts:2,
+  fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+   {pages,total:3,complete:true,next_cursor:null,scope_digest:scope,viewport_plan:plan}:
+   {contract:'mad4b.browser-recheck-queue.v1',viewport_plan:plan,requests:{repair:{...base,observed_contexts:{...observations}}}}}),
+  run:async opts=>{
+   seen.push(opts.targetUrl);
+   observations[opts.targetUrl]={page:opts.targetUrl,device:'viewport-1280x900',viewport_digest:plan.digest,captured_at:new Date().toISOString(),status:'passed'};
+   return {receipt:{recheck_acknowledged:true,recheck_closed:Object.keys(observations).length===3}};
+  }});
+ const first=await cycle();
+ assert.equal(first[0].status,'pending_execution_budget');
+ assert.equal(first[0].required_contexts,3);assert.deepEqual(seen,pages.slice(0,2));
+ const second=await cycle();
+ assert.equal(second[0].status,'completed');assert.deepEqual(seen,pages);
+ console.log('PASS bounded repair queue cycle, durable context progress and resume without repeated probes');
+}

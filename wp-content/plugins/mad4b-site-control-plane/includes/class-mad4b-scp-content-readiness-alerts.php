@@ -45,6 +45,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('jet-engine/listings/ajax/load-more',[MAD4B_SCP_Native_Query_Consumers::class,'register_load_more'],PHP_INT_MAX);
         add_action('jet-smart-filters/render/ajax/before',[MAD4B_SCP_Native_Query_Consumers::class,'register_filter_render'],PHP_INT_MAX,4);
         add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
+        add_action('wp_footer',array(__CLASS__,'browser_emit_response_freshness'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
         // Direct native metadata writes need not fire save_post. Exclude generated
@@ -72,9 +73,13 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('set_object_terms',array(__CLASS__,'browser_object_terms_changed'),100,6);
         add_action('upgrader_process_complete',array(__CLASS__,'browser_upgrade_changed'),100,2);
         add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
+        add_action('mad4b_native_index_cache_retry',[self::class,'retry_index_cache_cron'],10,1);
+        add_action('mad4b_native_index_cache_watchdog',[self::class,'index_cache_watchdog']);
+        add_action('init',[self::class,'ensure_index_cache_recovery_schedule'],35);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
         MAD4B_SCP_Content_Completeness::boot();
         MAD4B_SCP_Native_Presentation_Adapters::register();
+        MAD4B_SCP_Native_Index_Calculation::register();
     }
     private static $browser_frontend_locations=[];
     private static $browser_frontend_registered=false;
@@ -151,6 +156,22 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         // private content or writes are exposed by this diagnostic-only marker.
         $json=wp_json_encode(['contract'=>'mad4b.elementor-location-evidence.v1','rendered_at'=>gmdate('c'),'locations'=>self::$browser_frontend_locations],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         if(is_string($json))echo '<script type="application/json" id="mad4b-elementor-location-evidence">'.$json.'</script>';
+    }
+    /** Public origin-render receipt. A full-page cached copy retains its
+     * original request start, even when delivered after an invalidation. */
+    public static function browser_emit_response_freshness():void {
+        if(is_admin()||is_preview()||is_feed()||is_404()||is_user_logged_in()||
+            ($_SERVER['REQUEST_METHOD']??'')!=='GET'||!empty($_GET))return;
+        $uri=$_SERVER['REQUEST_URI']??null;$start=$_SERVER['REQUEST_TIME_FLOAT']??null;
+        if(!is_string($uri)||!str_starts_with($uri,'/')||str_starts_with($uri,'//')||
+            str_contains($uri,'?')||str_contains($uri,'#')||strlen($uri)>500||
+            (!is_float($start)&&!is_int($start))||$start<=0)return;
+        $started=(int)floor($start*1000);$rendered=(int)floor(microtime(true)*1000);
+        if($started>$rendered||$rendered-$started>300000)return;
+        $marker=['contract'=>'mad4b.origin-response-freshness.v1','path_digest'=>hash('sha256',$uri),
+            'request_started_ms'=>$started,'rendered_ms'=>$rendered];
+        $json=wp_json_encode($marker,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        if(is_string($json))echo '<script type="application/json" id="mad4b-origin-response-freshness">'.$json.'</script>';
     }
     const BROWSER_QUEUE='mad4b_browser_recheck_queue_v1';
     /** Native provider identity, not guessed post type names or numeric IDs. */
@@ -312,9 +333,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     public static function browser_upgrade_changed($upgrader,$extra) {
         if(in_array($extra['type']??'',['plugin','theme','core'],true))self::queue_browser_recheck('runtime_changed',0);
     }
-    public static function queue_browser_recheck($reason='manual',$object_id=0,$resource_root=null) {
+    public static function queue_browser_recheck($reason='manual',$object_id=0,$resource_root=null,&$queued_generation=null) {
+        $queued_generation=null;
         $reason=sanitize_key($reason);$object_id=absint($object_id);
-        if(!$reason)return false;
+        if(!$reason||($reason==='native_index_repaired'&&$object_id!==0))return false;
         // Each event has its own generation; an old worker cannot acknowledge a newer event.
         global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
@@ -323,6 +345,22 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $key=hash('sha256',$reason.'|'.$object_id);
             $previous=$queue[$key]??null;
             $queue[$key]=['reason'=>$reason,'object_id'=>$object_id,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+            if($reason==='native_index_repaired'){
+                $queue[$key]['origin_pending']=true;
+                // Preserve every outstanding dependency if a new repair
+                // supersedes a generation. Never silently trim the scope.
+                $old=$previous['cache_recovery']['dependencies']??[];
+                if($resource_root!==null){
+                    if(!current_user_can('manage_options')||!is_array($resource_root))return false;
+                    $deps=self::index_recovery_dependencies(array_merge($old,$resource_root));
+                    if($deps===null)return false;
+                    $queue[$key]['cache_recovery']=['dependencies'=>$deps,'attempts'=>0,'next_retry_at'=>time(),'state'=>'pending'];
+                }elseif($old){
+                    // A caller without a fresh scope cannot supersede
+                    // a previously qualified recovery.
+                    return false;
+                }
+            }
             // These roots are diagnostic hints. Preserve broad legacy impact
             // inventory and never reinterpret a Query ID as a WordPress post.
             $families=['query_definition_changed'=>['query'],'listing_definition_changed'=>['listing','component'],'smart_filter_definition_changed'=>['smart_filter']];
@@ -343,11 +381,168 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }
 
             // Retain a site-wide invalidation rather than silently dropping work on overflow.
-            if(count($queue)>500)$queue=['sitewide'=>['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')]];
+            if(count($queue)>500){
+                $pending=array_filter($queue,static fn($row)=>($row['reason']??null)==='native_index_repaired');
+                $queue=['sitewide'=>['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')]]+$pending;
+            }
             update_option(self::BROWSER_QUEUE,$queue,false);
+            $ok=(array)get_option(self::BROWSER_QUEUE,[])===$queue;
+            if($ok)$queued_generation=$queue[$key]['generation']??null;
+            return $ok;
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
+    private static function index_recovery_dependencies(array $deps):?array {
+        $set=[];
+        foreach($deps as $dep){
+            if(!is_string($dep)||strlen($dep)>190||
+                !preg_match('/^(?:post|template|listing|query_id):[1-9][0-9]*$|^(?:query_pt|query_taxonomy):[a-z0-9_-]+$|^(?:term|query_tax):[a-z0-9_-]+:[1-9][0-9]*$/D',$dep))return null;
+            $set[$dep]=true;
+        }
+        // Native cache owner uses this bound; no overflow/global purge.
+        if(!$set||count($set)>160)return null;
+        $keys=array_keys($set);sort($keys,SORT_STRING);return $keys;
+    }
+
+    /** Site policy may tune the retry interval; invalid policy values
+     * retain conservative defaults. No environment-specific gate. */
+    public static function index_cache_retry_policy():array {
+        $raw=get_option(self::POLICY,[]);
+        $raw=is_array($raw)?($raw['index_cache_recovery']??[]):[];
+        $raw=is_array($raw)?$raw:[];
+        $int=static fn($key,$default,$min,$max)=>is_int($raw[$key]??null)&&$raw[$key]>=$min&&$raw[$key]<=$max?$raw[$key]:$default;
+        $base=$int('base_seconds',30,10,3600);
+        $cap=max($base,$int('max_seconds',3600,30,86400));
+        return ['base_seconds'=>$base,'max_seconds'=>$cap,'watchdog_seconds'=>$int('watchdog_seconds',300,30,3600)];
+    }
+
+    /** A separate native cron event recovers a missing single-event retry.
+     * Ordinary public GET requests neither enqueue nor execute recovery. */
+    public static function ensure_index_cache_recovery_schedule():bool {
+        if(!current_user_can('manage_options')&&!(function_exists('wp_doing_cron')&&wp_doing_cron()))return false;
+        $item=((array)get_option(self::BROWSER_QUEUE,[]))[hash('sha256','native_index_repaired|0')]??null;
+        if(($item['origin_pending']??null)!==true||!is_string($item['generation']??null)||
+            !is_array($item['cache_recovery']??null))return false;
+        $policy=self::index_cache_retry_policy();
+        $hook='mad4b_native_index_cache_watchdog';
+        // Arm watchdog first, so a failed retry schedule remains recoverable.
+        $watchdog=wp_next_scheduled($hook,[])!==false||
+            wp_schedule_single_event(time()+$policy['watchdog_seconds'],$hook,[],true)===true||
+            wp_next_scheduled($hook,[])!==false;
+        $retry=self::schedule_index_cache_retry($item['generation']);
+        return $watchdog&&$retry;
+    }
+
+    public static function index_cache_watchdog():void {
+        if(!function_exists('wp_doing_cron')||!wp_doing_cron())return;
+        self::ensure_index_cache_recovery_schedule();
+    }
+
+    /** Retain a verified post-repair scope in the existing recheck queue.
+     * Cron receives only its generation, not arbitrary dependency inputs. */
+    public static function schedule_index_cache_retry(string $generation):bool {
+        if(!current_user_can('manage_options')&&!(function_exists('wp_doing_cron')&&wp_doing_cron()))return false;
+        $item=((array)get_option(self::BROWSER_QUEUE,[]))[hash('sha256','native_index_repaired|0')]??null;
+        $recovery=$item['cache_recovery']??null;
+        if(($item['generation']??null)!==$generation||($item['origin_pending']??null)!==true||
+            !is_array($recovery)||!is_int($recovery['next_retry_at']??null))return false;
+        $args=[$generation];
+        if(wp_next_scheduled('mad4b_native_index_cache_retry',$args)!==false)return true;
+        $scheduled=wp_schedule_single_event(max(time()+1,$recovery['next_retry_at']),'mad4b_native_index_cache_retry',$args,true);
+        return $scheduled===true||wp_next_scheduled('mad4b_native_index_cache_retry',$args)!==false;
+    }
+
+    public static function retry_index_cache_cron($generation):void {
+        if(!is_string($generation)||!function_exists('wp_doing_cron')||!wp_doing_cron())return;
+        self::retry_index_cache($generation);
+    }
+
+    /** Idempotent with respect to repaired content: only cache invalidation
+     * is replayed. The native owner may increment an epoch again. */
+    public static function retry_index_cache(string $generation):array {
+        $result=['state'=>'NOT_ADMITTED','index_rewritten'=>false,'origin_barrier_recorded'=>false,'retry_scheduled'=>false,'closed'=>false];
+        if(!current_user_can('manage_options')&&!(function_exists('wp_doing_cron')&&wp_doing_cron()))return $result;
+        global $wpdb;
+        $worker='mad4b_index_cache_retry_'.get_current_blog_id();$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$worker))!==1)
+            return array_replace($result,['state'=>'BUSY','retry_scheduled'=>self::schedule_index_cache_retry($generation)]);
+        try{
+            $key=hash('sha256','native_index_repaired|0');
+            if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)
+                return array_replace($result,['state'=>'QUEUE_BUSY','retry_scheduled'=>self::schedule_index_cache_retry($generation)]);
+            try{
+                $queue=(array)get_option(self::BROWSER_QUEUE,[]);$item=$queue[$key]??null;$recovery=$item['cache_recovery']??null;
+                if(($item['generation']??null)!==$generation||($item['origin_pending']??null)!==true||!is_array($recovery))
+                    return array_replace($result,['state'=>'SUPERSEDED_OR_UNAVAILABLE']);
+                $deps=self::index_recovery_dependencies((array)($recovery['dependencies']??[]));
+                if($deps===null||$deps!==$recovery['dependencies'])return array_replace($result,['state'=>'SCOPE_UNQUALIFIED']);
+                if(($recovery['next_retry_at']??PHP_INT_MAX)>time())
+                    return array_replace($result,['state'=>'NOT_DUE','retry_scheduled'=>self::schedule_index_cache_retry($generation)]);
+                $attempt=min(1000000,(int)($recovery['attempts']??0)+1);
+                // Persist the next opportunity before invoking the owner.
+                $recovery['attempts']=$attempt;
+                $policy=self::index_cache_retry_policy();
+                $recovery['next_retry_at']=time()+min($policy['max_seconds'],$policy['base_seconds']*(2**min(16,$attempt-1)));
+                $recovery['state']='attempting';
+                $queue[$key]['cache_recovery']=$recovery;
+                update_option(self::BROWSER_QUEUE,$queue,false);
+                if((array)get_option(self::BROWSER_QUEUE,[])!==$queue)return array_replace($result,['state'=>'QUEUE_WRITE_FAILED']);
+            }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+            $result['retry_scheduled']=self::ensure_index_cache_recovery_schedule();
+            $receipt=[];
+            try{
+                if(class_exists('MAD4B_Page_Dependency_Cache',false)&&MAD4B_Page_Dependency_Cache::ready())
+                    $receipt=MAD4B_Page_Dependency_Cache::invalidate($deps,'native_index_repaired');
+            }catch(Throwable $e){}
+            $result['cache_receipt']=$receipt;
+            $origin=$receipt['origin_purge']??[];
+            if(($receipt['contract']??null)==='mad4b.page-dependency.invalidate.v1'&&empty($receipt['status'])&&
+                self::record_index_origin_ack($generation,$origin)){
+                $result['origin_barrier_recorded']=true;$result['state']='BROWSER_RECHECK_PENDING';
+                return $result;
+            }
+            $result['state']='CACHE_RETRY_PENDING';
+            return $result;
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$worker));}
+    }
+
+    /** Only the exact pending repair generation may accept its full
+     * coordinator acknowledgment. The barrier is measured after the reply. */
+    public static function record_index_origin_ack(string $generation,array $origin):bool {
+        if((!current_user_can('manage_options')&&!(function_exists('wp_doing_cron')&&wp_doing_cron()))||$generation===''||
+            ($origin['status']??null)!=='ok'||($origin['generation_acknowledged']??null)!==true||
+            !is_int($origin['requested_paths']??null)||$origin['requested_paths']<1||
+            ($origin['paths']??null)!==$origin['requested_paths']||($origin['versioned']??null)!==$origin['requested_paths'])return false;
+        global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
+        try{
+            $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=hash('sha256','native_index_repaired|0');
+            $item=$queue[$key]??null;
+            if(!is_array($item)||($item['generation']??null)!==$generation||($item['origin_pending']??null)!==true)return false;
+            $item['origin_pending']=false;$item['origin_acknowledged_ms']=(int)floor(microtime(true)*1000);
+            $item['origin_path_count']=$origin['requested_paths'];
+            if(isset($item['cache_recovery']))$item['cache_recovery']['state']='origin_acknowledged';
+            unset($item['observed_contexts'],$item['observed_pages']);
+            $queue[$key]=$item;update_option(self::BROWSER_QUEUE,$queue,false);
             return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
+
+    public static function browser_index_response_fresh(array $input,array $item,?array $raw):bool {
+        if(($item['origin_pending']??null)!==false||!is_int($item['origin_acknowledged_ms']??null)||
+            ($input['recheck']['generation']??null)!==($item['generation']??null)||
+            ($raw['available']??null)!==true||($raw['complete']??null)!==true)return false;
+        $receipt=$raw['response_freshness']??null;
+        $captured=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+        $path=wp_parse_url($input['recheck']['page']??'',PHP_URL_PATH);
+        return is_array($receipt)&&($receipt['receipt_bound']??null)===true&&
+            is_string($path)&&hash_equals(hash('sha256',$path),$receipt['path_digest']??'')&&
+            is_int($receipt['request_started_ms']??null)&&is_int($receipt['rendered_ms']??null)&&$captured!==false&&
+            $receipt['request_started_ms']>$item['origin_acknowledged_ms']&&
+            $receipt['rendered_ms']>=$receipt['request_started_ms']&&
+            $receipt['rendered_ms']<($captured+1)*1000&&
+            $captured*1000-$receipt['rendered_ms']<=300000;
+    }
+
     // A receipt is successful only when every check belongs to the probed page,
     // all checks passed, and the browser emitted an explicit completion marker.
     private static function browser_page_checks_pass(array $input,string $url):bool {
@@ -396,13 +591,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         }
         return true;
     }
-    private static function ack_browser_recheck(array $input):bool {
+    private static function ack_browser_recheck(array $input,?array $validated_raw=null):bool {
         $r=$input['recheck'];if(!is_array($r)||!is_string($r['key']??null)||!is_string($r['generation']??null))return false;
         global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=$r['key'];$item=$queue[$key]??null;
             if(!$item||($item['generation']??'')!==$r['generation'])return false;
+            if(($item['reason']??'')==='native_index_repaired'&&!self::browser_index_response_fresh($input,$item,$validated_raw))return false;
             $captured=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
             $requested=is_string($item['requested_at']??null)?strtotime($item['requested_at']):false;
             if($captured===false||$requested===false||$captured<$requested||$captured>time()+300)return false;
@@ -1146,6 +1342,21 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
 
             if(isset($input['recheck'])){
                 $ack_input=$input;
+                $raw_source=$component_snapshot['raw_html']??null;
+                if(is_array($raw_source)&&(!$raw_source['complete']||
+                    (isset($raw_source['location_alignment'])&&
+                    !in_array($raw_source['location_alignment']['status'],['passed','not_applicable'],true))||
+                    (isset($input['elementor_evidence'])&&empty($raw_source['location_alignment']['receipt_bound']))))
+                    $ack_input['component_instances']['complete']=false;
+                $render_decisions=$raw_source['render_decisions']??null;
+                if(is_array($render_decisions)&&(in_array($render_decisions['state'],['UNRESOLVED','PARTIAL'],true)||
+                    ($render_decisions['source_count_comparison']['different']??0)>0||
+                    ($render_decisions['source_count_comparison']['unresolved']??0)>0))
+                    $ack_input['component_instances']['complete']=false;
+                $source_alignment=$raw_source['component_alignment']??null;
+                if(is_array($source_alignment)&&(($source_alignment['summary']['stale']??0)>0||
+                    ($source_alignment['summary']['unresolved']??0)>0||!empty($source_alignment['truncated'])))
+                    $ack_input['component_instances']['complete']=false;
                 // A stale native marker must invalidate that viewport's receipt;
                 // preserve diagnostic ingestion without claiming current coverage.
                 foreach($component_snapshot['instances']??[] as $row)
@@ -1163,6 +1374,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(is_array($filter_indexer_rules)&&(!$filter_indexer_rules['complete']||
                     !in_array($filter_indexer_rules['status'],['passed','not_applicable'],true)||
                     ($filter_indexer_rules['filters']>0&&($filter_indexer_rules['effect_status']??null)!=='passed')))
+                    $ack_input['component_instances']['complete']=false;
+                $filter_hierarchy=$component_snapshot['filter_hierarchy']??null;
+                if(is_array($filter_hierarchy)&&(!$filter_hierarchy['complete']||
+                    !in_array($filter_hierarchy['status'],['passed','not_applicable'],true)||
+                    (($filter_hierarchy['events']['updates']??0)>0&&
+                        (($filter_hierarchy['response_status']??null)!=='passed'||($filter_hierarchy['parent_status']??null)!=='passed'))))
                     $ack_input['component_instances']['complete']=false;
                 $filter_events=$component_snapshot['filter_events']??null;
                 if(is_array($filter_events)&&(!$filter_events['complete']||!in_array($filter_events['status'],['passed','not_observed'],true)||
@@ -1188,7 +1405,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                             $ack_input['component_instances']['complete']=false;break;
                         }
                 }
-                $result['recheck_acknowledged']=self::ack_browser_recheck($ack_input);
+                $result['recheck_acknowledged']=self::ack_browser_recheck($ack_input,$raw_source);
                 $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;
                 $generation=is_array($input['recheck'])?($input['recheck']['generation']??null):null;
                 $queue=(array)get_option(self::BROWSER_QUEUE,[]);

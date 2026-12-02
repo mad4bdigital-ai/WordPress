@@ -524,6 +524,16 @@ final class MAD4B_Page_Dependency_Cache {
             self::$edges,false);
         self::$queries=[];self::$edges=[];
     }
+    /** The native generation coordinator must acknowledge the entire
+     * submitted batch. An OK string alone is not an eviction receipt. */
+    private static function qualify_origin_batch($reply,int $expected): bool {
+        if($expected<1||!is_array($reply)||($reply['status']??null)!=='ok'||
+            ($reply['paths']??null)!==$expected||($reply['versioned']??null)!==$expected||
+            !is_int($reply['removed']??null)||$reply['removed']<0)return false;
+        $duration=$reply['duration_ms']??null;
+        return (is_int($duration)||is_float($duration))&&is_finite((float)$duration)&&$duration>=0;
+    }
+
     private static function purge_origin(array $paths, array $deps): array {
         foreach ($deps as $dep) {
             $url = null;
@@ -537,7 +547,8 @@ final class MAD4B_Page_Dependency_Cache {
             }
         }
         $paths = array_values(array_unique(array_filter($paths, 'is_string')));
-        $result = ['status'=>'ok','paths'=>0,'removed'=>0,'versioned'=>0,'duration_ms'=>0];
+        $result = ['status'=>'ok','paths'=>0,'removed'=>0,'versioned'=>0,'duration_ms'=>0,
+            'requested_paths'=>count($paths),'generation_acknowledged'=>false,'fresh_response_verified'=>false];
         foreach (array_chunk($paths, 80) as $batch) {
             $socket = @stream_socket_client('unix://'.WP_CONTENT_DIR.'/.mad4b-purge/origin.sock', $errno, $error, 2);
             if (!$socket) { $result['status']='unavailable'; break; }
@@ -546,12 +557,16 @@ final class MAD4B_Page_Dependency_Cache {
             $written = fwrite($socket, $line);
             $reply = $written === strlen($line) ? json_decode((string)fgets($socket, 4096),true) : null;
             fclose($socket);
-            if (($reply['status'] ?? '') !== 'ok') { $result['status']='failed'; break; }
+            if (!self::qualify_origin_batch($reply,count($batch))) {
+                $result['status']='unverified_receipt'; break;
+            }
             $result['paths'] += (int)$reply['paths'];
             $result['removed'] += (int)$reply['removed'];
             $result['versioned'] += (int)($reply['versioned'] ?? 0);
             $result['duration_ms'] += (float)($reply['duration_ms'] ?? 0);
         }
+        $result['generation_acknowledged']=$result['status']==='ok'&&$result['requested_paths']>0&&
+            $result['paths']===$result['requested_paths']&&$result['versioned']===$result['requested_paths'];
         return $result;
     }
 

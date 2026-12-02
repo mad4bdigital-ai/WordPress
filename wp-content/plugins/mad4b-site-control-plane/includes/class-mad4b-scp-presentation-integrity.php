@@ -8,6 +8,8 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-scp-presentation-browser-evidence.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-runtime-behavior.php';
 require_once __DIR__.'/class-mad4b-scp-native-presentation-adapters.php';
+require_once __DIR__.'/class-mad4b-scp-native-index-calculation.php';
+require_once __DIR__.'/class-mad4b-scp-native-index-reconciliation.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-behavior-plan.php';
 
 final class MAD4B_SCP_Presentation_Integrity_V1 {

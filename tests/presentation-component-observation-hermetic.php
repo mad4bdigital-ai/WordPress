@@ -501,4 +501,253 @@ $rules['component_instances']['filter_indexer_rules']['matched']=2;
 $rules['component_instances']['filter_indexer_rules']['mismatched']=1;
 expect($c::normalize_component_observation($rules)===null,'effect qualification cannot exceed marker matches');
 echo "PRESENTATION_FILTER_RULE_EFFECT: PASS local CSS, inherited context and inconsistent counts\n";
+
+$hier=$packet;
+$hier['component_instances']['filter_hierarchy']=['contract'=>'mad4b.filter-hierarchy-observation.v1','complete'=>true,
+ 'instances'=>1,'ready'=>1,'pending'=>0,'mismatched'=>0,'unresolved'=>0,
+ 'events'=>['complete'=>true,'updates'=>1,'completed'=>1,'ambiguous'=>0,'orphan'=>0,'pending'=>0,'private'=>'not-exported']];
+$hier['checks'][]=array_replace($hier['checks'][0],['channel'=>'filter','kind'=>'native_hierarchy_consistency','component'=>'page','status'=>'passed']);
+$hr=$c::normalize_component_observation($hier)['filter_hierarchy'];
+expect($hr['complete']&&$hr['status']==='passed'&&!$hr['certifies_parent_query'],'hierarchy consistency is not parent query proof');
+expect(!str_contains(json_encode($hr),'not-exported'),'no hierarchy payload persisted');
+$hier['component_instances']['filter_hierarchy']['events']['completed']=0;
+$hier['component_instances']['filter_hierarchy']['events']['pending']=1;
+$hr=$c::normalize_component_observation($hier)['filter_hierarchy'];
+expect(!$hr['complete']&&$hr['status']==='unknown','incomplete hierarchy update rejects claimed pass');
+$hier['component_instances']['filter_hierarchy']['events']['completed']=2;
+expect($c::normalize_component_observation($hier)===null,'impossible hierarchy completion counts');
+echo "PRESENTATION_FILTER_HIERARCHY: PASS native level consistency, privacy and event validation\n";
+
+$hier['component_instances']['filter_hierarchy']['events']=['complete'=>true,'updates'=>1,'completed'=>1,'ambiguous'=>0,'orphan'=>0,'pending'=>0,
+ 'response_matched'=>1,'response_mismatched'=>0,'response_unresolved'=>0];
+$hier['checks'][]=array_replace($hier['checks'][1],['kind'=>'native_hierarchy_response_parity','status'=>'passed']);
+$hr=$c::normalize_component_observation($hier)['filter_hierarchy'];
+expect($hr['complete']&&$hr['response_status']==='passed'&&!$hr['certifies_parent_query'],'option parity is not parent request proof');
+$hier['component_instances']['filter_hierarchy']['events']['response_matched']=0;
+$hier['component_instances']['filter_hierarchy']['events']['response_mismatched']=1;
+$hr=$c::normalize_component_observation($hier)['filter_hierarchy'];
+expect(!$hr['complete']&&$hr['response_status']==='failed','response mismatch rejects pass');
+$hier['checks'][2]['status']='failed';
+expect($c::normalize_component_observation($hier)['filter_hierarchy']['complete'],'consistent response failure retained');
+$hier['component_instances']['filter_hierarchy']['events']['response_matched']=1;
+expect($c::normalize_component_observation($hier)===null,'response parity total bounded by completed updates');
+echo "PRESENTATION_HIERARCHY_RESPONSE: PASS response parity, mismatch and counter validation\n";
+
+$hier['component_instances']['filter_hierarchy']['events']['response_matched']=1;
+$hier['component_instances']['filter_hierarchy']['events']['response_mismatched']=0;
+$hier['component_instances']['filter_hierarchy']['events']['parent_binding']=['attached'=>true,'verified'=>1,'stale'=>0,'unresolved'=>0];
+$hier['checks'][2]['status']='passed';
+$hier['checks'][]=array_replace($hier['checks'][1],['kind'=>'native_hierarchy_parent_binding','status'=>'passed']);
+$hr=$c::normalize_component_observation($hier)['filter_hierarchy'];
+expect($hr['complete']&&$hr['parent_status']==='passed'&&!$hr['certifies_parent_query'],'parent binding distinct from semantic query proof');
+$hier['component_instances']['filter_hierarchy']['events']['parent_binding']['verified']=0;
+$hier['component_instances']['filter_hierarchy']['events']['parent_binding']['stale']=1;
+$hr=$c::normalize_component_observation($hier)['filter_hierarchy'];
+expect(!$hr['complete']&&$hr['parent_status']==='failed','stale parent binding rejects pass');
+$hier['checks'][3]['status']='failed';
+expect($c::normalize_component_observation($hier)['filter_hierarchy']['complete'],'consistent stale parent retained');
+$hier['component_instances']['filter_hierarchy']['events']['parent_binding']['attached']=false;
+expect($c::normalize_component_observation($hier)===null,'unattached observer cannot qualify stale binding');
+echo "PRESENTATION_HIERARCHY_PARENT: PASS exact parent binding, stale generation and evidence validation\n";
+
+$source=$packet;
+$source['checks'][]=array_replace($packet['checks'][0],['channel'=>'source','kind'=>'raw_navigation_evidence','component'=>'page']);
+$source['component_instances']['raw_html']=[
+ 'contract'=>'mad4b.raw-html-observation.v1','available'=>true,'complete'=>true,
+ 'response_sha256'=>str_repeat('b',64),'response_bytes'=>200,
+ 'source'=>['complete'=>true,'truncated'=>false,'malformed'=>0,'rows'=>[
+ ['key'=>'document:123','count'=>1],['key'=>'filter:42','count'=>1],['key'=>'component:123:same','count'=>1]]],
+ 'dom'=>['complete'=>true,'truncated'=>false,'malformed'=>0,'rows'=>[
+ ['key'=>'document:123','count'=>1],['key'=>'component:123:same','count'=>2],['key'=>'query:17','count'=>1]]],
+ 'comparison'=>['shared'=>1,'source_only'=>1,'dom_only'=>1,'count_changed'=>1],'html'=>'private source body'];
+$r=$c::normalize_component_observation($source)['raw_html'];
+expect($r['complete']&&$r['comparison']['source_only']===1&&!$r['absence_proven']&&!$r['certifies_behavior'],'source and DOM differences independently derived');
+expect(!str_contains(json_encode($r),'private source body'),'raw HTML never stored');
+$bad=$source;$bad['component_instances']['raw_html']['comparison']['shared']=2;
+expect($c::normalize_component_observation($bad)===null,'forged marker comparison rejected');
+$bad=$source;$bad['component_instances']['raw_html']['source']['rows'][]=['key'=>'document:123','count'=>1];
+expect($c::normalize_component_observation($bad)===null,'duplicate marker rejected');
+$bad=$source;$bad['component_instances']['raw_html']['response_bytes']=4194305;
+expect($c::normalize_component_observation($bad)===null,'oversized response rejected');
+$source['component_instances']['raw_html']=['contract'=>'mad4b.raw-html-observation.v1','available'=>false,'complete'=>false];
+$source['checks'][1]['status']='unknown';
+expect($c::normalize_component_observation($source)['raw_html']['available']===false,'unavailable capture recorded without certification');
+$source['checks'][1]['status']='passed';
+expect($c::normalize_component_observation($source)===null,'unavailable capture cannot claim pass');
+echo "PRESENTATION_RAW_HTML: PASS normalization, exact deltas, privacy, duplicate and unavailable evidence\n";
+$source['checks'][1]['status']='passed';
+$source['component_instances']['raw_html']=[
+ 'contract'=>'mad4b.raw-html-observation.v1','available'=>true,'complete'=>true,
+ 'response_sha256'=>str_repeat('b',64),'response_bytes'=>200,
+ 'source'=>['complete'=>true,'truncated'=>false,'malformed'=>0,'rows'=>[
+ ['key'=>'document:123','count'=>1],['key'=>'location:123:header','count'=>1],
+ ['key'=>'filter:42','count'=>1],['key'=>'filter_binding:42:jet-engine:default','count'=>1]]],
+ 'dom'=>['complete'=>true,'truncated'=>false,'malformed'=>0,'rows'=>[['key'=>'document:123','count'=>1]]],
+ 'comparison'=>['shared'=>1,'source_only'=>3,'dom_only'=>0,'count_changed'=>0]];
+$clean=$c::normalize_component_observation($source);
+expect($clean['raw_html']['complete'],'location and filter provider binding normalized');
+$GLOBALS['options'][$c::COMPONENT_OPTION]=['source'=>$clean,'stale'=>array_replace($clean,['page'=>home_url('/old/'),'at'=>time()-999999]),
+ 'foreign'=>array_replace($clean,['page'=>'https://foreign.example.invalid/'])];
+$routes=$c::observed_filter_route_candidates();
+expect(count($routes['routes'])===1&&$routes['routes'][0]['source']&&!$routes['routes'][0]['dom']&&!$routes['complete_graph'],'source-only route is positive evidence; stale and foreign excluded');
+echo "PRESENTATION_RAW_HTML_IMPACT: PASS source-only route, typed location/provider, freshness and origin\n";
+
+$aligned=$packet;
+$aligned['checks'][]=array_replace($packet['checks'][0],['channel'=>'source','kind'=>'raw_navigation_evidence','component'=>'page']);
+$aligned['checks'][]=array_replace($packet['checks'][0],['channel'=>'source','kind'=>'native_location_source_dom_alignment','component'=>'page']);
+$evidence=['contract'=>'mad4b.elementor-location-evidence.v1','rendered_at'=>gmdate('c',$now),'locations'=>[
+ 'header'=>['expected'=>[123],'printed'=>[123],'complete'=>true,'selection_complete'=>true],
+ 'footer'=>['expected'=>[],'printed'=>[],'complete'=>true,'selection_complete'=>true]]];
+$aligned['elementor_evidence']=$evidence;
+$native=['state'=>'present','evidence'=>$evidence];
+$projection=['complete'=>true,'truncated'=>false,'malformed'=>0,'rows'=>[['key'=>'location:123:header','count'=>1]]];
+$aligned['component_instances']['raw_html']=[
+ 'contract'=>'mad4b.raw-html-observation.v1','available'=>true,'complete'=>true,'response_sha256'=>str_repeat('b',64),'response_bytes'=>200,
+ 'source'=>$projection,'dom'=>$projection,'comparison'=>['shared'=>1,'source_only'=>0,'dom_only'=>0,'count_changed'=>0],
+ 'native_source'=>$native,'native_dom'=>$native,
+ 'location_alignment'=>['status'=>'passed','receipt_bound'=>true,'locations'=>[['location'=>'footer','state'=>'NATIVE_EMPTY'],['location'=>'header','state'=>'CONSISTENT']]]];
+$r=$c::normalize_component_observation($aligned)['raw_html'];
+expect($r['location_alignment']['receipt_bound']&&$r['location_alignment']['status']==='passed'&&!$r['location_alignment']['certifies_conditions'],'three-layer parity independently recomputed');
+$bad=$aligned;$bad['elementor_evidence']['locations']['header']['expected']=[124];
+expect($c::normalize_component_observation($bad)===null,'top-level receipt must bind exact raw marker');
+$bad=$aligned;$bad['component_instances']['raw_html']['location_alignment']['locations'][0]['state']='CONSISTENT';
+expect($c::normalize_component_observation($bad)===null,'forged state rejected');
+$transition=$aligned;
+$transition['component_instances']['raw_html']['dom']['rows']=[];
+$transition['component_instances']['raw_html']['comparison']=['shared'=>0,'source_only'=>1,'dom_only'=>0,'count_changed'=>0];
+$transition['component_instances']['raw_html']['location_alignment']['status']='unknown';
+$transition['component_instances']['raw_html']['location_alignment']['locations'][1]['state']='DOM_TRANSITION';
+$transition['checks'][2]['status']='unknown';
+expect($c::normalize_component_observation($transition)['raw_html']['location_alignment']['status']==='unknown','DOM change is unresolved, not native failure');
+$forged=$transition;$forged['checks'][2]['status']='passed';
+expect($c::normalize_component_observation($forged)===null,'DOM transition cannot claim successful check');
+$bad=$aligned;$bad['component_instances']['raw_html']['native_dom']['evidence']['rendered_at']=gmdate('c',$now-1);
+expect($c::normalize_component_observation($bad)===null,'changed native marker invalidates receipt binding');
+echo "PRESENTATION_NATIVE_SOURCE_DOM: PASS exact native receipt, empty selection, server recomputation, transitions and forged binding\n";
+
+// Compare exact component revisions without claiming that CSS hiding is a
+// native deny or that a missing instance proves a data/visibility condition.
+$native_now=MAD4B_SCP_Presentation_Integrity_V1::document_components(123,$GLOBALS['document_nodes'])['components'][1];
+$binding=['component_key'=>$native_now['component_key'],'definition_digest'=>$native_now['definition_digest']];
+$key='binding:123:same:'.$binding['component_key'].':'.$binding['definition_digest'];
+$component=$packet;
+$component['checks'][]=array_replace($packet['checks'][0],['channel'=>'source','kind'=>'raw_navigation_evidence','component'=>'page']);
+$component['component_instances']['instances']=[array_replace($row,['native_binding'=>$binding,'visible'=>false])];
+$component['component_instances']['total']=1;
+$part=['complete'=>true,'truncated'=>false,'malformed'=>0,'rows'=>[['key'=>'component:123:same','count'=>1],['key'=>$key,'count'=>1]]];
+$component['component_instances']['raw_html']=[
+ 'contract'=>'mad4b.raw-html-observation.v1','available'=>true,'complete'=>true,'response_sha256'=>str_repeat('b',64),'response_bytes'=>500,
+ 'source'=>$part,'dom'=>$part,'comparison'=>['shared'=>2,'source_only'=>0,'dom_only'=>0,'count_changed'=>0]];
+$alignment=$c::normalize_component_observation($component)['raw_html']['component_alignment'];
+expect($alignment['rows'][0]['state']==='CURRENT_MARKER_MATCHED'&&$alignment['summary']['hidden']===1&&
+ !$alignment['certifies_visibility_policy']&&!$alignment['certifies_data_behavior'],'current definition and observed hiding are separate');
+$removed=$component;
+$removed['component_instances']['instances']=[];$removed['component_instances']['total']=0;
+$removed['component_instances']['raw_html']['dom']['rows']=[];
+$removed['component_instances']['raw_html']['comparison']=['shared'=>0,'source_only'=>2,'dom_only'=>0,'count_changed'=>0];
+$alignment=$c::normalize_component_observation($removed)['raw_html']['component_alignment'];
+expect($alignment['rows'][0]['state']==='SOURCE_ONLY'&&!$alignment['absence_proven'],'source-only exact marker is a transition, not condition denial');
+$changed=$removed;$changed['component_instances']['instances']=$component['component_instances']['instances'];$changed['component_instances']['total']=1;
+$alignment=$c::normalize_component_observation($changed)['raw_html']['component_alignment'];
+expect($alignment['rows'][0]['state']==='UNRESOLVED'&&!$alignment['complete_marker_inventory'],'different live snapshot counts unresolved');
+$original_nodes=$GLOBALS['document_nodes'];
+$GLOBALS['document_nodes'][0]['settings']['hide_mobile']='new-setting';
+$alignment=$c::normalize_component_observation($removed)['raw_html']['component_alignment'];
+expect($alignment['rows'][0]['state']==='STALE_DEFINITION'&&$alignment['summary']['stale']===1,'stale response-only component detected against current authored ancestor');
+$GLOBALS['document_nodes']=$original_nodes;
+$bad=$component;
+$bad['component_instances']['raw_html']['source']['rows'][1]['count']=2;
+$bad['component_instances']['raw_html']['comparison']=['shared'=>1,'source_only'=>0,'dom_only'=>0,'count_changed'=>1];
+expect($c::normalize_component_observation($bad)===null,'binding count cannot exceed complete ordinary marker count');
+echo "PRESENTATION_COMPONENT_SOURCE_ALIGNMENT: PASS revision, hidden state, source-only transition, stale ancestor and snapshot mismatch\n";
+
+$tree=MAD4B_SCP_Presentation_Integrity_V1::document_components(123,$GLOBALS['document_nodes'])['components'];
+$attempt=static fn($id,$parent,$native,$gate)=>[
+ 'attempt'=>$id,'parent_attempt'=>$parent,'document_id'=>123,'element_id'=>$native['element_id'],
+ 'component_key'=>$native['component_key'],'definition_digest'=>$native['definition_digest'],
+ 'decision'=>$gate,'completed'=>true,'lineage_complete'=>true];
+$decision_marker=['state'=>'present','evidence'=>['contract'=>'mad4b.native-component-render-decisions.v1',
+ 'rendered_at'=>gmdate('c',$now),'complete'=>true,
+ 'rows'=>[$attempt(1,null,$tree[0],'deny'),$attempt(2,1,$tree[1],'allow')]]];
+$gates=$removed;
+$gates['component_instances']['raw_html']['source']['rows']=[];
+$gates['component_instances']['raw_html']['comparison']=['shared'=>0,'source_only'=>0,'dom_only'=>0,'count_changed'=>0];
+$gates['component_instances']['raw_html']['decision_source']=$decision_marker;
+$gates['component_instances']['raw_html']['decision_dom']=$decision_marker;
+$r=$c::normalize_component_observation($gates)['raw_html']['render_decisions'];
+expect($r['state']==='OBSERVED_GATES_QUALIFIED'&&$r['rows'][0]['effective_gate']==='deny'&&
+ $r['rows'][1]['effective_gate']==='ancestor_deny'&&$r['source_count_comparison']['matched']===2,'buffered child suppressed by native parent');
+expect(!$r['certifies_condition_cause']&&!$r['certifies_css_visibility']&&!$r['absence_proven'],'no provider cause or visibility proof');
+$bad=$gates;$bad['component_instances']['raw_html']['decision_dom']['evidence']['rows'][0]['decision']='allow';
+$r=$c::normalize_component_observation($bad)['raw_html']['render_decisions'];
+expect($r['state']==='UNRESOLVED'&&!$r['receipt_bound'],'client-mutated gate receipt not trusted');
+$bad=$gates;
+foreach(['decision_source','decision_dom'] as $phase)$bad['component_instances']['raw_html'][$phase]['evidence']['rows'][1]['parent_attempt']=null;
+$r=$c::normalize_component_observation($bad)['raw_html']['render_decisions'];
+expect($r['state']==='PARTIAL'&&$r['summary']['unknown']===1,'missing native parent not proof of local allow');
+$bad=$gates;
+foreach(['decision_source','decision_dom'] as $phase)$bad['component_instances']['raw_html'][$phase]['evidence']['rows'][0]['definition_digest']=str_repeat('f',64);
+$r=$c::normalize_component_observation($bad)['raw_html']['render_decisions'];
+expect($r['summary']['stale']===1&&$r['state']==='PARTIAL','stale ancestor cannot qualify');
+echo "PRESENTATION_NATIVE_RENDER_GATES: PASS final gate, inherited suppression, source count, mutated receipt and stale lineage\n";
+
+$causal=$gates;
+foreach(['decision_source','decision_dom'] as $phase){
+    $rows=&$causal['component_instances']['raw_html'][$phase]['evidence']['rows'];
+    $rows[0]['input_gate']='allow';$rows[0]['guard']='shared_false_guard_present';$rows[0]['condition_calls']=2;
+    $rows[1]['input_gate']='allow';$rows[1]['guard']='shared_false_guard_absent';
+    unset($rows);
+}
+$r=$c::normalize_component_observation($causal)['raw_html']['render_decisions'];
+expect($r['rows'][0]['gate_transition']==='FILTER_SUPPRESSED_NATIVE_ALLOW'&&
+ $r['rows'][0]['native_condition_invoked']&&$r['rows'][0]['condition_guard_candidate']&&
+ !$r['rows'][0]['certifies_provider_cause']&&!$r['rows'][0]['certifies_data_state'],'native condition candidate not proof of exact provider cause');
+expect($r['rows'][1]['gate_transition']==='ANCESTOR_SUPPRESSION','local allow inherited ancestor deny');
+foreach(['decision_source','decision_dom'] as $phase){
+    $rows=&$causal['component_instances']['raw_html'][$phase]['evidence']['rows'];
+    $rows[0]['input_gate']='deny';$rows[0]['guard']='shared_false_guard_absent';$rows[0]['condition_calls']=0;
+    unset($rows);
+}
+$r=$c::normalize_component_observation($causal)['raw_html']['render_decisions'];
+expect($r['rows'][0]['gate_transition']==='NATIVE_INPUT_DENY_PRESERVED'&&!$r['rows'][0]['certifies_data_state'],'initial deny not evidence of missing field or empty data');
+$bad=$causal;$bad['component_instances']['raw_html']['decision_source']['evidence']['rows'][0]['condition_calls']=101;
+expect($c::normalize_component_observation($bad)===null,'bounded condition observations');
+echo "PRESENTATION_NATIVE_GATE_CAUSE: PASS input/final transition, condition invocation, inherited suppression and data-state uncertainty\n";
+
+$original_nodes=$GLOBALS['document_nodes'];
+$field_nodes=[['id'=>'field','elType'=>'widget','widgetType'=>'jet-listing-dynamic-field','settings'=>[]]];
+$GLOBALS['document_nodes']=$field_nodes;
+$native=MAD4B_SCP_Presentation_Integrity_V1::document_components(123,$field_nodes)['components'][0];
+$sample=$gates;
+foreach(['decision_source','decision_dom'] as $phase){
+ $sample['component_instances']['raw_html'][$phase]['evidence']['rows']=[
+  $attempt(1,null,$native,'deny')+['input_gate'=>'deny','field_output'=>'empty_suppressed','field_observations'=>1]];
+}
+$r=$c::normalize_component_observation($sample)['raw_html']['render_decisions'];
+expect($r['rows'][0]['native_field_state']==='NATIVE_EMPTY_SUPPRESSED'&&!$r['rows'][0]['certifies_data_state'],'native emptiness outcome is not metadata existence');
+foreach(['decision_source','decision_dom'] as $phase){
+ $sample['component_instances']['raw_html'][$phase]['evidence']['rows'][0]['field_output']='fallback_selected';
+ $sample['component_instances']['raw_html'][$phase]['evidence']['rows'][0]['decision']='allow';
+ $sample['component_instances']['raw_html'][$phase]['evidence']['rows'][0]['lineage_complete']=false;
+}
+$r=$c::normalize_component_observation($sample)['raw_html']['render_decisions'];
+expect($r['rows'][0]['native_field_state']==='NATIVE_FALLBACK_SELECTED'&&$r['rows'][0]['local_decision_qualified']&&
+ $r['rows'][0]['local_gate_transition']==='FILTER_ALLOWED_NATIVE_DENY'&&$r['rows'][0]['effective_gate']==='unknown'&&
+ !$r['rows'][0]['certifies_fallback_output'],'detached fallback choice qualified locally, effective output unresolved');
+$bad=$sample;$bad['component_instances']['raw_html']['decision_dom']['evidence']['rows'][0]['field_observations']=2;
+expect($c::normalize_component_observation($bad)===null,'duplicate field invocation cannot claim selected output');
+$GLOBALS['document_nodes']=$original_nodes;
+echo "PRESENTATION_NATIVE_FIELD_OUTPUT: PASS native empty suppression, fallback selection, detached local gate and ambiguity\n";
+
+$fresh=$component;
+$marker=['state'=>'present','evidence'=>['contract'=>'mad4b.origin-response-freshness.v1','path_digest'=>hash('sha256','/fixture/'),'request_started_ms'=>$now*1000-500,'rendered_ms'=>$now*1000-100]];
+foreach(['freshness_source','freshness_dom'] as $phase)$fresh['component_instances']['raw_html'][$phase]=$marker;
+$r=$c::normalize_component_observation($fresh)['raw_html']['response_freshness'];
+expect($r['receipt_bound']&&$r['request_started_ms']===$now*1000-500,'matching source and DOM origin marker');
+$fresh['component_instances']['raw_html']['freshness_dom']['evidence']['rendered_ms']++;
+$r=$c::normalize_component_observation($fresh)['raw_html']['response_freshness'];
+expect(!$r['receipt_bound'],'changed origin marker not bound');
+$fresh['component_instances']['raw_html']['freshness_dom']['evidence']['rendered_ms']=0;
+expect($c::normalize_component_observation($fresh)===null,'invalid request interval rejected');
+echo "PRESENTATION_ORIGIN_RESPONSE_MARKER: PASS exact source/DOM binding and invalid interval\n";
 echo "PASS all isolated assertions complete\n";
