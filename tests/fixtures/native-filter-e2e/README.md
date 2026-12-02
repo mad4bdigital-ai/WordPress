@@ -1,0 +1,39 @@
+# Native filter E2E fixture
+
+This is an isolated-provider test, not a production network authorization.
+Use a fresh WordPress database, an internal-only network and the local
+HTTPS origin `https://fixture.example.test` with a test certificate.
+No vendor plugin archive, credentials, database dump or user data belongs
+in this fixture directory.
+
+1. Activate Elementor, Elementor Pro, JetEngine and JetSmartFilters in
+   the fresh WordPress installation. Set WP_ENVIRONMENT_TYPE to local and
+   both WordPress URLs to the fixture origin.
+2. Copy observer.php into wp-content/mu-plugins. Copy the current
+   native-presentation-adapters, native-query-consumers,
+   locale-experience-alerts and presentation-browser-evidence PHP classes
+   from Site Control Plane into the fixture's observer directory.
+3. From the WordPress root run
+   `MAD4B_ISOLATED_NATIVE_FIXTURE=1 php /path/to/seed.php > seed-ids.json`.
+4. Run tools/browser-acceptance/test-native-filter-e2e.mjs with
+   MAD4B_ISOLATED_NATIVE_FIXTURE=1, MAD4B_FIXTURE_SEED_MANIFEST pointing to
+   that manifest, and optionally MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE pointing
+   to the installed Playwright package.json. The browser must be on the
+   isolated network. MAD4B_FIXTURE_EVIDENCE_FILE optionally saves the
+   bounded filter/listing observation packet.
+5. Pass the saved packet to
+   `MAD4B_ISOLATED_NATIVE_FIXTURE=1 php /path/to/readback.php /path/to/packet.json`
+   from the fixture's WordPress root.
+
+The test checks native initial render, actual search POST, two append POSTs,
+the shorter final page, result IDs and order, transport generation,
+cumulative coverage and invalidation after later DOM removal. Server
+readback validates the actual captured packet and rejects contradictory
+coverage. This evidence does not certify full component inventory, a
+database snapshot, production compatibility or commercial semantics.
+
+Verified vendor versions for the initial run: WordPress 7.2-alpha-63448,
+PHP 8.5.12, MariaDB 11.8.9, Elementor 4.1.4, Elementor Pro 4.1.2,
+JetEngine 3.8.15, JetSmartFilters 3.8.5. Self-signed TLS is accepted only
+by this dedicated test; the production diagnostic network policy remains
+unchanged.
