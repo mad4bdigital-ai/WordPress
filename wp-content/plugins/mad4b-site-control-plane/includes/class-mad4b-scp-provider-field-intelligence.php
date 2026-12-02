@@ -189,19 +189,24 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
     public static function discover($input=[]){
         if(!is_array($input)||array_diff(array_keys($input),['object','subtype','only_media','limit']))
             return new WP_Error('mad4b_provider_fields_invalid_input','Only bounded discovery parameters allowed.');
-        $object=(string)($input['object']??'post');
-        $subtype=(string)($input['subtype']??'tours-and-activities');
-        if(!in_array($object,['post','term'],true)
-            ||!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{1,65}$/D',$subtype)
-            ||($object==='post'&&!post_type_exists($subtype))
-            ||($object==='term'&&!taxonomy_exists($subtype)))
-            return new WP_Error('mad4b_provider_fields_unknown_object','Exact registered object is required.');
-        $limit=max(1,min(self::LIMIT,(int)($input['limit']??self::LIMIT)));
+        // Resolve only the requested registered object. The generic default is
+        // WordPress post, never a company-specific content model.
+        $object=$input['object']??'post';
+        $subtype=$input['subtype']??($object==='term'?'category':'post');
+        if(!is_string($object)||!is_string($subtype)||!in_array($object,['post','term'],true)
+            ||!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,65}$/D',$subtype)
+            ||(isset($input['limit'])&&!is_int($input['limit']))
+            ||(isset($input['only_media'])&&!is_bool($input['only_media'])))
+            return new WP_Error('mad4b_provider_fields_invalid_input','Invalid discovery parameter type or shape.');
         $site=class_exists('MAD4B_SCP_Site_Profile',false)
             ?MAD4B_SCP_Site_Profile::status():[];
         if(empty($site['site_uuid'])||empty($site['origin_match'])
             ||empty($site['environment_match'])||empty($site['deployment_binding_match']))
             return new WP_Error('mad4b_provider_fields_site_unverified','Exact enrolled Site Profile required.');
+        if(($object==='post'&&!post_type_exists($subtype))
+            ||($object==='term'&&!taxonomy_exists($subtype)))
+            return new WP_Error('mad4b_provider_fields_unknown_object','Exact registered object is required.');
+        $limit=max(1,min(self::LIMIT,$input['limit']??self::LIMIT));
         $fields=[];
         self::core($fields,$object,$subtype);
         $jet=self::jetengine($fields,$subtype);
@@ -215,6 +220,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
                 $row['wpml_translation']=$pref['mode'];
                 $row['wpml_translation_source']=$pref['source'];
             }
+            $row['storage']=$object==='term'?'term_meta':'post_meta';
             self::classify($row);
             $row['sources']=array_keys($row['sources']);
         }
@@ -346,7 +352,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         if(array_diff($argkeys,['post-type','taxonomy','media-only','limit']))
             WP_CLI::error('Unsupported argument.');
         $object=isset($assoc['taxonomy'])?'term':'post';
-        $subtype=(string)($assoc['taxonomy']??$assoc['post-type']??'tours-and-activities');
+        $subtype=(string)($assoc['taxonomy']??$assoc['post-type']??'post');
         $r=self::discover(['object'=>$object,'subtype'=>$subtype,
             'only_media'=>$only_media,'limit'=>(int)($assoc['limit']??self::LIMIT)]);
         if(is_wp_error($r))WP_CLI::error($r->get_error_code());
@@ -358,8 +364,8 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
             'callback'=>static function($request){
                 $r=self::discover([
-                    'object'=>(string)($request['object']??'post'),
-                    'subtype'=>(string)($request['subtype']??'tours-and-activities'),
+                    'object'=>$request['object']??'post',
+                    'subtype'=>$request['subtype']??null,
                     'only_media'=>filter_var($request['only_media']??false,FILTER_VALIDATE_BOOLEAN),
                     'limit'=>(int)($request['limit']??self::LIMIT),
                 ]);
