@@ -692,6 +692,30 @@
           },
           "independent_readback": "Verified historical local bytes against inventory blob IDs; all 236 triaged, not equivalent. Located former authorization callback observation and resource provider methods in current owner traits; email preview trait identified. Native index calculation/reconciliation two historical diffs only PHP8 union type declarations; current compatible signatures preserved. Fixture executor current successor uses targeted dependencies/generation, durable retry and origin barrier; no rollback to broad invalidation. Restored original missing CIMD regression adapted to current verified_context client_id, no obsolete verified_client_id property. Actual owner functions exercised in isolated synthetic post-verification state, 14 assertions pass including foreign URL, scope and reset; no cryptographic token verification or real authentication claimed. CI connection-governance workflow now invokes test. Reconnect and connection contract pass, historical PHP 8.5 Reflection deprecation remains in reconnect test. Source review skill consulted. No production source or authorization change. Remaining missing historical paths and other semantic differences not closed by triage.",
           "next_action": "Review transaction guard/restore epoch/durable execution and native cache historical semantics, recover useful missing regressions without reviving outdated owners; execute WP-context resource cases. Reconcile remaining source pairs and invalid worktrees."
+        },
+        {
+          "candidate_sha": "08efa9538e9c4098194161590f8385342e6ff1a1",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Historical owned transaction continuity behavior recovery",
+          "receipt_ids": [
+            "bf953021e7164587a80568560f14a651",
+            "d035aa14db504e0f902a88fc0c525976",
+            "7e606d08697f4decbe280b2c640aa478",
+            "358c91c8e72e42448ad4dab21e530dce"
+          ],
+          "fix_commits": [
+            "1108522c4c34ade6e9525828bbb8dfeed283a54d",
+            "08efa9538e9c4098194161590f8385342e6ff1a1"
+          ],
+          "result_counts": {
+            "native_mixed_provider_pass": 684,
+            "standalone_replacement_cases_pass": 2,
+            "total_pass_markers": 686,
+            "actual_replacement_assertions_pass": 12,
+            "concurrent_presentation_modes_pass": 4
+          },
+          "independent_readback": "Historical guard had a persistent transaction marker absent in current implementation. Restored marker at begin and release/recreate continuity checks, with permanent loss flag and clear_owned reset, preserving topology/storage/isolation checks. Actual MariaDB same-connection replacement: both commit and rollback rejected, foreign transaction remains active until fixture cleans it up. Existing mixed provider original suite passes; standalone model fixed to clear savepoints on transaction replacement. No live database mutation. Concurrent platform loader update 7bdaec88 integrated and four original modes passed. Durable execution and restore epoch contracts and restore epoch runtime passed, but historical pending claim observer, physical restore epoch observation, lease termination evidence and audit standalone preflight still require semantic/caller review. No wholesale restoration. Packages built in prior batch are no longer exact current source for changed plugins; rebuild required before release.",
+          "next_action": "Review audit transaction ownership, durable pending claim and restore epoch physical evidence with current callers, run broader guard regressions and native cache paths. Recover remaining historical regressions; verify complete CI and rebuild final packages."
         }
       ],
       "blocker": null,
@@ -1319,6 +1343,20 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-1008a9ad.73vcNm",
           "independent_readback": "Exact published candidate and master tested; production_authorized false, no independent owner approval."
+        },
+        {
+          "candidate_sha": "08efa9538e9c4098194161590f8385342e6ff1a1",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact source review after recovered transaction continuity and concurrent platform update",
+          "receipt_ids": [
+            "358c91c8e72e42448ad4dab21e530dce"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-08efa953.IAxZVu",
+          "independent_readback": "Exact published candidate/master evaluated; no independent approval or authorization."
         }
       ],
       "blocker": null,
