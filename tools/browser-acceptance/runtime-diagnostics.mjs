@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
-import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules} from './filter-indexer-observation.mjs';
+import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
@@ -221,6 +221,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const indexerRules=await page.evaluate(collectFilterIndexerRules,{});
   const rulesStatus=filterIndexerStatus(indexerRules);
   if(rulesStatus!=='not_applicable')out.add('filter','native_indexed_rule_parity','page',rulesStatus);
+  const effectStatus=filterIndexerEffectStatus(indexerRules);
+  if(effectStatus!=='not_applicable')out.add('filter','native_indexed_rule_effect','page',effectStatus);
   componentInstances.filter_indexer_rules=indexerRules;
   const filterEvents=await page.evaluate(collectFilterEvents);
   const eventStatus=filterEventStatus(filterEvents);

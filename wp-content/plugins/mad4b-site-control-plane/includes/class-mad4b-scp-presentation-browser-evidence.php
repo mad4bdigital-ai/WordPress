@@ -219,6 +219,33 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if(($row['channel']??null)==='filter'&&($row['kind']??null)===($rules?'native_indexed_rule_parity':'native_indexed_counter_parity')&&
                 ($row['component']??null)==='page')$observed[]=$row['status']??null;
         if($observed!==($status==='not_applicable'?[]:[$status]))$result['complete']=false;
+        if($rules&&array_key_exists('effects',$raw)){
+            if(!is_array($raw['effects']))return null;
+            $effects=[];
+            foreach(['matched','mismatched','external','unresolved'] as $field){
+                $v=$raw['effects'][$field]??null;
+                if(!is_int($v)||$v<0||$v>$result['items'])return null;
+                $effects[$field]=$v;
+            }
+            if(array_sum($effects)!==$result['items']||
+                $effects['matched']+$effects['mismatched']+$effects['external']>$result['matched'])return null;
+            $effect_status='unknown';
+            if($raw['complete']&&!$result['pending_filters']&&!$result['unresolved_filters']){
+                if($effects['mismatched'])$effect_status='failed';
+                elseif(!$effects['external']&&!$effects['unresolved']){
+                    if($result['items']>0&&$effects['matched']===$result['items'])$effect_status='passed';
+                    elseif(!$result['filters'])$effect_status='not_applicable';
+                }
+            }
+            $observed_effect=[];
+            foreach($checks as $row)
+                if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_indexed_rule_effect'&&
+                    ($row['component']??null)==='page')$observed_effect[]=$row['status']??null;
+            if($observed_effect!==($effect_status==='not_applicable'?[]:[$effect_status]))$result['complete']=false;
+            $result['effects']=$effects;
+            $result['effect_status']=$effect_status;
+            $result['certifies_interaction']=false;
+        }
         return $result+['status'=>$status,'certifies_index_calculation'=>false];
     }
 

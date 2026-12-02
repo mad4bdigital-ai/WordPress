@@ -309,3 +309,23 @@ expect($c::normalize_component_observation($rules)['filter_indexer_rules']['comp
 $rules['component_instances']['filter_indexer_rules']['contract']='mad4b.filter-indexer-observation.v1';
 expect($c::normalize_component_observation($rules)===null,'counter receipt cannot substitute rule receipt');
 echo "PRESENTATION_FILTER_RULES: PASS independent rule marker evidence and invalid contract rejection\n";
+
+$rules['component_instances']['filter_indexer_rules']['contract']='mad4b.filter-indexer-rules.v1';
+$rules['component_instances']['filter_indexer_rules']['matched']=3;
+$rules['component_instances']['filter_indexer_rules']['mismatched']=0;
+$rules['component_instances']['filter_indexer_rules']['effects']=['matched'=>3,'mismatched'=>0,'external'=>0,'unresolved'=>0];
+$rules['checks'][1]['status']='passed';
+$rules['checks'][]=array_replace($rules['checks'][1],['kind'=>'native_indexed_rule_effect']);
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect($rr['complete']&&$rr['effect_status']==='passed'&&!$rr['certifies_interaction'],'CSS evidence not full interaction proof');
+$rules['component_instances']['filter_indexer_rules']['effects']=['matched'=>2,'mismatched'=>1,'external'=>0,'unresolved'=>0];
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect(!$rr['complete']&&$rr['effect_status']==='failed','local CSS override rejects success');
+$rules['component_instances']['filter_indexer_rules']['effects']=['matched'=>2,'mismatched'=>0,'external'=>1,'unresolved'=>0];
+$rules['checks'][2]['status']='unknown';
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect($rr['complete']&&$rr['effect_status']==='unknown','external visibility kept distinct from local failure');
+$rules['component_instances']['filter_indexer_rules']['matched']=2;
+$rules['component_instances']['filter_indexer_rules']['mismatched']=1;
+expect($c::normalize_component_observation($rules)===null,'effect qualification cannot exceed marker matches');
+echo "PRESENTATION_FILTER_RULE_EFFECT: PASS local CSS, inherited context and inconsistent counts\n";
