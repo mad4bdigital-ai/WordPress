@@ -74,6 +74,31 @@ $missing=$c::inspect('mcp-adapter/mcp-adapter.php','0.7.1');
 source_check(!$missing['ready'] && $missing['state']==='runtime_core_file_missing',
  'Missing original Core class blocks local compatibility');
 file_put_contents($base.'/includes/Core/McpServer.php',$files['includes/Core/McpServer.php']);
+// Simulate an actual on-disk upgrade without replacing the old cached evidence.
+$GLOBALS['options'][$c::CACHE_OPTION]=[
+ 'version'=>'0.7.1','upstream_sha256'=>str_repeat('b',64),
+ 'verified_hashes'=>$file_hashes,'verified_at'=>time()
+];
+$newVersion='4.0.0';
+file_put_contents($base.'/mcp-adapter.php',str_replace('0.7.1',$newVersion,$files['mcp-adapter.php']));
+file_put_contents($base.'/includes/Core/McpAdapter.php','<?php /* Updated synthetic native source */');
+$updated=$c::inspect('mcp-adapter/mcp-adapter.php',$newVersion);
+source_check($updated['ready']===true && $updated['installed_version']===$newVersion
+ && $updated['state']==='updated_release_layout_ready_source_unverified',
+ 'Updated installed layout is evaluated independently of previous release hashes');
+source_check(empty($updated['cached_receipt_present'])&&!$updated['source_verified']
+ && !$updated['official_package_verified']&&!$updated['runtime_write_authorized'],
+ 'Old receipt never certifies a new installed version');
+source_check(!$updated['external_fetch_performed']&&$GLOBALS['options'][$c::CACHE_OPTION]['version']==='0.7.1',
+ 'Ordinary inspection neither fetches code nor rewrites previous evidence');
+$staleHeader=$c::inspect('mcp-adapter/mcp-adapter.php','0.7.1');
+source_check(!$staleHeader['ready']&&$staleHeader['state']==='installed_version_identity_mismatch',
+ 'Stale plugin inventory cannot certify newly installed bytes');
+unlink($base.'/includes/Core/McpServer.php');
+$brokenUpdate=$c::inspect('mcp-adapter/mcp-adapter.php',$newVersion);
+source_check(!$brokenUpdate['ready']&&$brokenUpdate['state']==='runtime_core_file_missing',
+ 'Newer version is not accepted when its runtime layout is broken');
+file_put_contents($base.'/includes/Core/McpServer.php',$files['includes/Core/McpServer.php']);
 foreach(array_reverse(array_keys($files)) as $name)unlink($base.'/'.$name);
 rmdir($base.'/includes/Core');rmdir($base.'/includes');rmdir($base);rmdir(WP_PLUGIN_DIR);
 echo 'PASS: MCP_DYNAMIC_INTEGRITY '.($GLOBALS['passed']??0).
