@@ -347,3 +347,53 @@ try{
  assert(!JSON.stringify(state).includes('jet-engine'));
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
+
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus} from './filter-event-observation.mjs';
+function filterEventFixture(){
+ const listeners=new Map(),channels=new Map();
+ const group={provider:'jet-engine',queryId:'default'};
+ const bus={subscribe:(name,cb)=>channels.set(name,cb)};
+ globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':group}}};
+ globalThis.document={addEventListener:(name,cb)=>listeners.set(name,cb)};
+ installFilterEventObserver();
+ const emit=name=>channels.get('ajaxFilters/'+name)('jet-engine','default',{private:'not-exported'});
+ const init=()=>{listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();};
+ return {emit,init,group,bus};
+}
+try{
+ let f=filterEventFixture();
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.init();
+ assert.equal(filterEventStatus(collectFilterEvents()),'not_observed');
+ f.emit('start-loading');
+ assert.equal(collectFilterEvents().pending,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.emit('updated');
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f.emit('end-loading');
+ assert.equal(filterEventStatus(collectFilterEvents()),'passed');
+ assert.equal(collectFilterEvents().completed,1);
+ assert(!JSON.stringify(collectFilterEvents()).includes('not-exported'));
+ f.emit('start-loading');f.emit('end-loading');
+ assert.equal(collectFilterEvents().without_update,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');f.emit('start-loading');f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().pending,1);
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().ambiguous,1);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ f.emit('start-loading');
+ window.JetSmartFilters.filterGroups['jet-engine/default']={...f.group};
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().ambiguous,1);
+ f=filterEventFixture();f.init();
+ f.emit('updated');f.emit('end-loading');
+ assert.equal(collectFilterEvents().orphan,2);
+ assert.equal(filterEventStatus(collectFilterEvents()),'unknown');
+ f=filterEventFixture();f.init();
+ window.JetSmartFilters.events={subscribe(){}};
+ assert.equal(collectFilterEvents().complete,false);
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter event order, missing update, overlap, group replacement and missing subscription');

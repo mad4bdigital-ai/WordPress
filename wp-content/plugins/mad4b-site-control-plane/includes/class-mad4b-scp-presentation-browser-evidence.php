@@ -80,6 +80,11 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $filter_providers=self::normalize_filter_providers($raw['filter_providers'],$checks);
             if($filter_providers===null)return null;
         }
+        $filter_events=null;
+        if(array_key_exists('filter_events',$raw)){
+            $filter_events=self::normalize_filter_events($raw['filter_events'],$checks);
+            if($filter_events===null)return null;
+        }
         $listing_results=null;
         if(array_key_exists('listing_results',$raw)){
             $listing_results=self::normalize_listing_results($raw['listing_results'],$checks);
@@ -88,7 +93,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'certifies_behavior'=>false];
     }
 
     /** Keep bounded counts and independently recompute parity at ingestion.
@@ -111,6 +116,37 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_filter_provider_readiness'&&
                 ($row['component']??null)==='page')$observed[]=$row['status']??null;
         if($observed!==($status==='not_applicable'?[]:[$status]))$result['complete']=false;
+        return $result+['status'=>$status,'certifies_filter_behavior'=>false];
+    }
+
+    /** The updated event is lifecycle evidence only, not proof of DOM or data parity. */
+    private static function normalize_filter_events($raw,array $checks): ?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.filter-event-observation.v1')return null;
+        $result=['contract'=>$raw['contract']];
+        foreach(['available','attached','initialized','complete'] as $field){
+            if(!is_bool($raw[$field]??null))return null;
+            $result[$field]=$raw[$field];
+        }
+        foreach(['events','completed','without_update','ambiguous','orphan','pending'] as $field){
+            $v=$raw[$field]??null;
+            if(!is_int($v)||$v<0||$v>($field==='pending'?250:10000))return null;
+            $result[$field]=$v;
+        }
+        if(3*$result['completed']+2*$result['without_update']+2*$result['ambiguous']+
+            $result['orphan']+$result['pending']>$result['events'])return null;
+        if(($result['complete']&&$result['available']&&(!$result['attached']||!$result['initialized']))||
+            (!$result['available']&&$result['attached']))return null;
+        $status='unknown';
+        if($result['complete']&&!$result['pending']&&!$result['without_update']&&!$result['ambiguous']&&!$result['orphan']){
+            if(!$result['events'])$status='not_observed';
+            elseif($result['available']&&$result['attached']&&$result['initialized']&&$result['completed']>0&&
+                $result['events']===3*$result['completed'])$status='passed';
+        }
+        $observed=[];
+        foreach($checks as $row)
+            if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_filter_event_sequence'&&
+                ($row['component']??null)==='page')$observed[]=$row['status']??null;
+        if($observed!==($status==='not_observed'?[]:[$status]))$result['complete']=false;
         return $result+['status'=>$status,'certifies_filter_behavior'=>false];
     }
 

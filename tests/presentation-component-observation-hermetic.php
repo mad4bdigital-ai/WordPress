@@ -111,5 +111,21 @@ $filter['component_instances']['filter_providers']['pending']=0;
 expect($c::normalize_component_observation($filter)['filter_providers']['status']==='passed','native readiness verified');
 $filter['component_instances']['filter_providers']['groups']=3;
 expect($c::normalize_component_observation($filter)===null,'invalid group totals rejected');
+$events=$packet;
+$events['component_instances']['filter_events']=['contract'=>'mad4b.filter-event-observation.v1','available'=>true,
+ 'attached'=>true,'initialized'=>true,'complete'=>true,'events'=>3,'completed'=>1,'without_update'=>0,
+ 'ambiguous'=>0,'orphan'=>0,'pending'=>0,'private'=>'not-exported'];
+$events['checks'][]=array_replace($events['checks'][0],['channel'=>'filter','kind'=>'native_filter_event_sequence','component'=>'page','status'=>'passed']);
+$r=$c::normalize_component_observation($events)['filter_events'];
+expect($r['complete']&&$r['status']==='passed'&&!$r['certifies_filter_behavior'],'complete event sequence not semantic parity');
+expect(!str_contains(json_encode($r),'not-exported'),'event evidence contains no response payload');
+$events['component_instances']['filter_events']['events']=5;
+$events['component_instances']['filter_events']['without_update']=1;
+$r=$c::normalize_component_observation($events)['filter_events'];
+expect(!$r['complete']&&$r['status']==='unknown','end without update rejects claimed pass');
+$events['checks'][1]['status']='unknown';
+expect($c::normalize_component_observation($events)['filter_events']['complete'],'consistent unknown retained');
+$events['component_instances']['filter_events']['events']=1;
+expect($c::normalize_component_observation($events)===null,'impossible event counts rejected');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";
