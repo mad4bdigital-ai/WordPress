@@ -133,3 +133,17 @@ a complete physical schema certification or proof of locked metadata against
 all concurrent DDL. The production commercial executor, precise resource
 scope, cache effects and independent signed receipt remain pending. No
 live database, authority, cache or installation was changed.
+
+## 1.0.19 Page Dependency Cache ownership observation
+
+The existing cache lifecycle status now reports whether the loaded Page Dependency
+Cache class belongs to the ordinary plugin, the known MU file, or another source.
+It separately reports source byte equality and presence of the legacy file, not
+runtime equivalence or a retirement grant. The isolated regression boots the full
+ordinary plugin in both native-only and legacy-first modes and compares callback,
+priority and accepted-argument registration contracts. It does not prove equal
+ordering among unrelated callbacks at the same priority in a real WordPress request,
+provider availability, existing scheduled events, stored index compatibility or
+frontend invalidation behavior. Keep the existing MU implementation and historical
+non-installable snapshots until real site-level migration verification. No implicit
+activation, cache purge, policy changes or automatic deletion is introduced.

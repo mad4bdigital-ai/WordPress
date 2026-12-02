@@ -146,6 +146,21 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   if(!current_user_can('manage_options'))return ['state'=>'OPERATOR_CONTEXT_REQUIRED','mutation_performed'=>false];
   return MAD4B_Cache_Lifecycle_V1::recover_object_intents();
  }
+ /** Report the loaded implementation, not merely the installed package. */
+ public static function page_dependency_owner():array {
+  $canonical=realpath(__DIR__.'/page-dependency-cache.php');
+  $loaded=class_exists('MAD4B_Page_Dependency_Cache',false)?(new ReflectionClass('MAD4B_Page_Dependency_Cache'))->getFileName():false;
+  $actual=is_string($loaded)?realpath($loaded):false;
+  $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/mad4b-page-dependency-cache.php'):false;
+  $state=!$actual?'not_loaded':($canonical&&$actual===$canonical?'native':($legacy&&$actual===$legacy?'legacy_mu':'external'));
+  $same=null;
+  if($actual&&$canonical&&is_readable($actual)&&is_readable($canonical)){
+   $a=hash_file('sha256',$actual);$b=hash_file('sha256',$canonical);
+   if(is_string($a)&&is_string($b))$same=hash_equals($a,$b);
+  }
+  return ['state'=>$state,'source_matches_native'=>$same,'legacy_file_present'=>(bool)$legacy,
+   'functional_parity_verified'=>false,'retirement_authorized'=>false];
+ }
  public static function status(){
   $rows=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);$pending=0;$failed=0;$verified=0;$not_cacheable=0;$oldest=0;$now=time();$delivery=['ready'=>0,'entered_unconfirmed'=>0,'hook_returned'=>0,'uncertain'=>0,'legacy_unknown'=>0];
   $object_pending=0;$object_observations=0;
@@ -165,6 +180,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
    'configuration'=>get_option('mad4b_cache_lifecycle_configuration_v1',[]),'pending'=>$pending,'verified'=>$verified,'failed'=>$failed,
    'observed_not_cacheable'=>$not_cacheable,'total_routes'=>count($rows)-$object_pending-$object_observations,'object_cache_pending'=>$object_pending,'object_delivery_observations'=>$object_observations,'oldest_unverified_seconds'=>$oldest,'verification_scope'=>'http_route_revision_only','full_lifecycle_accepted'=>false,'delivery_observation'=>$delivery,
    'object_recovery'=>MAD4B_Cache_Lifecycle_V1::object_recovery_status(),
+   'page_dependency_owner'=>self::page_dependency_owner(),
    'native_cdn_refresh'=>get_option('mad4b_cache_lifecycle_cdn_refresh_v1',null),'party_price_acceptance'=>get_option('mad4b_cache_lifecycle_party_acceptance_v1',null),'last_run'=>get_option('mad4b_cache_lifecycle_last_run_v1',null)];
  }
  private static function ack($key,$revision,$state,$proof){
