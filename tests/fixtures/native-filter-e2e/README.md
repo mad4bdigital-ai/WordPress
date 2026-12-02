@@ -892,3 +892,24 @@ terms and two linked tours, verifies stable ties and unchanged membership
 with service policy loaded, and removes its own records. This is CLI
 integration with a synthetic provider lifecycle. Term policy browser
 qualification and pagination certification remain unsupported.
+
+### Destination pre-query include scope evidence
+
+The related-destination and nested-tour ancestor owners emit their actual
+allowed IDs, existing include constraint and applied intersection. The
+native adapter consumes the receipt once for the same provider object
+and next uncached execution. It checks the exact expected intersection
+(including the existing empty sentinel), final_query include at execution
+start and finish, and returned typed destination term membership.
+Duplicate, stale, unknown and changed receipts cannot qualify. The
+observation exports only counts, policy and scope state. It does not
+certify actual SQL, all result membership, completeness or pagination.
+It does not replay owner queries or change their selection rules.
+The home pre_get_terms policy remains a separate unqualified path.
+
+The expanded destination-eligibility-chain-readback.php runs actual
+JetEngine Terms_Query instances in the isolated environment. Native
+ancestor membership and related archive scope pass. A disjoint include
+returns zero terms; an injected outside term is detected; an include
+change before execution leaves the observation unresolved. The fixture
+cleans up only its synthetic records and local test image.

@@ -221,9 +221,14 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     $mode = str_replace('--', ':', substr($key, strlen($prefix)));
     $current = is_tax('destinations') ? get_queried_object() : null;
     $ids = mad4b_destination_related_scope($current, $mode);
+    $allowed=$ids;
     $existing = $q->final_query['include'] ?? [];
-    if ($existing) $ids = array_values(array_intersect($ids, wp_parse_id_list($existing)));
+    $prior=$existing?wp_parse_id_list($existing):[];
+    if ($existing) $ids = array_values(array_intersect($ids, $prior));
     $q->final_query['include'] = $ids ?: [0];
+    if(function_exists('has_action')&&has_action('mad4b/native_query_policy/include_scope')){
+        try{do_action('mad4b/native_query_policy/include_scope',$q,'destination_related_scope.v1',$prior,$allowed,$q->final_query['include']);}catch(Throwable $e){}
+    }
 }, 1002);
 
 /** Keep the archive constraint independent from the user's facet group.
@@ -355,9 +360,11 @@ if (!function_exists('mad4b_tour_destination_scope')) {
     }
 }
 if (!function_exists('mad4b_tour_destination_query_args')) {
-    function mad4b_tour_destination_query_args(array $args, $context, string $role): array {
+    function mad4b_tour_destination_query_args(array $args, $context, string $role, ?array &$scope_evidence=null): array {
         $ids = mad4b_tour_destination_scope($context, $role);
-        if (!empty($args['include'])) $ids = array_values(array_intersect($ids, wp_parse_id_list($args['include'])));
+        $allowed=$ids;$prior=!empty($args['include'])?wp_parse_id_list($args['include']):[];
+        if (!empty($args['include'])) $ids = array_values(array_intersect($ids, $prior));
+        $scope_evidence=['prior'=>$prior,'allowed'=>$allowed];
         // The exact object membership has already been resolved; native object_ids would exclude ancestors.
         unset($args['object_ids']);
         $args['include'] = $ids ?: [0];
@@ -376,7 +383,11 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
         if (is_object($data) && is_callable([$data,'get_current_object'])) $context = $data->get_current_object();
     }
     if ($context === null && is_singular('tours-and-activities')) $context = get_queried_object();
-    $q->final_query = mad4b_tour_destination_query_args($q->final_query, $context, $role);
+    $evidence=null;
+    $q->final_query = mad4b_tour_destination_query_args($q->final_query, $context, $role,$evidence);
+    if(is_array($evidence)&&function_exists('has_action')&&has_action('mad4b/native_query_policy/include_scope')){
+        try{do_action('mad4b/native_query_policy/include_scope',$q,'tour_destination_ancestor_scope.v1',$evidence['prior'],$evidence['allowed'],$q->final_query['include']);}catch(Throwable $e){}
+    }
 }, 1005);
 
 /** Canonical Nile Cruise child classifications, with native WPML language filtering. */

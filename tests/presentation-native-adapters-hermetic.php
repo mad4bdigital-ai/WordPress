@@ -30,7 +30,7 @@ namespace {
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
  class WP_Error {}
  class WP_Post {public $ID;public $post_status='publish';public $post_password='';public $post_type='post';public $post_parent=0;public function __construct(int $id){$this->ID=$id;}}
- class WP_Term {public function __construct(public int $term_taxonomy_id,public string $taxonomy='fixture_tax') {}}
+ class WP_Term {public int $term_id;public function __construct(public int $term_taxonomy_id,public string $taxonomy='fixture_tax') {$this->term_id=$term_taxonomy_id;}}
  class WP_Tax_Query {public $primary_table;public $primary_id_column;public function __construct(public array $queries){} public function get_sql_for_clause(&$c,$p){$c['field']='term_taxonomy_id';if(!empty($c['include_children'])&&in_array(1,$c['terms']))$c['terms'][]=2;}}
  class WP_Meta_Query {public function __construct(public array $queries){}}
  function taxonomy_exists($t){return $t==='fixture_tax';}
@@ -341,6 +341,28 @@ namespace {
    check($r['state']===$expected,'destination filter-rank '.$mode);
    if($mode==='match')check(count($r['stages'])===2&&$r['input_count']===3&&$r['output_count']===2&&$r['removed']===1,'destination chain counts');
  }
+ foreach(['match','outside','empty','wrong-empty','wrong-intersection','start-drift','end-drift','duplicate','cached','reuse','unknown'] as $mode){
+   $q=(object)['query_type'=>'terms','final_query'=>['taxonomy'=>['destinations'],'include'=>[21]]];
+   $prior=[21,23];$allowed=[21,22];$applied=[21];$result=[$terms[0]];
+   if(in_array($mode,['empty','wrong-empty'],true)){$prior=[23];$applied=[0];$result=$mode==='empty'?[]:[$terms[0]];}
+   if($mode==='outside')$result=[$terms[1]];
+   if($mode==='wrong-intersection')$applied=[22];
+   $q->final_query['include']=$applied;
+   $policy=$mode==='unknown'?'unknown.v1':'destination_related_scope.v1';
+   $a::observe_include_scope($q,$policy,$prior,$allowed,$applied);
+   if($mode==='duplicate')$a::observe_include_scope($q,$policy,$prior,$allowed,$applied);
+   if($mode==='start-drift')$q->final_query['include']=[22];
+   $a::query_started($q,$mode==='cached');
+   if($mode==='start-drift')$q->final_query['include']=$applied;
+   if($mode==='end-drift')$q->final_query['include']=[22];
+   $a::query_finished($result,$q);
+   if($mode==='reuse'){$a::query_started($q);$a::query_finished($result,$q);}
+   $r=$a::query_observation($q)['include_scope_observation'];
+   $expected=match($mode){'match','empty'=>'OWNER_SCOPE_MATCH','outside','wrong-empty','wrong-intersection'=>'OWNER_SCOPE_MISMATCH','cached','reuse'=>null,default=>'UNRESOLVED'};
+   check(($r['state']??null)===$expected,'include scope '.$mode);
+   if($mode==='match')check($r['allowed_count']===1&&$r['returned_count']===1&&$r['outside_count']===0&&!$r['certifies_native_sql']&&!$r['certifies_pagination'],'include scope counts');
+ }
+ echo "NATIVE_DESTINATION_INCLUDE_SCOPE: PASS intersection, empty, outside membership, drift, duplicate, cached and replay\n";
  echo "NATIVE_DESTINATION_FILTER_RANK_CHAIN: PASS membership, empty, ordering, gap and mixed identity\n";
  echo "NATIVE_DESTINATION_RANK_POLICY: PASS stable ties, membership, lifecycle and drift\n";
  echo "NATIVE_POLICY_CHAIN: PASS ordered stages, empty result, intermediate gap, mismatch, duplicate, unknown, late, cached and nested\n";
