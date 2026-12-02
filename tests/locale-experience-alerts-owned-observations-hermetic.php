@@ -128,3 +128,19 @@ la_check(!is_wp_error($c::import_browser_observations($packet))&&$c::browser_can
 la_check($c::browser_discover()['issues']===[],'resolved check no longer emitted');
 $packet['checks'][0]['page']='https://foreign.example.invalid/';la_check(is_wp_error($c::import_browser_observations($packet)),'foreign evidence rejected');
 echo "PASS: BROWSER_EXPERIENCE dynamic checks, exact closure, standalone admin, deduplication\n";
+
+$store=$c::BROWSER_OPTION;
+$expired=['page'=>'https://tours.example.invalid/expired/','device'=>'desktop','component'=>'old','channel'=>'devtools','kind'=>'old_issue','status'=>'failed','at'=>time()-86400,'occurrences'=>1];
+$oldIssue=['source_evidence'=>['check_key'=>'expired-0','observation'=>$expired]];
+for($i=0;$i<3000;$i++)$GLOBALS['local_fixture_options'][$store]['expired-'.$i]=$expired;
+$before=$GLOBALS['local_fixture_options'][$store];$writes=$GLOBALS['local_fixture_writes'];
+la_check(is_wp_error($c::import_browser_observations($packet))&&$GLOBALS['local_fixture_options'][$store]===$before&&$GLOBALS['local_fixture_writes']===$writes,'invalid packet cannot commit pruning');
+$packet['checks'][0]['page']='https://tours.example.invalid/new/';
+$packet['checks'][0]['status']='failed';$packet['captured_at']=gmdate('c');
+la_check(!is_wp_error($c::import_browser_observations($packet)),'valid packet can reclaim expired inventory capacity');
+$after=$GLOBALS['local_fixture_options'][$store];
+la_check(count($after)===count($before)-3000+1&&!isset($after['expired-0']),'expired entries only removed, fresh observations retained');
+la_check(!$c::browser_can_resolve($oldIssue),'expiry alone cannot resolve an old issue');
+$writes=$GLOBALS['local_fixture_writes'];
+la_check(!is_wp_error($c::import_browser_observations($packet))&&$GLOBALS['local_fixture_writes']===$writes,'replay of current packet is idempotent');
+echo "PASS: BROWSER_EXPERIENCE retention capacity, atomic rejection, no expiry-based closure, idempotence\n";

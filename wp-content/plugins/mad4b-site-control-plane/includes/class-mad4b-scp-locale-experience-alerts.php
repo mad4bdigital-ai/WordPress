@@ -216,6 +216,12 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         $at=strtotime((string)($input['captured_at']??''));
         if(!$at||$at>time()+300||$at<time()-self::MAX_AGE)return new WP_Error('browser_observation_stale');
         $old=(array)get_option(self::BROWSER_OPTION,[]);$next=$old;
+        // Expired observations cannot prove resolution and must not exhaust
+        // the bounded inventory. Commit pruning only with a valid packet.
+        $cutoff=time()-self::MAX_AGE;
+        foreach($next as $key=>$previous){
+            if(is_array($previous)&&is_int($previous['at']??null)&&$previous['at']<$cutoff)unset($next[$key]);
+        }
         foreach($input['checks'] as $row){
             if(!is_array($row)||!self::local_url($row['page']??null)||!in_array($row['status']??null,['failed','passed','unknown'],true))return new WP_Error('browser_observation_invalid');
             $page=wp_parse_url($row['page']);
