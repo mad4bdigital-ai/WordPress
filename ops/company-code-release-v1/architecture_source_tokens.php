@@ -276,7 +276,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
     return $out;
 }
 
-$source = stream_get_contents(STDIN);
+function architecture_extract(string $source): array {
 $tokens = token_get_all($source);
 $evidence = [];
 $operations = ['add_action'=>'SUBSCRIBES','add_filter'=>'SUBSCRIBES','do_action'=>'EMITS','apply_filters'=>'EMITS','register_rest_route'=>'REGISTERS','add_shortcode'=>'REGISTERS','register_post_type'=>'REGISTERS','register_taxonomy'=>'REGISTERS','get_option'=>'READS','update_option'=>'WRITES','delete_option'=>'WRITES','wp_schedule_event'=>'REGISTERS'];
@@ -350,4 +350,29 @@ foreach ($significant as $i => $t) {
     $evidence[] = $extra + ['operation'=>$name,'edge'=>$operations[$name],'line'=>$t[2],'literal'=>$literal ? substr($arg[1],1,-1) : null,'resolution'=>$literal ? 'LEXICAL_LITERAL' : 'UNRESOLVED_DYNAMIC'];
 }
 $evidence = array_merge($evidence, architecture_symbols($significant,$operations,$guardContexts));
-echo json_encode(['contract'=>'mad4b.architecture.lexical-evidence.v1','evidence'=>$evidence,'ownership_certified'=>false], JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE), PHP_EOL;
+return ['contract'=>'mad4b.architecture.lexical-evidence.v1','evidence'=>$evidence,'ownership_certified'=>false];
+}
+if (($argv[1]??null)==='--worker') {
+    // Binary-safe length framing; source is tokenized, never executed.
+    while (($header=fgets(STDIN))!==false) {
+        if (!preg_match('/^(0|[1-9][0-9]*)\n$/D',$header)) exit(2);
+        $size=(int)trim($header);
+        $source='';
+        while (strlen($source)<$size) {
+            $chunk=fread(STDIN,min(65536,$size-strlen($source)));
+            if ($chunk===false||$chunk==='') exit(3);
+            $source.=$chunk;
+        }
+        try {
+            $result=architecture_extract($source);
+            $reply=json_encode($result,JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (Throwable $e) {
+            $reply=json_encode(['error'=>get_class($e)],JSON_THROW_ON_ERROR);
+        }
+        echo $reply,PHP_EOL;
+        fflush(STDOUT);
+        unset($source,$result,$reply);
+    }
+} else {
+    echo json_encode(architecture_extract(stream_get_contents(STDIN)),JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE),PHP_EOL;
+}

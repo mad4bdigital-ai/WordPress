@@ -20,6 +20,7 @@ class FakeDB {
   if($GLOBALS['tags']->mode!=='remove')throw new \RuntimeException('wrong mode');
   if($GLOBALS['scenario']==='throw')throw new \RuntimeException('render failed');
   if($GLOBALS['scenario']==='drift')$GLOBALS['tree']='[]';
+  if($GLOBALS['scenario']==='locale_drift')$GLOBALS['active']='en';
   if($GLOBALS['scenario']==='empty')return '';
   return '<p>Bonjour</p>';
  }
@@ -39,4 +40,10 @@ $GLOBALS['active']='en';check(preview()['reason']==='active_language_mismatch','
 $GLOBALS['active']='fr';$GLOBALS['scenario']='empty';check(preview()['reason']==='empty_native_projection','empty render rejected');
 $GLOBALS['scenario']='throw';check(preview()['reason']==='native_projection_failed'&&$GLOBALS['tags']->mode==='normal','exception restoration');
 $GLOBALS['scenario']='drift';check(preview()['reason']==='projection_preimage_changed','drift rejected');
+$GLOBALS['tree']='[{"id":"a"}]';$GLOBALS['scenario']='locale_drift';
+$level=ob_get_level();
+$r=preview();
+check($r['reason']==='projection_preimage_changed'&&!isset($r['html']),'active locale drift rejected after rendering');
+check($GLOBALS['tags']->mode==='normal'&&ob_get_level()===$level,'locale drift preserves rendering mode and buffers');
+
 }

@@ -423,6 +423,12 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "tests/presentation-native-adapters-hermetic.php",
     "tests/presentation-native-query-consumers-hermetic.php",
     "tests/presentation-runtime-behavior-hermetic.php",
+    "tests/presentation-current-document-hermetic.php",
+    "tests/presentation-component-observation-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-template-parity-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-plain-projection-hermetic.php",
     "tests/ai-task-routing-original-hermetic.php",
     "tests/delegation-owner-original-hermetic.php",
     # Exact original MCP transport and provider discovery read-only assertions.

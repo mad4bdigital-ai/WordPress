@@ -52,6 +52,9 @@ $before=$GLOBALS['adapter_calls'];$r=$c::evaluate_current_document(42,$entries);
 check(!$r['complete']&&$GLOBALS['adapter_calls']===$before,'stale definitions skip provider execution');
 foreach($r['results'] as $row)check($row['result']['classification']==='UNRESOLVED','stale evidence unresolved');
 $GLOBALS['nodes']=$original_nodes;
+$before=$GLOBALS['adapter_calls'];
+$r=$c::evaluate_current_document(42,[]);
+check(!$r['complete']&&!$r['results']&&$before===$GLOBALS['adapter_calls'],'empty observations cannot certify document');
 $r=$c::evaluate_current_document(42,[$entries[0],$entries[0]]);
 check(!$r['complete']&&count($r['results'])===1,'duplicate context rejected');
 $GLOBALS['adapters']=['fixture'=>static function($component,$context){
@@ -61,3 +64,4 @@ $GLOBALS['adapters']=['fixture'=>static function($component,$context){
 $r=$c::evaluate_current_document(42,[$entries[0]]);
 check(!$r['complete']&&!$r['results']&&$r['reason']==='native_document_changed_during_evaluation','changed native document invalidates batch');
 echo "PRESENTATION_CURRENT_DOCUMENT: PASS ancestor revision, type revision, native graph reuse, stale evidence, duplicates and mid-batch change\n";
+echo "PASS all isolated assertions complete\n";

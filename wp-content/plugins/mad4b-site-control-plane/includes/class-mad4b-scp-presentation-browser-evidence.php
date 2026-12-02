@@ -139,6 +139,26 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         if(($generation!==null&&(!is_string($generation)||!preg_match('/^[A-Za-z0-9_-]{1,128}$/D',$generation)))||
             ($scope!==null&&(!is_string($scope)||!preg_match('/^[a-f0-9]{64}$/D',$scope)))||
             (isset($recheck['page'])&&$recheck['page']!==$page))return null;
+        $source=null;
+        if(array_key_exists('raw_html',$raw)){
+            $source=self::normalize_raw_html($raw['raw_html'],$checks);
+            if($source===null)return null;
+            if($source['available']){
+                $component_alignment=self::align_component_source($source,$rows,$raw['complete'],$native_inventories);
+                if($component_alignment===null)return null;
+                $source['component_alignment']=$component_alignment;
+                if(isset($raw['raw_html']['decision_source'])||isset($raw['raw_html']['decision_dom'])){
+                    $decisions=self::normalize_render_decisions($raw['raw_html']['decision_source']??null,
+                        $raw['raw_html']['decision_dom']??null,$native_inventories);
+                    if($decisions===null)return null;
+                    $source['render_decisions']=self::compare_render_decision_counts($decisions,$source);
+                }
+            }
+            if(($source['location_alignment']['receipt_bound']??false)===true){
+                $top=self::normalize_native_location_marker(['state'=>'present','evidence'=>$input['elementor_evidence']??null]);
+                if($top!==$source['native_source'])return null;
+            }
+        }
         $filter_providers=null;
         if(array_key_exists('filter_providers',$raw)){
             $filter_providers=self::normalize_filter_providers($raw['filter_providers'],$checks);
@@ -153,6 +173,11 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         if(array_key_exists('filter_indexer_rules',$raw)){
             $filter_indexer_rules=self::normalize_filter_indexer($raw['filter_indexer_rules'],$checks,true);
             if($filter_indexer_rules===null)return null;
+        }
+        $filter_hierarchy=null;
+        if(array_key_exists('filter_hierarchy',$raw)){
+            $filter_hierarchy=self::normalize_filter_hierarchy($raw['filter_hierarchy'],$checks);
+            if($filter_hierarchy===null)return null;
         }
         $filter_events=null;
         if(array_key_exists('filter_events',$raw)){
@@ -175,7 +200,363 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'direct_listing_transport'=>$direct_listing_transport,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'filter_hierarchy'=>$filter_hierarchy,'raw_html'=>$source,'direct_listing_transport'=>$direct_listing_transport,'certifies_behavior'=>false];
+    }
+
+    /** Independently derive marker differences; raw markup is never persisted. */
+    private static function normalize_raw_html($raw,array $checks):?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.raw-html-observation.v1'||
+            !is_bool($raw['available']??null)||!is_bool($raw['complete']??null))return null;
+        $result=['contract'=>$raw['contract'],'available'=>$raw['available'],'complete'=>false,
+            'absence_proven'=>false,'certifies_behavior'=>false];
+        if($raw['available']){
+            $hash=$raw['response_sha256']??null;$bytes=$raw['response_bytes']??null;
+            if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)||
+                !is_int($bytes)||$bytes<1||$bytes>4194304)return null;
+            $maps=[];
+            foreach(['source','dom'] as $phase){
+                $part=$raw[$phase]??null;
+                if(!is_array($part)||!is_bool($part['complete']??null)||!is_bool($part['truncated']??null)||
+                    !is_int($part['malformed']??null)||$part['malformed']<0||$part['malformed']>260000||
+                    !is_array($part['rows']??null)||!array_is_list($part['rows'])||count($part['rows'])>1000||
+                    $part['complete']!==(!$part['truncated']&&!$part['malformed']))return null;
+                $map=[];$total=0;
+                foreach($part['rows'] as $row){
+                    $key=$row['key']??null;$count=$row['count']??null;
+                    if(!is_array($row)||!is_string($key)||!preg_match('/^(?:document|filter|query):([1-9][0-9]{0,15})$|^(?:component|location):([1-9][0-9]{0,15}):[a-zA-Z0-9_-]{1,100}$|^filter_binding:([1-9][0-9]{0,15}):[a-zA-Z0-9_-]{1,80}:[a-zA-Z0-9_-]{1,80}$|^binding:([1-9][0-9]{0,15}):[a-zA-Z0-9_-]{1,100}:[a-f0-9]{64}:[a-f0-9]{64}$/D',$key,$matches)||
+                        (float)(($matches[1]??'')?: (($matches[2]??'')?:(($matches[3]??'')?:($matches[4]??''))))>9007199254740991||
+                        !is_int($count)||$count<1||$count>2000||isset($map[$key]))return null;
+                    $total+=$count;if($total>8000)return null;
+                    $map[$key]=$count;
+                }
+                ksort($map,SORT_STRING);$maps[$phase]=$map;
+                $result[$phase]=['complete'=>$part['complete'],'truncated'=>$part['truncated'],
+                    'malformed'=>$part['malformed'],'rows'=>[]];
+                foreach($map as $key=>$count)$result[$phase]['rows'][]=['key'=>$key,'count'=>$count];
+            }
+            $delta=['shared'=>0,'source_only'=>0,'dom_only'=>0,'count_changed'=>0];
+            foreach($maps['source'] as $key=>$count){
+                if(!isset($maps['dom'][$key]))$delta['source_only']++;
+                elseif($maps['dom'][$key]!==$count)$delta['count_changed']++;
+                else $delta['shared']++;
+            }
+            foreach($maps['dom'] as $key=>$count)if(!isset($maps['source'][$key]))$delta['dom_only']++;
+            foreach($delta as $key=>$value)if(($raw['comparison'][$key]??null)!==$value)return null;
+            $result['comparison']=$delta;
+            $result['response_sha256']=$hash;$result['response_bytes']=$bytes;
+            $result['complete']=$result['source']['complete']&&$result['dom']['complete'];
+            if(array_key_exists('freshness_source',$raw)||array_key_exists('freshness_dom',$raw)){
+                $markers=[];
+                foreach(['freshness_source','freshness_dom'] as $phase){
+                    $m=$raw[$phase]??null;
+                    if(!is_array($m)||!in_array($m['state']??null,['absent','invalid','present'],true))return null;
+                    if($m['state']!=='present'){$markers[]=['state'=>$m['state']];continue;}
+                    $e=$m['evidence']??null;
+                    if(!is_array($e)||($e['contract']??null)!=='mad4b.origin-response-freshness.v1'||
+                        !is_string($e['path_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$e['path_digest'])||
+                        !is_int($e['request_started_ms']??null)||!is_int($e['rendered_ms']??null)||
+                        $e['request_started_ms']<1||$e['rendered_ms']>9007199254740991||
+                        $e['rendered_ms']<$e['request_started_ms']||$e['rendered_ms']-$e['request_started_ms']>300000)return null;
+                    $markers[]=['state'=>'present','evidence'=>array_intersect_key($e,array_flip(['contract','path_digest','request_started_ms','rendered_ms']))];
+                }
+                $bound=$markers[0]['state']==='present'&&$markers[0]===$markers[1];
+                $result['response_freshness']=['receipt_bound'=>$bound]+($bound?$markers[0]['evidence']:[]);
+            }
+
+            if(array_key_exists('native_source',$raw)||array_key_exists('native_dom',$raw)||array_key_exists('location_alignment',$raw)){
+                $native_source=self::normalize_native_location_marker($raw['native_source']??null);
+                $native_dom=self::normalize_native_location_marker($raw['native_dom']??null);
+                if($native_source===null||$native_dom===null)return null;
+                $alignment=self::align_native_location_markers($maps,$result['complete'],$native_source,$native_dom);
+                $claimed=$raw['location_alignment']??null;
+                if(!is_array($claimed)||($claimed['status']??null)!==$alignment['status']||
+                    ($claimed['receipt_bound']??null)!==$alignment['receipt_bound']||
+                    ($claimed['locations']??null)!==$alignment['locations'])return null;
+                $observed=[];
+                foreach($checks as $check)
+                    if(($check['channel']??null)==='source'&&($check['kind']??null)==='native_location_source_dom_alignment'&&
+                        ($check['component']??null)==='page')$observed[]=$check['status']??null;
+                if($observed!==($alignment['status']==='not_applicable'?[]:[$alignment['status']]))return null;
+                $result['native_source']=$native_source;$result['native_dom']=$native_dom;
+                $result['location_alignment']=$alignment;
+            }
+
+        }
+        if($raw['complete']!==$result['complete'])return null;
+        $observed=[];
+        foreach($checks as $check)
+            if(($check['channel']??null)==='source'&&($check['kind']??null)==='raw_navigation_evidence'&&
+                ($check['component']??null)==='page')$observed[]=$check['status']??null;
+        if($observed!==[$result['complete']?'passed':'unknown'])return null;
+        return $result;
+    }
+
+    /**
+     * Join authored native revision, response identity and live observations.
+     * Repeated listing instances are compared as multisets, never paired
+     * by an ordinal across two snapshots. Hidden is an observed CSS state,
+     * not a native deny decision. No missing element proves a condition.
+     */
+    private static function align_component_source(array $raw,array $instances,bool $instances_complete,array &$inventories):?array {
+        $groups=[];$counts=['source'=>[],'dom'=>[]];$bound=['source'=>[],'dom'=>[]];
+        foreach(['source','dom'] as $phase){
+            foreach($raw[$phase]['rows'] as $row){
+                $key=$row['key'];
+                if(preg_match('/^component:([1-9][0-9]*):([a-zA-Z0-9_-]+)$/D',$key,$m))
+                    $counts[$phase][$m[1].':'.$m[2]]=$row['count'];
+                elseif(preg_match('/^binding:([1-9][0-9]*):([a-zA-Z0-9_-]+):([a-f0-9]{64}):([a-f0-9]{64})$/D',$key,$m)){
+                    $base=$m[1].':'.$m[2];
+                    $bound[$phase][$base]=($bound[$phase][$base]??0)+$row['count'];
+                    $groups[$key]['document_id']=(int)$m[1];$groups[$key]['element_id']=$m[2];
+                    $groups[$key]['binding']=['component_key'=>$m[3],'definition_digest'=>$m[4]];
+                    $groups[$key][$phase]=$row['count'];
+                }
+            }
+            foreach($bound[$phase] as $base=>$count)
+                if($raw[$phase]['complete']&&$count>($counts[$phase][$base]??0))return null;
+        }
+        $live=[];
+        foreach($instances as $row){
+            $binding=$row['native_binding']??null;
+            if(!is_array($binding))continue;
+            $key='binding:'.$row['document_id'].':'.$row['element_id'].':'.$binding['component_key'].':'.$binding['definition_digest'];
+            if(!isset($live[$key]))$live[$key]=['total'=>0,'visible'=>0,'hidden'=>0,'indeterminate'=>0];
+            $live[$key]['total']++;
+            $state=$row['visible']===true?'visible':($row['visible']===false?'hidden':'indeterminate');
+            $live[$key][$state]++;
+            if(!isset($groups[$key]))$groups[$key]=['document_id'=>$row['document_id'],'element_id'=>$row['element_id'],
+                'binding'=>['component_key'=>$binding['component_key'],'definition_digest'=>$binding['definition_digest']]];
+        }
+        ksort($groups,SORT_STRING);
+        $summary=['current'=>0,'stale'=>0,'unresolved'=>0,'transitions'=>0,'visible'=>0,'hidden'=>0,'indeterminate'=>0];
+        $rows=[];$truncated=false;
+        foreach($groups as $key=>$group){
+            if(count($rows)>=1000){$truncated=true;break;}
+            $binding=self::qualify_native_binding($group['document_id'],$group['element_id'],$group['binding'],$inventories);
+            $s=$group['source']??0;$d=$group['dom']??0;
+            $actual=$live[$key]??['total'=>0,'visible'=>0,'hidden'=>0,'indeterminate'=>0];
+            $state='UNRESOLVED';
+            if($binding['state']==='stale_or_mismatched_definition'){$state='STALE_DEFINITION';$summary['stale']++;}
+            elseif($binding['state']!=='current_definition_matched'||!$raw['complete']||!$instances_complete||$d!==$actual['total'])
+                $summary['unresolved']++;
+            else{
+                $summary['current']++;
+                if($s!==$d){
+                    $state=$s===0?'DOM_ONLY':($d===0?'SOURCE_ONLY':'INSTANCE_COUNT_CHANGED');
+                    $summary['transitions']++;
+                }else $state='CURRENT_MARKER_MATCHED';
+                foreach(['visible','hidden','indeterminate'] as $k)$summary[$k]+=$actual[$k];
+            }
+            $rows[]=['document_id'=>$group['document_id'],'element_id'=>$group['element_id'],
+                'native_binding'=>$binding,'source_count'=>$s,'dom_count'=>$d,'observed_visibility'=>$actual,'state'=>$state];
+        }
+        $unbound=0;
+        foreach($counts as $phase=>$values)foreach($values as $key=>$n)$unbound+=max(0,$n-($bound[$phase][$key]??0));
+        return ['contract'=>'mad4b.component-source-alignment.v1','rows'=>$rows,'summary'=>$summary,
+            'unbound_occurrences'=>$unbound,'truncated'=>$truncated,
+            'complete_marker_inventory'=>$raw['complete']&&$instances_complete&&!$truncated&&!$unbound&&!$summary['unresolved']&&!$summary['stale'],
+            'certifies_visibility_policy'=>false,'certifies_data_behavior'=>false,'absence_proven'=>false];
+    }
+
+    /** Rebind actual native final gates to current authored definitions.
+     * An ancestor deny suppresses buffered children even when their local
+     * should_render was true. Do not infer a provider-specific cause. */
+    private static function normalize_render_decisions($source,$dom,array &$inventories):?array {
+        $markers=[];
+        foreach([$source,$dom] as $marker){
+            if(!is_array($marker)||!in_array($marker['state']??null,['absent','invalid','present'],true))return null;
+            if($marker['state']!=='present'){$markers[]=['state'=>$marker['state']];continue;}
+            $e=$marker['evidence']??null;
+            if(!is_array($e)||($e['contract']??null)!=='mad4b.native-component-render-decisions.v1'||
+                !is_bool($e['complete']??null)||!is_string($e['rendered_at']??null)||
+                !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+]00:00)$/D',$e['rendered_at'])||
+                strtotime($e['rendered_at'])===false||!is_array($e['rows']??null)||!array_is_list($e['rows'])||
+                !$e['rows']||count($e['rows'])>500)return null;
+            $rows=[];
+            foreach($e['rows'] as $r){
+                if(!is_array($r))return null;
+                $attempt=$r['attempt']??null;$parent=$r['parent_attempt']??null;
+                if($attempt!==count($rows)+1||!array_key_exists('parent_attempt',$r)||
+                    ($parent!==null&&(!is_int($parent)||$parent<1||$parent>=$attempt))||
+                    !is_int($r['document_id']??null)||$r['document_id']<1||$r['document_id']>9007199254740991||
+                    !is_string($r['element_id']??null)||!preg_match('/^[a-zA-Z0-9_-]{1,100}$/D',$r['element_id'])||
+                    !is_string($r['component_key']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['component_key'])||
+                    !is_string($r['definition_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['definition_digest'])||
+                    !in_array($r['decision']??null,['allow','deny','unknown'],true)||
+                    !is_bool($r['completed']??null)||!is_bool($r['lineage_complete']??null)||
+                    (!$r['completed']&&$r['decision']!=='unknown')||
+                    !in_array($r['input_gate']??'unknown',['allow','deny','unknown'],true)||
+                    !in_array($r['guard']??'unknown',['unknown','shared_false_guard_present','shared_false_guard_absent'],true)||
+                    !is_int($r['condition_calls']??0)||($r['condition_calls']??0)<0||($r['condition_calls']??0)>100||
+                    !is_bool($r['condition_observation_truncated']??false)||
+                    !in_array($r['field_output']??'not_observed',['not_observed','empty_suppressed','fallback_selected','primary_selected','unresolved'],true)||
+                    !is_int($r['field_observations']??0)||($r['field_observations']??0)<0||($r['field_observations']??0)>2||
+                    (in_array($r['field_output']??'not_observed',['empty_suppressed','fallback_selected','primary_selected'],true)&&
+                        (($r['field_observations']??0)!==1||!$r['completed'])))return null;
+                $rows[]=['attempt'=>$attempt,'parent_attempt'=>$parent,'document_id'=>$r['document_id'],
+                    'element_id'=>$r['element_id'],'component_key'=>$r['component_key'],'definition_digest'=>$r['definition_digest'],
+                    'decision'=>$r['decision'],'completed'=>$r['completed'],'lineage_complete'=>$r['lineage_complete'],
+                    'input_gate'=>$r['input_gate']??'unknown','guard'=>$r['guard']??'unknown','condition_calls'=>$r['condition_calls']??0,
+                    'condition_observation_truncated'=>$r['condition_observation_truncated']??false,
+                    'field_output'=>$r['field_output']??'not_observed','field_observations'=>$r['field_observations']??0];
+            }
+            $markers[]=['state'=>'present','evidence'=>['contract'=>$e['contract'],'rendered_at'=>$e['rendered_at'],
+                'complete'=>$e['complete'],'rows'=>$rows]];
+        }
+        $result=['contract'=>'mad4b.native-render-decision-alignment.v1','state'=>'UNRESOLVED',
+            'receipt_bound'=>false,'rows'=>[],'summary'=>['allow'=>0,'deny'=>0,'ancestor_deny'=>0,'unknown'=>0,'stale'=>0],
+            'certifies_condition_cause'=>false,'certifies_css_visibility'=>false,'absence_proven'=>false];
+        if($markers[0]['state']==='absent'&&$markers[1]['state']==='absent')return array_replace($result,['state'=>'NOT_OBSERVED']);
+        if($markers[0]['state']!=='present'||$markers[0]!==$markers[1])return $result;
+        $result['receipt_bound']=true;
+        $result['rendered_at']=$markers[0]['evidence']['rendered_at'];
+        $effective=[];
+        foreach($markers[0]['evidence']['rows'] as $row){
+            $binding=self::qualify_native_binding($row['document_id'],$row['element_id'],$row,$inventories);
+            $parent=$row['parent_attempt'];$state='unknown';
+            if($binding['state']==='stale_or_mismatched_definition')$state='stale';
+            elseif($binding['state']==='current_definition_matched'&&$row['completed']&&$row['lineage_complete']){
+                $native=$inventories[$row['document_id']][$row['component_key']]??null;
+                $prior=$parent===null?null:($result['rows'][$parent-1]??null);
+                // Same-document parent must match the authored parent identity.
+                $lineage=$native!==null&&($parent===null?($native['parent_key']??null)===null:
+                    ($prior&&($prior['document_id']!==$row['document_id']?
+                        ($native['parent_key']??null)===null:($native['parent_key']??null)===$prior['component_key'])));
+                $ancestor=$parent===null?'allow':($effective[$parent]??'unknown');
+                if($lineage){
+                    if($row['decision']==='deny')$state='deny';
+                    elseif(in_array($ancestor,['deny','ancestor_deny'],true))$state='ancestor_deny';
+                    elseif($ancestor==='allow'&&$row['decision']==='allow')$state='allow';
+                }
+            }
+            $effective[$row['attempt']]=$state;
+            $result['summary'][$state]++;
+            $origin='UNRESOLVED';
+            if(in_array($state,['allow','deny','ancestor_deny'],true)){
+                if($state==='ancestor_deny')$origin='ANCESTOR_SUPPRESSION';
+                elseif($row['input_gate']==='allow'&&$row['decision']==='deny')
+                    $origin='FILTER_SUPPRESSED_NATIVE_ALLOW';
+                elseif($row['input_gate']==='deny'&&$row['decision']==='allow')
+                    $origin='FILTER_ALLOWED_NATIVE_DENY';
+                elseif($row['input_gate']==='deny'&&$row['decision']==='deny')
+                    $origin='NATIVE_INPUT_DENY_PRESERVED';
+                elseif($row['input_gate']==='allow'&&$row['decision']==='allow')
+                    $origin='NATIVE_INPUT_ALLOW_PRESERVED';
+            }
+            $local_qualified=$binding['state']==='current_definition_matched'&&$row['completed']&&
+                in_array($row['decision'],['allow','deny'],true);
+            $local_transition='UNRESOLVED';
+            if($local_qualified&&$row['input_gate']!=='unknown'){
+                if($row['input_gate']==='allow')$local_transition=$row['decision']==='deny'?'FILTER_SUPPRESSED_NATIVE_ALLOW':'NATIVE_INPUT_ALLOW_PRESERVED';
+                else $local_transition=$row['decision']==='allow'?'FILTER_ALLOWED_NATIVE_DENY':'NATIVE_INPUT_DENY_PRESERVED';
+            }
+            $native_type=$inventories[$row['document_id']][$row['component_key']]['type']??null;
+            $field_state='UNRESOLVED';
+            if($local_qualified&&$native_type==='jet-listing-dynamic-field'&&$row['field_observations']===1){
+                $field_state=match($row['field_output']){
+                    'empty_suppressed'=>'NATIVE_EMPTY_SUPPRESSED',
+                    'fallback_selected'=>'NATIVE_FALLBACK_SELECTED',
+                    'primary_selected'=>'NATIVE_PRIMARY_SELECTED',
+                    default=>'UNRESOLVED'};
+            }
+            $result['rows'][]=$row+['effective_gate'=>$state,'gate_transition'=>$origin,
+                'local_decision_qualified'=>$local_qualified,'local_gate_transition'=>$local_transition,'native_field_state'=>$field_state,
+                'certifies_fallback_output'=>false,
+                'native_condition_invoked'=>$row['condition_calls']>0,
+                'condition_guard_candidate'=>$row['condition_calls']>0&&$row['guard']==='shared_false_guard_present'&&$row['decision']==='deny',
+                'certifies_provider_cause'=>false,'certifies_data_state'=>false];
+        }
+        $result['state']=$markers[0]['evidence']['complete']&&!$result['summary']['unknown']&&!$result['summary']['stale']?
+            'OBSERVED_GATES_QUALIFIED':'PARTIAL';
+        return $result;
+    }
+
+    /** Relate qualified native gate counts to raw response markers. A
+     * mismatch may be a render-cache path or a missing wrapper; it does
+     * not authorize remediation or prove a particular visibility rule. */
+    private static function compare_render_decision_counts(array $decisions,array $source):array {
+        $summary=['matched'=>0,'different'=>0,'unresolved'=>0];
+        $groups=[];$markers=[];
+        foreach($decisions['rows'] as $r){
+            $key='binding:'.$r['document_id'].':'.$r['element_id'].':'.$r['component_key'].':'.$r['definition_digest'];
+            if(!isset($groups[$key]))$groups[$key]=['allow'=>0,'deny'=>0,'ancestor_deny'=>0,'unknown'=>0,'stale'=>0];
+            $groups[$key][$r['effective_gate']]++;
+        }
+        foreach($source['source']['rows']??[] as $row)
+            if(str_starts_with($row['key'],'binding:'))$markers[$row['key']]=$row['count'];
+        foreach($groups as $key=>$group){
+            if($decisions['state']!=='OBSERVED_GATES_QUALIFIED'||!$source['source']['complete']||
+                $group['unknown']||$group['stale']){$summary['unresolved']++;continue;}
+            if(($markers[$key]??0)===$group['allow'])$summary['matched']++;
+            else $summary['different']++;
+        }
+        foreach($markers as $key=>$count)if(!isset($groups[$key]))$summary['unresolved']++;
+        return $decisions+['source_count_comparison'=>$summary,'certifies_output_coverage'=>false];
+    }
+
+    /** Normalize the public native marker only. No rule expressions or HTML. */
+    private static function normalize_native_location_marker($marker):?array {
+        if(!is_array($marker)||!in_array($marker['state']??null,['absent','invalid','present'],true))return null;
+        if($marker['state']!=='present')return ['state'=>$marker['state']];
+        $e=$marker['evidence']??null;
+        if(!is_array($e)||($e['contract']??null)!=='mad4b.elementor-location-evidence.v1'||
+            !is_string($e['rendered_at']??null)||!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+]00:00)$/D',$e['rendered_at'])||
+            strtotime($e['rendered_at'])===false||!is_array($e['locations']??null)||!$e['locations']||count($e['locations'])>100)return null;
+        $locations=[];
+        foreach($e['locations'] as $location=>$row){
+            if(!is_string($location)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$location)||!is_array($row)||
+                !is_bool($row['complete']??null)||!is_bool($row['selection_complete']??null)||
+                ($row['complete']&&!$row['selection_complete']))return null;
+            $clean=[];
+            foreach(['expected','printed'] as $key){
+                $ids=$row[$key]??null;
+                if(!is_array($ids)||!array_is_list($ids)||count($ids)>250)return null;
+                $set=[];
+                foreach($ids as $id){
+                    if(!is_int($id)||$id<1||$id>9007199254740991||isset($set[$id]))return null;
+                    $set[$id]=true;
+                }
+                $clean[$key]=array_keys($set);sort($clean[$key],SORT_NUMERIC);
+            }
+            $locations[$location]=$clean+['complete'=>$row['complete'],'selection_complete'=>$row['selection_complete']];
+        }
+        ksort($locations,SORT_STRING);
+        return ['state'=>'present','evidence'=>['contract'=>$e['contract'],'rendered_at'=>$e['rendered_at'],'locations'=>$locations]];
+    }
+
+    private static function align_native_location_markers(array $maps,bool $complete,array $source,array $dom):array {
+        $result=['status'=>'unknown','receipt_bound'=>false,'locations'=>[],'certifies_conditions'=>false];
+        $groups=['source'=>[],'dom'=>[]];
+        foreach($maps as $phase=>$map)foreach($map as $key=>$count)
+            if(preg_match('/^location:([1-9][0-9]*):([a-zA-Z0-9_-]{1,80})$/D',$key,$m))
+                $groups[$phase][$m[2]][(int)$m[1]]=$count;
+        if($source['state']==='absent'&&$dom['state']==='absent'&&!$groups['source']&&!$groups['dom']){
+            $result['status']=$complete?'not_applicable':'unknown';return $result;
+        }
+        if($source['state']!=='present'||$dom['state']!=='present'||$source!==$dom)return $result;
+        $result['receipt_bound']=true;
+        $rows=$source['evidence']['locations'];
+        $keys=array_values(array_unique(array_merge(array_keys($rows),array_keys($groups['source']),array_keys($groups['dom']))));
+        sort($keys,SORT_STRING);
+        if(count($keys)>100)return $result;
+        $failed=false;$unknown=false;
+        foreach($keys as $location){
+            $row=$rows[$location]??null;$s=$groups['source'][$location]??[];$d=$groups['dom'][$location]??[];
+            $state='UNRESOLVED';
+            if($complete&&$row&&$row['complete']&&$row['selection_complete']){
+                $expected=$row['expected'];$printed=$row['printed'];
+                $source_ids=array_keys($s);$dom_ids=array_keys($d);sort($source_ids,SORT_NUMERIC);sort($dom_ids,SORT_NUMERIC);
+                if($expected!==$printed)$state='NATIVE_PRINT_DIFFERS';
+                elseif($printed!==$source_ids||array_filter($s,static fn($v)=>$v!==1))$state='SOURCE_MARKER_DIFFERS';
+                elseif($printed!==$dom_ids||array_filter($d,static fn($v)=>$v!==1))$state='DOM_TRANSITION';
+                else $state=$expected?'CONSISTENT':'NATIVE_EMPTY';
+            }
+            $failed=$failed||in_array($state,['NATIVE_PRINT_DIFFERS','SOURCE_MARKER_DIFFERS'],true);
+            $unknown=$unknown||in_array($state,['UNRESOLVED','DOM_TRANSITION'],true);
+            $result['locations'][]=['location'=>$location,'state'=>$state];
+        }
+        $result['status']=$failed?'failed':($unknown?'unknown':'passed');
+        return $result;
     }
 
     private static function normalize_direct_listing_transport($raw,array $checks,?array $listing):?array {
@@ -297,6 +678,91 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $result['certifies_interaction']=false;
         }
         return $result+['status'=>$status,'certifies_index_calculation'=>false];
+    }
+
+    /** Native hierarchy selection/level consistency, not request-to-parent provenance. */
+    private static function normalize_filter_hierarchy($raw,array $checks): ?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.filter-hierarchy-observation.v1'||
+            !is_bool($raw['complete']??null))return null;
+        $result=['contract'=>$raw['contract'],'complete'=>$raw['complete']];
+        foreach(['instances','ready','pending','mismatched','unresolved'] as $field){
+            $v=$raw[$field]??null;
+            if(!is_int($v)||$v<0||$v>250)return null;
+            $result[$field]=$v;
+        }
+        if($result['instances']!==$result['ready']+$result['pending']+$result['mismatched']+$result['unresolved'])return null;
+        $events=null;
+        if(($raw['events']??null)!==null){
+            $e=$raw['events'];
+            if(!is_array($e)||!is_bool($e['complete']??null))return null;
+            $events=['complete'=>$e['complete']];
+            foreach(['updates','completed','ambiguous','orphan','pending'] as $field){
+                $v=$e[$field]??null;
+                if(!is_int($v)||$v<0||$v>($field==='pending'?250:10000))return null;
+                $events[$field]=$v;
+            }
+            if($events['completed']+2*$events['ambiguous']+$events['pending']>$events['updates'])return null;
+        }
+        $status='unknown';
+        if($result['complete']&&!$result['pending']&&!$result['unresolved']){
+            if($result['mismatched'])$status='failed';
+            elseif(!$result['instances'])$status=($events&&($events['updates']||$events['orphan']))?'unknown':'not_applicable';
+            elseif($events&&$events['complete']&&!$events['pending']&&!$events['ambiguous']&&!$events['orphan']&&
+                $events['updates']===$events['completed']&&$result['ready']===$result['instances'])$status='passed';
+        }
+        $observed=[];
+        foreach($checks as $row)
+            if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_hierarchy_consistency'&&
+                ($row['component']??null)==='page')$observed[]=$row['status']??null;
+        if($observed!==($status==='not_applicable'?[]:[$status]))$result['complete']=false;
+        $response_status='unknown';
+        if($events&&array_key_exists('response_matched',$raw['events'])){
+            foreach(['response_matched','response_mismatched','response_unresolved'] as $field){
+                $v=$raw['events'][$field]??null;
+                if(!is_int($v)||$v<0||$v>$events['completed'])return null;
+                $events[$field]=$v;
+            }
+            if($events['response_matched']+$events['response_mismatched']+$events['response_unresolved']!==$events['completed'])return null;
+            if($raw['complete']&&$events['complete']&&!$result['pending']&&!$events['pending']&&
+                !$events['ambiguous']&&!$events['orphan']&&$events['updates']===$events['completed']){
+                if(!$events['updates'])$response_status='not_observed';
+                elseif($events['response_mismatched'])$response_status='failed';
+                elseif(!$events['response_unresolved']&&$events['response_matched']===$events['completed'])$response_status='passed';
+            }
+            $response_checks=[];
+            foreach($checks as $row)
+                if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_hierarchy_response_parity'&&
+                    ($row['component']??null)==='page')$response_checks[]=$row['status']??null;
+            if($response_checks!==($response_status==='not_observed'?[]:[$response_status]))$result['complete']=false;
+        }
+        $parent_status='unknown';
+        if($events&&array_key_exists('parent_binding',$raw['events'])){
+            $binding=$raw['events']['parent_binding'];
+            if(!is_array($binding)||!is_bool($binding['attached']??null))return null;
+            $parent=['attached'=>$binding['attached']];
+            foreach(['verified','stale','unresolved'] as $field){
+                $v=$binding[$field]??null;
+                if(!is_int($v)||$v<0||$v>$events['completed'])return null;
+                $parent[$field]=$v;
+            }
+            if($parent['verified']+$parent['stale']+$parent['unresolved']!==$events['completed']||
+                (!$parent['attached']&&($parent['verified']||$parent['stale'])))return null;
+            if($raw['complete']&&$events['complete']&&!$result['pending']&&!$events['pending']&&
+                !$events['ambiguous']&&!$events['orphan']&&$events['updates']===$events['completed']){
+                if(!$events['updates'])$parent_status='not_observed';
+                elseif($parent['attached']){
+                    if($parent['stale'])$parent_status='failed';
+                    elseif(!$parent['unresolved']&&$parent['verified']===$events['completed'])$parent_status='passed';
+                }
+            }
+            $parent_checks=[];
+            foreach($checks as $row)
+                if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_hierarchy_parent_binding'&&
+                    ($row['component']??null)==='page')$parent_checks[]=$row['status']??null;
+            if($parent_checks!==($parent_status==='not_observed'?[]:[$parent_status]))$result['complete']=false;
+            $events['parent_binding']=$parent;
+        }
+        return $result+['events'=>$events,'status'=>$status,'response_status'=>$response_status,'parent_status'=>$parent_status,'certifies_parent_query'=>false];
     }
 
     /** The updated event is lifecycle evidence only, not proof of DOM or data parity. */
@@ -804,12 +1270,51 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         uasort($next,static fn($a,$b)=>$b['at']<=>$a['at']);
         $retained=0;$count=0;
         foreach($next as $k=>$row){
-            $retained+=count($row['instances']??[]);$count++;
+            $retained+=count($row['instances']??[])+count($row['raw_html']['source']['rows']??[])+count($row['raw_html']['dom']['rows']??[])+count($row['raw_html']['component_alignment']['rows']??[])+count($row['raw_html']['render_decisions']['rows']??[]);
+            foreach(['native_source','native_dom'] as $phase)foreach($row['raw_html'][$phase]['evidence']['locations']??[] as $loc)
+                $retained+=1+count($loc['expected']??[])+count($loc['printed']??[]);
+            $count++;
             if($retained>10000||$count>128)unset($next[$k]);
         }
         if(($next[$key]??null)!==$snapshot)return false;
         if($next!==$old)update_option(self::COMPONENT_OPTION,$next,false);
         return (array)get_option(self::COMPONENT_OPTION,[])===$next;
+    }
+
+    /** Positive, fresh route candidates from already normalized observations.
+     * Source-only markers remain evidence even when JavaScript removes them.
+     * This is not a complete impact scope or authorization to purge a page. */
+    public static function observed_filter_route_candidates(int $limit=100):array {
+        $base=['routes'=>[],'complete_graph'=>false,'absence_proven'=>false,'truncated'=>false];
+        if($limit<1||!current_user_can('manage_options'))return $base;
+        $routes=[];
+        foreach((array)get_option(self::COMPONENT_OPTION,[]) as $row){
+            if(!is_array($row)||!is_int($row['at']??null)||
+                $row['at']<time()-MAD4B_SCP_Locale_Experience_Alerts::MAX_AGE||$row['at']>time()+300)continue;
+            $page=$row['page']??null;$raw=$row['raw_html']??null;
+            if(!is_string($page)||!is_array($raw)||($raw['available']??false)!==true||
+                !in_array(MAD4B_SCP_Locale_Experience_Alerts::browser_origin($page),
+                    MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),true))continue;
+            $parts=wp_parse_url($page);
+            if(!is_array($parts)||isset($parts['query'])||isset($parts['fragment']))continue;
+            $source=false;$dom=false;
+            foreach(['source','dom'] as $phase){
+                foreach($raw[$phase]['rows']??[] as $marker){
+                    if(is_string($marker['key']??null)&&preg_match('/^filter:[1-9][0-9]{0,15}$/D',$marker['key'])){
+                        if($phase==='source')$source=true;else $dom=true;
+                        break;
+                    }
+                }
+            }
+            if(!$source&&!$dom)continue;
+            if(!isset($routes[$page])&&count($routes)>=$limit){$base['truncated']=true;continue;}
+            $previous=$routes[$page]??['page'=>$page,'source'=>false,'dom'=>false];
+            $previous['source']=$previous['source']||$source;
+            $previous['dom']=$previous['dom']||$dom;
+            $routes[$page]=$previous;
+        }
+        ksort($routes,SORT_STRING);$base['routes']=array_values($routes);
+        return $base;
     }
 
     private static function site_host(): string {

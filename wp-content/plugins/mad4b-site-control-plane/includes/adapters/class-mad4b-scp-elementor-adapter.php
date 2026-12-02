@@ -380,10 +380,12 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             if($key===null||($language['state']??'')!=='resolved'||
                 MAD4B_SCP_Language_Authority::language_key($language['language'])!==$key)
                 return $fail('document_language_unresolved');
-            $active=$authority['provider']==='wpml'?apply_filters('wpml_current_language',null):
-                ($authority['provider']==='polylang'&&function_exists('pll_current_language')?
-                    pll_current_language('slug'):$authority['language']);
-            if(MAD4B_SCP_Language_Authority::language_key($active)!==$key)
+            $active_language=static function()use($authority){
+                return $authority['provider']==='wpml'?apply_filters('wpml_current_language',null):
+                    ($authority['provider']==='polylang'&&function_exists('pll_current_language')?
+                        pll_current_language('slug'):$authority['language']);
+            };
+            if(MAD4B_SCP_Language_Authority::language_key($active_language())!==$key)
                 return $fail('active_language_mismatch');
             $plugin=\Elementor\Plugin::$instance;$db=$plugin->db??null;$tags=$plugin->dynamic_tags??null;
             if(!is_callable([$db,'get_plain_text'])||!is_callable([$tags,'get_parsing_mode'])||
@@ -401,7 +403,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             $after=get_post($id);
             if(!$after||(string)$after->post_content!==$content||get_post_meta($id,'_elementor_data',true)!==$raw||
                 MAD4B_SCP_Language_Authority::resolve_default_language()!==$authority||
-                MAD4B_SCP_Language_Authority::document_context($id,$authority)!==$language)
+                MAD4B_SCP_Language_Authority::document_context($id,$authority)!==$language||
+                MAD4B_SCP_Language_Authority::language_key($active_language())!==$key)
                 return $fail('projection_preimage_changed');
             if(!is_string($html)||trim($html)==='')return $fail('empty_native_projection');
             $context=class_exists('MAD4B_SCP_Presentation_Runtime_Behavior',false)?

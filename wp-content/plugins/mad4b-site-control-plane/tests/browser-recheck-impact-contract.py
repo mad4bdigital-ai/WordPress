@@ -5,7 +5,7 @@ import subprocess
 source = Path(__file__).resolve().parents[1] / 'includes/class-mad4b-scp-content-readiness-alerts.php'
 s = source.read_text(encoding='utf-8')
 for token in (
-    "private static function ack_browser_recheck(array $input):bool",
+    "private static function ack_browser_recheck(array $input,?array $validated_raw=null):bool",
     "($item['generation']??'')!==$r['generation']",
     "$captured===false||$requested===false||$captured<$requested||$captured>time()+300",
     "($check['kind']??null)==='page_probe_complete'",
@@ -26,7 +26,7 @@ for token in (
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":
-        assert "['recheck_acknowledged']=self::ack_browser_recheck($ack_input)" in s
+        assert "['recheck_acknowledged']=self::ack_browser_recheck($ack_input,$raw_source)" in s
         assert "$ack_input['component_instances']['complete']=false" in s
     else:
         assert token in s, token
@@ -110,3 +110,7 @@ assert "$dependency_snapshot=$graph['snapshot_sha256']??null" in s
 assert s.count("'dependency_snapshot'=>$dependency_snapshot")==2
 assert "dependency_snapshot_unavailable" in s
 assert "'_elementor_data','_elementor_page_settings'" in s
+
+assert "!self::browser_index_response_fresh($input,$item,$validated_raw)" in s
+assert "$receipt['request_started_ms']>$item['origin_acknowledged_ms']" in s
+assert "($item['origin_pending']??null)!==false" in s
