@@ -7,6 +7,53 @@
 if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI) {
     return;
 }
+if (!function_exists('mad4b_ajax_operation_observe_v1')) {
+    /** Registration inventory, not callback execution or read-only proof. */
+    function mad4b_ajax_operation_observe_v1():array {
+        global $wp_filter;
+        $rows=[];$complete=true;$files=[];
+        foreach((array)$wp_filter as $hook=>$object){
+            if(!is_string($hook)||!preg_match('/^wp_ajax_(nopriv_)?[A-Za-z0-9_-]{1,150}$/D',$hook))continue;
+            if(count($rows)>=1000){$complete=false;break;}
+            $callbacks=[];$resolved=true;
+            if(!is_object($object)||!is_array($object->callbacks??null)){$complete=false;continue;}
+            foreach($object->callbacks as $priority=>$entries)foreach((array)$entries as $entry){
+                if(count($callbacks)>=100){$resolved=false;break 2;}
+                $cb=$entry['function']??null;$symbol=null;$ref=null;
+                try{
+                    if(is_array($cb)&&count($cb)===2){
+                        $class=is_object($cb[0])?get_class($cb[0]):$cb[0];
+                        if(is_string($class)&&class_exists($class,false)&&is_string($cb[1])){
+                            $ref=new ReflectionMethod($class,$cb[1]);$symbol=$class.'::'.$cb[1];
+                        }
+                    }elseif(is_string($cb)&&function_exists($cb)){
+                        $ref=new ReflectionFunction($cb);$symbol=$cb;
+                    }
+                    // Closures and invokable instances may capture mutable state.
+                    // Do not pretend a file hash describes their behavior.
+                    if(!$ref||!is_string($symbol)||!preg_match('/^[A-Za-z0-9_:]+$/D',str_replace('\\','',$symbol))){$resolved=false;continue;}
+                    $path=$ref->getFileName();$real=is_string($path)?realpath($path):false;
+                    $root=realpath(ABSPATH);
+                    if(!$real||!$root||!str_starts_with($real,$root.'/')||!is_file($real)){$resolved=false;continue;}
+                    $relative=substr($real,strlen($root)+1);
+                    if(!preg_match('~^[A-Za-z0-9_./-]+$~D',$relative)){$resolved=false;continue;}
+                    if(!isset($files[$real]))$files[$real]=hash_file('sha256',$real);
+                    if(!is_string($files[$real])){$resolved=false;continue;}
+                    $callbacks[]=['priority'=>(int)$priority,'symbol'=>$symbol,'path'=>$relative,'sha256'=>$files[$real],
+                        'line'=>$ref->getStartLine(),'accepted_args'=>(int)($entry['accepted_args']??1)];
+                }catch(Throwable $e){$resolved=false;}
+            }
+            $anonymous=str_starts_with($hook,'wp_ajax_nopriv_');
+            $rows[]=['hook'=>$hook,'action'=>substr($hook,strlen($anonymous?'wp_ajax_nopriv_':'wp_ajax_')),
+                'anonymous'=>$anonymous,'callbacks'=>$callbacks,'resolved'=>$resolved&&count($callbacks)>0,
+                'callback_digest'=>$resolved&&$callbacks?hash('sha256',wp_json_encode($callbacks,JSON_UNESCAPED_SLASHES)):null,
+                'read_only_certified'=>false,'authorizing'=>false];
+        }
+        usort($rows,static fn($a,$b)=>strcmp($a['hook'],$b['hook']));
+        return ['contract'=>'mad4b.ajax-operation-observation.v1','site_url'=>home_url('/'),'observed_epoch'=>time(),
+            'lane'=>'read_only_wp_cli','complete'=>$complete,'operations'=>$rows,'authorizing'=>false,'read_only_certified'=>false];
+    }
+}
 if (!function_exists('mad4b_company_owner_observe_v1')) {
     function mad4b_company_owner_observe_v1(array $portableDiscovery=[]): array {
         $contract='mad4b.company-runtime-owner-observation.v1';
@@ -178,6 +225,7 @@ if (!function_exists('mad4b_company_owner_observe_v1')) {
         }
         return [
             'native_principal_observation'=>$authority,
+            'ajax_operation_observation'=>mad4b_ajax_operation_observe_v1(),
             'contract'=>$contract,'site_url'=>home_url('/'),'observation_lane'=>'read_only_wp_cli',
             'relations'=>$relations,'portable_relations'=>$portable,'mutation_performed'=>false,
             'authorization_issued'=>false,'independent_313_receipt_issued'=>false,

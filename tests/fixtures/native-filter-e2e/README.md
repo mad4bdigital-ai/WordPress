@@ -390,3 +390,40 @@ grants and verifies the actual native transport succeeds and an
 unreviewed write-shaped request is blocked. The reference process is
 fixture-only, not a production grant issuance workflow. Newly changing
 payloads require a matching independently reviewed grant.
+
+### Source/runtime operation discovery and review qualification
+
+Architecture graph exposes lexical AJAX registration candidates dynamically,
+excluding test paths; registration conditions remain unresolved. The
+existing runtime-owner observer also inventories actual wp_ajax_* and
+wp_ajax_nopriv_* registrations without calling them. It records ordered
+callback identities, relative source locations, disk file SHA-256 and
+a callback-list digest. Unresolved closures and unsupported callbacks
+are not qualified. Neither lexical nor runtime inventory confers authority
+or proves the active bytecode or transitive effects.
+
+A host-supplied trusted review can be compared with a fresh matching
+site inventory using qualifyDiagnosticOperations. It matches the exact
+anonymous callback inventory digest to the reviewed operation, URL and
+payload digest. Changed or absent callbacks reject the entire grant.
+The host must authenticate both inputs and review transitive callbacks,
+conditions and deployed code; the function does not authenticate a
+review or infer read-only effects from reflection. Only the two existing
+native request adapters can be admitted. Unknown providers are discoverable
+but not executable merely because they registered an action.
+
+Optional single-scan CLI inputs:
+MAD4B_DIAGNOSTIC_AJAX_INVENTORY_FILE and
+MAD4B_DIAGNOSTIC_OPERATION_REVIEW_FILE (both required, mutually exclusive
+with a direct grant file). The inventory must be at most five minutes old;
+the review expiry and budget still apply. No queue or page-supplied grants.
+
+The native E2E test accepts MAD4B_FIXTURE_AJAX_INVENTORY. In the isolated
+fixture it checks a real JetSmartFilters callback list against the
+synthetic reference review and exercises the generated grant. JetEngine
+registers conditionally; its absence in the ordinary PHP bootstrap
+is unresolved, not proof of absence. The existing separately reviewed
+fixture grant still tests direct loading. This is not production
+automatic review issuance. The isolated PHP CLI bootstrap loads
+WordPress before enabling the WP_CLI observer guard; it is not a real
+wp-cli executable or an actual AJAX-context inventory.

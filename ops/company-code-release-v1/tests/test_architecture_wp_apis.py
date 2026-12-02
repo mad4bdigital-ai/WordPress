@@ -32,3 +32,14 @@ wp_schedule_single_event(time(), $unknown);
         self.assertTrue({'cron_hook:daily_job','action_scheduler_hook:async_job','option:setting','site_option:setting','transient:setting','script_handle:shared','style_handle:shared','admin_menu:slug','admin_menu:sub','capability:manage_options'}<=ids)
         self.assertFalse(result['ownership_certified'])
         self.assertEqual(len(result['findings']),1)
+
+    def test_ajax_candidates_not_authority(self):
+        source=b"<?php add_action('wp_ajax_nopriv_new_provider', 'cb'); add_action('wp_ajax_new_provider', 'cb'); add_action($dynamic,'cb');"
+        rows=json.loads(subprocess.check_output(['php',str(ROOT/'architecture_source_tokens.php')],input=source))['evidence']
+        files=[{'path':p,'placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows} for p in ['wp-content/plugins/example/main.php','wp-content/plugins/example/tests/test.php']]
+        result=graph.build_graph({'source_commit':'a'*40,'gaps':[],'files':files},{'components':[]})
+        candidates=result['ajax_operation_candidates']
+        self.assertEqual(len(candidates),2)
+        self.assertEqual({r['action'] for r in candidates},{'new_provider'})
+        self.assertEqual({r['anonymous'] for r in candidates},{True,False})
+        self.assertTrue(all(not r['authorizing'] and not r['read_only_certified'] and r['registration_condition']=='UNRESOLVED' for r in candidates))

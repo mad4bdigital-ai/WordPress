@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
+import {qualifyDiagnosticOperations} from './diagnostic-operation-qualification.mjs';
 import {createDiagnosticPostPolicy,diagnosticPostDigest,forwardDiagnosticPost} from './diagnostic-post-policy.mjs';
 import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus} from './direct-listing-transport-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterGenerationStatus} from './filter-event-observation.mjs';
@@ -16,12 +17,28 @@ try{
   const url=direct?seed.direct_url:origin+'/p1-native-listing/';
   assert.equal(new URL(url).origin,origin);
   const operations=[];
+  const inventory=process.env.MAD4B_FIXTURE_AJAX_INVENTORY?JSON.parse(await readFile(process.env.MAD4B_FIXTURE_AJAX_INVENTORY,'utf8')):null;
   for(const phase of ['reference','reviewed']){
    const ctx=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,viewport:{width:1200,height:900}});
    await ctx.routeWebSocket('**/*',s=>s.close());
    await ctx.addInitScript(installDirectListingTransportObserver);
    await ctx.addInitScript(installFilterEventObserver);
-   const policy=createDiagnosticPostPolicy({target:url,grant:phase==='reviewed'?{contract:'mad4b.diagnostic-read-post.v1',page:url,expires_at:Date.now()+60000,operations}:undefined});
+   let grant=phase==='reviewed'?{contract:'mad4b.diagnostic-read-post.v1',page:url,expires_at:Date.now()+60000,operations}:undefined;
+   if(grant&&inventory){
+    const hook='wp_ajax_nopriv_'+(direct?'jet_engine_ajax':'jet_smart_filters');
+    const row=inventory.operations.find(r=>r.hook===hook);
+    const review={contract:'mad4b.diagnostic-operation-review.v1',page:url,expires_at:grant.expires_at,review_digest:operations[0].review_digest,
+     operations:operations.map(op=>({...op,callback_digest:row?.callback_digest??'0'.repeat(64),read_only_reviewed:true}))};
+    const qualified=qualifyDiagnosticOperations({page:url,inventory,review});
+    if(direct&&!row){
+     assert.equal(qualified.grant,null);assert.equal(qualified.decisions[0].state,'REGISTRATION_NOT_OBSERVED');
+     console.log('NATIVE_QUALIFICATION: conditional JetEngine registration not inferred');
+    }else{
+     assert(qualified.complete);grant=qualified.grant;
+     console.log('NATIVE_QUALIFICATION: actual callback inventory matches isolated review '+kind);
+    }
+   }
+   const policy=createDiagnosticPostPolicy({target:url,grant});
    const page=await ctx.newPage(),admitted=[],denied=[];
    await ctx.route('**/*',async route=>{
     const r=route.request(),u=new URL(r.url()),body=r.postData()??'';

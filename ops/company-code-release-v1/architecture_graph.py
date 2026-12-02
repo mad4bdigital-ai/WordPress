@@ -33,7 +33,7 @@ def build_graph(inventory, catalog, portability=None):
     declarations=defaultdict(set)
     symbol_definitions=defaultdict(set); symbol_references=[]; unresolved_symbols=0; unresolved_loads=[]
     source_paths={f["path"] for f in inventory["files"]}
-    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list)
+    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list); ajax_candidates=[]
     def node(kind, key):
         identity=kind+':'+key
         nodes[identity]={'id':identity,'kind':kind,'key':key}
@@ -107,6 +107,13 @@ def build_graph(inventory, catalog, portability=None):
                     edge(target,endpoint,'CONTAINS_ENDPOINT')
                     edge(source,endpoint,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]))
                 continue
+            if operation=='add_action' and domain=='hook' and observation['literal'].startswith('wp_ajax_') and not test_candidate:
+                hook=observation['literal']
+                anonymous=hook.startswith('wp_ajax_nopriv_')
+                action=hook[len('wp_ajax_nopriv_' if anonymous else 'wp_ajax_'):]
+                if action:
+                    ajax_candidates.append({'action':action,'hook':hook,'anonymous':anonymous,'path':path,'blob':file['blob'],'line':observation['line'],
+                        'registration_condition':'UNRESOLVED','read_only_certified':False,'authorizing':False})
             edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]),method_resolution=observation.get('method_resolution'))
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
@@ -146,4 +153,4 @@ def build_graph(inventory, catalog, portability=None):
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
                 if not dependency['present_in_git']:
                     findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
-    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'ajax_operation_candidates':ajax_candidates,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}

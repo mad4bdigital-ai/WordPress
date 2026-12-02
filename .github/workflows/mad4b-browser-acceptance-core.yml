@@ -143,6 +143,7 @@ jobs:
           coverage: none
       - run: node tools/browser-acceptance/test-runtime-diagnostics.mjs
       - run: node tools/browser-acceptance/test-diagnostic-post-policy.mjs
+      - run: node tools/browser-acceptance/test-diagnostic-operation-qualification.mjs
       - run: php tests/locale-experience-alerts-owned-observations-hermetic.php
       - name: Run native Presentation Integrity and context contracts
         shell: bash
