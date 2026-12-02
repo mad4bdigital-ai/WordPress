@@ -13,7 +13,8 @@
     if (stale) choices.push({key:selected,value:'Review saved value: '+(label || selected)});
     return {choices, selected, stale};
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports={projection}; return; }
+  function changedPair(source,value,initialSource,initialValue){return source!==initialSource||value!==initialValue;}
+  if (typeof module !== 'undefined' && module.exports) { module.exports={projection,changedPair}; return; }
   const cfg=window.MAD4BReactiveRowOptions;
   if (!cfg || !Array.isArray(cfg.contracts)) return;
   const states=new WeakMap();
@@ -45,8 +46,8 @@
         target.replaceChildren(...p.choices.map(o=>new Option(o.value,o.key,false,o.key===p.selected)));
         target.value=p.selected;
         if(window.jQuery)window.jQuery(target).trigger('change.select2');
-        state.invalid=p.stale;state.lastParent=parent;state.allowed=new Set(data.data.options.map(o=>o.key));
-        note.textContent=p.stale?'Saved choice does not match this row. Select a valid option.':parent?'Choices updated.':'Select the parent first.';
+        state.invalid=p.stale&&changedPair(parent,selected,state.initialSource,state.initialValue);state.lastParent=parent;state.allowed=new Set(data.data.options.map(o=>o.key));
+        note.textContent=p.stale?(state.invalid?'Choose a valid option before saving.':'Legacy choice preserved; review before changing it.'):parent?'Choices updated.':'Select the parent first.';
       }catch(e){
         if(seq!==state.seq||!row.isConnected)return;
         state.allowed=null;state.invalid=source.value!==state.initialSource||target.value!==state.initialValue;
@@ -56,7 +57,7 @@
     const onChange=()=>{if(source.value!==state.lastRequested){state.lastRequested=source.value;refresh();}};
     source.addEventListener('change',onChange);
     if(window.jQuery)window.jQuery(source).on('change.mad4bRowOptions',onChange);
-    const targetChange=()=>{state.invalid=state.allowed?target.value!==''&&!state.allowed.has(target.value):source.value!==state.initialSource||target.value!==state.initialValue;};
+    const targetChange=()=>{state.invalid=state.allowed?target.value!==''&&!state.allowed.has(target.value)&&changedPair(source.value,target.value,state.initialSource,state.initialValue):changedPair(source.value,target.value,state.initialSource,state.initialValue);};
     target.addEventListener('change',targetChange);
     if(window.jQuery)window.jQuery(target).on('change.mad4bRowOptions',targetChange);
     onChange();

@@ -7,25 +7,114 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
         add_action('admin_enqueue_scripts',[self::class,'enqueue']);
         add_filter('jet-engine/meta-fields/field/args',[self::class,'prepare'],99,3);
         add_action('wp_ajax_'.self::ACTION,[self::class,'ajax']);
+        add_filter('update_post_metadata',[self::class,'guard_update'],PHP_INT_MAX,5);
+        add_filter('add_post_metadata',[self::class,'guard_add'],PHP_INT_MAX,5);
     }
     private static function id($v): int {
         return (is_int($v)||is_string($v)) && preg_match('/^[1-9][0-9]*$/D',(string)$v) && (string)(int)$v===(string)$v ? (int)$v : 0;
     }
-    public static function contracts(int $owner): array {
+    /** Compile per-group dependency DAG; quarantine cycles, collisions and their dependents. */
+    public static function registry(int $owner): array {
         $type=get_post_type($owner);
-        if(!$type||!current_user_can('edit_post',$owner))return [];
-        $rows=apply_filters('mad4b/jetengine/reactive_row_contracts',[],$type);
-        $out=[];$duplicates=[];
+        $rows=$type?apply_filters('mad4b/jetengine/reactive_row_contracts',[],$type):[];
+        $nodes=[];$blocked=[];$guarded=[];
         foreach(is_array($rows)?$rows:[] as $r){
-            if(!is_array($r)||($r['owner_type']??null)!==$type||!is_callable($r['resolver']??null))continue;
+            if(!is_array($r)||($r['owner_type']??null)!==$type)continue;
             foreach(['group','field','selector'] as $key)if(!is_string($r[$key]??null)||!preg_match('/^[A-Za-z0-9_-]+$/D',$r[$key]))continue 2;
-            if($r['field']===$r['selector'])continue;
             $key=$r['group'].'/'.$r['field'];
-            if(isset($out[$key]))$duplicates[$key]=true;
-            $out[$key]=$r;
+            if(($r['validate_save']??false)===true && ($r['storage']??null)==='native_repeater_array')$guarded[$r['group']]=true;
+            if(isset($nodes[$key]))$blocked[$key]='DUPLICATE_CONTRACT';
+            if(!is_callable($r['resolver']??null))$blocked[$key]='RESOLVER_UNAVAILABLE';
+            $nodes[$key]=$r;
         }
-        return array_diff_key($out,$duplicates);
+        ksort($nodes);$ordered=[];$pending=$nodes;
+        // Dependency on an unregistered selector is a native input, not a graph gap.
+        // Nodes that cannot be topologically ordered are cycles or depend on cycles.
+        while($pending){
+            $progress=false;
+            foreach($pending as $key=>$r){
+                $dep=$r['group'].'/'.$r['selector'];
+                if(isset($blocked[$key])){unset($pending[$key]);$progress=true;continue;}
+                if(isset($blocked[$dep])){$blocked[$key]='BLOCKED_DEPENDENCY';unset($pending[$key]);$progress=true;continue;}
+                if(isset($pending[$dep]))continue;
+                $ordered[$key]=$r;unset($pending[$key]);$progress=true;
+            }
+            if(!$progress){foreach($pending as $key=>$r)$blocked[$key]='CYCLE_OR_CYCLE_DEPENDENT';break;}
+        }
+        return ['contracts'=>$ordered,'blocked'=>$blocked,'guarded_groups'=>$guarded];
     }
+    public static function contracts(int $owner): array {
+        if(!current_user_can('edit_post',$owner))return [];
+        return self::registry($owner)['contracts'];
+    }
+
+    private static function scalar_value($value): ?string {
+        return is_string($value)||is_int($value)?(string)$value:null;
+    }
+    private static function row_pair(array $row,array $contract): ?array {
+        $a=self::scalar_value($row[$contract['selector']]??'');
+        $b=self::scalar_value($row[$contract['field']]??'');
+        return $a===null||$b===null?null:[$a,$b];
+    }
+    /**
+     * Validate changed dependency pairs only. A multiset of prior pairs
+     * preserves unchanged legacy selections across reorder, but cannot be
+     * reused to introduce extra copies of invalid saved selections.
+     */
+    public static function validate_rows(int $owner,string $group,$before,$after) {
+        $registry=self::registry($owner);
+        if(!isset($registry['guarded_groups'][$group])||$before===$after)return true;
+        if(!is_array($before)||!is_array($after))return new WP_Error('row_context_storage_shape_unresolved');
+        foreach($registry['blocked'] as $key=>$reason)
+            if(str_starts_with($key,$group.'/'))return new WP_Error('row_context_dependency_graph_unresolved');
+        foreach($registry['contracts'] as $contract){
+            if($contract['group']!==$group||($contract['validate_save']??false)!==true||($contract['storage']??null)!=='native_repeater_array')continue;
+            $prior=[];
+            foreach($before as $row){
+                if(!is_array($row)||($pair=self::row_pair($row,$contract))===null)return new WP_Error('row_context_storage_shape_unresolved');
+                $key=serialize($pair);$prior[$key]=($prior[$key]??0)+1;
+            }
+            $domains=[];
+            foreach($after as $row){
+                if(!is_array($row)||($pair=self::row_pair($row,$contract))===null)return new WP_Error('row_context_storage_shape_unresolved');
+                $key=serialize($pair);
+                if(!empty($prior[$key])){--$prior[$key];continue;}
+                [$selected,$value]=$pair;
+                if($value==='')continue; // Clearing a value never assigns another.
+                if(!self::id($selected)||!current_user_can('edit_post',$owner))return new WP_Error('row_context_save_denied');
+                if(!isset($domains[$selected])){
+                    try{$result=($contract['resolver'])($owner,[$contract['selector']=>$selected]);}
+                    catch(Throwable $e){return new WP_Error('row_context_save_provider_unavailable');}
+                    if(is_wp_error($result)||!is_array($result)||($result['state']??null)!=='RESOLVED'||!is_array($result['options']??null))
+                        return new WP_Error('row_context_save_provider_unavailable');
+                    $keys=[];
+                    foreach($result['options'] as $option){
+                        $id=is_array($option)?self::scalar_value($option['key']??null):null;
+                        if($id===null||$id===''||isset($keys[$id]))return new WP_Error('row_context_save_domain_ambiguous');
+                        $keys[$id]=true;
+                    }
+                    $domains[$selected]=$keys;
+                }
+                if(!isset($domains[$selected][$value]))return new WP_Error('row_context_save_choice_invalid');
+            }
+        }
+        return true;
+    }
+    private static function guard($check,int $owner,string $group,$value,bool $adding){
+        if($check===false)return false;
+        if(!isset(self::registry($owner)['guarded_groups'][$group]))return $check;
+        $existing=get_post_meta($owner,$group,false);
+        if(!is_array($existing)||count($existing)>1||($adding&&count($existing)))
+            $result=new WP_Error('row_context_storage_ambiguous');
+        else $result=self::validate_rows($owner,$group,$existing[0]??[],$value);
+        if(is_wp_error($result)){
+            do_action('mad4b/jetengine/reactive_row_save_rejected',$owner,$group,$result->get_error_code());
+            return false;
+        }
+        return $check;
+    }
+    public static function guard_update($check,$owner,$group,$value,$previous){return self::guard($check,(int)$owner,(string)$group,$value,false);}
+    public static function guard_add($check,$owner,$group,$value,$unique){return self::guard($check,(int)$owner,(string)$group,$value,true);}
     private static function screen_owner(): int {
         if(!is_admin()||!function_exists('get_current_screen'))return 0;
         $screen=get_current_screen();
@@ -63,7 +152,7 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
         $contracts=self::contracts($owner);if(!$contracts)return;
         $public=[];
         foreach($contracts as $key=>$r)$public[]=['key'=>$key,'group'=>$r['group'],'field'=>$r['field'],'selector'=>$r['selector']];
-        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.2',true);
+        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.3',true);
         wp_localize_script('mad4b-reactive-row-options','MAD4BReactiveRowOptions',['url'=>admin_url('admin-ajax.php'),'action'=>self::ACTION,'nonce'=>wp_create_nonce(self::ACTION),'owner'=>$owner,'contracts'=>$public]);
     }
     public static function resolve(int $owner,string $key,$selected) {
