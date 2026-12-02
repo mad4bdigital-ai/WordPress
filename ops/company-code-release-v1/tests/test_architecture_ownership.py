@@ -104,3 +104,42 @@ class OwnershipTest(unittest.TestCase):
         result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
         self.assertEqual(result['findings'][0]['classification'],'UNRESOLVED_OWNERSHIP')
         self.assertEqual(len(result['registry']['profile_claim_discovery']['gaps']),1)
+
+    def test_semantic_affinity_requires_corroboration_and_preserves_ambiguity(self):
+        a='source_file:a.php'; b='source_file:b.php'; c='source_file:c.php'
+        owner='placement:provider'; foreign='placement:other'
+        def edge(src,dst,kind,**evidence):
+            return {'source':src,'target':dst,'relation':kind,'evidence':evidence}
+        def call(path,caller,target,**extra):
+            return {'path':path,'caller':caller,'literal':target,'call_kind':'METHOD' if '::' in target else 'FUNCTION','line':1,**extra}
+        graph={'source_commit':'a'*40,'edges':[
+            edge(owner,a,'CONTAINS'),edge(foreign,b,'CONTAINS'),edge('placement:third',c,'CONTAINS'),
+            edge(a,'php_class:anchor','DEFINES_SYMBOL'),edge(a,'php_method:anchor::run','DEFINES_SYMBOL'),
+            edge(b,'php_function:bridge','DEFINES_SYMBOL'),edge(b,'php_function:consumer','DEFINES_SYMBOL'),
+            edge(b,'php_function:ambiguous','DEFINES_SYMBOL'),edge(c,'php_function:ambiguous','DEFINES_SYMBOL'),
+            edge(b,'php_function:local','DEFINES_SYMBOL'),edge(b,'php_function:unsupported','DEFINES_SYMBOL')],
+            'callable_sites':[call('a.php','anchor::run','bridge'),call('b.php','bridge','anchor::run'),call('b.php','consumer','anchor::run'),call('a.php','anchor::run','ambiguous'),call('b.php','unsupported','anchor::run',dispatch='PARENT')]}
+        own=m.resolve(graph,{'source_commit':'a'*40,'claims':[{'resource':'php_class:anchor','owner_placement':owner},{'resource':'php_function:local','owner_placement':foreign}]})
+        report=m.review_semantic_ownership(graph,own); rows={r['resource']:r for r in report['candidates']}
+        self.assertEqual(rows['php_function:bridge']['classification'],'CROSS_PLACEMENT_SEMANTIC_REVIEW')
+        self.assertEqual(rows['php_function:bridge']['owner_candidate'],owner)
+        self.assertEqual(rows['php_function:consumer']['classification'],'ONE_WAY_AFFINITY_ONLY')
+        self.assertIsNone(rows['php_function:consumer']['owner_candidate'])
+        self.assertEqual(rows['php_method:anchor::run']['classification'],'LOCAL_SEMANTIC_AFFINITY')
+        self.assertNotIn('php_function:ambiguous',rows)
+        self.assertNotIn('php_function:unsupported',rows)
+        self.assertEqual(report['mixed_file_candidates'][0]['source_file'],b)
+        self.assertFalse(report['transfer_authorized'])
+        self.assertEqual(report,m.review_semantic_ownership(graph,own))
+        self.assertEqual(next(r for r in own['findings'] if r['resource']=='php_function:bridge')['classification'],'UNRESOLVED_OWNERSHIP')
+
+    def test_semantic_conflict_does_not_select_destination(self):
+        graph={'source_commit':'a'*40,'edges':[], 'callable_sites':[]}
+        for name in ('a','b','c'):
+            graph['edges'] += [{'source':'placement:'+name,'target':'source_file:'+name+'.php','relation':'CONTAINS'}, {'source':'source_file:'+name+'.php','target':'php_function:'+name,'relation':'DEFINES_SYMBOL'}]
+        for caller,target in [('a','c'),('c','a'),('b','c'),('c','b')]:
+            graph['callable_sites'].append({'path':caller+'.php','caller':caller,'literal':target,'call_kind':'FUNCTION','line':1})
+        own=m.resolve(graph,{'source_commit':'a'*40,'claims':[{'resource':'php_function:'+n,'owner_placement':'placement:'+n} for n in ('a','b')]})
+        row=m.review_semantic_ownership(graph,own)['candidates'][0]
+        self.assertEqual(row['classification'],'CONFLICTING_AFFINITY_REVIEW')
+        self.assertIsNone(row['owner_candidate'])

@@ -8,7 +8,7 @@ from architecture_inventory import inventory
 from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates
 from architecture_graph import build_graph
 from architecture_impact import analyze, review_ajax_effects
-from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates
+from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates, review_semantic_ownership
 from plugin_portability_review import inspect, CATALOG
 
 
@@ -35,7 +35,7 @@ def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
         claims=bind_claims(read(claims_path),commit,claims_path)
     ownership=resolve(graph,claims)
     impact=analyze(graph)
-    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
+    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
 
 def _dependency_patterns(graph, effect_review):
     """Use only structured unresolved symbols and emitted hooks as search hints."""
@@ -163,7 +163,7 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
     ownership=resolve(graph,{'source_commit':commit,'claims':[]})
     return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,
             'matches':matches,'state':'PARTIAL_EVIDENCE' if source['gaps'] else 'FOCUSED_EVIDENCE',
-            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'runtime_stack_review':stack_review,'runtime_effect_review':reconcile_runtime_effect_candidates(effect_review,runtime_effect_review),'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
+            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'runtime_stack_review':stack_review,'runtime_effect_review':reconcile_runtime_effect_candidates(effect_review,runtime_effect_review),'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),
             'repository_coverage_complete':False,'runtime_certified':False,'transfer_authorized':False}
 
 if __name__=='__main__':

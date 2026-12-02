@@ -229,3 +229,81 @@ def group_ownership_candidates(graph, ownership):
                        'transfer_authorized':False})
     return {'contract':'mad4b.architecture.grouped-ownership-review.v1','source_commit':commit,
             'groups':result,'resource_count':sum(g['resource_count'] for g in result),'transfer_authorized':False}
+
+
+def review_semantic_ownership(graph, ownership):
+    """Rank review candidates using exact callable identities and declared anchors.
+
+    Calls, consumers and co-location alone never establish ownership. No inferred
+    result becomes a claim, permission, or transfer. Ambiguous definitions and
+    dynamic dispatch are intentionally excluded from direct-call evidence.
+    """
+    if graph['source_commit'] != ownership['source_commit']:
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    definitions=defaultdict(set); locations=defaultdict(set)
+    for edge in graph['edges']:
+        if edge['relation']=='CONTAINS':
+            locations[edge['target']].add(edge['source'])
+        elif edge['relation']=='DEFINES_SYMBOL' and edge.get('evidence',{}).get('source_role')!='TEST_CANDIDATE':
+            definitions[edge['target']].add(edge['source'])
+    unique={r:next(iter(files)) for r,files in definitions.items() if len(files)==1 and len(locations[next(iter(files))])==1}
+    declared={r['resource'] for r in ownership['findings'] if r['dimension']=='code' and r['declared_owners']}
+    anchors={}
+    for row in ownership['findings']:
+        r=row['resource']
+        if row['dimension']=='code' and row['classification']=='DECLARED_PLACEMENT_MATCH' and r in unique and len(row['declared_owners'])==1:
+            anchors[r]=row['declared_owners'][0]
+    # Member identity is structural, not a prefix/name heuristic: require the
+    # exact enclosing class declaration in the same uniquely identified file.
+    members={}
+    for r,f in unique.items():
+        if not r.startswith('php_method:') or r in declared: continue
+        enclosing='php_class:'+r.split(':',1)[1].rsplit('::',1)[0]
+        if enclosing in anchors and unique.get(enclosing)==f:
+            members[r]=enclosing
+    callable_anchors={**anchors,**{r:anchors[c] for r,c in members.items() if r not in anchors}}
+    evidence=defaultdict(lambda:defaultdict(lambda:defaultdict(set)))
+    def note(resource,owner,kind,record):
+        evidence[resource][owner][kind].add(record)
+    def symbol(name):
+        if not isinstance(name,str) or not name: return None
+        return ('php_method:' if '::' in name else 'php_function:')+name
+    resolved=0; unresolved=0
+    for site in graph.get('callable_sites',[]):
+        if site.get('call_kind') not in ('FUNCTION','METHOD','INDIRECT'): continue
+        caller=symbol(site.get('caller')); target=symbol(site.get('literal'))
+        path='source_file:'+site['path']
+        if (caller not in unique or unique[caller]!=path or target not in unique or site.get('dispatch')=='PARENT'):
+            unresolved+=1; continue
+        if caller==target: continue
+        resolved+=1
+        receipt=(caller,target,path,site.get('line',0))
+        if target in callable_anchors: note(caller,callable_anchors[target],'CALLS_ANCHORED_PROVIDER',receipt)
+        if caller in callable_anchors: note(target,callable_anchors[caller],'CALLED_BY_ANCHORED_PROVIDER',receipt)
+    for resource,cls in members.items():
+        note(resource,anchors[cls],'ENCLOSING_CLASS_CONTRACT',(cls,resource,unique[resource],0))
+    rows=[]; by_file=defaultdict(lambda:defaultdict(set)); counts=defaultdict(int)
+    for resource,source in sorted(unique.items()):
+        if resource in declared: continue
+        actual=next(iter(locations[source])); candidates=evidence.get(resource,{})
+        if not candidates:
+            counts['NO_ANCHORED_EVIDENCE']+=1; continue
+        strong=[]
+        for owner,kinds in candidates.items():
+            if 'ENCLOSING_CLASS_CONTRACT' in kinds or {'CALLS_ANCHORED_PROVIDER','CALLED_BY_ANCHORED_PROVIDER'}<=kinds.keys(): strong.append(owner)
+        if len(candidates)>1: state='CONFLICTING_AFFINITY_REVIEW'; destination=None
+        elif len(strong)==1:
+            destination=strong[0]
+            state='LOCAL_SEMANTIC_AFFINITY' if destination==actual else 'CROSS_PLACEMENT_SEMANTIC_REVIEW'
+        else: state='ONE_WAY_AFFINITY_ONLY'; destination=None
+        counts[state]+=1
+        if destination: by_file[source][destination].add(resource)
+        rows.append({'resource':resource,'source_file':source,'observed_placement':actual,'classification':state,'owner_candidate':destination,
+                     'evidence':[{'placement':owner,'relations':{kind:[{'caller':c,'target':t,'source_file':f,'line':line} for c,t,f,line in sorted(records)] for kind,records in sorted(kinds.items())}} for owner,kinds in sorted(candidates.items())],
+                     'ownership_certified':False,'transfer_authorized':False})
+    for r,owner in anchors.items(): by_file[unique[r]][owner].add(r)
+    mixed=[{'source_file':f,'candidate_groups':{o:sorted(rs) for o,rs in sorted(groups.items())},'classification':'MIXED_FILE_RESPONSIBILITY_REVIEW','transfer_authorized':False} for f,groups in sorted(by_file.items()) if len(groups)>1]
+    return {'contract':'mad4b.architecture.semantic-ownership-review.v1','source_commit':graph['source_commit'],
+            'declared_anchor_count':len(anchors),'structural_member_count':len(members),'unique_definition_count':len(unique),
+            'resolved_call_sites':resolved,'unresolved_call_sites':unresolved,'counts':dict(sorted(counts.items())),
+            'candidates':rows,'mixed_file_candidates':mixed,'coverage_complete':False,'ownership_certified':False,'transfer_authorized':False}
