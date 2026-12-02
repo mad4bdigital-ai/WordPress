@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-import {installFilterEventObserver,collectFilterEvents} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterCoverageStatus,filterSemanticCoverageStatus} from './filter-event-observation.mjs';
 import {collectListingResults,compareListingIdentity,compareListingResult,compareListingSelectors,compareListingNativePage} from './listing-result-observation.mjs';
 if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
 const require=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url);
@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
 const seed=JSON.parse(await readFile(process.env.MAD4B_FIXTURE_COMPOSITE_MANIFEST,'utf8'));
 const origin='https://fixture.example.test',browser=await chromium.launch({headless:true});
 try{
- for(const fault of ['taxonomy','meta']){
+ for(const fault of ['taxonomy','meta','taxonomy_append']){
   const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false});
   await context.routeWebSocket('**/*',s=>s.close());
   let inject=fault==='taxonomy';
@@ -37,6 +37,26 @@ try{
    await page.locator('input.jet-range__inputs__min').fill('20');
    await page.locator('input.jet-range__inputs__min').press('Tab');
    await waitCycle(2);
+  }
+  if(fault==='taxonomy_append'){
+   inject=true;
+   await page.getByText('More primary results',{exact:true}).click();await waitCycle(2);
+   const e=await page.evaluate(collectFilterEvents);
+   assert.equal(filterCoverageStatus(e),'passed');
+   assert.equal(filterSemanticCoverageStatus(e),'failed');
+   const batches=e.semantic_coverage.groups[0].batches;
+   assert.deepEqual(batches.map(b=>[b.page,b.result_count,b.selector.mismatches]),[[1,2,0],[2,1,1]]);
+   assert.deepEqual(batches.map(b=>b.delta.state),['exact_sequence','membership_differs']);
+   console.log('CUMULATIVE_SEMANTIC_FAULT: PASS page-two mismatch despite complete structural coverage');
+   inject=false;
+   const control=page.locator('label:has(input.jet-checkboxes-list__input[aria-label="Fixture Parent"])');
+   await control.click();await waitCycle(3);
+   assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'unknown');
+   await control.click();await waitCycle(4);
+   await page.getByText('More primary results',{exact:true}).click();await waitCycle(5);
+   assert.equal(filterSemanticCoverageStatus(await page.evaluate(collectFilterEvents)),'passed');
+   console.log('CUMULATIVE_SEMANTIC_RESET: PASS fresh scope replaces failed generation');
+   await context.close();continue;
   }
   const obs=await page.evaluate(collectListingResults);
   assert.equal(obs.groups[0].query_id,seed.primary_query);
