@@ -200,6 +200,26 @@ class ReadinessSurfaceConvergence(unittest.TestCase):
                 BASE, HEAD, [("M", source)], preserve_reviewed=set())
         self.assertNotIn(ability, added)
 
+    def test_historical_control_growth_requires_same_owner_and_exact_controls(self):
+        path = reg.PLUGIN + "includes/reference.php"
+        record = {"needs_new_control": True, "new_control_ids": ["PLATFORM-10"]}
+        controls = {"PLATFORM-10": {"id": "PLATFORM-10", "priority": "P0"}}
+        with mock.patch.object(reg, "registered_ability_owner", return_value=OWNER):
+            self.assertTrue(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, record, controls, controls))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, None, controls, controls))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, OWNER, record, record, controls, controls))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, record, controls,
+                {"PLATFORM-10": {"id": "PLATFORM-10", "priority": "P1"}}))
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, {"needs_new_control": False}, controls, controls))
+        with mock.patch.object(reg, "registered_ability_owner", side_effect=[OWNER, path]):
+            self.assertFalse(reg.historical_control_growth(
+                BASE, HEAD, ABILITY, path, record, record, controls, controls))
+
     def test_mention_is_never_registered_owner(self):
         marker = "wp-content/plugins/mad4b-site-control-plane/includes/example.php"
         mocked = SimpleNamespace(

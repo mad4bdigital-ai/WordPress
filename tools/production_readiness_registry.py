@@ -552,6 +552,26 @@ def classify(path, cap, coverage):
     return next(r for r in rules if r["id"] == "platform")
 
 
+def historical_control_growth(base, head, capability, path, record, prior, prior_controls, current_controls):
+    """Recognize already-established growth, not new control expansion.
+
+    Preserve the original review and all current regression obligations.
+    Only a reference to the same independently registered historical owner
+    can reuse this evidence; changed control definitions or a new owner
+    must go through the normal growth review.
+    """
+    if not prior or prior.get("needs_new_control") is not True:
+        return False
+    additions = record.get("new_control_ids", [])
+    if not additions or additions != prior.get("new_control_ids"):
+        return False
+    if not all(i in prior_controls and prior_controls[i] == current_controls.get(i)
+               for i in additions):
+        return False
+    owner = registered_ability_owner(base, capability)
+    return bool(owner and owner != path and owner == registered_ability_owner(head, capability))
+
+
 def same_pr_regression_coverage(tests, changed_set):
     """Keep historical tests; require one changed, real regression in this PR."""
     if not isinstance(tests, list) or not tests:
@@ -754,7 +774,11 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
                    "New capability requires explicit checklist growth decision: " + capability)
             if needs_new:
                 additions = set(rec.get("new_control_ids", []))
-                ensure(additions and additions <= new_control_ids and additions <= set(ctl),
+                historical_growth = historical_control_growth(
+                    base, head, capability, path, rec, old_review_rows.get(capability),
+                    prior_control_rows, {x["id"]: x for x in controls["controls"]})
+                ensure(additions and additions <= set(ctl) and
+                       (additions <= new_control_ids or historical_growth),
                        "New checklist controls must be added and mapped in same PR: " + capability)
             else:
                 ensure(len(rec.get("coverage_reuse_rationale", "")) >= 24,
