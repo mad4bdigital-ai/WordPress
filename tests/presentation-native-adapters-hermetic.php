@@ -37,7 +37,7 @@ namespace {
  function get_object_term_cache($id,$tax){return $GLOBALS['fixture_terms'][$id]??false;}
  function wp_cache_get($id,$group){return $GLOBALS['fixture_meta'][$id]??false;}
  class WP_Query {
-  public $tax_query=null;public $meta_query=null;
+  public $tax_query=null;public $meta_query=null;public $posts=null;
   public function __construct(public array $query_vars,private bool $singular=false,private bool $home=false){}
   public function is_singular(){return $this->singular;}
   public function is_home(){return $this->home;}
@@ -223,6 +223,41 @@ namespace {
   check($r['state']===$expected,'relation predicate '.$label);
   check(!$r['certifies_semantics'],'relation is not whole-result proof');
  }
+ $p3=new WP_Post(13);
+ foreach([
+  [[$p1,$p2],[$p1,$p2],'EXACT_SEQUENCE',0,0],
+  [[$p1,$p2],[$p1],'MEMBERSHIP_DIFFERS',1,0],
+  [[$p1,$p2],[$p1,$p3],'MEMBERSHIP_DIFFERS',1,1],
+  [[$p1,$p2],[$p2,$p1],'ORDER_DIFFERS',0,0],
+  [[$p1,$p2],[],'MEMBERSHIP_DIFFERS',2,0],
+  [[],[],'EXACT_SEQUENCE',0,0],
+  [[$p1,$p2],[$p1,$p1],'MEMBERSHIP_DIFFERS',1,1],
+  [[new WP_Post(99)],[$p1],'UNRESOLVED',null,null],
+ ] as [$nativeItems,$finalItems,$state,$missing,$extra]){
+  $a::listing_query_bound($query,[],$render);
+  $native=new WP_Query(['post_type'=>'post']);$native->posts=$nativeItems;
+  $a::observe_wp_query($native,$query);
+  $a::query_started($query);$a::query_finished($finalItems,$query);
+  $a::listing_query_consumed($finalItems,[],$render);
+  $r=$a::listing_query_observation($render,$a::listing_observation_ordinal($render))['native_page_delta'];
+  check($r['state']===$state&&$r['missing']===$missing&&$r['extra']===$extra&&!$r['certifies_result_universe']&&!$r['classifies_authored_filters'],'native page delta '.$state);
+  check(!isset($r['ids']),'native page IDs not exported');
+  $a::discard_listing_observation($render);
+ }
+ foreach(['duplicate','cached','reused','pending'] as $mode){
+  $a::listing_query_bound($query,[],$render);
+  $native=new WP_Query(['post_type'=>'post']);$native->posts=[$p1,$p2];
+  if($mode==='pending')$a::query_started($query);
+  $a::observe_wp_query($native,$query);
+  if($mode==='duplicate')$a::observe_wp_query($native,$query);
+  if($mode!=='pending')$a::query_started($query,$mode==='cached');
+  $a::query_finished([$p1],$query);
+  if($mode==='reused'){$a::query_started($query);$a::query_finished([$p1],$query);}
+  $delta=$a::query_observation($query)['native_page_delta'];
+  check($delta['state']===($mode==='pending'?'MEMBERSHIP_DIFFERS':'UNRESOLVED'),'native page delta lifecycle '.$mode);
+  $a::discard_listing_observation($render);
+ }
+ echo "NATIVE_PAGE_DELTA: PASS omission, substitution, ordering, empty, duplicates, privacy and lifecycle\n";
  echo "NATIVE_RELATION_PREDICATES: PASS exact object, membership, context drift, unsupported source and cached result\n";
  echo "NATIVE_COMPOUND_PREDICATES: PASS hierarchy, nested groups, exact decimal, multivalue, unknown cache and unsupported expressions\n";
  echo "NATIVE_QUERY_SELECTOR_OBSERVATION: PASS explicit constraints, precedence, privacy and unresolved paths\n";

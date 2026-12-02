@@ -82,6 +82,15 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $attributes[]='data-mad4b-query-selector-checked="'.(string)$selector['checked_items'].'"';
             $attributes[]='data-mad4b-query-selector-mismatches="'.(string)$selector['mismatched_items'].'"';
         }
+        // Delta is a diagnostic, not a verdict: native result filters can
+        // intentionally remove, inject or reorder items before listing.
+        $delta=$receipt['native_page_delta']??null;
+        if(is_array($delta)&&in_array($delta['state'],['EXACT_SEQUENCE','MEMBERSHIP_DIFFERS','ORDER_DIFFERS'],true)&&
+            $receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
+            $attributes[]='data-mad4b-query-native-page-state="'.strtolower($delta['state']).'"';
+            $attributes[]='data-mad4b-query-native-page-missing="'.(string)$delta['missing'].'"';
+            $attributes[]='data-mad4b-query-native-page-extra="'.(string)$delta['extra'].'"';
+        }
         if(self::$filter_render&&self::$loops!==null&&$page!==false&&$pages!==false&&
             $receipt['native_page']===$page&&$receipt['native_pages']===$pages){
             try {

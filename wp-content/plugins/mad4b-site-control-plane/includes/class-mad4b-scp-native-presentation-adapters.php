@@ -91,7 +91,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $pre=self::$wp_preflight[$query]??null;
             if(self::$wp_preflight!==null)unset(self::$wp_preflight[$query]);
             if($cached!==true&&$depth===1&&is_array($pre)&&$pre['sequence']===$sequence-1&&$pre['observations']>0)
-                self::$query_results[$query]=array_replace(self::$query_results[$query],['wp_selectors'=>$pre['observations']===1?$pre['wp_selectors']:null]);
+                self::$query_results[$query]=array_replace(self::$query_results[$query],['wp_selectors'=>$pre['observations']===1?$pre['wp_selectors']:null,
+                    'native_page_ids'=>$pre['observations']===1?($pre['native_page_ids']??null):null]);
         }
     }
     /** Observe the actual native WP_Query, never invoke get_current_wp_query().
@@ -105,16 +106,19 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if($pending){
             if($row['depth']!==1||$row['cached']||$row['ambiguous'])return $native;
             if(array_key_exists('wp_selectors',$row)){
-                $row['wp_selectors']=null;self::$query_results[$query]=$row;return $native;
+                $row['wp_selectors']=null;$row['native_page_ids']=null;self::$query_results[$query]=$row;return $native;
             }
         }else{
             $row=self::$wp_preflight[$query]??null;
             if(!is_array($row)||$row['sequence']!==(self::query_execution_sequence($query)??0))return $native;
             if(++$row['observations']!==1){
-                $row['wp_selectors']=null;self::$wp_preflight[$query]=$row;return $native;
+                $row['wp_selectors']=null;$row['native_page_ids']=null;self::$wp_preflight[$query]=$row;return $native;
             }
         }
         $row['wp_selectors']=null;
+        // Snapshot the already-executed native page before JetEngine's
+        // result filters. This is not a query replay or an eligibility oracle.
+        $row['native_page_ids']=$native instanceof WP_Query?self::public_post_result_ids($native->posts??null):null;
         if($native instanceof WP_Query&&is_array($native->query_vars)&&!$native->is_singular()&&
            (!$native->is_home()||!empty($native->query_vars['ignore_sticky_posts'])||get_option('sticky_posts',[])===[])){
             $v=$native->query_vars;$selectors=[];
@@ -408,11 +412,16 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     if($relation!==null)$previous['relation_selector']=$relation;
                 }
                 $selector=self::selector_observation($previous,$items,$ids);
+                $page_delta=self::compare_result_ids(
+                    $depth===0&&!$previous['cached']?($previous['native_page_ids']??null):null,$ids);
+                $page_delta['certifies_result_universe']=false;
+                $page_delta['classifies_authored_filters']=false;
+                unset($previous['native_page_ids']);
                 unset($previous['relation_selector']);
                 unset($previous['wp_selectors']);
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
                     'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,
-                    'public_post_ids'=>$ids,'selector_observation'=>$selector]);
+                    'public_post_ids'=>$ids,'selector_observation'=>$selector,'native_page_delta'=>$page_delta]);
             }
         }
         return $items; // never alter the provider's result
@@ -463,6 +472,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $row['native_pages']=$pages!==false&&($pages>0||$count===0)?$pages:null;
             $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
             $row['selector_observation']=$execution['selector_observation']??null;
+            $row['native_page_delta']=$execution['native_page_delta']??null;
         }
         self::$listing_queries[$render]=$row;
         return $items;
@@ -498,7 +508,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             'native_page'=>$row['native_page']??null,'native_pages'=>$row['native_pages']??null,
             'count_matches'=>$row['count']===$row['query_count'],'certifies_behavior'=>false,
             'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null),
-            'selector_observation'=>$row['selector_observation']??null];
+            'selector_observation'=>$row['selector_observation']??null,'native_page_delta'=>$row['native_page_delta']??null];
     }
 
     /** Callers capture this token at the exact native execution they consume.
@@ -510,7 +520,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Only a request-local completed execution, not a query definition or cached global. */
     public static function query_observation(object $query): ?array {
         $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
-        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation'])):null;
+        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation','native_page_delta'])):null;
     }
 
     public static function query_data(array $component,array $context): array {
@@ -531,7 +541,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 !isset(self::$query_results[$query]))return self::state($base,'UNRESOLVED');
             $observed=self::$query_results[$query];
             if(($binding['execution_sequence']??null)!==$observed['sequence'])return self::state($base,'UNRESOLVED');
-            return self::state($base,$observed['state'],$observed['count'])+['cached'=>$observed['cached'],'execution_sequence'=>$observed['sequence'],'selector_observation'=>$observed['selector_observation']??null];
+            return self::state($base,$observed['state'],$observed['count'])+['cached'=>$observed['cached'],'execution_sequence'=>$observed['sequence'],'selector_observation'=>$observed['selector_observation']??null,'native_page_delta'=>$observed['native_page_delta']??null];
         }catch(Throwable $e){return self::state($base,'UNRESOLVED');}
     }
 
