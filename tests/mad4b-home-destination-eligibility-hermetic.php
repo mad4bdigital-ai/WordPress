@@ -26,6 +26,10 @@ function is_tax($tax){return $tax==='destinations'&&!empty($GLOBALS['current']);
 function get_queried_object(){return $GLOBALS['current']??null;}
 function get_taxonomy($name){return in_array($name,['destinations','stars','board-type','property-types','amenities','unit-type'],true)?(object)['object_type'=>['properties']]:false;}
 function taxonomy_exists($name){return $name==='tour-types';}
+class WP_Post {public function __construct(public int $ID,public string $post_type){}}
+function wp_get_object_terms($id,$tax){return $GLOBALS['tour_terms'][$id]??[];}
+function is_singular($pt){return ($GLOBALS['singular']??'')===$pt;}
+function jet_engine(){return (object)['listings'=>(object)['data'=>new class {public function get_current_object(){return $GLOBALS['nested_context']??null;}}]];}
 define('ARRAY_A','ARRAY_A');
 class FakeDB {
  public string $prefix='wp_';public string $term_taxonomy='wp_term_taxonomy';
@@ -148,4 +152,27 @@ check($q->final_query['tax_query'][1]['terms']===[410,420,430]&&$q->final_query[
 check($q->final_query['meta_query']===$final['meta_query'],'visibility policy unchanged');
 $db->groups=[];$q->final_query=$final;$hook($q);check($q->final_query['post__in']===[0],'missing WPML family fails closed');
 $q->query_id='unrelated';$q->final_query=$final;$hook($q);check($q->final_query===$final,'unrelated query unaffected');
+
+$GLOBALS['wpdb']=new FakeDB();
+$tour=new WP_Post(501,'tours-and-activities');
+$other=new WP_Post(502,'properties');
+$GLOBALS['tour_terms']=[501=>[$GLOBALS['terms'][37],$GLOBALS['terms'][35],$GLOBALS['terms'][39]],502=>[$GLOBALS['terms'][38]]];
+check(mad4b_tour_destination_scope($tour,'country')===[2],'derive country once from attached descendants');
+check(mad4b_tour_destination_scope($tour,'state_governorate')===[33],'derive governorate');
+check(mad4b_tour_destination_scope($tour,'city')===[34],'derive city');
+check(mad4b_tour_destination_scope($tour,'zone_area')===[35],'exclude inactive zone and deduplicate ancestor');
+check(mad4b_tour_destination_scope($tour,'place_attraction')===[37],'never infer sibling attractions');
+check(mad4b_tour_destination_scope($other,'place_attraction')===[],'reject property context');
+check(mad4b_tour_destination_scope($GLOBALS['terms'][35],'place_attraction')===[],'reject term context');
+check(mad4b_tour_destination_scope($tour,'unknown')===[],'reject unsupported role');
+$r=mad4b_tour_destination_query_args(['object_ids'=>[501],'include'=>[35,36],'taxonomy'=>['destinations']],$tour,'zone_area');
+check($r['include']===[35]&&!isset($r['object_ids']),'intersect existing include and permit ancestors');
+$r=mad4b_tour_destination_query_args(['object_ids'=>[501],'include'=>[36]],$tour,'zone_area');
+check($r['include']===[0],'empty intersection never broadens');
+$hook=$GLOBALS['hooks']['jet-engine/query-builder/query/after-query-setup'][1005];
+$GLOBALS['nested_context']=$tour;$q=(object)['query_id'=>'single_tour_city','query_type'=>'terms','final_query'=>['taxonomy'=>['destinations'],'object_ids'=>['999']]];$hook($q);
+check($q->final_query['include']===[34]&&!isset($q->final_query['object_ids']),'typed nested context overrides stale numeric macro');
+$GLOBALS['nested_context']=$other;$q->final_query=['taxonomy'=>['destinations']];$hook($q);check($q->final_query['include']===[0],'non-tour nested context never broadens');
+$GLOBALS['nested_context']=null;$GLOBALS['singular']='tours-and-activities';$GLOBALS['current']=$tour;$q->final_query=['taxonomy'=>['destinations']];$hook($q);check($q->final_query['include']===[34],'singular tour fallback');
+$GLOBALS['singular']='';$GLOBALS['current']=null;$q->query_id='unrelated';$q->final_query=['taxonomy'=>['destinations']];$hook($q);check($q->final_query===['taxonomy'=>['destinations']],'unrelated terms query untouched');
 echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;
