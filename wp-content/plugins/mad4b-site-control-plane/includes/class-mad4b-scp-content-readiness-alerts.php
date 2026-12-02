@@ -116,7 +116,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         elseif(is_post_type_viewable($post->post_type))self::queue_browser_recheck('public_status_changed',0);
     }
     public static function browser_template_meta_changed($meta_id,$post_id,$meta_key,$value) {
-        if(!in_array($meta_key,['_elementor_conditions','_elementor_template_type'],true))return;
+        // Native Elementor can persist design and display settings independently of save_post.
+        if(!in_array($meta_key,['_elementor_conditions','_elementor_template_type','_elementor_data','_elementor_page_settings'],true))return;
         $post=get_post((int)$post_id);
         if($post&&$post->post_type==='elementor_library'&&$post->post_status==='publish')
             self::queue_browser_recheck('template_changed',(int)$post_id);
@@ -330,7 +331,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $snapshot['next_cursor']=$cursor+$limit<$total?$cursor+$limit:null;
             return $snapshot;
         }
-        $urls=[];$blockers=[];$nodes=[];$conditions=[];$elementor_inventory=[];
+        $urls=[];$blockers=[];$nodes=[];$conditions=[];$elementor_inventory=[];$dependency_snapshot=null;
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
         $add(home_url('/'));
         // Resolve WPML languages once per inventory, not once for every post and term.
@@ -439,7 +440,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if(class_exists('MAD4B_SCP_Resource_Dependencies')){
                 $graph=MAD4B_SCP_Resource_Dependencies::inspect(['root'=>'elementor_template:'.$id]);
                 if(is_wp_error($graph)||!is_array($graph))$blockers[]='dependency_graph_unavailable';
-                else $nodes=(array)($graph['dependent_nodes']??[]);
+                else {
+                    $nodes=(array)($graph['dependent_nodes']??[]);
+                    $dependency_snapshot=$graph['snapshot_sha256']??null;
+                    if(!is_string($dependency_snapshot)||!preg_match('/^[a-f0-9]{64}$/D',$dependency_snapshot)){
+                        $dependency_snapshot=null;$blockers[]='dependency_snapshot_unavailable';
+                    }
+                    sort($nodes,SORT_STRING);
+                }
             }else $blockers[]='dependency_graph_unavailable';
             foreach($nodes as $node)if(is_string($node)&&preg_match('/^(?:elementor_template|page|post|elementor_document|wordpress_post):([0-9]+)$/D',$node,$m)){
                 $post=get_post((int)$m[1]);
@@ -472,10 +480,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if($rejected_urls)$blockers[]='public_url_scope_rejected:'.$rejected_urls;
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
         $snapshot=['all_pages'=>$urls,'total'=>$total,
-            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,'elementor_condition_inventory'=>$elementor_inventory,
+            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,
             // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
-            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory]))];
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot]))];
         $request_snapshots[$id]=$snapshot;
         unset($snapshot['all_pages']);
         return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
