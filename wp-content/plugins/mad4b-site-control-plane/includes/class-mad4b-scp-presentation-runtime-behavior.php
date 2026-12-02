@@ -153,6 +153,27 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
         return ['state'=>'projected','node'=>$node];
     }
 
+
+    /** Apply an instance-scoped projection to a document without saving it.
+     * Preserve all unrelated elements and do not remove a parent implicitly. */
+    public static function project_nested_tabs_tree(array $nodes,callable $resolve): array {
+        $out=[];
+        foreach($nodes as $node){
+            if(!is_array($node)){$out[]=$node;continue;}
+            if(($node['widgetType']??null)==='nested-tabs'){
+                try{$result=$resolve($node);}catch(Throwable $e){$result=null;}
+                $state=is_array($result)?($result['state']??null):null;
+                if($state==='empty'&&array_key_exists('node',$result)&&$result['node']===null)continue;
+                if($state==='projected'&&is_array($result['node']??null)&&
+                    ($result['node']['id']??null)===($node['id']??null)&&
+                    ($result['node']['widgetType']??null)==='nested-tabs')$node=$result['node'];
+            }
+            if(is_array($node['elements']??null))$node['elements']=self::project_nested_tabs_tree($node['elements'],$resolve);
+            $out[]=$node;
+        }
+        return $out;
+    }
+
     private static function result(string $classification,string $status): array {
         return ['classification'=>$classification,'status'=>$status,'blocking'=>$status!=='verified'];
     }
