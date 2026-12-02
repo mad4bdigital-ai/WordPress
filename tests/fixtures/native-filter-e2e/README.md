@@ -489,3 +489,65 @@ handler and JetSmartFilters render file was also tokenized without
 executing either file: eight and seven candidate callables respectively,
 with unresolved call sites in each. The source snapshot excludes the
 rest of the vendor tree and does not establish read-only operation.
+
+### Namespace, inherited callable and selected target review
+
+Callable-site discovery resolves simple namespace imports (class/function),
+explicit class constant registration arrays, named static calls, candidate
+parent inheritance and literal call_user_func targets. Grouped imports,
+late static binding, arbitrary receiver types and request-selected callbacks
+remain unresolved rather than guessed. Inherited definitions are candidates
+only: the full runtime receiver/trait/override graph is not established.
+Literal wpdb SQL arguments are classified by leading verb, without exporting
+SQL. A read verb is not proof of read-only SQL; composed, commented, CTE
+and dynamic statements remain unresolved.
+
+The existing isolated conditional AJAX observer additionally observes
+JetEngine's native before-call-handler event after native validation. It
+records the selected method's declaring class, source path/blob and body
+digest outside the HTTP response, without calling the method itself.
+The callable effect review accepts trusted observed_targets receipts as
+additional candidate roots only if the exact immutable source blob and
+definition match. It does not infer that the method completed or issue a
+grant; receipt authenticity, request binding and freshness are the caller's
+responsibility. There is no live observer deployment or automatic receipt
+acquisition in this change.
+
+In the same two-file native vendor snapshot, lexical review still visits
+eight JetEngine and seven JetSmartFilters callables. The additional
+unresolved dynamic callback is explicitly recorded. Feeding the real
+selected listing_load_more receipt extends the JetEngine review to twelve
+callables, with 113 unresolved sites in that expanded scope. These are
+review gaps, not 113 defects. The complete vendor dependency tree and
+WordPress runtime effects have not been certified.
+
+### Namespace, inherited callable and selected target review
+
+Callable-site discovery resolves simple namespace imports (class/function),
+explicit class constant registration arrays, named static calls, candidate
+parent inheritance and literal call_user_func targets. Grouped imports,
+late static binding, arbitrary receiver types and request-selected callbacks
+remain unresolved rather than guessed. Inherited definitions are candidates
+only: the full runtime receiver/trait/override graph is not established.
+Literal wpdb SQL arguments are classified by leading verb, without exporting
+SQL. A read verb is not proof of read-only SQL; composed, commented, CTE
+and dynamic statements remain unresolved.
+
+The existing isolated conditional AJAX observer additionally observes
+JetEngine's native before-call-handler event after native validation. It
+records the selected method's declaring class, source path/blob and body
+digest outside the HTTP response, without calling the method itself.
+The callable effect review accepts trusted observed_targets receipts as
+additional candidate roots only if the exact immutable source blob and
+definition match. It does not infer that the method completed or issue a
+grant; receipt authenticity, request binding and freshness are the caller's
+responsibility. There is no live observer deployment or automatic receipt
+acquisition in this change.
+
+In the same two-file native vendor snapshot, lexical review still visits
+eight JetEngine and seven JetSmartFilters callables. The additional
+unresolved dynamic callback is explicitly recorded. Feeding the real
+selected listing_load_more receipt extends the JetEngine review to twelve
+callables, with 113 unresolved sites in that expanded scope. These are
+review gaps, not 113 defects. The complete vendor dependency tree and
+WordPress runtime effects have not been certified.

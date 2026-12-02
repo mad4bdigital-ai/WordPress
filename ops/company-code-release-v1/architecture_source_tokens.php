@@ -196,6 +196,22 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
         if(in_array($edge,['WRITES','UNREGISTERS','UNSUBSCRIBES'],true))$effects[$api]=$edge;
         elseif(preg_match('/^(wp_schedule_|as_(enqueue|schedule)_)/',$api))$effects[$api]='SCHEDULE';
     }
+    $imports=['class'=>[],'function'=>[]];$importScopes=[];$importUncertain=false;$importUncertainScopes=[];
+    $resolveName=static function($token,$kind)use(&$namespace,&$imports,&$importUncertain){
+        if(!is_array($token))return null;
+        $raw=strtolower($token[1]);$slash=chr(92);
+        if($token[0]===T_NAME_FULLY_QUALIFIED)return ltrim($raw,$slash);
+        if($token[0]===T_NAME_RELATIVE)return strtolower(($namespace!==''?$namespace.$slash:'').substr($raw,10));
+        if($importUncertain||!in_array($token[0],[T_STRING,T_NAME_QUALIFIED],true))return null;
+        $parts=explode($slash,$raw);$first=$parts[0];
+        $table=count($parts)>1?'class':$kind;
+        if(isset($imports[$table][$first])){
+            $base=$imports[$table][$first];array_shift($parts);
+            return $base.($parts?$slash.implode($slash,$parts):'');
+        }
+        if($kind==='function'&&count($parts)===1&&$namespace!=='')return null; // native namespace/global fallback
+        return strtolower(($namespace!==''?$namespace.$slash:'').$raw);
+    };
     $site=static function($line,$caller,$kind,$target,$extra=[])use($emit){
         $emit('php_callable_site','CALLABLE_CANDIDATE',$line,$target,$extra+['caller'=>$caller,'call_kind'=>$kind]);
     };
@@ -212,7 +228,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
         if (is_array($t)&&in_array($t[0],[T_CURLY_OPEN,T_DOLLAR_OPEN_CURLY_BRACES],true)) { $depth++; continue; }
         if ($t==='}') {
             unset($scopes[$depth]);
-            if (isset($namespaceScopes[$depth])) { $namespace=$namespaceScopes[$depth]; unset($namespaceScopes[$depth]); }
+            if (isset($namespaceScopes[$depth])) { $namespace=$namespaceScopes[$depth]; unset($namespaceScopes[$depth]); $imports=$importScopes[$depth]??['class'=>[],'function'=>[]];unset($importScopes[$depth]);$importUncertain=$importUncertainScopes[$depth]??false;unset($importUncertainScopes[$depth]); }
             $depth=max(0,$depth-1); continue;
         }
         if ($t===';') { $pending=null; continue; }
@@ -225,17 +241,50 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
         if ($t[0]===T_NAMESPACE && ($isName($next)||$next==='{')) {
             $end=$next==='{'?$i+1:$i+2;
             if (in_array($tokens[$end]??null,[';','{'],true)) {
-                if ($tokens[$end]==='{') $namespaceScopes[$depth+1]=$namespace;
+                if ($tokens[$end]==='{') {$namespaceScopes[$depth+1]=$namespace;$importScopes[$depth+1]=$imports;$importUncertainScopes[$depth+1]=$importUncertain;}
+                $imports=['class'=>[],'function'=>[]];$importUncertain=false;
                 $namespace=$next==='{'?'':trim($next[1],'\\');
                 $i=$end-1;
             }
             continue;
+        }
+        // Namespace imports only. Trait use, closure capture and grouped
+        // imports are not treated as simple aliases.
+        if($t[0]===T_USE&&!$scopes){
+            $j=$i+1;$kind='class';
+            if(is_array($tokens[$j]??null)&&in_array($tokens[$j][0],[T_FUNCTION,T_CONST],true)){
+                $kind=$tokens[$j][0]===T_FUNCTION?'function':'const';$j++;
+            }
+            $pairs=[];$valid=$kind!=='const';
+            while($valid&&$isName($tokens[$j]??null)){
+                $name=strtolower(ltrim($tokens[$j++][1],chr(92)));
+                $parts=explode(chr(92),$name);$alias=end($parts);
+                if(is_array($tokens[$j]??null)&&$tokens[$j][0]===T_AS){
+                    $j++;if(!is_array($tokens[$j]??null)||$tokens[$j][0]!==T_STRING){$valid=false;break;}
+                    $alias=strtolower($tokens[$j++][1]);
+                }
+                $pairs[$alias]=$name;
+                if(($tokens[$j]??null)===';')break;
+                if(($tokens[$j]??null)!==','){$valid=false;break;}
+                $j++;
+            }
+            if($valid&&$pairs&&($tokens[$j]??null)===';'){
+                foreach($pairs as $alias=>$name)$imports[$kind][$alias]=$name;
+                $i=$j;continue;
+            }
+            // Do not guess a grouped import's aliases. Invalidate mappings
+            // for the affected namespace and keep the uncertainty explicit.
+            if($kind!=='const'){$imports[$kind]=[];$importUncertain=true;}
         }
         if (in_array($t[0],[T_CLASS,T_INTERFACE,T_TRAIT,T_ENUM],true)) {
             if (is_array($prev)&&$prev[0]===T_DOUBLE_COLON) continue;
             if ($isName($next)&&$next[0]===T_STRING && !(is_array($prev)&&$prev[0]===T_NEW)) {
                 $symbol=$qualify($next[1],$namespace);
                 $emit('php_class_definition','DEFINES_SYMBOL',$t[2],$symbol,['symbol_kind'=>strtolower($t[1]),'scope_depth'=>$depth,'lexical_guards'=>$guards[$i]??[]]);
+                $parent=null;
+                if($t[0]===T_CLASS&&is_array($tokens[$i+2]??null)&&$tokens[$i+2][0]===T_EXTENDS)
+                    $parent=$resolveName($tokens[$i+3]??null,'class');
+                $emit('php_callable_site','CALLABLE_CANDIDATE',$t[2],$parent,['caller'=>null,'call_kind'=>'CLASS_PARENT','class'=>$symbol]);
                 $pending=['kind'=>'class','name'=>$symbol];
             } elseif (is_array($prev)&&$prev[0]===T_NEW) {
                 $pending=['kind'=>'class','name'=>null];
@@ -305,13 +354,25 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
                     $target=null;$effect=null;
                     if(is_array($receiver)&&$receiver[0]===T_VARIABLE&&$receiver[1]==='$this'&&$class!==null)$target=$class.'::'.$name;
                     elseif($prevType===T_DOUBLE_COLON&&is_array($receiver)&&strtolower($receiver[1])==='self'&&$class!==null)$target=$class.'::'.$name;
-                    elseif($prevType===T_DOUBLE_COLON&&is_array($receiver)&&$receiver[0]===T_NAME_FULLY_QUALIFIED)$target=strtolower(ltrim($receiver[1],chr(92))).'::'.$name;
+                    elseif($prevType===T_DOUBLE_COLON&&is_array($receiver)&&strtolower($receiver[1])==='parent'&&$class!==null)$target=$class.'::'.$name;
+                    elseif($prevType===T_DOUBLE_COLON&&is_array($receiver)&&!in_array(strtolower($receiver[1]),['static','self','parent'],true)&&($base=$resolveName($receiver,'class'))!==null)$target=$base.'::'.$name;
                     if(is_array($receiver)&&$receiver[0]===T_VARIABLE&&$receiver[1]==='$wpdb'){
                         if(in_array($name,['insert','update','delete','replace'],true))$effect='SQL_WRITE_CANDIDATE';
-                        elseif($name==='query')$effect='SQL_EFFECT_UNRESOLVED';
+                        elseif($name==='query'||in_array($name,['get_results','get_row','get_col','get_var'],true)){
+                            $args=architecture_split($tokens,')',$i+2);
+                            $sql=isset($args[0])?architecture_literal($args[0]):null;
+                            $effect='SQL_EFFECT_UNRESOLVED';
+                            // Do not output SQL text. Classify only a leading
+                            // literal verb; comments, interpolation, CTEs and
+                            // composed statements require further analysis.
+                            if($sql!==null&&preg_match('/^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|RENAME|GRANT|REVOKE|LOAD|CALL|SET|LOCK|UNLOCK|COMMIT|ROLLBACK)\b/i',$sql))
+                                $effect='SQL_MUTATION_CANDIDATE';
+                            elseif($sql!==null&&preg_match('/^\s*(SELECT|SHOW|DESCRIBE|EXPLAIN)\b/i',$sql))
+                                $effect='SQL_READ_VERB_CANDIDATE';
+                        }
                     }
                     $site($t[2],$caller,$target!==null?'METHOD':'UNRESOLVED',$target,
-                        ['effect'=>$effect,'method'=>$name,'reason'=>$target===null?'RECEIVER_UNRESOLVED':null]);
+                        ['effect'=>$effect,'method'=>$name,'dispatch'=>($prevType===T_DOUBLE_COLON&&is_array($receiver)&&strtolower($receiver[1])==='parent')?'PARENT':'CANDIDATE','reason'=>$target===null?'RECEIVER_UNRESOLVED':null]);
                 }
             }elseif(!$firstClass&&!in_array($prevType,[T_FUNCTION,T_NEW,T_FN],true)&&
                 !($text($prev)==='&'&&is_array($tokens[$i-2]??null)&&$tokens[$i-2][0]===T_FUNCTION)){
@@ -327,6 +388,10 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
                             $method=architecture_literal($parts[1]);$base=$parts[0];
                             if($method!==null&&preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D',$method)){
                                 if(count($base)===1&&is_array($base[0])&&$base[0][0]===T_VARIABLE&&$base[0][1]==='$this'&&$class!==null)$target=$class.'::'.strtolower($method);
+                                elseif(count($base)===3&&is_array($base[1])&&$base[1][0]===T_DOUBLE_COLON&&is_array($base[2])&&strtolower($base[2][1])==='class'){
+                                    $owner=strtolower($base[0][1]??'')==='self'?$class:$resolveName($base[0],'class');
+                                    if($owner!==null)$target=$owner.'::'.strtolower($method);
+                                }
                                 elseif(($literal=architecture_literal($base))!==null&&preg_match('/^[A-Za-z0-9_]+$/D',str_replace(chr(92),'',$literal)))$target=strtolower(ltrim($literal,chr(92))).'::'.strtolower($method);
                             }
                         }
@@ -334,9 +399,24 @@ function architecture_symbols(array $tokens, array $operations, array $guards): 
                     $site($t[2],$caller,'SUBSCRIPTION',$target,['hook'=>$hook,'hook_kind'=>$name]);
                 }
                 if($caller!==null){
-                    $target=$t[0]===T_NAME_FULLY_QUALIFIED||($t[0]===T_STRING&&$namespace==='')?$name:null;
+                    $target=$resolveName($t,'function');
                     $effect=in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)?($effects[$name]??null):null;
                     $extra=['effect'=>$effect];
+                    if(in_array($target,['call_user_func','call_user_func_array'],true)){
+                        $args=architecture_split($tokens,')',$i+2);
+                        $cb=$args[0]??[];$literal=architecture_literal($cb);$indirect=null;
+                        if($literal!==null&&preg_match('/^[A-Za-z0-9_:]+$/D',str_replace(chr(92),'',$literal)))$indirect=strtolower(ltrim($literal,chr(92)));
+                        else{
+                            $parts=architecture_array($cb);
+                            if(is_array($parts)&&count($parts)===2){
+                                $method=architecture_literal($parts[1]);$base=$parts[0];
+                                if($method!==null&&preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D',$method)&&count($base)===1&&is_array($base[0])&&$base[0][0]===T_VARIABLE&&$base[0][1]==='$this'&&$class!==null)
+                                    $indirect=$class.'::'.strtolower($method);
+                            }
+                        }
+                        $site($t[2],$caller,$indirect!==null?'INDIRECT':'UNRESOLVED',$indirect,['reason'=>$indirect===null?'DYNAMIC_CALLBACK':null]);
+                    }
+
                     if(in_array($name,['do_action','apply_filters'],true)&&in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)){
                         $args=architecture_split($tokens,')',$i+2);
                         $extra['hook']=isset($args[0])?architecture_literal($args[0]):null;

@@ -23,3 +23,25 @@ add_action('all',static function($hook){
     // Fixture process-local filesystem; never expose evidence in HTTP.
     file_put_contents('/tmp/mad4b-conditional-ajax-receipt.json',wp_json_encode($receipt,JSON_UNESCAPED_SLASHES),LOCK_EX);
 },PHP_INT_MIN,1);
+
+// Observe the native dispatcher after its own validation, without invoking
+// the resolved handler. Keep the selected callback distinct from registration.
+add_action('jet-engine/ajax-handlers/before-call-handler',static function($owner,$request){
+    if(is_user_logged_in()||!is_object($owner)||!is_array($request)||($request['handler']??null)!=='listing_load_more')return;
+    try{
+        $method=new ReflectionMethod($owner,$request['handler']);
+        $file=$method->getFileName();$root=realpath(ABSPATH);
+        $real=is_string($file)?realpath($file):false;
+        if(!$real||!$root||!str_starts_with($real,$root.'/'))return;
+        $source=file_get_contents($real);
+        $body=file_get_contents('php://input',false,null,0,65537);
+        if(!is_string($source)||!is_string($body)||!$body||strlen($body)>65536)return;
+        $receipt=['contract'=>'mad4b.native-selected-callable-observation.v1',
+            'hook'=>'wp_ajax_nopriv_jet_engine_ajax','selector_hook'=>'jet-engine/ajax-handlers/before-call-handler',
+            'symbol'=>strtolower($method->getDeclaringClass()->getName().'::'.$method->getName()),
+            'path'=>substr($real,strlen($root)+1),'blob'=>sha1('blob '.strlen($source)."\0".$source),
+            'sha256'=>hash('sha256',$source),'body_sha256'=>hash('sha256',$body),
+            'observed_epoch'=>time(),'authorizing'=>false,'read_only_certified'=>false];
+        file_put_contents('/tmp/mad4b-selected-callable-receipt.json',wp_json_encode($receipt,JSON_UNESCAPED_SLASHES),LOCK_EX);
+    }catch(Throwable $e){}
+},PHP_INT_MAX,2);

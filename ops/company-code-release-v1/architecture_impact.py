@@ -70,19 +70,36 @@ def analyze(graph, changed=()):
     return {'candidate_impacted':sorted(candidate_impacted),'candidate_dependency_count':candidate_count,'declared_dependency_order':ordered,'contract':'mad4b.architecture.impact.v1' ,'source_commit':graph['source_commit'],'cycles':sorted(g for g in groups if len(g)>1 or g[0] in forward[g[0]]),'impacted':sorted(impacted),'dependency_count':sum(map(len,forward.values())),'coverage_complete':False,'transfer_authorized':False}
 
 
-def review_callable_effects(graph, hooks, max_symbols=500):
+def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
     """Follow lexical callable candidates, not arbitrary PHP execution."""
     if not isinstance(max_symbols,int) or not 1<=max_symbols<=5000:
         raise ValueError('INVALID_CALLABLE_REVIEW_LIMIT')
-    definitions=defaultdict(list);sites=defaultdict(list);subscribers=defaultdict(list)
+    definitions=defaultdict(list);sites=defaultdict(list);subscribers=defaultdict(list);parents=defaultdict(list)
     for edge in graph['edges']:
         if edge['relation']=='DEFINES_SYMBOL' and edge.get('evidence',{}).get('source_role')!='TEST_CANDIDATE' and edge['target'].startswith(('php_function:','php_method:')):
             definitions[edge['target'].split(':',1)[1]].append(edge['source'].removeprefix('source_file:'))
     for site in graph.get('callable_sites',[]):
+        if site['call_kind']=='CLASS_PARENT':
+            parents[site['class']].append(site.get('literal'))
         if site['call_kind']=='SUBSCRIPTION' and site.get('hook'):
             subscribers[site['hook']].append(site)
         if site.get('caller'):
             sites[(site['path'],site['caller'])].append(site)
+    # Trusted, out-of-band runtime evidence is a candidate root, never an
+    # authorization. Require exact source-blob and definition correspondence.
+    if not isinstance(observed_targets,(tuple,list)) or len(observed_targets)>250:
+        raise ValueError('INVALID_OBSERVED_CALLABLES')
+    observed=defaultdict(list)
+    for receipt in observed_targets:
+        if not isinstance(receipt,dict) or receipt.get('contract')!='mad4b.native-selected-callable-observation.v1' or receipt.get('authorizing') is not False or receipt.get('read_only_certified') is not False:
+            raise ValueError('INVALID_OBSERVED_CALLABLE')
+        symbol=receipt.get('symbol');path=receipt.get('path');blob=receipt.get('blob');hook=receipt.get('hook')
+        if not isinstance(symbol,str) or not isinstance(path,str) or not isinstance(blob,str) or not isinstance(hook,str) or hook not in hooks:
+            raise ValueError('INVALID_OBSERVED_CALLABLE_SCOPE')
+        matched=[e for e in graph['edges'] if e['relation']=='DEFINES_SYMBOL' and e['source']=='source_file:'+path and e['target'] in ('php_method:'+symbol,'php_function:'+symbol) and e.get('evidence',{}).get('blob')==blob and e.get('evidence',{}).get('source_role')!='TEST_CANDIDATE']
+        if len(matched)!=1 or definitions.get(symbol)!=[path]:
+            raise ValueError('OBSERVED_CALLABLE_SOURCE_MISMATCH')
+        observed[hook].append((path,symbol))
     rows=[]
     for hook in sorted(set(hooks)):
         roots=subscribers[hook];queue=deque();visited=set();effects=[];gaps=[];truncated=False
@@ -92,10 +109,30 @@ def review_callable_effects(graph, hooks, max_symbols=500):
                 gaps.append({'path':site.get('path'),'line':site.get('line'),'caller':site.get('caller'),'target':site.get('literal'),'reason':reason})
             else:truncated=True
         def resolve(site):
-            target=site.get('literal');matches=definitions.get(target,[])
+            target=site.get('literal')
+            if isinstance(target,str) and '::' in target:
+                owner,method=target.rsplit('::',1)
+                traversed=set()
+                force_parent=site.get('dispatch')=='PARENT'
+                while owner not in traversed and len(traversed)<100:
+                    traversed.add(owner)
+                    candidate=owner+'::'+method
+                    if not force_parent and definitions.get(candidate):
+                        target=candidate;break
+                    force_parent=False
+                    lineage=parents.get(owner,[])
+                    if len(lineage)!=1 or not lineage[0]:
+                        if site.get('dispatch')=='PARENT' or len(traversed)>1:
+                            gap(site,'PARENT_CHAIN_UNRESOLVED');return
+                        break
+                    owner=lineage[0]
+                else:
+                    gap(site,'PARENT_CHAIN_CYCLE_OR_LIMIT');return
+            matches=definitions.get(target,[])
             if len(matches)==1:queue.append((matches[0],target))
             else:gap(site,'UNRESOLVED_CALLABLE' if not matches else 'AMBIGUOUS_DEFINITION')
         for site in roots:resolve(site)
+        queue.extend(observed[hook])
         if not roots:gap({},'REGISTRATION_CALLBACK_UNRESOLVED')
         while queue:
             key=queue.popleft()
@@ -112,15 +149,16 @@ def review_callable_effects(graph, hooks, max_symbols=500):
                     gap(site,'HOOK_RUNTIME_SUBSCRIBERS_UNVERIFIED' if event else 'DYNAMIC_HOOK')
                     for sub in subscribers.get(event,[]):resolve(sub)
                 elif kind=='SUBSCRIPTION':gap(site,'RUNTIME_REGISTRATION_EFFECT')
-                elif kind in ('FUNCTION','METHOD'):resolve(site)
+                elif kind in ('FUNCTION','METHOD','INDIRECT'):resolve(site)
                 else:gap(site,site.get('reason') or 'DYNAMIC_CALL')
         rows.append({'hook':hook,'roots':[{'path':r['path'],'line':r['line'],'callback':r.get('literal')} for r in roots],
+            'observed_target_roots':[{'path':p,'symbol':sym} for p,sym in sorted(set(observed[hook]))],
             'visited':[{'path':p,'symbol':sym} for p,sym in sorted(visited)],'effects':effects,'gaps':gaps,'truncated':truncated,
             'granularity':'CALLABLE_LEXICAL_CANDIDATE','coverage_complete':False,'read_only_certified':False,'authorizing':False})
     return rows
 
 
-def review_ajax_effects(graph, hooks, max_files=500):
+def review_ajax_effects(graph, hooks, max_files=500, observed_targets=()):
     """Bounded source-file reachability review; never a callback effect proof."""
     if not isinstance(max_files,int) or isinstance(max_files,bool) or not 1<=max_files<=5000:
         raise ValueError('INVALID_EFFECT_REVIEW_LIMIT')
@@ -160,4 +198,4 @@ def review_ajax_effects(graph, hooks, max_files=500):
             'state':'EFFECT_CANDIDATES_FOUND' if effects else ('NO_EFFECT_CANDIDATE_OBSERVED' if roots else 'REGISTRATION_NOT_OBSERVED'),
             'granularity':'SOURCE_FILE_CANDIDATE','coverage_complete':False,'read_only_certified':False,'authorizing':False})
     return {'contract':'mad4b.architecture.ajax-effect-review.v1','source_commit':graph['source_commit'],
-        'operations':results,'callable_review':review_callable_effects(graph,hooks,max_files),'coverage_complete':False,'read_only_certified':False,'authorizing':False}
+        'operations':results,'callable_review':review_callable_effects(graph,hooks,max_files,observed_targets),'coverage_complete':False,'read_only_certified':False,'authorizing':False}

@@ -45,3 +45,75 @@ add_action('wp_ajax_nopriv_fixture','render');
         self.assertEqual({v['symbol'] for v in report['visited']},{'render'})
         self.assertTrue({'DYNAMIC_CALL','RECEIVER_UNRESOLVED','CLOSURE_SCOPE','AMBIGUOUS_DEFINITION'}<={g['reason'] for g in report['gaps']})
         self.assertFalse(report['read_only_certified'])
+
+
+    def test_namespace_import_parent_and_indirect(self):
+        graph=self.make_graph({'main.php':r"""<?php
+namespace App;
+use Vendor\Base as Root;
+use Vendor\Writer as W;
+use function Vendor\persist as store;
+class Provider extends Root {
+ function boot(){\add_action('wp_ajax_nopriv_fixture',[self::class,'render']);}
+ function render(){parent::render(); $this->inherited(); W::write(); store(); \call_user_func([$this,'extra']);}
+ function extra(){\wp_mail('a','b','c');}
+ function unrelated(){\update_option('unrelated',1);}
+}
+""",'base.php':r"""<?php
+namespace Vendor;
+class Base {
+ function render(){\wp_insert_post([]);}
+ function inherited(){\wp_cache_set('a',1);}
+}
+class Writer { static function write(){\wp_update_post([]);} }
+function persist(){\update_option('a',1);}
+"""})
+        report=review_ajax_effects(graph,['wp_ajax_nopriv_fixture'])['callable_review'][0]
+        self.assertEqual({v['symbol'] for v in report['visited']},{
+            r'app\provider::render',r'vendor\base::render',r'vendor\base::inherited',r'vendor\writer::write',r'vendor\persist',r'app\provider::extra'})
+        self.assertEqual({e['effect'] for e in report['effects']},{'WRITE','WRITES','CACHE_WRITE','EXTERNAL'})
+        self.assertFalse(report['read_only_certified'])
+
+    def test_namespaced_unknown_fallback_and_late_static_dispatch(self):
+        graph=self.make_graph({'main.php':r"""<?php
+namespace App;
+class Provider{
+ function boot(){\add_action('wp_ajax_nopriv_fixture',[$this,'render']);}
+ function render(){ static::save(); helper(); \call_user_func([$this,$_GET['method']]); }
+}
+"""})
+        report=review_ajax_effects(graph,['wp_ajax_nopriv_fixture'])['callable_review'][0]
+        self.assertEqual(len(report['visited']),1)
+        self.assertTrue({'RECEIVER_UNRESOLVED','DYNAMIC_CALLBACK'}<={g['reason'] for g in report['gaps']})
+
+
+    def test_sql_literals_are_candidates_not_read_proof(self):
+        graph=self.make_graph({'main.php':"""<?php
+function render(){ global $wpdb;
+ $wpdb->get_results('DELETE FROM fixture');
+ $wpdb->query('SELECT value FROM fixture');
+ $wpdb->query($unknown);
+ $wpdb->query('WITH q AS (SELECT 1) SELECT * FROM q');
+ $wpdb->insert('fixture',[]);
+}
+add_action('wp_ajax_nopriv_fixture','render');
+"""})
+        report=review_ajax_effects(graph,['wp_ajax_nopriv_fixture'])['callable_review'][0]
+        self.assertEqual(sorted(e['effect'] for e in report['effects']),sorted([
+            'SQL_MUTATION_CANDIDATE','SQL_READ_VERB_CANDIDATE','SQL_EFFECT_UNRESOLVED','SQL_EFFECT_UNRESOLVED','SQL_WRITE_CANDIDATE']))
+        self.assertNotIn('DELETE FROM',json.dumps(report))
+        self.assertFalse(report['read_only_certified'])
+
+
+    def test_runtime_target_requires_exact_source(self):
+        graph=self.make_graph({'main.php':"<?php class Provider { function render(){ $this->$method(); } function selected(){wp_insert_post([]);} }"})
+        hook='wp_ajax_nopriv_fixture'
+        receipt={'contract':'mad4b.native-selected-callable-observation.v1','hook':hook,
+            'symbol':'provider::selected','path':'wp-content/plugins/fixture/main.php','blob':'b'*40,
+            'authorizing':False,'read_only_certified':False}
+        report=review_ajax_effects(graph,[hook],observed_targets=[receipt])['callable_review'][0]
+        self.assertEqual(report['observed_target_roots'][0]['symbol'],'provider::selected')
+        self.assertEqual(report['effects'][0]['effect'],'WRITE')
+        self.assertFalse(report['read_only_certified'])
+        with self.assertRaises(ValueError):
+            review_ajax_effects(graph,[hook],observed_targets=[{**receipt,'blob':'c'*40}])
