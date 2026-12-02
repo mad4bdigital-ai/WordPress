@@ -7,6 +7,7 @@ from pathlib import Path
 from architecture_inventory import inventory
 from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates
 from architecture_graph import build_graph
+from architecture_configuration_review import review_configuration
 from architecture_impact import analyze, review_ajax_effects
 from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates, review_semantic_ownership, review_resource_ownership
 from plugin_portability_review import inspect, CATALOG
@@ -169,7 +170,9 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--repo',required=True,type=Path); p.add_argument('--commit',required=True); p.add_argument('--claims-path'); p.add_argument('--output',required=True,type=Path); p.add_argument('--cache-dir',type=Path)
     p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path); p.add_argument('--runtime-stacks',type=Path); p.add_argument('--runtime-effects',type=Path)
+    p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
     args=p.parse_args()
+    if bool(args.configuration_snapshot)!=bool(args.configuration_identity) or (args.configuration_snapshot and args.focus_symbol):raise ValueError('FULL_CONFIGURATION_SNAPSHOT_AND_IDENTITY_REQUIRED')
     if (args.observed_callables or args.runtime_stacks or args.runtime_effects) and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
     if args.focus_symbol:
         if args.claims_path:raise ValueError('FOCUSED_OWNERSHIP_CLAIMS_UNSUPPORTED')
@@ -178,6 +181,8 @@ if __name__=='__main__':
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
     result=review(args.repo,args.commit,args.claims_path,args.cache_dir,lambda event: print(json.dumps(event),file=sys.stderr,flush=True))
+    if args.configuration_snapshot:
+        result['configuration_ownership']=review_configuration(result['graph'],json.loads(args.configuration_snapshot.read_text()),json.loads(args.configuration_identity.read_text()))
     args.output.write_text(json.dumps(result,ensure_ascii=True))
     print(json.dumps({'source_commit':args.commit,'files':len(result['inventory']['files']),'gaps':len(result['inventory']['gaps']),'nodes':len(result['graph']['nodes']),'edges':len(result['graph']['edges']),'ownership_findings':len(result['ownership']['findings']),'verdict':result['verdict']}))
     raise SystemExit(bool(result['inventory']['gaps']))
