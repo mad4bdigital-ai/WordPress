@@ -31077,6 +31077,120 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
       "execution_note": "Exact source d12c56cea13132a7dc6adc4072476837e08e2283; isolated VPS request a1b3c5d7e9f10234567890abcdef3110: version successor 4/4, destination 7/7, PHP lint PASS; no site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "4e4c899ae8ec6c4eef536a89d9aae49b0cabd41d",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Repository technical review; CI-only",
+      "review_rationale": "Facade retains sole hook, REST and ledger ownership; browser REST mutation requires manage_options, evidence intake is locked and scope checked, extraction reconstructs exact pre-split method source. Reviewed CSV escaping, dispatch integration and observation scope.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
+      "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-dispatch.php",
+      "source_blob_sha": "f7b4146b792478fd5f3d45ed44a63b6d963e1c27",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Repository technical review; CI-only",
+      "review_rationale": "Generation, scope, cursor and lease identity bound to queue lock; renewal and release use token and generation comparisons, stale leases do not acknowledge repair.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
+      "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-events.php",
+      "source_blob_sha": "d5357a34190f698f616fd5d05799ef6746296596",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Repository technical review; CI-only",
+      "review_rationale": "Native document, post, taxonomy, query and kit events invalidate queue evidence; generated CSS excluded, generation and queue writes serialized; exact pre-split method bytes reconstructed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
+      "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php",
+      "source_blob_sha": "686c5934d3d22e6e82bbe63d6fe9845ab75db23b",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Repository technical review; CI-only",
+      "review_rationale": "Public post and taxonomy inventories use keyset pagination, native multilingual identity and unresolved-link blockers; impact scope and cursor evidence fail closed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
+      "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-cache-receipts.php",
+      "source_blob_sha": "b56d6060b83596f0dad78bdac536bde95fa80609",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Repository technical review; CI-only",
+      "review_rationale": "Cache retry and receipt handling use site-scoped worker and queue locks; exact generation, timestamp, route, response and coverage evidence checked before acknowledgement; missing evidence retains queue.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
+      "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation."
     }
   ],
   "code_change_rules": {
