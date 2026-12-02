@@ -363,3 +363,88 @@ def review_resource_ownership(graph, ownership):
         'resource_count':len(rows),'callable_count':len(links),'observation_counts':dict(sorted(counts.items())),
         'classification_counts':dict(sorted(classifications.items())),'resources':rows,'callable_resource_links':links,
         'coverage_complete':False,'ownership_certified':False,'transfer_authorized':False}
+
+
+def review_legacy_file_retirement(graph, ownership):
+    """File-level source review. No absence, duplicate, or claim proves safe removal.
+
+    Aggregate every observed responsibility before suggesting an owner review.
+    Preserve ambiguous symbol consumers even when CALLS_CANDIDATE is unavailable.
+    This is a lexical PHP/asset-handle review, not filesystem or runtime parity.
+    """
+    if graph['source_commit'] != ownership['source_commit']:
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    def is_test(file):
+        parts=file.removeprefix('source_file:').split('/')
+        start=2 if parts[:2]==['wp-content','mu-plugins'] else 3
+        return any(p.lower() in ('test','tests','fixtures','__tests__') for p in parts[start:-1])
+    meta = {}; effects = defaultdict(lambda: defaultdict(set))
+    providers = defaultdict(set); consumers = defaultdict(set)
+    incoming = defaultdict(set); packages = defaultdict(set)
+    for e in graph['edges']:
+        a, b, rel = e['source'], e['target'], e['relation']
+        evidence = e.get('evidence', {})
+        if rel == 'CONTAINS' and a.startswith('placement:') and b.startswith('source_file:'):
+            meta[b] = {'placement': a, 'blob': evidence.get('blob')}
+        elif rel == 'DECLARES_RELEASE_MEMBERSHIP':
+            packages[b].add(a)
+        if evidence.get('source_role') == 'TEST_CANDIDATE' or is_test(a):
+            continue
+        if rel in RELATIONS and a.startswith('source_file:'):
+            role = RELATIONS[rel]
+            effects[a][role].add(b)
+            if role in ('implementation','registration','data_write','subscription','emission'):
+                providers[(b,role)].add(a)
+            if role in ('call','consumption','data_read','subscription'):
+                consumers[b].add(a)
+        elif rel in ('LOADS_CANDIDATE','CALLS_CANDIDATE'):
+            incoming[b].add((a,rel))
+        elif rel == 'DELEGATES_CANDIDATE':
+            if evidence.get('target_file') and evidence.get('source_file'):
+                incoming[evidence['target_file']].add((evidence['source_file'],rel))
+    identical = defaultdict(set)
+    by_blob = defaultdict(set)
+    for file, row in meta.items():
+        if row['blob']:
+            by_blob[row['blob']].add(file)
+    def is_legacy(file):
+        path=file.removeprefix('source_file:')
+        return path.startswith('wp-content/mu-plugins/') or (path.startswith('wp-content/plugins/')
+            and any(p in ('legacy-mu-tree','portable-modules') for p in path.split('/')[3:-1]))
+    def native_peer(file):
+        return file in meta and file.startswith('source_file:wp-content/plugins/') and not is_test(file) and not is_legacy(file)
+    for files in by_blob.values():
+        for f in files:
+            if is_legacy(f) and not is_test(f):
+                identical[f].update(p for p in files-{f} if native_peer(p))
+    claims = {r['capability_identity']:r.get('declared_owners',{}) for r in ownership['registry']['entries']}
+    rows=[]
+    for file, info in sorted(meta.items()):
+        if not is_legacy(file) or is_test(file):
+            continue
+        roles=effects[file]; responsibilities=[]; candidate_files=set(); unique=[]; referenced=set()
+        for role in ('implementation','registration','data_write','subscription','emission'):
+            for resource in sorted(roles[role]):
+                peers=sorted(p for p in providers[(resource,role)]-{file} if native_peer(p))
+                candidate_files.update(peers)
+                if not peers: unique.append({'resource':resource,'role':role})
+                callers=sorted(consumers[resource]-{file});referenced.update(callers)
+                responsibilities.append({'resource':resource,'role':role,'native_peer_candidates':peers,
+                    'declared_owners':claims.get(resource,{}),'consumer_candidates':callers})
+        blockers={'RUNTIME_LOAD_ORDER_UNVERIFIED','FUNCTIONAL_PARITY_UNVERIFIED','PACKAGE_PARITY_UNVERIFIED',
+                  'DYNAMIC_DEPENDENCIES_UNVERIFIED','RETIREMENT_NOT_AUTHORIZED'}
+        if unique: blockers.add('RESPONSIBILITIES_WITHOUT_NATIVE_PEER')
+        if not responsibilities: blockers.add('FILE_SCOPE_EFFECTS_UNVERIFIED')
+        if any(p!=file for p,r in incoming[file]) or referenced: blockers.add('REFERENCED_BY_OTHER_SOURCE')
+        if roles['data_write']: blockers.add('DATA_WRITE_BEHAVIOR_REVIEW')
+        if graph.get('coverage_gaps'): blockers.add('SOURCE_EXTRACTION_GAPS')
+        rows.append({'source_file':file,**info,'responsibilities':responsibilities,
+            'unmatched_responsibilities':unique,'native_peer_candidates':sorted(candidate_files),
+            'identical_native_file_candidates':sorted(identical[file]),
+            'direct_dependency_candidates':[{'source':p,'relation':r} for p,r in sorted(incoming[file]) if p!=file],
+            'resource_consumer_candidates':sorted(referenced), 'release_memberships':sorted(packages[file]),
+            'asset_handle_candidates':sorted({r for v in roles.values() for r in v if r.startswith(('style_handle:','script_handle:'))}),
+            'classification':'UNMATCHED_RESPONSIBILITY_REVIEW' if unique else 'FILE_EFFECT_REVIEW' if not responsibilities else 'NATIVE_PEER_PARITY_REVIEW',
+            'blockers':sorted(blockers),'runtime_verified':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.legacy-file-retirement-review.v1','source_commit':graph['source_commit'],
+            'files':rows,'coverage_complete':False,'runtime_verified':False,'removal_authorized':False}

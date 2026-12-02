@@ -163,3 +163,62 @@ class OwnershipTest(unittest.TestCase):
         self.assertEqual(result['observation_counts']['UNRESOLVED_API_OR_PLACEMENT'],1)
         self.assertFalse(result['transfer_authorized'])
         self.assertEqual(result,m.review_resource_ownership(g,own))
+
+class LegacyFileRetirementTest(unittest.TestCase):
+    def fixture(self):
+        old='source_file:wp-content/mu-plugins/old.php'
+        native='source_file:wp-content/plugins/owner/modules/new.php'
+        consumer='source_file:wp-content/plugins/consumer/main.php'
+        test='source_file:wp-content/plugins/owner/tests/test.php'
+        empty='source_file:wp-content/plugins/owner/legacy-mu-tree/bootstrap.php'
+        def edge(a,b,rel,**ev): return {'source':a,'target':b,'relation':rel,'evidence':ev}
+        graph={'source_commit':'a'*40,'coverage_gaps':[], 'edges':[
+            edge('placement:mu',old,'CONTAINS',blob='a'),edge('placement:owner',native,'CONTAINS',blob='a'),
+            edge('placement:consumer',consumer,'CONTAINS',blob='b'),edge('placement:owner',test,'CONTAINS',blob='c'),
+            edge('placement:owner',empty,'CONTAINS',blob='d'),
+            edge('release_component:legacy',old,'DECLARES_RELEASE_MEMBERSHIP'),
+            edge(old,'php_function:shared','DEFINES_SYMBOL'),edge(native,'php_function:shared','DEFINES_SYMBOL'),
+            edge(old,'php_function:unique','DEFINES_SYMBOL'),edge(test,'php_function:unique','DEFINES_SYMBOL',source_role='TEST_CANDIDATE'),
+            edge(old,'style_handle:legacy','REGISTERS'),edge(native,'style_handle:legacy','REGISTERS'),
+            edge(old,'option:local','WRITES'),edge(native,'option:local','READS'),
+            edge(consumer,'php_function:shared','REFERENCES_SYMBOL'),edge(consumer,old,'LOADS_CANDIDATE'),
+            edge(old,'hook:init','SUBSCRIBES'),edge(native,'hook:init','SUBSCRIBES'),
+        ]}
+        return graph,old,native,consumer,empty
+    def test_whole_file_responsibilities_and_ambiguous_consumers(self):
+        graph,old,native,consumer,empty=self.fixture()
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        report=m.review_legacy_file_retirement(graph,own)
+        rows={r['source_file']:r for r in report['files']}
+        self.assertEqual(set(rows),{old,empty})
+        row=rows[old]
+        self.assertEqual(row['identical_native_file_candidates'],[native])
+        self.assertEqual(row['classification'],'UNMATCHED_RESPONSIBILITY_REVIEW')
+        self.assertEqual(row['unmatched_responsibilities'],[{'resource':'php_function:unique','role':'implementation'},{'resource':'option:local','role':'data_write'}])
+        self.assertIn(consumer,row['resource_consumer_candidates'])
+        self.assertEqual(row['direct_dependency_candidates'],[{'source':consumer,'relation':'LOADS_CANDIDATE'}])
+        self.assertEqual(row['release_memberships'],['release_component:legacy'])
+        self.assertEqual(row['asset_handle_candidates'],['style_handle:legacy'])
+        self.assertIn('DATA_WRITE_BEHAVIOR_REVIEW',row['blockers'])
+        self.assertEqual(rows[empty]['classification'],'FILE_EFFECT_REVIEW')
+        self.assertFalse(any(r['removal_authorized'] for r in rows.values()))
+        self.assertEqual(report,m.review_legacy_file_retirement(graph,own))
+    def test_complete_lexical_peer_coverage_is_not_parity(self):
+        graph,old,native,consumer,empty=self.fixture()
+        graph['edges']=[e for e in graph['edges'] if e['target'] not in ('php_function:unique','option:local')]
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+        self.assertEqual(row['classification'],'NATIVE_PEER_PARITY_REVIEW')
+        self.assertFalse(row['runtime_verified'])
+        self.assertFalse(row['removal_authorized'])
+        self.assertIn('FUNCTIONAL_PARITY_UNVERIFIED',row['blockers'])
+    def test_test_only_peer_and_wrong_source_revision(self):
+        graph,old,native,consumer,empty=self.fixture()
+        graph['edges'].append({'source':'source_file:wp-content/mu-plugins/tests/fixture.php','target':'php_function:unique','relation':'DEFINES_SYMBOL'})
+        graph['coverage_gaps']=[{'path':'missing.php'}]
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        report=m.review_legacy_file_retirement(graph,own)
+        row=next(r for r in report['files'] if r['source_file']==old)
+        self.assertIn('SOURCE_EXTRACTION_GAPS',row['blockers'])
+        self.assertIn({'resource':'php_function:unique','role':'implementation'},row['unmatched_responsibilities'])
+        with self.assertRaises(ValueError):m.review_legacy_file_retirement(graph,{**own,'source_commit':'b'*40})
