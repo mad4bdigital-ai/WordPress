@@ -242,12 +242,24 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return true;
     }
 
+    /** The original read-only context and optional-tour provider cohort. */
+    private static function optional_tour_relations_group(): array {
+        return [
+            'pricing/tour-context-readonly.php'=>['shared_product_tour_context'],
+            'pricing/optional-tour-relations-readonly.php'=>['shared_product_allowed_optional_tour_ids','shared_product_optional_tour_ids_for_tour'],
+        ];
+    }
+
+    /** Reuse the original read-only optional-tour providers for direct previews.
+     * No mode, schema, booking or pricing authority is selected here. */
+    public static function load_optional_tour_relations_readonly(): string {
+        return self::load_readonly_provider_group(self::optional_tour_relations_group());
+    }
+
     /** Load only canonical data readers on demand. This is not a Commerce
      * mode selection and never installs search, quote or checkout hooks. */
     public static function load_rate_related_options_readonly(): string {
-        $group=[
-            'pricing/tour-context-readonly.php'=>['shared_product_tour_context'],
-            'pricing/optional-tour-relations-readonly.php'=>['shared_product_allowed_optional_tour_ids','shared_product_optional_tour_ids_for_tour'],
+        $group=self::optional_tour_relations_group()+[
             'adapters/tour-rate-related-options-readonly.php'=>['shared_product_related_post_ids','shared_product_related_option_details','shared_product_rate_related_options'],
         ];
         $symbols=array_merge(...array_values($group));
@@ -257,6 +269,12 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         // A partially loaded legacy adapter is not a reason to mix two owners.
         $related=$group['adapters/tour-rate-related-options-readonly.php'];
         if(count(array_filter($related,'function_exists'))!==0)return 'partial_provider_conflict';
+        return self::load_readonly_provider_group($group);
+    }
+
+    private static function load_readonly_provider_group(array $group): string {
+        $symbols=array_merge(...array_values($group));
+        if(count(array_filter($symbols,'function_exists'))===count($symbols))return 'existing_owner';
         $root=self::shared_provider_root(array_keys($group));
         if($root===null)return 'provider_missing';
         foreach($group as $file=>$owned){

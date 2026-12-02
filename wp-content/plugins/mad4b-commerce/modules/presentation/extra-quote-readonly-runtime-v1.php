@@ -8,43 +8,14 @@
  */
 defined('ABSPATH') || exit;
 
-if (!function_exists('shared_product_optional_tour_ids_for_tour')) {
-    /**
-     * Existing JetEngine field is the canonical allowlist. This fallback is
-     * only used when the original Commerce Runtime did not register the
-     * native method; it preserves the existing validation/fail-closed rules.
-     */
-    function shared_product_optional_tour_ids_for_tour($parent) {
-        $parent = absint($parent);
-        if (get_post_type($parent) !== 'tours-and-activities' ||
-            get_post_status($parent) !== 'publish') {
-            return new WP_Error('invalid_optional_parent_tour');
-        }
-        if ((string)get_post_meta($parent, 'tour_extras_status', true) !== '1') return [];
-        $raw = get_post_meta($parent, 'tour_optional_extras', true);
-        if ($raw === '' || $raw === null || $raw === []) return [];
-        if (is_string($raw)) $raw = maybe_unserialize($raw);
-        if (is_string($raw)) $raw = array_filter(array_map('trim', explode(',', $raw)));
-        if (!is_array($raw) || count($raw) > 100)
-            return new WP_Error('invalid_optional_tours_meta');
-        $ids = [];
-        foreach ($raw as $value) {
-            if (!is_scalar($value) || !ctype_digit((string)$value))
-                return new WP_Error('invalid_optional_tour_id');
-            $id = absint($value);
-            if ($id === $parent ||
-                get_post_type($id) !== 'tours-and-activities' ||
-                get_post_status($id) !== 'publish')
-                return new WP_Error('invalid_optional_tour_reference');
-            $mode = get_post_meta($id, 'tour_mode', true);
-            if (!in_array($mode, ['activity','extra_trip'], true))
-                return new WP_Error('invalid_optional_tour_mode');
-            if ((string)get_post_meta($id,'tour_public_status',true) === '0')
-                return new WP_Error('optional_tour_not_public');
-            $ids[$id] = $id;
-        }
-        return array_values($ids);
-    }
+// Keep one implementation for Direct and Rate-backed optional-tour reads.
+// The existing capability contract selects and checks the original provider
+// cohort; do not introduce a second allowlist when that cohort is unavailable.
+if (class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)) {
+    // The strategy registry's existing group owns its initial load at priority
+    // 12. Do not pre-register its context and cause a partial-group conflict.
+    add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,
+        'load_optional_tour_relations_readonly'], 13);
 }
 
 final class MAD4B_Extra_Readonly_Quote_Runtime_V1 {
