@@ -138,9 +138,13 @@ add_action('pre_get_terms', static function($q) {
   if (!$term instanceof WP_Term || !mad4b_homepage_destination_is_eligible($term->term_id) || !mad4b_home_term_has_local_image($term->term_id))continue;
   $ids[]=(int)$term->term_id;
  }
- $existing=$q->query_vars['include']??[];
- if ($existing)$ids=array_values(array_intersect($ids,wp_parse_id_list($existing)));
+ $allowed=$ids;$existing=$q->query_vars['include']??[];
+ $prior=$existing?wp_parse_id_list($existing):[];
+ if ($existing)$ids=array_values(array_intersect($ids,$prior));
  $q->query_vars['include']=$ids?:[0];
+ if(function_exists('has_action')&&has_action('mad4b/native_wp_policy/scope')){
+  try{do_action('mad4b/native_wp_policy/scope',$q,'home_destination_include.v1',$prior,$allowed,$q->query_vars['include']);}catch(Throwable $e){}
+ }
 }, 31);
 
 /** Canonical archive relationship scope; numeric Query Builder IDs are site-local. */

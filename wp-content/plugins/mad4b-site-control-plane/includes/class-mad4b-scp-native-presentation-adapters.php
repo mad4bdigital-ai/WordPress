@@ -3,9 +3,11 @@
 defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/trait-mad4b-scp-native-responsive-observation.php';
+require_once __DIR__ . '/trait-mad4b-scp-native-wp-policy-observation.php';
 
 final class MAD4B_SCP_Native_Presentation_Adapters {
     use MAD4B_SCP_Native_Responsive_Observation;
+    use MAD4B_SCP_Native_WP_Policy_Observation;
     private static ?WeakMap $query_results=null;
     private static bool $observing=false;
     private static ?WeakMap $listing_queries=null;
@@ -76,6 +78,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(self::$observing)return;
         self::$observing=true;
         self::$query_results=new WeakMap;
+        self::register_wp_policy_observation();
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'observe_term_policy_entry'],PHP_INT_MIN,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);

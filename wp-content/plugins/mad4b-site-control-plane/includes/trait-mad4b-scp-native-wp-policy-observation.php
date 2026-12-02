@@ -1,0 +1,91 @@
+<?php
+/** Native WordPress owner scope observations, independent of provider binding. */
+defined('ABSPATH') || exit;
+trait MAD4B_SCP_Native_WP_Policy_Observation {
+    private static ?WeakMap $native_wp_policy_rows=null;
+
+    private static function register_wp_policy_observation():void {
+        self::$native_wp_policy_rows=new WeakMap;
+        add_action('pre_get_terms',[self::class,'native_wp_policy_begin'],PHP_INT_MIN,1);
+        add_action('pre_get_posts',[self::class,'native_wp_policy_begin'],PHP_INT_MIN,1);
+        add_action('mad4b/native_wp_policy/scope',[self::class,'native_wp_policy_scope'],PHP_INT_MAX,5);
+        add_filter('get_terms',[self::class,'native_wp_policy_terms'],PHP_INT_MAX,4);
+        add_filter('the_posts',[self::class,'native_wp_policy_posts'],PHP_INT_MAX,2);
+    }
+
+    public static function native_wp_policy_begin($query):void {
+        if(!is_object($query)||self::$native_wp_policy_rows===null)return;
+        $row=self::$native_wp_policy_rows[$query]??null;
+        if(is_array($row)&&$row['state']==='PENDING'){
+            // A reused object with an unfinished observation is ambiguous.
+            $row['valid']=false;self::$native_wp_policy_rows[$query]=$row;
+        }else unset(self::$native_wp_policy_rows[$query]);
+    }
+
+    private static function native_wp_type_list($types):?array {
+        if(!is_array($types)||!array_is_list($types)||count($types)>100)return null;
+        foreach($types as $type)if(!is_string($type)||!preg_match('/^[a-z0-9_-]{1,64}$/D',$type)||$type==='any')return null;
+        return $types;
+    }
+
+    public static function native_wp_policy_scope($query,$policy,$prior,$allowed,$applied):void {
+        if(!is_object($query)||self::$native_wp_policy_rows===null)return;
+        $term=$policy==='home_destination_include.v1'&&$query instanceof WP_Term_Query;
+        $post=$policy==='service_post_type_scope.v1'&&$query instanceof WP_Query;
+        if(!$term&&!$post)return;
+        $p=$term?self::scope_ids($prior,true):self::native_wp_type_list($prior);
+        $a=$term?self::scope_ids($allowed):self::native_wp_type_list($allowed);
+        $actual=$term?self::scope_ids($applied,true):self::native_wp_type_list($applied);
+        $valid=!isset(self::$native_wp_policy_rows[$query])&&$p!==null&&$a!==null&&$actual!==null;
+        $expected=null;
+        if($valid){
+            if($term)$expected=($p?array_values(array_intersect($a,$p)):$a)?:[0];
+            else {
+                // The owner's actual retained type list must be an ordered
+                // subsequence of the original list, never an expansion.
+                $i=0;foreach($p as $type)if(isset($a[$i])&&$type===$a[$i])$i++;
+                if($i!==count($a)||!$p||count($a)>=count($p))$valid=false;
+                $expected=$a?:['__service_not_available__'];
+            }
+        }
+        self::$native_wp_policy_rows[$query]=['state'=>'PENDING','valid'=>$valid,'policy'=>$policy,'term'=>$term,
+            'expected'=>$expected,'applied'=>$actual,'allowed'=>$a];
+    }
+
+    private static function native_wp_policy_finish($items,$query,bool $term):void {
+        if(!is_object($query)||self::$native_wp_policy_rows===null)return;
+        $row=self::$native_wp_policy_rows[$query]??null;
+        if(!is_array($row))return;
+        $unknown=['state'=>'UNRESOLVED','policy'=>null,'allowed_count'=>null,'returned_count'=>null,'outside_count'=>null,
+            'baseline'=>$term?'WP_GET_TERMS_FILTER':'WP_THE_POSTS_FILTER','certifies_native_sql'=>false,
+            'certifies_result_universe'=>false,'certifies_pagination'=>false];
+        $result=$unknown;
+        $current=$term?self::scope_ids($query->query_vars['include']??null,true):self::native_wp_type_list((array)$query->get('post_type'));
+        if($row['state']==='PENDING'&&$row['valid']&&$row['term']===$term&&$current===$row['applied']&&
+            ($term?array_values((array)($query->query_vars['taxonomy']??[]))===['destinations']:!$query->get('suppress_filters'))&&
+            ($term?self::destination_term_ids($items):self::public_post_result_ids($items))!==null){
+            $allowed=array_fill_keys($term?array_filter($row['expected']):$row['allowed'],true);$outside=0;$valid=true;
+            foreach($items as $item){
+                $key=$term?($item->term_id??null):($item->post_type??null);
+                if($term?!is_int($key)||$key<1:!is_string($key)){$valid=false;break;}
+                if(!isset($allowed[$key]))$outside++;
+            }
+            if($valid)$result=array_replace($unknown,[
+                'state'=>$row['expected']===$row['applied']&&$outside===0?'OWNER_SCOPE_MATCH':'OWNER_SCOPE_MISMATCH',
+                'policy'=>$row['policy'],'allowed_count'=>count($allowed),'returned_count'=>count($items),'outside_count'=>$outside]);
+        }
+        // Discard private decisions and IDs; repeated endpoints cannot qualify.
+        self::$native_wp_policy_rows[$query]=['state'=>'FINISHED','term'=>$term,'receipt'=>$result];
+    }
+
+    public static function native_wp_policy_terms($items,$taxonomies,$args,$query){
+        self::native_wp_policy_finish($items,$query,true);return $items;
+    }
+    public static function native_wp_policy_posts($items,$query){
+        self::native_wp_policy_finish($items,$query,false);return $items;
+    }
+    public static function native_wp_scope_observation(object $query):?array {
+        $row=self::$native_wp_policy_rows!==null?(self::$native_wp_policy_rows[$query]??null):null;
+        return is_array($row)&&$row['state']==='FINISHED'?$row['receipt']:null;
+    }
+}

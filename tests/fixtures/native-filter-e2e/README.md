@@ -913,3 +913,26 @@ ancestor membership and related archive scope pass. A disjoint include
 returns zero terms; an injected outside term is detected; an include
 change before execution leaves the observation unresolved. The fixture
 cleans up only its synthetic records and local test image.
+
+### Native WordPress scope endpoints
+
+The existing home destination pre_get_terms owner emits its actual
+include intersection, and the service pre_get_posts owner emits its
+actual retained type subsequence. The SCP native WP policy observer
+tracks the exact WP_Term_Query or WP_Query instance in a WeakMap and
+validates owner projection and membership at get_terms or the_posts.
+It discards private decisions at the observed endpoint. Duplicate,
+unfinished/reused objects and drift fail qualification. These endpoints
+do not prove that no later filter changed the results or that SQL was
+executed. Count-only, fields-only, suppressed-filter and direct term
+query paths without an observed endpoint are not certified. The native
+receipt is independently accessible by exact object; it is not yet
+bound to provider, listing, browser, or cumulative AJAX receipts.
+
+The expanded destination fixture exercises the actual home policy
+through get_terms; native-wp-post-policy-readback.php exercises the
+actual service policy through WP_Query on existing synthetic service
+posts. Both cover normal inclusion, legitimate empty results, an
+out-of-scope insertion and mutation after the owner decision. The
+observer exports counts only. No policy configuration or live data
+is changed.

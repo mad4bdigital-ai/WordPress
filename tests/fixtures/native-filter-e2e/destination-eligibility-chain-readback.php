@@ -80,6 +80,39 @@ try{
     if(($scope['state']??null)!=='OWNER_SCOPE_MATCH'||$scope['policy']!=='destination_related_scope.v1'||
        count($result)!==1||(int)$result[0]->term_id!==$terms['b'])throw new RuntimeException('related scope '.json_encode($scope));
     echo wp_json_encode(['mode'=>'related-archive','include_scope'=>$scope]).PHP_EOL;
+    // Real WordPress get_terms wrapper, observing its actual native object.
+    $observed=null;$native=null;
+    $capture=static function($items,$tax,$args,$q)use(&$observed,&$native,$a){
+        if(($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities'){
+            $observed=$a::native_wp_scope_observation($q);$native=$q;
+        }
+        return $items;
+    };
+    add_filter('get_terms',$capture,PHP_INT_MAX,4);
+    foreach(['allowed','empty','outside','drift'] as $mode){
+        $observed=null;$native=null;
+        $fault=static function($items,$tax,$args,$q)use($terms,$mode){
+            if($mode==='outside'&&($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities')$items[]=get_term($terms['child'],'destinations');
+            return $items;
+        };
+        $drift=static function($q)use($terms,$mode){
+            if($mode==='drift'&&($q->query_vars['_mad4b_home_featured_role']??null)==='states_cities')$q->query_vars['include']=[$terms['child']];
+        };
+        add_filter('get_terms',$fault,1600,4);add_action('pre_get_terms',$drift,32);
+        $result=get_terms(['taxonomy'=>'destinations','include'=>$mode==='empty'?[$terms['child']]:[$terms['a'],$terms['b']],
+            'hide_empty'=>false,'_mad4b_home_featured_role'=>'states_cities']);
+        remove_filter('get_terms',$fault,1600);remove_action('pre_get_terms',$drift,32);
+        $expected=match($mode){'allowed','empty'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH',default=>'UNRESOLVED'};
+        if(($observed['state']??null)!==$expected)throw new RuntimeException('native home scope '.$mode.' '.json_encode($observed));
+        if($mode==='allowed'&&count($result)!==2)throw new RuntimeException('native allowed count');
+        if($mode==='empty'&&count($result)!==0)throw new RuntimeException('native empty scope widened');
+        if($mode==='outside'&&$observed['outside_count']!==1)throw new RuntimeException('native outside count');
+        echo wp_json_encode(['mode'=>'wp-terms-'.$mode,'scope'=>$observed]).PHP_EOL;
+        $a::native_wp_policy_begin($native);
+        if($a::native_wp_scope_observation($native)!==null)throw new RuntimeException('stale native receipt');
+    }
+    remove_filter('get_terms',$capture,PHP_INT_MAX);
+
 }finally{
     $GLOBALS['wp_query']=$previous_wp_query;
     if($image!==null&&is_file($image))unlink($image);

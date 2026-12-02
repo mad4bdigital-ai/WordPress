@@ -39,9 +39,11 @@ namespace {
  class WP_Query {
   public $tax_query=null;public $meta_query=null;public $posts=null;
   public function __construct(public array $query_vars,private bool $singular=false,private bool $home=false){}
+  public function get($key){return $this->query_vars[$key]??null;}
   public function is_singular(){return $this->singular;}
   public function is_home(){return $this->home;}
  }
+ class WP_Term_Query {public function __construct(public array $query_vars){}}
  function is_post_publicly_viewable($post){return $post->ID!==99;}
 
  function is_wp_error($v){return $v instanceof WP_Error;}
@@ -362,6 +364,32 @@ namespace {
    check(($r['state']??null)===$expected,'include scope '.$mode);
    if($mode==='match')check($r['allowed_count']===1&&$r['returned_count']===1&&$r['outside_count']===0&&!$r['certifies_native_sql']&&!$r['certifies_pagination'],'include scope counts');
  }
+ foreach(['match','duplicate','nested','outside','drift','repeated-endpoint','reset'] as $mode){
+   $q=new WP_Term_Query(['taxonomy'=>['destinations'],'include'=>[21]]);
+   $a::native_wp_policy_begin($q);
+   $a::native_wp_policy_scope($q,'home_destination_include.v1',[21,23],[21,22],[21]);
+   if($mode==='duplicate')$a::native_wp_policy_scope($q,'home_destination_include.v1',[21,23],[21,22],[21]);
+   if($mode==='nested'){$a::native_wp_policy_begin($q);$a::native_wp_policy_scope($q,'home_destination_include.v1',[21],[21],[21]);}
+   if($mode==='drift')$q->query_vars['include']=[22];
+   $a::native_wp_policy_terms($mode==='outside'?[$terms[1]]:[$terms[0]],[],[],$q);
+   if($mode==='repeated-endpoint')$a::native_wp_policy_terms([$terms[0]],[],[],$q);
+   if($mode==='reset')$a::native_wp_policy_begin($q);
+   $r=$a::native_wp_scope_observation($q);
+   $expected=match($mode){'match'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH','reset'=>null,default=>'UNRESOLVED'};
+   check(($r['state']??null)===$expected,'native WP term '.$mode);
+ }
+ foreach(['match','expanded','outside','empty'] as $mode){
+   $q=new WP_Query(['post_type'=>$mode==='empty'?['__service_not_available__']:['post']]);
+   $a::native_wp_policy_begin($q);
+   $a::native_wp_policy_scope($q,'service_post_type_scope.v1',['post','transportations'],
+    $mode==='empty'?[]:($mode==='expanded'?['properties']:['post']),$q->query_vars['post_type']);
+   $outside=new WP_Post(43);$outside->post_type='transportations';
+   $a::native_wp_policy_posts($mode==='empty'?[]:($mode==='outside'?[$outside]:[$p1]),$q);
+   $r=$a::native_wp_scope_observation($q);
+   $expected=match($mode){'match','empty'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH',default=>'UNRESOLVED'};
+   check($r['state']===$expected,'native WP post '.$mode);
+ }
+ echo "NATIVE_WP_SCOPE_POLICY: PASS native endpoint identity, duplicate, nested, reset and mismatch\n";
  echo "NATIVE_DESTINATION_INCLUDE_SCOPE: PASS intersection, empty, outside membership, drift, duplicate, cached and replay\n";
  echo "NATIVE_DESTINATION_FILTER_RANK_CHAIN: PASS membership, empty, ordering, gap and mixed identity\n";
  echo "NATIVE_DESTINATION_RANK_POLICY: PASS stable ties, membership, lifecycle and drift\n";
