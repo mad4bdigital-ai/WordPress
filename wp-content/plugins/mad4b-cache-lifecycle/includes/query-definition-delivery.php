@@ -1,0 +1,109 @@
+<?php
+/** Positive graph evidence -> existing durable route ledger. No purge in this class. */
+defined('ABSPATH')||exit;
+final class MAD4B_Query_Definition_Delivery_V1 {
+    public static function observed_urls(array $preview,string $origin,callable $safe):array {
+        $urls=[];
+        if(($preview['contract']??null)!=='mad4b.page-dependency.impact-preview.v1'||!is_array($preview['nodes']??null))return [];
+        foreach($preview['nodes'] as $node){
+            if(!is_array($node)||($node['node_kind']??null)!=='page')continue;
+            $path=$node['page_path']??null;
+            if(!is_string($path)||!str_starts_with($path,'/')||str_starts_with($path,'//')||
+                str_contains($path,'?')||str_contains($path,'#')||preg_match('/[\x00-\x20\\\\]/',rawurldecode($path))||
+                preg_match('~(?:^|/)\.{1,2}(?:/|$)~',rawurldecode($path)))continue;
+            $url=rtrim($origin,'/').$path;
+            if($safe($url))$urls[$url]=true;
+        }
+        return array_keys($urls);
+    }
+    /** Persist the intended revision and its predecessor before queue delivery. */
+    public static function plan(array $intents,array $ledger):?array {
+        if(!$intents)return null;
+        $routes=[];
+        foreach($intents as $key=>$row){
+            if(!is_array($row)||!is_string($row['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$row['revision']))return null;
+            $old=$ledger[$key]??null;
+            if($old!==null&&(!is_array($old)||!is_string($old['revision']??null)))return null;
+            $routes[$key]=['prior_revision'=>$old['revision']??null,'intent'=>$row];
+        }
+        return ['routes'=>$routes,'coverage_complete'=>false];
+    }
+    /** Pure CAS transition: never overwrite a newer revision or dispatch twice. */
+    public static function stage(array $ledger,array $plan):?array {
+        $next=$ledger;
+        if(!is_array($plan['routes']??null)||!$plan['routes'])return null;
+        foreach($plan['routes'] as $key=>$route){
+            $intent=$route['intent']??null;$old=$ledger[$key]??null;
+            if(!is_array($intent)||!is_string($intent['revision']??null)||
+                !array_key_exists('prior_revision',$route))return null;
+            if(($old['revision']??null)===$intent['revision'])continue;
+            if(($old['revision']??null)!==$route['prior_revision'])continue;
+            // Do not displace a route whose existing delivery is not verified.
+            if($old!==null&&($old['state']??null)!=='VERIFIED')continue;
+            $next[$key]=$intent;
+        }
+        return $next===$ledger?null:$next;
+    }
+    public static function status(array $ledger,array $plan):array {
+        $states=[];
+        foreach($plan['routes']??[] as $key=>$route){
+            $old=$ledger[$key]??null;$intent=$route['intent']??[];
+            if(($old['revision']??null)===($intent['revision']??null)&&isset($intent['revision'])){
+                $verified=($old['state']??null)==='VERIFIED'&&($old['proof']['revision_match']??false)===true&&
+                    ($old['proof']['observed_revision']??null)===$intent['revision'];
+                $states[$key]=$verified?'verified_observed_route':'pending_verification';
+            }elseif(($old['revision']??null)===($route['prior_revision']??null)){
+                $states[$key]='awaiting_stage';
+            }else $states[$key]='revision_superseded';
+        }
+        return ['routes'=>$states,'all_observed_routes_verified'=>count($states)>0&&
+            count(array_filter($states,static fn($s)=>$s==='verified_observed_route'))===count($states),
+            'coverage_complete'=>false,'invalidation_verified'=>false];
+    }
+    public static function run():array {
+        $unknown=['state'=>'delivery_unavailable','coverage_complete'=>false];
+        if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()||
+            !class_exists('MAD4B_Query_Definition_Observer_V1',false)||
+            MAD4B_Cache_Lifecycle_V1::ledger_connection(false)===null)return $unknown;
+        global $wpdb;
+        $key=MAD4B_Query_Definition_Observer_V1::OPTION;
+        try{
+            $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$key));
+            if($wpdb->last_error!==''||!is_string($raw))return $unknown;
+            $state=maybe_unserialize($raw);
+            if(!is_array($state)||($state['contract']??null)!==1||!is_array($state['pending']??null))return $unknown;
+            add_option(MAD4B_Cache_Lifecycle_V1::OPTION,[],'','no');
+            $ledger=MAD4B_Cache_Lifecycle_V1::read_route_ledger();
+            if($ledger===null)return $unknown;
+            // One new plan per pass; all already staged plans are checked.
+            $created=false;$plans=[];
+            foreach($state['pending'] as $id=>$pending){
+                if(!is_int($id)||$id<1||!is_array($pending))continue;
+                $plan=$pending['route_plan']??null;
+                if(!is_array($plan)&&!$created){
+                    $preview=MAD4B_Page_Dependency_Cache::impact_preview('query_id:'.$id);
+                    $urls=self::observed_urls($preview,(string)get_option('home'),[MAD4B_Cache_Lifecycle_V1::class,'safe_url']);
+                    $plan=self::plan(MAD4B_Cache_Lifecycle_V1::build_route_intents($urls,'query_definition_change'),$ledger);
+                    if($plan!==null){$state['pending'][$id]['route_plan']=$plan;$created=true;}
+                }
+                if(is_array($plan))$plans[$id]=$plan;
+            }
+            if($created){
+                if($wpdb->update($wpdb->options,['option_value'=>maybe_serialize($state)],['option_name'=>$key,'option_value'=>$raw])!==1)
+                    return ['state'=>'concurrent_plan_retry','coverage_complete'=>false];
+                wp_cache_delete($key,'options');
+            }
+            foreach($plans as $id=>$plan){
+                MAD4B_Cache_Lifecycle_V1::mutate_route_ledger(static fn($rows)=>self::stage($rows,$plan));
+            }
+            $ledger=MAD4B_Cache_Lifecycle_V1::read_route_ledger();
+            if($ledger===null)return $unknown;
+            $results=[];
+            foreach($plans as $id=>$plan)$results[$id]=self::status($ledger,$plan);
+            // Partial reverse graph evidence cannot certify all consumers.
+            // Keep the observer's pending record even when known routes verify.
+            return ['state'=>'observed_route_delivery','plans'=>count($plans),'queries'=>$results,
+                'coverage_complete'=>false,'invalidation_verified'=>false];
+        }catch(Throwable $e){return $unknown;}
+    }
+}
