@@ -330,6 +330,19 @@
           },
           "independent_readback": "GitHub comparison against parent confirmed zero behind and all eight child paths preserved.",
           "next_action": "Historical untracked inventory and original exact-head fixture verification remain unresolved."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "observed_parent_sha": "c28a9995870017b6c0c6e7f9b7eaeadd051c1e6c",
+          "scope": "Independent branch comparison after concurrently integrated taxonomy archive ownership changes",
+          "result_counts": {
+            "behind_parent": 0,
+            "ahead_parent": 17,
+            "child_paths": 8,
+            "parent_change_paths_since_previous_checkpoint": 9
+          },
+          "independent_readback": "PR 1113 mergeable=true, draft=true; GitHub compare shows no divergence from current parent. No additional merge needed.",
+          "next_action": "Preserve synchronized baseline; remaining historical untracked inventory not resolved."
         }
       ],
       "blocker": null,
@@ -489,7 +502,7 @@
           "next_action": "Execute original fixture in approved runner, review exact source blobs only after actual evidence; no governance relaxation."
         }
       ],
-      "blocker": null,
+      "blocker": "Full repository fixture/CI evidence unavailable; GitHub current candidate and parent check-runs total_count=0. Two modified managed-skills source blobs await exact review after original regression execution.",
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
@@ -639,6 +652,39 @@
           "harness_digest": "sha256:f1c2614c9c133a9ecf519db59f51552601da432338b90733e62d9b2a31ea43a5",
           "independent_readback": "git hash-object matched both repository blobs; adapter SHA256 matched provider-plan value 0c7239d8d34e3af83a0c1ca6e37187edbebe72447f0927784c7c38869ccc2e20. No native WordPress or loader admission certification.",
           "next_action": "Run full original fixture in each mode and live mixed-version acceptance; static taxonomy registry still finite and not a dynamic discovery certification."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "scope": "Local reduced PHP harness for native taxonomy archive presentation; exact repository fixture, tag module, archive adapter; selected loader method and provider resolution methods reproduced, not full file or full repository checkout.",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "source_blobs": [
+            {
+              "path": "tests/mad4b-native-taxonomy-archive-tag-hermetic.php",
+              "sha": "463a032a82a0ea28cb843349996366535df9757b"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
+              "sha": "5df4ba1419446ec3c46af48188d4affc8a0d97a5"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-taxonomy-archive-v1.php",
+              "sha": "f0afefdad7df466f651050e89b9e2f2f090960dc"
+            }
+          ],
+          "test_invocation": "php tests/mad4b-native-taxonomy-archive-tag-hermetic.php MODE (native, disabled, conflict, router, inactive, late); local reduced harness, no network or live WP",
+          "result_counts": {
+            "modes_pass": 6,
+            "assertions_pass": 17,
+            "assertions_fail": 0,
+            "exact_blob_files": 3,
+            "partial_source_files": 2,
+            "php_lint_pass": 3
+          },
+          "receipt_digest": "sha256:1a9e3b8bed2199f82173dea2a1a3f36e2740f015149054132c5cccc0deed6153",
+          "independent_readback": "Local git hash-object equals GitHub source blobs for three complete files; six PHP processes returned zero; no full-repository or WordPress integration execution.",
+          "next_action": "Execute full exact repository fixture plus mixed-version integration; retain O01 OPEN."
         }
       ],
       "blocker": null,
