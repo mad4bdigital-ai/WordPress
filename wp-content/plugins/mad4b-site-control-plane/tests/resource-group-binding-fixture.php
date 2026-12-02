@@ -779,6 +779,26 @@ $physicalCustom=static fn()=> $wpdb->get_row($wpdb->prepare("SELECT * FROM {$db-
 $physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$tour),ARRAY_A);
 $beforeCustom=$physicalCustom();$beforeCore=$physicalCore();
 $customPrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
+$cacheDependency=MAD4B_SCP_Resource_Registry::observe_custom_post_cache_dependency($tour,'fixture_custom');
+check($cacheDependency['state']==='NATIVE_CUSTOM_KEY_CANDIDATE'&&$cacheDependency['object_key_candidates']===[['group'=>'jet_engine_custom_tables','key'=>$storage->get_cache_key($tour),'scope'=>'native_custom_metadata_object']],'native custom cache key derived from exact reviewed owner');
+check($cacheDependency['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256']&&!$cacheDependency['authorizing']&&!$cacheDependency['commit_verified']&&!$cacheDependency['coverage_complete'],'cache dependency bound to physical row identity without qualification');
+check(MAD4B_SCP_Resource_Registry::observe_custom_post_cache_dependency($tour,'fixture_missing')['object_key_candidates']===[],'missing field does not project custom cache key');
+require_once '/package/includes/class-mad4b-scp-cache-event-contract.php';
+$qcd=MAD4B_SCP_Query_Cache_Dependencies::class;
+$registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+$project=static fn($id,$type,$base,$cache=true)=>$qcd::project(['id'=>$id,'args'=>serialize(['query_type'=>$type,$type=>$base,'cache_query'=>$cache])],$registry);
+$items=[$project(1,'custom-content-type',['content_type'=>'fixture_rows']),
+        $project(2,'repeater',['source'=>'custom_content_type_field','custom_content_type_field'=>'fixture_rows__details']),
+        $project(3,'custom-content-type',['content_type'=>'other_rows']),
+        $project(4,'merged-query',['queries'=>[['query_id'=>1]]],false),
+        $project(5,'merged-query',['queries'=>[['query_id'=>4]]])];
+$event=MAD4B_SCP_Cache_Event_Contract::observe('jet-engine/custom-content-types/created-item/fixture_rows',[[],7]);
+$impact=MAD4B_SCP_Cache_Event_Contract::preview($event,$items,[]);
+check($impact['observed_query_ids']===['1','2','4','5']&&$impact['configured_cached_query_ids']===['1','2','5'],'CCT definition selectors and transitive merged queries');
+check(!$impact['coverage_complete']&&!$impact['authorizing']&&!$impact['commit_verified'],'CCT dependency preview remains advisory');
+$unknown=$project(6,'custom-content-type',['content_type'=>'%current_type%']);
+check(in_array('cct_source_unresolved',$unknown['review'],true)&&!$unknown['dependencies'],'dynamic CCT type not guessed');
+
 check(is_array($beforeCustom)&&$beforeCustom['fixture_custom']==='original custom value','adapter fixture native custom row seeded');
 // Negative qualification: the native custom table hook ignores prev_value.
 // This is evidence against using the existing hook as a conditional writer.
@@ -813,8 +833,19 @@ check($customWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$customWri
 check($customWriter['requirements']['cache_symbols_available']&&$customWriter['requirements']['cache_group']==='jet_engine_custom_tables'&&$customWriter['requirements']['row_cardinality_lock_required']&&!$customWriter['requirements']['unique_object_index_observed'],'writer requirements resolve native cache and nonunique cardinality');
 check($customWriter['requirements']['range_lock_minimum_isolation']==='REPEATABLE READ','nonunique custom writer explicitly requires range-lock isolation');
 check($writerReview()===$customWriter&&!$customWriter['authorizing']&&!$customWriter['execution_ready']&&!$customWriter['atomic_writer_certified']&&!$customWriter['cache_invalidation_certified'],'stable writer requirements are descriptive only');
+check($customWriter['requirements']['core_shadow_range_lock_required']&&$customWriter['requirements']['post_identity_lock_required'],'writer discovery includes independent core shadow and post identity lock requirements');
+check($customWriter['requirements']['object_key_candidates']===$cacheDependency['object_key_candidates'],'writer requirements reuse native reviewed cache dependency');
+check($customWriter['requirements']['cache_dependency_state']==='EXACT_OBJECT_KEY_CANDIDATE'&&!$customWriter['requirements']['cache_dependency_coverage_complete'],'exact key candidate does not claim complete cache coverage');
 $coreWriter=MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_preserved');
 check($coreWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$coreWriter['storage']==='wordpress_postmeta'&&$coreWriter['requirements']['cache_group']==='post_meta','same contract resolves ordinary metadata on custom-enabled CPT');
+check($coreWriter['requirements']['object_key_candidates']===[['group'=>'post_meta','key'=>$tour,'scope'=>'native_metadata_object']],'core writer exact cache key candidate');
+check($wpdb->query('ALTER TABLE `'.$db->table().'` ADD UNIQUE INDEX fixture_b49_unique_object (object_ID)')!==false,'fixture adds unique custom object index');
+try{
+ $uniqueWriter=$writerReview();
+ check($uniqueWriter['requirements']['unique_object_index_observed']&&!$uniqueWriter['requirements']['row_cardinality_lock_required'],'unique custom object index observed');
+ check($uniqueWriter['requirements']['core_shadow_range_lock_required']&&$uniqueWriter['requirements']['post_identity_lock_required']&&$uniqueWriter['requirements']['range_lock_minimum_isolation']==='REPEATABLE READ','unique custom index retains independent core shadow range requirement');
+}finally{check($wpdb->query('ALTER TABLE `'.$db->table().'` DROP INDEX fixture_b49_unique_object')!==false,'fixture restores original index');}
+
 check(MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_missing_writer')['state']==='STORAGE_UNQUALIFIED','writer requirements refuse missing field');
 
 // Isolated synthetic SQL predicate qualification, not a production executor.
@@ -2007,4 +2038,6 @@ foreach($relationIds as $name=>$rid){
 }
 $missing=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['relation::9999999999']);
 check(!is_wp_error($missing)&&in_array('relation_seed_missing',$missing['blockers'],true)&&!$missing['consumers'],'missing relation seed does not invent consumers');
+if(!class_exists('WP_CLI')){class WP_CLI {}}
+require '/package/tests/cache-event-contract-runtime.php';
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

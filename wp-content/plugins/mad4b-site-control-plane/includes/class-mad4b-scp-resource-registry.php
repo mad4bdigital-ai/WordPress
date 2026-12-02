@@ -280,6 +280,33 @@ final class MAD4B_SCP_Resource_Registry {
 			return $out;
 		}catch(Throwable $e){return $out;}
 	}
+	/** Source-reviewed advisory projection for the exact custom metadata owner.
+	 * Unknown provider revisions and ambiguous native/physical reads stay held.
+	 * No explicit cache eviction, grant or commit evidence. Native readback may warm cache.
+	 */
+	public static function observe_custom_post_cache_dependency(int $postId,string $field):array {
+		$out=['contract'=>'mad4b.native-custom-cache-dependency.v1','state'=>'CACHE_DEPENDENCY_REVIEW_REQUIRED',
+			'object_key_candidates'=>[],'coverage_complete'=>false,'commit_verified'=>false,'authorizing'=>false,'mutation_performed'=>false];
+		$parity=self::observe_native_field_parity($postId,$field);
+		if(($parity['state']??null)!=='SCALAR_VALUE_MATCH'||($parity['storage']??null)!=='jetengine_custom_post_meta')return $out;
+		try{
+			$slug=get_post_type($postId);
+			if(!is_string($slug)||!($owner=self::native_custom_post_owner($slug)))return $out;
+			$method=new ReflectionMethod($owner,'get_cache_key');
+			$file=$method->getFileName();
+			if($method->getDeclaringClass()->getName()!=='Jet_Engine\CPT\Custom_Tables\Meta_Storage'||!is_string($file)||
+				hash_file('sha256',$file)!=='6555cadb308868aea192de70a89b2133e8573ccdd496642c67dcf85091af3edb')return $out;
+			$table=$owner->db->table();
+			$key=$owner->get_cache_key($postId);
+			if(!is_string($table)||!preg_match('/^[A-Za-z0-9_]+$/D',$table)||$key!==$table.'_'.$postId||
+				self::native_custom_post_owner($slug)!==$owner||self::observe_native_field_parity($postId,$field)!==$parity)return $out;
+			$out['state']='NATIVE_CUSTOM_KEY_CANDIDATE';
+			$out['object_key_candidates']=[['group'=>'jet_engine_custom_tables','key'=>$key,'scope'=>'native_custom_metadata_object']];
+			$out['storage_row_identity_sha256']=$parity['storage_row_identity_sha256'];
+			$out['provider_source_sha256']=hash_file('sha256',$file);
+			return $out;
+		}catch(Throwable $e){return $out;}
+	}
 	/** Recheck an exact previously observed preimage inside the caller's owned
 	 * transaction. Matching bytes are not a lock, grant or execution receipt.
 	 */
@@ -487,9 +514,24 @@ final class MAD4B_SCP_Resource_Registry {
                     'cache_group'=>'jet_engine_custom_tables','cache_maintenance_symbols'=>['get_cache_key','reset_found_items_cache','wp_cache_delete'],
                     'cache_symbols_available'=>is_callable([$owner,'get_cache_key'])&&is_callable([$db,'reset_found_items_cache'])&&function_exists('wp_cache_delete'),
                     'unique_object_index_observed'=>$one,'row_cardinality_lock_required'=>!$one,
-                    'range_lock_minimum_isolation'=>$one?null:'REPEATABLE READ'];
+                    'core_shadow_range_lock_required'=>true,'post_identity_lock_required'=>true,
+                    'range_lock_minimum_isolation'=>'REPEATABLE READ'];
             };
             $r=$requirements();if($r===null||$r!==$requirements()||$p!==self::observe_native_field_parity($postId,$field))return $out;
+            // Reuse the exact native cache dependency reader rather than
+            // treating callable maintenance symbols as a resolved key.
+            $dependency=$storage==='jetengine_custom_post_meta'?self::observe_custom_post_cache_dependency($postId,$field):null;
+            $keys=[];
+            if($storage==='wordpress_postmeta'){
+                $keys=[['group'=>'post_meta','key'=>$postId,'scope'=>'native_metadata_object']];
+            }elseif(($dependency['state']??null)==='NATIVE_CUSTOM_KEY_CANDIDATE'&&
+                ($dependency['storage_row_identity_sha256']??null)===$p['storage_row_identity_sha256']){
+                $keys=$dependency['object_key_candidates'];
+            }
+            if($r!==$requirements()||$p!==self::observe_native_field_parity($postId,$field))return $out;
+            $r['object_key_candidates']=$keys;
+            $r['cache_dependency_state']=$keys?'EXACT_OBJECT_KEY_CANDIDATE':'CACHE_DEPENDENCY_REVIEW_REQUIRED';
+            $r['cache_dependency_coverage_complete']=false;
             $out['state']='NATIVE_WRITER_REQUIREMENTS_OBSERVED';$out['storage']=$storage;$out['post_id']=$postId;$out['field']=$field;
             $out['native_target_fingerprint']=$p['native_target_fingerprint'];$out['requirements']=$r;
             $out['review_sha256']=self::digest($out);return $out;
