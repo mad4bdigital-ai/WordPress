@@ -287,3 +287,21 @@ final release CI. Completion reconciliation and authenticated Staging
 evidence remain distinct release gates.
 
 Neither passing CI nor a changed test file represents Production approval.
+
+### Incremental source review planning
+
+Every capability evaluation also emits incremental-source-review-plan.json.
+Already-reviewed exact source blobs are reused, while uncovered changed sources
+retain their existing review gaps. Candidate tests are discovered from base and
+historical review mappings, plus literal source-file references in changed
+tracked PHP/Python tests. Each candidate carries its current Git blob and
+provenance. This includes fixture sources and lexical references that may
+require an actual harness; a match does not establish executable coverage.
+
+An existing Architecture Intelligence graph may be supplied through
+--architecture-graph with its exact HEAD identity. The existing dependency
+analyzer supplies declared and lexical impacted nodes separately. Missing
+roots are reported, and no graph is required for the default CI planner.
+Neither mode executes or approves proposed regressions, writes reviewed
+coverage, or grants runtime or production authority. The original exact-source
+review and test-execution gates remain mandatory.

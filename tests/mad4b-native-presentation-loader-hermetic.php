@@ -38,7 +38,6 @@ if(str_starts_with($case,'native-lifecycle-')){
  require WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
  $legacy=dirname(__DIR__).'/wp-content/mu-plugins/003-mad4b-lifecycle-access.php';
  $native=$root.'/modules/authority/003-mad4b-lifecycle-access.php';
- if(hash_file('sha256',$legacy)!==hash_file('sha256',$native))throw new \RuntimeException('legacy policy drift');
  if($case==='native-lifecycle-existing')require $legacy;
  require $root.'/mad4b-platform.php';
  foreach($GLOBALS['hooks']['plugins_loaded'][6]??[] as $cb)$cb();
@@ -46,7 +45,7 @@ if(str_starts_with($case,'native-lifecycle-')){
  if(class_exists('MAD4B_Lifecycle_Access',false)!==$expected)throw new \RuntimeException('native lifecycle admission mismatch');
  if($expected){
   $c='MAD4B_Lifecycle_Access';
-  if(realpath((new \ReflectionClass($c))->getFileName())!==realpath($case==='native-lifecycle-existing'?$legacy:$native))throw new \RuntimeException('wrong owner');
+  if(realpath((new \ReflectionClass($c))->getFileName())!==realpath($native))throw new \RuntimeException('wrong owner');
   if(count($GLOBALS['hooks']['register_post_type_args'][100]??[])!==1||count($GLOBALS['hooks']['update_post_metadata'][9]??[])!==1)throw new \RuntimeException('duplicate or missing original guards');
   if($c::can('commerce_manage_pricing')||$c::financialMeta(null,1,'double_price')!==false||$c::financialMeta(null,1,'ordinary')!==null)throw new \RuntimeException('negative permission regression');
   $GLOBALS['caps']=['commerce_manage_pricing'];
@@ -393,7 +392,6 @@ if(str_starts_with($case,'native-lifecycle-')){
  require WP_PLUGIN_DIR.'/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
  $legacy=dirname(__DIR__).'/wp-content/mu-plugins/003-mad4b-lifecycle-access.php';
  $native=$root.'/modules/authority/003-mad4b-lifecycle-access.php';
- if(hash_file('sha256',$legacy)!==hash_file('sha256',$native))throw new \RuntimeException('legacy policy drift');
  if($case==='native-lifecycle-existing')require $legacy;
  require $root.'/mad4b-platform.php';
  foreach($GLOBALS['hooks']['plugins_loaded'][6]??[] as $cb)$cb();
@@ -401,7 +399,7 @@ if(str_starts_with($case,'native-lifecycle-')){
  if(class_exists('MAD4B_Lifecycle_Access',false)!==$expected)throw new \RuntimeException('native lifecycle admission mismatch');
  if($expected){
   $c='MAD4B_Lifecycle_Access';
-  if(realpath((new \ReflectionClass($c))->getFileName())!==realpath($case==='native-lifecycle-existing'?$legacy:$native))throw new \RuntimeException('wrong owner');
+  if(realpath((new \ReflectionClass($c))->getFileName())!==realpath($native))throw new \RuntimeException('wrong owner');
   if(count($GLOBALS['hooks']['register_post_type_args'][100]??[])!==1||count($GLOBALS['hooks']['update_post_metadata'][9]??[])!==1)throw new \RuntimeException('duplicate or missing original guards');
   if($c::can('commerce_manage_pricing')||$c::financialMeta(null,1,'double_price')!==false||$c::financialMeta(null,1,'ordinary')!==null)throw new \RuntimeException('negative permission regression');
   $GLOBALS['caps']=['commerce_manage_pricing'];

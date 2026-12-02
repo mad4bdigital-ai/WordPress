@@ -1002,7 +1002,130 @@ def impact_rows(changed, coverage, added, removed):
     return rows
 
 
-def evaluate(base, head):
+def review_source_tree(ref, *paths):
+    """Only regular, immutable Git blobs; no filesystem or symlink discovery."""
+    result = {}
+    raw = git("ls-tree", "-r", "-z", ref, "--", *paths).stdout.decode()
+    for entry in filter(None, raw.split(chr(0))):
+        meta, path = entry.split("\t", 1)
+        mode, kind, blob = meta.split()
+        if mode in ("100644", "100755") and kind == "blob" and SHA.fullmatch(blob):
+            result[path] = blob
+    return result
+
+
+def review_test_path(path):
+    return (path.startswith(("tests/", PLUGIN + "tests/"))
+            and path.endswith((".php", ".py"))
+            and ".." not in path.split("/"))
+
+
+def review_literal_test_candidates(head, path, tests):
+    """A basename mention is a search lead, not a regression proof."""
+    if not tests:
+        return set()
+    result = set()
+    # Bound argv size independently of the size of the PR.
+    for offset in range(0, len(tests), 100):
+        chunk = tests[offset:offset+100]
+        found = git("grep", "-l", "-z", "-F", "-e", Path(path).name,
+                    head, "--", *chunk, checked=False)
+        ensure(found.returncode in (0, 1), "Regression reference discovery failed")
+        prefix = head + ":"
+        for entry in filter(None, found.stdout.decode().split(chr(0))):
+            ensure(entry.startswith(prefix) and entry[len(prefix):] in chunk,
+                   "Unbound regression search result")
+            result.add(entry[len(prefix):])
+    return result
+
+
+def incremental_source_review(base, head, coverage, changed, failures, behavior):
+    """Prepare a deterministic review queue, never a reviewed_changes entry."""
+    before = review_source_tree(base, PLUGIN, "tests/")
+    after = review_source_tree(head, PLUGIN, "tests/")
+    changed_tests = sorted(p for p in after if review_test_path(p) and before.get(p) != after[p])
+    current_paths = {p for status, p in changed if status in ("A", "M", "T")
+                     and is_reviewed_runtime_path(p, coverage)}
+    accepted = {(x["path"], x["git_blob"]) for x in behavior}
+    historical = {}
+    for record in coverage.get("reviewed_changes", []):
+        historical.setdefault(record["path"], []).append(record)
+    gaps = {x["source"]: x for x in failures if x["id"].startswith("behavior:")}
+    rows = []
+    for path in sorted(current_paths):
+        blob = after.get(path)
+        ensure(blob is not None, "Current review source is not a regular Git blob: " + path)
+        if (path, blob) in accepted:
+            continue
+        ensure(path in gaps, "Missing exact source review outcome: " + path)
+        prior = historical.get(path, [])
+        base_review = [r for r in prior if r["source_blob_sha"] == before.get(path)]
+        candidates = {}
+        for record in prior:
+            kind = ("BASE_REVIEW_REGRESSION" if record in base_review else
+                    "HISTORICAL_REVIEW_REGRESSION")
+            for test in record["regression_tests"]:
+                if review_test_path(test) and test in after:
+                    candidates.setdefault(test, set()).add(kind)
+        for test in review_literal_test_candidates(head, path, changed_tests):
+            candidates.setdefault(test, set()).add("CHANGED_TEST_SOURCE_REFERENCE")
+        ranked = sorted(candidates, key=lambda t: (
+            t not in changed_tests, "BASE_REVIEW_REGRESSION" not in candidates[t], t))
+        rows.append({
+            "path": path, "base_blob": before.get(path), "head_blob": blob,
+            "change": "NEW_SOURCE" if path not in before else "CHANGED_SOURCE",
+            "risk": gaps[path]["risk"], "mapped_controls": gaps[path]["controls"],
+            "gap_reasons": gaps[path]["reasons"],
+            "prior_review_blobs": sorted({r["source_blob_sha"] for r in prior}),
+            "base_review_present": bool(base_review),
+            "candidate_count": len(ranked),
+            "candidate_list_truncated": len(ranked) > 100,
+            "test_candidates": [{"path": t, "head_blob": after[t],
+                                 "changed_in_pr": t in changed_tests,
+                                 "reasons": sorted(candidates[t]),
+                                 "executed": False, "reviewed": False}
+                                for t in ranked[:100]],
+            "state": "REVIEW_REQUIRED", "authorizing": False,
+        })
+    return {"contract": "mad4b.incremental-source-review-plan.v1",
+            "base_sha": base, "exact_head_sha": head, "authorizing": False,
+            "production_authorized": False, "review_records_created": 0,
+            "reviewed_source_reused": len(accepted), "pending_source_count": len(rows),
+            "changed_test_count": len(changed_tests), "items": rows,
+            "dependency_coverage_complete": False,
+            "candidate_evidence_is_not_review": True}
+
+
+def attach_architecture_review_candidates(plan, graph):
+    """Reuse the existing Architecture Intelligence dependency analyzer.
+    An optional graph is advisory only, even when its revision matches.
+    """
+    ensure(isinstance(graph, dict) and graph.get("contract") == "mad4b.architecture.evidence-graph.v1"
+           and graph.get("source_commit") == plan["exact_head_sha"]
+           and graph.get("transfer_authorized") is False,
+           "Architecture graph not bound to exact review HEAD")
+    engine = str(ROOT / "ops/company-code-release-v1")
+    sys.path.insert(0, engine)
+    try:
+        from architecture_impact import analyze
+        nodes = {n["id"] for n in graph["nodes"]}
+        requested = {"source_file:" + x["path"] for x in plan["items"]}
+        impact = analyze(graph, requested & nodes)
+    finally:
+        sys.path.remove(engine)
+    plan["architecture_candidates"] = {
+        "source_commit": graph["source_commit"],
+        "requested_root_count": len(requested),
+        "matched_root_count": len(requested & nodes),
+        "missing_roots": sorted(requested - nodes),
+        "declared_impacted": impact["impacted"],
+        "lexical_candidate_impacted": impact["candidate_impacted"],
+        "coverage_complete": False, "authorizing": False,
+    }
+    return plan
+
+
+def evaluate(base, head, architecture_graph=None):
     ensure(SHA.fullmatch(base or "") and SHA.fullmatch(head or ""),
            "Exact base and head commit SHAs are required")
     ensure(git("rev-parse", "HEAD").stdout.decode().strip() == head,
@@ -1021,6 +1144,9 @@ def evaluate(base, head):
     failures, reviewed, behavior = validate_coverage(
         coverage, controls, base, head, changed, added, removed)
     impact = impact_rows(changed, coverage, added, removed)
+    source_review_plan = incremental_source_review(base, head, coverage, changed, failures, behavior)
+    if architecture_graph is not None:
+        attach_architecture_review_candidates(source_review_plan, architecture_graph)
     return {
         "contract": "mad4b.dynamic-readiness-capability-impact.v1",
         "source_base_sha": base, "exact_head_sha": head,
@@ -1053,6 +1179,7 @@ def evaluate(base, head):
             for capability, path in sorted(added.items())
         ],
         "coverage_gaps": failures,
+        "incremental_source_review": source_review_plan,
         "impact": impact,
         "counts": {"changed_paths": len(changed), "catalog_growth": len(current) - len(old),
                    "new_capabilities": len(added), "removed_capabilities": len(removed),
@@ -1094,6 +1221,10 @@ def emit(report, out):
     target.mkdir(parents=True, exist_ok=True)
     (target / "capability-impact.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if "incremental_source_review" in report:
+        (target / "incremental-source-review-plan.json").write_text(
+            json.dumps(report["incremental_source_review"], ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8")
     # Independent, bounded review queue. This is NOT permission, trust,
     # evidence sufficiency or an automatically approved operation registry.
     (target / "capability-coverage-gaps.json").write_text(
@@ -1221,6 +1352,14 @@ def emit(report, out):
              "", "| Measure | Count |", "| --- | ---: |"]
     for k, v in report["counts"].items():
         lines.append("| {} | {} |".format(k, v))
+    if "incremental_source_review" in report:
+        plan = report["incremental_source_review"]
+        lines += ["", "### Incremental source review plan",
+                  "- Exact reviewed sources reused: " + str(plan["reviewed_source_reused"]),
+                  "- Sources requiring review: " + str(plan["pending_source_count"]),
+                  "- Pending sources with candidate tests: " + str(sum(bool(row["test_candidates"]) for row in plan["items"])),
+                  "- Candidate tests are not executed or approved by this plan.",
+                  "- See incremental-source-review-plan.json for Git blob identities and candidate provenance."]
     if report["coverage_gaps"]:
         lines += ["", "### Gap reasons (full exact-head inventory in artifact)", ""]
         for reason, amount in sorted(report["coverage_gap_reasons"].items()):
@@ -1286,12 +1425,18 @@ def main():
     parser.add_argument("--base-sha", default=os.environ.get("BASE_SHA", ""))
     parser.add_argument("--head-sha", default=os.environ.get("HEAD_SHA", ""))
     parser.add_argument("--out", default="artifacts/production-readiness")
+    parser.add_argument("--architecture-graph", help="Optional exact-head architecture graph (candidate evidence only)")
     args = parser.parse_args()
     if args.command == "self-test":
         self_test()
         return 0
     try:
-        result = evaluate(args.base_sha, args.head_sha)
+        graph = None
+        if args.architecture_graph:
+            graph_path = Path(args.architecture_graph)
+            ensure(graph_path.stat().st_size <= 64 * 1024 * 1024, "Architecture graph exceeds input budget")
+            graph = json.loads(graph_path.read_text(encoding="utf-8"))
+        result = evaluate(args.base_sha, args.head_sha, graph)
         p = emit(result, args.out)
         print("DYNAMIC_READINESS_REPORT:", p)
         print("DYNAMIC_READINESS_RESULT:", result["decision"])
