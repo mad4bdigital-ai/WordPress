@@ -595,6 +595,19 @@
           "independent_readback": "All four Registry receipts completed exit 0. GitHub exact review records for both blobs independently read back with production_authorized=false; review count 1064.",
           "review_commit": "42d7f5301dda6889fcd661c27587df648b087229",
           "next_action": "Evaluate remaining historical source coverage and full readiness matrix on exact updated candidate; no release authorization inferred."
+        },
+        {
+          "candidate_sha": "5ca362afee3dab1f58cb49a71ace277ad1f7fe30",
+          "scope": "Targeted source verification, not full readiness matrix",
+          "result_counts": {
+            "native_loader_mode_invocations_pass": 41,
+            "identified_lease_source_gaps_remaining": 0
+          },
+          "receipt_ids": [
+            "2198b6ec4c21497ca75a151ab4cb9041",
+            "fb4a7492ca934fb7b97967bfa548aa12"
+          ],
+          "next_action": "Assess remaining historical workspace gaps and exact readiness evaluation before closure."
         }
       ],
       "blocker": "Full readiness matrix and remaining historical source/fixture coverage not yet evaluated at exact candidate; two identified lease source gaps now reviewed after exact original tests passed.",
@@ -819,6 +832,28 @@
           },
           "independent_readback": "Completed Registry job stdout contains 72 PASS lines and no stderr; exact HEAD and clean tracked state preflight passed.",
           "next_action": "Run original native brand and shared provider fixture modes, then mixed-version native provider integration. Keep O01 OPEN."
+        },
+        {
+          "candidate_sha": "5ca362afee3dab1f58cb49a71ace277ad1f7fe30",
+          "scope": "Original native presentation loader fixture all 41 modes from Company Runtime Capability Contract workflow on exact repository checkout; PHP 8.5 VPS, not mixed-version/live WP certification",
+          "receipt_ids": [
+            "70d6865c70764a89842b9819c540c297",
+            "2198b6ec4c21497ca75a151ab4cb9041",
+            "fb4a7492ca934fb7b97967bfa548aa12"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "native_brand_modes_pass": 6,
+            "native_shared_modes_pass": 6,
+            "shared_provider_modes_pass": 4,
+            "other_native_loader_modes_pass": 25,
+            "total_mode_invocations_pass": 41,
+            "exit_code": 0
+          },
+          "independent_readback": "Both test jobs completed exit 0, empty stderr. Exact HEAD and clean tracked state preflights succeeded. Combined output includes legacy redirect, canonical rate, geography, semantic activity, asset/lifecycle ownership and all brand/provider checks.",
+          "next_action": "Run remaining Company Runtime Capability Contract fixture groups and mixed-version native integration; keep O01 OPEN pending dependency and live qualification."
         }
       ],
       "blocker": null,
