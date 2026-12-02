@@ -274,10 +274,19 @@ def callable_test_candidates(delta, tests):
         raise ValueError('TEST_INVENTORY_REVISION_MISMATCH')
     calls = {}
     hook_emissions = []
+    dispatch_requests = []
     for f in tests['files']:
         local = {r['literal'] for r in f['observations'] if r['operation'] in
                  ('php_method_definition','php_function_definition')}
         for row in f['observations']:
+            if (row['operation']=='php_callable_site' and row.get('native_api_candidate') is True
+                    and row.get('call_kind') in ('REST_REQUEST','ABILITY_REQUEST')):
+                api='rest_do_request' if row['call_kind']=='REST_REQUEST' else 'wp_get_ability'
+                dispatch_requests.append({'test_path':f['path'],'test_blob':f['blob'],
+                    'line':row['line'],'caller':row.get('caller'),'kind':row['call_kind'],
+                    'route':row.get('route'),'method':row.get('method'),'ability':row.get('ability'),
+                    'local_dispatch_defined':api in local,'local_definitions':sorted(local),
+                    'executed':False,'assertion_verified':False})
             if (row['operation']=='php_callable_site' and row.get('call_kind')=='EMISSION'
                     and row.get('native_api_candidate') is True and row.get('hook')
                     and row.get('hook_kind') in ('do_action','apply_filters')):
@@ -322,6 +331,7 @@ def callable_test_candidates(delta, tests):
             'test_files_examined':len(tests['files']), 'test_extraction_gaps':tests['gaps'],
             'entry_candidates':[{'symbol':symbol,**entry} for symbol in sorted(calls) for entry in calls[symbol]],
             'hook_emission_candidates':hook_emissions,
+            'dispatch_request_candidates':dispatch_requests,
             'source_extraction_gaps':delta['base_gaps']+delta['head_gaps'],
             'items':items,'authorizing':False,'behavior_coverage_verified':False}
 
@@ -380,12 +390,45 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
                 'test_blob':event['test_blob'],'line':event['line'],'caller':event['caller'],
                 'kind':'HOOK_DISPATCH_CANDIDATE','registration':registration,
                 'hook_kind':event['hook_kind'],'executed':False,'assertion_verified':False})
+    # REST method/path and Ability ID have independent dispatch identities.
+    # Duplicate registrations, even to the same callable, remain ambiguous.
+    dispatch_regs=defaultdict(list)
+    for f in runtime['files']:
+        local={r['literal'] for r in f['observations'] if r['operation']=='php_function_definition'}
+        for row in f['observations']:
+            if row['operation']!='php_callable_site' or row.get('native_api_candidate') is not True:continue
+            kind=row.get('call_kind')
+            if kind=='REST_REGISTRATION' and 'register_rest_route' not in local:
+                keys=[('REST_REQUEST',row['route'],m) for m in row['methods']]
+            elif kind=='ABILITY_REGISTRATION' and 'wp_register_ability' not in local:
+                keys=[('ABILITY_REQUEST',row['ability'],None)]
+            else:continue
+            for key in keys:
+                dispatch_regs[key].append({'symbol':row.get('literal'),'path':f['path'],'blob':f['blob'],
+                    'line':row['line'],'registrar':row.get('caller'),'identity':list(key),
+                    'permission_callback':row.get('permission_callback')})
+    dispatch_seeds=[];dispatch_ambiguous=0;dispatch_truncated=False
+    for request in report.get('dispatch_request_candidates',[]):
+        if request['local_dispatch_defined']:continue
+        key=(request['kind'],request['route'],request['method']) if request['kind']=='REST_REQUEST' else (request['kind'],request['ability'],None)
+        regs=dispatch_regs.get(key,[])
+        if len(regs)>1:
+            dispatch_ambiguous+=1;continue
+        if len(regs)!=1:continue
+        registration=regs[0]
+        if registration['symbol'] not in unique or registration['symbol'] in request['local_definitions']:continue
+        if len(dispatch_seeds)>=max_visits:
+            dispatch_truncated=True;break
+        dispatch_seeds.append({'symbol':registration['symbol'],'test_path':request['test_path'],
+            'test_blob':request['test_blob'],'line':request['line'],'caller':request['caller'],
+            'kind':'REST_DISPATCH_CANDIDATE' if request['kind']=='REST_REQUEST' else 'ABILITY_DISPATCH_CANDIDATE',
+            'registration':registration,'executed':False,'assertion_verified':False})
     # Seed from all discovered explicit calls, including unchanged entry points.
-    seeds=report.get('entry_candidates',[])+hook_seeds
+    seeds=report.get('entry_candidates',[])+hook_seeds+dispatch_seeds
     targets={(r['source_path'],r['symbol']):r for r in report['items']
              if r['change'] not in ('REMOVED','UNRESOLVED_SYMBOL') and
                 unique.get(r['symbol'])==(r['source_path'],r['source_blob'])}
-    found=defaultdict(list);hook_found=defaultdict(list);visits=0;truncated=hook_seed_truncated
+    found=defaultdict(list);hook_found=defaultdict(list);dispatch_found=defaultdict(list);visits=0;truncated=hook_seed_truncated or dispatch_truncated
     for seed in seeds:
         entry=seed['symbol']
         if entry not in unique:
@@ -398,8 +441,9 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             current,chain=queue.popleft();visits+=1
             key=(unique[current][0],current)
             is_hook=seed.get('kind')=='HOOK_DISPATCH_CANDIDATE'
-            if (chain or is_hook) and key in targets:
-                lane=hook_found if is_hook else found
+            is_dispatch=seed.get('kind') in ('REST_DISPATCH_CANDIDATE','ABILITY_DISPATCH_CANDIDATE')
+            if (chain or is_hook or is_dispatch) and key in targets:
+                lane=dispatch_found if is_dispatch else hook_found if is_hook else found
                 if len(lane[key])<100:
                     lane[key].append({'entry':seed,'chain':chain,'executed':False,'assertion_verified':False})
                 else:
@@ -414,6 +458,9 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
         candidates=found.get((row['source_path'],row['symbol']),[])
         row['transitive_candidates']=candidates
         row['hook_candidates']=hook_found.get((row['source_path'],row['symbol']),[])
+        row['dispatch_candidates']=dispatch_found.get((row['source_path'],row['symbol']),[])
+        if row['state']=='NO_DIRECT_CALL_DISCOVERED' and row['dispatch_candidates']:
+            row['state']='API_DISPATCH_CANDIDATE'
         if row['state']=='NO_DIRECT_CALL_DISCOVERED' and row['hook_candidates']:
             row['state']='HOOK_DISPATCH_CANDIDATE'
         if row['state']=='NO_DIRECT_CALL_DISCOVERED' and candidates:
@@ -425,7 +472,9 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
         'runtime_extraction_gaps':runtime['gaps'],'lexical_edges':sum(map(len,edges.values())),
         'entry_candidates':len(seeds),'hook_registration_candidates':sum(map(len,registrations.values())),
         'hook_emission_candidates':len(report.get('hook_emission_candidates',[])),
-        'hook_dispatch_seeds':len(hook_seeds),'visits':visits,'max_depth':max_depth,'max_visits':max_visits,
+        'hook_dispatch_seeds':len(hook_seeds),'api_registration_identities':len(dispatch_regs),
+        'api_request_candidates':len(report.get('dispatch_request_candidates',[])),
+        'api_dispatch_seeds':len(dispatch_seeds),'api_ambiguous_requests':dispatch_ambiguous,'visits':visits,'max_depth':max_depth,'max_visits':max_visits,
         'truncated':truncated,'coverage_complete':False,'ownership_certified':False}
     return report
 
