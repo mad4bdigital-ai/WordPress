@@ -376,6 +376,67 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         }catch(Throwable $e){return $base;}
     }
 
+
+    /**
+     * Read exact, authored panel predicates through Elementor and JetEngine.
+     * No query is executed merely to fill an unknown observation. In particular
+     * an unobserved query or missing operand cannot be interpreted as empty.
+     */
+    public static function nested_tabs_projection(array $node,array $context,array $instances): array {
+        $unknown=['state'=>'unresolved','node'=>$node];
+        if(!self::actual_context($context)||($node['widgetType']??null)!=='nested-tabs'||
+            !is_array($node['elements']??null)||!$node['elements'])return $unknown;
+        $manager_class='Jet_Engine\Query_Builder\Manager';
+        $gates=[];
+        try {
+            foreach($node['elements'] as $panel){
+                $id=$panel['id']??null;$instance=is_string($id)?($instances[$id]??null):null;
+                if(!is_string($id)||$id===''||isset($gates[$id])||!is_object($instance)||
+                    !is_callable([$instance,'get_id'])||$instance->get_id()!==$id||
+                    !is_callable([$instance,'get_settings'])||!is_callable([$instance,'get_settings_for_display']))return $unknown;
+                $raw=$panel['settings']??null;$saved=$instance->get_settings();
+                $display=$instance->get_settings_for_display();
+                if(!is_array($raw)||!is_array($saved)||!is_array($display)||
+                    !filter_var($raw['jedv_enabled']??false,FILTER_VALIDATE_BOOLEAN)||
+                    !filter_var($saved['jedv_enabled']??false,FILTER_VALIDATE_BOOLEAN))return $unknown;
+                // Only exact explicit panel conditions participate, not inferred
+                // conditions from a parent, title, or another render instance.
+                $rules=$raw['jedv_conditions']??null;$resolved=$display['jedv_conditions']??null;
+                if(!is_array($rules)||!array_is_list($rules)||!$rules||
+                    !is_array($resolved)||count($rules)!==count($resolved)||
+                    ($saved['jedv_conditions']??null)!==$rules)return $unknown;
+                foreach($rules as $i=>$rule){
+                    $r=$resolved[$i]??null;$type=$rule['jedv_condition']??null;
+                    if(!is_array($rule)||!is_array($r)||!is_string($type)||
+                        ($r['jedv_condition']??null)!==$type)return $unknown;
+                    if(in_array($type,['query-has-items','query-has-not-items'],true)){
+                        $qid=filter_var($rule['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+                        if($qid===false||isset($rule['__dynamic__']['query_id'])||
+                            (string)($r['query_id']??'')!==(string)$qid||!class_exists($manager_class,false))return $unknown;
+                        $query=$manager_class::instance()->get_query_by_id($qid);
+                        if(!is_object($query))return $unknown;
+                        // A native checker would invoke get_items again. Defer
+                        // until an exact request-local gate is supplied by its
+                        // owning render path; never reuse another query's count.
+                        return $unknown;
+                    }
+                    // Native option existence can be evaluated on the real
+                    // Elementor instance. Other condition families are not yet
+                    // admitted to automatic structural projection.
+                    if(!in_array($type,['exists','not-exists'],true)||
+                        !array_key_exists('jedv_field',$r)||
+                        (!isset($rule['__dynamic__']['jedv_field'])&&empty($rule['jedv_field'])))return $unknown;
+                }
+                $component=['component_key'=>$id,'binding'=>['element_instance'=>$instance,'evaluate_native'=>true]];
+                $decision=self::dynamic_visibility($component,$context);
+                if(($decision['gate_complete']??false)!==true||!in_array($decision['visibility_gate']??null,['allow','deny'],true))return $unknown;
+                $gates[$id]=$decision['visibility_gate'];
+            }
+            if(count($instances)!==count($gates))return $unknown;
+            return MAD4B_SCP_Presentation_Runtime_Behavior::project_nested_tabs($node,$gates);
+        }catch(Throwable $e){return $unknown;}
+    }
+
     /** Explicit audit of the native checker, using the real element and its
      * native display settings. Never reconstruct the provider's boolean logic. */
     public static function dynamic_visibility(array $component,array $context): array {
