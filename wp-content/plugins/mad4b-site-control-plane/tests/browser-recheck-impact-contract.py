@@ -26,7 +26,8 @@ for token in (
     "'recheck_acknowledged'=>(",
 ):
     if token == "'recheck_acknowledged'=>(":
-        assert "['recheck_acknowledged']=self::ack_browser_recheck($input)" in s
+        assert "['recheck_acknowledged']=self::ack_browser_recheck($ack_input)" in s
+        assert "$ack_input['component_instances']['complete']=false" in s
     else:
         assert token in s, token
 subprocess.run(['php', '-l', str(source)], check=True, capture_output=True, text=True)

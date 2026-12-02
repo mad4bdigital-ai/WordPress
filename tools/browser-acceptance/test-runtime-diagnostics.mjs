@@ -199,6 +199,11 @@ try{
  const all=collectComponentInstances();
  assert.equal(all.complete,true);assert.equal(all.total,4);
  assert.deepEqual(all.instances.map(x=>[x.object_id,x.instance_ordinal,x.visible]),[[5,1,true],[5,2,true],[6,1,false],[null,1,null]]);
+ const marker={'data-mad4b-component-key':'a'.repeat(64),'data-mad4b-definition-digest':'b'.repeat(64),'data-mad4b-document-id':'101'};
+ Object.assign(repeated[0].attrs,marker);
+ assert.deepEqual(collectComponentInstances().instances[0].native_binding,{component_key:'a'.repeat(64),definition_digest:'b'.repeat(64)});
+ repeated[0].attrs['data-mad4b-document-id']='102';
+ assert.equal(collectComponentInstances().instances[0].native_binding,null);
  assert.equal(collectComponentInstances(2).complete,false);
  repeated.push(fake({'data-id':'unbound'}));
  assert.equal(collectComponentInstances().complete,false);

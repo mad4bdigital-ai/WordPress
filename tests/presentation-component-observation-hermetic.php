@@ -33,5 +33,21 @@ $bad=$packet;$bad['checks'][0]['status']='unknown';expect($c::normalize_componen
 $bad=$packet;$bad['captured_at']=gmdate('c',$now-30000);expect($c::normalize_component_observation($bad)===null,'expired observation');
 $bad=$packet;$bad['component_instances']['instances'][0]['secret']='private';$bad['component_instances']['context']['cookie']='private';
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private'),'unknown raw fields not stored');
+require_once dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
+function get_post($id){return (object)['ID'=>$id,'post_status'=>'publish'];}
+function get_post_meta($id,$key,$single){return json_encode($GLOBALS['document_nodes']??[]);}
+$GLOBALS['document_nodes']=[['id'=>'parent','elType'=>'container','settings'=>[],'elements'=>[
+ ['id'=>'same','widgetType'=>'heading','settings'=>['title'=>'one']]
+]]];
+$native=MAD4B_SCP_Presentation_Integrity_V1::document_components(123,$GLOBALS['document_nodes'])['components'][1];
+$bound=$packet;
+$bound['component_instances']['instances'][0]['native_binding']=['component_key'=>$native['component_key'],'definition_digest'=>$native['definition_digest']];
+$clean_bound=$c::normalize_component_observation($bound);
+expect($clean_bound['instances'][0]['native_binding']['state']==='current_definition_matched','native marker matches current definition');
+expect($clean_bound['instances'][0]['native_binding']['certifies_behavior']===false,'definition is not behavior proof');
+$GLOBALS['document_nodes'][0]['settings']['hide_mobile']='hidden-mobile';
+expect($c::normalize_component_observation($bound)['instances'][0]['native_binding']['state']==='stale_or_mismatched_definition','ancestor edit makes marker stale');
+$invalid=$bound;$invalid['component_instances']['instances'][0]['native_binding']['definition_digest']='bad';
+expect($c::normalize_component_observation($invalid)===null,'invalid marker rejected');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";

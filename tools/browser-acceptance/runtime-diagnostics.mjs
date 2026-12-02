@@ -103,7 +103,12 @@ export function collectComponentInstances(maxInstances=1000){
   const css=getComputedStyle(e),rect=e.getBoundingClientRect();
   const hidden=hiddenByAncestor(e)||['hidden','collapse'].includes(css.visibility);
   const visible=hidden?false:rect.width>0&&rect.height>0?true:null;
+  const key=e.getAttribute('data-mad4b-component-key'),revision=e.getAttribute('data-mad4b-definition-digest');
+  const markerDocument=positiveId(e.getAttribute('data-mad4b-document-id'));
+  const nativeBinding=documentId!==null&&(!listing||objectId!==null)&&markerDocument===documentId&&/^[a-f0-9]{64}$/.test(key||'')&&/^[a-f0-9]{64}$/.test(revision||'')?
+   {component_key:key,definition_digest:revision}:null;
   rows.push({document_id:documentId,element_id:elementId,object_id:objectId,instance_ordinal:ordinal,
+   native_binding:nativeBinding,
    identity_complete:documentId!==null&&(!listing||objectId!==null),rendered:true,visible,
    geometry:{width:Math.round(rect.width),height:Math.round(rect.height)},
    accessibility_hidden:e.closest('[aria-hidden="true"],[inert]')!==null});
