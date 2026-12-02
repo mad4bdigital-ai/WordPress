@@ -272,7 +272,7 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult,compareListingIdentity} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -342,3 +342,44 @@ try{
  assert.deepEqual(rows[1].page_context.item_pages,[1,2]);
 }finally{delete globalThis.document;}
 console.log('PASS single-page parity, mixed pages, missing markers, stale page, bounds and empty results');
+const pagedMarkers={...markers,'data-mad4b-native-page':'2','data-mad4b-native-pages':'5','data-page':'2','data-pages':'5'};
+globalThis.document={querySelectorAll:selector=>selector.includes('lazy-load')?[listingGrid({}),listingGrid({},[],false,true)]:[
+ listingGrid(pagedMarkers,[postItem(1,11,11),postItem(2,22,22)]),
+ listingGrid({...pagedMarkers,'data-page':'3'}),
+ listingGrid({...pagedMarkers,'data-mad4b-native-page':'6'}),
+ listingGrid(markers),
+ listingGrid({...markers,'data-mad4b-query-result-count':'0'},[],true)
+]};
+try{
+ const groups=collectListingResults().groups;
+ assert.deepEqual(groups.map(x=>compareListingPagination(x)),['passed','failed','unknown','unknown','not_applicable']);
+ assert.equal(compareListingPagination(groups[0],false),'unknown');
+ assert.deepEqual(collectLazyListingState(),{pending:1,complete:true});
+ assert.deepEqual(collectLazyListingState(0),{pending:0,complete:false});
+}finally{delete globalThis.document;}
+console.log('PASS native pagination markers, initial context and lazy pending inventory');
+
+import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
+const nativeGroup=(id,nodes,loading=false)=>({provider:'jet-engine',queryId:id,filters:[{}],isAjaxLoading:loading,getProvider:()=>({toArray:()=>nodes})});
+globalThis.window={JetSmartFilters:{filterGroups:{
+ 'jet-engine/default':nativeGroup('default',[{isConnected:true}]),
+ 'jet-engine/pending':nativeGroup('pending',[],true),
+ 'jet-engine/missing':nativeGroup('missing',[{isConnected:false}]),
+ 'jet-engine/ambiguous':nativeGroup('ambiguous',[{isConnected:true},{isConnected:true}]),
+ 'wrong-key':nativeGroup('invalid',[])
+}}};
+globalThis.document={querySelector:()=>null};
+try{
+ const state=collectFilterProviderState();
+ assert.deepEqual(state,{contract:'mad4b.filter-provider-observation.v1',available:true,complete:true,groups:5,ready:1,pending:1,missing:1,ambiguous:1,unresolved:1});
+ assert.equal(filterProviderStatus(state),'unknown');
+ assert.equal(collectFilterProviderState(1).complete,false);
+ window.JetSmartFilters.filterGroups={'jet-engine/default':nativeGroup('default',[{isConnected:true}])};
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'passed');
+ delete window.JetSmartFilters;
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'not_applicable');
+ document.querySelector=()=>({});
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'unknown');
+ assert(!JSON.stringify(state).includes('jet-engine'));
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');

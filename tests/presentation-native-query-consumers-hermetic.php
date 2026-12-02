@@ -180,6 +180,13 @@ namespace {
  check($a::query_observation($q)['state']==='UNRESOLVED'&&$c::attributes([],[],$r)===[],'ambiguous recursion not certified');
  $c::bind($q,[],$r);$a::query_started($q);$a::query_finished($items,$q);$c::consume([],[],$r);
  check($c::attributes([],[],$r)===[],'changed result count unresolved');
+ $paged=new Renderer(17);$paged->query_vars['page']=2;$paged->query_vars['pages']=5;
+ $c::bind($q,[],$paged);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$paged);
+ $page_attrs=$c::attributes([],[],$paged);
+ check(in_array('data-mad4b-native-page="2"',$page_attrs,true)&&in_array('data-mad4b-native-pages="5"',$page_attrs,true),'native pagination evidence');
+ $paged->query_vars['page']=6;
+ $c::bind($q,[],$paged);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$paged);
+ check(count($c::attributes([],[],$paged))===2,'invalid native pagination not projected');
  $wrong=new Renderer(18);$c::bind($q,[],$wrong);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$wrong);
  check($c::attributes([],[],$wrong)===[],'different query binding unresolved');
  $c::bind($q,[],$r);$c::bind($q,[],$r);$c::bind($q,[],$r);

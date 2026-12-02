@@ -79,6 +79,38 @@ $listing['component_instances']['listing_results']['groups'][0]['identity_mismat
 expect($c::normalize_component_observation($listing)['listing_results']['groups'][0]['identity_status']==='passed','complete identity parity');
 $listing['component_instances']['listing_results']['groups'][0]['identity_qualified_count']=3;
 expect($c::normalize_component_observation($listing)===null,'invalid qualified count rejected');
+$listing['component_instances']['listing_results']['groups'][0]['identity_qualified_count']=2;
+$listing['component_instances']['listing_results']['groups'][0]['pagination']=['native_page'=>2,'native_pages'=>5,'actual_page'=>2,'actual_pages'=>5];
+$listing['component_instances']['listing_results']['initial']=true;
+$listing['component_instances']['listing_results']['lazy']=['pending'=>0,'complete'=>true];
+$listing['checks'][]=array_replace($listing['checks'][1],['kind'=>'native_listing_pagination_parity','status'=>'passed']);
+$r=$c::normalize_component_observation($listing)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['pagination_status']==='passed','native pagination independently compared');
+$listing['component_instances']['listing_results']['groups'][0]['pagination']['actual_page']=3;
+$r=$c::normalize_component_observation($listing)['listing_results'];
+expect(!$r['complete']&&$r['groups'][0]['pagination_status']==='failed','pagination drift rejects claimed success');
+$listing['checks'][3]['status']='failed';
+$listing['component_instances']['listing_results']['lazy']['pending']=1;
+expect(!$c::normalize_component_observation($listing)['listing_results']['complete'],'pending lazy requires explicit unknown');
+$listing['checks'][]=array_replace($listing['checks'][1],['component'=>'page','kind'=>'native_listing_lazy_pending','status'=>'unknown']);
+$r=$c::normalize_component_observation($listing)['listing_results'];
+expect($r['complete']&&$r['lazy']['pending']===1,'pending lazy diagnostic retained');
+$listing['component_instances']['listing_results']['initial']=false;
+expect($c::normalize_component_observation($listing)['listing_results']['groups'][0]['pagination_status']==='unknown','post AJAX not initial parity');
+$filter=$packet;
+$filter['component_instances']['filter_providers']=['contract'=>'mad4b.filter-provider-observation.v1','available'=>true,'complete'=>true,
+ 'groups'=>2,'ready'=>1,'pending'=>1,'missing'=>0,'ambiguous'=>0,'unresolved'=>0,'private'=>'not-exported'];
+$filter['checks'][]=array_replace($filter['checks'][0],['channel'=>'filter','kind'=>'native_filter_provider_readiness','component'=>'page','status'=>'unknown']);
+$r=$c::normalize_component_observation($filter)['filter_providers'];
+expect($r['complete']&&$r['status']==='unknown'&&!$r['certifies_filter_behavior'],'pending filter state retained');
+expect(!str_contains(json_encode($r),'not-exported'),'no provider data projected');
+$filter['checks'][1]['status']='passed';
+expect(!$c::normalize_component_observation($filter)['filter_providers']['complete'],'false ready evidence rejected');
+$filter['component_instances']['filter_providers']['ready']=2;
+$filter['component_instances']['filter_providers']['pending']=0;
+expect($c::normalize_component_observation($filter)['filter_providers']['status']==='passed','native readiness verified');
+$filter['component_instances']['filter_providers']['groups']=3;
+expect($c::normalize_component_observation($filter)===null,'invalid group totals rejected');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";
 
@@ -108,6 +140,8 @@ echo "PRESENTATION_AJAX_OBSERVATION: PASS 15 count, context, privacy, replay and
 
 $GLOBALS['admin']=true;
 $p=$listing;
+unset($p['component_instances']['listing_results']['initial'],$p['component_instances']['listing_results']['lazy']);
+$p['checks']=array_slice($p['checks'],0,3);
 $p['component_instances']['listing_results']['groups'][0]=$group+['identity_qualified_count'=>2,'identity_mismatch_count'=>0,
  'page_context'=>['render_page'=>2,'native_page'=>2,'native_pages'=>4,'item_pages'=>[2],'unmarked_items'=>0]];
 $p['checks'][1]['status']='passed';$p['checks'][2]['status']='passed';
@@ -125,6 +159,14 @@ foreach($cases as [$state,$change,$status]){
  $r=$c::normalize_component_observation($test)['listing_results'];
  expect($r['complete']&&$r['groups'][0]['page_context_state']===$state&&$r['groups'][0]['status']===$status,'page context '.$state);
 }
+$combined=$p;
+$combined['component_instances']['listing_results']['initial']=true;
+$combined['component_instances']['listing_results']['lazy']=['pending'=>1,'complete'=>true];
+$combined['component_instances']['listing_results']['groups'][0]['pagination']=['native_page'=>2,'native_pages'=>4,'actual_page'=>2,'actual_pages'=>4];
+$combined['checks'][]=array_replace($p['checks'][1],['kind'=>'native_listing_pagination_parity','status'=>'passed']);
+$combined['checks'][]=array_replace($p['checks'][1],['component'=>'page','kind'=>'native_listing_lazy_pending','status'=>'unknown']);
+$r=$c::normalize_component_observation($combined)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['page_context_state']==='single_page'&&$r['groups'][0]['pagination_status']==='passed'&&$r['lazy']['pending']===1,'combined page context pagination lazy evidence');
 $bad=$p;$bad['component_instances']['listing_results']['groups'][0]['page_context']['item_pages']=[2,2];
 expect($c::normalize_component_observation($bad)===null,'duplicate page evidence rejected');
 echo "PRESENTATION_LISTING_PAGE_CONTEXT: PASS 7 server cases\n";

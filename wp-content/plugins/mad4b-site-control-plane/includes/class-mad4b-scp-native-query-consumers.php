@@ -44,10 +44,18 @@ final class MAD4B_SCP_Native_Query_Consumers {
         MAD4B_SCP_Native_Presentation_Adapters::discard_listing_observation($renderer);
         if(($receipt['state']??null)!=='COUNT_OBSERVED'||($receipt['count_matches']??null)!==true)return $attributes;
         $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
+        $pages=filter_var($renderer->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
+        if(isset($renderer->query_vars['pages'])&&($pages===false||$page>$pages))$page=false;
         if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page===false?null:$page];
         if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
+        if($receipt['count']>0){
+            if($page!==false&&$pages!==false&&$page<=$pages){
+                $attributes[]='data-mad4b-native-page="'.(string)$page.'"';
+                $attributes[]='data-mad4b-native-pages="'.(string)$pages.'"';
+            }
+        }
         return $attributes;
     }
 
