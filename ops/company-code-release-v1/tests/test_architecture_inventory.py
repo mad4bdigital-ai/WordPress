@@ -69,4 +69,38 @@ class InventoryTest(unittest.TestCase):
                 self.assertEqual(worker.stats['php_worker_starts'],2)
             finally: worker.close()
 
+    def test_callable_delta_real_git_and_non_callable_context(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args): return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q'); git('config','user.name','Test'); git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/main.php'
+            f=root/path; f.parent.mkdir(parents=True)
+            f.write_text('<?php class A { public function stable(){return "x";} public function change(){return 1;} function removed(){} }')
+            git('add','.'); git('commit','-qm','base'); base=git('rev-parse','HEAD')
+            f.write_text('<?php class A { const X=2; public function stable() { /* comment */ return "x"; } private function change(){return 2;} function added(){} }')
+            git('add','.'); git('commit','-qm','head'); head=git('rev-parse','HEAD')
+            before=module.inventory(root,base,paths=[path])
+            after=module.inventory(root,head,paths=[path])
+            report=module.callable_delta(before,after)
+            self.assertEqual({r['symbol']:r['state'] for r in report['items'][0]['callables']},
+                             {'a::change':'TOKEN_CHANGED','a::removed':'REMOVED','a::added':'ADDED'})
+            self.assertTrue(report['items'][0]['non_callable_context_review_required'])
+            self.assertFalse(report['behavior_coverage_verified'])
+            self.assertFalse(report['authorizing'])
+            self.assertEqual(module.callable_delta(after,after)['items'][0]['state'],'UNCHANGED_BLOB')
+            added_path='wp-content/plugins/example/added.php'
+            (root/added_path).write_text('<?php function fresh(){return 1;}')
+            git('add','.');git('commit','-qm','addition');next_head=git('rev-parse','HEAD')
+            old=module.inventory(root,head,paths=[added_path])
+            new=module.inventory(root,next_head,paths=[added_path])
+            delta=module.callable_delta(old,new)
+            self.assertEqual(delta['items'][0]['state'],'ADDED_SOURCE')
+            self.assertEqual(delta['items'][0]['callables'][0]['state'],'ADDED')
+            self.assertEqual(delta['base_gaps'],[])
+            self.assertEqual(module.callable_delta(new,old)['items'][0]['state'],'REMOVED_SOURCE')
+            old['gaps'][0]['reason']='EXTRACTION_FAILED'
+            self.assertEqual(module.callable_delta(old,new)['items'][0]['state'],'UNRESOLVED_SOURCE')
+
+
 if __name__=='__main__': unittest.main()
