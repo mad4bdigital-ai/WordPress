@@ -43,6 +43,10 @@ try{
    await page.waitForFunction(()=>window.__mad4bFilterEventObserver?.().initialized);
    const ids=()=>page.locator('.jet-listing-grid__items > .jet-listing-grid__item').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('data-post-id'))));
    assert.deepEqual(await ids(),[seed.products[lang]]);
+   const selectors=()=>page.locator('.jet-listing-grid__items').evaluate(n=>[
+    n.getAttribute('data-mad4b-query-selector-state'),n.getAttribute('data-mad4b-query-selector-checked'),n.getAttribute('data-mad4b-query-selector-mismatches')
+   ]);
+   assert.deepEqual(await selectors(),['selectors_match','1','0']);
    const res=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/wp-admin/admin-ajax.php'&&new URLSearchParams(r.request().postData()??'').get('action')==='jet_smart_filters');
    await page.locator('input.jet-search-filter__input').fill(lang==='en'?'Fixture':'Producto');
    await page.locator('.jet-search-filter__submit').click();
@@ -53,6 +57,7 @@ try{
    assert.equal(native.language,lang);assert.equal(native.currency,currency);assert.equal(native.native_currency,currency);
    assert.equal(Number(native.price),seed.prices[currency]);
    assert.deepEqual(await ids(),[seed.products[lang]]);
+   assert.deepEqual(await selectors(),['selectors_match','1','0']);
    const observation=await page.evaluate(collectListingResults),events=await page.evaluate(collectFilterEvents);
    assert.equal(observation.groups.length,1);assert.equal(observation.groups[0].query_id,seed.query);
    assert.equal(compareListingIdentity(observation.groups[0]),'passed');assert.equal(compareListingResult(observation.groups[0]),'passed');
