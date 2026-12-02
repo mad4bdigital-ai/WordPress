@@ -119,8 +119,29 @@
       "priority": "P0",
       "depends_on": [],
       "acceptance": "Freeze candidate baseline; compare parent/child ancestry, inventory all worktrees read-only and reconcile concurrent commits; preserve untracked work; identify exact changed behavior.",
-      "status": "OPEN",
-      "evidence": [],
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "0ed769ccc7bfa96cf65c80cdaa8ef2ee408abf27",
+          "observed_parent_sha": "7a50e003cec82bfb056fdad6be9bd524c2efcac9",
+          "scope": "VPS workspaces within /opt/mad4b-company-transport and /tmp, depth 2",
+          "receipt_ids": [
+            "82497d9141094ee1aed5b9469f434cd3",
+            "5685f6aa57a1430787a5492f1cb2a6a1",
+            "9dfa479e351e4229be31aa32fb3096f9"
+          ],
+          "result_counts": {
+            "valid_workspaces": 48,
+            "tracked_dirty": 11,
+            "parent_commits_merged": 2,
+            "merge_conflicts": 0,
+            "disk_used_percent": 89,
+            "swap_used_mib": 7303,
+            "swap_total_mib": 8191
+          },
+          "next_action": "Classify remaining dirty workspaces and skipped markers by ancestry and semantic difference; preserve untracked files."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
@@ -132,8 +153,32 @@
         "C00"
       ],
       "acceptance": "Recover batch 78 at /tmp/mad4b-behavior-dispatch.MeFcNQ: compare remote-operation-parity, content-job-transaction-fault-runtime, delegation-owner-original-hermetic, enrollment-dispatch-runtime, managed-skills-heartbeat-runtime with candidate; apply only unabsorbed changes with regression tests (70 additions/7 deletions historical). No blind patch.",
-      "status": "OPEN",
-      "evidence": [],
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "0ed769ccc7bfa96cf65c80cdaa8ef2ee408abf27",
+          "scope": "Recovered batch 78 from cb3b3d4bb121844475126c26cb5253f0be0dadff; original preserved",
+          "receipt_ids": [
+            "633fd8c48f1b4411802e8229a81a0f04",
+            "54eb412129b242b2b63fe2f25293a5b7",
+            "e323cdcb32a349aba0cb12875137dd18",
+            "b37edd40501444bfab02d12d776f986e"
+          ],
+          "result_counts": {
+            "files": 5,
+            "additions": 70,
+            "deletions": 7,
+            "php_lint_pass": 5,
+            "functional_suites_pass": 4,
+            "delegation_cases": 56
+          },
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "independent_readback": "git ls-remote confirmed candidate; targeted test receipts exit 0",
+          "next_action": "Focused recovery passed; verify C00 and readiness/version coverage before closing. Full CI not certified."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
