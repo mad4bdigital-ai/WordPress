@@ -258,3 +258,11 @@ assert(!JSON.stringify(tracker.snapshot()).includes('secret'));
 assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[])[0].status,'unknown');
 assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
 console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');
+
+const ajaxPacket={...packet,ajax_lifecycle:{observed:3,completed:1,failed:1,blocked:1,pending:0,state:'failed'}};
+await assert.rejects(deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})})}),/ajax_observation_delivery_unverified/);
+await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetchImpl:async(url,opts)=>{
+ assert.deepEqual(JSON.parse(opts.body).ajax_lifecycle,ajaxPacket.ajax_lifecycle);
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,ajax_observation_readback:true})};
+}});
+console.log('PASS AJAX count-only evidence transport and explicit readback');

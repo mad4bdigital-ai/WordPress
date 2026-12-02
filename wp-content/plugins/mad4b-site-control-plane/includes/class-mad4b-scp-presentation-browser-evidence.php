@@ -14,6 +14,70 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
     public const COMPONENT_OPTION='mad4b_presentation_component_observations_v1';
     public const COMPONENT_CONTRACT='mad4b.presentation-component-observation.v1';
 
+    public const AJAX_OPTION='mad4b_presentation_ajax_observations_v1';
+
+    /** Count-only evidence. Never persist request URLs, headers or bodies. */
+    public static function normalize_ajax_observation(array $input): ?array {
+        $raw=$input['ajax_lifecycle']??null;$checks=$input['checks']??null;
+        if(!is_array($raw)||!is_array($checks)||!array_is_list($checks)||!$checks||count($checks)>500)return null;
+        $counts=[];
+        foreach(['observed','completed','failed','blocked','pending'] as $k){
+            if(!is_int($raw[$k]??null)||$raw[$k]<0||$raw[$k]>1000000)return null;
+            $counts[$k]=$raw[$k];
+        }
+        if($counts['observed']!==$counts['completed']+$counts['failed']+$counts['blocked']+$counts['pending'])return null;
+        $state=$counts['failed']?'failed':($counts['pending']?'pending':($counts['blocked']?'unresolved':($counts['observed']?'network_complete':'not_observed')));
+        if(($raw['state']??null)!==$state)return null;
+        $at=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+        if($at===false||$at>time()+300||$at<time()-MAD4B_SCP_Locale_Experience_Alerts::MAX_AGE)return null;
+        $first=reset($checks);
+        if(!is_array($first))return null;
+        $page=$first['page']??null;$device=$first['device']??null;
+        if(!is_string($page)||!is_string($device)||!preg_match('/^viewport-[1-9][0-9]{0,4}x[1-9][0-9]{0,4}$/D',$device))return null;
+        $origin=MAD4B_SCP_Locale_Experience_Alerts::browser_origin($page);$parts=wp_parse_url($page);
+        if($origin===''||!in_array($origin,MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),true)||
+           !is_array($parts)||isset($parts['query'])||isset($parts['fragment'])||isset($parts['user'])||isset($parts['pass']))return null;
+        $probe=false;$observed=[];
+        foreach($checks as $check){
+            if(!is_array($check)||($check['page']??null)!==$page||($check['device']??null)!==$device)return null;
+            if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete'&&($check['status']??null)==='passed')$probe=true;
+            if(($check['channel']??null)!=='ajax')continue;
+            $kind=$check['kind']??null;
+            if(!is_string($kind)||isset($observed[$kind])||($check['component']??null)!=='page')return null;
+            $observed[$kind]=$check['status']??null;
+        }
+        $expected=[];
+        if($counts['failed'])$expected['ajax_network_failure']='failed';
+        elseif($state==='network_complete')$expected['ajax_network_failure']='passed';
+        if($counts['pending']||$counts['blocked'])$expected['ajax_lifecycle_unresolved']='unknown';
+        ksort($observed);ksort($expected);
+        if(!$probe||$observed!==$expected)return null;
+        $r=$input['recheck']??[];
+        if(!is_array($r))return null;
+        $generation=$r['generation']??null;$scope=$r['scope_digest']??null;
+        if(($generation!==null&&(!is_string($generation)||!preg_match('/^[A-Za-z0-9_-]{1,128}$/D',$generation)))||
+           ($scope!==null&&(!is_string($scope)||!preg_match('/^[a-f0-9]{64}$/D',$scope)))||
+           (isset($r['page'])&&$r['page']!==$page))return null;
+        return ['contract'=>'mad4b.presentation-ajax-observation.v1','page'=>$page,'device'=>$device,'at'=>$at,
+            'generation'=>$generation,'scope_digest'=>$scope,'counts'=>$counts,'state'=>$state,'certifies_behavior'=>false];
+    }
+
+    /** Called under browser ingestion lock; exact readback, never closes a recheck. */
+    public static function store_ajax_observation(array $snapshot):bool {
+        if(!current_user_can('manage_options'))return false;
+        $key=hash('sha256',wp_json_encode([$snapshot['page'],$snapshot['device'],$snapshot['generation'],$snapshot['scope_digest']]));
+        $old=(array)get_option(self::AJAX_OPTION,[]);$next=$old;
+        if(isset($next[$key])&&(($next[$key]['at']??0)>$snapshot['at']||
+           (($next[$key]['at']??0)===$snapshot['at']&&$next[$key]!==$snapshot)))return false;
+        $next[$key]=$snapshot;
+        foreach($next as $k=>$row)if(($row['at']??0)<time()-MAD4B_SCP_Locale_Experience_Alerts::MAX_AGE)unset($next[$k]);
+        uasort($next,static fn($a,$b)=>$b['at']<=>$a['at']);
+        $next=array_slice($next,0,128,true);
+        if(($next[$key]??null)!==$snapshot)return false;
+        if($next!==$old)update_option(self::AJAX_OPTION,$next,false);
+        return (array)get_option(self::AJAX_OPTION,[])===$next;
+    }
+
     /** Normalize the diagnostic-only snapshot before any ledger writes. */
     public static function normalize_component_observation(array $input): ?array {
         $raw=$input['component_instances']??null;$checks=$input['checks']??null;

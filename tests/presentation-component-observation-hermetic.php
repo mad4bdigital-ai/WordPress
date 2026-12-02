@@ -35,3 +35,27 @@ $bad=$packet;$bad['component_instances']['instances'][0]['secret']='private';$ba
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private'),'unknown raw fields not stored');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";
+
+$GLOBALS['admin']=true;
+$ajax=$packet;
+$ajax['ajax_lifecycle']=['observed'=>3,'completed'=>1,'failed'=>1,'blocked'=>1,'pending'=>0,'state'=>'failed'];
+foreach(['ajax_network_failure'=>'failed','ajax_lifecycle_unresolved'=>'unknown'] as $kind=>$status)
+ $ajax['checks'][]=array_replace($packet['checks'][0],['channel'=>'ajax','kind'=>$kind,'status'=>$status,'component'=>'page']);
+$a=$c::normalize_ajax_observation($ajax);
+expect(is_array($a)&&$a['state']==='failed'&&!$a['certifies_behavior'],'mixed AJAX retained');
+expect($c::store_ajax_observation($a)&&$c::store_ajax_observation($a),'exact readback and replay');
+$old=$a;$old['at']--;expect(!$c::store_ajax_observation($old),'stale AJAX rejected');
+$conflict=$a;$conflict['counts']['failed']=2;expect(!$c::store_ajax_observation($conflict),'same timestamp contradiction');
+foreach(['state','observed','pending'] as $field){
+ $bad=$ajax;$bad['ajax_lifecycle'][$field]='bad';expect($c::normalize_ajax_observation($bad)===null,'invalid AJAX '.$field);
+}
+$bad=$ajax;$bad['ajax_lifecycle']['observed']=4;expect($c::normalize_ajax_observation($bad)===null,'count conservation');
+$bad=$ajax;$bad['checks'][1]['status']='passed';expect($c::normalize_ajax_observation($bad)===null,'false passing check rejected');
+$bad=$ajax;array_pop($bad['checks']);expect($c::normalize_ajax_observation($bad)===null,'missing unresolved check rejected');
+$bad=$ajax;$bad['checks'][1]['page']='https://foreign.example.invalid/';expect($c::normalize_ajax_observation($bad)===null,'mixed origin rejected');
+$bad=$ajax;$bad['checks'][1]['device']='viewport-900x900';expect($c::normalize_ajax_observation($bad)===null,'mixed device rejected');
+$bad=$ajax;$bad['ajax_lifecycle']['raw_request']='private';expect(!str_contains(json_encode($c::normalize_ajax_observation($bad)),'private'),'request content excluded');
+$none=$packet;$none['ajax_lifecycle']=['observed'=>0,'completed'=>0,'failed'=>0,'blocked'=>0,'pending'=>0,'state'=>'not_observed'];
+expect($c::normalize_ajax_observation($none)['state']==='not_observed','absence not success');
+$GLOBALS['admin']=false;expect(!$c::store_ajax_observation($a),'permission retained');
+echo "PRESENTATION_AJAX_OBSERVATION: PASS 15 count, context, privacy, replay and readback checks\n";

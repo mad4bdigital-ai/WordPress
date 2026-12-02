@@ -1061,6 +1061,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         global $wpdb;$lock='mad4b_wpml_url_jobs_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('browser_observation_ledger_busy');
         try {
+            $ajax_snapshot=null;
+            if(is_array($input)&&array_key_exists('ajax_lifecycle',$input)){
+                $ajax_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_ajax_observation($input);
+                if($ajax_snapshot===null)return new WP_Error('ajax_observation_invalid');
+            }
             $component_snapshot=null;
             if(is_array($input)&&array_key_exists('component_instances',$input)){
                 $component_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_component_observation($input);
@@ -1068,6 +1073,11 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             }
             $receipt=MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($input);
             if(is_wp_error($receipt))return $receipt;
+            if($ajax_snapshot!==null){
+                if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_ajax_observation($ajax_snapshot))
+                    return new WP_Error('ajax_observation_readback_failed');
+                $receipt['ajax_observation_readback']=true;
+            }
             if($component_snapshot!==null){
                 if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_component_observation($component_snapshot))
                     return new WP_Error('component_observation_readback_failed');
