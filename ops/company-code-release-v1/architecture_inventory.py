@@ -513,6 +513,114 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
     return report
 
 
+def search_runtime_definition_candidates(repo, commit, patterns):
+    """Immutable Git discovery shared by focused review consumers."""
+    if not re.fullmatch(r'[0-9a-f]{40}',commit):
+        raise ValueError('EXACT_COMMIT_REQUIRED')
+    if not patterns:return set()
+    args=['git','-C',str(repo),'grep','-l','-z','-i','-E']
+    for pattern in patterns:args.extend(['-e',pattern])
+    args.extend([commit,'--','wp-content/plugins','wp-content/mu-plugins'])
+    result=subprocess.run(args,capture_output=True,timeout=60)
+    if result.returncode not in (0,1):raise RuntimeError('DEPENDENCY_DISCOVERY_FAILED')
+    prefix=commit+':';hits=set()
+    for item in result.stdout.decode().split(chr(0)):
+        if not item:continue
+        if not item.startswith(prefix):raise ValueError('DEPENDENCY_DISCOVERY_SCOPE')
+        path=item[len(prefix):]
+        if path.lower().endswith('.php') and not any(p.lower() in ('test','tests','fixtures','__tests__') for p in path.split('/')[3:-1]):
+            hits.add(path)
+    return hits
+
+
+def merge_focused_inventory(source, extra):
+    if source['source_commit']!=extra['source_commit'] or source.get('scope')!='focused' or extra.get('scope')!='focused':
+        raise ValueError('FOCUSED_INVENTORY_REVISION_MISMATCH')
+    requested=set(source['requested_paths'])
+    if requested.intersection(extra['requested_paths']):
+        raise ValueError('OVERLAPPING_FOCUSED_INVENTORIES')
+    files=sorted(source['files']+extra['files'],key=lambda f:f['path'])
+    return {**source,'files':files,'gaps':source['gaps']+extra['gaps'],
+        'requested_paths':sorted(requested|set(extra['requested_paths'])),
+        'unique_blobs':len({f['blob'] for f in files}),
+        'persistent_cache_hits':source['persistent_cache_hits']+extra['persistent_cache_hits'],
+        'worker_stats':{k:source['worker_stats'].get(k,0)+extra['worker_stats'].get(k,0)
+                        for k in set(source['worker_stats'])|set(extra['worker_stats'])}}
+
+
+def callable_dependency_patterns(source, entries):
+    """Prioritize missing entry owners, then referenced class/function definitions."""
+    defined=set();classes=set()
+    for f in source['files']:
+        for row in f['observations']:
+            if row['operation'] in ('php_method_definition','php_function_definition'):defined.add(row['literal'])
+            elif row['operation']=='php_class_definition':classes.add(row['literal'])
+    def pattern(symbol, cls=False):
+        if not isinstance(symbol,str) or not symbol:return None
+        if '::' in symbol:
+            if symbol in defined:return None
+            symbol=symbol.rsplit('::',1)[0];cls=True
+        if symbol in (classes if cls else defined):return None
+        name=symbol.split(chr(92))[-1]
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',name):return None
+        return (('(class|trait|interface|enum)' if cls else 'function')+
+                r'[[:space:]]+&?[[:space:]]*'+name+r'([^A-Za-z0-9_]|$)')
+    priority={p for e in entries if (p:=pattern(e.get('symbol')))}
+    dependency=set()
+    for f in source['files']:
+        for row in f['observations']:
+            if row['operation']!='php_callable_site':continue
+            kind=row.get('call_kind')
+            if kind in ('METHOD','FUNCTION','INDIRECT','REFLECTION','SUBSCRIPTION','REST_REGISTRATION','ABILITY_REGISTRATION'):
+                p=pattern(row.get('literal'))
+            elif kind in ('CLASS_PARENT','CLASS_TRAIT','CLASS_INTERFACE','OBJECT_TYPE'):
+                p=pattern(row.get('literal'),True)
+            else:continue
+            if p:dependency.add(p)
+    return sorted(priority)+sorted(dependency-priority)
+
+
+def expand_callable_dependencies(repo, source, report, cache_dir=None, *, max_rounds=4, max_files=160, max_patterns=500):
+    """Bounded definition discovery; preserve original review target scope."""
+    if (type(max_rounds) is not int or not 0<=max_rounds<=20 or
+        type(max_files) is not int or not 1<=max_files<=5000 or
+        type(max_patterns) is not int or not 1<=max_patterns<=1000):
+        raise ValueError('INVALID_CALLABLE_DEPENDENCY_BUDGET')
+    if source.get('scope')!='focused' or source.get('source_role')=='TEST_CANDIDATE' or source['source_commit']!=report['exact_head_sha']:
+        raise ValueError('CALLABLE_DEPENDENCY_SCOPE_MISMATCH')
+    commit=source['source_commit'];initial=len(source['requested_paths'])
+    if initial>max_files:raise ValueError('INITIAL_DEPENDENCY_SCOPE_EXCEEDS_BUDGET')
+    searched=set();rounds=[];truncated=False;pending=set()
+    entries=report.get('entry_candidates',[])
+    placements={f['placement'] for f in source['files']}
+    for round_no in range(1,max_rounds+1):
+        patterns=[p for p in callable_dependency_patterns(source,entries) if p not in searched][:max_patterns]
+        if not patterns and not pending:break
+        searched.update(patterns)
+        requested=set(source['requested_paths'])
+        pending.update(search_runtime_definition_candidates(repo,commit,patterns)-requested)
+        ranked=sorted(pending,key=lambda p:('/'.join(p.split('/')[:3]) not in placements,p))
+        remaining=max_files-len(requested);selected=ranked[:remaining]
+        rounds.append({'round':round_no,'patterns':len(patterns),'candidate_files':len(pending),'added_files':len(selected)})
+        if not selected:
+            if pending:truncated=True
+            # A batch with no matches may still leave unsearched patterns.
+            if not patterns or not remaining:break
+            continue
+        extra=inventory(repo,commit,cache_dir=cache_dir,paths=selected)
+        source=merge_focused_inventory(source,extra)
+        pending.difference_update(selected)
+        if len(source['requested_paths'])>=max_files:break
+    remaining_patterns=len(set(callable_dependency_patterns(source,entries))-searched)
+    truncated=truncated or bool(pending or remaining_patterns)
+    return source,{'initial_files':initial,'requested_files':len(source['requested_paths']),
+        'added_files':len(source['requested_paths'])-initial,'rounds':rounds,
+        'searched_patterns':len(searched),'remaining_search_patterns':remaining_patterns,
+        'deferred_candidate_files':len(pending),'truncated':truncated,
+        'persistent_cache_hits':source['persistent_cache_hits'],
+        'coverage_complete':False,'authorizing':False}
+
+
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--repo',required=True,type=Path)

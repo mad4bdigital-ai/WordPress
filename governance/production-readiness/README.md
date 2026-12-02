@@ -328,3 +328,15 @@ call-site lines to the exact HEAD and records traversal budget truncation.
 This is deliberately not whole-repository call-graph coverage, branch coverage,
 assertion verification or production evidence. Neither a direct nor a
 transitive candidate closes a source-review gap.
+
+Callable review now expands the focused inventory on demand using the same
+immutable Git definition discovery and inventory merge helpers as AJAX effect
+review. Unresolved test entry owners are prioritized before additional
+callable and class/trait references. The original source-review targets do
+not change. A temporary content-addressed cache is shared by base, head,
+test and dependency extraction during evaluation. The default discovery
+budgets are 160 source files, four rounds and 500 search patterns per round;
+they are configurable with --callable-max-files, --callable-max-rounds and
+--callable-max-patterns (the original review scope is always retained).
+Deferred files, unsearched patterns and extraction failures remain visible.
+Expansion does not claim complete ownership, branch coverage or test assertions.

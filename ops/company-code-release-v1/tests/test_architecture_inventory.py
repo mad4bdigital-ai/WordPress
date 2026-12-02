@@ -279,4 +279,42 @@ class InventoryTest(unittest.TestCase):
             self.assertTrue(any(x['entry']['kind']=='REFLECTION' for x in rows['local::hidden']['transitive_candidates']))
             self.assertFalse(report['behavior_coverage_verified'])
 
+    def test_adaptive_dependency_expansion_reuses_entry_owner_and_transitive_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            prefix='wp-content/plugins/example/'
+            paths={name:prefix+name+'.php' for name in ('target','entry','middle','unrelated')}
+            bodies={'target':'<?php class Target {static function changed(){return 1;}}',
+                    'entry':'<?php class Entry {static function run(){return Middle::go();}}',
+                    'middle':'<?php class Middle {static function go(){return Target::changed();}}',
+                    'unrelated':'<?php class Other {}'}
+            for name,path in paths.items():
+                f=root/path;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(bodies[name])
+            (root/'tests').mkdir();(root/'tests/entry.php').write_text('<?php Entry::run();')
+            git('add','.');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            (root/paths['target']).write_text(bodies['target'].replace('return 1','return 2'))
+            git('add','.');git('commit','-qm','head');head=git('rev-parse','HEAD')
+            cache=root/'cache';scope=[paths['target']]
+            runtime=module.inventory(root,head,paths=scope,cache_dir=cache)
+            delta=module.callable_delta(module.inventory(root,base,paths=scope,cache_dir=cache),runtime)
+            tests=module.inventory(root,head,paths=['tests/entry.php'],test_scope=True,cache_dir=cache)
+            def candidates():return module.callable_test_candidates(delta,tests)
+            expanded,info=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache,max_files=5)
+            self.assertEqual(set(expanded['requested_paths']),{paths['target'],paths['entry'],paths['middle']})
+            self.assertEqual(info['added_files'],2)
+            self.assertFalse(info['truncated'])
+            report=module.transitive_test_candidates(candidates(),expanded)
+            self.assertEqual(len(report['items']),1)
+            self.assertEqual(report['items'][0]['state'],'TRANSITIVE_CALL_CANDIDATE')
+            self.assertEqual([e['callee'] for e in report['items'][0]['transitive_candidates'][0]['chain']],['middle::go','target::changed'])
+            self.assertFalse(report['behavior_coverage_verified'])
+            _,again=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache,max_files=5)
+            self.assertGreaterEqual(again['persistent_cache_hits'],2)
+            limited,budget=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache,max_files=2)
+            self.assertTrue(budget['truncated'])
+            self.assertEqual(len(limited['requested_paths']),2)
+            self.assertEqual(module.transitive_test_candidates(candidates(),limited)['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
+
 if __name__=='__main__': unittest.main()

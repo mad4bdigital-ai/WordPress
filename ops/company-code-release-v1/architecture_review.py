@@ -4,7 +4,7 @@ import json
 import sys
 import subprocess
 from pathlib import Path
-from architecture_inventory import inventory
+from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
 from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
@@ -85,17 +85,7 @@ def expand_ajax_dependencies(repo, commit, source, catalog, hooks, cache_dir=Non
         if len(patterns)>500:
             patterns=patterns[:500];truncated=True
         searched.update(patterns)
-        args=['git','-C',str(repo),'grep','-l','-z','-i','-E']
-        for pattern in patterns:args.extend(['-e',pattern])
-        args.extend([commit,'--','wp-content/plugins','wp-content/mu-plugins'])
-        result=subprocess.run(args,capture_output=True,timeout=60)
-        if result.returncode not in (0,1):raise RuntimeError('DEPENDENCY_DISCOVERY_FAILED')
-        prefix=commit+':'; hits=set()
-        for item in result.stdout.decode().split(chr(0)):
-            if not item:continue
-            if not item.startswith(prefix):raise ValueError('DEPENDENCY_DISCOVERY_SCOPE')
-            path=item[len(prefix):]
-            if path.lower().endswith('.php') and not any(p.lower() in ('test','tests','fixtures','__tests__') for p in path.split('/')[3:-1]):hits.add(path)
+        hits=search_runtime_definition_candidates(repo,commit,patterns)
         pending=sorted(hits-requested); remaining=max(0,max_files-len(requested))
         if len(pending)>remaining:truncated=True
         selected=pending[:remaining]
@@ -103,11 +93,7 @@ def expand_ajax_dependencies(repo, commit, source, catalog, hooks, cache_dir=Non
         if not selected:break
         extra=inventory(repo,commit,cache_dir=cache_dir,paths=selected)
         requested.update(selected)
-        source={**source,'files':sorted(source['files']+extra['files'],key=lambda f:f['path']),
-            'gaps':source['gaps']+extra['gaps'],'requested_paths':sorted(requested),
-            'unique_blobs':len({f['blob'] for f in source['files']+extra['files']}),
-            'persistent_cache_hits':source['persistent_cache_hits']+extra['persistent_cache_hits'],
-            'worker_stats':{k:source['worker_stats'].get(k,0)+extra['worker_stats'].get(k,0) for k in set(source['worker_stats'])|set(extra['worker_stats'])}}
+        source=merge_focused_inventory(source,extra)
         graph=build_graph(source,catalog)
         effects=review_ajax_effects(graph,hooks,observed_targets=observed_targets)
         if len(requested)>=max_files:break
