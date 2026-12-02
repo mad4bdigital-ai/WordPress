@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B SEO Opportunities
  * Description: Site-wide review-only SEO opportunity intelligence. No automatic content jobs or publication.
- * Version: 0.1.0-staging
+ * Version: 0.1.1
  * Requires PHP: 8.0
  */
 defined('ABSPATH') || exit;
