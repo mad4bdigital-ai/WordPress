@@ -10509,6 +10509,21 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-native-term-policy-browser",
+      "semantic_unit": "Native destination term policy synthetic fixture, browser observation and independent readback.",
+      "revert_boundary": "Synthetic term listing evidence and its regression; preserve native provider ownership and production data.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tests/fixtures/native-filter-e2e/seed-term-policy.php",
+        "tests/fixtures/native-filter-e2e/term-policy-browser-fixture.php",
+        "tests/fixtures/native-filter-e2e/term-policy-evidence-readback.php",
+        "tools/browser-acceptance/test-native-term-policy-e2e.mjs"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
