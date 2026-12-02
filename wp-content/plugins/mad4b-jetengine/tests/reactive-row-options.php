@@ -72,3 +72,44 @@ $stored_meta=[];check($c::guard_add(null,10,'rows',[['name'=>'10','type'=>'10']]
 $stored_meta=[$old,$old];check($c::guard_update(null,10,'rows',$old,'')===false,'ambiguous duplicate storage held');
 $contracts=[$base,$base];$stored_meta=[$old];
 check($c::guard_update(null,10,'rows',$reordered,'')===false,'blocked graph rejects changed group');
+
+// Native schema format discovery and projection without data rewriting.
+function jet_engine(){return (object)['meta_boxes'=>$GLOBALS['native_manager']];}
+$native_manager=new class {
+    public array $fields=[];
+    public function get_meta_fields_for_object($type){return $this->fields;}
+};
+$native_schema=['type'=>'repeater','name'=>'rows','repeater_save_separate'=>true,'repeater-fields'=>[['name'=>'name','type'=>'posts'],['name'=>'type','type'=>'checkbox','is_array'=>true]]];
+$native_manager->fields=[$native_schema];
+$codec=MAD4B_JetEngine_Choice_Storage_Codec_V1::class;
+check($codec::native_formats('fixture',$base)===['selector'=>'scalar','field'=>'list','separate_projection'=>true],'native separate projection and checkbox list discovered');
+check($codec::format(['type'=>'select','is_multiple'=>'true'])==='list','multi select format');
+check($codec::format(['type'=>'checkbox','is_array'=>'false'])==='boolean_map','checkbox map format');
+check($codec::format(['type'=>'radio'])==='scalar','radio format');
+check($codec::format(['type'=>'checkbox','is_array'=>'unknown'])===null,'unknown flag rejected');
+check($codec::keys(['31','10'],'list')===['10','31'],'list comparison canonical only');
+check($codec::keys(['31'=>'true','92'=>'false'],'boolean_map')===['31'],'checkbox active flags only');
+check($codec::keys(['31'=>'unexpected'],'boolean_map')===null,'unknown checkbox flag rejected');
+check($codec::keys(['31','31'],'list')===null,'duplicate list selection rejected');
+check($codec::keys(['a'=>'31'],'list')===null,'map not interpreted as list');
+$native_manager->fields=[$native_schema,$native_schema];
+check($codec::native_formats('fixture',$base)===null,'duplicate actual registry definitions not collapsed');
+$native_manager->fields=[$native_schema];
+$contracts=[array_replace($base,['native_schema'=>true,'resolver'=>static fn()=>['state'=>'RESOLVED','options'=>[['key'=>'31'],['key'=>'92']]]])];
+$multi=[['name'=>'10','type'=>['31','92']]];
+check($c::validate_rows(10,'rows',[],$multi)===true,'native checkbox list validates all keys');
+check($c::validate_rows(10,'rows',[] ,[['name'=>'10','type'=>['31','99']]])->code==='row_context_save_choice_invalid','one invalid choice rejects whole changed list');
+check($c::validate_rows(10,'rows',$multi,[['name'=>'10','type'=>['92','31']]])===true,'list reorder semantically equal');
+check($c::validate_rows(10,'rows',$multi,false)===true,'native false clear accepted');
+$native_manager->fields[0]['repeater-fields'][1]['is_array']=false;
+check($c::validate_rows(10,'rows',[],[['name'=>'10','type'=>['31'=>'true','92'=>'false']]])===true,'native checkbox map validated');
+check($c::validate_rows(10,'rows',[],[['name'=>'10','type'=>['99'=>'true']]])->code==='row_context_save_choice_invalid','active invalid map value rejected');
+$native_manager->fields=[];
+check($c::validate_rows(10,'rows',[],$multi)->code==='row_context_native_storage_unresolved','missing current definition not guessed');
+$native_manager->fields=[$native_schema];
+function wp_die($message,$title,$args){throw new RuntimeException('native_preflight_rejected');}
+$stored_meta=[];$rejected=false;
+try{$c::native_preflight(10,'rows',[['name'=>'10','type'=>['99']]]);}catch(RuntimeException $e){$rejected=$e->getMessage()==='native_preflight_rejected';}
+check($rejected,'native preflight rejects before projection');
+$c::native_preflight(10,'rows',$multi);
+check($c::guard_update(null,10,'rows',$multi,'')===null,'exact validated native payload accepted');

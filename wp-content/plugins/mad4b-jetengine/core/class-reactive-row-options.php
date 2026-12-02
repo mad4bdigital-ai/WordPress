@@ -1,14 +1,17 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__.'/class-choice-storage-codec.php';
 /** Native single-select repeater enhancement; registered contracts are server-owned. */
 final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
     const ACTION='mad4b_jetengine_row_options';
+    private static array $native_preflight=[];
     public static function boot(): void {
         add_action('admin_enqueue_scripts',[self::class,'enqueue']);
         add_filter('jet-engine/meta-fields/field/args',[self::class,'prepare'],99,3);
         add_action('wp_ajax_'.self::ACTION,[self::class,'ajax']);
         add_filter('update_post_metadata',[self::class,'guard_update'],PHP_INT_MAX,5);
         add_filter('add_post_metadata',[self::class,'guard_add'],PHP_INT_MAX,5);
+        add_action('cx_post_meta/before_save',[self::class,'attach_native_preflight'],10,3);
     }
     private static function id($v): int {
         return (is_int($v)||is_string($v)) && preg_match('/^[1-9][0-9]*$/D',(string)$v) && (string)(int)$v===(string)$v ? (int)$v : 0;
@@ -51,9 +54,9 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
     private static function scalar_value($value): ?string {
         return is_string($value)||is_int($value)?(string)$value:null;
     }
-    private static function row_pair(array $row,array $contract): ?array {
-        $a=self::scalar_value($row[$contract['selector']]??'');
-        $b=self::scalar_value($row[$contract['field']]??'');
+    private static function row_pair(array $row,array $contract,array $formats): ?array {
+        $a=MAD4B_JetEngine_Choice_Storage_Codec_V1::keys($row[$contract['selector']]??'',$formats['selector']);
+        $b=MAD4B_JetEngine_Choice_Storage_Codec_V1::keys($row[$contract['field']]??'',$formats['field']);
         return $a===null||$b===null?null:[$a,$b];
     }
     /**
@@ -64,23 +67,33 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
     public static function validate_rows(int $owner,string $group,$before,$after) {
         $registry=self::registry($owner);
         if(!isset($registry['guarded_groups'][$group])||$before===$after)return true;
+        // Native CX clears the repeater with false; WordPress may expose it as an empty string.
+        if($before===false||$before==='')$before=[];
+        if($after===false||$after==='')$after=[];
         if(!is_array($before)||!is_array($after))return new WP_Error('row_context_storage_shape_unresolved');
         foreach($registry['blocked'] as $key=>$reason)
             if(str_starts_with($key,$group.'/'))return new WP_Error('row_context_dependency_graph_unresolved');
         foreach($registry['contracts'] as $contract){
             if($contract['group']!==$group||($contract['validate_save']??false)!==true||($contract['storage']??null)!=='native_repeater_array')continue;
+            // Older server contracts retain their scalar contract. Native-schema
+            // contracts must resolve the actual provider definition at save time.
+            $formats=($contract['native_schema']??false)===true
+                ? MAD4B_JetEngine_Choice_Storage_Codec_V1::native_formats($contract['owner_type'],$contract)
+                : ['selector'=>'scalar','field'=>'scalar'];
+            if($formats===null||$formats['selector']!=='scalar')return new WP_Error('row_context_native_storage_unresolved');
             $prior=[];
             foreach($before as $row){
-                if(!is_array($row)||($pair=self::row_pair($row,$contract))===null)return new WP_Error('row_context_storage_shape_unresolved');
+                if(!is_array($row)||($pair=self::row_pair($row,$contract,$formats))===null)return new WP_Error('row_context_storage_shape_unresolved');
                 $key=serialize($pair);$prior[$key]=($prior[$key]??0)+1;
             }
             $domains=[];
             foreach($after as $row){
-                if(!is_array($row)||($pair=self::row_pair($row,$contract))===null)return new WP_Error('row_context_storage_shape_unresolved');
+                if(!is_array($row)||($pair=self::row_pair($row,$contract,$formats))===null)return new WP_Error('row_context_storage_shape_unresolved');
                 $key=serialize($pair);
                 if(!empty($prior[$key])){--$prior[$key];continue;}
-                [$selected,$value]=$pair;
-                if($value==='')continue; // Clearing a value never assigns another.
+                [$selectors,$values]=$pair;
+                if(!$values)continue;
+                $selected=$selectors[0]??''; // Clearing a value never assigns another.
                 if(!self::id($selected)||!current_user_can('edit_post',$owner))return new WP_Error('row_context_save_denied');
                 if(!isset($domains[$selected])){
                     try{$result=($contract['resolver'])($owner,[$contract['selector']=>$selected]);}
@@ -95,14 +108,41 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
                     }
                     $domains[$selected]=$keys;
                 }
-                if(!isset($domains[$selected][$value]))return new WP_Error('row_context_save_choice_invalid');
+                foreach($values as $value)if(!isset($domains[$selected][$value]))return new WP_Error('row_context_save_choice_invalid');
             }
         }
         return true;
     }
+    /** CX validates the sanitized whole group before writing separate projections. */
+    public static function attach_native_preflight($owner,$post,$provider): void {
+        $owner=(int)$owner;
+        if(!current_user_can('edit_post',$owner))return;
+        foreach(self::registry($owner)['guarded_groups'] as $group=>$unused){
+            add_action('cx_post_meta/before_save_meta/'.$group,static function($id,$value,$key,$field,$instance)use($owner,$group,$provider){
+                if((int)$id!==$owner||$key!==$group||$instance!==$provider)return;
+                self::native_preflight($owner,$group,$value);
+            },PHP_INT_MAX,5);
+        }
+    }
+    public static function native_preflight(int $owner,string $group,$value): void {
+        $stored=get_post_meta($owner,$group,false);
+        $result=is_array($stored)&&count($stored)<=1
+            ? self::validate_rows($owner,$group,$stored[0]??[],$value)
+            : new WP_Error('row_context_storage_ambiguous');
+        if(is_wp_error($result)){
+            do_action('mad4b/jetengine/reactive_row_save_rejected',$owner,$group,$result->get_error_code());
+            wp_die('Dependent field validation failed. The affected repeater was not saved.','Invalid dependent choices',['response'=>422,'back_link'=>true]);
+            return;
+        }
+        self::$native_preflight[$owner][$group]=hash('sha256',serialize($value));
+    }
     private static function guard($check,int $owner,string $group,$value,bool $adding){
         if($check===false)return false;
         if(!isset(self::registry($owner)['guarded_groups'][$group]))return $check;
+        if(!$adding&&isset(self::$native_preflight[$owner][$group])){
+            $receipt=self::$native_preflight[$owner][$group];unset(self::$native_preflight[$owner][$group]);
+            if(hash_equals($receipt,hash('sha256',serialize($value))))return $check;
+        }
         $existing=get_post_meta($owner,$group,false);
         if(!is_array($existing)||count($existing)>1||($adding&&count($existing)))
             $result=new WP_Error('row_context_storage_ambiguous');
@@ -152,7 +192,7 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
         $contracts=self::contracts($owner);if(!$contracts)return;
         $public=[];
         foreach($contracts as $key=>$r)$public[]=['key'=>$key,'group'=>$r['group'],'field'=>$r['field'],'selector'=>$r['selector']];
-        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.3',true);
+        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.4',true);
         wp_localize_script('mad4b-reactive-row-options','MAD4BReactiveRowOptions',['url'=>admin_url('admin-ajax.php'),'action'=>self::ACTION,'nonce'=>wp_create_nonce(self::ACTION),'owner'=>$owner,'contracts'=>$public]);
     }
     public static function resolve(int $owner,string $key,$selected) {
