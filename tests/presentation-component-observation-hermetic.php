@@ -263,3 +263,33 @@ expect($c::normalize_component_observation($index)['filter_indexer']['complete']
 $index['component_instances']['filter_indexer']['pending_filters']=1;
 expect($c::normalize_component_observation($index)===null,'pending-only filter cannot have observed counts');
 echo "PRESENTATION_FILTER_INDEXER: PASS applied counter parity, privacy and inconsistent receipts\n";
+
+$fragment=$batch;
+$fragment['component_instances']['listing_results']['initial']=false;
+$fragment['component_instances']['listing_results']['lazy']=['pending'=>0,'complete'=>true];
+$fg=&$fragment['component_instances']['listing_results']['groups'][0];
+$fg['page_context']['render_page']=1;
+$fg['pagination']=['native_page'=>1,'native_pages'=>4,'actual_page'=>2,'actual_pages'=>4];
+$fg['fragment_context']=['marked_items'=>1,'invalid_items'=>0,'complete'=>true,'groups'=>[
+ ['ordinal'=>1,'page'=>2,'query'=>17,'pages'=>4,'runs'=>1,'marker_conflicts'=>0,
+  'result_count'=>1,'static_count'=>0,'identity_qualified_count'=>1,'identity_mismatch_count'=>0,
+  'loop_count'=>1,'conflicting_loop_counts'=>false]
+]];
+$fragment['checks'][]=array_replace($fragment['checks'][1],['kind'=>'native_listing_pagination_parity','status'=>'unknown']);
+$fragment['checks'][]=array_replace($fragment['checks'][1],['kind'=>'native_listing_fragment_integrity','status'=>'passed']);
+$r=$c::normalize_component_observation($fragment)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['fragment_context']['status']==='passed'&&!$r['groups'][0]['fragment_context']['certifies_cumulative_scope']&&$r['groups'][0]['status']==='unknown','fragment parity does not certify cumulative coverage');
+unset($fg);
+foreach([['runs',2,null],['query',999,'failed'],['page',3,'unknown'],['pages',5,'unknown'],['identity_mismatch_count',1,'failed'],['loop_count',2,'failed']] as [$key,$value,$expected]){
+ $bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0][$key]=$value;
+ $r=$c::normalize_component_observation($bad);
+ if($expected===null){expect($r===null,'impossible fragment '.$key);continue;}
+ expect(!$r['listing_results']['complete']&&$r['listing_results']['groups'][0]['fragment_context']['status']===$expected,'independent fragment verdict '.$key);
+ $bad['checks'][4]['status']=$expected;
+ expect($c::normalize_component_observation($bad)['listing_results']['complete'],'consistent fragment diagnostic '.$key);
+}
+$bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['marked_items']=2;
+expect($c::normalize_component_observation($bad)===null,'fragment count conservation');
+$bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['token']='private-token';
+expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private-token'),'raw token excluded');
+echo "PRESENTATION_NATIVE_FRAGMENT_INTEGRITY: PASS server parity, forged verdicts, counts and privacy\n";

@@ -272,7 +272,7 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination,compareListingFragments} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -557,3 +557,35 @@ try{
  assert.equal(filterIndexerStatus(collectFilterIndexerState()),'not_applicable');
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native applied index counts, zero, option labels, stale global index and ambiguous counters');
+
+const fragMarkers={...pageMarkers,'data-page':'3','data-mad4b-listing-render-page':'1','data-mad4b-native-pages':'4'};
+const frag=(page,pos,id,token,query='17',pages='4')=>item('result','1',false,{
+ 'data-mad4b-listing-item-page':String(page),'data-mad4b-listing-item-query':query,
+ 'data-mad4b-listing-fragment':token,'data-mad4b-listing-fragment-pages':pages,
+ 'data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),
+ 'data-mad4b-listing-identity-kind':'post','data-post-id':String(id),'data-mad4b-listing-source-match':'1'
+});
+const fa='a'.repeat(32),fb='b'.repeat(32),fc='c'.repeat(32);
+const baseItem=batchItem(1,1,11,'1');
+const fragmentRows=[
+ [baseItem,frag(2,1,22,fa),frag(3,1,33,fb)],
+ [baseItem,frag(2,1,22,fa),frag(2,1,23,fb)],
+ [baseItem,frag(2,1,22,fa),frag(2,1,22,fa)],
+ [baseItem,frag(3,1,33,fb),frag(2,1,22,fa)],
+ [baseItem,frag(3,1,33,fb)],
+ [baseItem,frag(2,1,22,fa,'999')],
+ [baseItem,frag(2,1,22,'bad')],
+ [baseItem,frag(2,1,22,fa),frag(3,1,33,fb),frag(2,1,22,fa)],
+ [baseItem,frag(2,1,22,fa),frag(3,1,33,fb),batchItem(4,1,44,'1')],
+ [baseItem,frag(2,1,22,fa,'17','5')],
+ [baseItem]
+];
+globalThis.document={querySelectorAll:()=>fragmentRows.map(items=>listingGrid(fragMarkers,items))};
+try{
+ const rows=collectListingResults().groups;
+ assert.deepEqual(rows.map(x=>compareListingFragments(x)),['passed','failed','failed','failed','unknown','failed','unknown','failed','unknown','unknown','not_observed']);
+ assert.equal(compareListingFragments(rows[0],false),'unknown');
+ assert(!JSON.stringify(rows).includes(fa));
+ assert.equal(rows[7].fragment_context.groups[0].runs,2);
+}finally{delete globalThis.document;}
+console.log('PASS local fragment correlation, duplicate batches, replay, order, missing pages, foreign query, bounds and privacy');

@@ -285,12 +285,73 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,'certifies_filter_behavior'=>false];
     }
 
+    /** Verify the bounded DOM fragment inventory independently of the browser's verdict. */
+    private static function normalize_listing_fragments($raw,array $row,bool $settled): ?array {
+        if(!is_array($raw)||!is_bool($raw['complete']??null)||!is_array($raw['groups']??null)||
+            !array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
+        $total=$row['result_count']+$row['static_count']+$row['unqualified_count'];
+        foreach(['marked_items','invalid_items'] as $k)
+            if(!is_int($raw[$k]??null)||$raw[$k]<0||$raw[$k]>$total)return null;
+        if(!$raw['marked_items']||$raw['invalid_items']>$raw['marked_items'])return null;
+        $groups=[];$results=0;$static=0;$seen=[];$failed=false;
+        $previous=$row['page_context']['render_page']??null;$base=$previous;
+        $uncertain=$previous===null||$row['unqualified_count']>0||($row['page_context']['unmarked_items']??0)>0;
+        foreach($raw['groups'] as $i=>$g){
+            if(!is_array($g)||($g['ordinal']??null)!==$i+1)return null;
+            $b=['ordinal'=>$i+1];
+            foreach(['page','query','pages','runs','marker_conflicts','result_count','static_count','identity_qualified_count','identity_mismatch_count'] as $k){
+                $v=$g[$k]??null;
+                $min=in_array($k,['page','query','pages','runs'],true)?1:0;
+                $max=in_array($k,['page','pages'],true)?1000000:9007199254740991;
+                if(!is_int($v)||$v<$min||$v>$max)return null;
+                $b[$k]=$v;
+            }
+            $n=$b['result_count']+$b['static_count'];
+            if(!$n||$b['runs']>$n||$b['marker_conflicts']>$n||
+               $b['identity_mismatch_count']>$b['identity_qualified_count']||$b['identity_qualified_count']>$b['result_count'])return null;
+            if(!array_key_exists('loop_count',$g)||($g['loop_count']!==null&&(!is_int($g['loop_count'])||$g['loop_count']<0||$g['loop_count']>9007199254740991))||
+               !is_bool($g['conflicting_loop_counts']??null)||($g['conflicting_loop_counts']!==($g['loop_count']===null)))return null;
+            $b['loop_count']=$g['loop_count'];$b['conflicting_loop_counts']=$g['conflicting_loop_counts'];
+            $results+=$b['result_count'];$static+=$b['static_count'];
+            if($results>$row['result_count']||$static>$row['static_count'])return null;
+            $page=$b['page'];
+            if($b['runs']!==1||$b['marker_conflicts']||$b['query']!==$row['query_id']||$page>$b['pages']||isset($seen[$page])||
+               $b['conflicting_loop_counts']||$b['result_count']!==$b['loop_count']||$b['identity_mismatch_count']||
+               ($previous!==null&&$page<=$previous))$failed=true;
+            if($previous===null||$page!==$previous+1||$b['identity_qualified_count']!==$b['result_count']||!$b['result_count']||
+               ($row['pagination']['native_pages']??null)!==$b['pages'])$uncertain=true;
+            $seen[$page]=true;$previous=$page;$groups[]=$b;
+        }
+        $batches=$row['page_context']['batches']??null;
+        if(!is_array($batches))$uncertain=true;
+        else {
+            $by_page=array_column($batches,null,'page');
+            if(!isset($by_page[$base]))$uncertain=true;
+            foreach($batches as $b){
+                if($b['page']===$base)continue;
+                $matches=array_filter($groups,static fn($g)=>$g['page']===$b['page']&&$g['result_count']===$b['result_count']&&$g['static_count']===$b['static_count']);
+                if(!$matches)$uncertain=true;
+            }
+            foreach($groups as $g){
+                $b=$by_page[$g['page']]??null;
+                if(!$b||$b['result_count']!==$g['result_count']||$b['static_count']!==$g['static_count'])$uncertain=true;
+            }
+        }
+        $accounted=$results+$static+$raw['invalid_items'];
+        if($accounted>$raw['marked_items']||($raw['complete']&&$accounted!==$raw['marked_items']))return null;
+        $status='unknown';
+        if($settled&&$raw['complete']&&!$raw['invalid_items']&&$row['query_id']!==null&&$row['query_id']===$row['marker_query_id'])
+            $status=$failed?'failed':($uncertain||!$groups?'unknown':'passed');
+        return ['marked_items'=>$raw['marked_items'],'invalid_items'=>$raw['invalid_items'],'complete'=>$raw['complete'],
+            'groups'=>$groups,'status'=>$status,'certifies_cumulative_scope'=>false,'certifies_filter_generation'=>false];
+    }
+
     private static function normalize_listing_results($raw,array $checks): ?array {
         if(!is_array($raw)||($raw['contract']??null)!=='mad4b.listing-result-observation.v1'||
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
             !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
         $groups=[];$complete=$raw['complete'];
-        $observed=[];$identities=[];$paginations=[];$lazy_checks=[];
+        $observed=[];$identities=[];$paginations=[];$fragments=[];$lazy_checks=[];
         foreach($checks as $check){
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
                 $observed[$check['component']??''][]=$check['status']??null;
@@ -298,6 +359,8 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 $identities[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_pagination_parity')
                 $paginations[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_fragment_integrity')
+                $fragments[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_lazy_pending')
                 $lazy_checks[]=$check['status']??null;
         }
@@ -412,6 +475,12 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 }
                 if(($paginations[$component]??[])!==($pagination==='not_applicable'?[]:[$pagination]))$complete=false;
             }
+            if(array_key_exists('fragment_context',$row)){
+                $fragment=self::normalize_listing_fragments($row['fragment_context'],$clean,$raw['settled']);
+                if($fragment===null)return null;
+                $clean['fragment_context']=$fragment;
+                if(($fragments[$component]??[])!==[$fragment['status']])$complete=false;
+            }elseif(isset($fragments[$component]))$complete=false;
             $groups[]=$clean+['status'=>$status,'identity_status'=>$identity,'pagination_status'=>$pagination];
         }
         return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
