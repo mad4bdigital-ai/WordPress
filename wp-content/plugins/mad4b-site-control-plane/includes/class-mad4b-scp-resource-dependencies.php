@@ -476,17 +476,56 @@ final class MAD4B_SCP_Resource_Dependencies {
 	}
 	/** Reverse definition-reference projection; never executes a query,
 	 * expands a dynamic expression or infers affected result membership. */
+	/** Match only registered, physically observed instance targets.
+	 * Table-level readership is broader than field/row impact. Shared
+	 * relation tables intentionally retain all observed relation owners.
+	 */
+	private static function sql_storage_edges(array &$edges,string $from,array $dependencies,array $families,array $nodes,array $slugs):void {
+		foreach($dependencies as $dep){
+			if(($dep['kind']??null)!=='sql_table_candidate')continue;
+			foreach($families as $f){
+				$physical=$f['physical_storage_observation']??[];
+				foreach($physical['targets']??[] as $t){
+					if(($t['state']??null)!=='TABLE_OBSERVED'||($t['table']??null)!==$dep['key'])continue;
+					$selector=$t['selector']??[];$role=$t['role']??null;$family=$f['family']??null;
+					$kind=null;$reference=null;$mode='slug';
+					if($family==='content_type'&&$role==='content_rows'){
+						$kind='content_type';$reference=$selector['instance']??null;
+						if(!is_string($reference)||$reference==='')continue;
+						$matches=$slugs[$kind][$reference]??[];
+						if(count($matches)!==1||$matches[0]!==$kind.':'.($selector['definition_id']??''))continue;
+					}elseif($family==='post_type'&&$role==='custom_metadata_rows'&&($selector['object_type']??null)==='post'&&
+						($selector['binding_observation']['state']??null)==='MATCHING_NATIVE_OWNER_FIELD_DECLARATION'){
+						$kind='post_type';$reference=$selector['object_slug']??null;
+						if(!is_string($reference)||count($slugs[$kind][$reference]??[])!==1)continue;
+					}elseif($family==='relation'&&in_array($role,['relation_edges','relation_metadata'],true)){
+						$kind='relation';$reference=$selector['relation_id']??null;$mode='id';
+						if(!isset($nodes[$kind.':'.$reference]))continue;
+					}else continue;
+					$n=count($edges);
+					self::edge($edges,$from,$kind,$mode,$reference,'sql.'.$dep['path'],'query_physical_table_owner_candidate');
+					if(count($edges)>$n)$edges[$n]['storage_observation']=['table'=>$t['table'],'role'=>$role,
+						'physical_observation_sha256'=>$physical['observation_sha256'],'row_impact_verified'=>false];
+				}
+			}
+		}
+	}
 	private static function project_consumers(array $nodes,array $edges,array $declarations):array {
 		$seeds=[];$reverse=[];$blockers=[];$found=[];$pending=[];$sources=[];
 		$families=['posts'=>'post_type','terms'=>'taxonomy','cct'=>'content_type'];
 		foreach($declarations as $decl){
+			if(is_string($decl)&&preg_match('/^relation::([1-9][0-9]{0,9})$/D',$decl,$m)){
+				$key='relation:'.$m[1];
+				if(!isset($nodes[$key])){$blockers['relation_seed_missing']=true;continue;}
+				$seeds[$key]=true;continue;
+			}
 			if(!is_string($decl)||!preg_match('/^(posts|terms|cct)::([a-z0-9_-]{1,80})$/D',$decl,$m)){$blockers['unsupported_declaration']=true;continue;}
 			$seeds[$families[$m[1]].':'.$m[2]]=true;
 		}
 		foreach($edges as $e){
 			if(($e['state']??null)==='local_identity_resolved'&&isset($nodes[$e['to']],$nodes[$e['from']]))$reverse[$e['to']][]=$e;
 			$key=($e['target_family']??'').':'.($e['reference']??'');
-			if(($e['selector']??null)!=='slug'||!isset($seeds[$key]))continue;
+			if(!isset($seeds[$key])||(($e['selector']??null)!=='slug'&&!(($e['selector']??null)==='id'&&($e['target_family']??null)==='relation')))continue;
 			if(!in_array($e['state'],['local_identity_resolved','registered_wordpress_object_outside_inventory'],true)){$blockers['ambiguous_or_missing_seed_reference']=true;continue;}
 			if(!isset($nodes[$e['from']]))continue;
 			$sources[$key]=true;
@@ -845,6 +884,16 @@ final class MAD4B_SCP_Resource_Dependencies {
 				if ( 'posts' === $type && empty( $dynamic['post_type'] ) ) foreach ( (array) ( $b['post_type'] ?? array() ) as $i=>$v ) self::edge( $edges, $key, 'post_type', 'slug', $v, 'posts.post_type.' . $i, 'query_post_type_control' );
 				if ( 'terms' === $type && empty( $dynamic['taxonomy'] ) ) foreach ( (array) ( $b['taxonomy'] ?? array() ) as $i=>$v ) self::edge( $edges, $key, 'taxonomy', 'slug', $v, 'terms.taxonomy.' . $i, 'query_taxonomy_control' );
 				if ( 'posts' === $type && empty( $dynamic['tax_query'] ) ) foreach ( (array) ( $b['tax_query'] ?? array() ) as $i=>$v ) if ( is_array( $v ) ) self::edge( $edges, $key, 'taxonomy', 'slug', $v['taxonomy'] ?? '', 'posts.tax_query.' . $i . '.taxonomy', 'query_tax_clause_control' );
+				if ( in_array($type,['custom-content-type','repeater','sql'],true) ) {
+					require_once __DIR__.'/class-mad4b-scp-query-cache-dependencies.php';
+					$projected=MAD4B_SCP_Query_Cache_Dependencies::project($r,$expression_registry);
+					if(is_wp_error($projected))return $projected;
+					foreach($projected['dependencies'] as $dep)
+						if($dep['kind']==='cct'&&in_array($dep['path'],['content_type','custom_content_type_field'],true))
+							self::edge($edges,$key,'content_type','slug',$dep['key'],$type.'.'.$dep['path'],'query_cct_source_candidate');
+					if($type==='sql')self::sql_storage_edges($edges,$key,$projected['dependencies'],$registry['families'],$nodes,$slugs);
+
+				}
 				if ( 'merged-query' === $type && empty( $dynamic['queries'] ) ) foreach ( (array) ( $b['queries'] ?? array() ) as $i=>$v ) if ( is_array( $v ) ) self::edge( $edges, $key, 'query', 'id', $v['query_id'] ?? '', 'merged-query.queries.' . $i . '.query_id', 'merged_query_member' );
 			}
 			$coverage['query'] = 'selected_native_definition_references';

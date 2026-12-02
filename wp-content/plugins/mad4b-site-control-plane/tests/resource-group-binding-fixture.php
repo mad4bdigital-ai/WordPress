@@ -1891,4 +1891,120 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  }
  $observer->close();
 }
+// Structured SQL source observations and native CCT definition consumers.
+require_once '/package/includes/class-mad4b-scp-query-cache-dependencies.php';
+$registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+$project=static fn($id,$type,$base,$dynamic=[])=>MAD4B_SCP_Query_Cache_Dependencies::project(['id'=>$id,'args'=>serialize(['query_type'=>$type,$type=>$base,'__dynamic_'.$type=>$dynamic])],$registry);
+$sql=$project(901,'sql',['table'=>'fixture_source','use_join'=>true,'join_tables'=>[['table'=>'fixture_join'],['table'=>'fixture_join']]]);
+check(array_column($sql['dependencies'],'key')===['fixture_source','fixture_join','fixture_join']&&!$sql['activation_qualified'],'structured SQL table and repeated join candidates');
+check(MAD4B_SCP_Query_Cache_Dependencies::affected([$sql],'sql_table_candidate','fixture_join')['observed_query_ids']===['901'],'join dependency deduplicated by query identity');
+$off=$project(902,'sql',['table'=>'fixture_source','use_join'=>false,'join_tables'=>[['table'=>'fixture_join']]]);
+check(array_column($off['dependencies'],'key')===['fixture_source'],'disabled join not projected');
+$advanced=$project(903,'sql',['table'=>'fixture_source','advanced_mode'=>true,'manual_query'=>'SELECT * FROM {prefix}fixture_other','count_query'=>'SELECT COUNT(*) FROM {prefix}fixture_count']);
+check(!$advanced['dependencies']&&in_array('advanced_sql_dependency_review',$advanced['review'],true),'advanced SQL and count query not guessed');
+$dynamic=$project(904,'sql',['table'=>'fixture_source','use_join'=>true,'join_tables'=>[['table'=>'fixture_join']]],['table'=>'%dynamic_table%','join_tables'=>['x'=>'%dynamic_join%']]);
+check(!array_filter($dynamic['dependencies'],static fn($d)=>$d['kind']==='sql_table_candidate')&&in_array('sql_join_context_review',$dynamic['review'],true),'dynamic tables not projected as fixed identity');
+$invalid=$project(905,'sql',['table'=>'other_schema.fixture_source']);
+check(!$invalid['dependencies']&&in_array('sql_table_unresolved',$invalid['review'],true),'nonlocal table expression not projected');
+$dynCct=$project(906,'custom-content-type',['content_type'=>'fixture_rows'],['content_type'=>'%current_type%']);
+check(!array_filter($dynCct['dependencies'],static fn($d)=>$d['kind']==='cct'),'dynamic override suppresses literal CCT selector');
+$module=\Jet_Engine\Modules\Custom_Content_Types\Module::instance();
+$data=$module->manager->data;
+$data->set_request(['name'=>'Fixture cache consumers','slug'=>'fixture_cache_consumers','args'=>[],'meta_fields'=>[]]);
+$cctId=$data->create_item(false);
+check(ctype_digit((string)$cctId)&&(int)$cctId>0,'native CCT definition stored');
+$data->reset_raw_cache();
+$queryManager=\Jet_Engine\Query_Builder\Manager::instance();
+$cctQueryManager=\Jet_Engine\Modules\Custom_Content_Types\Query_Builder\Manager::instance();
+if(!isset($queryManager->editor->get_types()['custom-content-type']))$cctQueryManager->register_editor_component($queryManager->editor);
+check(isset($queryManager->editor->get_types()['custom-content-type']),'native CCT query editor registered');
+$cacheQuery=fixture_native_create('add-query',['general_settings'=>['name'=>'Fixture CCT cache','query_type'=>'custom-content-type','custom-content-type'=>['content_type'=>'fixture_cache_consumers'],'cache_query'=>true]]);
+\Jet_Engine\Query_Builder\Manager::instance()->data->reset_raw_cache();
+$cacheListing=wp_insert_post(['post_type'=>$j->listings->post_type->slug(),'post_title'=>'Fixture CCT query listing','post_status'=>'publish'],true);
+check(is_int($cacheListing)&&$cacheListing>0,'native CCT listing fixture created');
+update_post_meta($cacheListing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($cacheListing,'_listing_data',['source'=>'query']);
+update_post_meta($cacheListing,'_query_id',$cacheQuery);
+$impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['cct::fixture_cache_consumers']);
+check(!is_wp_error($impact),'CCT definition graph observed');
+$consumers=array_column($impact['consumers'],null,'node');
+check(isset($consumers['query:'.$cacheQuery])&&($consumers['listing:'.$cacheListing]['distance']??null)===2,'CCT query and listing reached by native reverse reference');
+check(!$impact['complete_graph']&&!$impact['authorizing']&&!$impact['execution_ready'],'CCT consumer graph never authorizes execution');
+// Bind SQL sources to the original runtime registry's observed table targets.
+$cctFactory=$module->manager->get_content_types('fixture_cache_consumers');
+if(!$cctFactory){
+ $cctFactory=new \Jet_Engine\Modules\Custom_Content_Types\Factory(['slug'=>'fixture_cache_consumers','name'=>'Fixture cache consumers','has_single'=>false],[],(int)$cctId);
+ $module->manager->register_instance('fixture_cache_consumers',$cctFactory);
+}
+$cctFactory->db->create_table();
+$sqlTable=substr($cctFactory->db->table(),strlen($wpdb->prefix));
+$customTable=substr($storage->db->table(),strlen($wpdb->prefix));
+$registerSQL=static function($name,$base){
+ $id=fixture_native_create('add-query',['general_settings'=>['name'=>$name,'query_type'=>'sql','sql'=>$base,'cache_query'=>true]]);
+ \Jet_Engine\Query_Builder\Manager::instance()->data->reset_raw_cache();
+ return $id;
+};
+$sqlId=$registerSQL('Fixture physical CCT SQL',['table'=>$sqlTable,'use_join'=>false]);
+$sqlCustom=$registerSQL('Fixture physical custom SQL',['table'=>$customTable,'use_join'=>false]);
+$sqlUnknown=$registerSQL('Fixture missing SQL',['table'=>'fixture_unobserved_table','use_join'=>false]);
+$sqlAdvanced=$registerSQL('Fixture manual SQL',['table'=>$sqlTable,'advanced_mode'=>true,'manual_query'=>'SELECT * FROM {prefix}'.$sqlTable]);
+$sqlListing=wp_insert_post(['post_type'=>$j->listings->post_type->slug(),'post_title'=>'Fixture physical SQL listing','post_status'=>'publish'],true);
+update_post_meta($sqlListing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($sqlListing,'_listing_data',['source'=>'query']);
+update_post_meta($sqlListing,'_query_id',$sqlId);
+$impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['cct::fixture_cache_consumers']);
+check(!is_wp_error($impact),'physical CCT consumer graph observed');
+$consumer=array_column($impact['consumers'],null,'node');
+check(($consumer['query:'.$sqlId]['basis']??null)==='query_physical_table_owner_candidate','SQL table resolves registered physical CCT owner');
+check(($consumer['listing:'.$sqlListing]['distance']??null)===2,'physical CCT SQL consumer reaches native listing');
+check(!isset($consumer['query:'.$sqlUnknown],$consumer['query:'.$sqlAdvanced])&&!isset($consumer['query:'.$sqlUnknown])&&!isset($consumer['query:'.$sqlAdvanced]),'unobserved table and manual SQL not assigned to CCT');
+$impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours']);
+check(!is_wp_error($impact),'physical custom metadata consumer graph observed');
+$consumer=array_column($impact['consumers'],null,'node');
+check(($consumer['query:'.$sqlCustom]['basis']??null)==='query_physical_table_owner_candidate','SQL table resolves registered custom metadata owner');
+check(!$impact['authorizing']&&!$impact['runtime_effect_verified']&&!$impact['complete_graph'],'physical table consumers remain advisory');
+// Native relation definitions and shared/dedicated physical consumer identities.
+$relationIds=[];$relationInstances=[];
+foreach(['shared_a'=>false,'shared_b'=>false,'dedicated'=>true] as $name=>$dedicated){
+ $args=['name'=>'Fixture cache '.$name,'parent_object'=>'posts::fixture_tours','child_object'=>'posts::fixture_rates','type'=>'many_to_many','db_table'=>$dedicated];
+ $j->relations->data->set_request($args+['meta_fields'=>[]]);
+ $rid=(string)$j->relations->data->create_item(false);
+ check(ctype_digit($rid)&&(int)$rid>0,'native relation definition '.$name);
+ $j->relations->data->reset_raw_cache();
+ $instance=new \Jet_Engine\Relations\Relation((int)$rid,$args,true);
+ foreach([$instance->db,$instance->meta_db] as $store){
+  $table=$store->table();
+  if($wpdb->get_var($wpdb->prepare('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=BINARY %s',$table))!==$table)$store->create_table();
+ }
+ $j->relations->add_active_relation((int)$rid,$instance);
+ $relationIds[$name]=$rid;$relationInstances[$name]=$instance;
+}
+$a=$relationInstances['shared_a'];$b=$relationInstances['shared_b'];$d=$relationInstances['dedicated'];
+check($a->db->table()===$b->db->table()&&$a->db->table()!==$d->db->table(),'shared and dedicated physical relation identities');
+foreach([$a->db,$d->db,$d->meta_db] as $store){
+ $table=$store->table();
+ $indexes=$wpdb->get_results($wpdb->prepare('SELECT INDEX_NAME,SEQ_IN_INDEX,COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=BINARY %s ORDER BY INDEX_NAME,SEQ_IN_INDEX',$table),ARRAY_A);
+ check(is_array($indexes)&&!$wpdb->last_error&&in_array('_ID',array_column($indexes,'COLUMN_NAME'),true),'physical relation primary index observed '.$table);
+ echo 'RELATION_INDEX_OBSERVATION '.wp_json_encode(['table'=>$table,'indexes'=>$indexes]).PHP_EOL;
+}
+$sharedSql=$registerSQL('Fixture shared relation SQL',['table'=>substr($a->db->table(),strlen($wpdb->prefix))]);
+$dedicatedSql=$registerSQL('Fixture dedicated relation SQL',['table'=>substr($d->db->table(),strlen($wpdb->prefix))]);
+$dedicatedMetaSql=$registerSQL('Fixture dedicated relation metadata SQL',['table'=>substr($d->meta_db->table(),strlen($wpdb->prefix))]);
+$relListing=wp_insert_post(['post_type'=>$j->listings->post_type->slug(),'post_title'=>'Fixture relation listing','post_status'=>'publish'],true);
+update_post_meta($relListing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($relListing,'_listing_data',['source'=>'query']);
+update_post_meta($relListing,'_query_id',$sharedSql);
+foreach($relationIds as $name=>$rid){
+ $impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['relation::'.$rid]);
+ check(!is_wp_error($impact),'exact registered relation seed '.$name);
+ $consumers=array_column($impact['consumers'],null,'node');
+ if($name==='dedicated'){
+  check(isset($consumers['query:'.$dedicatedSql],$consumers['query:'.$dedicatedMetaSql])&&!isset($consumers['query:'.$sharedSql]),'dedicated relation edge and metadata consumers separated');
+ }else{
+  check(isset($consumers['query:'.$sharedSql])&&($consumers['listing:'.$relListing]['distance']??null)===2&&!isset($consumers['query:'.$dedicatedSql]),'shared table consumers retained for '.$name);
+ }
+ check(!$impact['runtime_effect_verified']&&!$impact['execution_ready']&&!$impact['authorizing'],'relation table impact not execution authority '.$name);
+}
+$missing=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['relation::9999999999']);
+check(!is_wp_error($missing)&&in_array('relation_seed_missing',$missing['blockers'],true)&&!$missing['consumers'],'missing relation seed does not invent consumers');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
