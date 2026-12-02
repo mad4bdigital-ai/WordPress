@@ -1374,7 +1374,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         header('Content-Disposition: attachment; filename="mad4b-content-readiness-'.gmdate('Ymd').'.csv"');
         $output=fopen('php://output','w');
         fputcsv($output,array('issue_id','severity','status','post_type','post_id','content_title','code',
-            'source_taxonomy','source_term_id','source_level','description','edit_url','last_seen'));
+            'source_taxonomy','source_term_id','source_level','description','edit_url','last_seen'),',','"','');
         foreach($rows as $row){
             $e=(array)($row['source_evidence']??array());
             $id=absint($row['object_id']??0);
@@ -1389,7 +1389,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 $v=(string)$v;
                 return preg_match('/^[=+@\-\t\r]/',$v)?"'".$v:$v;
             },$values);
-            fputcsv($output,$values);
+            fputcsv($output,$values,',','"','');
         }
         fclose($output);
         exit;
