@@ -462,6 +462,25 @@
           "independent_readback": "GitHub compare confirms ancestry and unchanged child path set; exact tracked VPS fast-forward. Candidate blobs untracked at their respective workspace HEAD, which does not establish historical absence or defect.",
           "blocker": "Historical provenance still unresolved; broader archive/inventory request refused by execution safety checks, not retried.",
           "next_action": "Compare candidate source semantics against reviewed current blobs and historical commits in bounded path groups; preserve originals."
+        },
+        {
+          "candidate_sha": "e5e0e4474fe212978becdef730703fac1ee1c5de",
+          "scope": "Historical candidate path-level textual triage without deleting or restoring originals",
+          "receipt_ids": [
+            "d4acbadac917485eb4ec5154d302f70b",
+            "41c4d3e4fe4e4815a63ad3b376410c35"
+          ],
+          "result_counts": {
+            "source_pairs": 251,
+            "normalized_equal": 1,
+            "old_line_multiset_contained": 65,
+            "semantic_review_required": 161,
+            "missing_current_path": 24
+          },
+          "artifact_directory": "/tmp/pr1113-workspace-inventory-cj_vm0ha",
+          "receipt_digest": "sha256:76688c1ba506e8b136144977283407d7f0ea45e284f8999932249c429a9ab8a2",
+          "independent_readback": "Historical recovery package version 0.4.130 versus candidate 0.4.142. Line multiset containment is advisory, not behavioral equivalence; missing paths require ownership and replacement review.",
+          "next_action": "Review 24 absent paths for successor owner/fixtures and 161 semantic deltas. Do not treat 65 line-containment cases as accepted behavior."
         }
       ],
       "blocker": null,
@@ -888,6 +907,57 @@
           },
           "independent_readback": "Legacy reorder, explicit clear, unsupported storage preservation, provider offline, multi-select/checkbox/radio, duplicate metadata and preflight checks pass; JS reports 12+12 assertions. Pinned local PHP/MariaDB images present. Authentic native-post-meta.php missing from inspected input locations, not replaced with stubs.",
           "next_action": "Locate reviewed provider archive/source through authorized artifact inventory; run original isolated native save fixture, then real mixed-version and remaining data safety acceptance."
+        },
+        {
+          "candidate_sha": "e5e0e4474fe212978becdef730703fac1ee1c5de",
+          "scope": "Authentic JetEngine native repeater save fixture in disposable WordPress/MariaDB Docker runtime, no live data or network",
+          "receipt_ids": [
+            "c45600730c3a4a01a0548c46580c80af",
+            "b14ad35de3c74f6784810bde363c95b8"
+          ],
+          "provider_versions": {
+            "jetengine": "3.8.15",
+            "mariadb": "11.8.9",
+            "php": "8.5"
+          },
+          "result_counts": {
+            "archive_files_materialized": 1806,
+            "native_fixture_assertions_pass": 20,
+            "assertions_fail": 0,
+            "exit_code": 0
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/jet-engine.zip",
+              "sha256": "9f7d2711deb0d2b9dac5d07d0bd96000e7bcd698a3614454f53b534e94935e97"
+            },
+            {
+              "path": "framework/post-meta/cherry-x-post-meta.php",
+              "sha256": "1f84c735873dc90fe0060c88c696cadb738cf35104062aa55e4b2e62bb2d9a83"
+            }
+          ],
+          "independent_readback": "Original runner uses native Cherry_X_Post_Meta copied as native-post-meta.php. Explicit last-row clear, absent input retention, real SQL rollback, projection readback and collision protections all pass. Mixed-version and real concurrent/provider-specific custom storage acceptance remains open."
+        },
+        {
+          "candidate_sha": "617120232f5b031306c00c3a42a2473bcfb8234b",
+          "scope": "Native definition/settings fixture launcher permission root cause; source-only remediation not verified",
+          "receipt_ids": [
+            "0db33bbf0cef497f922b79763d43b349",
+            "49162b497fc0491e8a7c6e86fc755044"
+          ],
+          "result_counts": {
+            "launcher_files_changed": 2,
+            "verified_fixed_runs": 0
+          },
+          "failure": "Definition fixture loaded native providers then PHP require failed permission denied. Checkout directory modes 0700 and file 0600, unprivileged container UID 33 cannot read directly mounted package.",
+          "fix_commit": "617120232f5b031306c00c3a42a2473bcfb8234b",
+          "changed_paths": [
+            "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh",
+            "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-settings-executor-fixture.sh"
+          ],
+          "source_review": "Stage includes in disposable package directory and grant read/traverse only to fixture copy; preserve original checkout modes, readonly mount, no network, unprivileged user. No change to live authorization or runtime. Consulted upstream addyosmani debugging-and-error-recovery skill.",
+          "blocker": "Post-fix VPS synchronization and original fixture rerun request refused by execution safety checks; no bypass. Definition/settings acceptance and new-head coverage not yet verified.",
+          "next_action": "Run both original fixtures on exact fixed head using approved runner; confirm original checkout permissions, then re-evaluate coverage and provider matrix."
         }
       ],
       "blocker": null,
