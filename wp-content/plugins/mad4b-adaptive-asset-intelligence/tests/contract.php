@@ -92,3 +92,57 @@ $GLOBALS['site']='https://tours.dev.mad4b.com';
 $GLOBALS['siteurl']='https://tours.dev.mad4b.com';
 check($c::scope(),'source scope remains operational after independent company test');
 echo "mad4b.adaptive.asset.notification.contract.v2 PASS\n";
+
+// Read-only Theme Builder inventory: canonical WPML origins and typed references.
+define('ARRAY_A','ARRAY_A');
+function absint($v){return abs((int)$v);}
+function maybe_unserialize($v){return is_string($v)?(@unserialize($v)?:$v):$v;}
+class AdaptivePriorityFixtureDB {
+ public $posts='fixture_posts',$postmeta='fixture_postmeta',$prefix='fixture_';
+ public $rows=[],$translations=[];
+ function prepare($sql,...$args){return $sql;}
+ function get_var($sql){return 'fixture_icl_translations';}
+ function get_results($sql,$mode){return strpos($sql,'source_language_code')!==false?$this->translations:$this->rows;}
+}
+$wpdb=new AdaptivePriorityFixtureDB;
+$widget=static fn($id,$kind,$settings)=>['id'=>$id,'elType'=>'widget','widgetType'=>$kind,'settings'=>$settings];
+$nodes=[
+ $widget('a','template',['template_id'=>'45']),
+ $widget('b','jet-listing-grid',['lisitng_id'=>'45','custom_query_id'=>17]),
+ $widget('c','shortcode',['shortcode'=>'[elementor-template id="78"]']),
+ $widget('d','jet-smart-filters-select',['filter_id'=>[45,46],'query_id'=>'17','content_provider'=>'jet-engine']),
+ $widget('e','template',['template_id'=>123,'__dynamic__'=>['template_id'=>'dynamic']]),
+ $widget('f','heading',['jedv_enabled'=>true,'jedv_conditions'=>[['query_id'=>18]]])
+];
+$rules=['include/singular/properties','exclude/singular/properties/99'];
+$rows=[
+ [101,'single-page','en',null,1,$rules,$nodes],
+ [102,'single-page','es','en',1,['include/singular/transport'],[]],
+ [103,'single-page','fr','en',1,[],[]],
+ [104,'archive','ar','en',1,[],[]],
+ [201,'single-page','en',null,2,['include/singular/properties',123],[]],
+ [202,'single-page','es','en',2,[],[]],
+ [301,'archive','en',null,3,['include/archive/destinations'],[]],
+ [401,'header','en',null,4,['include/general'],[]],
+ [402,'header','es',null,4,['include/general'],[]],
+ [403,'header','fr','en',4,[],[]],
+];
+foreach($rows as [$id,$type,$lang,$source,$trid,$conditions,$tree]){
+ $wpdb->rows[]=['ID'=>$id,'post_title'=>'Synthetic '.$id,'template_type'=>$type,'conditions_data'=>serialize($conditions),'elementor_data'=>json_encode($tree)];
+ $wpdb->translations[]=['element_id'=>$id,'trid'=>$trid,'language_code'=>$lang,'source_language_code'=>$source];
+}
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-theme-builder-priority-plan.php';
+$r=MAD4B_SCP_Theme_Builder_Priority_Plan::compile();$d=array_column($r['templates'],null,'document_id');
+$keys=array_map(fn($x)=>$x['kind'].':'.$x['id'],$d[101]['typed_dependencies']);sort($keys);
+$expected=['elementor_template:45','elementor_template:78','jetengine_listing:45','jetengine_query:17','jetengine_query:18','jetsmartfilters_filter:45','jetsmartfilters_filter:46'];sort($expected);
+check($keys===$expected,'priority typed dependency identities');
+check($d[101]['dependency_inventory_partial']&&!in_array('elementor_template:123',$keys,true),'dynamic references remain unresolved');
+check($d[101]['condition_evidence']['rules'][1]['effect']==='exclude','exclude condition retained');
+check($d[102]['assignment_source_id']===102,'explicit translated condition remains authoritative evidence');
+check($d[103]['assignment_source_id']===101&&$d[103]['inherited_condition_evidence']['rules'][0]['path']===['singular','properties'],'unique original rather than latest translation anchors inheritance');
+check($d[104]['assignment']==='unassigned','different template types never inherit');
+check($d[201]['condition_evidence']['unknown_count']===1&&$d[202]['assignment']==='unassigned','malformed source rules never inherited');
+check($d[301]['condition_evidence']['rules'][0]['path']===['archive','destinations'],'archive route path retained');
+check($d[403]['assignment']==='unassigned','ambiguous translation origins never inherited');
+check(!$r['render_changes_enabled']&&!$r['preload_automatic_enabled']&&!$d[101]['route_eligibility_verified'],'priority inventory does not certify render or preload');
+echo "ADAPTIVE_PRIORITY_INVENTORY_PASS 10\n";
