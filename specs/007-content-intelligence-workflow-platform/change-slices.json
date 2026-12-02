@@ -10505,7 +10505,8 @@
         "wp-content/plugins/mad4b-jetengine/assets/reactive-row-options.js",
         "wp-content/plugins/mad4b-jetengine/core/class-reactive-row-options.php",
         "wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.php",
-        "wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.test.js"
+        "wp-content/plugins/mad4b-jetengine/tests/reactive-row-options.test.js",
+        "wp-content/plugins/mad4b-jetengine/core/class-choice-storage-codec.php"
       ],
       "authorizing": false,
       "production_authorized": false
