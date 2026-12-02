@@ -2,7 +2,7 @@
 /** Native Elementor/WPML fixture: fresh isolated database, no live data or network. */
 if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||!file_exists('/fixture-socket/db.sock')||defined('ABSPATH'))throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 $phase=$argv[1]??'';
-if(!in_array($phase,['install','activate','verify'],true))exit(2);
+if(!in_array($phase,['install','activate','verify','generate','readback'],true))exit(2);
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
 define('WP_HOME','http://fixture.invalid');define('WP_SITEURL','http://fixture.invalid');define('DISABLE_WP_CRON',true);define('WP_DEBUG',false);
@@ -46,6 +46,48 @@ if($phase==='activate'){
  $setup->finish_installation();
  exit(0);
 }
+if(in_array($phase,['generate','readback'],true)){
+ $record=get_option('mad4b_fixture_presentation_documents');
+ ck(is_array($record)&&count($record['ids']??[])===6,'independent document inventory '.$phase);
+ $tags=\Elementor\Plugin::$instance->dynamic_tags;
+ $paths=[];$hashes=[];
+ foreach($record['ids'] as $lang=>$id){
+  $sitepress->switch_lang($lang);
+  $post=get_post($id);$GLOBALS['post']=$post;setup_postdata($post);
+  ck($post instanceof WP_Post&&$post->post_title===$record['titles'][$lang],'independent localized title '.$lang.' '.$phase);
+  $data=json_decode(get_post_meta($id,'_elementor_data',true),true);
+  ck(($data[0]['settings']['title_color']??null)==='#123456'&&($data[0]['settings']['align_mobile']??null)==='start','independent style storage '.$lang.' '.$phase);
+  $binding=$data[1]['settings']['__dynamic__']['title']??'';
+  $decoded=$tags->tag_text_to_tag_data($binding);
+  ck(is_array($decoded)&&($decoded['name']??null)==='post-title'&&$binding===$record['binding'],'independent native dynamic binding '.$lang.' '.$phase);
+  $css=\Elementor\Core\Files\CSS\Post::create($id);
+  if($phase==='generate')$css->update();
+  $path=$css->get_path();$paths[]=$path;
+  ck(is_file($path)&&is_readable($path),'physical native CSS file '.$lang.' '.$phase);
+  $content=file_get_contents($path);
+  $meta=get_post_meta($id,'_elementor_css',true);
+  ck(is_array($meta)&&($meta['status']??null)==='file'&&($meta['time']??0)>0,'native CSS metadata '.$lang.' '.$phase);
+  ck(strpos($content,'.elementor-'.$id.' ')!==false&&strpos($content,'a1b2c3d')!==false&&preg_match('/color:\s*#123456/i',$content)&&preg_match('/text-align:\s*center/',$content)&&preg_match('/text-align:\s*start/',$content)&&strpos($content,'@media')!==false,'native scoped responsive CSS '.$lang.' '.$phase);
+  $hashes[$lang]=hash('sha256',$content);
+  if($phase==='readback'){
+   ck(($record['css_hashes'][$lang]??null)===$hashes[$lang],'persisted CSS digest '.$lang);
+   $html=\Elementor\Plugin::$instance->frontend->get_builder_content($id);
+   $dom=new DOMDocument();
+   $previous=libxml_use_internal_errors(true);
+   try{$dom->loadHTML('<?xml encoding="UTF-8">'.$html);$xpath=new DOMXPath($dom);$nodes=$xpath->query('//*[@data-id="d4e5f6a"]//*[contains(concat(" ",normalize-space(@class)," ")," elementor-heading-title ")]');}
+   finally{libxml_clear_errors();libxml_use_internal_errors($previous);}
+   ck($nodes->length===1&&trim($nodes->item(0)->textContent)===$record['titles'][$lang],'native rendered dynamic post title '.$lang);
+   ck(hash('sha256',file_get_contents($path))===$hashes[$lang],'render preserves generated CSS '.$lang);
+  }
+  wp_reset_postdata();
+ }
+ ck(count(array_unique($paths))===6,'independent physical CSS paths '.$phase);
+ if($phase==='generate'){
+  $record['css_hashes']=$hashes;
+  update_option('mad4b_fixture_presentation_documents',$record);
+ }else echo "FIXTURE_PRESENTATION_READBACK_COMPLETE\n";
+ exit(0);
+}
 ck(defined('ELEMENTOR_VERSION')&&class_exists('Elementor\\Plugin')&&did_action('elementor/init')>0,'native Elementor initialized');
 ck(defined('ELEMENTOR_PRO_VERSION'),'native Elementor Pro loaded');
 ck(defined('ICL_SITEPRESS_VERSION')&&is_object($sitepress),'native WPML initialized');
@@ -74,15 +116,23 @@ $observed=$discovery::with_observed_storage($nativeControls,['align_mobile','ali
 ck(isset($observed['align_mobile'])&&$discovery::responsive($observed['align_mobile']),'MAD4B observes native mobile storage definition');
 ck(!isset($observed['align_nonexistent'])&&!isset($observed['title_mobile']),'MAD4B refuses unknown devices and nonresponsive aliases');
 
+$tags=\Elementor\Plugin::$instance->dynamic_tags;
+$binding=$tags->tag_data_to_tag_text('b1c2d3e','post-title',[]);
+ck(is_string($binding)&&$binding!=='','native post-title dynamic tag registered');
+update_option('elementor_css_print_method','external');
+$titles=['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي','fr'=>'Titre de test','de'=>'Testüberschrift','it'=>'Titolo di prova'];
 $ids=[];$trid=null;
-foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي','fr'=>'Titre de test','de'=>'Testüberschrift','it'=>'Titolo di prova'] as $lang=>$title){
+foreach($titles as $lang=>$title){
  $doc=good($manager->create('wp-page',['post_title'=>$title,'post_type'=>'page','post_status'=>'draft']));
  ck(is_object($doc),'native document created '.$lang);
  $id=$doc->get_main_id();$ids[$lang]=$id;
  $sitepress->set_element_language_details($id,'post_page',$trid,$lang,$lang==='en'?null:'en');
  if($lang==='en')$trid=(int)$sitepress->get_element_trid($id,'post_page');
  ck($trid>0&&(int)$sitepress->get_element_trid($id,'post_page')===$trid,'native translation group '.$lang);
- $elements=[['id'=>'a1b2c3d','elType'=>'widget','widgetType'=>'heading','settings'=>['title'=>$title,'align'=>'center','align_mobile'=>'start'],'elements'=>[]]];
+ $elements=[
+ ['id'=>'a1b2c3d','elType'=>'widget','widgetType'=>'heading','settings'=>['title'=>$title,'align'=>'center','align_mobile'=>'start','title_color'=>'#123456'],'elements'=>[]],
+ ['id'=>'d4e5f6a','elType'=>'widget','widgetType'=>'heading','settings'=>['title'=>'STATIC-FALLBACK-NOT-DYNAMIC','__dynamic__'=>['title'=>$binding]],'elements'=>[]]
+ ];
  ck($doc->save(['elements'=>$elements])!==false,'native document save '.$lang);
  $saved=json_decode(get_post_meta($id,'_elementor_data',true),true);
  ck(is_array($saved)&&($saved[0]['settings']['title']??null)===$title,'native localized content '.$lang);
@@ -92,4 +142,5 @@ ck(count(array_unique($ids))===6,'separate localized documents');
 $rows=$wpdb->get_results($wpdb->prepare("SELECT element_id,language_code,source_language_code FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND element_type='post_page'",$trid),ARRAY_A);
 ck(count($rows)===6,'physical translation rows');
 foreach($rows as $row)ck((int)$row['element_id']===$ids[$row['language_code']]&&($row['language_code']==='en'?$row['source_language_code']===null:$row['source_language_code']==='en'),'physical language mapping '.$row['language_code']);
+update_option('mad4b_fixture_presentation_documents',['ids'=>$ids,'titles'=>$titles,'binding'=>$binding]);
 echo "FIXTURE_ONLY_NO_LIVE_DATA\n";
