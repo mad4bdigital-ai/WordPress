@@ -51,7 +51,20 @@ function check($ok,$label){if(!$ok)throw new RuntimeException($label);$GLOBALS['
 $root=term(1,0,'continent',['1'],'1','de');term(2,1,'country',['1'],'2','de');term(3,2,'city',['1'],'3','de');term(4,3,'place_attraction',['1'],'4','de');
 term(11,0,'continent',['1'],'1','fr');term(12,11,'country',['1'],'2','fr');term(13,12,'city',[],'3','fr');$a=term(14,13,'place_attraction',['1'],'4','fr');$b=term(15,13,'place_attraction',['0'],'5','fr');
 term(21,0,'country',['1'],'21','de');term(22,21,'zone_area',['1'],'22','de');term(23,0,'city',['1'],'23','de');term(24,25,'city',['1'],'24','de');term(25,24,'city',['1'],'25','de');
+$legacy_first=($argv[1]??'')==='legacy-first';
+if($legacy_first)require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-homepage-featured-policy.php';
 require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/company-top-cities-eligibility.php';
+$owner=(new ReflectionFunction('mad4b_homepage_featured_terms_args'))->getFileName();
+check(str_ends_with($owner,$legacy_first?'/mu-plugins/mad4b-homepage-featured-policy.php':'/modules/presentation/company-top-cities-eligibility.php'),'featured query helper owner');
+$initial=['number'=>7,'offset'=>2,'meta_query'=>[['key'=>'custom','value'=>'preserve']]];
+$featured=mad4b_homepage_featured_terms_args($initial,['state_governorate','city']);
+check($featured['taxonomy']===['destinations']&&$featured['number']===7&&$featured['offset']===2,'featured query scope and pagination preserved');
+check($featured['meta_query'][0]===$initial['meta_query'][0]&&$featured['meta_query']['relation']==='AND','existing meta condition retained');
+check($featured['meta_query'][1]===['key'=>'destination_type','value'=>['state_governorate','city'],'compare'=>'IN'],'semantic destination types preserved');
+check($featured['meta_query'][2]===['key'=>'destination_public_status','value'=>'1','compare'=>'=']&&$featured['meta_query'][3]===['key'=>'is_featured','value'=>['true','1'],'compare'=>'IN'],'visibility and feature predicates preserved');
+$all=mad4b_homepage_featured_terms_args([]);check(count($all['meta_query'])===3&&$all['meta_query'][0]['key']==='destination_public_status','optional type scope unchanged');
+check($initial['meta_query']===[['key'=>'custom','value'=>'preserve']],'input unmodified');
+
 check(mad4b_homepage_destination_is_eligible(4),'continent-root chain');
 check(mad4b_homepage_destination_is_eligible(14),'missing local parent inherits dynamic German default');
 $GLOBALS['meta'][13]['destination_public_status']=['0'];check(!mad4b_homepage_destination_is_eligible(14),'explicit disable wins');$GLOBALS['meta'][13]['destination_public_status']=[];

@@ -35,6 +35,18 @@ add_filter('jet-engine/query-builder/query/items', static function($items,$query
     return $eligible;
 }, 40, 2);
 
+if (!function_exists('mad4b_homepage_featured_terms_args')) {
+    function mad4b_homepage_featured_terms_args(array $args, array $types = array()) {
+        $args['taxonomy'] = array('destinations');
+        $meta = isset($args['meta_query']) && is_array($args['meta_query']) ? $args['meta_query'] : array();
+        $meta['relation'] = 'AND';
+        if ($types) $meta[] = array('key' => 'destination_type', 'value' => array_values($types), 'compare' => 'IN');
+        $meta[] = array('key' => 'destination_public_status', 'value' => '1', 'compare' => '=');
+        $meta[] = array('key' => 'is_featured', 'value' => array('true', '1'), 'compare' => 'IN');
+        $args['meta_query'] = $meta;
+        return $args;
+    }
+}
 if (!function_exists('mad4b_homepage_destination_active')) {
     function mad4b_homepage_destination_active($term) {
         if (!$term instanceof WP_Term || $term->taxonomy !== 'destinations') return false;
