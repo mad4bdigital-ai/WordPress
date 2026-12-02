@@ -22,6 +22,9 @@ class WP_Post {public $post_type='tours-and-activities';}
 function get_queried_object(){return new WP_Post();}
 function check($ok,$name){if(!$ok)throw new \RuntimeException($name);}
 if($case==='partial'){function mad4b_is_main_tour_singular():bool{return true;}}
+if($case==='mu-first'){
+    require WP_CONTENT_DIR.'/mu-plugins/mad4b-safe-tour-context.php';
+}
 if($case==='existing'){
     foreach(['mad4b-safe-tour-context.php','mad4b-itinerary-route-navigator-v1.php','mad4b-tour-contents-widget.php'] as $f)
         require $root.'/modules/presentation/tour-navigation/'.$f;
@@ -37,7 +40,18 @@ if($case==='partial'){
     check(empty($GLOBALS['actions']),'late registration');
 }else{
     $state=$case==='existing'?'existing_owner':'loaded';
-    check($s===['context'=>$state,'itinerary'=>$state,'contents'=>$state],'owner status '.json_encode($s));
+    $contextState=$case==='mu-first'?'existing_owner':$state;
+    check($s===['context'=>$contextState,'itinerary'=>$state,'contents'=>$state],'owner status '.json_encode($s));
+    if(in_array($case,['mu-first','native-first'],true)){
+        $before=(new ReflectionFunction('mad4b_is_main_tour_singular'))->getFileName();
+        if($case==='native-first')require WP_CONTENT_DIR.'/mu-plugins/mad4b-safe-tour-context.php';
+        else require $root.'/modules/presentation/tour-navigation/mad4b-safe-tour-context.php';
+        $expected=$case==='mu-first'?WP_CONTENT_DIR.'/mu-plugins/mad4b-safe-tour-context.php':$root.'/modules/presentation/tour-navigation/mad4b-safe-tour-context.php';
+        foreach(['mad4b_is_main_tour_singular','mad4b_native_asset_v1','mad4b_native_navigation_asset_v1'] as $symbol){
+            check((new ReflectionFunction($symbol))->getFileName()===$expected,'preserve actual provider '.$symbol);
+        }
+        check($before===$expected,'provider before compatibility load');
+    }
     check(count($GLOBALS['actions']['elementor/widgets/register']??[])===2,'two widget hooks');
     MAD4B_Native_Tour_Navigation_Loader_V1::boot();
     check(count($GLOBALS['actions']['elementor/widgets/register'])===2,'idempotent widget hooks');
