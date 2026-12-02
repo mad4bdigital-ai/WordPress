@@ -87,6 +87,7 @@ jobs:
           node "$root/tests/admin-settings-persistence-runtime.mjs"
           php "$root/tests/upgrade-continuity-runtime.php"
           php "$root/tests/reconnect-hardening-runtime.php"
+          php "$root/tests/cimd-scoped-bearer-identity-runtime.php"
           php "$root/tests/connector-resilience-runtime.php"
           php "$root/tests/write-dispatch-scope-delegation-runtime.php"
 
