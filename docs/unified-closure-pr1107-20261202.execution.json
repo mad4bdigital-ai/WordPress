@@ -315,6 +315,21 @@
           },
           "independent_readback": "GitHub compare verified zero behind parent and original eight child paths; seven parent blob modes verified via parent recursive tree.",
           "next_action": "Preserve this synchronized baseline; historical untracked workspace inventory and full C02 execution remain unresolved."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "tree_sha": "e55443f4bf508cc154074a22af7a05a2353d7959",
+          "observed_parent_sha": "c28a9995870017b6c0c6e7f9b7eaeadd051c1e6c",
+          "scope": "Parent native taxonomy archive ownership synchronization; exact Git blob modes preserved and disjoint changes verified",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 9,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 8
+          },
+          "independent_readback": "GitHub comparison against parent confirmed zero behind and all eight child paths preserved.",
+          "next_action": "Historical untracked inventory and original exact-head fixture verification remain unresolved."
         }
       ],
       "blocker": null,
@@ -581,6 +596,49 @@
             }
           ],
           "next_action": "Confirm fixture enrollment across applicable CI lanes and run all modes on exact candidate; test legacy/native coexistence and mixed versions."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "scope": "Two exact source blobs copied into isolated local PHP harness; original full loader/fixture not executed",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
+              "sha": "5df4ba1419446ec3c46af48188d4affc8a0d97a5"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-taxonomy-archive-v1.php",
+              "sha": "f0afefdad7df466f651050e89b9e2f2f090960dc"
+            }
+          ],
+          "test_invocation": "php -l each exact source and local check.php; php check.php with synthetic WordPress/Elementor stubs, direct require of two source files",
+          "result_counts": {
+            "source_blobs_verified": 2,
+            "syntax_pass": 3,
+            "assertions_pass": 13,
+            "assertions_fail": 0
+          },
+          "assertions": [
+            "native tag",
+            "term name",
+            "parent name",
+            "description",
+            "availability",
+            "no sale authority",
+            "original eligible query",
+            "disabled service",
+            "unknown taxonomy denied",
+            "missing context denied",
+            "no legacy query or template hooks",
+            "zero eligible count",
+            "escaped term name"
+          ],
+          "receipt_digest": "sha256:32a5a186e9f27c09a35c83e7e42f0adc51bfab50811ba1cf79d7b0be61cd564c",
+          "harness_digest": "sha256:f1c2614c9c133a9ecf519db59f51552601da432338b90733e62d9b2a31ea43a5",
+          "independent_readback": "git hash-object matched both repository blobs; adapter SHA256 matched provider-plan value 0c7239d8d34e3af83a0c1ca6e37187edbebe72447f0927784c7c38869ccc2e20. No native WordPress or loader admission certification.",
+          "next_action": "Run full original fixture in each mode and live mixed-version acceptance; static taxonomy registry still finite and not a dynamic discovery certification."
         }
       ],
       "blocker": null,
