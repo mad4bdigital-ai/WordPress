@@ -426,6 +426,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     if(!in_array($type,['exists','not-exists'],true)||
                         !array_key_exists('jedv_field',$r)||
                         (!isset($rule['__dynamic__']['jedv_field'])&&empty($rule['jedv_field'])))return $unknown;
+                    if(isset($rule['__dynamic__']['jedv_field'])&&
+                        !self::registered_option_predicate($rule['__dynamic__']['jedv_field']))return $unknown;
                 }
                 $component=['component_key'=>$id,'binding'=>['element_instance'=>$instance,'evaluate_native'=>true]];
                 $decision=self::dynamic_visibility($component,$context);
@@ -435,6 +437,28 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             if(count($instances)!==count($gates))return $unknown;
             return MAD4B_SCP_Presentation_Runtime_Behavior::project_nested_tabs($node,$gates);
         }catch(Throwable $e){return $unknown;}
+    }
+
+
+    /** An unregistered dynamic option is not a known empty value. */
+    private static function registered_option_predicate($raw): bool {
+        if(!is_string($raw)||!function_exists('shortcode_parse_atts')||!function_exists('jet_engine')||
+            !preg_match('/^\[elementor-tag\s+([^\]]+)\]$/D',$raw,$m))return false;
+        $attrs=shortcode_parse_atts($m[1]);
+        if(!is_array($attrs)||($attrs['name']??null)!=='jet-options-page'||!is_string($attrs['settings']??null))return false;
+        $tag_class='Elementor\Plugin';
+        if(!class_exists($tag_class,false))return false;
+        $manager=$tag_class::$instance->dynamic_tags??null;
+        if(!$manager||!is_callable([$manager,'get_tags'])||!isset($manager->get_tags()['jet-options-page']))return false;
+        $settings=json_decode(rawurldecode($attrs['settings']),true);
+        $field=is_array($settings)?($settings['option_field']??null):null;
+        if(!is_string($field)||substr_count($field,'::')!==1)return false;
+        [$slug,$key]=explode('::',$field,2);
+        if($slug===''||$key==='')return false;
+        $pages=jet_engine()->options_pages->registered_pages??null;
+        $page=is_array($pages)?($pages[$slug]??null):null;
+        return is_object($page)&&is_callable([$page,'get_field_type_by_name'])&&
+            $page->get_field_type_by_name($key)==='text';
     }
 
     /** Explicit audit of the native checker, using the real element and its
