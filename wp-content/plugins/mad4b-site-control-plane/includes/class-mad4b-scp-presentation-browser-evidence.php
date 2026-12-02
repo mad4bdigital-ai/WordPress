@@ -164,10 +164,60 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $listing_results=self::normalize_listing_results($raw['listing_results'],$checks);
             if($listing_results===null)return null;
         }
+        $direct_listing_transport=null;
+        if(array_key_exists('direct_listing_transport',$raw)){
+            $direct_listing_transport=self::normalize_direct_listing_transport($raw['direct_listing_transport'],$checks,$listing_results);
+            if($direct_listing_transport===null)return null;
+        }else{
+            foreach($checks as $check)if(($check['channel']??null)==='listing'&&
+                in_array($check['kind']??null,['native_direct_transport_generation','native_direct_transport_coverage'],true))return null;
+        }
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'direct_listing_transport'=>$direct_listing_transport,'certifies_behavior'=>false];
+    }
+
+    private static function normalize_direct_listing_transport($raw,array $checks,?array $listing):?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.direct-listing-transport.v1'||
+            !is_bool($raw['attached']??null)||!is_bool($raw['complete']??null)||
+            !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
+        $result=array_intersect_key($raw,array_flip(['contract','attached','complete']));
+        foreach(['sent','verified','stale','unresolved','pending','fragment_groups'] as $key){
+            $v=$raw[$key]??null;if(!is_int($v)||$v<0||$v>1000)return null;$result[$key]=$v;
+        }
+        if($result['sent']!==$result['verified']+$result['stale']+$result['unresolved']+$result['pending'])return null;
+        $groups=[];$sum=0;$unknown=false;$covered=true;
+        foreach($raw['groups'] as $g){
+            if(!is_array($g)||!in_array($g['state']??null,['covered','partial','unknown'],true)||
+                !array_key_exists('pages',$g)||($g['pages']!==null&&(!is_int($g['pages'])||$g['pages']<1||$g['pages']>1000000))||
+                !is_int($g['verified_pages']??null)||$g['verified_pages']<0||$g['verified_pages']>1000)return null;
+            if($g['state']!=='unknown'&&($g['pages']===null||$g['verified_pages']<1||$g['verified_pages']>=$g['pages']||
+                ($g['state']==='covered')!==($g['verified_pages']===$g['pages']-1)))return null;
+            $sum+=$g['verified_pages'];$unknown=$unknown||$g['state']==='unknown';$covered=$covered&&$g['state']==='covered';
+            $groups[]=array_intersect_key($g,array_flip(['pages','verified_pages','state']));
+        }
+        if($sum!==$result['verified']||count($groups)>$result['sent'])return null;
+        $observed=0;$invalid=false;
+        foreach($listing['groups']??[] as $row){
+            $f=$row['fragment_context']??null;if(!$f)continue;
+            $observed+=count($f['groups']);
+            if(!$f['complete']||$f['invalid_items'])$invalid=true;
+        }
+        $consistent=$listing!==null&&!$invalid&&$observed===$result['fragment_groups'];
+        $status=$result['stale']?'failed':(!$result['sent']?
+            ($result['fragment_groups']||$observed?'unknown':'not_observed'):
+            ($result['complete']&&$result['attached']&&!$result['pending']&&!$result['unresolved']&&
+             !$unknown&&$groups&&$result['verified']===$result['sent']&&$result['fragment_groups']===$result['verified']&&$consistent?'passed':'unknown'));
+        $coverage=$status==='passed'?($covered?'passed':'unknown'):$status;
+        foreach(['native_direct_transport_generation'=>$status,'native_direct_transport_coverage'=>$coverage] as $kind=>$expected){
+            $found=[];
+            foreach($checks as $check)if(($check['channel']??null)==='listing'&&($check['kind']??null)===$kind&&($check['component']??null)==='page')$found[]=$check['status']??null;
+            if($found!==($expected==='not_observed'?[]:[$expected]))$result['complete']=false;
+        }
+        if(!$consistent&&($result['sent']||$result['fragment_groups']||$observed))$result['complete']=false;
+        return $result+['groups'=>$groups,'generation_status'=>$status,'coverage_status'=>$coverage,
+            'certifies_database_snapshot'=>false,'certifies_result_semantics'=>false];
     }
 
     /** Keep bounded counts and independently recompute parity at ingestion.

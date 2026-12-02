@@ -6,6 +6,7 @@ import {collectFilterProviderState,filterProviderStatus} from './filter-provider
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus, filterSemanticCoverageStatus} from './filter-event-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments, compareListingSelectors, compareListingNativePage, compareListingFragmentSemantics } from './listing-result-observation.mjs';
+import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus,directListingCoverageStatus} from './direct-listing-transport-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
 export function diagnosticAccumulator(page,device){
@@ -154,6 +155,7 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   await context.routeWebSocket('**/*',s=>s.close());
   await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow){blocked.add(r);ajax.blocked(r);return route.abort('blockedbyclient');}return route.continue();});
   await context.addInitScript(installFilterEventObserver);
+  await context.addInitScript(installDirectListingTransportObserver);
   const page=await context.newPage();
   page.on('pageerror',e=>out.add('javascript','pageerror','error:'+digest(e.name||'Error')));
   page.on('console',m=>{if(['error','warning'].includes(m.type()))out.add('console',m.type(),resourceComponent(m.location()?.url));});
@@ -239,9 +241,15 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   if(!['not_observed','not_applicable'].includes(semanticCoverage))out.add('filter','native_filter_semantic_coverage','page',semanticCoverage);
   componentInstances.filter_events=filterEvents;
   const listingResults=await page.evaluate(collectListingResults,250);
+  const directTransport=await page.evaluate(collectDirectListingTransport);
+  const directStatus=directListingTransportStatus(directTransport);
+  const directCoverage=directListingCoverageStatus(directTransport);
+  if(directStatus!=='not_observed')out.add('listing','native_direct_transport_generation','page',directStatus);
+  if(directCoverage!=='not_observed')out.add('listing','native_direct_transport_coverage','page',directCoverage);
+  componentInstances.direct_listing_transport=directTransport;
   const lazy=await page.evaluate(collectLazyListingState,250);
   const ajaxState=ajax.snapshot();
-  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed&&filterStatus!=='unknown'&&eventStatus!=='unknown'&&domStatus!=='unknown'&&filterListing!=='unknown'&&['passed','not_observed'].includes(generationStatus);
+  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed&&filterStatus!=='unknown'&&eventStatus!=='unknown'&&domStatus!=='unknown'&&filterListing!=='unknown'&&['passed','not_observed'].includes(generationStatus)&&['passed','not_observed'].includes(directStatus);
   const initial=settled&&ajaxState.observed===0;
   if(lazy.pending||!lazy.complete)out.add('listing','native_listing_lazy_pending','page','unknown');
   if(!listingResults.complete)out.add('listing','listing_result_inventory_incomplete','page','unknown');

@@ -1171,6 +1171,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                         ($filter_events['generation_status']??null)!=='passed'||
                         (isset($filter_events['semantic_coverage_status'])&&!in_array($filter_events['semantic_coverage_status'],['passed','not_applicable'],true))))))
                     $ack_input['component_instances']['complete']=false;
+                $direct=$component_snapshot['direct_listing_transport']??null;
+                if(is_array($direct)&&(!$direct['complete']||!in_array($direct['generation_status'],['passed','not_observed'],true)||
+                    !in_array($direct['coverage_status'],['passed','not_observed'],true)))
+                    $ack_input['component_instances']['complete']=false;
                 $listing=$component_snapshot['listing_results']??null;
                 if(is_array($listing)){
                     $lazy=$listing['lazy']??null;

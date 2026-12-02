@@ -325,3 +325,32 @@ transport generation or cumulative query scope in production; the
 runtime observer still needs a native direct transport correlation
 contract. No complete result universe or production authorization
 is certified.
+
+### Direct transport generation and coverage
+
+The direct load-more test now installs a passive jQuery observer before
+the page loads. The observer matches the serialized native navigation
+query/widget settings, binds the exact grid and native response object
+from after-load-more to jqXHR.responseJSON, and compares the added DOM
+markers against that response. Only page progression and bounded native
+CSS bookkeeping may vary within a tracked request scope. A changed
+scope, overlap, missing event or later DOM drift is unresolved. A
+repeated fragment token or earlier response page is stale. No signed
+settings, IDs, request values or response bodies are exported.
+
+The test runs normal, predicate-fault and stale-replay scenarios.
+The latter deliberately returns the genuine page-two response to the
+page-three request in the isolated browser, with HTTP 200. This is
+controlled fault injection, not a claim that the vendor naturally
+replays a stale response. Set MAD4B_FIXTURE_DIRECT_EVIDENCE_FILE to
+save the normal real browser packet. Copy it into the isolated
+WordPress root and run direct-transport-readback.php with the filename
+and MAD4B_ISOLATED_NATIVE_FIXTURE=1. Server normalization independently
+checks lifecycle count conservation, scope coverage, observed fragment
+inventory, and diagnostic verdicts before persistence.
+
+This observes an uninterrupted direct traversal of a uniquely bound
+listing. Concurrent/replaced scopes remain unresolved, and the
+production GET/HEAD-only diagnostic boundary is unchanged. Coverage is
+not a database snapshot, query-semantic certificate or permission to
+issue POST requests.

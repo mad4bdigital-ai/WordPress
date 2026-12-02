@@ -430,6 +430,33 @@ foreach([
 }
 $bad=$sf;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['semantic']['marked_items']=2;
 expect($c::normalize_component_observation($bad)===null,'impossible semantic fragment marker count');
+$dt=$sf;
+$dt['component_instances']['direct_listing_transport']=[
+ 'contract'=>'mad4b.direct-listing-transport.v1','attached'=>true,'complete'=>true,'sent'=>1,
+ 'verified'=>1,'stale'=>0,'unresolved'=>0,'pending'=>0,'fragment_groups'=>1,
+ 'groups'=>[['pages'=>4,'verified_pages'=>1,'state'=>'partial','private'=>'never-export']]];
+$dt['checks'][]=array_replace($dt['checks'][1],['kind'=>'native_direct_transport_generation','component'=>'page','status'=>'passed']);
+$dt['checks'][]=array_replace($dt['checks'][1],['kind'=>'native_direct_transport_coverage','component'=>'page','status'=>'unknown']);
+$r=$c::normalize_component_observation($dt)['direct_listing_transport'];
+expect($r['complete']&&$r['generation_status']==='passed'&&$r['coverage_status']==='unknown','partial direct transport qualified');
+expect(!str_contains(json_encode($r),'never-export'),'direct transport private fields stripped');
+$bad=$dt;$bad['component_instances']['direct_listing_transport']['sent']=2;
+expect($c::normalize_component_observation($bad)===null,'transport count conservation');
+$bad=$dt;$bad['component_instances']['direct_listing_transport']['groups'][0]['state']='covered';
+expect($c::normalize_component_observation($bad)===null,'impossible covered direct scope');
+$bad=$dt;$bad['component_instances']['direct_listing_transport']['fragment_groups']=0;
+$r=$c::normalize_component_observation($bad)['direct_listing_transport'];
+expect(!$r['complete']&&$r['generation_status']==='unknown','DOM crosscheck prevents success');
+$bad=$dt;$bad['component_instances']['direct_listing_transport']['groups'][0]['state']='unknown';
+$r=$c::normalize_component_observation($bad)['direct_listing_transport'];
+expect(!$r['complete']&&$r['generation_status']==='unknown','invalidated scope cannot pass');
+$bad=$dt;$bad['component_instances']['direct_listing_transport']['sent']=2;
+$bad['component_instances']['direct_listing_transport']['stale']=1;
+$r=$c::normalize_component_observation($bad)['direct_listing_transport'];
+expect(!$r['complete']&&$r['generation_status']==='failed'&&$r['coverage_status']==='failed','stale HTTP success overrides claimed pass');
+$bad=$dt;unset($bad['component_instances']['direct_listing_transport']);
+expect($c::normalize_component_observation($bad)===null,'orphan transport verdict rejected');
+echo "DIRECT_LISTING_TRANSPORT: PASS counter conservation, partial coverage, DOM crosscheck, stale response and privacy\n";
 echo "PRESENTATION_NATIVE_FRAGMENT_SEMANTICS: PASS bound local receipt, mismatch, missing marker, privacy\n";
 echo "PRESENTATION_NATIVE_FRAGMENT_INTEGRITY: PASS server parity, forged verdicts, counts and privacy\n";
 
