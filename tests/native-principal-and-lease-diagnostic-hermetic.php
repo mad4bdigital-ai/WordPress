@@ -3,6 +3,8 @@
 define('ABSPATH',__DIR__.'/');
 $GLOBALS['options']=[];$GLOBALS['admin']=true;$GLOBALS['cookie']=7;$GLOBALS['reads']=0;
 class WP_Error {function __construct(public $code,public $message=''){}}
+function add_action(...$args){}
+function add_filter(...$args){}
 function get_option($key,$default=false){return $GLOBALS['options'][$key]??$default;}
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['admin'];}
 function get_current_user_id(){return 7;}
