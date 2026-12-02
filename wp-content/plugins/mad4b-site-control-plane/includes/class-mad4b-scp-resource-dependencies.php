@@ -74,6 +74,141 @@ final class MAD4B_SCP_Resource_Dependencies {
         }));
     }
 
+    /** Exact native registry contracts, shared by definition and authored consumers. */
+    private static function native_filter_widget_contracts():array {
+		$widget_contracts = array();
+		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
+			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
+				if ( ! is_a( $w, 'Elementor\\Jet_Smart_Filters_Base_Widget' ) ) continue;
+				$c = $w->get_controls();
+				if ( ( $c['filter_id']['query']['post_type'] ?? null ) === jet_smart_filters()->post_type->slug() ) $widget_contracts[$name]['filter_id'] = true;
+				if ( isset( $c['content_provider'] ) ) $widget_contracts[$name]['content_provider'] = true;
+			}
+		}
+        return $widget_contracts;
+    }
+
+    /** Literal native filter bindings, including zero-result pages whose
+     * authored controls are present but whose listing rendered no objects. */
+    public static function authored_filter_consumer_references(array $nodes):array {
+        return self::filter_consumer_references($nodes,self::native_filter_widget_contracts());
+    }
+    private static function filter_consumer_references(array $nodes,array $contracts):array {
+        $edges=[];$signals=['provider_references'=>[],'dynamic_bindings'=>0];
+        self::widgets($edges,'document',$nodes,$contracts,$signals);
+        $refs=[];
+        foreach($edges as $edge){
+            if(($edge['target_family']??null)!=='smart_filter'||($edge['evidence']??null)!=='registered_widget_filter_control')continue;
+            $ref=$edge['reference']??null;
+            if(is_string($ref)&&preg_match('/^[1-9][0-9]*$/D',$ref)&&(string)(int)$ref===$ref)$refs[(int)$ref]=true;
+        }
+        $ids=array_keys($refs);sort($ids,SORT_NUMERIC);
+        return ['filter_ids'=>$ids,'native_contracts_available'=>(bool)$contracts,
+            'dynamic_bindings'=>$signals['dynamic_bindings'],'document_references'=>self::authored_document_references($nodes),'complete_graph'=>false];
+    }
+
+    /** Reverse document closure from literal filter roots. Typed edges keep
+     * a template ID from being confused with a listing or ordinary post. */
+    public static function project_filter_consumers(array $documents,array $filter_ids):array {
+        $roots=array_fill_keys($filter_ids,true);$direct=[];$reverse=[];$unknown=0;
+        foreach($documents as $id=>$document){
+            foreach($document['filter_ids']??[] as $fid){
+                if(isset($roots[$fid]))$direct[$id]=true;else $unknown++;
+            }
+            foreach($document['document_references']??[] as $ref){
+                $target=(int)($ref['reference']??0);$family=$ref['target_family']??null;
+                $expected=$family==='elementor_template'?'template':($family==='listing'?'listing':null);
+                if(!$expected||($documents[$target]['kind']??null)!==$expected){$unknown++;continue;}
+                $reverse[$target][$id]=true;
+            }
+        }
+        $seen=$direct;$queue=array_keys($direct);sort($queue,SORT_NUMERIC);
+        for($i=0;$i<count($queue);$i++){
+            foreach(array_keys($reverse[$queue[$i]]??[]) as $consumer){
+                if(isset($seen[$consumer]))continue;
+                $seen[$consumer]=true;$queue[]=$consumer;
+            }
+        }
+        $deps=[];$rows=[];
+        foreach(array_keys($seen) as $id){
+            $kind=$documents[$id]['kind'];
+            $rows[$id]=['kind'=>$kind,'direct'=>isset($direct[$id])];
+            if(in_array($kind,['post','template','listing'],true))$deps[$kind.':'.$id]=true;
+            else $unknown++;
+        }
+        ksort($rows,SORT_NUMERIC);$deps=array_keys($deps);sort($deps,SORT_STRING);
+        return ['consumers'=>$rows,'dependencies'=>$deps,'direct_consumers'=>count($direct),
+            'transitive_consumers'=>count($seen)-count($direct),'unresolved_references'=>$unknown,
+            'coverage_complete'=>false,'runtime_effect_verified'=>false];
+    }
+
+    /** Explicit administrative inventory. Does not evaluate or render widgets,
+     * execute queries, or infer missing pages from an empty runtime result. */
+    public static function discover_index_filter_consumers(array $budget):array {
+        $base=['contract'=>'mad4b.index-filter-consumers.v1','state'=>'UNRESOLVED',
+            'coverage_complete'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+        try{
+            if(!current_user_can('manage_options')||!function_exists('jet_smart_filters'))
+                return $base+['reason'=>'native_registry_unavailable'];
+            foreach(['documents','filters','bytes','nodes'] as $field)
+                if(!is_int($budget[$field]??null)||$budget[$field]<1||$budget[$field]===PHP_INT_MAX)
+                    return $base+['reason'=>'invalid_consumer_budget'];
+            $contracts=self::native_filter_widget_contracts();
+            if(!$contracts)return $base+['reason'=>'native_widget_contracts_unavailable'];
+            $slug=jet_smart_filters()->post_type->slug();
+            if(!is_string($slug)||!preg_match('/^[a-z0-9_-]+$/D',$slug))
+                return $base+['reason'=>'native_filter_identity_unavailable'];
+            global $wpdb;
+            $filters=$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type=%s AND post_status='publish' AND post_password='' ORDER BY ID LIMIT %d",$slug,$budget['filters']+1));
+            if(!is_array($filters)||$wpdb->last_error)return $base+['reason'=>'filter_inventory_unavailable'];
+            if(count($filters)>$budget['filters'])return $base+['reason'=>'filter_budget_exceeded'];
+            $filters=array_map('intval',$filters);
+            if(in_array(0,$filters,true)||count(array_unique($filters))!==count($filters))return $base+['reason'=>'filter_identity_unqualified'];
+            $listing_type=null;
+            if(function_exists('jet_engine')){
+                $listing_type=jet_engine()->listings->post_type->slug();
+            }
+            $rows=$wpdb->get_results($wpdb->prepare("SELECT p.ID,p.post_type FROM {$wpdb->posts} p
+                WHERE p.post_status='publish' AND p.post_password=''
+                AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id=p.ID AND m.meta_key='_elementor_data')
+                ORDER BY p.ID LIMIT %d",$budget['documents']+1),ARRAY_A);
+            if(!is_array($rows)||$wpdb->last_error)return $base+['reason'=>'document_inventory_unavailable'];
+            $truncated=count($rows)>$budget['documents'];$rows=array_slice($rows,0,$budget['documents']);
+            $documents=[];$unresolved=0;$dynamic=0;$bytes=0;$nodes_seen=0;
+            foreach($rows as $row){
+                $id=(int)($row['ID']??0);$type=$row['post_type']??null;
+                if($id<1||!is_string($type)||isset($documents[$id])){$unresolved++;continue;}
+                $kind=$type==='elementor_library'?'template':($type===$listing_type?'listing':
+                    (is_post_type_viewable($type)?'post':null));
+                if(!$kind){$unresolved++;continue;}
+                $raw=get_post_meta($id,'_elementor_data',true);
+                if(!is_string($raw)||strlen($raw)>$budget['bytes']-$bytes){$truncated=true;break;}
+                $bytes+=strlen($raw);
+                $tree=json_decode($raw,true,64);
+                if(!is_array($tree)||!array_is_list($tree)){$unresolved++;continue;}
+                $pending=$tree;$valid=true;$exhausted=false;
+                while($pending){
+                    $node=array_pop($pending);
+                    if(++$nodes_seen>$budget['nodes']){$truncated=true;$exhausted=true;$valid=false;break;}
+                    if(!is_array($node)||!is_array($node['elements']??[])){$valid=false;break;}
+                    foreach($node['elements']??[] as $child)$pending[]=$child;
+                }
+                if($exhausted)break;
+                if(!$valid){$unresolved++;continue;}
+                $refs=self::filter_consumer_references($tree,$contracts);
+                $dynamic+=$refs['dynamic_bindings'];
+                $documents[$id]=['kind'=>$kind,'filter_ids'=>$refs['filter_ids'],'document_references'=>$refs['document_references']];
+            }
+            $projection=self::project_filter_consumers($documents,$filters);
+            return array_replace($base,$projection,['state'=>'CONSUMER_CANDIDATES_DISCOVERED',
+                'filter_count'=>count($filters),'documents_scanned'=>count($documents),
+                'inventory_truncated'=>$truncated,'unresolved_documents'=>$unresolved,
+                'dynamic_binding_observations'=>$dynamic,
+                'requires_native_display_condition_verification'=>true]);
+        }catch(Throwable $e){return $base+['reason'=>'consumer_discovery_unavailable'];}
+    }
+
+
 	/** Expression references are observed candidates, not proven active runtime dependencies. */
 	private static function expressions(array &$edges,$key,$value,array $registry,$manager,array &$signals,$prefix) {
 		$r=MAD4B_SCP_Dynamic_Expression_Intelligence::scan($value,$registry,$manager);
@@ -657,15 +792,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$signals = array( 'provider_references'=>array(), 'dynamic_bindings'=>0, 'expression_opaque'=>0, 'expression_unresolved_value'=>0 );
 		$expression_registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
 		$expression_manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
-		$widget_contracts = array();
-		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
-			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
-				if ( ! is_a( $w, 'Elementor\\Jet_Smart_Filters_Base_Widget' ) ) continue;
-				$c = $w->get_controls();
-				if ( ( $c['filter_id']['query']['post_type'] ?? null ) === jet_smart_filters()->post_type->slug() ) $widget_contracts[$name]['filter_id'] = true;
-				if ( isset( $c['content_provider'] ) ) $widget_contracts[$name]['content_provider'] = true;
-			}
-		}
+		$widget_contracts = self::native_filter_widget_contracts();
 		foreach ( $registry['families'] as $f ) {
 			$family = $f['family']; $offset = 0; $sha = null;
 			do {

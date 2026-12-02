@@ -49,3 +49,85 @@ $c::browser_template_meta_changed(1,1,'_edit_lock','ignored');
 $c::browser_option_changed('unrelated_option');
 check(get_option($q)===$before,'drafts, revisions, private and unrelated changes do not enqueue');
 echo "PRESENTATION_RECHECK_NATIVE_EVENTS: PASS native page metadata, template metadata, active kit and generation invalidation\n";
+
+// Origin generation barrier: keep pending work on a partial receipt,
+// reject old generations, require a genuinely later origin request.
+function current_user_can($cap){return $cap==='manage_options';}
+function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
+check($c::queue_browser_recheck('native_index_repaired',0,null,$repair_generation),'index recheck queued');
+$repair=$entry('native_index_repaired',0);
+check($repair['origin_pending']&&$repair['generation']===$repair_generation,'pending repair carries exact generation');
+$ack=['status'=>'ok','generation_acknowledged'=>true,'requested_paths'=>2,'paths'=>2,'versioned'=>2];
+check(!$c::record_index_origin_ack($repair_generation,array_replace($ack,['versioned'=>1])),'partial origin cannot release pending barrier');
+check(!$c::record_index_origin_ack('old-generation',$ack),'different repair generation refused');
+check($c::record_index_origin_ack($repair_generation,$ack),'qualified full origin acknowledgment stored');
+$repair=$entry('native_index_repaired',0);
+$barrier=$repair['origin_acknowledged_ms'];
+$input=['captured_at'=>gmdate('c',intdiv($barrier,1000)+2),'recheck'=>['page'=>'https://fixture.example.test/native-field-fixture/','generation'=>$repair_generation]];
+$raw=['available'=>true,'complete'=>true,'response_freshness'=>['receipt_bound'=>true,'path_digest'=>hash('sha256','/native-field-fixture/'),'request_started_ms'=>$barrier+1,'rendered_ms'=>$barrier+2]];
+check($c::browser_index_response_fresh($input,$repair,$raw),'fresh request after barrier');
+$bad=$raw;$bad['response_freshness']['request_started_ms']=$barrier;
+check(!$c::browser_index_response_fresh($input,$repair,$bad),'in-flight old request cannot close repair');
+$bad=$raw;$bad['response_freshness']['request_started_ms']=$barrier-1000;$bad['response_freshness']['rendered_ms']=$barrier-500;
+check(!$c::browser_index_response_fresh($input,$repair,$bad),'cached old response cannot close repair');
+$bad=$raw;$bad['response_freshness']['receipt_bound']=false;
+check(!$c::browser_index_response_fresh($input,$repair,$bad),'mutated marker cannot close repair');
+$bad=$raw;$bad['response_freshness']['path_digest']=hash('sha256','/unrelated/');
+check(!$c::browser_index_response_fresh($input,$repair,$bad),'unrelated path cannot close repair');
+check(!$c::browser_index_response_fresh($input,array_replace($repair,['origin_pending'=>true]),$raw),'pending origin never closes');
+check(!$c::browser_index_response_fresh($input,$repair,null),'missing validated raw evidence never closes');
+check(!$c::record_index_origin_ack($repair_generation,$ack),'duplicate receipt cannot advance barrier');
+check($c::queue_browser_recheck('native_index_repaired',0,null,$next_generation)&&$next_generation!==$repair_generation,'new repair replaces old generation');
+check(!$c::record_index_origin_ack($repair_generation,$ack),'old acknowledgment cannot release new repair');
+echo "PRESENTATION_ORIGIN_BARRIER: PASS exact generation, partial acknowledgment, request start, stale response, wrong route and missing evidence\n";
+
+// A durable recovery holds only qualified dependencies and a generation.
+// The worker cannot invoke the native index writer.
+$GLOBALS['fixture_cron']=false;$GLOBALS['fixture_events']=[];
+function wp_doing_cron(){return $GLOBALS['fixture_cron'];}
+function wp_next_scheduled($hook,$args){return $GLOBALS['fixture_events'][json_encode([$hook,$args])]??false;}
+function wp_schedule_single_event($at,$hook,$args,$error=false){$GLOBALS['fixture_events'][json_encode([$hook,$args])]=$at;return true;}
+class MAD4B_Page_Dependency_Cache {
+ public static array $calls=[];
+ public static bool $success=false;
+ public static function ready(){return true;}
+ public static function invalidate($deps,$cause){
+  self::$calls[]=[$deps,$cause];
+  $n=count($deps);
+  return ['contract'=>'mad4b.page-dependency.invalidate.v1','affected'=>1,'origin_purge'=>[
+   'status'=>self::$success?'ok':'unavailable','generation_acknowledged'=>self::$success,
+   'requested_paths'=>$n,'paths'=>self::$success?$n:0,'versioned'=>self::$success?$n:0]];
+ }
+}
+check($c::queue_browser_recheck('native_index_repaired',0,['post:1','term:category:2'],$retry_gen),'persist verified dependencies');
+$r=$c::retry_index_cache($retry_gen);
+check($r['state']==='CACHE_RETRY_PENDING'&&$r['retry_scheduled']&&!$r['index_rewritten']&&!$r['closed'],'failure schedules cache-only retry');
+$item=$entry('native_index_repaired',0);
+check($item['generation']===$retry_gen&&$item['origin_pending']&&$item['cache_recovery']['attempts']===1,'durable retry state');
+$r=$c::retry_index_cache($retry_gen);
+check($r['state']==='NOT_DUE'&&count(MAD4B_Page_Dependency_Cache::$calls)===1,'backoff prevents duplicate mutation');
+check(!$c::queue_browser_recheck('native_index_repaired',0,null,$unused),'unqualified replacement cannot lose pending scope');
+check($c::queue_browser_recheck('native_index_repaired',0,['post:2'],$retry_new),'new repair coalesces old dependencies');
+check($entry('native_index_repaired',0)['cache_recovery']['dependencies']===['post:1','post:2','term:category:2'],'outstanding union retained');
+check($c::retry_index_cache($retry_gen)['state']==='SUPERSEDED_OR_UNAVAILABLE','stale cron no mutation');
+MAD4B_Page_Dependency_Cache::$success=true;
+$r=$c::retry_index_cache($retry_new);
+check($r['state']==='BROWSER_RECHECK_PENDING'&&$r['origin_barrier_recorded']&&!$r['index_rewritten']&&!$r['closed'],'cache success establishes barrier only');
+check(!$entry('native_index_repaired',0)['origin_pending'],'pending origin cleared after exact acknowledgment');
+check(count(MAD4B_Page_Dependency_Cache::$calls)===2,'two cache operations; no duplicate write');
+check($c::retry_index_cache($retry_new)['state']==='SUPERSEDED_OR_UNAVAILABLE','completed cache phase not repeated');
+echo "PRESENTATION_INDEX_CACHE_RECOVERY: PASS persisted retry, backoff, generation CAS, scope union, cache-only replay and no false closure\n";
+
+$GLOBALS['fixture_options'][$c::POLICY]=['index_cache_recovery'=>['base_seconds'=>45,'max_seconds'=>180,'watchdog_seconds'=>60]];
+check($c::index_cache_retry_policy()===['base_seconds'=>45,'max_seconds'=>180,'watchdog_seconds'=>60],'native configurable retry policy');
+$GLOBALS['fixture_options'][$c::POLICY]=['index_cache_recovery'=>['base_seconds'=>0,'max_seconds'=>'invalid','watchdog_seconds'=>-1]];
+check($c::index_cache_retry_policy()===['base_seconds'=>30,'max_seconds'=>3600,'watchdog_seconds'=>300],'invalid policy defaults');
+check($c::queue_browser_recheck('native_index_repaired',0,['post:3'],$watch_gen),'watchdog pending generation');
+$GLOBALS['fixture_events']=[];
+check($c::ensure_index_cache_recovery_schedule(),'recover missing retry and watchdog');
+check(is_int(wp_next_scheduled('mad4b_native_index_cache_retry',[$watch_gen]))&&
+ is_int(wp_next_scheduled('mad4b_native_index_cache_watchdog',[])),'both native events restored');
+unset($GLOBALS['fixture_events'][json_encode(['mad4b_native_index_cache_retry',[$watch_gen]])]);
+$GLOBALS['fixture_cron']=true;$c::index_cache_watchdog();$GLOBALS['fixture_cron']=false;
+check(is_int(wp_next_scheduled('mad4b_native_index_cache_retry',[$watch_gen])),'watchdog restores lost event');
+echo "PRESENTATION_INDEX_CACHE_WATCHDOG: PASS configurable policy, invalid defaults and missing schedule recovery\n";

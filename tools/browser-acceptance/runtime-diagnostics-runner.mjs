@@ -1,5 +1,5 @@
 import { observeRuntime } from './runtime-diagnostics.mjs';
-import { connectWithFallback } from './providers.mjs';
+import { connectWithFallback,loadProviderContracts } from './providers.mjs';
 import { originHostname } from './network-policy.mjs';
 function trustedOriginSet(endpoint, declared=[]) {
  const origins=new Set([new URL(endpoint).origin]);
@@ -55,10 +55,12 @@ const contextKey=(page,device)=>JSON.stringify([page,device]);
 function completedContexts(item,digest,plan){
  if(item.scope_digest!==digest)return new Set();
  const requested=Date.parse(item.requested_at);
+ const barrier=item.reason==='native_index_repaired'?item.origin_acknowledged_ms:null;
  return new Set(Object.values(item.observed_contexts||{}).filter(row=>{
   const at=Date.parse(row?.captured_at);
   return row?.status==='passed'&&row.viewport_digest===plan.digest&&Number.isFinite(at)&&
-   at>=Date.now()-21600000&&at<=Date.now()+300000&&(!Number.isFinite(requested)||at>=requested);
+   at>=Date.now()-21600000&&at<=Date.now()+300000&&(!Number.isFinite(requested)||at>=requested)&&
+   (barrier===null||(Number.isSafeInteger(barrier)&&at>=barrier));
  }).map(row=>contextKey(row.page,row.device)));
 }
 export async function consumeRechecks({endpoint,authorization,run=runDiagnostics,fetchImpl=fetch,...options}){
@@ -68,10 +70,25 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
  const res=await fetchImpl(queueUrl.href,{headers:{Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(30000)});if(!res.ok)throw Error('queue_read_failed');const queue=await res.json();if(queue.contract!=='mad4b.browser-recheck-queue.v1')throw Error('queue_contract_invalid');
  const origins=trustedOriginSet(endpoint,queue.trusted_origins??[]);
  const trustedOrigins=[...origins];const queuePlan=normalizeViewportPlan(queue.viewport_plan);
+ // Reuse the provider contract's execution budget. A queue can span
+ // thousands of native contexts; each worker invocation is resumable.
+ const maximum=loadProviderContracts().run_budget.max_browser_sessions;
+ const configured=options.maxRepairContexts??maximum;
+ if(!Number.isSafeInteger(configured)||configured<1||configured>maximum)throw Error('repair_context_budget_invalid');
+ let repairAttempts=0;
  const results=[];for(const [key,item] of Object.entries(queue.requests||{})){
+  const repaired=item.reason==='native_index_repaired';
+  // The native repair worker owns invalidation. Do not start browser
+  // sessions while its durable origin phase is still pending.
+  if(repaired&&(item.origin_pending!==false||!Number.isSafeInteger(item.origin_acknowledged_ms)||
+      item.origin_acknowledged_ms<=0||item.origin_acknowledged_ms>Date.now()+300000||
+      !Number.isSafeInteger(item.origin_path_count)||item.origin_path_count<1||
+      !item.generation||item.object_id!==0)){
+   results.push({key,status:'pending_origin_acknowledgment'});continue;
+  }
   if(queuePlan&&!queuePlan.complete){results.push({key,status:'pending_viewport_inventory'});continue;}
   if(item.reason!=='public_content_changed'||!item.page){
-   if(!['template_changed','template_status_changed','runtime_changed','sitewide_recheck','taxonomy_changed','taxonomy_relationship_changed','public_status_changed','query_definition_changed','listing_definition_changed','smart_filter_definition_changed'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
+   if(!['template_changed','template_status_changed','runtime_changed','sitewide_recheck','taxonomy_changed','taxonomy_relationship_changed','public_status_changed','query_definition_changed','listing_definition_changed','smart_filter_definition_changed','native_index_repaired'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
    try{
     const impactUrl=new URL(u.href);impactUrl.pathname=impactUrl.pathname.replace(/browser-observations$/,'browser-impact');impactUrl.searchParams.set('object_id',String(item.object_id||0));
     const pages=new Set();let cursor=0,digest=null,scopeComplete=true,total=null,plan=queuePlan;
@@ -123,20 +140,28 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      try{page=new URL(raw);}catch{throw Error('impact_page_scope_invalid');}
      if(page.href!==raw||!origins.has(page.origin)||page.protocol!=='https:'||page.search||page.hash||page.username||page.password)throw Error('impact_page_scope_invalid');
     }
+    // Repair closure requires the native viewport inventory and fresh
+    // raw response evidence on every receipt; never downgrade to legacy.
+    if(repaired&&!plan){results.push({key,status:'pending_viewport_inventory'});continue;}
+    if(repaired&&(typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest)))throw Error('repair_scope_digest_invalid');
     if(plan){
-     const done=completedContexts(item,digest,plan);let completed=0,failed=0,closed=false;
+     const done=completedContexts(item,digest,plan);let completed=0,failed=0,closed=false,budgetDeferred=false;
      const required=pages.size*plan.viewports.length;
      const allDone=[...pages].every(page=>plan.viewports.every(view=>done.has(contextKey(page,viewportDevice(view)))));
      const lastPage=[...pages].at(-1),lastView=plan.viewports.at(-1);
-     for(const raw of pages)for(const view of plan.viewports){
+     matrix: for(const raw of pages)for(const view of plan.viewports){
       if(done.has(contextKey(raw,viewportDevice(view)))&&!(scopeComplete&&allDone&&raw===lastPage&&view===lastView))continue;
+      if(repaired){
+       if(repairAttempts>=configured){budgetDeferred=true;break matrix;}
+       repairAttempts++;
+      }
       try{
        const result=await run({...options,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,
         recheck:{key,generation:item.generation,page:raw,scope_digest:digest,viewport:view,viewport_digest:plan.digest},fetchImpl});
        if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt.recheck_closed===true)closed=true;}else failed++;
       }catch{failed++;}
      }
-     results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,required_contexts:required,previously_observed:done.size,scope_complete:scopeComplete});
+     results.push({key,status:failed?'retry_required':closed?'completed':budgetDeferred?'pending_execution_budget':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,required_contexts:required,previously_observed:done.size,scope_complete:scopeComplete,...(repaired?{budget_deferred:budgetDeferred,context_attempts:repairAttempts}: {})});
      continue;
     }
     const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;
