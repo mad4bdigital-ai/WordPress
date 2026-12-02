@@ -300,6 +300,21 @@
           },
           "blocker": "Parent integration attempted but tool call budget exceeded; merge/ref update not confirmed.",
           "next_action": "Re-read current refs before integrating parent; inspect destination hierarchy tags extraction and preserve all child paths."
+        },
+        {
+          "candidate_sha": "5eb9e62962332ab4f1e77b46bc95aae93036a15b",
+          "tree_sha": "789cc133918304d7997655dd0ac2b11fba30978d",
+          "observed_parent_sha": "a2c6b28b21dfb31a5a4d141a6567c6c5e9283bfd",
+          "scope": "Exact Git tree synchronization of disjoint parent changes; previous incomplete attempt recovered",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 7,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 8
+          },
+          "independent_readback": "GitHub compare verified zero behind parent and original eight child paths; seven parent blob modes verified via parent recursive tree.",
+          "next_action": "Preserve this synchronized baseline; historical untracked workspace inventory and full C02 execution remain unresolved."
         }
       ],
       "blocker": null,
@@ -435,6 +450,28 @@
           },
           "independent_readback": "No full checkout verification or live runtime acceptance. Do not certify source coverage on this reduced fixture.",
           "next_action": "Execute repository fixture against current exact source in authorized runner, then assess coverage review."
+        },
+        {
+          "candidate_sha": "5eb9e62962332ab4f1e77b46bc95aae93036a15b",
+          "scope": "Exact source review inventory only; no new runtime assertions executed",
+          "result_counts": {
+            "new_lease_source_blobs_pending_review": 2,
+            "source_review_entries_for_new_lease_blobs": 0
+          },
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+              "source_blob_sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75",
+              "prior_reviewed_blob": "cc9c3b2051e8287a51e9d3b082963af1906b495c"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+              "source_blob_sha": "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f",
+              "prior_reviewed_blob": "bf84e3db75fcb2135c44781ae701389ecd87931e"
+            }
+          ],
+          "blocker": "No full repository fixture or exact-head CI execution observed in this turn. Prior reduced-harness results are not independently reproduced here. Do not treat them as certification.",
+          "next_action": "Execute original fixture in approved runner, review exact source blobs only after actual evidence; no governance relaxation."
         }
       ],
       "blocker": null,
@@ -519,6 +556,31 @@
             }
           ],
           "next_action": "Verify isolated native load ordering, duplicate registration and mixed versions at candidate."
+        },
+        {
+          "candidate_sha": "5eb9e62962332ab4f1e77b46bc95aae93036a15b",
+          "scope": "Native destination hierarchy tag ownership; source review only",
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/destination-hierarchy-dynamic-tags.php",
+              "source_blob_sha": "8c6e665181954e022bf2db3eca786290fda5ad2e",
+              "finding": "Two native tags reuse destination activation and existing presentation owner where available; legacy registry module and native loader converge on extracted source."
+            },
+            {
+              "path": "ops/company-code-release-v1/catalog/mad4b-release-components.json",
+              "finding": "Extracted tag file is included under mad4b-platform-native-presentation-module-owner."
+            },
+            {
+              "path": "specs/007-content-intelligence-workflow-platform/change-slices.json",
+              "finding": "Dedicated pr1107-native-destination-hierarchy-tags slice includes source and fixture."
+            },
+            {
+              "path": "tests/mad4b-native-destination-hierarchy-tags-hermetic.php",
+              "source_blob_sha": "0d8f6f4db9e967c120ae18106587c5fb3a51cb00",
+              "finding": "Existing source covers native, disabled, conflict, router and late modes; native checks for two tags, idempotence, hierarchy labels, hidden/inactive destinations, no context and no commercial/template hooks. Not executed here."
+            }
+          ],
+          "next_action": "Confirm fixture enrollment across applicable CI lanes and run all modes on exact candidate; test legacy/native coexistence and mixed versions."
         }
       ],
       "blocker": null,
