@@ -446,4 +446,20 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(result['transitive_analysis']['graph_cache']['invalidated_fragments'],1)
             self.assertEqual(result['transitive_analysis']['graph_cache']['reused_fragments'],2)
 
+
+class RenameFingerprintTest(unittest.TestCase):
+    def test_callable_rename_fingerprint_preserves_literals_and_signature(self):
+        import json
+        tokenizer=pathlib.Path(module.__file__).with_name('architecture_source_tokens.php')
+        source=b'<?php function old(int $x): int {return $x+1;} function newer(int $x): int {/* comment */return $x + 1;} function changed(int $x): int {return $x+2;} function other(string $x): int {return $x+1;}'
+        rows=json.loads(subprocess.check_output(['php',str(tokenizer)],input=source))['evidence']
+        defs={r['literal']:r for r in rows if r['operation']=='php_function_definition'}
+        a=defs['old']; b=defs['newer']; key='callable_rename_token_sha256'
+        self.assertNotEqual(a['callable_token_sha256'],b['callable_token_sha256'])
+        self.assertEqual(a[key],b[key]);self.assertNotEqual(a[key],defs['changed'][key]);self.assertNotEqual(a[key],defs['other'][key])
+        from architecture_graph import build_graph
+        graph=build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':'wp-content/plugins/example/main.php','placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows}]},{'components':[]})
+        e=next(e for e in graph['edges'] if e['relation']=='DEFINES_SYMBOL' and e['target']=='php_function:old')
+        self.assertEqual(e['evidence'][key],a[key])
+
 if __name__=='__main__': unittest.main()

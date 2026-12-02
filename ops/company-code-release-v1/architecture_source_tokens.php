@@ -258,6 +258,12 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
             $token=$tokens[$k];$material[]=is_array($token)?[token_name($token[0]),$token[1]]:$token;
         }
         $out[$index]['callable_token_sha256']=hash('sha256',serialize($material));
+        // Only the declaration identifier is normalized; recursive calls,
+        // parameter names, types, modifiers and literals remain significant.
+        if(isset($scope['name_index'])&&$end>$scope['name_index']&&($tokens[$end]??null)==='}') {
+            $material[$scope['name_index']-$start]=['T_STRING','@declaration'];
+            $out[$index]['callable_rename_token_sha256']=hash('sha256',serialize($material));
+        }
         $out[$index]['callable_extent']='LEXICAL_TOKEN_CANDIDATE';
     };
     for ($i=0,$n=count($tokens);$i<$n;$i++) {
@@ -399,6 +405,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                 while($start>0&&is_array($tokens[$start-1])&&in_array($tokens[$start-1][0],[T_PUBLIC,T_PROTECTED,T_PRIVATE,T_STATIC,T_FINAL,T_ABSTRACT],true))--$start;
                 $pending['definition_index']=$definitionIndex;
                 $pending['start_index']=$start;
+                $pending['name_index']=$j;
             }
             continue;
         }

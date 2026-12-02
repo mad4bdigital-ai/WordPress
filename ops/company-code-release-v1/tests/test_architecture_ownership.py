@@ -252,3 +252,21 @@ class LegacyFileRetirementTest(unittest.TestCase):
             res=next(x for x in row['responsibilities'] if x['resource']==resource)
             self.assertEqual(res['native_peer_candidates'],[]);self.assertEqual(res['shared_surface_only_count'],1)
         self.assertFalse(row['removal_authorized'])
+
+    def test_callable_token_matching_distinguishes_renames_and_changes(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for edge in graph['edges']:
+            if edge['target']==native and edge['relation']=='CONTAINS':edge['evidence']['blob']='distinct'
+            if edge['target']=='php_function:shared':
+                edge.setdefault('evidence',{}).update(callable_token_sha256='a'*64 if edge['source']==old else 'b'*64,callable_rename_token_sha256='c'*64 if edge['source']==old else 'd'*64)
+        graph['edges'].append({'source':native,'target':'php_function:renamed','relation':'DEFINES_SYMBOL','evidence':{'callable_token_sha256':'e'*64,'callable_rename_token_sha256':'c'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def shared():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            return next(x for x in row['responsibilities'] if x['resource']=='php_function:shared')
+        self.assertEqual(shared()['native_peer_candidates'],[])
+        self.assertEqual(shared()['renamed_callable_candidates'][0]['symbol'],'php_function:renamed')
+        self.assertTrue(shared()['renamed_callable_candidates'][0]['requires_reference_and_context_review'])
+        for edge in graph['edges']:
+            if edge['source']==native and edge['target']=='php_function:shared':edge['evidence']['callable_token_sha256']='a'*64
+        self.assertEqual(shared()['peer_match_basis'],{native:'EXACT_CALLABLE_TOKENS'})
