@@ -10272,6 +10272,18 @@
       "path_globs": [
         "wp-content/plugins/mad4b-platform/modules/presentation/company-brand-dynamic-tags.php"
       ]
+    },
+    {
+      "id": "pr1107-native-destination-hierarchy-tags",
+      "semantic_unit": "Extract native hierarchy tag registration and use existing destination activation projection without legacy archive template or commercial hooks.",
+      "revert_boundary": "Revert tag extraction and native loader together.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/destination-hierarchy-dynamic-tags.php",
+        "tests/mad4b-native-destination-hierarchy-tags-hermetic.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
