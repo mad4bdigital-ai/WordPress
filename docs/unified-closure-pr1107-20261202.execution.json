@@ -662,6 +662,36 @@
           },
           "independent_readback": "Compared local brand and policy dirty patches with current canonical Experience company-brand-context.php and Commerce Composition CompanyPolicyLibraryCore.php. Existing native/legacy adapter and full brand profile suites cover actual ownership, signed preview rejection, local configuration, load order and absent package. Historical policy display/narrative split superseded by one canonical owner; recovered missing-provider case into original provider suite and CI, asserting exact three missing dependencies, single nonmutating hold and no controls or writes. Current source manifest not overwritten with historical digest data. 26 independent ownership modes and 14 native presentation asset assertions passed. Concurrently published Platform asset owner changes synchronized and tested. No full semantic disposition of all tracked instances or untracked pairs; source grouping from prior immutable inventory shows 236/260 SCP; no live mutation or old tree deletion.",
           "next_action": "Review 236 SCP untracked candidates in source-owner groups, confirm historical source manifest parity and exact runtime contracts; resolve other remaining tracked differences, invalid worktrees and original WP-context resource tests."
+        },
+        {
+          "candidate_sha": "1008a9ad062f2e603ed78baae1904007c50f131a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "SCP historical source triage and restored exact post-verification CIMD identity regression",
+          "receipt_ids": [
+            "56f5545eca3244cc99b70fa7b1882976",
+            "20675d2f2ce74f719db02f98448e6815",
+            "4d9c2e1d7f834e0eb41c4bad09048eb3",
+            "650deeb2024e401c89fc60456baf4ceb",
+            "4800379f58414ff19da0a89998113c3c"
+          ],
+          "fix_commit": "1008a9ad062f2e603ed78baae1904007c50f131a",
+          "result_counts": {
+            "scp_distinct_pairs_triaged": 236,
+            "from_recovery_workspace": 220,
+            "old_lines_contained": 58,
+            "semantic_review": 160,
+            "absent_current_path_before_recovery": 18,
+            "existing_paths_with_missing_function_names": 12,
+            "recovered_test_paths": 1,
+            "cimd_assertions_pass": 14,
+            "other_suites_pass": 2
+          },
+          "artifact_directory": "/tmp/pr1113-local-convergence-s4p88fu_",
+          "artifact_hashes": {
+            "scp_current_triage_json": "d392cc99e604778e77e108736a9890d694a16ed6f5b2320146ff5d1879d858db"
+          },
+          "independent_readback": "Verified historical local bytes against inventory blob IDs; all 236 triaged, not equivalent. Located former authorization callback observation and resource provider methods in current owner traits; email preview trait identified. Native index calculation/reconciliation two historical diffs only PHP8 union type declarations; current compatible signatures preserved. Fixture executor current successor uses targeted dependencies/generation, durable retry and origin barrier; no rollback to broad invalidation. Restored original missing CIMD regression adapted to current verified_context client_id, no obsolete verified_client_id property. Actual owner functions exercised in isolated synthetic post-verification state, 14 assertions pass including foreign URL, scope and reset; no cryptographic token verification or real authentication claimed. CI connection-governance workflow now invokes test. Reconnect and connection contract pass, historical PHP 8.5 Reflection deprecation remains in reconnect test. Source review skill consulted. No production source or authorization change. Remaining missing historical paths and other semantic differences not closed by triage.",
+          "next_action": "Review transaction guard/restore epoch/durable execution and native cache historical semantics, recover useful missing regressions without reviving outdated owners; execute WP-context resource cases. Reconcile remaining source pairs and invalid worktrees."
         }
       ],
       "blocker": null,
@@ -1275,6 +1305,20 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-0c660cd9.ygQdJb",
           "independent_readback": "Exact remote candidate tested on synchronized VPS; no owner approval or production authorization."
+        },
+        {
+          "candidate_sha": "1008a9ad062f2e603ed78baae1904007c50f131a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact readiness after recovered historical CIMD regression",
+          "receipt_ids": [
+            "4800379f58414ff19da0a89998113c3c"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-1008a9ad.73vcNm",
+          "independent_readback": "Exact published candidate and master tested; production_authorized false, no independent owner approval."
         }
       ],
       "blocker": null,
