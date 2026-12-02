@@ -10236,6 +10236,25 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing provider, execution and governance controls cover the isolated behavior and source ownership. The review does not authorize live deployment."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-responsive-observation.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-responsive-adapter-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Compared the complete extracted trait body with the preceding adapter source at 270eab8f470^: the methods are byte-identical after trimming outer whitespace. Native breakpoint range, registered hide switcher, stale context, hidden ancestor inheritance, unrelated and wrong element identities passed direct hermetic execution. No browser route coverage or new mutation authority is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation and its scope; no new control or live execution permission is created.",
+      "execution_note": "Exact source at 4f356cfcb8e4e3f573afc5967432f2d50ce621d6, VPS request bfb71478374148df81fcb6cc01c82e8c: selected hermetic tests passed, no live site mutation."
     }
   ],
   "lifecycle": [],
@@ -30277,6 +30296,68 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "execution_note": "Exact source 092d0aa635730e8eb6c9b8aae4dc1500d8102666: four version successor tests, seven destination resolver assertions and PHP lint passed in isolation on VPS. No live-site changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-native-responsive-observation.php",
+      "source_blob_sha": "663250efeb00f53f39ae86e5692813d75e61eddc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-responsive-adapter-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Compared the complete extracted trait body with the preceding adapter source at 270eab8f470^: the methods are byte-identical after trimming outer whitespace. Native breakpoint range, registered hide switcher, stale context, hidden ancestor inheritance, unrelated and wrong element identities passed direct hermetic execution. No browser route coverage or new mutation authority is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation and its scope; no new control or live execution permission is created.",
+      "execution_note": "Exact source at 4f356cfcb8e4e3f573afc5967432f2d50ce621d6, VPS request bfb71478374148df81fcb6cc01c82e8c: selected hermetic tests passed, no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-consumers.php",
+      "source_blob_sha": "84f561dae7a16be08033d0b025c713da8061a408",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-query-consumers-hermetic.php",
+        "tests/presentation-native-adapters-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Compared the exact successor against a3896e290: adds bounded policy count and typed term-scope DOM evidence only for exact provider result sequences and matching renderer loops. Post and term identities remain distinct; no query replay or result mutation. Direct native consumer and adapter fixtures passed exact renderer, stale/cached/nested query rejection, owner policy chains, term membership and sequence checks. Live JetEngine/browser proof remains independent.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation and its scope; no new control or live execution permission is created.",
+      "execution_note": "Exact source at 4f356cfcb8e4e3f573afc5967432f2d50ce621d6, VPS request bfb71478374148df81fcb6cc01c82e8c: selected hermetic tests passed, no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php",
+      "source_blob_sha": "51eb283c3c10a7858738a1bb108abce89ae21567",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/locale-experience-alerts-owned-observations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php",
+        "tests/presentation-component-observation-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated PHP CI execution; no site owner or deployment approval",
+      "review_rationale": "Compared against a23878f53: canonical HTTPS and configured WPML domain validation, admin-only advisory browser/document observation storage, bounded retention and exact option readback, canonical page scope, positive recent document matches only and no expiry-based closure. Executed native locale ownership, browser capacity and atomic rejection, origin and component evidence fixtures. No live browser evidence, automatic repair or production approval is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover native evidence observation and its scope; no new control or live execution permission is created.",
+      "execution_note": "Exact source at 4f356cfcb8e4e3f573afc5967432f2d50ce621d6, VPS request bfb71478374148df81fcb6cc01c82e8c: selected hermetic tests passed, no live site mutation."
     }
   ],
   "code_change_rules": {
