@@ -637,6 +637,31 @@
           },
           "independent_readback": "Preserved local exact-tree release commit under recovery/pr1113-local-release-4baf4caa; clean VPS switched to exact published checkpoint, then fast-forwarded through two concurrently published Commerce travel-date commits and own readiness runner change. Reviewed historical Content Readiness missing additions against current browser-events and cache-receipts traits; original component observation, render binding, native events/cache recovery/watchdog/lease/heartbeat, dependency order, JS browser runtime diagnostic and browser impact suites all pass. Historical CSS revision source/test pair superseded by current CSS+JS local authored/generated assets implementation; native module registration retained and 14 assertions pass. No browser execution or complete semantic equivalence of all 54 divergent instances claimed. Recovered four standalone entries from local runtime-kind patch plus previously recovered Skills paging; exact runner self-test and actual command_for + has_assertion_pass checks all pass. Four original resource cases require WordPress bootstrap and are intentionally not admitted as bare PHP; need real contextual execution. Email preview trait already mapped in current change slices. Historical source candidates and unresolved roots remain open; no source tree deletion.",
           "next_action": "Finish exact per-patch semantic disposition and review 260 unique untracked source pairs, prioritize remaining brand/policy ownership, browser runner edge cases and native resource WordPress fixtures. Verify independent local refs and invalid worktree recovery."
+        },
+        {
+          "candidate_sha": "0c660cd9328274e7210b6dff1656620985e4dd6a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Brand and company policy historical owner reconciliation, recovered missing dependency regression",
+          "receipt_ids": [
+            "21687f03cfc64b398badbbcb3f6d1c58",
+            "d5d108a28c764014a9afa664d2283531",
+            "4d741704b2ce42d08ee2cd7916798f7c",
+            "6b136379d46847b0b851ea4b5a6feb42"
+          ],
+          "fix_commit": "0c660cd9328274e7210b6dff1656620985e4dd6a",
+          "result_counts": {
+            "historical_tracked_instances_reviewed": 8,
+            "brand_display_modes_pass": 4,
+            "brand_profile_modes_pass": 9,
+            "policy_provider_modes_pass": 8,
+            "policy_library_ownership_modes_pass": 5,
+            "native_presentation_asset_assertions_pass": 14,
+            "new_missing_policy_provider_mode": 1,
+            "distinct_untracked_pairs": 260,
+            "untracked_scp_pairs": 236
+          },
+          "independent_readback": "Compared local brand and policy dirty patches with current canonical Experience company-brand-context.php and Commerce Composition CompanyPolicyLibraryCore.php. Existing native/legacy adapter and full brand profile suites cover actual ownership, signed preview rejection, local configuration, load order and absent package. Historical policy display/narrative split superseded by one canonical owner; recovered missing-provider case into original provider suite and CI, asserting exact three missing dependencies, single nonmutating hold and no controls or writes. Current source manifest not overwritten with historical digest data. 26 independent ownership modes and 14 native presentation asset assertions passed. Concurrently published Platform asset owner changes synchronized and tested. No full semantic disposition of all tracked instances or untracked pairs; source grouping from prior immutable inventory shows 236/260 SCP; no live mutation or old tree deletion.",
+          "next_action": "Review 236 SCP untracked candidates in source-owner groups, confirm historical source manifest parity and exact runtime contracts; resolve other remaining tracked differences, invalid worktrees and original WP-context resource tests."
         }
       ],
       "blocker": null,
@@ -1236,6 +1261,20 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-f4a9e4f7.mkMTwL",
           "independent_readback": "Exact published head/base evaluated on synchronized VPS. No owner approval or production authorization. CI snapshot {\"pending\":2,\"queued\":53,\"success\":11,\"in_progress\":6}"
+        },
+        {
+          "candidate_sha": "0c660cd9328274e7210b6dff1656620985e4dd6a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact master readiness after recovered policy dependency regression",
+          "receipt_ids": [
+            "6b136379d46847b0b851ea4b5a6feb42"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-0c660cd9.ygQdJb",
+          "independent_readback": "Exact remote candidate tested on synchronized VPS; no owner approval or production authorization."
         }
       ],
       "blocker": null,
