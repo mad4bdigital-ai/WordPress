@@ -63,6 +63,30 @@ function completedContexts(item,digest,plan){
    (barrier===null||(Number.isSafeInteger(barrier)&&at>=barrier));
  }).map(row=>contextKey(row.page,row.device)));
 }
+// A persisted failed receipt is still incomplete. Give never-probed
+// contexts priority, then retry the oldest known failure. This prevents
+// an early failing page from monopolizing a bounded recovery cycle.
+function* repairContextOrder(pages,plan,item,digest,done,repeatClosure){
+ const attempted=new Map();
+ if(item.scope_digest===digest){
+  for(const row of Object.values(item.observed_contexts||{})){
+   const at=Date.parse(row?.captured_at);
+   if(row?.status==='failed'&&row.viewport_digest===plan.digest&&
+      Number.isFinite(at)&&at>=item.origin_acknowledged_ms&&at<=Date.now()+300000)
+    attempted.set(contextKey(row.page,row.device),at);
+  }
+ }
+ const retries=[];
+ for(const page of pages)for(const view of plan.viewports){
+  const key=contextKey(page,viewportDevice(view));
+  if(done.has(key))continue;
+  if(attempted.has(key))retries.push({page,view,at:attempted.get(key)});
+  else yield {page,view};
+ }
+ retries.sort((a,b)=>a.at-b.at);
+ for(const row of retries)yield row;
+ if(repeatClosure)yield {page:[...pages].at(-1),view:plan.viewports.at(-1)};
+}
 export async function consumeRechecks({endpoint,authorization,run=runDiagnostics,fetchImpl=fetch,...options}){
  if(options.readPostGrant)throw Error('diagnostic_post_grant_single_scan_only');
  const u=new URL(endpoint);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||!authorization)throw Error('queue_endpoint_invalid');
@@ -149,10 +173,12 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const required=pages.size*plan.viewports.length;
      const allDone=[...pages].every(page=>plan.viewports.every(view=>done.has(contextKey(page,viewportDevice(view)))));
      const lastPage=[...pages].at(-1),lastView=plan.viewports.at(-1);
-     matrix: for(const raw of pages)for(const view of plan.viewports){
+     const contexts=repaired?repairContextOrder(pages,plan,item,digest,done,scopeComplete&&allDone):
+      (function*(){for(const page of pages)for(const view of plan.viewports)yield {page,view};})();
+     for(const {page:raw,view} of contexts){
       if(done.has(contextKey(raw,viewportDevice(view)))&&!(scopeComplete&&allDone&&raw===lastPage&&view===lastView))continue;
       if(repaired){
-       if(repairAttempts>=configured){budgetDeferred=true;break matrix;}
+       if(repairAttempts>=configured){budgetDeferred=true;break;}
        repairAttempts++;
       }
       try{

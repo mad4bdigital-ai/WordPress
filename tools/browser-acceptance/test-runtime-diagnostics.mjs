@@ -1002,3 +1002,25 @@ console.log('PASS observed filter page coverage, scope change, receipt mismatch,
  assert.equal(second[0].status,'completed');assert.deepEqual(seen,pages);
  console.log('PASS bounded repair queue cycle, durable context progress and resume without repeated probes');
 }
+
+// Persisted failed observations must not starve uncovered contexts.
+{
+ const pages=['https://target.example/failed-first/','https://target.example/new/','https://target.example/failed-oldest/'];
+ const view={width:1280,height:900},device='viewport-1280x900';
+ const plan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'d'.repeat(64),viewports:[view]};
+ const scope='e'.repeat(64),barrier=Date.now()-60000;
+ const base={reason:'native_index_repaired',object_id:0,generation:'repair-fair',origin_pending:false,origin_acknowledged_ms:barrier,origin_path_count:3,scope_digest:scope,requested_at:new Date(barrier-1000).toISOString()};
+ const fail=(page,offset)=>({page,device,status:'failed',viewport_digest:plan.digest,captured_at:new Date(barrier+offset).toISOString()});
+ const observations={first:fail(pages[0],10000),oldest:fail(pages[2],5000)};
+ const seen=[];
+ const result=await consumeRechecks({endpoint,authorization:'test',maxRepairContexts:2,
+  fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+   {pages,total:3,complete:true,next_cursor:null,scope_digest:scope,viewport_plan:plan}:
+   {contract:'mad4b.browser-recheck-queue.v1',viewport_plan:plan,requests:{repair:{...base,observed_contexts:observations}}}}),
+  run:async opts=>{seen.push(opts.targetUrl);return {receipt:{recheck_acknowledged:false,recheck_closed:false}};}});
+ assert.deepEqual(seen,[pages[1],pages[2]]);
+ assert.equal(result[0].status,'retry_required');
+ assert.equal(result[0].budget_deferred,true);
+ assert.equal(result[0].failed,2);
+ console.log('PASS repair prioritizes unobserved contexts, oldest persisted failures and preserves incomplete closure');
+}
