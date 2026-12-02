@@ -98,8 +98,8 @@ namespace {
  check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='allow','native allow is not render proof');
  $element->rule='unknown';$before=$GLOBALS['checker_calls'];
  check($c::resolve_visibility_layers($base,$ctx,[$layer])['visibility_gate']==='unresolved'&&$GLOBALS['checker_calls']===$before,'unregistered condition not silently skipped');
- $render=new stdClass;$otherRender=new stdClass;
- check(isset($GLOBALS['filters']['jet-engine/listing/grid/query/native-fixture-query']),'native dynamic source');
+ $render=(object)['query_vars'=>['request'=>['query_id'=>5]],'listing_query_id'=>5];$otherRender=clone $render;
+ check($a::query_observation($query)!==null,'settled native query observation');
  $a::listing_query_bound($query,[],$render);
  $ordinal=$a::listing_observation_ordinal($render);
  $a::query_started($query);$a::query_finished($items,$query);
@@ -122,7 +122,7 @@ namespace {
  $a::listing_query_bound($query,[],$render);
  $a::query_started($query);$a::query_finished($items,$query);
  $a::listing_query_consumed([],[],$render);
- check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['state']==='UNRESOLVED','count drift rejected');
+ check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['count_matches']===false,'count drift retained as diagnostic');
  echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
  $post1=new WP_Post(11);$post2=new WP_Post(12);$post3=new WP_Post(13);
  $identity=static function($before,$after)use($a,$query,$render){
@@ -135,6 +135,8 @@ namespace {
    [[$post1,$post2],[$post1,$post2],'EXACT_SEQUENCE',0,0],
    [[$post1,$post2],[$post2,$post1],'ORDER_DIFFERS',0,0],
    [[$post1,$post2],[$post1,$post3],'MEMBERSHIP_DIFFERS',1,1],
+   [[$post1,$post2],[$post1],'MEMBERSHIP_DIFFERS',1,0],
+   [[$post1],[$post1,$post2],'MEMBERSHIP_DIFFERS',0,1],
    [[$post1,$post2],[$post1,$post1],'MEMBERSHIP_DIFFERS',1,1],
    [[$post1,$post1],[$post1,$post1],'EXACT_SEQUENCE',0,0],
    [[],[],'EXACT_SEQUENCE',0,0],
@@ -147,7 +149,7 @@ namespace {
  }
  $protected=clone $post1;$protected->post_password='secret';
  check($identity([$protected],[$protected])['native_result_identity']['state']==='UNRESOLVED','protected result not projected');
- echo "NATIVE_LISTING_RESULT_IDENTITY: PASS 9 scenarios\n";
+ echo "NATIVE_LISTING_RESULT_IDENTITY: PASS 11 scenarios\n";
  $GLOBALS['admin']=true;
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
  echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";

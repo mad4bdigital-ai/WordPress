@@ -74,24 +74,15 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
         self::$listing_queries=new WeakMap;
-        // Native Query Builder supplies the exact render object and query object.
-        // Use its actual registered listing source, not an assumed widget ID.
-        $manager_class='Jet_Engine\\Query_Builder\\Manager';
-        if(class_exists($manager_class,false)){
-            try {
-                $source=$manager_class::instance()->listings->source??null;
-                if(is_string($source)&&preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$source)){
-                    add_action('jet-engine/query-builder/listings/on-query',[self::class,'listing_query_bound'],PHP_INT_MAX,3);
-                    add_filter('jet-engine/listing/grid/query/'.$source,[self::class,'listing_query_consumed'],PHP_INT_MAX,3);
-                }
-            }catch(Throwable $e){/* No verified native source, no listing observer. */}
-        }
 
     }
     public static function query_started($query,$cached=false): void {
         if(is_object($query)&&self::$query_results!==null){
-            $sequence=(self::$query_results[$query]['sequence']??0)+1;
-            self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,'sequence'=>$sequence];
+            $previous=self::$query_results[$query]??[];
+            $sequence=($previous['sequence']??0)+1;
+            $depth=($previous['depth']??0)+1;
+            self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,
+                'sequence'=>$sequence,'depth'=>$depth,'ambiguous'=>$depth>1||(($previous['depth']??0)>0&&!empty($previous['ambiguous']))];
         }
     }
     /** Only typed public WP_Post objects share the native data-post-id semantics.
@@ -125,10 +116,14 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(is_object($query)&&self::$query_results!==null){
             $previous=self::$query_results[$query]??[];
             // Never turn an observation of an arbitrary query into a known execution.
-            if(($previous['state']??null)==='PENDING'){
-                $state=function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
-                    (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED');
-                self::$query_results[$query]=['state'=>$state,'count'=>is_array($items)?count($items):null,'cached'=>$previous['cached'],'sequence'=>$previous['sequence'],'public_post_ids'=>self::public_post_result_ids($items)];
+            if(($previous['state']??null)==='PENDING'&&($previous['depth']??0)>0){
+                $depth=$previous['depth']-1;
+                $state=$depth>0?'PENDING':(!empty($previous['ambiguous'])?'UNRESOLVED':
+                    (function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
+                        (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED')));
+                self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
+                    'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,
+                    'public_post_ids'=>in_array($state,['AVAILABLE','EMPTY'],true)?self::public_post_result_ids($items):null]);
             }
         }
         return $items; // never alter the provider's result
@@ -137,11 +132,13 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Request-local observation; never infer association from ID or timing. */
     public static function listing_query_bound($query,$settings,$render):void {
         if(self::$listing_queries===null||!is_object($query)||!is_object($render))return;
+        $id=filter_var($query->id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if($id===false){self::discard_listing_observation($render);return;}
         $old=self::$listing_queries[$render]??[];
         self::$listing_queries[$render]=[
-            'ordinal'=>($old['ordinal']??0)+1,'query'=>$query,
+            'ordinal'=>($old['ordinal']??0)+1,'query'=>$query,'query_id'=>$id,
             'start_sequence'=>self::query_execution_sequence($query)??0,
-            'state'=>($old['state']??null)==='PENDING'?'AMBIGUOUS':'PENDING',
+            'state'=>in_array($old['state']??null,['PENDING','AMBIGUOUS'],true)?'AMBIGUOUS':'PENDING',
         ];
     }
 
@@ -154,18 +151,30 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         $query=$row['query'];$execution=self::$query_results[$query]??[];
         $sequence=$execution['sequence']??null;
         $count=is_array($items)?count($items):null;
+        $request=$render->query_vars['request']??[];
+        $request_id=filter_var($request['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $listing_id=filter_var($render->listing_query_id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         // Pagination/helpers may execute the same object more than once.
         // Such evidence is ambiguous; even equal counts cannot identify it.
         if($sequence!==$row['start_sequence']+1||
             !in_array($execution['state']??null,['AVAILABLE','EMPTY'],true)||$count===null||
-            $count!==($execution['count']??null)){
+            $request_id!==$row['query_id']||$listing_id!==$row['query_id']){
             $row['state']='UNRESOLVED';
         }else{
             $row['state']='COUNT_OBSERVED';$row['sequence']=$sequence;$row['count']=$count;
+            $row['query_count']=$execution['count'];
             $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
         }
         self::$listing_queries[$render]=$row;
         return $items;
+    }
+
+    public static function discard_listing_observation(object $render):void {
+        // Keep the ordinal monotonic even after emitting/invalidating a receipt.
+        if(self::$listing_queries!==null&&isset(self::$listing_queries[$render])){
+            $row=self::$listing_queries[$render];
+            self::$listing_queries[$render]=['ordinal'=>$row['ordinal'],'state'=>'UNRESOLVED'];
+        }
     }
 
     public static function listing_observation_ordinal(object $render):?int {
@@ -179,7 +188,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(!is_array($row)||$row['ordinal']!==$ordinal||$row['state']!=='COUNT_OBSERVED'||
             self::query_execution_sequence($row['query'])!==$row['sequence'])return $unknown;
         return ['state'=>'COUNT_OBSERVED','count'=>$row['count'],'execution_sequence'=>$row['sequence'],
-            'render_ordinal'=>$ordinal,'certifies_behavior'=>false,
+            'render_ordinal'=>$ordinal,'query_id'=>$row['query_id'],'query_count'=>$row['query_count'],
+            'count_matches'=>$row['count']===$row['query_count'],'certifies_behavior'=>false,
             'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null)];
     }
 
@@ -187,6 +197,12 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
      * A later execution of the same query object cannot verify an earlier one. */
     public static function query_execution_sequence(object $query): ?int {
         return self::$query_results!==null?(self::$query_results[$query]['sequence']??null):null;
+    }
+
+    /** Only a request-local completed execution, not a query definition or cached global. */
+    public static function query_observation(object $query): ?array {
+        $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
+        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence'])):null;
     }
 
     public static function query_data(array $component,array $context): array {

@@ -13,6 +13,7 @@ require_once __DIR__.'/class-mad4b-scp-brand-experience-quality.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-integrity.php';
 require_once __DIR__.'/class-mad4b-scp-browser-context-coverage.php';
 require_once __DIR__.'/class-mad4b-scp-native-render-binding.php';
+require_once __DIR__.'/class-mad4b-scp-native-query-consumers.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-scanning.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-reconciliation.php';
 
@@ -40,6 +41,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
         add_action('wp',array(__CLASS__,'browser_register_frontend_locations'),100);
         add_action('wp',[MAD4B_SCP_Native_Render_Binding::class,'register'],100);
+        add_action('wp',[MAD4B_SCP_Native_Query_Consumers::class,'register'],100);
         add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
