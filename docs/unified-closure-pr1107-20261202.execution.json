@@ -390,6 +390,23 @@
             "new_parent_files": 3,
             "overlap": 0
           }
+        },
+        {
+          "candidate_sha": "33cc8ff70edeeceb55f89f2cb3782f5690232ad9",
+          "tree_sha": "ab3f202af52160c08ba96f4e7d7515ab72e1a9e8",
+          "observed_parent_sha": "835f3adfdf5d5a0f6fee3fca0ca2eafaaef43ca4",
+          "scope": "Disjoint parent synchronization and exact tracked VPS fast-forward",
+          "receipt_ids": [
+            "0573b7976407416ead87fb8d5ec5c5c4"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 2,
+            "parent_paths_integrated": 2,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 11
+          },
+          "independent_readback": "GitHub compare and VPS git diff confirm 11 child paths and exact synchronized HEAD. Historical untracked workspace classification remains open."
         }
       ],
       "blocker": null,
@@ -725,6 +742,39 @@
           "artifact_directory": "/tmp/pr1113-readiness-5d8d10f5",
           "independent_readback": "Exact-head and base in coverage-gaps JSON match the tested checkout. Gate exit 0; non-authorizing and no independent owner approval. Previous same_pr_behavior_regression_missing resolved without changing gate.",
           "next_action": "Run remaining batch-61 original browser/cache fixtures, complete historical inventory, then full CI and release gates."
+        },
+        {
+          "candidate_sha": "33cc8ff70edeeceb55f89f2cb3782f5690232ad9",
+          "observed_parent_sha": "835f3adfdf5d5a0f6fee3fca0ca2eafaaef43ca4",
+          "scope": "Exact-head dynamic source coverage and focused native browser/cache/lease offline regressions",
+          "receipt_ids": [
+            "0573b7976407416ead87fb8d5ec5c5c4",
+            "8f17142b22b84b92b828a9ae4ef6c524",
+            "ad8f75114b9d499ab3d5752904588df9",
+            "fa82893242e54d15a64c18a523e5f8a0",
+            "f07404e5c4c249d0914bdace61829969"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "provider_versions": {
+            "php": "8.5.12",
+            "node": "24.22.1"
+          },
+          "result_counts": {
+            "changed_paths": 11,
+            "impacted_files": 7,
+            "reviewed_behavior_changes": 2,
+            "coverage_gaps": 0,
+            "sources_requiring_review": 0,
+            "controls_unchanged": 171,
+            "companion_lease_suites_pass": 2,
+            "focused_browser_cache_invocations_pass": 14,
+            "destination_activity_modes_pass": 5,
+            "python_syntax_pass": 1
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-33cc8ff7.DYlALd",
+          "receipt_digest": "sha256:a03ff8103704f821d2d454897ce540a70a18735f722461137c15a889d13c88d3",
+          "independent_readback": "Gap artifact matches exact head/base; zero uncovered items and no independent approval or production authorization. Offline fixture jobs exit 0; no live provider acceptance.",
+          "next_action": "Complete C00 historical workspace classification and remaining real mixed-version provider and browser integration. Keep C02 RUNNING until prerequisites and full acceptance are verified."
         }
       ],
       "blocker": null,
@@ -1242,7 +1292,26 @@
       ],
       "acceptance": "Stabilize final candidate; inspect and resolve actual current CI failures: Site Control Plane PHP 7.4 lint; Dynamic Skills tenant certification; Feature 007 Spec Quality baseline ancestry; MCP Client Compatibility lint/install; Dynamic Filter SEO Operational PR boundary; Local OAuth Standalone exact adapter install; Unified Source Nonregression; Feature 007 Hybrid Audit dependencies/PHP provisioning; Release Verdict exact-head attestation; Production Readiness Matrix immutable base/coverage. Also Feature Boundary Root, Runtime Integration, Adapter Coverage, Browser Acceptance Core, package gates and all required checks. Cancelled/skipped/missing not PASS. Reuse legitimate current evidence, do not change gates simply to pass.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "fab98244da88565586ce536db38909d695ba8e40",
+          "scope": "GitHub pull_request workflow snapshot before parent synchronization",
+          "result_counts": {
+            "workflows_returned": 22,
+            "success": 22,
+            "failed": 0,
+            "pending": 0,
+            "mapped_regression_tests_pass": 3
+          },
+          "run_ids": [
+            46937240653,
+            46937239434,
+            46937241323
+          ],
+          "independent_readback": "Production Readiness job log confirms PASS_COVERAGE_ONLY and PASS_ALL_MAPPED_TESTS 3/3. New synchronized head initially returned zero workflow/check runs; not a full CI or release verdict.",
+          "next_action": "Revalidate required checks on final candidate; T02 remains OPEN."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP2",
       "required_by_release_dependency_closure": true
