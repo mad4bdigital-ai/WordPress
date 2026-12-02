@@ -62,4 +62,3 @@ try{
  $query=new WP_Term_Query(array_merge($q->final_query,['include'=>[15]]));$pre($query);check($query->query_vars['include']===[0],'empty intersection stays empty');
 }finally{unlink($upload.'/café.jpg');rmdir($upload);}
 echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;
-

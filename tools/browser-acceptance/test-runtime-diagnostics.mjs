@@ -742,7 +742,7 @@ function coverageFixture(){
   const response={content:'inert-'+token,pagination:{page,max_num_pages:pages}};
   responseLists.set(response.content,{children:items,getAttribute:k=>responseAttrs[k]??null});
   const xhr={status:200,responseJSON:response};
-  ajax.get('ajaxSend.mad4bPresentation')({},xhr,{data:'action=jet_smart_filters&provider=jet-engine%2Fdefault&query%5B_tax_query_x%5D='+scope+'&props%5Bpage%5D='+String(page-1)+(page>1?'&paged='+page:'')});
+  ajax.get('ajaxSend.mad4bPresentation')({},xhr,{data:'action=jet_smart_filters&provider=jet-engine%2Fdefault&query%5B_tax_query_x%5D='+scope+'&props%5Bpage%5D='+String(page-1)+(page>1?'&paged='+page+Array.from({length:page},(_,i)=>'&props%5Bpages%5D%5B%5D='+String(i+1)).join(''):'')+(options.badHistory?'&props%5Bpages%5D%5B%5D=invalid':'')});
   ajax.get('ajaxComplete.mad4bPresentation')({},xhr);
   if(append)list.children.push(...(options.foreign?[make(page,91,1,'f'.repeat(32),pages),make(page,92,2,'f'.repeat(32),pages)]:options.changedItems?[make(page,91,1,token,pages),make(page,92,2,token,pages)]:items));
   else{list.children=items;Object.assign(attrs,responseAttrs);}
@@ -759,6 +759,8 @@ try{
  assert.deepEqual(collectFilterEvents().coverage.groups,[{state:'covered',pages:3,observed_pages:3}]);
  assert(!JSON.stringify(collectFilterEvents()).includes(fa));
  f.list.children.pop();assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'same',{badHistory:true});
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
  f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'changed');
  assert.equal(collectFilterEvents().coverage.groups[0].state,'unknown');
  f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'same',{foreign:true});

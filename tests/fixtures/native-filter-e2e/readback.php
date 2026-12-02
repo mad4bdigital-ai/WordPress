@@ -1,0 +1,20 @@
+<?php
+/** Independent validation and DB readback of the actual browser packet. */
+if(PHP_SAPI!=='cli'||getenv('MAD4B_ISOLATED_NATIVE_FIXTURE')!=='1')exit(2);
+require getcwd().'/wp-load.php';
+if(home_url()!=='https://fixture.example.test'||wp_get_environment_type()!=='local')exit(2);
+require ABSPATH.'observer/class-mad4b-scp-locale-experience-alerts.php';
+require ABSPATH.'observer/class-mad4b-scp-presentation-browser-evidence.php';
+wp_set_current_user(1);
+$c='MAD4B_SCP_Presentation_Browser_Evidence_V1';
+$packet=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);
+$clean=$c::normalize_component_observation($packet);
+if(!$clean||!$clean['filter_events']['complete']||$clean['filter_events']['coverage_status']!=='passed'||
+    $clean['filter_events']['generation_status']!=='passed'||!$clean['listing_results']['complete']||
+    $clean['certifies_behavior']||$clean['complete'])throw new RuntimeException('native browser evidence rejected');
+if(!$c::store_component_observation($clean)||!$c::store_component_observation($clean))throw new RuntimeException('database readback failed');
+$bad=$packet;$bad['component_instances']['filter_events']['coverage']['groups'][0]['observed_pages']=2;
+if($c::normalize_component_observation($bad)!==null)throw new RuntimeException('contradictory coverage accepted');
+echo wp_json_encode(['stored'=>true,'idempotent_readback'=>true,'coverage'=>$clean['filter_events']['coverage_status'],
+ 'generation'=>$clean['filter_events']['generation_status'],'page_count'=>$clean['filter_events']['coverage']['groups'][0]['observed_pages'],
+ 'result_count'=>$clean['listing_results']['groups'][0]['result_count'],'certifies_behavior'=>false]).PHP_EOL;

@@ -20,7 +20,12 @@ export function installFilterEventObserver(){
    if(paged.length>1||paged.some(v=>!/^[1-9][0-9]{0,6}$/.test(v)))return null;
    // Only native pagination bookkeeping may vary between same-scope requests.
    // Preserve duplicate field order; unfamiliar fields remain part of scope.
-   for(const k of ['paged','props[page]','props[found_posts]','props[max_num_pages]'])fields.delete(k);
+   // The native pagination widget supplies an accumulating props[pages][]
+   // list for UI history. Validate its shape before treating it as bookkeeping.
+   const visited=fields.getAll('props[pages][]');
+   if(visited.length>1000||visited.some(v=>!/^[1-9][0-9]{0,6}$/.test(v))||
+      new Set(visited).size!==visited.length)return null;
+   for(const k of ['paged','props[page]','props[found_posts]','props[max_num_pages]','props[pages][]'])fields.delete(k);
    return {key,page:paged.length?Number(paged[0]):1,scope:fields.toString()};
   }catch{return null;}
  }

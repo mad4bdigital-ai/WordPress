@@ -35,6 +35,49 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
         }
         return true;
     }
+
+    /** Inspect authored dependencies before projection, including currently
+     * hidden branches. Positive evidence only: no absence certification. */
+    public static function document_dependency_keys(array $data,array $pages):array {
+        $deps=[];
+        $scan=static function($value)use(&$scan,&$deps,$pages){
+            if(!is_array($value))return;
+            foreach(($value['__dynamic__']??[]) as $raw){
+                if(!is_string($raw)||!function_exists('shortcode_parse_atts')||
+                    !preg_match('/^\[elementor-tag\s+([^\]]+)\]$/D',$raw,$m))continue;
+                $attrs=shortcode_parse_atts($m[1]);
+                if(!is_array($attrs)||!in_array($attrs['name']??null,['jet-options-page','jet-options-image','jet-options-gallery'],true)||
+                    !is_string($attrs['settings']??null))continue;
+                $settings=json_decode(rawurldecode($attrs['settings']),true);
+                $field=is_array($settings)?($settings['option_field']??null):null;
+                if(!is_string($field)||substr_count($field,'::')!==1)continue;
+                [$slug,$key]=explode('::',$field,2);
+                $page=$pages[$slug]??null;
+                if(!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)||$key===''||
+                    !is_object($page)||!is_callable([$page,'get_field_type_by_name'])||
+                    !$page->get_field_type_by_name($key))continue;
+                $deps['option_page:'.$slug]=true;
+            }
+            if(in_array($value['jedv_condition']??null,['query-has-items','query-has-not-items'],true)&&
+                !isset($value['__dynamic__']['query_id'])){
+                $id=filter_var($value['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+                if($id!==false)$deps['query_id:'.$id]=true;
+            }
+            foreach($value as $k=>$child)if($k!=='__dynamic__'&&is_array($child))$scan($child);
+        };
+        $scan($data);
+        return array_keys($deps);
+    }
+    private static function observe_document_dependencies(array $data):void {
+        if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!is_callable(['MAD4B_Page_Dependency_Cache','depend'])||
+            !function_exists('jet_engine'))return;
+        try{
+            $pages=jet_engine()->options_pages->registered_pages??null;
+            if(!is_array($pages))return;
+            foreach(self::document_dependency_keys($data,$pages) as $key)MAD4B_Page_Dependency_Cache::depend($key);
+        }catch(Throwable $e){return;}
+    }
+
     public static function project_document($data,$post_id) {
         if(!is_array($data)||!$data||!is_int($post_id)||$post_id<1||
             !MAD4B_Presentation_Experience::enabled('native-nested-tabs')||
@@ -46,6 +89,7 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
         try{
             $elementor=\Elementor\Plugin::$instance;
             if($elementor->editor->is_edit_mode()||$elementor->preview->is_preview_mode())return $data;
+            self::observe_document_dependencies($data);
             // Existing cache owner isolation is discovered automatically.
             // Shared cache routes still need explicit evidence from their owner.
             $native=self::native_scope($data,$post_id,$elementor);
