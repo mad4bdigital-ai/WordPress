@@ -113,7 +113,7 @@ export function collectComponentInstances(maxInstances=1000){
   const elementId=e.getAttribute('data-id');
   if(!/^[a-zA-Z0-9_-]{1,100}$/.test(elementId||''))continue;
   const documentId=positiveId(e.closest('[data-elementor-id]')?.getAttribute('data-elementor-id'));
-  const listing=e.closest('.jet-listing-grid__item[data-post-id]');
+  const listing=e.closest('.jet-listing-grid__item');
   const objectId=positiveId(listing?.getAttribute('data-post-id'));
   const base=JSON.stringify([documentId,elementId,objectId]);const ordinal=(ordinals.get(base)||0)+1;ordinals.set(base,ordinal);
   const css=getComputedStyle(e),rect=e.getBoundingClientRect();
@@ -167,6 +167,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const interactions=probeInteractions?await observeLocalInteractions(page):[];
   for(const check of compareInteractionContract(expectedInteractions,interactions))out.add('widget',check.kind,check.component,check.status);
   const componentInstances=await page.evaluate(collectComponentInstances,1000);
+  const observedContext=await page.evaluate(()=>({language:document.documentElement.lang||null,viewport:{width:innerWidth,height:innerHeight}}));
+  componentInstances.context={...observedContext,phase:probeInteractions?'post_interaction_observation':'initial_observation'};
   const templateEvidence=await page.evaluate(()=>{
     const marker=document.querySelectorAll('#mad4b-elementor-location-evidence');
     if(marker.length!==1)return null;

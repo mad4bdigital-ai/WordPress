@@ -198,7 +198,7 @@ const fake=(attrs={},parentElement=null,css={},rect={width:100,height:20})=>({
  getBoundingClientRect(){return this.rect;},
  closest(selector){for(let e=this;e;e=e.parentElement){
   if(selector==='[data-elementor-id]'&&e.attrs['data-elementor-id'])return e;
-  if(selector==='.jet-listing-grid__item[data-post-id]'&&e.attrs['data-post-id'])return e;
+  if(selector==='.jet-listing-grid__item'&&e.attrs['data-post-id'])return e;
   if(selector==='[aria-hidden="true"],[inert]'&&e.attrs['aria-hidden']==='true')return e;
  }return null;}
 });
@@ -215,3 +215,11 @@ try{
  assert.equal(collectComponentInstances().complete,false);
 }finally{delete globalThis.document;delete globalThis.getComputedStyle;}
 console.log('PASS repeated component instances, inherited hiding, uncertain geometry and bounded coverage');
+
+const instancesPacket={...packet,component_instances:{contract:'mad4b.presentation-component-observation.v1',complete:false,total:2,instances:[],context:{language:'es',viewport:{width:400,height:900},phase:'initial_observation'}}};
+await assert.rejects(deliverObservations({packet:instancesPacket,endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})})}),/component_observation_delivery_unverified/);
+await deliverObservations({packet:instancesPacket,endpoint,authorization:'test',fetchImpl:async(url,opts)=>{
+ assert.deepEqual(JSON.parse(opts.body).component_instances,instancesPacket.component_instances);
+ return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,component_observation_readback:true})};
+}});
+console.log('PASS component observation transport and explicit readback acknowledgement');
