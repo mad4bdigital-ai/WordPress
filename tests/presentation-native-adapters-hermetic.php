@@ -277,6 +277,32 @@ namespace {
    check(!array_key_exists('input',$policy)&&!array_key_exists('expected',$policy),'policy identity privacy');
    $a::discard_listing_observation($render);
  }
+ foreach(['match','empty','gap','mismatch','duplicate','unknown','late','cached','nested'] as $mode){
+   $a::listing_query_bound($query,[],$render);
+   $native=new WP_Query(['post_type'=>'post']);$native->posts=[$p1,$p2,$p3];
+   $a::observe_wp_query($native,$query);$a::query_started($query,$mode==='cached');
+   if($mode==='nested')$a::query_started($query);
+   $a::observe_policy_transformation($query,'service_channel_visibility.v1',[$p1,$p2,$p3],[$p1,$p2],[true,true,false]);
+   $input=$mode==='gap'?[$p2,$p1]:[$p1,$p2];
+   $output=$mode==='empty'?[]:($mode==='mismatch'?[$p2]:[$p1]);
+   $decisions=$mode==='empty'?[false,false]:[true,false];
+   $policy=$mode==='duplicate'?'service_channel_visibility.v1':($mode==='unknown'?'unreviewed_policy.v1':'recommendation_audience_visibility.v1');
+   $a::observe_policy_transformation($query,$policy,$input,$output,$decisions);
+   $final=$mode==='late'?[$p1,$p2]:$output;
+   $a::query_finished($final,$query);
+   if($mode==='nested')$a::query_finished($final,$query);
+   $r=$a::query_observation($query)['policy_observation'];
+   $expected=match($mode){'match','empty'=>'OWNER_POLICY_MATCH','mismatch'=>'OWNER_POLICY_MISMATCH','cached','nested'=>null,default=>'UNRESOLVED'};
+   check(($r['state']??null)===$expected,'chain '.$mode);
+   if(in_array($mode,['match','empty','mismatch'],true)){
+    check(count($r['stages'])===2&&$r['stages'][0]['output_count']===$r['stages'][1]['input_count']&&
+        $r['input_count']===3&&$r['output_count']===count($final)&&$r['removed']===(3-count($final))&&
+        !$r['certifies_pagination']&&!$r['certifies_result_universe'],'chain conservation '.$mode);
+    foreach($r['stages'] as $stage)check(!isset($stage['input'],$stage['output'],$stage['expected']),'stage IDs not exported');
+   }
+   $a::discard_listing_observation($render);
+ }
+ echo "NATIVE_POLICY_CHAIN: PASS ordered stages, empty result, intermediate gap, mismatch, duplicate, unknown, late, cached and nested\n";
  echo "NATIVE_POLICY_TRANSFORMATION: PASS exact owner decisions, mismatch, before/after drift, duplicate and invalid receipts\n";
  echo "NATIVE_PAGE_DELTA: PASS omission, substitution, ordering, empty, duplicates, privacy and lifecycle\n";
  echo "NATIVE_RELATION_PREDICATES: PASS exact object, membership, context drift, unsupported source and cached result\n";

@@ -84,10 +84,12 @@ final class MAD4B_SCP_Native_Query_Consumers {
         }
         $policy=$receipt['policy_observation']??null;
         if(is_array($policy)&&in_array($policy['state'],['OWNER_POLICY_MATCH','OWNER_POLICY_MISMATCH'],true)&&
-            $policy['policy']==='service_channel_visibility.v1'&&$policy['output_count']===$receipt['count']&&
+            !empty($policy['stages'])&&$policy['output_count']===$receipt['count']&&
             $receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
             $attributes[]='data-mad4b-query-policy-state="'.strtolower($policy['state']).'"';
-            $attributes[]='data-mad4b-query-policy-kind="service_channel_visibility"';
+            $kinds=array_map(static fn($stage)=>str_replace('.v1','',$stage['policy']),$policy['stages']);
+            $attributes[]='data-mad4b-query-policy-kind="'.implode(',',$kinds).'"';
+            $attributes[]='data-mad4b-query-policy-stages="'.count($kinds).'"';
             $attributes[]='data-mad4b-query-policy-input="'.(string)$policy['input_count'].'"';
             $attributes[]='data-mad4b-query-policy-output="'.(string)$policy['output_count'].'"';
             $attributes[]='data-mad4b-query-policy-removed="'.(string)$policy['removed'].'"';
