@@ -439,6 +439,29 @@
           "receipt_digest": "sha256:52aa7a541c661777cd37836c50956f2992b6596ac97461b6ccaf9eb48e039b41",
           "blocker": "Full ancestor object traversal timed out (exit 124); local-only object presence probe failed. No ancestry proof claimed. Cache/artifact path classification is not deletion authority; 251 candidate pairs still require provenance/semantic comparison, nine invalid HEADs and 15 tracked-dirty workspaces preserved.",
           "next_action": "Compare relevant source candidate blobs in bounded path-level groups against historical commits and current behavior, prioritizing 217 pairs from repeated historical recovery package. No blanket restore or deletion."
+        },
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "observed_parent_sha": "ba68f1c5e06bf546918781eb71d914a1d2d441cf",
+          "tree_sha": "31055c82396a70ae883259e6281eddd5ceb23447",
+          "scope": "Parent release catalog synchronization and historical source candidate provenance check",
+          "receipt_ids": [
+            "6e384107fb3440b8bae6546aee2bbdfb",
+            "d054460106a146bd89eb0d56f05276bb",
+            "5aae339b181c4b8eafb4cf1cbad08ae3"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 3,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 11,
+            "source_candidate_pairs_checked_against_workspace_head": 251,
+            "exact_workspace_head_matches": 0
+          },
+          "independent_readback": "GitHub compare confirms ancestry and unchanged child path set; exact tracked VPS fast-forward. Candidate blobs untracked at their respective workspace HEAD, which does not establish historical absence or defect.",
+          "blocker": "Historical provenance still unresolved; broader archive/inventory request refused by execution safety checks, not retried.",
+          "next_action": "Compare candidate source semantics against reviewed current blobs and historical commits in bounded path groups; preserve originals."
         }
       ],
       "blocker": null,
@@ -807,6 +830,21 @@
           "receipt_digest": "sha256:a03ff8103704f821d2d454897ce540a70a18735f722461137c15a889d13c88d3",
           "independent_readback": "Gap artifact matches exact head/base; zero uncovered items and no independent approval or production authorization. Offline fixture jobs exit 0; no live provider acceptance.",
           "next_action": "Complete C00 historical workspace classification and remaining real mixed-version provider and browser integration. Keep C02 RUNNING until prerequisites and full acceptance are verified."
+        },
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "observed_parent_sha": "ba68f1c5e06bf546918781eb71d914a1d2d441cf",
+          "scope": "Exact candidate immutable source coverage reevaluation after parent release catalog change",
+          "receipt_ids": [
+            "5c51b6c395db488394f5b68e6ce75025"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "coverage_gaps": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-72c36ee3.4IQvVx",
+          "receipt_digest": "sha256:447f4e4c6a4bbce3d4347f5f23691123c78ab1097b6a930bea0ce4e617884853",
+          "independent_readback": "JSON exact head/base and zero uncovered; non-authorizing; no independent owner approval."
         }
       ],
       "blocker": null,
@@ -834,6 +872,22 @@
           },
           "independent_readback": "Database transaction guard and synthetic BEGIN/COMMIT/revocation/brand-revision and read faults passed. Expected synthetic rollback diagnostics on stderr. Isolated native repeater runner located; no live data mutated.",
           "next_action": "Inspect original isolated WordPress repeater runner and execute against dedicated test database; verify actual last-row deletion, legacy preservation, ordering and rollback."
+        },
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "scope": "Original JetEngine row option PHP and JS offline suites and real-engine fixture preflight",
+          "receipt_ids": [
+            "43c4d5d66af844f784a43e235c4977ca",
+            "6e384107fb3440b8bae6546aee2bbdfb",
+            "d054460106a146bd89eb0d56f05276bb",
+            "7389cfa05a6c476d96159af9344a1d5b"
+          ],
+          "result_counts": {
+            "offline_suites_pass": 3,
+            "native_real_engine_fixtures_run": 0
+          },
+          "independent_readback": "Legacy reorder, explicit clear, unsupported storage preservation, provider offline, multi-select/checkbox/radio, duplicate metadata and preflight checks pass; JS reports 12+12 assertions. Pinned local PHP/MariaDB images present. Authentic native-post-meta.php missing from inspected input locations, not replaced with stubs.",
+          "next_action": "Locate reviewed provider archive/source through authorized artifact inventory; run original isolated native save fixture, then real mixed-version and remaining data safety acceptance."
         }
       ],
       "blocker": null,
@@ -1370,7 +1424,21 @@
       ],
       "acceptance": "Build dynamically discovered 15 currently eligible numeric-version packages from one immutable source candidate; verify ZIP integrity, manifest, file-level source parity, dependency order, activation/uninstall compatibility, rollback and native smoke; ETG legacy compatibility only (not separate release package). Bind all receipts to exact SHA.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "scope": "Preparatory original company code release catalog unit suite, not package build or release",
+          "receipt_ids": [
+            "5aae339b181c4b8eafb4cf1cbad08ae3"
+          ],
+          "result_counts": {
+            "unit_tests_pass": 141,
+            "unit_tests_fail": 0,
+            "json_valid": 2
+          },
+          "independent_readback": "unittest exit 0, 141 tests in 34.576s. No ZIP build or deployment; T03 remains OPEN."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP2",
       "required_by_release_dependency_closure": true
