@@ -1143,7 +1143,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 if(is_array($listing)){
                     if(($listing['complete']??false)!==true)$ack_input['component_instances']['complete']=false;
                     foreach($listing['groups'] as $group)
-                        if($group['status']!=='passed'){$ack_input['component_instances']['complete']=false;break;}
+                        if($group['status']!=='passed'||($group['identity_status']??null)!=='passed'){$ack_input['component_instances']['complete']=false;break;}
                 }
                 $result['recheck_acknowledged']=self::ack_browser_recheck($ack_input);
                 $key=is_array($input['recheck'])?($input['recheck']['key']??null):null;

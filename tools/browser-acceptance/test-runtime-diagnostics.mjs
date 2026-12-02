@@ -272,9 +272,9 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult} from './listing-result-observation.mjs';
-const item=(kind,count,clone=false)=>({
- getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count}[k]??null;},
+import {collectListingResults,compareListingResult,compareListingIdentity} from './listing-result-observation.mjs';
+const item=(kind,count,clone=false,identity={})=>({
+ getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
  matches(){return clone;}
 });
@@ -304,3 +304,23 @@ try{
  assert.equal(collectListingResults(1).complete,false);
 }finally{delete globalThis.document;}
 console.log('PASS native listing loop count, static injections, carousel clones, nested grid independence, empty and unresolved evidence');
+
+const postItem=(position,expected,actual,sourceMatch='1')=>item('result','2',false,{
+ 'data-mad4b-listing-result-position':String(position),'data-mad4b-listing-expected-object':String(expected),'data-mad4b-listing-identity-kind':'post',
+ 'data-post-id':String(actual),'data-mad4b-listing-source-match':sourceMatch
+});
+globalThis.document={querySelectorAll:()=>[
+ listingGrid(markers,[postItem(1,11,11),item('static','2'),postItem(2,22,22)]),
+ listingGrid(markers,[postItem(1,11,11),postItem(2,22,11)]),
+ listingGrid(markers,[postItem(2,22,22),postItem(1,11,11)]),
+ listingGrid(markers,[postItem(1,11,11),postItem(2,22,22,'0')]),
+ listingGrid(markers,[postItem(1,11,11),item('result','2')])
+]};
+try{
+ const groups=collectListingResults().groups;
+ assert.deepEqual(groups.map(x=>compareListingResult(x)),Array(5).fill('passed'));
+ assert.deepEqual(groups.map(x=>compareListingIdentity(x)),['passed','failed','failed','failed','unknown']);
+ assert.equal(compareListingIdentity(groups[0],false),'unknown');
+ assert(!JSON.stringify(groups).includes('data-post-id'));
+}finally{delete globalThis.document;}
+console.log('PASS published post identity, order, substitutions, static exclusion and incomplete evidence');

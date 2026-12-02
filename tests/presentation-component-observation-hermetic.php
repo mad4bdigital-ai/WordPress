@@ -67,6 +67,18 @@ $listing['component_instances']['listing_results']['settled']=false;
 expect($c::normalize_component_observation($listing)['listing_results']['groups'][0]['status']==='unknown','unsettled evidence cannot certify parity');
 $listing['component_instances']['listing_results']['groups'][0]['result_count']=-1;
 expect($c::normalize_component_observation($listing)===null,'negative count rejected');
+$listing['component_instances']['listing_results']['groups'][0]=$group+['identity_qualified_count'=>2,'identity_mismatch_count'=>1];
+$listing['component_instances']['listing_results']['settled']=true;
+$listing['checks'][1]['status']='passed';
+$listing['checks'][]=array_replace($listing['checks'][1],['kind'=>'native_listing_result_identity_parity','status'=>'failed']);
+$verified=$c::normalize_component_observation($listing)['listing_results'];
+expect($verified['complete']&&$verified['groups'][0]['status']==='passed'&&$verified['groups'][0]['identity_status']==='failed','equal count with different identity is detected');
+$listing['checks'][2]['status']='passed';
+expect(!$c::normalize_component_observation($listing)['listing_results']['complete'],'inconsistent identity success rejected');
+$listing['component_instances']['listing_results']['groups'][0]['identity_mismatch_count']=0;
+expect($c::normalize_component_observation($listing)['listing_results']['groups'][0]['identity_status']==='passed','complete identity parity');
+$listing['component_instances']['listing_results']['groups'][0]['identity_qualified_count']=3;
+expect($c::normalize_component_observation($listing)===null,'invalid qualified count rejected');
 $GLOBALS['admin']=false;expect(!$c::store_component_observation($clean),'admin required');
 echo "PRESENTATION_COMPONENT_OBSERVATION: PASS normalized transport, readback, privacy, scope, freshness, partial evidence\n";
 

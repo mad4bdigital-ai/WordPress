@@ -10,18 +10,31 @@ export function collectListingResults(maxGrids=250){
   // Unbound native WP queries are outside this custom-query contract.
   if(queryId===null&&markerId===null&&expected===null)continue;
   const children=[...grid.children].filter(e=>e.classList.contains('jet-listing-grid__item')&&!e.matches('.slick-cloned,.swiper-slide-duplicate'));
-  let results=0,staticItems=0,unqualified=0;
+  let results=0,staticItems=0,unqualified=0,identityQualified=0,identityMismatch=0;
   const loopCounts=new Set();
   for(const item of children){
    const kind=item.getAttribute('data-mad4b-listing-item-kind');
    const count=integer(item.getAttribute('data-mad4b-listing-loop-count'));
    if(count===null||!['result','static'].includes(kind)){unqualified++;continue;}
    loopCounts.add(count);
-   if(kind==='result')results++;else staticItems++;
+   if(kind==='result'){
+    results++;
+    const position=integer(item.getAttribute('data-mad4b-listing-result-position'),1);
+    const kind=item.getAttribute('data-mad4b-listing-identity-kind');
+    const expectedId=integer(item.getAttribute('data-mad4b-listing-expected-object'),1);
+    const typed=typeof kind==='string'&&/^[a-z][a-z0-9_-]{0,63}$/.test(kind);
+    const actualId=integer(item.getAttribute('data-post-id'),1);
+    const sourceMatch=item.getAttribute('data-mad4b-listing-source-match');
+    if(typed&&position!==null&&expectedId!==null&&actualId!==null&&['0','1'].includes(sourceMatch)){
+     identityQualified++;
+     if(position!==results||expectedId!==actualId||sourceMatch!=='1')identityMismatch++;
+    }
+   }else staticItems++;
   }
   rows.push({ordinal:rows.length+1,query_id:queryId,marker_query_id:markerId,query_count:expected,
    loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
    result_count:results,static_count:staticItems,unqualified_count:unqualified,
+   identity_qualified_count:identityQualified,identity_mismatch_count:identityMismatch,
    empty_marker:grid.classList.contains('jet-listing-not-found')});
  }
  return {contract:'mad4b.listing-result-observation.v1',complete:grids.length<=maxGrids,groups:rows};
@@ -38,4 +51,11 @@ export function compareListingResult(row,settled=true){
  // own marker and compare the final direct item count, not the raw query count.
  if(row.loop_count===null)return 'unknown';
  return row.result_count===row.loop_count?'passed':'failed';
+}
+
+
+export function compareListingIdentity(row,settled=true){
+ if(compareListingResult(row,settled)!=='passed')return 'unknown';
+ if(row.identity_mismatch_count>0)return 'failed';
+ return row.identity_qualified_count===row.result_count?'passed':'unknown';
 }

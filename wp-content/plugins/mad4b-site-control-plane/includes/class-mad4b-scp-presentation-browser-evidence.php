@@ -157,10 +157,13 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
             !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
         $groups=[];$complete=$raw['complete'];
-        $observed=[];
-        foreach($checks as $check)
+        $observed=[];$identities=[];
+        foreach($checks as $check){
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
                 $observed[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_result_identity_parity')
+                $identities[$check['component']??''][]=$check['status']??null;
+        }
         foreach($raw['groups'] as $index=>$row){
             if(!is_array($row)||($row['ordinal']??null)!==$index+1)return null;
             $clean=['ordinal'=>$index+1];
@@ -183,7 +186,17 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             }
             $component='query:'.($clean['query_id']??'unknown').':grid:'.$clean['ordinal'];
             if(($observed[$component]??[])!==[$status])$complete=false;
-            $groups[]=$clean+['status'=>$status];
+            // Legacy count-only receipts remain diagnostic, never identity proof.
+            $identity='unknown';
+            if(array_key_exists('identity_qualified_count',$row)||array_key_exists('identity_mismatch_count',$row)){
+                $qualified=$row['identity_qualified_count']??null;$mismatch=$row['identity_mismatch_count']??null;
+                if(!is_int($qualified)||!is_int($mismatch)||$mismatch<0||$qualified<$mismatch||
+                    $qualified>$clean['result_count'])return null;
+                $clean['identity_qualified_count']=$qualified;$clean['identity_mismatch_count']=$mismatch;
+                if($status==='passed')$identity=$mismatch>0?'failed':($qualified===$clean['result_count']?'passed':'unknown');
+                if(($identities[$component]??[])!==[$identity])$complete=false;
+            }
+            $groups[]=$clean+['status'=>$status,'identity_status'=>$identity];
         }
         return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
             'groups'=>$groups,'certifies_result_semantics'=>false];
