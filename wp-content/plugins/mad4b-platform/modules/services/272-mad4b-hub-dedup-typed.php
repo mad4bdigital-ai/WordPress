@@ -46,8 +46,8 @@ final class MAD4B_Hub_Dedup_Typed_V1 {
             if($title==='')continue;
             $token=self::words($title);
             if(!$token)continue;
-            $tax=get_post_meta($id,'_mad4b_hub_import_taxonomy_refs',true);
-            if(!is_array($tax))$tax=[];
+            $tax=class_exists('MAD4B_Hub_Source_Import_V1')?
+                MAD4B_Hub_Source_Import_V1::operational_taxonomy_refs($id,(string)($r['source_type']??'')):[];
             $facts=get_post_meta($id,'_mad4b_hub_import_identity_facts',true);
             if(!is_array($facts))$facts=[];
             $trid=(int)get_post_meta($id,'_mad4b_hub_import_translation_trid',true);
