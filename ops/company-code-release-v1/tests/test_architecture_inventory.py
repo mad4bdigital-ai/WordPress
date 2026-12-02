@@ -316,5 +316,13 @@ class InventoryTest(unittest.TestCase):
             self.assertTrue(budget['truncated'])
             self.assertEqual(len(limited['requested_paths']),2)
             self.assertEqual(module.transitive_test_candidates(candidates(),limited)['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
+            from unittest.mock import patch
+            with patch.object(module,'search_runtime_definition_candidates',side_effect=subprocess.TimeoutExpired('git grep',60)):
+                retained,timeout=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache)
+            self.assertEqual(retained['requested_paths'],scope)
+            self.assertTrue(timeout['truncated'])
+            self.assertEqual(timeout['search_failures'][0]['reason'],'TimeoutExpired')
+            self.assertEqual(timeout['searched_patterns'],0)
+
 
 if __name__=='__main__': unittest.main()

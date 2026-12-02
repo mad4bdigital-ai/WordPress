@@ -518,9 +518,18 @@ def search_runtime_definition_candidates(repo, commit, patterns):
     if not re.fullmatch(r'[0-9a-f]{40}',commit):
         raise ValueError('EXACT_COMMIT_REQUIRED')
     if not patterns:return set()
+    # Group identical definition prefixes into a single alternation. Avoid
+    # one independent regex engine per symbol on every line of the tree.
+    grouped={};other=[]
+    for pattern in patterns:
+        match=re.fullmatch(r'(function|\(class\|trait\|interface\|enum\))\[\[:space:\]\]\+&\?\[\[:space:\]\]\*([A-Za-z_][A-Za-z0-9_]*)\(\[\^A-Za-z0-9_\]\|\$\)',pattern)
+        if match:grouped.setdefault(match[1],set()).add(match[2])
+        else:other.append(pattern)
+    combined=other+[prefix+r'[[:space:]]+&?[[:space:]]*('+ '|'.join(sorted(names))+r')([^A-Za-z0-9_]|$)'
+                    for prefix,names in sorted(grouped.items())]
     args=['git','-C',str(repo),'grep','-l','-z','-i','-E']
-    for pattern in patterns:args.extend(['-e',pattern])
-    args.extend([commit,'--','wp-content/plugins','wp-content/mu-plugins'])
+    for pattern in combined:args.extend(['-e',pattern])
+    args.extend([commit,'--',':(glob)wp-content/plugins/**/*.php',':(glob)wp-content/mu-plugins/**/*.php'])
     result=subprocess.run(args,capture_output=True,timeout=60)
     if result.returncode not in (0,1):raise RuntimeError('DEPENDENCY_DISCOVERY_FAILED')
     prefix=commit+':';hits=set()
@@ -590,15 +599,20 @@ def expand_callable_dependencies(repo, source, report, cache_dir=None, *, max_ro
         raise ValueError('CALLABLE_DEPENDENCY_SCOPE_MISMATCH')
     commit=source['source_commit'];initial=len(source['requested_paths'])
     if initial>max_files:raise ValueError('INITIAL_DEPENDENCY_SCOPE_EXCEEDS_BUDGET')
-    searched=set();rounds=[];truncated=False;pending=set()
+    searched=set();rounds=[];truncated=False;pending=set();search_failures=[]
     entries=report.get('entry_candidates',[])
     placements={f['placement'] for f in source['files']}
     for round_no in range(1,max_rounds+1):
         patterns=[p for p in callable_dependency_patterns(source,entries) if p not in searched][:max_patterns]
         if not patterns and not pending:break
-        searched.update(patterns)
         requested=set(source['requested_paths'])
-        pending.update(search_runtime_definition_candidates(repo,commit,patterns)-requested)
+        try:
+            hits=search_runtime_definition_candidates(repo,commit,patterns)
+        except (subprocess.TimeoutExpired,RuntimeError) as exc:
+            search_failures.append({'round':round_no,'pattern_count':len(patterns),'reason':type(exc).__name__})
+            truncated=True;break
+        searched.update(patterns)
+        pending.update(hits-requested)
         ranked=sorted(pending,key=lambda p:('/'.join(p.split('/')[:3]) not in placements,p))
         remaining=max_files-len(requested);selected=ranked[:remaining]
         rounds.append({'round':round_no,'patterns':len(patterns),'candidate_files':len(pending),'added_files':len(selected)})
@@ -616,7 +630,7 @@ def expand_callable_dependencies(repo, source, report, cache_dir=None, *, max_ro
     return source,{'initial_files':initial,'requested_files':len(source['requested_paths']),
         'added_files':len(source['requested_paths'])-initial,'rounds':rounds,
         'searched_patterns':len(searched),'remaining_search_patterns':remaining_patterns,
-        'deferred_candidate_files':len(pending),'truncated':truncated,
+        'deferred_candidate_files':len(pending),'search_failures':search_failures,'truncated':truncated,
         'persistent_cache_hits':source['persistent_cache_hits'],
         'coverage_complete':False,'authorizing':False}
 
