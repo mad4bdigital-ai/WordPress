@@ -30151,6 +30151,110 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-runtime-convergence.php",
+      "source_blob_sha": "3a0ec88b28f51601068fcbadd92d3d4c161a5bde",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed event validation, durable same-generation missing Cron recovery, schedule acknowledgment and persisted retry deadline, terminal and malformed record denials, read-only scheduler status. Direct fixture exercised missing and failed schedule, retained generation/backoff, disabled Cron and corrupt events. No live execution or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-automation-slo.php",
+      "source_blob_sha": "925a6c888f3c5466aa53396b99be8dfbc605b3cc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g8-automation-slo-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed current ticket status classification, expiry and future clock uncertainty, retained denominator and scoped no-retry metadata. Executed sealed expired and future ticket cases, passive readback with unchanged state and existing admission and switch fencing. No live execution or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-maintenance-lease.php",
+      "source_blob_sha": "22457315e9d102a7a5ae32f444bcbec5267aa318",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-maintenance-lease-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed typed deadline and token/owner validation, preflight of all mirrored fences, hard expiry and exact mirror identity, acquire/refresh/release readback and invalid-record no-cleanup behavior. Direct isolated fixture exercised legacy residue, missing mirror, expired owner and malformed record preservation. No live execution or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-recovery-lifecycle.php",
+      "source_blob_sha": "5140b74c2a62b81f48584e6657d632f8ec95e678",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/recovery-lifecycle-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed explicit ready boolean, empty blocker/action inventory, complete coverage, plan digest and source identity binding, and preserved DAG validation. Direct 16-scenario isolated fixture covers stale identity, invalid graph, truthy readiness, missing coverage and wrong source. No live execution or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-recovery-workspace.php",
+      "source_blob_sha": "b8f17486c006f6d24f4ff449ee5361b450d32f63",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-recovery-workspace-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed model empty action requirement, agreement of lifecycle and model readiness in HTML projection, and strict boolean domain status. Executed direct model cases and actual HTML render with hermetic collaborators for both contradictory projections and truthy domain denial. No live execution or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-email-routing.php",
+      "source_blob_sha": "37f7f5cd69801453f25c383adbf6e6c1791b62c1",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/company-email-routing-original-hermetic.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Reviewed extraction of existing identity and route preview methods into the canonical trait, class loader and trait ownership, continued site identity and sender verification, read-only preview and consumer boundaries. Executed Core, add-on and legacy release mirror tests, including cross-site and environment mismatch, unregistered event and unchanged options. No live execution or production authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
