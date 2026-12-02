@@ -407,6 +407,38 @@
             "child_paths_preserved": 11
           },
           "independent_readback": "GitHub compare and VPS git diff confirm 11 child paths and exact synchronized HEAD. Historical untracked workspace classification remains open."
+        },
+        {
+          "candidate_sha": "2231d8a017fe2c39b383cb61eb7b47cdea131971",
+          "observed_parent_sha": "835f3adfdf5d5a0f6fee3fca0ca2eafaaef43ca4",
+          "scope": "Expanded historical workspace inventory across /opt/mad4b-company-transport, /tmp, /var/tmp and registered Git worktrees; preserved all originals",
+          "receipt_ids": [
+            "146b580e9f3842f7b441822c30582db9",
+            "4c4da2da80a542dd83d186f725a5b59c",
+            "d2fc6be0a1174f6eb9241c3e62257848",
+            "f81f2ff376de406ebef89c55f38ffab2"
+          ],
+          "result_counts": {
+            "workspace_markers": 80,
+            "valid_heads": 71,
+            "invalid_heads": 9,
+            "tracked_dirty_workspaces": 15,
+            "untracked_instances": 7665,
+            "exact_candidate_instances": 6240,
+            "other_untracked_instances": 251,
+            "unresolved_source_like_instances": 1174,
+            "unique_path_blob_pairs": 738,
+            "cache_pairs": 325,
+            "artifact_pairs": 162,
+            "source_candidate_pairs": 251,
+            "site_control_plane_pairs": 229,
+            "largest_historical_workspace_pairs": 217,
+            "disk_used_percent": 74
+          },
+          "artifact_directory": "/tmp/pr1113-workspace-inventory-cj_vm0ha",
+          "receipt_digest": "sha256:52aa7a541c661777cd37836c50956f2992b6596ac97461b6ccaf9eb48e039b41",
+          "blocker": "Full ancestor object traversal timed out (exit 124); local-only object presence probe failed. No ancestry proof claimed. Cache/artifact path classification is not deletion authority; 251 candidate pairs still require provenance/semantic comparison, nine invalid HEADs and 15 tracked-dirty workspaces preserved.",
+          "next_action": "Compare relevant source candidate blobs in bounded path-level groups against historical commits and current behavior, prioritizing 217 pairs from repeated historical recovery package. No blanket restore or deletion."
         }
       ],
       "blocker": null,
@@ -788,8 +820,22 @@
         "C00"
       ],
       "acceptance": "Data safety: actual JetEngine last-row deletion vs absent payload, explicit delete, legacy value retention, reorder, separate storage; transactional primary/derived writes and rollback under hook failures/concurrent edits, distributed cache, stale readback; test REST/direct meta/WooCommerce/custom storage; never silently coerce.",
-      "status": "OPEN",
-      "evidence": [],
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "2231d8a017fe2c39b383cb61eb7b47cdea131971",
+          "scope": "Preparatory offline synthetic transaction guard and ContentJob fault matrix, not real JetEngine persistence acceptance",
+          "receipt_ids": [
+            "3a435cc89ed04a29933ecaa28c019ff3"
+          ],
+          "result_counts": {
+            "original_suites_pass": 2,
+            "exit_code": 0
+          },
+          "independent_readback": "Database transaction guard and synthetic BEGIN/COMMIT/revocation/brand-revision and read faults passed. Expected synthetic rollback diagnostics on stderr. Isolated native repeater runner located; no live data mutated.",
+          "next_action": "Inspect original isolated WordPress repeater runner and execute against dedicated test database; verify actual last-row deletion, legacy preservation, ordering and rollback."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP1",
       "required_by_release_dependency_closure": true
