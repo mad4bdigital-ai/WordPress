@@ -242,6 +242,37 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return true;
     }
 
+    /** Load only canonical data readers on demand. This is not a Commerce
+     * mode selection and never installs search, quote or checkout hooks. */
+    public static function load_rate_related_options_readonly(): string {
+        $group=[
+            'pricing/tour-context-readonly.php'=>['shared_product_tour_context'],
+            'pricing/optional-tour-relations-readonly.php'=>['shared_product_allowed_optional_tour_ids','shared_product_optional_tour_ids_for_tour'],
+            'adapters/tour-rate-related-options-readonly.php'=>['shared_product_related_post_ids','shared_product_related_option_details','shared_product_rate_related_options'],
+        ];
+        $symbols=array_merge(...array_values($group));
+        if(count(array_filter($symbols,'function_exists'))===count($symbols))return 'existing_owner';
+        if(!function_exists('post_type_exists')||!post_type_exists('tour-rates')||
+            !post_type_exists('tours-and-activities')||!post_type_exists('properties'))return 'native_schema_unavailable';
+        // A partially loaded legacy adapter is not a reason to mix two owners.
+        $related=$group['adapters/tour-rate-related-options-readonly.php'];
+        if(count(array_filter($related,'function_exists'))!==0)return 'partial_provider_conflict';
+        $root=self::shared_provider_root(array_keys($group));
+        if($root===null)return 'provider_missing';
+        foreach($group as $file=>$owned){
+            $expected=realpath($root.$file);
+            foreach($owned as $symbol)if(function_exists($symbol)){
+                $actual=(new ReflectionFunction($symbol))->getFileName();
+                if(!$actual||realpath($actual)!==$expected)return 'provider_owner_conflict';
+            }
+        }
+        foreach($group as $file=>$owned){
+            require_once $root.$file;
+            foreach($owned as $symbol)if(!function_exists($symbol))return 'provider_unavailable';
+        }
+        return 'symbols_available';
+    }
+
     /** File and URL are resolved from one source; existence is not runtime readiness. */
     public static function shared_asset(string $file): ?array {
         if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
