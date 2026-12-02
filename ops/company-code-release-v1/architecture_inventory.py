@@ -542,6 +542,71 @@ def search_runtime_definition_candidates(repo, commit, patterns):
     return hits
 
 
+class DependencySearchIndex:
+    """Persist advisory search results by exact runtime tree and pattern batch.
+
+    Extraction remains content-addressed by the existing blob cache. Never
+    cache a partial or failed search, nor accept cache data as authority.
+    """
+    def __init__(self, repo, commit, directory):
+        self.repo=repo;self.commit=commit
+        self.directory=Path(directory)/'dependency-search-v1'
+        self.directory.mkdir(parents=True,exist_ok=True)
+        if self.directory.is_symlink():raise ValueError('DEPENDENCY_CACHE_SYMLINK')
+        if not re.fullmatch(r'[0-9a-f]{40}',commit):raise ValueError('EXACT_COMMIT_REQUIRED')
+        def git(*args):
+            return subprocess.check_output(['git','-C',str(repo),*args],timeout=120)
+        if git('rev-parse',commit+'^{commit}').decode().strip()!=commit:
+            raise ValueError('EXACT_COMMIT_REQUIRED')
+        roots=('wp-content/plugins','wp-content/mu-plugins')
+        # The tree object covers content, filenames, mode, additions/deletions.
+        self.tree=hashlib.sha256(git('ls-tree','-z',commit,'--',*roots)).hexdigest()
+        self.engine=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        self.allowed=set()
+        for entry in git('ls-tree','-rz',commit,'--',*roots).decode().split(chr(0)):
+            if not entry:continue
+            meta,path=entry.split('\t',1);mode,kind,blob=meta.split()
+            if mode in ('100644','100755') and kind=='blob' and path.lower().endswith('.php') and not any(
+                p.lower() in ('test','tests','fixtures','__tests__') for p in path.split('/')[3:-1]):
+                self.allowed.add(path)
+        self.stats={'search_cache_hits':0,'search_cache_misses':0,'search_cache_invalid':0,'search_cache_writes':0}
+
+    def search(self, patterns):
+        if not patterns:return set()
+        identity={'contract':'mad4b.dependency-search-cache.v1','tree':self.tree,
+                  'engine':self.engine,'patterns':sorted(set(patterns))}
+        key=hashlib.sha256(json.dumps(identity,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+        target=self.directory/(key+'.json')
+        try:
+            if target.is_symlink() or target.stat().st_size>8*1024*1024:raise ValueError('INVALID_CACHE_ENTRY')
+            packet=json.loads(target.read_text(encoding='utf-8'))
+            paths=packet['paths']
+            digest=hashlib.sha256(json.dumps(paths,ensure_ascii=True,separators=(',',':')).encode()).hexdigest()
+            if (packet['identity']!=identity or packet['paths_sha256']!=digest or not isinstance(paths,list)
+                or any(not isinstance(p,str) or p not in self.allowed for p in paths)
+                or paths!=sorted(set(paths))):
+                raise ValueError('INVALID_CACHE_ENTRY')
+            self.stats['search_cache_hits']+=1
+            return set(paths)
+        except FileNotFoundError:pass
+        except (ValueError,KeyError,TypeError,OSError):
+            self.stats['search_cache_invalid']+=1
+        self.stats['search_cache_misses']+=1
+        paths=sorted(search_runtime_definition_candidates(self.repo,self.commit,patterns)&self.allowed)
+        packet={'identity':identity,'paths':paths,
+                'paths_sha256':hashlib.sha256(json.dumps(paths,ensure_ascii=True,separators=(',',':')).encode()).hexdigest()}
+        # Atomic publication supports parallel readers; failure is only a miss.
+        temp=None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w',dir=self.directory,delete=False,encoding='utf-8') as f:
+                temp=Path(f.name);json.dump(packet,f,ensure_ascii=True)
+            os.replace(temp,target)
+            self.stats['search_cache_writes']+=1
+        except OSError:
+            if temp is not None:temp.unlink(missing_ok=True)
+        return set(paths)
+
+
 def merge_focused_inventory(source, extra):
     if source['source_commit']!=extra['source_commit'] or source.get('scope')!='focused' or extra.get('scope')!='focused':
         raise ValueError('FOCUSED_INVENTORY_REVISION_MISMATCH')
@@ -586,7 +651,7 @@ def callable_dependency_patterns(source, entries):
                 p=pattern(row.get('literal'),True)
             else:continue
             if p:dependency.add(p)
-    return sorted(priority)+sorted(dependency-priority)
+    return sorted(priority),sorted(dependency-priority)
 
 
 def expand_callable_dependencies(repo, source, report, cache_dir=None, *, max_rounds=4, max_files=160, max_patterns=500):
@@ -602,18 +667,27 @@ def expand_callable_dependencies(repo, source, report, cache_dir=None, *, max_ro
     searched=set();rounds=[];truncated=False;pending=set();search_failures=[]
     entries=report.get('entry_candidates',[])
     placements={f['placement'] for f in source['files']}
+    index=DependencySearchIndex(repo,commit,cache_dir) if cache_dir is not None else None
+    entry_hits=set()
     for round_no in range(1,max_rounds+1):
-        patterns=[p for p in callable_dependency_patterns(source,entries) if p not in searched][:max_patterns]
+        entry_patterns,dependency_patterns=callable_dependency_patterns(source,entries)
+        first=[p for p in entry_patterns if p not in searched][:max_patterns]
+        rest=[p for p in dependency_patterns if p not in searched][:max_patterns-len(first)]
+        patterns=first+rest
         if not patterns and not pending:break
         requested=set(source['requested_paths'])
         try:
-            hits=search_runtime_definition_candidates(repo,commit,patterns)
+            # Resolve test entry owners ahead of unrelated lexical references.
+            for group,is_entry in ((first,True),(rest,False)):
+                if not group:continue
+                hits=index.search(group) if index is not None else search_runtime_definition_candidates(repo,commit,group)
+                searched.update(group)
+                pending.update(hits-requested)
+                if is_entry:entry_hits.update(hits)
         except (subprocess.TimeoutExpired,RuntimeError) as exc:
             search_failures.append({'round':round_no,'pattern_count':len(patterns),'reason':type(exc).__name__})
             truncated=True;break
-        searched.update(patterns)
-        pending.update(hits-requested)
-        ranked=sorted(pending,key=lambda p:('/'.join(p.split('/')[:3]) not in placements,p))
+        ranked=sorted(pending,key=lambda p:(p not in entry_hits,'/'.join(p.split('/')[:3]) not in placements,p))
         remaining=max_files-len(requested);selected=ranked[:remaining]
         rounds.append({'round':round_no,'patterns':len(patterns),'candidate_files':len(pending),'added_files':len(selected)})
         if not selected:
@@ -625,13 +699,14 @@ def expand_callable_dependencies(repo, source, report, cache_dir=None, *, max_ro
         source=merge_focused_inventory(source,extra)
         pending.difference_update(selected)
         if len(source['requested_paths'])>=max_files:break
-    remaining_patterns=len(set(callable_dependency_patterns(source,entries))-searched)
+    remaining_patterns=len(set(sum(callable_dependency_patterns(source,entries),[]))-searched)
     truncated=truncated or bool(pending or remaining_patterns)
     return source,{'initial_files':initial,'requested_files':len(source['requested_paths']),
         'added_files':len(source['requested_paths'])-initial,'rounds':rounds,
         'searched_patterns':len(searched),'remaining_search_patterns':remaining_patterns,
         'deferred_candidate_files':len(pending),'search_failures':search_failures,'truncated':truncated,
         'persistent_cache_hits':source['persistent_cache_hits'],
+        'search_index':index.stats if index is not None else None,
         'coverage_complete':False,'authorizing':False}
 
 
