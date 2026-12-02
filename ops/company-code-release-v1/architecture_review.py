@@ -36,7 +36,80 @@ def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
     impact=analyze(graph)
     return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
 
-def focused_review(repo, commit, symbols, cache_dir=None):
+def _dependency_patterns(graph, effect_review):
+    """Use only structured unresolved symbols and emitted hooks as search hints."""
+    import re
+    patterns=set()
+    def definition(kind,name):
+        if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',name):
+            patterns.add(kind+r'[[:space:]]+&?[[:space:]]*'+name+r'([^A-Za-z0-9_]|$)')
+    for row in effect_review['callable_review']:
+        for gap in row['gaps']:
+            target=gap.get('target')
+            if isinstance(target,str) and gap['reason'] in ('UNRESOLVED_CALLABLE','PARENT_CHAIN_UNRESOLVED'):
+                if '::' in target:
+                    owner,method=target.rsplit('::',1)
+                    definition('(class|trait|interface|enum)',owner.split(chr(92))[-1])
+                    definition('function',method)
+                else:definition('function',target.split(chr(92))[-1])
+            hook=gap.get('hook')
+            if isinstance(hook,str) and re.fullmatch(r'[A-Za-z0-9_./:-]{1,180}',hook):
+                patterns.add("['\"]"+re.escape(hook)+"['\"]")
+        visited={v['symbol'].rsplit('::',1)[0] for v in row['visited'] if '::' in v['symbol']}
+        for site in graph.get('callable_sites',[]):
+            if site['call_kind']=='CLASS_PARENT' and site.get('class') in visited and site.get('literal'):
+                definition('(class|trait|interface|enum)',site['literal'].split(chr(92))[-1])
+    return sorted(patterns)
+
+
+def expand_ajax_dependencies(repo, commit, source, catalog, hooks, cache_dir=None, *, max_rounds=4, max_files=500, observed_targets=()):
+    """Incremental immutable-source review; bounded discovery is not coverage."""
+    if type(max_rounds) is not int or not 0<=max_rounds<=20 or type(max_files) is not int or not 1<=max_files<=5000:
+        raise ValueError('INVALID_DEPENDENCY_EXPANSION_LIMIT')
+    requested=set(source.get('requested_paths',[f['path'] for f in source['files']]))
+    initial=len(requested); rounds=[]; searched=set(); truncated=False
+    if initial>max_files:raise ValueError('INITIAL_DEPENDENCY_SCOPE_EXCEEDS_BUDGET')
+    graph=build_graph(source,catalog)
+    effects=review_ajax_effects(graph,hooks,observed_targets=observed_targets)
+    for round_no in range(1,max_rounds+1):
+        patterns=[p for p in _dependency_patterns(graph,effects) if p not in searched]
+        if not patterns:break
+        if len(patterns)>500:
+            patterns=patterns[:500];truncated=True
+        searched.update(patterns)
+        args=['git','-C',str(repo),'grep','-l','-z','-i','-E']
+        for pattern in patterns:args.extend(['-e',pattern])
+        args.extend([commit,'--','wp-content/plugins','wp-content/mu-plugins'])
+        result=subprocess.run(args,capture_output=True,timeout=60)
+        if result.returncode not in (0,1):raise RuntimeError('DEPENDENCY_DISCOVERY_FAILED')
+        prefix=commit+':'; hits=set()
+        for item in result.stdout.decode().split(chr(0)):
+            if not item:continue
+            if not item.startswith(prefix):raise ValueError('DEPENDENCY_DISCOVERY_SCOPE')
+            path=item[len(prefix):]
+            if path.lower().endswith('.php') and not any(p.lower() in ('test','tests','fixtures','__tests__') for p in path.split('/')[3:-1]):hits.add(path)
+        pending=sorted(hits-requested); remaining=max(0,max_files-len(requested))
+        if len(pending)>remaining:truncated=True
+        selected=pending[:remaining]
+        rounds.append({'round':round_no,'patterns':len(patterns),'candidate_files':len(pending),'added_files':len(selected)})
+        if not selected:break
+        extra=inventory(repo,commit,cache_dir=cache_dir,paths=selected)
+        requested.update(selected)
+        source={**source,'files':sorted(source['files']+extra['files'],key=lambda f:f['path']),
+            'gaps':source['gaps']+extra['gaps'],'requested_paths':sorted(requested),
+            'unique_blobs':len({f['blob'] for f in source['files']+extra['files']}),
+            'persistent_cache_hits':source['persistent_cache_hits']+extra['persistent_cache_hits'],
+            'worker_stats':{k:source['worker_stats'].get(k,0)+extra['worker_stats'].get(k,0) for k in set(source['worker_stats'])|set(extra['worker_stats'])}}
+        graph=build_graph(source,catalog)
+        effects=review_ajax_effects(graph,hooks,observed_targets=observed_targets)
+        if len(requested)>=max_files:break
+    remaining_patterns=len(set(_dependency_patterns(graph,effects))-searched)
+    if remaining_patterns:truncated=True
+    return source,graph,effects,{'initial_files':initial,'requested_files':len(requested),'rounds':rounds,
+        'remaining_search_patterns':remaining_patterns,'truncated':truncated,'coverage_complete':False,'authorizing':False}
+
+
+def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_files=500, observed_targets=()):
     """Discover exact source candidates on demand; never infer runtime ownership.
     Uses the canonical lexical extractor and shared immutable blob cache.
     """
@@ -57,27 +130,39 @@ def focused_review(repo, commit, symbols, cache_dir=None):
             path=item[len(prefix):]
             if path.lower().endswith('.php'):hits.append(path)
         matches[symbol]=sorted(set(hits));paths.update(hits)
+    if not isinstance(observed_targets,(list,tuple)) or len(observed_targets)>250:
+        raise ValueError('INVALID_OBSERVED_CALLABLES')
+    for receipt in observed_targets:
+        if not isinstance(receipt,dict) or receipt.get('hook') not in symbols:
+            raise ValueError('INVALID_OBSERVED_CALLABLE_SCOPE')
+        path=receipt.get('path')
+        if not isinstance(path,str) or not re.fullmatch(r'wp-content/(plugins|mu-plugins)/[A-Za-z0-9_./-]+\.php',path) or '..' in path.split('/'):
+            raise ValueError('INVALID_OBSERVED_CALLABLE_PATH')
+        paths.add(path)
     if not paths:
         return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,'matches':matches,
                 'state':'NO_SOURCE_CANDIDATES','repository_coverage_complete':False,'transfer_authorized':False}
     source=inventory(repo,commit,cache_dir=cache_dir,paths=sorted(paths))
     catalog=json.loads(subprocess.check_output(['git','-C',str(repo),'show',commit+':'+CATALOG],timeout=30))
     graph=build_graph(source,catalog)
-    hooks=sorted({r['hook'] for r in graph.get('ajax_operation_candidates',[]) if r['hook'] in symbols})
-    effect_review=review_ajax_effects(graph,hooks) if hooks else None
+    hooks=sorted({r['hook'] for r in graph.get('ajax_operation_candidates',[]) if r['hook'] in symbols}|{r['hook'] for r in observed_targets})
+    effect_review=None;expansion=None
+    if hooks:
+        source,graph,effect_review,expansion=expand_ajax_dependencies(repo,commit,source,catalog,hooks,cache_dir,max_rounds=max_rounds,max_files=max_files,observed_targets=observed_targets)
     ownership=resolve(graph,{'source_commit':commit,'claims':[]})
     return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,
             'matches':matches,'state':'PARTIAL_EVIDENCE' if source['gaps'] else 'FOCUSED_EVIDENCE',
-            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
+            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
             'repository_coverage_complete':False,'runtime_certified':False,'transfer_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--repo',required=True,type=Path); p.add_argument('--commit',required=True); p.add_argument('--claims-path'); p.add_argument('--output',required=True,type=Path); p.add_argument('--cache-dir',type=Path)
-    p.add_argument('--focus-symbol',action='append')
+    p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path)
     args=p.parse_args()
+    if args.observed_callables and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
     if args.focus_symbol:
         if args.claims_path:raise ValueError('FOCUSED_OWNERSHIP_CLAIMS_UNSUPPORTED')
-        result=focused_review(args.repo,args.commit,args.focus_symbol,args.cache_dir)
+        result=focused_review(args.repo,args.commit,args.focus_symbol,args.cache_dir,max_rounds=args.dependency_rounds,max_files=args.dependency_files,observed_targets=json.loads(args.observed_callables.read_text()) if args.observed_callables else ())
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))

@@ -613,3 +613,37 @@ selected listing_load_more receipt extends the JetEngine review to twelve
 callables, with 113 unresolved sites in that expanded scope. These are
 review gaps, not 113 defects. The complete vendor dependency tree and
 WordPress runtime effects have not been certified.
+
+### Incremental cross-provider dependency expansion
+
+Focused AJAX review now expands its immutable source scope using unresolved
+callable names, parent definitions and emitted literal hooks. Candidate files
+are located by batched Git search and parsed with the existing inventory
+worker/cache. Only the new paths are extracted each round; graph and effect
+review are recomputed from the accumulated evidence. Search results are
+hints, not proof of a callable definition. Configurable dependency rounds
+and file budgets bound the search, and the result records pending search
+patterns, added candidates and truncation. Multiline declarations, dynamic
+receivers, untracked files and unknown runtime registrations may remain
+unresolved. It never certifies complete repository coverage.
+
+The focused CLI accepts --dependency-rounds, --dependency-files and
+--observed-callables (trusted local JSON array of selected-callable receipts).
+Receipt paths seed the immutable scope, including conditionally registered
+callbacks not found by lexical hook search. The exact definition and blob
+must match. Review authority, receipt authenticity and runtime context
+remain externally established; no execution grant is issued.
+
+The cross-provider regression discovers a four-file chain through a helper,
+hook subscriber and write callable while excluding an unrelated file; a
+second case verifies budget truncation and a third tests a runtime seed
+outside the original lexical scope. The isolated vendor PHP snapshot has
+1,647 tracked PHP files. Starting with two files and the previous native
+selected-callable receipt, the search added 105, 91 and 32 candidates, then
+none on round four. The resulting 230 extracted files had zero extraction
+gaps. JetEngine callable reachability grew from 12 to 60 (three unsubscribe
+candidates), JetSmartFilters from 7 to 85 (five unresolved SQL effects).
+Unresolved call sites also grew as scope expanded. The isolated vendor
+source snapshot is not part of the published repository. No vendor code
+was executed during this source review, and no production grant or deploy
+is implied.

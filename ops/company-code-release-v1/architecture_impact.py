@@ -106,7 +106,7 @@ def review_callable_effects(graph, hooks, max_symbols=500, observed_targets=()):
         def gap(site,reason):
             nonlocal truncated
             if len(gaps)<5000:
-                gaps.append({'path':site.get('path'),'line':site.get('line'),'caller':site.get('caller'),'target':site.get('literal'),'reason':reason})
+                gaps.append({'path':site.get('path'),'line':site.get('line'),'caller':site.get('caller'),'target':site.get('literal'),'hook':site.get('hook'),'reason':reason})
             else:truncated=True
         def resolve(site):
             target=site.get('literal')
