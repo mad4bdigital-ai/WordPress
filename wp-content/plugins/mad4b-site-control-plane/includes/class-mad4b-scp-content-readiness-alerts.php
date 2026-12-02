@@ -43,6 +43,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('wp',[MAD4B_SCP_Native_Render_Binding::class,'register'],100);
         add_action('wp',[MAD4B_SCP_Native_Query_Consumers::class,'register'],100);
         add_action('jet-engine/listings/ajax/load-more',[MAD4B_SCP_Native_Query_Consumers::class,'register_load_more'],PHP_INT_MAX);
+        add_action('jet-smart-filters/render/ajax/before',[MAD4B_SCP_Native_Query_Consumers::class,'register_filter_render'],PHP_INT_MAX,4);
         add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);

@@ -336,8 +336,38 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if($generation_checks!==($generation_status==='not_observed'?[]:[$generation_status]))$result['complete']=false;
             $result['generation']=$clean;
         }
+        $coverage_status='unknown';
+        if(array_key_exists('coverage',$raw)){
+            $coverage=$raw['coverage'];
+            if(!is_array($coverage)||!is_array($coverage['groups']??null)||!array_is_list($coverage['groups'])||
+               count($coverage['groups'])>250||count($coverage['groups'])>$result['completed']+$result['ambiguous']+$result['without_update'])return null;
+            $rows=[];$all_covered=true;
+            foreach($coverage['groups'] as $g){
+                if(!is_array($g)||!array_key_exists('pages',$g)||!is_int($g['observed_pages']??null)||
+                   !in_array($g['state']??null,['unknown','partial','covered'],true))return null;
+                $pages=$g['pages'];$observed_pages=$g['observed_pages'];
+                if($g['state']==='unknown'){
+                    if($pages!==null||$observed_pages!==0)return null;
+                }elseif(!is_int($pages)||$pages<1||$pages>1000000||$observed_pages<1||$observed_pages>$pages||
+                    ($g['state']==='covered')!==($observed_pages===$pages))return null;
+                $all_covered=$all_covered&&$g['state']==='covered';
+                $rows[]=['state'=>$g['state'],'pages'=>$pages,'observed_pages'=>$observed_pages];
+            }
+            if(array_sum(array_column($rows,'observed_pages'))>$result['completed']-($result['listing_not_applicable']??0))return null;
+            if($status==='not_observed')$coverage_status='not_observed';
+            elseif($status==='passed'&&$generation_status==='passed'){
+                if(!$rows)$coverage_status=($result['listing_not_applicable']??null)===$result['completed']?'not_applicable':'unknown';
+                elseif($all_covered)$coverage_status='passed';
+            }
+            $coverage_checks=[];
+            foreach($checks as $check)
+                if(($check['channel']??null)==='filter'&&($check['kind']??null)==='native_filter_page_coverage'&&
+                    ($check['component']??null)==='page')$coverage_checks[]=$check['status']??null;
+            if($coverage_checks!==(in_array($coverage_status,['not_observed','not_applicable'],true)?[]:[$coverage_status]))$result['complete']=false;
+            $result['coverage']=['groups'=>$rows,'certifies_result_semantics'=>false,'certifies_database_snapshot'=>false];
+        }
         return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,
-            'generation_status'=>$generation_status,'certifies_filter_behavior'=>false];
+            'generation_status'=>$generation_status,'coverage_status'=>$coverage_status,'certifies_filter_behavior'=>false];
     }
 
     /** Verify the bounded DOM fragment inventory independently of the browser's verdict. */

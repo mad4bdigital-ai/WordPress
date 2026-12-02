@@ -64,6 +64,37 @@ namespace {
  }
  \Jet_Engine\Query_Builder\Manager::$instance=(object)['listings'=>(object)['source'=>'native_custom_source']];
  $a='MAD4B_SCP_Native_Presentation_Adapters';$c='MAD4B_SCP_Native_Query_Consumers';
+ class Jet_Smart_Filters_Provider_Jet_Engine {}
+ if(($argv[1]??'')==='filter-render'){
+  $GLOBALS['admin_context']=true;$GLOBALS['logged_in']=true;
+  $provider=new Jet_Smart_Filters_Provider_Jet_Engine();
+  $c::register_filter_render(null,'jet-engine','default',$provider);
+  check(empty($GLOBALS['hooks']),'authenticated filter excluded');
+  $GLOBALS['logged_in']=false;
+  $c::register_filter_render(null,'foreign','default',$provider);
+  $c::register_filter_render(null,'jet-engine','default',new stdClass);
+  check(empty($GLOBALS['hooks']),'foreign or unbound filter provider excluded');
+  $c::register_filter_render(null,'jet-engine','default',$provider);
+  check(isset($GLOBALS['hooks']['jet-engine/listing/query/items']),'native public filter renderer registered');
+  $q=new Query(17);$r=new Renderer(17);$items=[new WP_Post(11),new WP_Post(22)];
+  $prepare=function()use($c,$a,$q,$r,$items){
+   $r->query_vars['page']=2;$r->query_vars['pages']=4;
+   $c::bind($q,[],$r);$a::query_started($q);$a::query_finished($items,$q);$c::consume($items,[],$r);
+   return $c::attributes([],[],$r);
+  };
+  $attrs=$prepare();$c::loop_items($items,[],$r);
+  $item=$c::item_attributes([],$items[0],1,$r,false);
+  $token=$item['data-mad4b-listing-filter-batch'];
+  check(preg_match('/^[a-f0-9]{32}$/D',$token)===1&&in_array('data-mad4b-listing-filter-batch="'.$token.'"',$attrs,true),'container and extracted child share filter batch');
+  check($item['data-mad4b-listing-filter-pages']==='4'&&in_array('data-mad4b-listing-filter-pages="4"',$attrs,true),'native page bounds retained');
+  $a::query_started($q);$a::query_finished($items,$q);
+  check($c::item_attributes([],$items[1],2,$r,false)===[],'stale native execution cannot emit child receipt');
+  $prepare();$c::loop_items($items,[],$r);$next=$c::item_attributes([],$items[0],1,$r,false);
+  check($next['data-mad4b-listing-filter-batch']!==$token,'fresh filter render gets independent batch');
+  $c::finish($r);$c::loop_items($items,[],$r);
+  check($c::item_attributes([],$items[0],1,$r,false)===[],'consumed receipt not replayed');
+  echo "NATIVE_FILTER_RENDER_RECEIPT: PASS provider scope, container-child binding, page bounds, stale execution and replay\n";exit(0);
+ }
  if(($argv[1]??'')==='load-more'){
   $GLOBALS['admin_context']=true;$GLOBALS['logged_in']=true;
   $c::register();$c::register_load_more();

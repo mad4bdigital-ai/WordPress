@@ -172,6 +172,25 @@ expect($c::normalize_component_observation($bad)===null,'generation count conser
 $bad=$generation;$bad['component_instances']['filter_events']['generation']['private']='secret-response';
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'secret-response'),'response contents excluded');
 echo "PRESENTATION_FILTER_GENERATION: PASS independent verdict, stale, unresolved, count conservation and privacy\n";
+$coverage=$generation;
+$coverage['component_instances']['filter_events']['coverage']=['groups'=>[['state'=>'covered','pages'=>1,'observed_pages'=>1]]];
+$coverage['checks'][]=array_replace($coverage['checks'][1],['kind'=>'native_filter_page_coverage','status'=>'passed']);
+$cr=$c::normalize_component_observation($coverage)['filter_events'];
+expect($cr['complete']&&$cr['coverage_status']==='passed'&&!$cr['coverage']['certifies_database_snapshot']&&!$cr['coverage']['certifies_result_semantics'],'observed page traversal only');
+$bad=$coverage;$bad['component_instances']['filter_events']['coverage']['groups'][0]['pages']=2;
+expect($c::normalize_component_observation($bad)===null,'cannot claim covered when page absent');
+$bad['component_instances']['filter_events']['coverage']['groups'][0]['state']='partial';
+$cr=$c::normalize_component_observation($bad)['filter_events'];
+expect(!$cr['complete']&&$cr['coverage_status']==='unknown','partial traversal not pass');
+$bad['checks'][5]['status']='unknown';
+expect($c::normalize_component_observation($bad)['filter_events']['complete'],'consistent partial traversal retained');
+$bad=$coverage;$bad['component_instances']['filter_events']['coverage']['groups'][0]['pages']=2;
+$bad['component_instances']['filter_events']['coverage']['groups'][0]['observed_pages']=2;
+expect($c::normalize_component_observation($bad)===null,'page count bounded by completed filter cycles');
+$bad=$coverage;$bad['component_instances']['filter_events']['coverage']['groups'][0]['scope']='not-exported';
+expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'not-exported'),'scope values not exported');
+echo "PRESENTATION_FILTER_COVERAGE: PASS terminal and partial traversal, count conservation, privacy\n";
+
 $events['component_instances']['filter_events']['append_verified']=0;
 $events['component_instances']['filter_events']['listing_unresolved']=1;
 $r=$c::normalize_component_observation($events)['filter_events'];

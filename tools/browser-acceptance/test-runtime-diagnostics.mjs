@@ -406,7 +406,7 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
 
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus} from './filter-event-observation.mjs';
 function filterEventFixture(){
  const listeners=new Map(),channels=new Map();
  const group={provider:'jet-engine',queryId:'default'};
@@ -722,3 +722,56 @@ try{
  assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native transport generation identity, stale responses, ambiguous overlap, foreign route and privacy');
+
+function coverageFixture(){
+ const f=filterEventFixture(),ajax=new Map(),responseLists=new Map();
+ const attrs={'data-query-id':'17','data-mad4b-query-result-id':'17','data-mad4b-listing-render-page':'1','data-mad4b-query-result-count':'2'};
+ const make=(page,id,pos,token,pages)=>({
+  matches:s=>s==='.jet-listing-grid__item',
+  getAttribute:k=>({'data-mad4b-listing-item-query':'17','data-mad4b-listing-item-page':String(page),'data-mad4b-listing-item-kind':'result','data-mad4b-listing-loop-count':'2','data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),'data-post-id':String(id),'data-mad4b-listing-source-match':'1','data-mad4b-listing-filter-batch':token,'data-mad4b-listing-filter-pages':String(pages)})[k]??null
+ });
+ const list={isConnected:true,children:[make(1,1,1),make(1,2,2)],matches:s=>s==='.jet-listing-grid__items',getAttribute:k=>attrs[k]??null,contains:n=>n===list};
+ f.group.getProvider=()=>({toArray:()=>[list]});f.group.providerSelectorData={list:'.jet-listing-grid__items'};
+ window.jQuery=()=>({on:(name,cb)=>ajax.set(name,cb)});
+ document.createElement=()=>({set innerHTML(html){this.content={querySelectorAll:()=>[responseLists.get(html)]};}});
+ f.init();
+ const step=(page,pages,token,append=false,scope='same',options={})=>{
+  f.emit('start-loading');
+  const items=[make(page,page*10+1,1,token,pages),make(page,page*10+2,2,token,pages)];
+  const responseAttrs={'data-mad4b-listing-filter-batch':token,'data-mad4b-listing-render-page':String(page),'data-mad4b-listing-filter-pages':String(pages),'data-mad4b-query-result-id':'17'};
+  const response={content:'inert-'+token,pagination:{page,max_num_pages:pages}};
+  responseLists.set(response.content,{children:items,getAttribute:k=>responseAttrs[k]??null});
+  const xhr={status:200,responseJSON:response};
+  ajax.get('ajaxSend.mad4bPresentation')({},xhr,{data:'action=jet_smart_filters&provider=jet-engine%2Fdefault&query%5B_tax_query_x%5D='+scope+'&props%5Bpage%5D='+String(page-1)+(page>1?'&paged='+page:'')});
+  ajax.get('ajaxComplete.mad4bPresentation')({},xhr);
+  if(append)list.children.push(...(options.foreign?[make(page,91,1,'f'.repeat(32),pages),make(page,92,2,'f'.repeat(32),pages)]:options.changedItems?[make(page,91,1,token,pages),make(page,92,2,token,pages)]:items));
+  else{list.children=items;Object.assign(attrs,responseAttrs);}
+  f.emit('updated','default',{append}, {...response});f.emit('end-loading');
+ };
+ return {step,list,attrs};
+}
+try{
+ let f=coverageFixture();
+ f.step(1,3,fa);assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ assert.deepEqual(collectFilterEvents().coverage.groups,[{state:'partial',pages:3,observed_pages:1}]);
+ f.step(2,3,fb,true);f.step(3,3,fc,true);
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'passed');
+ assert.deepEqual(collectFilterEvents().coverage.groups,[{state:'covered',pages:3,observed_pages:3}]);
+ assert(!JSON.stringify(collectFilterEvents()).includes(fa));
+ f.list.children.pop();assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'changed');
+ assert.equal(collectFilterEvents().coverage.groups[0].state,'unknown');
+ f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'same',{foreign:true});
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'same',{changedItems:true});
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,3,fa);f.step(3,3,fc,true);
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,3,fa);f.step(2,4,fb,true);
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,2,fa);f.step(2,2,fa,true);
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'unknown');
+ f=coverageFixture();f.step(1,2,fa);f.step(2,2,fb,true,'changed');f.step(1,1,fc,false,'changed');
+ assert.equal(filterCoverageStatus(collectFilterEvents()),'passed');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS observed filter page coverage, scope change, receipt mismatch, missing pages, replay, reset and later DOM mutation');
