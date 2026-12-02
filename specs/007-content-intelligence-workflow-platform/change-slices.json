@@ -10254,7 +10254,10 @@
         "wp-content/plugins/mad4b-experience/src/presentation/modules/native-page-context/elementor-tag.php",
         "wp-content/plugins/mad4b-experience/tests/test-brand-pattern-library.php",
         "wp-content/plugins/mad4b-experience/tests/test-native-page-context.php",
-        "wp-content/plugins/mad4b-experience/tests/test-portable-provider-registration.php"
+        "wp-content/plugins/mad4b-experience/tests/test-portable-provider-registration.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/home-hero-copy.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/home-hero-copy/elementor-tag.php",
+        "wp-content/plugins/mad4b-experience/tests/test-home-hero-copy.php"
       ],
       "authorizing": false,
       "production_authorized": false
