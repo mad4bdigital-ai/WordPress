@@ -10296,6 +10296,26 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
         "tests/mad4b-native-taxonomy-archive-tag-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1107-cloud-cron-operations",
+      "semantic_unit": "External cron dispatch, health and observation evidence with configuration-bound review scope.",
+      "revert_boundary": "Revert dispatcher, health collectors, systemd definitions, report and associated tests together; no live authority or rollout.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/mad4b-cloud-cron/README.md",
+        "ops/mad4b-cloud-cron/action_scheduler_backlog.py",
+        "ops/mad4b-cloud-cron/collect_health.py",
+        "ops/mad4b-cloud-cron/delivery_summary.py",
+        "ops/mad4b-cloud-cron/dispatch.py",
+        "ops/mad4b-cloud-cron/mad4b-cloud-cron-health.service",
+        "ops/mad4b-cloud-cron/mad4b-cloud-cron-health.timer",
+        "ops/mad4b-cloud-cron/observation_report.py",
+        "ops/mad4b-cloud-cron/test_dispatch.py",
+        "ops/mad4b-cloud-cron/test_observation_report.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

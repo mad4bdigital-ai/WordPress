@@ -162,17 +162,25 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-tags.php",
         "wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php",
-      "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-tour-navigation-loader.php",
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-safe-tour-context.php",
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-itinerary-route-navigator-v1.php",
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-itinerary-route-elementor-widget-v1.php",
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-tour-contents-widget.php",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-2-20261112.css",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-3-20261112.js",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/class-mad4b-tour-contents-widget.php",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
-      "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.js"
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-tour-navigation-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-tour-navigation-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-safe-tour-context.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-itinerary-route-navigator-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-itinerary-route-elementor-widget-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-navigation/mad4b-tour-contents-widget.php",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-2-20261112.css",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-itinerary-route-v1-3-20261112.js",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/class-mad4b-tour-contents-widget.php",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-tour-toc-native-20261118-mobile-layout.js"
       ],
       "capabilities": [
         "native-presentation-module-owner"

@@ -2159,7 +2159,7 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
         root = MODULE.parents[2]
         catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
         component = next(c for c in catalog["components"]
-                         if c["id"] == "mad4b-platform-native-presentation-module-owner")
+                         if c["id"] == "mad4b-platform-native-tour-navigation-owner")
         experience = next(c for c in catalog["components"]
                           if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
         component = {**component, "files": component["files"] + experience["files"]}
