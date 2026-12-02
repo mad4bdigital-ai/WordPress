@@ -3,7 +3,9 @@
 defined('ABSPATH') || exit;
 // Register read-only presentation policy independently of commerce.
 // Keep native registration idempotent during an in-place company rollout.
-if(class_exists('Presentation_Policy_Context_v1',false)) return;
+// Conditional declaration prevents PHP's early class binding from making
+// the duplicate-owner guard return before native hook registration.
+if (!class_exists('Presentation_Policy_Context_v1',false)) {
 final class Presentation_Policy_Context_v1 {
     private static ?WeakMap $queries = null;
     public static function decide(string $service, string $surface, string $action, int $destination = 0, string $channel = ''): array {
@@ -52,6 +54,33 @@ final class Presentation_Policy_Context_v1 {
         $result['allowed']=true;$result['reason']='policy_allowed';
         return $result;
     }
+    /** Native service visibility gate for an explicitly bound presentation component.
+     * It proves only this gate; other conditions still belong to their native owners. */
+    public static function behavior_visibility_gate(array $component,array $context): array {
+        $base=['component_key'=>$component['component_key']??null,'context_digest'=>$context['context_digest']??null,
+            'source'=>'Presentation_Policy_Context_v1::decide','complete'=>false,'gate_complete'=>false];
+        $binding=$component['binding']??null;
+        if(($context['complete']??false)!==true||!is_array($binding)||!function_exists('service_channel_owner')||
+            !function_exists('service_channel_mode')||!function_exists('service_channel_allowed'))return $base;
+        foreach(['service','surface','action'] as $key)
+            if(!is_string($binding[$key]??null)||$binding[$key]==='')return $base;
+        $id=$binding['destination_id']??0;$channel=$binding['channel']??'';
+        if(!is_int($id)||$id<0||!is_string($channel))return $base;
+        if(!$id&&$binding['surface']==='destination'){
+            if(!function_exists('shared_presentation_destination_requested_term_v1'))return $base;
+            $id=(int)shared_presentation_destination_requested_term_v1();
+            if($id<=0)return $base;
+        }
+        if($id&&(!function_exists('shared_presentation_destination_editorial_allowed_v1')||
+            !function_exists('shared_presentation_destination_commercial_allowed_v1')))return $base;
+        if($binding['surface']==='tour_component'&&!function_exists('shared_product_verified_presentation_tour_id'))return $base;
+        if(!service_channel_owner($binding['service']))return $base;
+        $decision=self::decide($binding['service'],$binding['surface'],$binding['action'],$id,$channel);
+        if(in_array($decision['reason'],['invalid_context','destination_required','verified_tour_required'],true))return $base;
+        return array_replace($base,['gate_complete'=>true,'visibility_gate'=>$decision['allowed']?'allow':'deny',
+            'visibility_reason'=>$decision['allowed']?null:'service','policy_reason'=>$decision['reason']]);
+    }
+
     /** Only a server-resolved, configured catalogue source can acquire this context. */
     public static function navigation_query(string $service): ?object {
         $decision=self::decide($service,'navigation','discover');
@@ -80,6 +109,12 @@ final class Presentation_Policy_Context_v1 {
             && 'jet-engine/'.($query->query_id??'')===($contract['provider']??null);
     }
 }
+
+add_filter('mad4b_presentation_runtime_behavior_adapters',static function($adapters){
+    if(!is_array($adapters))return $adapters;
+    $adapters['native_service_visibility']=[Presentation_Policy_Context_v1::class,'behavior_visibility_gate'];
+    return $adapters;
+});
 
 add_action('elementor/dynamic_tags/register',static function($manager){
     $manager->register_group('presentation-policy',['title'=>'Company presentation policy']);
@@ -116,3 +151,4 @@ add_action('elementor/dynamic_tags/register',static function($manager){
     $manager->register(new Company_Presentation_State_Tag_v1());
     $manager->register(new Company_Presentation_Reason_Tag_v1());
 });
+}

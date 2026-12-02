@@ -92,3 +92,8 @@ assert "apply_filters('wpml_permalink',home_url('/'),$language_code,true)" in s
 
 assert "if(!$impact_post)$blockers[]='impact_object_unavailable'" in s
 assert "elseif($impact_post->post_type==='elementor_library')" in s
+
+assert "$dependency_snapshot=$graph['snapshot_sha256']??null" in s
+assert s.count("'dependency_snapshot'=>$dependency_snapshot")==2
+assert "dependency_snapshot_unavailable" in s
+assert "'_elementor_data','_elementor_page_settings'" in s
