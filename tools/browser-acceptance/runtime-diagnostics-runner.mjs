@@ -21,9 +21,9 @@ export async function deliverObservations({packet, endpoint, authorization, rech
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>!origins.has(x.origin)||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
  if(pages.some(x=>x.href!==pages[0].href))throw Error("diagnostic_delivery_mixed_pages");
  if(recheck?.page!==undefined&&recheck.page!==pages[0].href)throw Error("diagnostic_delivery_recheck_page_mismatch");
- const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
+ const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(packet.component_instances?{component_instances:packet.component_instances}:{}),...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
- const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');return receipt;
+ const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');if(packet.component_instances&&receipt.component_observation_readback!==true)throw Error('component_observation_delivery_unverified');return receipt;
 }
 export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,trustedOrigins=[],observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch}){
  for(const url of [sourceUrl,targetUrl].filter(Boolean))originHostname(url);

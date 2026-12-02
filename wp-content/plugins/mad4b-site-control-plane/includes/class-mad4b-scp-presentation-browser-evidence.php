@@ -11,6 +11,90 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
     public const SOURCE = 'mad4b-presentation-integrity';
     public const FRESH_SECONDS = 86400;
 
+    public const COMPONENT_OPTION='mad4b_presentation_component_observations_v1';
+    public const COMPONENT_CONTRACT='mad4b.presentation-component-observation.v1';
+
+    /** Normalize the diagnostic-only snapshot before any ledger writes. */
+    public static function normalize_component_observation(array $input): ?array {
+        $raw=$input['component_instances']??null;$checks=$input['checks']??null;
+        if(!is_array($raw)||($raw['contract']??null)!==self::COMPONENT_CONTRACT||
+            !is_bool($raw['complete']??null)||!is_int($raw['total']??null)||$raw['total']<0||
+            !is_array($raw['instances']??null)||!array_is_list($raw['instances'])||
+            count($raw['instances'])>1000||count($raw['instances'])>$raw['total']||
+            !is_array($checks)||!$checks)return null;
+        $at=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
+        if($at===false||$at>time()+300||$at<time()-MAD4B_SCP_Locale_Experience_Alerts::MAX_AGE)return null;
+        $ctx=$raw['context']??null;$view=$ctx['viewport']??null;
+        $lang=$ctx['language']??null;$phase=$ctx['phase']??null;
+        if(!is_array($ctx)||!is_array($view)||!is_int($view['width']??null)||!is_int($view['height']??null)||
+            $view['width']<1||$view['height']<1||$view['width']>16384||$view['height']>16384||
+            ($lang!==null&&(!is_string($lang)||!preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$lang)))||
+            !in_array($phase,['initial_observation','post_interaction_observation'],true))return null;
+        $first=reset($checks);$page=$first['page']??null;
+        $origin=MAD4B_SCP_Locale_Experience_Alerts::browser_origin($page);
+        if($origin===''||!in_array($origin,MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),true))return null;
+        $parts=wp_parse_url($page);
+        if(isset($parts['query'])||isset($parts['fragment']))return null;
+        $device='viewport-'.$view['width'].'x'.$view['height'];$probe=false;
+        foreach($checks as $check){
+            if(!is_array($check)||($check['page']??null)!==$page||($check['device']??null)!==$device)return null;
+            if(($check['channel']??null)==='observer'&&($check['kind']??null)==='page_probe_complete'&&($check['status']??null)==='passed')$probe=true;
+        }
+        if(!$probe)return null;
+        $rows=[];$seen=[];$identity_complete=true;
+        foreach($raw['instances'] as $row){
+            if(!is_array($row))return null;
+            $doc=$row['document_id']??null;$object=$row['object_id']??null;$element=$row['element_id']??null;$ordinal=$row['instance_ordinal']??null;
+            $geometry=$row['geometry']??null;$identity=$row['identity_complete']??null;
+            if(($doc!==null&&(!is_int($doc)||$doc<=0))||($object!==null&&(!is_int($object)||$object<=0))||
+                !is_string($element)||!preg_match('/^[a-zA-Z0-9_-]{1,100}$/D',$element)||!is_int($ordinal)||$ordinal<1||$ordinal>1000||
+                !is_bool($identity)||($identity&&$doc===null)||($row['rendered']??null)!==true||
+                !array_key_exists('visible',$row)||($row['visible']!==null&&!is_bool($row['visible']))||
+                !is_bool($row['accessibility_hidden']??null)||!is_array($geometry))return null;
+            foreach(['width','height'] as $dimension)
+                if(!is_int($geometry[$dimension]??null)||$geometry[$dimension]<0||$geometry[$dimension]>10000000)return null;
+            $key=hash('sha256',wp_json_encode([$doc,$element,$object,$ordinal]));
+            if(isset($seen[$key]))return null;
+            $seen[$key]=true;$identity_complete=$identity_complete&&$identity;
+            $rows[]=['document_id'=>$doc,'element_id'=>$element,'object_id'=>$object,'instance_ordinal'=>$ordinal,
+                'identity_complete'=>$identity,'rendered'=>true,'visible'=>$row['visible'],
+                'geometry'=>['width'=>$geometry['width'],'height'=>$geometry['height']],
+                'accessibility_hidden'=>$row['accessibility_hidden']];
+        }
+        if($raw['complete']&&(!$identity_complete||count($rows)!==$raw['total']))return null;
+        $recheck=$input['recheck']??[];
+        if(!is_array($recheck))return null;
+        $generation=$recheck['generation']??null;$scope=$recheck['scope_digest']??null;
+        if(($generation!==null&&(!is_string($generation)||!preg_match('/^[A-Za-z0-9_-]{1,128}$/D',$generation)))||
+            ($scope!==null&&(!is_string($scope)||!preg_match('/^[a-f0-9]{64}$/D',$scope)))||
+            (isset($recheck['page'])&&$recheck['page']!==$page))return null;
+        return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
+            'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
+            'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
+            'total'=>$raw['total'],'instances'=>$rows,'certifies_behavior'=>false];
+    }
+
+    /** Called under the existing browser-ingestion lock. Bounded diagnostic retention,
+     * not the recheck coverage ledger: eviction never establishes a successful check. */
+    public static function store_component_observation(array $snapshot): bool {
+        if(!current_user_can('manage_options'))return false;
+        $key=hash('sha256',wp_json_encode([$snapshot['page'],$snapshot['context'],$snapshot['generation'],$snapshot['scope_digest']]));
+        $old=(array)get_option(self::COMPONENT_OPTION,[]);$next=$old;
+        if(isset($next[$key])&&($next[$key]['at']??0)>$snapshot['at'])return false;
+        if(isset($next[$key])&&($next[$key]['at']??0)===$snapshot['at']&&$next[$key]!==$snapshot)return false;
+        $next[$key]=$snapshot;
+        foreach($next as $k=>$row)if(($row['at']??0)<time()-MAD4B_SCP_Locale_Experience_Alerts::MAX_AGE)unset($next[$k]);
+        uasort($next,static fn($a,$b)=>$b['at']<=>$a['at']);
+        $retained=0;$count=0;
+        foreach($next as $k=>$row){
+            $retained+=count($row['instances']??[]);$count++;
+            if($retained>10000||$count>128)unset($next[$k]);
+        }
+        if(($next[$key]??null)!==$snapshot)return false;
+        if($next!==$old)update_option(self::COMPONENT_OPTION,$next,false);
+        return (array)get_option(self::COMPONENT_OPTION,[])===$next;
+    }
+
     private static function site_host(): string {
         return strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
     }

@@ -827,8 +827,18 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         global $wpdb;$lock='mad4b_wpml_url_jobs_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('browser_observation_ledger_busy');
         try {
+            $component_snapshot=null;
+            if(is_array($input)&&array_key_exists('component_instances',$input)){
+                $component_snapshot=MAD4B_SCP_Presentation_Browser_Evidence_V1::normalize_component_observation($input);
+                if($component_snapshot===null)return new WP_Error('component_observation_invalid');
+            }
             $receipt=MAD4B_SCP_Locale_Experience_Alerts::import_browser_observations($input);
             if(is_wp_error($receipt))return $receipt;
+            if($component_snapshot!==null){
+                if(!MAD4B_SCP_Presentation_Browser_Evidence_V1::store_component_observation($component_snapshot))
+                    return new WP_Error('component_observation_readback_failed');
+                $receipt['component_observation_readback']=true;
+            }
             $old=(array)get_option(self::STORE,[]);$new=$old;$now=gmdate('c');
             $archive=(array)get_option(self::RESOLVED_ARCHIVE,[]);$seen=[];$resolved=0;
             foreach(MAD4B_SCP_Locale_Experience_Alerts::browser_discover()['issues'] as $row){
