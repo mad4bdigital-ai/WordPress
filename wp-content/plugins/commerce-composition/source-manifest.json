@@ -148,9 +148,15 @@
     },
     {
       "path": "includes/CompanyPolicyLibrary.php",
-      "bytes": 25885,
-      "sha256": "b66537b8feaf0c6a6bdf9af37d11e45bccc7c3487987f08ab54dcbb1d07c6060",
-      "git_blob_sha": "f5b124c9becddd92036cf4bd17e949121ccd3ff4"
+      "bytes": 218,
+      "sha256": "71fcce37e1b3978f91205c524e6b1a9aba8cbee69d5ea39e3f4a8b5809930698",
+      "git_blob_sha": "3666af959c7cf1a42adbeeed28474252bd47ca59"
+    },
+    {
+      "path": "includes/CompanyPolicyLibraryCore.php",
+      "bytes": 30428,
+      "sha256": "7b68f4077687b03243cc324d5bc63e3d3db0b6d4eb46b247b84750db21bf88ef",
+      "git_blob_sha": "25f903119d4be87dd7f7c41bae9c60ebaab26c76"
     },
     {
       "path": "includes/Composer.php",

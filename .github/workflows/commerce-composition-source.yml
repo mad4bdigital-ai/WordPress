@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "wp-content/plugins/commerce-composition/**"
+      - "wp-content/plugins/mad4b-platform/modules/operations/mad4b-company-policy-library.php"
+      - "tests/mad4b-company-policy-library-ownership-hermetic.php"
       - "docs/commerce/qa42a/commerce-composition-runtime-manifest.json"
       - ".github/workflows/commerce-composition-source.yml"
   workflow_dispatch:
@@ -36,6 +38,12 @@ jobs:
           echo "PASS: linted $count PHP files"
       - name: Company commercial Quote Plan contract
         run: php wp-content/plugins/commerce-composition/tests/commercial-quote-plan-contract.php
+      - name: Verify single company policy library owner
+        run: |
+          set -eu
+          for mode in legacy-first commerce-first provider-missing files-missing partial-files; do
+            php tests/mad4b-company-policy-library-ownership-hermetic.php "$mode"
+          done
       - name: Exact SHA256 and byte-count manifest
         run: |
           python3 - <<'PY'

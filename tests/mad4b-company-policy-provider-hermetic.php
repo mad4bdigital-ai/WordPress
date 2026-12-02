@@ -16,11 +16,13 @@ function get_locale(){return 'en_US';}
 function wp_strip_all_tags($value){return strip_tags($value);}
 function esc_html($value){return htmlspecialchars($value,ENT_QUOTES);}
 function wp_kses_post($value){return $value;}
+function sanitize_key($v){return strtolower($v);}
 function shortcode_atts($defaults,$attributes,$tag=''){return array_replace($defaults,$attributes);}
 function update_option(...$args){$GLOBALS['writes']++;throw new RuntimeException('unexpected write');}
 function check($ok,$why){if(!$ok)throw new RuntimeException($why);}
 $platform=WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/mad4b-company-policy-library.php';
 $canonical=WP_PLUGIN_DIR.'/commerce-composition/includes/CompanyPolicyLibrary.php';
+$core=WP_PLUGIN_DIR.'/commerce-composition/includes/CompanyPolicyLibraryCore.php';
 $advance=WP_PLUGIN_DIR.'/commerce-composition/includes/RequestAdvancePayments.php';
 if(in_array($mode,['canonical-first','late-canonical'],true)){require $canonical;require $advance;}
 if(str_starts_with($mode,'late-'))do_action('plugins_loaded');
@@ -32,15 +34,16 @@ if($mode==='inactive')check(!class_exists('MAD4B_Customer_Policy_Control',false)
 if(!str_starts_with($mode,'late-')){do_action('plugins_loaded');do_action('plugins_loaded');}
 check(count($shortcodes['mad4b_company_policy']??[])===1,'single shortcode owner');
 if(in_array($mode,['canonical-first','platform-first','partial','late-canonical'],true)){
-    check((new ReflectionFunction('mad4b_company_policy_html'))->getFileName()===$canonical,'canonical implementation');
+    check((new ReflectionFunction('mad4b_company_policy_html'))->getFileName()===$core,'canonical implementation');
     check(isset($shortcodes['mad4b_policy_summary'],$shortcodes['mad4b_policy_value']),'canonical contracts');
     check(count($hooks['elementor/dynamic_tags/register'][10]??[])===1,'single tag registration');
     check(count($hooks['init'][90]??[])===1,'single option page');
     $diagnostics=array_filter($events,static fn($e)=>$e[0]==='mad4b/company-policy/provider-incomplete');
     check(count($diagnostics)===($mode==='partial'?1:0),'partial provider diagnostic');
 }elseif(in_array($mode,['inactive','late-inactive'],true)){
-    check(!class_exists('MAD4B_Customer_Policy_Control',false),'inactive provider remains absent');
-    check((new ReflectionFunction('mad4b_company_policy_html'))->getFileName()===$platform,'local display fallback');
+    check(class_exists('MAD4B_Customer_Policy_Control',false)&&!MAD4B_Customer_Policy_Control::fullBooted(),'narrative-only owner; full provider remains inactive');
+    check(!class_exists('Commerce\\Composition\\RequestAdvancePayments',false),'payment provider remains absent');
+    check((new ReflectionFunction('mad4b_company_policy_html'))->getFileName()===$core,'canonical narrative owner');
     check(mad4b_company_policy_html('booking')==='<p>Local Company terms</p>','approved local policy');
     check(!isset($shortcodes['mad4b_policy_value'],$hooks['rest_api_init'],$hooks['save_post']),'no financial or write contracts');
     check(str_contains(mad4b_company_policy_html('cancellation'),'not yet been confirmed'),'unconfigured policy');
