@@ -22,8 +22,11 @@ def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=N
         cache_dir.mkdir(parents=True, exist_ok=True)
         fingerprint = hashlib.sha256(Path(__file__).with_name("architecture_source_tokens.php").read_bytes() + subprocess.check_output(["php", "-v"])).hexdigest()
     if extract is None:
+        tokenizer=Path(__file__).resolve().with_name('architecture_source_tokens.php')
         def extract(body):
-            return json.loads(subprocess.check_output(['php',str(Path(__file__).with_name('architecture_source_tokens.php'))],input=body,timeout=30))['evidence']
+            # The tokenizer belongs to this engine, not the caller's worktree.
+            # Also support isolated PHP runners that mount their working directory.
+            return json.loads(subprocess.check_output(['php',str(tokenizer)],input=body,timeout=30,cwd=tokenizer.parent))['evidence']
     cache, files, gaps = {}, [], []
     entries = [e for e in git('ls-tree','-rz',commit,'--','wp-content/plugins','wp-content/mu-plugins').split(b'\0') if e and e.lower().endswith(b'.php')]
     # A focused consumer shares the same immutable extraction/cache engine.
