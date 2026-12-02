@@ -36,6 +36,35 @@ final class MAD4B_Hub_Source_Import_V1 {
     private static function failure($reason,$code=409) {
         return new WP_Error('mad4b_hub_pull_'.$reason,'Source import blocked.',['status'=>$code]);
     }
+    public static function taxonomy_keys(string $type): array {
+        return [
+            'tours-and-activities'=>['tour-types_jet','tour_categories_jet','destinations'],
+            'properties'=>['property-types','destinations'],
+            'transportations'=>['transportation-types','transport-service-type','destinations'],
+        ][$type]??[];
+    }
+    /** Operational projection only. Do not rewrite historical source IDs, hashes or snapshots. */
+    public static function canonical_taxonomy_refs($raw,string $type): array {
+        if(!is_array($raw))return [];
+        $out=[];
+        foreach(self::taxonomy_keys($type) as $key){
+            $terms=$raw[$key]??null;
+            if(!is_array($terms)||array_values($terms)!==$terms||count($terms)>40)continue;
+            $seen=[];$valid=true;
+            foreach($terms as $term){
+                if(!is_array($term)||array_keys($term)!==['id','slug','parent']||
+                   !is_int($term['id'])||$term['id']<1||!is_int($term['parent'])||$term['parent']<0||
+                   !is_string($term['slug'])||trim($term['slug'])===''||strlen($term['slug'])>250||
+                   isset($seen[$term['id']])){$valid=false;break;}
+                $seen[$term['id']]=true;
+            }
+            if($valid&&$terms)$out[$key]=$terms;
+        }
+        return $out;
+    }
+    public static function operational_taxonomy_refs(int $id,string $type): array {
+        return self::canonical_taxonomy_refs(get_post_meta($id,'_mad4b_hub_import_taxonomy_refs',true),$type);
+    }
     /** Validate complete source page before any local WordPress mutation. */
     public static function validate_item($row,$company,$type) {
         if (!is_array($row) || ($row['source_company']??'')!==$company ||
@@ -78,11 +107,7 @@ final class MAD4B_Hub_Source_Import_V1 {
                 return self::failure('extended_identity_invalid');
             // Source references must already use canonical geography; never relabel
             // historical term IDs or infer a destination from a legacy ID.
-            $allowedTax=[
-                'tours-and-activities'=>['tour-types_jet','tour_categories_jet','destinations'],
-                'properties'=>['property-types','destinations'],
-                'transportations'=>['transportation-types','transport-service-type','destinations']
-            ][$type]??[];
+            $allowedTax=self::taxonomy_keys($type);
             $allowedFacts=[
                 'tours-and-activities'=>['origin_place_id','origin_location_term'],
                 'properties'=>[],
