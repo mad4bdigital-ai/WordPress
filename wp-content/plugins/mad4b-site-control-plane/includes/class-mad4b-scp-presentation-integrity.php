@@ -6,6 +6,7 @@
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-scp-presentation-browser-evidence.php';
+require_once __DIR__.'/class-mad4b-scp-presentation-runtime-behavior.php';
 
 final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const CONTRACT = 'mad4b.presentation-integrity.v1';
@@ -13,6 +14,13 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     private const MAX_TEMPLATES = 700;
     private const MAX_ISSUES = 240;
     private static $complete = false;
+
+    /** Native provider decisions and observations are deliberately separate inputs. */
+    public static function evaluate_runtime_behavior(array $component,array $context,array $actual): array {
+        $expected=MAD4B_SCP_Presentation_Runtime_Behavior::resolve($component,$context);
+        return ['contract'=>MAD4B_SCP_Presentation_Runtime_Behavior::CONTRACT,
+            'result'=>MAD4B_SCP_Presentation_Runtime_Behavior::compare($expected,$actual)];
+    }
 
     public static function covered(): bool { return self::$complete; }
     public static function browser_covered(): bool {return MAD4B_SCP_Presentation_Browser_Evidence_V1::fresh();}
