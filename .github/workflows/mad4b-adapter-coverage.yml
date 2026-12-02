@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'wp-content/plugins/mad4b-site-control-plane/**'
+      - 'wp-content/plugins/mad4b-jetengine/**'
+      - 'wp-content/plugins/commerce-operations-bridge/**'
       - 'wp-content/plugins/*.zip'
       - 'wp-content/plugins/*.php'
       - 'wp-content/mu-plugins.zip'
@@ -24,6 +26,8 @@ on:
       - master
     paths:
       - 'wp-content/plugins/mad4b-site-control-plane/**'
+      - 'wp-content/plugins/mad4b-jetengine/**'
+      - 'wp-content/plugins/commerce-operations-bridge/**'
       - 'wp-content/plugins/*.zip'
       - 'wp-content/plugins/*.php'
       - 'wp-content/mu-plugins.zip'
@@ -80,6 +84,13 @@ jobs:
           php "$P/tests/admin-native-mcp-view-runtime.php"
           php -l "$P/includes/class-mad4b-scp-admin-remote-parity.php"
           php "$P/tests/admin-remote-parity-contract-runtime.php"
+
+      - name: Verify row-context JetEngine choices
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l wp-content/plugins/mad4b-jetengine/core/class-row-context-options.php
+          php wp-content/plugins/mad4b-jetengine/tests/row-context-options.php
 
       - name: Verify discovery and reversible adapter contracts
         shell: bash
