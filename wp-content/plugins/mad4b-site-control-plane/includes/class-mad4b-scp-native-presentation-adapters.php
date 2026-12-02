@@ -382,7 +382,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
      * No query is executed merely to fill an unknown observation. In particular
      * an unobserved query or missing operand cannot be interpreted as empty.
      */
-    public static function nested_tabs_projection(array $node,array $context,array $instances): array {
+    public static function nested_tabs_projection(array $node,array $context,array $instances,array $query_bindings=[]): array {
         $unknown=['state'=>'unresolved','node'=>$node];
         if(!self::actual_context($context)||($node['widgetType']??null)!=='nested-tabs'||
             !is_array($node['elements']??null)||!$node['elements'])return $unknown;
@@ -415,10 +415,16 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                             (string)($r['query_id']??'')!==(string)$qid||!class_exists($manager_class,false))return $unknown;
                         $query=$manager_class::instance()->get_query_by_id($qid);
                         if(!is_object($query))return $unknown;
-                        // A native checker would invoke get_items again. Defer
-                        // until an exact request-local gate is supplied by its
-                        // owning render path; never reuse another query's count.
-                        return $unknown;
+                        // A single explicit query predicate can use an exact
+                        // execution supplied by the owning render path.
+                        if(count($rules)!==1)return $unknown;
+                        $mode=$raw['jedv_type']??'show';
+                        if(!in_array($mode,['show','hide'],true)||($saved['jedv_type']??'show')!==$mode||
+                            isset($raw['__dynamic__']['jedv_type']))return $unknown;
+                        $gate=self::observed_query_panel_gate($instance,$query,$qid,$type,$mode,$context,$query_bindings[$id]??null);
+                        if($gate===null)return $unknown;
+                        $gates[$id]=$gate;
+                        continue 2;
                     }
                     // Native option existence can be evaluated on the real
                     // Elementor instance. Other condition families are not yet
@@ -439,6 +445,31 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         }catch(Throwable $e){return $unknown;}
     }
 
+
+
+    /** An owner-bound, completed native query execution is necessary; no
+     * additional query is dispatched and no global result cache is consulted. */
+    private static function observed_query_panel_gate(object $panel,object $query,int $id,string $condition,string $mode,array $context,$binding): ?string {
+        $module='Jet_Engine\Modules\Dynamic_Visibility\Module';
+        $checker='Jet_Engine\Modules\Dynamic_Visibility\Condition_Checker';
+        if(!is_array($binding)||($binding['panel_instance']??null)!==$panel||
+            ($binding['runtime_instance']??null)!==$query||($binding['query_id']??null)!==$id||
+            !is_string($context['context_digest']??null)||$context['context_digest']===''||
+            ($binding['context_digest']??null)!==$context['context_digest']||
+            !is_int($binding['execution_sequence']??null)||!class_exists($module,false)||!class_exists($checker,false))return null;
+        $registry=$module::instance()->conditions??null;
+        if(!$registry||!is_callable([$registry,'get_condition'])||!$registry->get_condition($condition)||
+            (new $checker)->prevent_check())return null;
+        $decision=self::query_data(['component_key'=>$panel->get_id(),'binding'=>$binding],$context);
+        $state=$decision['data_state']??null;$count=$decision['count']??null;
+        if(($decision['data_complete']??false)!==true||!is_int($count)||$count<0||
+            !in_array($state,['AVAILABLE','EMPTY'],true)||($state==='EMPTY')!==($count===0))return null;
+        // Matches native Has_Items / Has_Not_Items for a single predicate.
+        $allowed=$count>0;
+        if($condition==='query-has-not-items')$allowed=!$allowed;
+        if($mode==='hide')$allowed=!$allowed;
+        return $allowed?'allow':'deny';
+    }
 
     /** An unregistered dynamic option is not a known empty value. */
     private static function registered_option_predicate($raw): bool {
