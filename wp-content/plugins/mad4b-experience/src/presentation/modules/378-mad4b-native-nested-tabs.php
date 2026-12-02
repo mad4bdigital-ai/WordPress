@@ -5,6 +5,36 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
     public static function register():void {
         add_filter('elementor/frontend/builder_content_data',[self::class,'project_document'],20,2);
     }
+
+    /** Automatic admission only for a response already isolated by the cache
+     * lifecycle owner, with native Elementor element caching inactive. */
+    private static function native_scope(array $data,int $post_id,object $elementor): ?array {
+        if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)||
+            !is_callable(['MAD4B_Cache_Lifecycle_V1','render_isolation_evidence'])||
+            !is_callable(['MAD4B_SCP_Presentation_Runtime_Behavior','current_server_context']))return null;
+        $evidence=MAD4B_Cache_Lifecycle_V1::render_isolation_evidence();
+        if(($evidence['isolated']??false)!==true||
+            ($evidence['scope']??null)!=='current_origin_response_only')return null;
+        $experiments=$elementor->experiments??null;
+        if(!is_object($experiments)||!is_callable([$experiments,'is_feature_active'])||
+            $experiments->is_feature_active('e_element_cache')!==false||
+            !self::no_explicit_element_cache($data))return null;
+        $context=MAD4B_SCP_Presentation_Runtime_Behavior::current_server_context($post_id);
+        if(($context['complete']??false)!==true)return null;
+        return ['cache_safe'=>true,'document_id'=>$post_id,'context'=>$context,
+            'cache_evidence'=>$evidence,'element_cache'=>'native_feature_inactive'];
+    }
+    private static function no_explicit_element_cache(array $nodes):bool {
+        foreach($nodes as $node){
+            if(!is_array($node))return false;
+            $s=$node['settings']??[];
+            if(!is_array($s)||!in_array($s['_element_cache']??'', ['',null],true)||
+                isset($s['__dynamic__']['_element_cache']))return false;
+            if(isset($node['elements'])&&(!is_array($node['elements'])||
+                !self::no_explicit_element_cache($node['elements'])))return false;
+        }
+        return true;
+    }
     public static function project_document($data,$post_id) {
         if(!is_array($data)||!$data||!is_int($post_id)||$post_id<1||
             !MAD4B_Presentation_Experience::enabled('native-nested-tabs')||
@@ -16,9 +46,10 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
         try{
             $elementor=\Elementor\Plugin::$instance;
             if($elementor->editor->is_edit_mode()||$elementor->preview->is_preview_mode())return $data;
-            // The owner must opt in after deciding page/element cache variation.
-            // No authored document or anonymous request is implicitly enrolled.
-            $scope=apply_filters('mad4b_presentation_nested_tabs_render_scope',null,$post_id);
+            // Existing cache owner isolation is discovered automatically.
+            // Shared cache routes still need explicit evidence from their owner.
+            $native=self::native_scope($data,$post_id,$elementor);
+            $scope=apply_filters('mad4b_presentation_nested_tabs_render_scope',$native,$post_id);
             if(!is_array($scope)||($scope['cache_safe']??false)!==true||
                 ($scope['document_id']??null)!==$post_id)return $data;
             $context=$scope['context']??null;
