@@ -276,6 +276,20 @@
             }
           ],
           "blocker": "VPS historical governance diff/untracked inventory request denied by execution safety checks. No bypass attempted. Untracked source inventory not certified."
+        },
+        {
+          "candidate_sha": "9cdab92110160910896c08440d2cc715041a80ba",
+          "observed_parent_sha": "eef2d95da4689d6519b4604d858bc0267a61cd77",
+          "scope": "Fast-forward ref update to two-parent merge using exact Git tree entries from parent, disjoint changed paths verified",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 6,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 7
+          },
+          "independent_readback": "GitHub compare against parent shows all seven original child paths and zero behind. Parent tree modes and blob hashes preserved.",
+          "next_action": "Revalidate affected Platform ownership and readiness; no runtime result inferred."
         }
       ],
       "blocker": null,
@@ -419,7 +433,25 @@
       ],
       "acceptance": "Prove company independence from Central and mixed-version load ordering; dynamically locate code/data/runtime/package owner vs consumer, inspect conflicts and bridges; no premature removal.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "9cdab92110160910896c08440d2cc715041a80ba",
+          "scope": "Parent source synchronization, not task closure",
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/company-brand-dynamic-tags.php",
+              "blob": "b77470bd2a991c10ee92a258773d56311773badc",
+              "finding": "Native brand dynamic-tag registration extracted; legacy compatibility module requires same file, native loader checks existing context and registration phase."
+            },
+            {
+              "path": "tests/mad4b-native-presentation-loader-hermetic.php",
+              "blob": "f385824e2321db7a3dc432fe01e76ef35426f889",
+              "finding": "Native brand explicit/existing-owner fixture cases present; not executed in this turn."
+            }
+          ],
+          "next_action": "Verify isolated native load ordering, duplicate registration and mixed versions at candidate."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP1",
       "required_by_release_dependency_closure": true
