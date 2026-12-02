@@ -191,24 +191,38 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
     }
     public static function prepare($args,$field,$provider) {
         $owner=self::screen_owner();
-        if(!$owner||!is_array($args)||!is_array($field)||($field['type']??'')!=='repeater'||filter_var($field['repeater_save_separate']??false,FILTER_VALIDATE_BOOLEAN))return $args;
+        if(!$owner||!is_array($args)||!is_array($field)||($field['type']??'')!=='repeater')return $args;
         $group=$field['name']??null;
         foreach(self::contracts($owner) as $contract){
             if($contract['group']!==$group)continue;
+            $separate=filter_var($field['repeater_save_separate']??false,FILTER_VALIDATE_BOOLEAN,FILTER_NULL_ON_FAILURE);
+            if($separate===null||($separate&&(($contract['transactional_projection']??false)!==true||($contract['native_schema']??false)!==true||($contract['validate_save']??false)!==true||($contract['storage']??null)!=='native_repeater_array')))continue;
             $target=$contract['field'];$selector=$contract['selector'];
-            $defs=array_column($field['repeater-fields']??[] ,null,'name');
-            if(($defs[$target]['type']??null)!=='select'||filter_var($defs[$target]['is_multiple']??false,FILTER_VALIDATE_BOOLEAN)||!in_array($defs[$selector]['type']??null,['posts','select'],true)||filter_var($defs[$selector]['is_multiple']??false,FILTER_VALIDATE_BOOLEAN)||!isset($args['fields'][$target]))continue;
-            // Native CX select cannot render a stored value absent from its options.
-            // Seed only existing values (labels contain no foreign object data).
-            $saved=get_post_meta($owner,$group,true);$options=[''=>'Select an option'];
-            if(!is_array($saved)&&$saved!=='')continue;
+            $children=$field['repeater-fields']??[];
+            if(!is_array($children))continue;
+            $defs=array_column($children,null,'name');
+            if(count($defs)!==count($children))continue;
+            $format=MAD4B_JetEngine_Choice_Storage_Codec_V1::format($defs[$target]??[]);
+            $selectorFormat=MAD4B_JetEngine_Choice_Storage_Codec_V1::format($defs[$selector]??[]);
+            if(($defs[$target]['type']??null)!=='select'||!in_array($format,['scalar','list'],true)||$selectorFormat!=='scalar'||!in_array($defs[$selector]['type']??null,['posts','select'],true)||!isset($args['fields'][$target]))continue;
+            // Only enable controls whose native output matches the storage format.
+            if(filter_var($args['fields'][$target]['multiple']??false,FILTER_VALIDATE_BOOLEAN)!==($format==='list'))continue;
+            if($format==='list'&&($contract['native_schema']??false)!==true)continue;
+            if(($contract['native_schema']??false)===true){
+                $native=MAD4B_JetEngine_Choice_Storage_Codec_V1::native_formats($contract['owner_type'],$contract);
+                if($native!==['selector'=>'scalar','field'=>$format,'separate_projection'=>$separate])continue;
+            }
+            $saved=get_post_meta($owner,$group,true);$options=$format==='scalar'?[''=>'Select an option']:[];
+            if(!is_array($saved)&&$saved!==''&&$saved!==false)continue;
             foreach(is_array($saved)?$saved:[] as $row){
                 if(!is_array($row))continue 2;
-                $value=$row[$target]??'';
-                if($value!==''&&!is_string($value)&&!is_int($value))continue 2;
-                if((string)$value!=='')$options[(string)$value]='Saved value: '.(string)$value;
+                $keys=MAD4B_JetEngine_Choice_Storage_Codec_V1::keys($row[$target]??'',$format);
+                if($keys===null)continue 2;
+                foreach($keys as $value)$options[$value]='Saved value: '.$value;
             }
             $args['fields'][$target]['options']=$options;
+            // A fresh row has no resolved context; never seed an old provider default.
+            $args['fields'][$target]['value']=$format==='scalar'?'':[];
             unset($args['fields'][$target]['options_callback']);
             $args['fields'][$target]['class']=trim(($args['fields'][$target]['class']??'').' mad4b-reactive-row-target');
         }
@@ -219,7 +233,7 @@ final class MAD4B_JetEngine_Reactive_Row_Options_V1 {
         $contracts=self::contracts($owner);if(!$contracts)return;
         $public=[];
         foreach($contracts as $key=>$r)$public[]=['key'=>$key,'group'=>$r['group'],'field'=>$r['field'],'selector'=>$r['selector']];
-        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.5',true);
+        wp_enqueue_script('mad4b-reactive-row-options',plugins_url('assets/reactive-row-options.js',dirname(__DIR__).'/mad4b-jetengine.php'),['jquery'],'1.0.6',true);
         wp_localize_script('mad4b-reactive-row-options','MAD4BReactiveRowOptions',['url'=>admin_url('admin-ajax.php'),'action'=>self::ACTION,'nonce'=>wp_create_nonce(self::ACTION),'owner'=>$owner,'contracts'=>$public]);
     }
     public static function resolve(int $owner,string $key,$selected) {

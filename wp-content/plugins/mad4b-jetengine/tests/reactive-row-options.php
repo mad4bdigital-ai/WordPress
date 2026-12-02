@@ -113,3 +113,26 @@ try{$c::native_preflight(10,'rows',[['name'=>'10','type'=>['99']]]);}catch(Runti
 check($rejected,'native preflight rejects before projection');
 $c::native_preflight(10,'rows',$multi);
 check($c::guard_update(null,10,'rows',$multi,'')===null,'exact validated native payload accepted');
+
+// Separate-storage UI requires the verified native schema and transactional contract.
+$screen->base='post';$saved=[['type'=>'31'],['type'=>'92']];
+$native_field=array_replace($field,['repeater_save_separate'=>true]);
+$native_manager->fields=[$native_field];
+$native_contract=array_replace($base,['native_schema'=>true]);
+$contracts=[$native_contract];
+check($c::prepare($args,$native_field,null)===$args,'separate UI held without transactional admission');
+$contracts=[array_replace($native_contract,['transactional_projection'=>true])];
+$r=$c::prepare($args,$native_field,null);
+check(array_keys($r['fields']['type']['options'])===['',31,92],'separate scalar native UI seeded');
+$native_field['repeater-fields'][0]['is_multiple']=true;
+$native_manager->fields=[$native_field];
+$multiArgs=$args;$multiArgs['fields']['type']['multiple']=true;
+$saved=[['type'=>['31','92']],['type'=>['92','42']]];
+$r=$c::prepare($multiArgs,$native_field,null);
+check(array_keys($r['fields']['type']['options'])===[31,92,42],'multi select preserves stored options without blank item');
+check($r['fields']['type']['value']===[],'new multi row has no inferred default');
+check($c::prepare($args,$native_field,null)===$args,'native markup mismatch held');
+$native_manager->fields=[$native_field,$native_field];
+check($c::prepare($multiArgs,$native_field,null)===$multiArgs,'ambiguous native schema held');
+$native_manager->fields=[$native_field];$saved=[['type'=>'31']];
+check($c::prepare($multiArgs,$native_field,null)===$multiArgs,'unknown prior multi storage held');
