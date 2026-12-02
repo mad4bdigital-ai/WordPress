@@ -562,6 +562,60 @@
             "source_changes_from_parent_merge": 0
           },
           "independent_readback": "PR #1107 merged at 05a63ba5, master merge tree 37dfd0caa69040c8ac4deef381aa48f800a51634 identical to previous parent tree. Integrated merge commit retaining exact child tree via nonforce CAS; PR #1113 base changed to master, remains draft. Historical inventory still open."
+        },
+        {
+          "candidate_sha": "1949c608c7d014386b26d0735a56f500026089e0",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Registered and historical local worktree convergence; exact local release workflow recovery",
+          "receipt_ids": [
+            "e3df9b426db54f47acfa5a540aa846e5",
+            "e3bff1f936bf4b77ad59c4b6428c5eb3",
+            "0b68574c9ad44d6ba9d83215cad361db",
+            "b74b7035f9b145da877b0d38374cbb7e",
+            "d8ff8ef0755f4ac19d6064c5502c893d",
+            "d8bdf0e9669946538ea434773945eb45",
+            "72c314b85b59480680b4fc8cfef5ee63",
+            "14dbbd038f8e4925898b51c05417f113",
+            "db120aae4cb047ee9a939fc9023200b5",
+            "296bbbef80364603af992e6b2c433452"
+          ],
+          "fix_commits": [
+            "877978a469e51958f784495a185a39f66959db53",
+            "1949c608c7d014386b26d0735a56f500026089e0"
+          ],
+          "result_counts": {
+            "registered_worktrees": 34,
+            "registered_worktree_heads_integrated": 34,
+            "local_commit_recovered": 1,
+            "local_commit_paths_reviewed": 16,
+            "historical_provider_modes_pass": 18,
+            "workspace_scope_paths": 84,
+            "valid_workspace_paths": 71,
+            "unresolved_workspace_paths": 9,
+            "missing_workspace_paths": 4,
+            "dirty_workspaces": 16,
+            "tracked_change_instances": 92,
+            "tracked_exact": 27,
+            "tracked_reverse_patch_matches": 8,
+            "tracked_diverged": 54,
+            "tracked_forward_candidates": 3,
+            "untracked_instances": 14745,
+            "untracked_exact_source": 6241,
+            "untracked_excluded_generated_or_sensitive": 7760,
+            "untracked_non_source_extension": 33,
+            "untracked_nonregular_or_large": 1,
+            "untracked_source_candidate_instances": 710,
+            "distinct_untracked_source_pairs": 260,
+            "additional_untracked_pairs_since_old_inventory": 9,
+            "release_adapter_gate_cases_pass": 10
+          },
+          "artifact_directory": "/tmp/pr1113-local-convergence-s4p88fu_",
+          "artifact_hashes": {
+            "tracked_convergence_jsonl": "ba10e0825342933d9092b6374853b4e5e69d25c3cd806e965cb6406056f6ff04",
+            "untracked_jsonl": "658ffa48bddc142a95d803c68d095eea616fabd72a2b4eab634ac0f6b7d5e1f6"
+          },
+          "independent_readback": "Registered worktree heads initially 33/34 ancestors or self, one local-only f1a2e821 commit 16 paths. Reviewed exact files and newer successors, current original 18 loader/service/projection modes passed. Preserved current source tree in nonforce two-parent merge 877978a; GitHub verifies local commit ancestry. Tracked/untracked scope combines registered and previous audit paths, not proof of every directory on host. 54 divergent tracked instances need semantic review, 3 forward candidates: release verdict recovered and tested; email preview slice already mapped in current slice; readiness runner eight proposed standalone tests only four pass standalone, four require WP context; do not admit all eight. 260 distinct untracked pairs remain inventory candidates, not all new work; 9 extra after newer source changes. Initial broad audit timed out; later bounded tracked and untracked sweeps completed. Local release patch committed 4baf4ca, direct SSH push failed timeout then publickey; exact two local Git blobs published using authorized GitHub connector, remote tree equals local 15ec6a475e3a6e3705eac0bde562751cff50b48d. No old trees deleted, no production changes. VPS checkout remains local release commit, not fast-forwarded to equivalent remote commit.",
+          "next_action": "Reconcile divergent tracked and distinct untracked source candidates by owner and exact behavior, inspect unregistered/local-only refs and unresolved paths, preserve evidence before cleanup; synchronize VPS local/remote equivalent trees without losing local commit."
         }
       ],
       "blocker": null,
@@ -1131,6 +1185,22 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-52f8cdac.2cjsD8",
           "independent_readback": "Exact bootstrap source review matched prior blob, current changed regression passed. Production_authorized false; GitHub workflow snapshot {\"queued\":41,\"pending\":14,\"success\":6,\"in_progress\":8}"
+        },
+        {
+          "candidate_sha": "1949c608c7d014386b26d0735a56f500026089e0",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Coverage evaluated on local identical-tree release candidate",
+          "receipt_ids": [
+            "296bbbef80364603af992e6b2c433452"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "local_evaluated_sha": "4baf4caafc7efa964b81fdaaee928429a86e8e1e",
+          "tree_sha": "15ec6a475e3a6e3705eac0bde562751cff50b48d",
+          "artifact_directory": "/tmp/pr1113-readiness-local-release.3jre9Z",
+          "independent_readback": "Local SHA differs from GitHub candidate but exact full tree equal; exact remote-head evaluation still pending. No release or owner authorization."
         }
       ],
       "blocker": null,
@@ -2294,7 +2364,21 @@
       ],
       "acceptance": "Confirm actual final Release Verdict and required owner attestation for candidate; re-evaluate if head changes. Child PR back into parent after review; refresh parent CI on exact resulting SHA, verify gates/attestation then parent PR #1107 to master; confirm final master ancestry and rebuild/requalify if tree differs. No automatic merge from this plan.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "1949c608c7d014386b26d0735a56f500026089e0",
+          "scope": "Recovered local MCP Adapter release source artifact validation",
+          "receipt_ids": [
+            "14dbbd038f8e4925898b51c05417f113"
+          ],
+          "fix_commit": "1949c608c7d014386b26d0735a56f500026089e0",
+          "result_counts": {
+            "positive_cases": 2,
+            "negative_cases": 8
+          },
+          "independent_readback": "Current certified catalog has 0.7.0 GitHub release and 0.7.1 WordPress.org official URL. Recovered original local patch verifies exact embedded policy/catalog, exact profile URL/size/digest, approved source shape and actual kit archive bytes. Existing publish gate retained; regression executes only validation fragment with synthetic archive payloads. No actual release published."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP2",
       "required_by_release_dependency_closure": true
