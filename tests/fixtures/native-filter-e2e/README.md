@@ -797,3 +797,38 @@ response and an external URL blocked by the existing WordPress policy.
 No production permission, instrumentation, cache flush or outbound
 request is authorized. Full filesystem observation and request-level
 Redis command attribution remain open.
+
+### Bounded filesystem snapshots and unified effect review
+
+Copy architecture_filesystem_observation.php to the isolated WordPress
+root as architecture-filesystem-observation.php. The existing runtime
+effect fixture snapshots the configured uploads and cache roots before
+and after the native observation window. The collector compares regular
+file content SHA-256, mode and ownership metadata privately; only file
+counts and net additions/removals/changes are exported. Missing roots
+under readable traversable ancestors are empty; symlinks, unreadable
+entries, nonregular files, inconsistent observations and exceeded
+budgets produce unresolved scopes, not false clean reports. Limits are
+2,000 entries, 2 MiB per file and 32 MiB hashed per scope per endpoint.
+This is an isolated trusted-tree snapshot, not a race-proof filesystem
+sandbox or complete syscall history. It cannot identify the writer,
+observe transient changes reverted between snapshots, or certify absence
+of changes outside the configured roots. It does not change files.
+
+The native browser samples had 24 uploads files unchanged at both
+endpoints and no files in the configured cache root. The separate
+PHP regression creates, modifies (including equal byte length), and
+deletes synthetic files in its own random temporary directory, tests
+symlink and size-limit handling, and removes its own test artifacts.
+
+The runtime effect normalizer validates scope/count conservation and
+adds a unified effect_summary for database, hooks, object cache, HTTP
+and filesystem. Evidence is not permission. REVIEW_EFFECTS means
+observed candidate effects or net changes merit review;
+INSUFFICIENT_EFFECT_COVERAGE means available observations do not
+establish all effects. Neither state permits automatic execution,
+certifies read-only behavior, or merges service-wide Redis telemetry
+into a request. Both native samples report REVIEW_EFFECTS because of
+net hook changes. Existing older packets without filesystem evidence
+remain accepted with that channel unresolved. No production observer,
+live deployment or automatic reconciliation executor is enabled.

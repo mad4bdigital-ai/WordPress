@@ -33,3 +33,17 @@ class ChannelsTest(unittest.TestCase):
         self.assertFalse(r['certifies_request_attribution'])
         self.assertEqual(compare_redis_window(a,info('b'*40,14,7,2))['state'],'UNRESOLVED')
         self.assertEqual(compare_redis_window(a,info('a'*40,9,7,2))['state'],'UNRESOLVED')
+
+    def test_filesystem_conservation_and_privacy(self):
+        p=self.sample()
+        p['filesystem']={'lane':'bounded_file_endpoint_snapshot','scopes':[{'scope':'uploads','state':'OBSERVED','counts':{'before':2,'after':2,'added':1,'removed':1,'changed':1,'private':'not-exported'}}],
+                         'certifies_writer_attribution':False,'certifies_complete_history':False}
+        r=normalize_runtime_channels(p)
+        self.assertEqual(r['filesystem']['scopes'][0]['counts']['changed'],1)
+        self.assertNotIn('not-exported',str(r))
+        p['filesystem']['scopes'][0]['counts']['after']=4
+        with self.assertRaises(ValueError):normalize_runtime_channels(p)
+        p['filesystem']['scopes'][0]['state']='UNRESOLVED'
+        with self.assertRaises(ValueError):normalize_runtime_channels(p)
+        p['filesystem']['scopes'][0]['counts']=None
+        self.assertIsNone(normalize_runtime_channels(p)['filesystem']['scopes'][0]['counts'])

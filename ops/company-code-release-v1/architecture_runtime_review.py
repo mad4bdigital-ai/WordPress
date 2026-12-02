@@ -115,7 +115,59 @@ def normalize_runtime_channels(packet):
         if sum(g['count'] for g in groups)!=h['total']:raise ValueError('RUNTIME_HTTP_COUNT_MISMATCH')
         out['http']={'lane':h['lane'],'total':h['total'],'groups':groups,'truncated':h['truncated'],
                      'certifies_network_transmission':False,'certifies_complete_history':False}
+    if 'filesystem' in packet:
+        f=packet['filesystem']
+        if not isinstance(f,dict) or f.get('lane')!='bounded_file_endpoint_snapshot' or f.get('certifies_writer_attribution') is not False or f.get('certifies_complete_history') is not False or not isinstance(f.get('scopes'),list) or not 1<=len(f['scopes'])<=16:
+            raise ValueError('INVALID_FILESYSTEM_CHANNEL')
+        rows=[];seen=set();keys=('before','after','added','removed','changed')
+        for row in f['scopes']:
+            if not isinstance(row,dict) or not _match(re.compile(r'[a-z_]{1,40}'),row.get('scope')) or row['scope'] in seen or row.get('state') not in ('OBSERVED','UNRESOLVED'):
+                raise ValueError('INVALID_FILESYSTEM_SCOPE')
+            seen.add(row['scope']);counts=row.get('counts')
+            if row['state']=='OBSERVED':
+                if not isinstance(counts,dict) or any(not bounded(counts.get(k),2000) for k in keys):
+                    raise ValueError('INVALID_FILESYSTEM_COUNTS')
+                if counts['removed']>counts['before'] or counts['added']>counts['after'] or counts['after']!=counts['before']-counts['removed']+counts['added'] or counts['changed']>counts['before']-counts['removed']:
+                    raise ValueError('FILESYSTEM_COUNT_MISMATCH')
+                counts={k:counts[k] for k in keys}
+            elif counts is not None:raise ValueError('UNRESOLVED_FILESYSTEM_CLAIM')
+            rows.append({'scope':row['scope'],'state':row['state'],'counts':counts})
+        out['filesystem']={'lane':f['lane'],'scopes':rows,'certifies_writer_attribution':False,'certifies_complete_history':False}
     return out
+
+
+def summarize_effect_channels(row):
+    """Review priorities only. Zero observed effects never yields approval."""
+    channels={}
+    def item(state,count=None):
+        return {'state':state,'count':count}
+    counts=row['sql_counts']
+    mutations=sum(counts.get(k,0) for k in ('MUTATION_VERB','SCHEMA_OR_ADMIN_VERB','CONTROL_OR_SESSION_VERB'))
+    channels['database']=item('EFFECT_CANDIDATE_OBSERVED',mutations) if mutations else item('UNRESOLVED' if row['sql_truncated'] or counts.get('UNRESOLVED',0) or row['driver_results'].get('UNKNOWN',0) or row['driver_results'].get('FAILURE_FLAG',0) else 'NO_MUTATION_VERB_OBSERVED',0)
+    h=row['hooks'];delta=h['added']+h['removed']+h['changed']
+    channels['hooks']=item('NET_CHANGE_OBSERVED',delta) if delta else item('NO_NET_CHANGE_OBSERVED' if h['complete'] else 'UNRESOLVED',0)
+    c=row.get('object_cache')
+    if not c or c['state']!='OBSERVED':channels['object_cache']=item('UNRESOLVED')
+    else:
+        attempts=c['counts']['backend_set_attempts']
+        channels['object_cache']=item('SET_ATTEMPT_OBSERVED' if attempts else 'NO_SET_ATTEMPT_OBSERVED',attempts)
+    http=row.get('http')
+    if not http:channels['http']=item('UNRESOLVED')
+    else:
+        outcomes=sum(g['count'] for g in http['groups'] if g['event'] in ('API_ERROR','OUTCOME_UNRESOLVED') or g['event'].startswith('RESPONSE_'))
+        blocked=sum(g['count'] for g in http['groups'] if g['event']=='API_BLOCKED')
+        continuing=sum(g['count'] for g in http['groups'] if g['event']=='PRE_CONTINUES')
+        channels['http']=item('API_OUTCOME_REVIEW' if outcomes else ('UNRESOLVED' if http['truncated'] or continuing!=blocked else ('BLOCKED_EVENTS_OBSERVED' if blocked else 'NO_API_EVENT_OBSERVED' if not http['total'] else 'SHORT_CIRCUIT_EVENTS_OBSERVED')),outcomes if outcomes else blocked)
+    fs=row.get('filesystem')
+    if not fs:channels['filesystem']=item('UNRESOLVED')
+    else:
+        changed=sum(sum(s['counts'][k] for k in ('added','removed','changed')) for s in fs['scopes'] if s['counts'] is not None)
+        channels['filesystem']=item('NET_CHANGE_OBSERVED',changed) if changed else item('UNRESOLVED' if any(s['state']=='UNRESOLVED' for s in fs['scopes']) else 'NO_NET_CHANGE_OBSERVED',0)
+    # Never map an observed cache attempt, request outcome, or net filesystem
+    # change to a permission or to automatic execution.
+    review_states={'EFFECT_CANDIDATE_OBSERVED','NET_CHANGE_OBSERVED','SET_ATTEMPT_OBSERVED','API_OUTCOME_REVIEW'}
+    return {'channels':channels,'review_state':'REVIEW_EFFECTS' if any(c['state'] in review_states for c in channels.values()) else 'INSUFFICIENT_EFFECT_COVERAGE',
+            'coverage_complete':False,'authorizing':False,'read_only_certified':False,'automatic_execution_eligible':False}
 
 
 def normalize_runtime_effects(packets,hooks):
@@ -170,6 +222,7 @@ def normalize_runtime_effects(packets,hooks):
                         'hooks':{k:delta[k] for k in (*keys,'complete','certifies_full_history')},
                         'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False,
                         **normalize_runtime_channels(packet)})
+        reports[-1]['effect_summary']=summarize_effect_channels(reports[-1])
     return list(roots.values()),{'contract':'mad4b.native-runtime-effect-review.v1','operations':reports,
                                 'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False}
 

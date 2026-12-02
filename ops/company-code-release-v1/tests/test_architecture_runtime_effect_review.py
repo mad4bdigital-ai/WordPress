@@ -35,3 +35,17 @@ class EffectsReviewTest(unittest.TestCase):
         _,r=normalize_runtime_effects([p],[p['hook']])
         self.assertTrue(r['operations'][0]['sql_truncated'])
         self.assertFalse(r['coverage_complete'])
+
+    def test_unified_effect_summary_never_authorizes(self):
+        p=self.packet();_,r=normalize_runtime_effects([p],[p['hook']])
+        summary=r['operations'][0]['effect_summary']
+        self.assertEqual(summary['review_state'],'REVIEW_EFFECTS')
+        self.assertEqual(summary['channels']['database']['state'],'EFFECT_CANDIDATE_OBSERVED')
+        self.assertEqual(summary['channels']['filesystem']['state'],'UNRESOLVED')
+        self.assertFalse(summary['automatic_execution_eligible'])
+        p['sql']['groups']=p['sql']['groups'][:1];p['sql']['total']=2
+        p['hooks'].update(before=10,after=10,added=0,removed=0,changed=0)
+        _,r=normalize_runtime_effects([p],[p['hook']])
+        summary=r['operations'][0]['effect_summary']
+        self.assertEqual(summary['review_state'],'INSUFFICIENT_EFFECT_COVERAGE')
+        self.assertFalse(summary['read_only_certified'])
