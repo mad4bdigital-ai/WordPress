@@ -10316,6 +10316,17 @@
         "ops/mad4b-cloud-cron/test_dispatch.py",
         "ops/mad4b-cloud-cron/test_observation_report.py"
       ]
+    },
+    {
+      "id": "pr1113-commerce-native-date-owner-regression",
+      "semantic_unit": "Regression coverage for original Commerce date parsing and catalogue URL context without a MU date owner.",
+      "revert_boundary": "Revert the native date parser, its catalogue consumers and regression test together; preserve historical date and booking policy.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
