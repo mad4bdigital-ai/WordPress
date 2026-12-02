@@ -36,6 +36,12 @@ def build_graph(inventory, catalog, portability=None):
                 edge(namespace,target,'CONTAINS_ROUTE')
             else:
                 target=node(domain,observation['literal'])
+            if domain=='rest_namespace' and observation.get('method_resolution')=='LEXICAL_LITERAL' and observation.get('methods'):
+                for method in observation['methods']:
+                    endpoint=node('rest_endpoint',method+' '+observation['literal'].rstrip('/')+'/'+observation['route'].lstrip('/'))
+                    edge(target,endpoint,'CONTAINS_ENDPOINT')
+                    edge(source,endpoint,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED')
+                continue
             edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',method_resolution=observation.get('method_resolution'))
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
