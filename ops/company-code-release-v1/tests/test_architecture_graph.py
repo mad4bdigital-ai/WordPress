@@ -20,3 +20,12 @@ class GraphTest(unittest.TestCase):
         self.assertEqual(result['findings'][0]['classification'],'DEPENDENCY_RUNTIME_UNVERIFIED')
         portability['source_commit']='b'*40
         with self.assertRaises(ValueError): m.build_graph(inventory,{'components':[]},portability)
+
+    def test_rest_routes_and_test_evidence(self):
+        files=[]
+        for path,route in [('wp-content/plugins/a/main.php','/one'),('wp-content/plugins/b/tests/fixture.php','/two')]:
+            files.append({'path':path,'placement':'wp-content/plugins/'+path.split('/')[2],'blob':'b'*40,'observations':[{'operation':'register_rest_route','edge':'REGISTERS','literal':'shared/v1','route':route,'line':1}]})
+        result=m.build_graph({'source_commit':'a'*40,'gaps':[],'files':files},{'components':[]})
+        edges=[e for e in result['edges'] if e['relation']=='REGISTERS']
+        self.assertEqual([e['target'] for e in edges],['rest_route:shared/v1/one','rest_route:shared/v1/two'])
+        self.assertEqual(edges[1]['evidence']['source_role'],'TEST_CANDIDATE')

@@ -10,7 +10,7 @@ def resolve(graph, contracts):
     placements=defaultdict(set); claims=defaultdict(set); observed=defaultdict(lambda:defaultdict(set))
     for e in graph['edges']:
         if e['relation']=='CONTAINS': placements[e['target']].add(e['source'])
-        elif e['relation'] in RELATIONS: observed[e['target']][RELATIONS[e['relation']]].add(e['source'])
+        elif e['relation'] in RELATIONS and e.get('evidence',{}).get('source_role')!='TEST_CANDIDATE': observed[e['target']][RELATIONS[e['relation']]].add(e['source'])
     for claim in contracts['claims']:
         dimension=claim.get('dimension','data' if claim['resource'].startswith('option:') else 'code')
         if dimension not in DIMENSIONS: raise ValueError('INVALID_OWNERSHIP_DIMENSION')
