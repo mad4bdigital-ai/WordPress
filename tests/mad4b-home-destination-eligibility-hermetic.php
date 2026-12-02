@@ -1,0 +1,65 @@
+<?php
+/** Hermetic regression for canonical homepage eligibility; no real WP data. */
+declare(strict_types=1);
+define('ABSPATH', '/');
+$GLOBALS['terms']=[];$GLOBALS['meta']=[];$GLOBALS['hooks']=[];$GLOBALS['rows']=[];$GLOBALS['lang']='fr';
+class WP_Term {
+ public string $taxonomy='destinations';
+ public function __construct(public int $term_id,public int $term_taxonomy_id,public int $parent) {}
+ public static function get_instance($id,$tax){return $GLOBALS['terms'][$id]??false;}
+}
+function get_term_meta($id,$key,$single=false){$v=$GLOBALS['meta'][$id][$key]??[];return $single?($v[0]??''):$v;}
+function is_wp_error($v){return false;}
+function apply_filters($name,$default){return $name==='wpml_default_language'?'de':$default;}
+function add_action($name,$fn,$priority=10,$count=1){$GLOBALS['hooks'][$name][$priority]=$fn;}
+function add_filter($name,$fn,$priority=10,$count=1){add_action($name,$fn,$priority,$count);}
+function wp_get_upload_dir(){return ['basedir'=>$GLOBALS['upload'],'baseurl'=>'https://test.example/uploads'];}
+function wp_parse_url($v){return parse_url($v);}
+function wp_check_filetype($p){return ['type'=>str_ends_with($p,'.jpg')?'image/jpeg':'text/plain'];}
+function wp_attachment_is_image($i){return $i===99;}
+function get_attached_file($i){return $i===99?$GLOBALS['upload'].'/café.jpg':false;}
+function wp_parse_id_list($ids){return array_map('intval',(array)$ids);}
+define('ARRAY_A','ARRAY_A');
+class FakeDB {
+ public string $prefix='wp_';public string $term_taxonomy='wp_term_taxonomy';
+ function prepare($sql,...$args){return [$sql,$args];}
+ function get_results($query,$mode){[$sql,$a]=$query;
+  if(str_contains($sql,'JOIN'))return array_values(array_map(fn($r)=>['term_id'=>$r['term_id'],'parent'=>$GLOBALS['terms'][$r['term_id']]->parent],array_filter($GLOBALS['rows'],fn($r)=>$r['trid']===$a[0]&&$r['language_code']===$a[1])));
+  if(str_contains($sql,' IN '))return array_values(array_filter($GLOBALS['rows'],fn($r)=>in_array((int)$r['element_id'],$a,true)));
+  return array_values(array_filter($GLOBALS['rows'],fn($r)=>(int)$r['element_id']===$a[0]));
+ }
+}
+$GLOBALS['wpdb']=new FakeDB();
+class WP_Term_Query {
+ public array $terms=[];public array $query_vars=[];
+ function __construct($args=[]){$this->query_vars=$args;$this->terms=array_values($GLOBALS['probe']??[]);}
+}
+function term($id,$parent,$role,$status,$trid,$lang){$t=new WP_Term($id,$id+100,$parent);$GLOBALS['terms'][$id]=$t;$GLOBALS['meta'][$id]=['destination_type'=>[$role],'destination_public_status'=>$status,'is_featured'=>['true']];$GLOBALS['rows'][]=['element_id'=>(string)($id+100),'term_id'=>(string)$id,'trid'=>$trid,'language_code'=>$lang];return $t;}
+$passed=0;
+function check($ok,$label){if(!$ok)throw new RuntimeException($label);$GLOBALS['passed']++;}
+$root=term(1,0,'continent',['1'],'1','de');term(2,1,'country',['1'],'2','de');term(3,2,'city',['1'],'3','de');term(4,3,'place_attraction',['1'],'4','de');
+term(11,0,'continent',['1'],'1','fr');term(12,11,'country',['1'],'2','fr');term(13,12,'city',[],'3','fr');$a=term(14,13,'place_attraction',['1'],'4','fr');$b=term(15,13,'place_attraction',['0'],'5','fr');
+term(21,0,'country',['1'],'21','de');term(22,21,'zone_area',['1'],'22','de');term(23,0,'city',['1'],'23','de');term(24,25,'city',['1'],'24','de');term(25,24,'city',['1'],'25','de');
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/company-top-cities-eligibility.php';
+check(mad4b_homepage_destination_is_eligible(4),'continent-root chain');
+check(mad4b_homepage_destination_is_eligible(14),'missing local parent inherits dynamic German default');
+$GLOBALS['meta'][13]['destination_public_status']=['0'];check(!mad4b_homepage_destination_is_eligible(14),'explicit disable wins');$GLOBALS['meta'][13]['destination_public_status']=[];
+$GLOBALS['terms'][13]->parent=11;check(!mad4b_homepage_destination_is_eligible(14),'wrong parent identity rejected');$GLOBALS['terms'][13]->parent=12;
+check(mad4b_homepage_destination_is_eligible(22),'legacy country root');check(!mad4b_homepage_destination_is_eligible(23),'missing country');check(!mad4b_homepage_destination_is_eligible(24),'cycle');check(!mad4b_homepage_destination_is_eligible(15),'disabled leaf');
+$upload=sys_get_temp_dir().'/mad4b-home-test-'.bin2hex(random_bytes(6));mkdir($upload);$GLOBALS['upload']=$upload;file_put_contents($upload.'/café.jpg','fixture');
+try{
+ $GLOBALS['meta'][14]['featured_image']=['https://test.example/uploads/café.jpg'];check(mad4b_home_term_has_local_image(14),'Unicode URL');
+ $GLOBALS['meta'][14]['featured_image']=['https://test.example/uploads/caf%C3%A9.jpg'];check(mad4b_home_term_has_local_image(14),'encoded URL');
+ $GLOBALS['meta'][14]['featured_image']=['99'];check(mad4b_home_term_has_local_image(14),'attachment ID');
+ $GLOBALS['meta'][14]['featured_image']=['https://external.example/uploads/café.jpg'];check(!mad4b_home_term_has_local_image(14),'external URL rejected');
+ $GLOBALS['meta'][14]['featured_image']=['https://test.example/uploads/missing.jpg'];check(!mad4b_home_term_has_local_image(14),'missing file rejected');
+ $GLOBALS['meta'][14]['featured_image']=['99'];$GLOBALS['meta'][15]['featured_image']=['99'];
+ $scope=$GLOBALS['hooks']['jet-engine/query-builder/query/after-query-setup'][1001];$pre=$GLOBALS['hooks']['pre_get_terms'][31];
+ $q=(object)['query_id'=>'mad4b-home-attractions-static','query_type'=>'terms','final_query'=>['taxonomy'=>['destinations']]];$scope($q);
+ check($q->final_query['_mad4b_home_featured_role']==='place_attraction','semantic opt-in');
+ $other=(object)['query_id'=>'archive','query_type'=>'terms','final_query'=>['taxonomy'=>['destinations']]];$scope($other);check(!isset($other->final_query['_mad4b_home_featured_role']),'archive untouched');
+ $GLOBALS['probe']=[$a,$b];$query=new WP_Term_Query($q->final_query);$pre($query);check($query->query_vars['include']===[14],'eligible IDs before pagination');
+ $query=new WP_Term_Query(array_merge($q->final_query,['include'=>[15]]));$pre($query);check($query->query_vars['include']===[0],'empty intersection stays empty');
+}finally{unlink($upload.'/café.jpg');rmdir($upload);}
+echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;
+
