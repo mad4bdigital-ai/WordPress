@@ -148,6 +148,7 @@ jobs:
           extensions: mbstring
           coverage: none
       - run: node tools/browser-acceptance/test-runtime-diagnostics.mjs
+      - run: node tools/browser-acceptance/test-runtime-diagnostics-worker.mjs
       - run: node tools/browser-acceptance/test-diagnostic-post-policy.mjs
       - run: node tools/browser-acceptance/test-diagnostic-operation-qualification.mjs
       - run: node tools/browser-acceptance/test-raw-html-observation.mjs

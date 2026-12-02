@@ -1,0 +1,69 @@
+/* Native WPML-aware nested navigation. Elementor Kit tokens remain authoritative. */
+body.single-tours-and-activities .mad4b-tour-toc-native {
+  --mad4b-toc-surface: var(--mad4b-client-surface,#fff);
+  --mad4b-toc-ink: var(--mad4b-client-ink,var(--e-global-color-text,#24464c));
+  --mad4b-toc-accent: var(--mad4b-client-accent,var(--e-global-color-accent,#be8b43));
+  display:block;width:100%;min-width:0;color:var(--mad4b-toc-ink);
+}
+body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__drawer {
+ background:var(--mad4b-toc-surface);color:var(--mad4b-toc-ink);
+}
+body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group > summary {
+ color:var(--mad4b-toc-ink);cursor:pointer;
+}
+body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group > summary::before {
+ color:var(--mad4b-toc-accent);
+}
+body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group a {
+ color:var(--mad4b-toc-ink);text-decoration:none;
+}
+body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group a:focus-visible {
+ outline:2px solid var(--mad4b-toc-accent);outline-offset:2px;
+}
+body.single-tours-and-activities .mad4b-tour-toc-native [hidden]{display:none!important}
+body.single-tours-and-activities .mad4b-tour-section-anchor {scroll-margin-top:96px}
+@media (min-width:768px) {
+ body.single-tours-and-activities .elementor-element-b29a19b.elementor-widget-mad4b-tour-contents {display:none!important}
+}
+@media (max-width:767px){
+ body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__drawer>summary{min-height:48px}
+ body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group ul{padding-inline-start:22px;padding-inline-end:5px}
+}
+
+
+/* Single-tour mobile floating surfaces: the authored Elementor bottom inquiry
+ * dock owns its space. Astra scroll-to-top, ChatbotX and the TOC are guests.
+ * Its actual height is measured once and on resize; no scroll-position styles. */
+@media(max-width:1024px) {
+ body.single-tours-and-activities.mad4b-tour-mobile-dock-measured {
+  --mad4b-tour-mobile-floating-clearance:calc(
+    var(--mad4b-tour-mobile-dock-height,96px) + 14px +
+    env(safe-area-inset-bottom,0px)
+  );
+  scroll-padding-bottom:var(--mad4b-tour-mobile-floating-clearance);
+ }
+ body.single-tours-and-activities.mad4b-tour-mobile-dock-measured #ast-scroll-top,
+ html[dir="rtl"] body.single-tours-and-activities.mad4b-tour-mobile-dock-measured #ast-scroll-top {
+  position:fixed!important;
+  bottom:var(--mad4b-tour-mobile-floating-clearance)!important;
+  top:auto!important;
+ }
+ body.single-tours-and-activities.mad4b-tour-mobile-dock-measured .ahc-btn {
+  --ahc-btn-bottom:var(--mad4b-tour-mobile-floating-clearance);
+  bottom:var(--mad4b-tour-mobile-floating-clearance)!important;
+ }
+ /* A mobile navigation overlay always outranks page-level sticky furniture. */
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .elementor-location-single .elementor-sticky:has(.mad4b-tour-toc-native),
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .mad4b-tour-mobile-action-dock,
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  #ast-scroll-top,
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .ahc-btn,
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .elementor-widget-jet-dropbar.mad4b-share-rail-managed {
+  visibility:hidden!important;
+  pointer-events:none!important;
+ }
+}
