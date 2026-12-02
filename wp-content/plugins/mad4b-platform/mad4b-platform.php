@@ -30,6 +30,7 @@ add_action('plugins_loaded', static function (): void {
 }, 6);
 
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
+require_once __DIR__.'/modules/presentation/destination-continent-expansion.php';
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_hierarchy_tags'], 9);
