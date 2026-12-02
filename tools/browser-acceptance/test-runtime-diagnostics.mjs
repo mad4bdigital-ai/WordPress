@@ -172,3 +172,10 @@ const boundResult=await consumeRechecks({endpoint,authorization:'test',fetchImpl
 }});
 assert.equal(boundResult[0].status,'pending_scope_discovery');
 console.log('PASS Elementor evidence transport and generation-bound scope digest');
+
+const emptyNative={contract:nativeEvidence.contract,locations:{header:{expected:[],printed:[],complete:true}}};
+assert.equal(compareElementorLocations(emptyNative,{})[0].status,'passed');
+assert.equal(compareElementorLocations(emptyNative,{header:[10]})[0].status,'failed');
+assert.equal(compareElementorLocations({...emptyNative,locations:{header:{expected:[],printed:[],complete:false}}},{})[0].status,'unknown');
+assert.deepEqual(compareElementorLocations(emptyNative,{footer:[20]}).map(x=>x.status),['passed','unknown']);
+console.log('PASS native invoked empty location, unexpected visibility and unobserved location');

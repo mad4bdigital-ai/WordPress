@@ -59,9 +59,12 @@ export function compareElementorLocations(evidence,actual){
   if(!/^[a-zA-Z0-9_-]{1,80}$/.test(location))continue;
   const valid=x=>Array.isArray(x)&&x.every(id=>Number.isSafeInteger(id)&&id>0)&&new Set(x).size===x.length;
   const expected=row?.expected,printed=row?.printed,rendered=actual?.[location]??[];
-  const status=row?.complete===true&&valid(expected)&&expected.length>0&&valid(printed)&&valid(rendered)?
+  const status=row?.complete===true&&valid(expected)&&valid(printed)&&valid(rendered)?
    (expected.every(id=>printed.includes(id)&&rendered.includes(id))&&printed.every(id=>expected.includes(id))&&rendered.every(id=>expected.includes(id))?'passed':'failed'):'unknown';
   result.push({component:location,kind:'elementor_location_template_parity',status});
+ }
+ for(const location of Object.keys(actual??{})){
+  if(/^[a-zA-Z0-9_-]{1,80}$/.test(location)&&!Object.hasOwn(evidence.locations,location))result.push({component:location,kind:'elementor_location_template_parity',status:'unknown'});
  }
  return result;
 }
