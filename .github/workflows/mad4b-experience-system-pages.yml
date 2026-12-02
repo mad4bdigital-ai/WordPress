@@ -5,6 +5,7 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-experience/**'
       - 'wp-content/plugins/mad4b-platform/modules/compat/286-mad4b-admin-design-system.php'
+      - 'wp-content/plugins/mad4b-platform/modules/operations/company-brand-context.php'
       - '.github/workflows/mad4b-experience-system-pages.yml'
   workflow_dispatch:
 
@@ -47,6 +48,12 @@ jobs:
           set -eu
           for mode in inactive active_missing existing disabled; do
             php wp-content/plugins/mad4b-experience/tests/test-brand-display-owner.php "$mode"
+          done
+      - name: Verify full brand profile ownership and historical adapter
+        run: |
+          set -eu
+          for mode in standalone legacy-first experience-first native-first late-standalone missing disabled existing; do
+            php wp-content/plugins/mad4b-experience/tests/test-brand-profile-ownership.php "$mode"
           done
       - name: Verify native header assets and selective Elementor CSS revision
         run: |

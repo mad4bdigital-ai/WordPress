@@ -23,6 +23,7 @@ function wp_get_attachment_url($id){return 'https://fixture.invalid/media/'.$id.
 function get_post_meta($id,$key,$single){return $key==='_elementor_page_settings'?['site_description'=>'Local tagline']:[];}
 function get_current_blog_id(){return 1;}
 function apply_filters($key,$value,...$args){return $value;}
+function did_action($hook){return 0;}
 function do_action(...$args){}
 function is_admin(){return false;}
 function is_user_logged_in(){return false;}
@@ -49,7 +50,8 @@ if($expected===null){
 }elseif(!str_contains($html,'data-fixture-id="'.$expected.'"'))throw new RuntimeException('incorrect displayed logo');
 if($html!==$again||!str_contains($html,'Local tagline'))throw new RuntimeException('render behavior drift');
 if($case==='active_missing'){
-    if(function_exists('company_brand_context'))throw new RuntimeException('unexpected competing global');
+    if(!function_exists('company_brand_context'))throw new RuntimeException('actual native provider missing despite absent legacy capability');
+    if((new ReflectionFunction('company_brand_context'))->getFileName()!==$dir.'/375-mad4b-native-company-brand-context.php')throw new RuntimeException('wrong native owner');
     if(count($GLOBALS['hooks']['updated_option'][55]??[])!==1)throw new RuntimeException('cache setup not idempotent');
 }
 if($case==='existing'&&company_brand_context()['preview']!==true)throw new RuntimeException('existing provider changed');

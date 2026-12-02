@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 $mad4b_policy_select_provider=static function():void {
     static $resolved=false;if($resolved)return;$resolved=true;
     if(class_exists('MAD4B_Customer_Policy_Control',false)){
-        if(MAD4B_Customer_Policy_Control::fullBooted()&&!class_exists('Commerce\\Composition\\RequestAdvancePayments',false)){
+        if((!is_callable(['MAD4B_Customer_Policy_Control','fullBooted'])||MAD4B_Customer_Policy_Control::fullBooted())&&!class_exists('Commerce\\Composition\\RequestAdvancePayments',false)){
             do_action('mad4b/company-policy/provider-incomplete',['reason'=>'advance_policy_provider_not_loaded','site_data_mutated'=>false]);
         }
         return;
