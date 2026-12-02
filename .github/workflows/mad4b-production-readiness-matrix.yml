@@ -116,9 +116,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/mad4b-readiness-architecture
-          key: readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php') }}-${{ github.event.pull_request.head.sha || github.sha }}
+          key: readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php', 'ops/company-code-release-v1/architecture_impact.py') }}-${{ github.event.pull_request.head.sha || github.sha }}
           restore-keys: |
-            readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php') }}-
+            readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php', 'ops/company-code-release-v1/architecture_impact.py') }}-
       - name: Resolve immutable PR base and enforce capability coverage
         env:
           EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}

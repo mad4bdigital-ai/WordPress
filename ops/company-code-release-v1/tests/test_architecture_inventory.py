@@ -359,4 +359,91 @@ class InventoryTest(unittest.TestCase):
                     changed.search(['function[[:space:]]+missing'])
             self.assertEqual(changed.stats['search_cache_writes'],1)
 
+    def test_incremental_graph_fragments_recheck_negative_and_positive_ownership(self):
+        import copy
+        with tempfile.TemporaryDirectory() as tmp:
+            head='a'*40
+            def definition(name):
+                return {'operation':'php_method_definition','literal':name}
+            def call(caller,target):
+                return {'operation':'php_callable_site','call_kind':'METHOD',
+                        'caller':caller,'literal':target,'line':3}
+            def f(name,blob,observations):
+                return {'path':'wp-content/plugins/example/'+name+'.php','blob':blob*40,'observations':observations}
+            entry=f('entry','b',[definition('a::entry'),call('a::entry','b::target')])
+            other=f('other','c',[definition('c::entry'),call('c::entry','c::entry')])
+            target=f('target','d',[definition('b::target')])
+            runtime={'contract':'mad4b.architecture.source-inventory.v1','scope':'focused',
+                     'source_commit':head,'gaps':[],'files':[entry,other]}
+            def report():
+                return {'contract':'mad4b.architecture.callable-test-candidates.v1','exact_head_sha':head,
+                        'entry_candidates':[{'symbol':'a::entry','test_path':'tests/check.php','test_blob':'e'*40,'line':7}],
+                        'items':[{'source_path':target['path'],'source_blob':target['blob'],
+                            'symbol':'b::target','change':'TOKEN_CHANGED','state':'NO_DIRECT_CALL_DISCOVERED'}]}
+            def evaluate(files):
+                rt={**runtime,'files':files}
+                cached=module.transitive_test_candidates(report(),rt,cache_dir=tmp)
+                fresh=module.transitive_test_candidates(report(),rt)
+                self.assertEqual(cached['items'],fresh['items'])
+                a=copy.deepcopy(cached['transitive_analysis']);a.pop('graph_cache')
+                b=copy.deepcopy(fresh['transitive_analysis']);b.pop('graph_cache')
+                self.assertEqual(a,b)
+                return cached
+            first=evaluate([entry,other])
+            self.assertEqual(first['transitive_analysis']['graph_cache']['rebuilt_fragments'],2)
+            warm=evaluate([entry,other])
+            self.assertEqual(warm['transitive_analysis']['graph_cache']['reused_fragments'],2)
+            added=evaluate([entry,other,target])
+            self.assertEqual(added['items'][0]['state'],'TRANSITIVE_CALL_CANDIDATE')
+            self.assertEqual(added['transitive_analysis']['graph_cache']['invalidated_fragments'],1)
+            self.assertEqual(added['transitive_analysis']['graph_cache']['reused_fragments'],1)
+            duplicate=f('duplicate','f',[definition('b::target')])
+            ambiguous=evaluate([entry,other,target,duplicate])
+            self.assertEqual(ambiguous['items'][0]['state'],'OWNER_OR_REMOVAL_REVIEW_REQUIRED')
+            self.assertEqual(ambiguous['transitive_analysis']['graph_cache']['invalidated_fragments'],1)
+            removed=evaluate([entry,other])
+            self.assertEqual(removed['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertEqual(removed['transitive_analysis']['graph_cache']['invalidated_fragments'],1)
+            for path in (pathlib.Path(tmp)/'callable-graph-v1').glob('*.json'):
+                path.write_text('corrupt')
+            repaired=evaluate([entry,other])
+            self.assertEqual(repaired['transitive_analysis']['graph_cache']['invalid_cache_entries'],2)
+            self.assertEqual(repaired['transitive_analysis']['graph_cache']['rebuilt_fragments'],2)
+
+    def test_graph_fragment_invalidation_on_trait_and_parent_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            head='a'*40
+            def file(name,blob,rows):
+                return {'path':'wp-content/plugins/example/'+name+'.php','blob':blob*40,'observations':rows}
+            def definition(name):
+                return {'operation':'php_method_definition','literal':name}
+            def site(kind,**fields):
+                return {'operation':'php_callable_site','call_kind':kind,**fields}
+            entry=file('entry','b',[definition('child::run'),
+                site('METHOD',caller='child::run',literal='child::work',line=1)])
+            base=file('base','c',[definition('base::work')])
+            trait=file('trait','d',[definition('shared::work')])
+            parent=file('lineage','e',[site('CLASS_PARENT',**{'class':'child','literal':'base'})])
+            def run(lineage):
+                runtime={'contract':'mad4b.architecture.source-inventory.v1','scope':'focused',
+                    'source_commit':head,'gaps':[],'files':[entry,base,trait,lineage]}
+                def report():
+                    return {'contract':'mad4b.architecture.callable-test-candidates.v1','exact_head_sha':head,
+                        'entry_candidates':[{'symbol':'child::run'}],
+                        'items':[{'source_path':f['path'],'source_blob':f['blob'],'symbol':sym,
+                                  'change':'TOKEN_CHANGED','state':'NO_DIRECT_CALL_DISCOVERED'}
+                                for f,sym in [(base,'base::work'),(trait,'shared::work')]]}
+                cached=module.transitive_test_candidates(report(),runtime,cache_dir=tmp)
+                fresh=module.transitive_test_candidates(report(),runtime)
+                self.assertEqual(cached['items'],fresh['items'])
+                return cached
+            self.assertEqual(run(parent)['items'][0]['state'],'TRANSITIVE_CALL_CANDIDATE')
+            composed=file('lineage','f',parent['observations']+[
+                site('CLASS_TRAIT',**{'class':'child','literal':'shared','simple':True})])
+            result=run(composed)
+            self.assertEqual(result['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertEqual(result['items'][1]['state'],'TRANSITIVE_CALL_CANDIDATE')
+            self.assertEqual(result['transitive_analysis']['graph_cache']['invalidated_fragments'],1)
+            self.assertEqual(result['transitive_analysis']['graph_cache']['reused_fragments'],2)
+
 if __name__=='__main__': unittest.main()

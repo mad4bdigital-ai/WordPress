@@ -340,7 +340,103 @@ def callable_test_candidates(delta, tests):
             'items':items,'authorizing':False,'behavior_coverage_verified':False}
 
 
-def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=50000):
+def graph_digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=True,separators=(',',':')).encode()).hexdigest()
+
+
+class GraphLookup:
+    """Record positive and negative resolution dependencies, including absence."""
+    def __init__(self,name,table,reads):
+        self.name=name;self.table=table;self.reads=reads
+
+    def get(self,key,default=None):
+        if isinstance(key,str):self.reads.add((self.name,key))
+        return self.table.get(key,default)
+
+    def __contains__(self,key):
+        if isinstance(key,str):self.reads.add((self.name,key))
+        return key in self.table
+
+    def __getitem__(self,key):
+        if isinstance(key,str):self.reads.add((self.name,key))
+        return self.table[key]
+
+
+class CallableGraphCache:
+    """Reuse resolved file fragments only while their consulted symbols agree.
+
+    Every run rebuilds the global symbol tables from the current focused
+    inventory. Negative lookups also invalidate on new definitions. Cached
+    fragments are advisory; dispatch and reachability are recomputed.
+    """
+    def __init__(self,directory):
+        self.directory=Path(directory)/'callable-graph-v1'
+        self.directory.mkdir(parents=True,exist_ok=True)
+        if self.directory.is_symlink():raise ValueError('CALLABLE_GRAPH_CACHE_SYMLINK')
+        self.engine=graph_digest([hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            hashlib.sha256(Path(__file__).with_name('architecture_impact.py').read_bytes()).hexdigest()])
+        self.stats={'reused_fragments':0,'rebuilt_fragments':0,'invalidated_fragments':0,
+                    'invalid_cache_entries':0,'writes':0,'reused_edges':0}
+
+    @staticmethod
+    def snapshot(tables,reads):
+        out=[]
+        for name,key in sorted(reads):
+            table=tables[name];value=table.get(key)
+            if isinstance(value,set):value=sorted(value)
+            out.append([name,key,graph_digest([key in table,value])])
+        return out
+
+    def fragment(self,file,tables,build):
+        identity={'engine':self.engine,'path':file['path'],'blob':file['blob'],
+                  'observations':graph_digest(file['observations'])}
+        target=self.directory/(graph_digest(identity)+'.json')
+        try:
+            if target.is_symlink() or target.stat().st_size>32*1024*1024:
+                raise ValueError('INVALID_GRAPH_CACHE')
+            packet=json.loads(target.read_text(encoding='utf-8'));data=packet['data']
+            if packet['identity']!=identity or packet['digest']!=graph_digest(data):
+                raise ValueError('INVALID_GRAPH_CACHE')
+            deps=data['dependencies'];receipts=data['edges'];counts=data['counts']
+            if not isinstance(deps,list) or not isinstance(receipts,list) or not isinstance(counts,dict):
+                raise ValueError('INVALID_GRAPH_CACHE')
+            if any(not isinstance(d,list) or len(d)!=3 or d[0] not in tables or not isinstance(d[1],str) for d in deps):
+                raise ValueError('INVALID_GRAPH_CACHE')
+            if any(not isinstance(v,int) or isinstance(v,bool) or v<0 for v in counts.values()):
+                raise ValueError('INVALID_GRAPH_CACHE')
+            current=self.snapshot(tables,{(d[0],d[1]) for d in deps})
+            if deps!=current:
+                self.stats['invalidated_fragments']+=1
+            else:
+                for edge in receipts:
+                    if (edge['path']!=file['path'] or edge['blob']!=file['blob']
+                        or tables['unique'].get(edge['caller'])!=(file['path'],file['blob'])
+                        or edge['callee'] not in tables['unique']
+                        or type(edge['line']) is not int or edge['line']<1
+                        or not isinstance(edge['resolution'],str)):
+                        raise ValueError('INVALID_GRAPH_CACHE')
+                self.stats['reused_fragments']+=1;self.stats['reused_edges']+=len(receipts)
+                return receipts,counts
+        except FileNotFoundError:pass
+        except (ValueError,KeyError,TypeError,OSError,AttributeError):
+            self.stats['invalid_cache_entries']+=1
+        reads=set()
+        tracked={name:GraphLookup(name,table,reads) for name,table in tables.items()}
+        receipts,counts=build(tracked)
+        data={'dependencies':self.snapshot(tables,reads),'edges':receipts,'counts':counts}
+        packet={'identity':identity,'data':data,'digest':graph_digest(data)}
+        self.stats['rebuilt_fragments']+=1
+        temp=None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w',dir=self.directory,delete=False,encoding='utf-8') as f:
+                temp=Path(f.name);json.dump(packet,f,ensure_ascii=True)
+            os.replace(temp,target);self.stats['writes']+=1
+        except OSError:
+            if temp is not None:temp.unlink(missing_ok=True)
+        return receipts,counts
+
+
+def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=50000, cache_dir=None):
     """Reachability in the focused lexical call graph, never runtime coverage."""
     from collections import defaultdict, deque
     if (report.get('contract')!='mad4b.architecture.callable-test-candidates.v1'
@@ -367,11 +463,15 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             elif kind=='OBJECT_TYPE' and row.get('literal'):
                 types[(f['path'],row.get('caller'),row.get('variable'))].add(row['literal'])
     edges=defaultdict(dict);resolution_counts=defaultdict(int)
-    for f in runtime['files']:
+    tables={'definitions':definitions,'unique':unique,'parents':parents,
+            'traits':traits,'implementers':implementers}
+    graph_cache=CallableGraphCache(cache_dir) if cache_dir is not None else None
+    def build_fragment(f,context):
+        local_edges={};counts=defaultdict(int)
         for row in f['observations']:
             if row['operation']!='php_callable_site':continue
             caller=row.get('caller')
-            if not caller or unique.get(caller)!=(f['path'],f['blob']):continue
+            if not caller or context['unique'].get(caller)!=(f['path'],f['blob']):continue
             sites=[]
             kind=row.get('call_kind')
             if kind in ('METHOD','FUNCTION','INDIRECT','REFLECTION'):
@@ -380,20 +480,28 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
                 owners=types[(f['path'],caller,row['receiver_variable'])]
                 if len(owners)==1:
                     owner=next(iter(owners))
-                    if not implementers.get(owner):
+                    if not context['implementers'].get(owner):
                         sites=[({**row,'literal':owner+'::'+row['method']},'TYPED_RECEIVER_CANDIDATE')]
-                    else:resolution_counts['POLYMORPHIC_RECEIVER_UNRESOLVED']+=1
-                elif owners:resolution_counts['AMBIGUOUS_RECEIVER']+=1
+                    else:counts['POLYMORPHIC_RECEIVER_UNRESOLVED']+=1
+                elif owners:counts['AMBIGUOUS_RECEIVER']+=1
             for site,origin in sites:
-                targets,reason=lexical_callable_target(definitions,parents,traits,site)
+                targets,reason=lexical_callable_target(context['definitions'],context['parents'],context['traits'],site)
                 if reason:
-                    resolution_counts[reason]+=1;continue
+                    counts[reason]+=1;continue
                 target=targets[0]
                 mode=origin if target==row.get('literal') or origin=='TYPED_RECEIVER_CANDIDATE' else 'INHERITED_OR_TRAIT_CANDIDATE'
                 receipt={'caller':caller,'callee':target,'path':f['path'],'blob':f['blob'],'line':row['line'],'resolution':mode}
-                if target not in edges[caller] or receipt['line']<edges[caller][target]['line']:
-                    edges[caller][target]=receipt
-                resolution_counts[mode]+=1
+                key=(caller,target)
+                if key not in local_edges or receipt['line']<local_edges[key]['line']:
+                    local_edges[key]=receipt
+                counts[mode]+=1
+        return list(local_edges.values()),dict(counts)
+    for f in runtime['files']:
+        receipts,counts=(graph_cache.fragment(f,tables,lambda ctx:build_fragment(f,ctx))
+                         if graph_cache is not None else build_fragment(f,tables))
+        for receipt in receipts:
+            edges[receipt['caller']][receipt['callee']]=receipt
+        for name,count in counts.items():resolution_counts[name]+=count
     # Hook registration is not invocation. Pair exact literal events with
     # registered callback candidates; keep a distinct evidence lane.
     registrations=defaultdict(list)
@@ -504,6 +612,7 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
     report['transitive_analysis']={'runtime_files_examined':len(runtime['files']),
         'runtime_extraction_gaps':runtime['gaps'],'lexical_edges':sum(map(len,edges.values())),
         'call_resolution_counts':dict(sorted(resolution_counts.items())),
+        'graph_cache':graph_cache.stats if graph_cache is not None else None,
         'entry_candidates':len(seeds),'hook_registration_candidates':sum(map(len,registrations.values())),
         'hook_emission_candidates':len(report.get('hook_emission_candidates',[])),
         'hook_dispatch_seeds':len(hook_seeds),'api_registration_identities':len(dispatch_regs),

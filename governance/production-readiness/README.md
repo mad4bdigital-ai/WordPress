@@ -356,3 +356,16 @@ against the current regular-file inventory. Cache data is advisory, not a
 source of review approval or trusted execution evidence. Entry-owner candidates
 receive priority over ordinary referenced definitions, but reachability and
 runtime assertions still require independent evidence.
+
+### Incremental callable graph fragments
+
+The persistent advisory cache also stores resolved lexical call edges per
+source fragment, keyed by exact source blob, lexical observations and the
+resolver implementation. Each fragment records every positive and negative
+definition, ownership, inheritance, trait and receiver-implementation lookup
+that affected its resolution. The current symbol tables are rebuilt on every
+run. A changed or newly defined dependency invalidates affected fragments;
+unrelated fragments can be reused. Dispatch registration matching and
+reachability are recomputed against the assembled current graph. Cached
+fragments are not proof of execution, complete ownership or assertion coverage.
+The report includes reuse, invalidation and rebuild counters.

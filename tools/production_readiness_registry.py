@@ -1154,7 +1154,7 @@ def focused_callable_review_candidates(plan, *, max_files=160, max_rounds=4, max
             runtime, expansion = expand_callable_dependencies(ROOT, runtime, candidates, cache_dir=cache,
                                                                max_files=max(max_files, len(paths)), max_rounds=max_rounds,
                                                                max_patterns=max_patterns)
-            report = transitive_test_candidates(candidates, runtime)
+            report = transitive_test_candidates(candidates, runtime, cache_dir=cache)
             report["dependency_expansion"] = expansion
             report["inventory_cache"] = {
                 "persistent_enabled": cache_dir is not None,
