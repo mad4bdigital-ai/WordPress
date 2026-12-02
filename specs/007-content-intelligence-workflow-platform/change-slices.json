@@ -10261,6 +10261,17 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-native-brand-tag-source-extraction",
+      "semantic_unit": "Extract original brand Dynamic Tags for explicit read-only Presentation admission, without global style hooks.",
+      "revert_boundary": "Restore original tag callback and native loader wiring together.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/company-brand-dynamic-tags.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

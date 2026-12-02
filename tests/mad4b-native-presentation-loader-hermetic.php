@@ -23,6 +23,29 @@ if($case==='destinations_partial'){function native_destination_source_language()
 if($case==='partial'){function company_presentation_text_fields(){return [];}}
 if(in_array($case,['late','destinations_late'],true))$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
+if(str_starts_with($case,'native-brand-')){
+ function is_admin(){return false;}
+ define('WP_PLUGIN_DIR',dirname($root));
+ if($case!=='native-brand-unconfigured')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
+ if($case==='native-brand-conflict')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+ if($case!=='native-brand-missing') {function company_brand_context(){return ['name'=>'Fixture brand','media_ids'=>['logo_default'=>7],'media'=>['logo_default'=>'https://fixture.invalid/logo.png']];}}
+ if($case==='native-brand-existing'){function company_brand_presentation_context(){return [];}}
+ if($case==='native-brand-late')$GLOBALS['fired']=true;
+ require $root.'/mad4b-platform.php';
+ $before=$GLOBALS['hooks'];
+ foreach($GLOBALS['hooks']['plugins_loaded'][111]??[] as $cb)$cb();
+ $registered=$GLOBALS['hooks']['elementor/dynamic_tags/register'][70]??[];
+ if(count($registered)!==($case==='native-brand-explicit'?1:0))throw new \RuntimeException('brand owner admission');
+ if($case==='native-brand-explicit'){
+  if(company_brand_presentation_context()['media_ids']['logo_default']!==7)throw new \RuntimeException('brand projection');
+  $hooks=$GLOBALS['hooks']; MAD4B_Native_Presentation_Loader_V1::boot_brand_tags();
+  if($hooks!==$GLOBALS['hooks']||($before['wp_enqueue_scripts']??[])!==($hooks['wp_enqueue_scripts']??[])||($before['elementor/globals/colors/items']??[])!==($hooks['elementor/globals/colors/items']??[])||defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new \RuntimeException('duplicate or non-presentation effect');
+  $manager=new class{public array $tags=[];function register_group($g,$s){}function register($t){$this->tags[]=$t->get_name();}};
+  foreach($registered as $cb)$cb($manager);
+  if($manager->tags!==['company-brand-text','company-brand-color','company-brand-media','company-brand-media-url'])throw new \RuntimeException('exact tag set');
+ }
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
 if(str_starts_with($case,'native-lifecycle-')){
  define('WP_PLUGIN_DIR',dirname($root));
  if(!in_array($case,['native-lifecycle-disabled','native-lifecycle-presentation'],true))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
