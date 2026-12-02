@@ -10399,6 +10399,28 @@
       "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
       "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation.",
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-cache-receipts.php"
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-control-discovery.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+      ],
+      "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
+      "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route."
     }
   ],
   "lifecycle": [],
@@ -31361,6 +31383,78 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform and security controls cover reviewed source-specific observer behavior.",
       "execution_note": "Exact source 2860b584f708812ec087f2f2faceb5dd8610b33e on 3f88f99; durable receipt db1d6674b6364188bc8a12d8d25007b4 exit 0. Initial native WooCommerce initialization emitted fixture missing table and filesystem warnings; suite completed but clean initialization and shared-cache acceptance remain open."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "bcffe7ac279c990eda3a11055af9dd5478da959f",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+      ],
+      "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
+      "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
+      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-intelligence.php",
+      "source_blob_sha": "3bc8c2dc426a9e7cda83710af33efa0906e57476",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+      ],
+      "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
+      "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
+      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-control-discovery.php",
+      "source_blob_sha": "972291f2c2445de6c2d62d221adeb74c7bc81067",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh"
+      ],
+      "owner_role": "Repository technical source review and isolated runtime regression; CI-only",
+      "review_rationale": "Read-only native combined/split control discovery and modern responsive evidence. Preserve provider definitions, explicit device restrictions, translation/brand policies, permission checks and exact native write qualification. Observed responsive storage aliases do not admit new writers. Real Elementor 4.1.4 + WPML six-language fixture and hermetic original adapter/Listing Intelligence consumers pass; 148 assertions total, no production mutation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
+      "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied."
     }
   ],
   "code_change_rules": {
