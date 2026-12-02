@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B JetEngine
  * Description: Extensible, modular JetEngine integration, with independent Hub and Functional Modes modules.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Requires PHP: 8.0
  * Requires Plugins: jet-engine
  */
