@@ -36,6 +36,19 @@ def build_graph(inventory, catalog, portability=None):
                 edge(namespace,target,'CONTAINS_ROUTE')
             else:
                 target=node(domain,observation['literal'])
+            endpoints=observation.get('endpoints')
+            if endpoints is None and observation.get('method_resolution')=='LEXICAL_LITERAL' and observation.get('methods'):
+                endpoints=[{'methods':observation['methods']}]
+            if domain=='rest_namespace' and endpoints:
+                for endpoint_index, endpoint in enumerate(endpoints):
+                    if not endpoint['methods']:
+                        findings.append({'classification':'REST_METHOD_UNRESOLVED','path':path,'route':target,'endpoint_index':endpoint_index})
+                        continue
+                    for method in endpoint['methods']:
+                        endpoint_node=node('rest_endpoint',method+' '+observation['literal'].rstrip('/')+'/'+observation['route'].lstrip('/'))
+                        edge(target,endpoint_node,'CONTAINS_ENDPOINT')
+                        edge(source,endpoint_node,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',endpoint_index=endpoint_index,callback=endpoint.get('callback'),permission_callback=endpoint.get('permission_callback'),callback_resolution='UNVERIFIED',override=observation.get('override'))
+                continue
             if domain=='rest_namespace' and observation.get('method_resolution')=='LEXICAL_LITERAL' and observation.get('methods'):
                 for method in observation['methods']:
                     endpoint=node('rest_endpoint',method+' '+observation['literal'].rstrip('/')+'/'+observation['route'].lstrip('/'))
