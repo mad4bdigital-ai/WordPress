@@ -151,3 +151,12 @@ for(const drift of [false,true]){
  assert.equal(result[0].status,drift?'retry_required':'completed');assert.deepEqual(seen,drift?[]:[translated]);
 }
 console.log('PASS WPML multi-domain delivery, authenticated origin inventory and drift rejection');
+
+import {compareElementorLocations} from './runtime-diagnostics.mjs';
+const nativeEvidence={contract:'mad4b.elementor-location-evidence.v1',locations:{header:{expected:[10],printed:[10],complete:true},footer:{expected:[20,21],printed:[20,21],complete:true}}};
+assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[10],footer:[21,20]}).map(x=>x.status),['passed','passed']);
+assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[11],footer:[20]}).map(x=>x.status),['failed','failed']);
+assert.deepEqual(compareElementorLocations(nativeEvidence,{header:[10,10],footer:[20,21,22]}).map(x=>x.status),['unknown','failed']);
+assert.equal(compareElementorLocations({contract:nativeEvidence.contract,locations:{header:{expected:[10],printed:[],complete:false}}},{header:[10]})[0].status,'unknown');
+assert.deepEqual(compareElementorLocations(null,{}),[]);
+console.log('PASS native Elementor selected, printed and DOM template parity');

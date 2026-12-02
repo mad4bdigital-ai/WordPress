@@ -51,6 +51,20 @@ export async function observeLocalInteractions(page){
  await locator.click({timeout:2000});await page.waitForTimeout(450);const after=await read();status=after!==before&&['true','false'].includes(after)?'passed':'failed';
  }catch{/* blocked or detached is not conclusive */}results.push({id:p.id,kind:p.kind,status});}return results;
 }
+// Compare native selection/queue and printed state with actual Elementor wrappers.
+export function compareElementorLocations(evidence,actual){
+ if(!evidence||evidence.contract!=='mad4b.elementor-location-evidence.v1'||!evidence.locations||typeof evidence.locations!=='object'||Array.isArray(evidence.locations))return [];
+ const result=[];
+ for(const [location,row] of Object.entries(evidence.locations)){
+  if(!/^[a-zA-Z0-9_-]{1,80}$/.test(location))continue;
+  const valid=x=>Array.isArray(x)&&x.every(id=>Number.isSafeInteger(id)&&id>0)&&new Set(x).size===x.length;
+  const expected=row?.expected,printed=row?.printed,rendered=actual?.[location]??[];
+  const status=row?.complete===true&&valid(expected)&&expected.length>0&&valid(printed)&&valid(rendered)?
+   (expected.every(id=>printed.includes(id)&&rendered.includes(id))&&printed.every(id=>expected.includes(id))&&rendered.every(id=>expected.includes(id))?'passed':'failed'):'unknown';
+  result.push({component:location,kind:'elementor_location_template_parity',status});
+ }
+ return result;
+}
 export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
@@ -91,6 +105,24 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
   const interactions=probeInteractions?await observeLocalInteractions(page):[];
   for(const check of compareInteractionContract(expectedInteractions,interactions))out.add('widget',check.kind,check.component,check.status);
+  const templateEvidence=await page.evaluate(()=>{
+    const marker=document.querySelectorAll('#mad4b-elementor-location-evidence');
+    if(marker.length!==1)return null;
+    try{
+      const evidence=JSON.parse(marker[0].textContent);
+      const actual=Object.create(null);
+      for(const el of document.querySelectorAll('[data-elementor-id][class*="elementor-location-"]')){
+        const id=Number(el.getAttribute('data-elementor-id'));
+        for(const cls of el.classList){
+          if(!cls.startsWith('elementor-location-'))continue;
+          const location=cls.slice('elementor-location-'.length);
+          (actual[location]??=[]).push(id);
+        }
+      }
+      return {evidence,actual};
+    }catch{return null;}
+  });
+  if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
   out.add('observer','page_probe_complete','page','passed');
   return {...out.packet(),interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}

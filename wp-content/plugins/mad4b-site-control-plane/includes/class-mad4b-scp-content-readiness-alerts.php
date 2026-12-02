@@ -36,6 +36,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('admin_post_mad4b_readiness_export', array(__CLASS__, 'handle_export'));
         add_action('admin_bar_menu', array(__CLASS__, 'admin_bar'), 95);
         add_action('rest_api_init', array(__CLASS__, 'register_rest_routes'));
+        add_action('wp',array(__CLASS__,'browser_register_frontend_locations'),100);
+        add_action('wp_footer',array(__CLASS__,'browser_emit_frontend_locations'),PHP_INT_MAX);
         add_action('admin_notices', array(__CLASS__, 'admin_notice'));
         add_action('save_post',array(__CLASS__,'browser_post_changed'),100,3);
         add_action('transition_post_status',array(__CLASS__,'browser_post_status_changed'),100,3);
@@ -51,6 +53,50 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         add_action('mad4b_browser_recheck_requested',array(__CLASS__,'queue_browser_recheck'),10,2);
         MAD4B_SCP_Readiness_Workflow_Options::boot();
         MAD4B_SCP_Content_Completeness::boot();
+    }
+    private static $browser_frontend_locations=[];
+    private static $browser_frontend_registered=false;
+    public static function browser_register_frontend_locations() {
+        if(is_admin()||is_preview()||is_feed()||is_404()||self::$browser_frontend_registered)return;
+        $class='ElementorPro\\Modules\\ThemeBuilder\\Module';
+        if(!class_exists($class))return;
+        try {
+            $module=$class::instance();
+            $locations=$module->get_locations_manager()->get_locations();
+            if(!is_array($locations)||!$locations)return;
+            self::$browser_frontend_registered=true;
+            foreach(array_keys($locations) as $location){
+                if(!is_string($location)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$location))continue;
+                add_action('elementor/theme/before_do_'.$location,static function($manager)use($module,$location){
+                    try {
+                        $selected=$module->get_conditions_manager()->get_documents_for_location($location);
+                        $queued=$manager->get_documents_for_location($location);
+                        if(!is_array($selected)||!is_array($queued))throw new RuntimeException('invalid_location_inventory');
+                        $ids=array_values(array_unique(array_merge(array_map('intval',array_keys($selected)),array_map('intval',array_keys($queued)))));
+                        sort($ids,SORT_NUMERIC);
+                        if(in_array(0,$ids,true))throw new RuntimeException('invalid_document_id');
+                        $prior=self::$browser_frontend_locations[$location]['expected']??[];
+                        $ids=array_values(array_unique(array_merge($prior,$ids)));sort($ids,SORT_NUMERIC);
+                        self::$browser_frontend_locations[$location]=['expected'=>$ids,'complete'=>false,'printed'=>[]];
+                    }catch(Throwable $e){self::$browser_frontend_locations[$location]=['expected'=>[],'complete'=>false,'printed'=>[]];}
+                },100,1);
+                add_action('elementor/theme/after_do_'.$location,static function($manager)use($location){
+                    if(!isset(self::$browser_frontend_locations[$location]))return;
+                    $row=&self::$browser_frontend_locations[$location];
+                    try {
+                        $row['printed']=array_values(array_filter($row['expected'],static fn($id)=>$manager->is_printed($location,$id)));
+                        $row['complete']=$row['expected']!==[];
+                    }catch(Throwable $e){$row['complete']=false;}
+                },100,1);
+            }
+        }catch(Throwable $e){self::$browser_frontend_registered=false;}
+    }
+    public static function browser_emit_frontend_locations() {
+        if(!self::$browser_frontend_registered||is_admin()||is_preview()||is_feed()||is_404())return;
+        // Public template IDs already occur in Elementor markup. No credentials, rules,
+        // private content or writes are exposed by this diagnostic-only marker.
+        $json=wp_json_encode(['contract'=>'mad4b.elementor-location-evidence.v1','locations'=>self::$browser_frontend_locations],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        if(is_string($json))echo '<script type="application/json" id="mad4b-elementor-location-evidence">'.$json.'</script>';
     }
     const BROWSER_QUEUE='mad4b_browser_recheck_queue_v1';
     public static function browser_post_changed($id,$post,$update) {
