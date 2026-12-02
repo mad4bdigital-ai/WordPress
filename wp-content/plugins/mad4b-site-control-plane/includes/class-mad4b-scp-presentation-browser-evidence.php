@@ -144,6 +144,11 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $filter_providers=self::normalize_filter_providers($raw['filter_providers'],$checks);
             if($filter_providers===null)return null;
         }
+        $filter_indexer=null;
+        if(array_key_exists('filter_indexer',$raw)){
+            $filter_indexer=self::normalize_filter_indexer($raw['filter_indexer'],$checks);
+            if($filter_indexer===null)return null;
+        }
         $filter_events=null;
         if(array_key_exists('filter_events',$raw)){
             $filter_events=self::normalize_filter_events($raw['filter_events'],$checks);
@@ -157,7 +162,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'certifies_behavior'=>false];
     }
 
     /** Keep bounded counts and independently recompute parity at ingestion.
@@ -181,6 +186,35 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 ($row['component']??null)==='page')$observed[]=$row['status']??null;
         if($observed!==($status==='not_applicable'?[]:[$status]))$result['complete']=false;
         return $result+['status'=>$status,'certifies_filter_behavior'=>false];
+    }
+
+    /** Compare applied native indexer counts, not the latest global index.
+     * No filter values or individual counts are retained. */
+    private static function normalize_filter_indexer($raw,array $checks): ?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.filter-indexer-observation.v1'||
+            !is_bool($raw['complete']??null))return null;
+        $result=['contract'=>$raw['contract'],'complete'=>$raw['complete']];
+        foreach(['filters','items','matched','mismatched','unresolved','pending_filters','unresolved_filters'] as $field){
+            $v=$raw[$field]??null;
+            $max=in_array($field,['filters','pending_filters','unresolved_filters'],true)?250:5000;
+            if(!is_int($v)||$v<0||$v>$max)return null;
+            $result[$field]=$v;
+        }
+        if($result['items']!==$result['matched']+$result['mismatched']+$result['unresolved']||
+            $result['pending_filters']+$result['unresolved_filters']>$result['filters']||
+            ($result['items']>0&&$result['filters']===$result['pending_filters']+$result['unresolved_filters']))return null;
+        $status='unknown';
+        if($result['complete']&&!$result['pending_filters']&&!$result['unresolved_filters']&&!$result['unresolved']){
+            if($result['mismatched'])$status='failed';
+            elseif($result['items']>0)$status='passed';
+            elseif(!$result['filters'])$status='not_applicable';
+        }
+        $observed=[];
+        foreach($checks as $row)
+            if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_indexed_counter_parity'&&
+                ($row['component']??null)==='page')$observed[]=$row['status']??null;
+        if($observed!==($status==='not_applicable'?[]:[$status]))$result['complete']=false;
+        return $result+['status'=>$status,'certifies_index_calculation'=>false];
     }
 
     /** The updated event is lifecycle evidence only, not proof of DOM or data parity. */

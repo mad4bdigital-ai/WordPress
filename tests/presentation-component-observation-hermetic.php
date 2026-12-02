@@ -246,3 +246,20 @@ $bad=$batch;$bad['component_instances']['listing_results']['groups'][0]['page_co
 $r=$c::normalize_component_observation($bad)['listing_results']['groups'][0];
 expect($r['page_context']['batches'][1]['local_count_status']==='failed'&&$r['status']==='unknown','local mismatch does not certify global scope');
 echo "PRESENTATION_LISTING_PAGE_BATCHES: PASS 5 server cases\n";
+
+$index=$packet;
+$index['component_instances']['filter_indexer']=['contract'=>'mad4b.filter-indexer-observation.v1','complete'=>true,
+ 'filters'=>1,'items'=>3,'matched'=>3,'mismatched'=>0,'unresolved'=>0,'pending_filters'=>0,'unresolved_filters'=>0,'private'=>'not-exported'];
+$index['checks'][]=array_replace($index['checks'][0],['channel'=>'filter','kind'=>'native_indexed_counter_parity','component'=>'page','status'=>'passed']);
+$ri=$c::normalize_component_observation($index)['filter_indexer'];
+expect($ri['complete']&&$ri['status']==='passed'&&!$ri['certifies_index_calculation'],'applied index count parity only');
+expect(!str_contains(json_encode($ri),'not-exported'),'no individual indexed counts');
+$index['component_instances']['filter_indexer']['matched']=2;
+$index['component_instances']['filter_indexer']['mismatched']=1;
+$ri=$c::normalize_component_observation($index)['filter_indexer'];
+expect(!$ri['complete']&&$ri['status']==='failed','counter drift rejects pass');
+$index['checks'][1]['status']='failed';
+expect($c::normalize_component_observation($index)['filter_indexer']['complete'],'consistent failure retained');
+$index['component_instances']['filter_indexer']['pending_filters']=1;
+expect($c::normalize_component_observation($index)===null,'pending-only filter cannot have observed counts');
+echo "PRESENTATION_FILTER_INDEXER: PASS applied counter parity, privacy and inconsistent receipts\n";

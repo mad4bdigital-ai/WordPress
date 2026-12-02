@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
+import {collectFilterIndexerState,filterIndexerStatus} from './filter-indexer-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
@@ -213,6 +214,10 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const filterStatus=filterProviderStatus(filterProviders);
   if(filterStatus!=='not_applicable')out.add('filter','native_filter_provider_readiness','page',filterStatus);
   componentInstances.filter_providers=filterProviders;
+  const filterIndexer=await page.evaluate(collectFilterIndexerState,{});
+  const indexerStatus=filterIndexerStatus(filterIndexer);
+  if(indexerStatus!=='not_applicable')out.add('filter','native_indexed_counter_parity','page',indexerStatus);
+  componentInstances.filter_indexer=filterIndexer;
   const filterEvents=await page.evaluate(collectFilterEvents);
   const eventStatus=filterEventStatus(filterEvents);
   if(eventStatus!=='not_observed')out.add('filter','native_filter_event_sequence','page',eventStatus);

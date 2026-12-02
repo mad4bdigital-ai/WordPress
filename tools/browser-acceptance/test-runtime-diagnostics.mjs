@@ -523,3 +523,37 @@ try{
  assert.equal(collectFilterEvents().listing_unresolved,1);
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter listing binding, append page continuity, foreign query and replacement');
+
+import {collectFilterIndexerState,filterIndexerStatus} from './filter-indexer-observation.mjs';
+const indexInput=(value,shown,duplicates=false)=>({value,tagName:'INPUT',isConnected:true,
+ closest:()=>({querySelectorAll:()=>duplicates?[{textContent:shown},{textContent:shown}]:[{textContent:shown}]})});
+const indexOption=(value,shown)=>({value,tagName:'OPTION',isConnected:true,shown,
+ getAttribute:k=>k==='value'?value:null});
+const filter={provider:'jet-engine',queryId:'default'};
+const group={filters:[filter],isAjaxLoading:false};
+filter.indexer={filter,isCounter:true,rowSelector:'.jet-filter-row',counterSelector:'.jet-filters-counter',
+ currentIndexerData:{a:2,b:'3'},$items:{toArray:()=>[indexInput('a','2'),indexInput('missing','0'),indexOption('b','Label (3)')]}};
+globalThis.window={JetSmartFilters:{filterGroups:{'jet-engine/default':group}},
+ JetSmartFilterSettings:{jetFiltersIndexedData:{'jet-engine/default':{a:99}}},
+ jQuery:n=>({data:k=>({label:'Label','counter-prefix':'(','counter-suffix':')'})[k],text:()=>n.shown})};
+globalThis.document={querySelector:()=>null};
+try{
+ let row=collectFilterIndexerState();
+ assert.equal(row.matched,3);assert.equal(filterIndexerStatus(row),'passed');
+ assert(!JSON.stringify(row).includes('Label'));
+ filter.indexer.$items={toArray:()=>[indexInput('a','99')]};
+ assert.equal(filterIndexerStatus(collectFilterIndexerState()),'failed');
+ filter.indexer.$items={toArray:()=>[indexInput('a','2',true)]};
+ assert.equal(filterIndexerStatus(collectFilterIndexerState()),'unknown');
+ group.isAjaxLoading=true;
+ assert.equal(collectFilterIndexerState().pending_filters,1);
+ assert.equal(filterIndexerStatus(collectFilterIndexerState()),'unknown');
+ group.isAjaxLoading=false;
+ filter.indexer.$items={toArray:()=>[indexInput('a','2'),indexInput('b','3')]};
+ assert.equal(collectFilterIndexerState({maxItems:1}).complete,false);
+ filter.indexer.$items={toArray:()=>[indexInput('','0')]};
+ assert.equal(collectFilterIndexerState().unresolved_filters,1);
+ filter.indexer.isCounter=false;
+ assert.equal(filterIndexerStatus(collectFilterIndexerState()),'not_applicable');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native applied index counts, zero, option labels, stale global index and ambiguous counters');
