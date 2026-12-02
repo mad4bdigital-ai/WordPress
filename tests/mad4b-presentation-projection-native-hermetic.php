@@ -59,6 +59,9 @@ if(str_starts_with($mode,'phase-loader-')){
     }
     if($mode==='phase-loader-partial')$write($legacy.'core.php','<?php // inert partial legacy');
     if($mode==='phase-loader-missing-provider')unlink($fixture.'/'.$portable.'pricing/rate-date-eligibility-readonly-v1.php');
+    if($mode==='phase-loader-missing-related-reader')unlink($fixture.'/'.$portable.'adapters/tour-rate-related-options-readonly.php');
+    if($mode==='phase-loader-missing-context-reader')unlink($fixture.'/'.$portable.'pricing/tour-context-readonly.php');
+
     if($mode==='phase-loader-missing-plan')unlink($fixture.'/runtime-phases/provider-plan.json');
     if($mode==='phase-loader-legacy-conflict'){
         foreach($plan['files'] as $file)$write($legacy.$file,'<?php // inert legacy fixture');
@@ -66,7 +69,7 @@ if(str_starts_with($mode,'phase-loader-')){
         $GLOBALS['phase_trace']=[];
     }
     $error=match($mode){
-        'phase-loader-partial','phase-loader-missing-provider'=>'MAD4B_COMMERCE_PROVIDER_GROUP_INCOMPLETE',
+        'phase-loader-partial','phase-loader-missing-provider','phase-loader-missing-related-reader','phase-loader-missing-context-reader'=>'MAD4B_COMMERCE_PROVIDER_GROUP_INCOMPLETE',
         'phase-loader-missing-plan'=>'MAD4B_COMMERCE_PROVIDER_PLAN_INVALID',
         'phase-loader-missing-phase'=>'MAD4B_COMMERCE_PHASE_MISSING:40-booking-and-filters.php',
         'phase-loader-drift'=>'MAD4B_COMMERCE_PHASE_PLAN_DRIFT:40-booking-and-filters.php',
