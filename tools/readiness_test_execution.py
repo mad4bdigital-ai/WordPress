@@ -546,6 +546,12 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-dispatch-admission-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-adapter-bootstrap-runtime.php",
+    # Recovered local standalone cases verified against their current source owners.
+    "wp-content/plugins/mad4b-site-control-plane/tests/deferred-admin-reports-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/content-experience-recipe-scope-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/content-experience-media-validation-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/skills-list-pagination-runtime.php",
     # Exact-source service regressions; PHP 8.3/8.5 PASS in network-disabled containers.
     # These use bounded stubs/in-memory state only; no shell, network or live DB.
     "tests/company-executor-time-cas-offline.php",
@@ -1047,6 +1053,25 @@ def run_incremental_candidates(plan, head, timeout, maximum):
 
 
 def self_test():
+    for name in (
+        "deferred-admin-reports-runtime.php",
+        "content-experience-recipe-scope-runtime.php",
+        "content-experience-media-validation-runtime.php",
+        "wp-cli-readonly-contract.php",
+        "skills-list-pagination-runtime.php",
+    ):
+        exact = "wp-content/plugins/mad4b-site-control-plane/tests/" + name
+        assert command_for(exact) == ["php", str((ROOT / exact).resolve())]
+    # Historical resource fixtures require a WordPress context and must not
+    # inherit the local proposal's standalone classification.
+    for name in (
+        "resource-definition-normalization-runtime.php",
+        "resource-dependency-identity-runtime.php",
+        "resource-reference-review-runtime.php",
+        "resource-semantic-identity-runtime.php",
+    ):
+        exact = "wp-content/plugins/mad4b-site-control-plane/tests/" + name
+        assert exact not in STANDALONE_PHP_REGRESSIONS
     for test in WORDPRESS_RUNTIME_REGRESSIONS:
         assert command_for(test) == ["php", WP_CLI_PHAR, "eval-file",
                                       str((ROOT / test).resolve()),
