@@ -1,6 +1,7 @@
 // Separate active diagnostic mode; never produces acceptance certification.
 import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
+import {createDiagnosticPostPolicy,forwardDiagnosticPost} from './diagnostic-post-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
@@ -145,15 +146,21 @@ export function collectComponentInstances(maxInstances=1000){
  }
  return {contract:'mad4b.presentation-component-observation.v1',complete:rows.length===nodes.length&&rows.every(x=>x.identity_complete),total:nodes.length,instances:rows};
 }
-export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000}){
+export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000,readPostGrant}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
+ const postPolicy=createDiagnosticPostPolicy({target:target.href,grant:readPostGrant,env});
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
  const blocked=new Set();const ajax=ajaxLifecycle(target.origin);
  try{
   if(typeof context.routeWebSocket!=='function')throw Error('runtime_websocket_boundary_unavailable');
   await context.routeWebSocket('**/*',s=>s.close());
-  await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow){blocked.add(r);ajax.blocked(r);return route.abort('blockedbyclient');}return route.continue();});
+  await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow&&decision.allow&&r.method()==='POST'){
+   let admission;try{admission=postPolicy.admit({url:r.url(),method:r.method(),resourceType:r.resourceType(),
+    mainFrame:r.frame()===page.mainFrame(),body:r.postData(),headers:await r.allHeaders(),redirected:!!r.redirectedFrom()});}catch{}
+   if(admission?.allow)return forwardDiagnosticPost(route);
+  }
+  if(!allow){blocked.add(r);ajax.blocked(r);return route.abort('blockedbyclient');}return route.continue();});
   await context.addInitScript(installFilterEventObserver);
   await context.addInitScript(installDirectListingTransportObserver);
   const page=await context.newPage();

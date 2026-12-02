@@ -354,3 +354,39 @@ listing. Concurrent/replaced scopes remain unresolved, and the
 production GET/HEAD-only diagnostic boundary is unchanged. Coverage is
 not a database snapshot, query-semantic certificate or permission to
 issue POST requests.
+
+### Opt-in diagnostic POST admission
+
+The runtime diagnostic runner still defaults to GET/HEAD. A separate,
+short-lived host-supplied mad4b.diagnostic-read-post.v1 grant can enable
+specific native read requests for a single target scan. The grant binds
+the exact page, exact HTTPS request URL, SHA-256 of the original ASCII
+form-encoded body, reviewed operation kind, review evidence digest,
+expiry (milliseconds since epoch, at most one hour ahead), and use
+budget. The host operator is responsible for authenticating the review
+and the grant file, including the deployed provider code and extension
+hooks. The browser does not authenticate the review digest itself;
+a page, native signature or action name cannot issue its own grant.
+
+The CLI accepts a trusted local grant file through
+MAD4B_DIAGNOSTIC_READ_POST_GRANT_FILE. It is never passed into the page,
+source scan, generic signed-document browser or recheck queue. The
+supported reviewed operations are jetengine_listing_load_more and
+jetsmartfilters_render (JetEngine provider). Exact native URLs may
+include ?nocache=1 for JetEngine, never arbitrary query strings. Only
+main-frame same-origin XHR form POSTs qualify. Unknown bodies, methods,
+provider operations, authenticated WordPress requests, method overrides,
+expired grants and redirects are denied; no redirect or retry forwarding
+is performed. This is request admission, not a guarantee that arbitrary
+provider hooks cannot have side effects. No live provider grant is
+generated automatically by this change.
+
+Run test-diagnostic-post-policy.mjs for the independent denial tests.
+Run test-native-diagnostic-post-e2e.mjs in the existing isolated fixture
+with MAD4B_ISOLATED_NATIVE_FIXTURE=1 and MAD4B_FIXTURE_DIRECT_MANIFEST.
+The synthetic reference run records only exact body digests for the two
+native read requests; a separate context uses these reviewed fixture
+grants and verifies the actual native transport succeeds and an
+unreviewed write-shaped request is blocked. The reference process is
+fixture-only, not a production grant issuance workflow. Newly changing
+payloads require a matching independently reviewed grant.
