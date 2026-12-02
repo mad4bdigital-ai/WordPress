@@ -305,3 +305,13 @@ roots are reported, and no graph is required for the default CI planner.
 Neither mode executes or approves proposed regressions, writes reviewed
 coverage, or grants runtime or production authority. The original exact-source
 review and test-execution gates remain mandatory.
+
+When the coverage gate detects unresolved source changes, CI invokes the existing
+readiness test executor in candidate mode. It re-derives the exact Git plan,
+checks source and test blobs before and after execution, admits only already
+reviewed standalone PHP fixtures (no privileged, WordPress, or paired-engine
+execution), and bounds the batch by source-aware round robin. Candidate
+receipts are recorded in incremental-source-regression-evidence.json.
+Success is CANDIDATE_PASS_REVIEW_REQUIRED, never approved coverage.
+The original coverage failure and mandatory mapped-test execution remain
+unchanged. Deferred, unavailable and failed candidates are distinct states.
