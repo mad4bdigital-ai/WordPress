@@ -358,6 +358,25 @@
           },
           "independent_readback": "GitHub compare confirms parent ancestry, eight child paths retained; mergeable reported false at last observation despite ancestry; no conflict diagnosis inferred.",
           "next_action": "Preserve synchronized baseline; historical workspace inventory still outstanding."
+        },
+        {
+          "candidate_sha": "89e95e579a267986ce974216bef52cc598009c8f",
+          "tree_sha": "91918591146557ea85b749608aa34dc790b81f31",
+          "observed_parent_sha": "34b1a12e77ed73f5f709ac4a24d607bb524da393",
+          "scope": "Exact Git tree merge of parent Cloud Cron additions; no site deployment or scheduler enablement",
+          "result_counts": {
+            "parent_commits_integrated": 16,
+            "parent_paths_integrated": 10,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 10
+          },
+          "independent_readback": "GitHub compare confirmed zero behind parent and all ten existing child paths. Non-force ref update succeeded.",
+          "receipt_ids": [
+            "56b25d1c67864ba3a3f73cceb879ce60"
+          ],
+          "blocker": "VPS fast-forward submitted; two internal errors while retrieving receipt prevent confirming checkout update.",
+          "next_action": "Confirm VPS exact checkout before any further tests; preserve source and historical evidence."
         }
       ],
       "blocker": null,
@@ -623,9 +642,20 @@
             "f6a1d5a762bf4f7db4fd089cb9ac3d85"
           ],
           "next_action": "Run complete exact-head readiness matrix; historical source coverage inventory remains outstanding."
+        },
+        {
+          "candidate_sha": "89e95e579a267986ce974216bef52cc598009c8f",
+          "scope": "Cloud Cron inherited source inventory",
+          "result_counts": {
+            "added_source_paths": 10,
+            "discovered_hermetic_test_methods": 16,
+            "executed_new_tests": 0
+          },
+          "source_review": "Cloud Cron README describes external wake-up, native WP event ownership, HTTP delivery distinct from callback completion, and health review with nonempty site set and actual 24-hour observation; dispatch and observation fixtures contain eight test methods each. No deployment or runtime acceptance inferred.",
+          "next_action": "Run original Cloud Cron offline suite alongside remaining baseline reconciliation and readiness after confirming exact checkout."
         }
       ],
-      "blocker": "Full readiness matrix and remaining historical source/fixture coverage not yet evaluated at exact candidate; two identified lease source gaps now reviewed after exact original tests passed.",
+      "blocker": "Exact-head readiness evaluation still unverified. VPS receipt retrieval returned internal errors following latest parent merge; no substitute certification.",
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
@@ -1098,6 +1128,19 @@
           },
           "independent_readback": "Three functional jobs completed exit 0. Python parity test wrote normal unittest OK to stderr; other two jobs empty stderr. Preflight exact HEAD and clean tracked checkout. Prior 55 modes tested on earlier source-identical checkout; intervening commit only execution ledger.",
           "next_action": "Complete PHP syntax receipt 31a42bb8e1b74e5c8b9ad974a78a0f38 (last observed running, 61 successful lint lines, subsequent status read failed internally). Execute exact readiness matrix and actual provider-version integration. Do not mark full CI or live certification."
+        },
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Follow-up readback for previously submitted PHP lint",
+          "receipt_ids": [
+            "31a42bb8e1b74e5c8b9ad974a78a0f38"
+          ],
+          "result_counts": {
+            "observed_successful_lint_lines": 100
+          },
+          "result": "INTERRUPTED",
+          "blocker": "No completed exit status; do not equate partial stdout with total file coverage.",
+          "next_action": "Complete lint through bounded batches with durable counts, after runner is confirmed healthy."
         }
       ],
       "blocker": null,
