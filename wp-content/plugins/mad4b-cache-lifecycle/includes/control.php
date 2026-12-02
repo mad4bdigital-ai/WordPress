@@ -5,6 +5,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  public static function boot(){
   add_filter('cron_schedules',static function($s){$s['mad4b_cache_five_minutes']=['interval'=>300,'display'=>'MAD4B cache verification'];return $s;});
   // Same existing schedule; first delivery is separate from HTTP verification.
+  add_action(self::HOOK,[MAD4B_Query_Definition_Observer_V1::class,'observe'],4);
   add_action(self::HOOK,[MAD4B_Cache_Lifecycle_V1::class,'recover_ready_delivery'],5);
   add_action(self::HOOK,[__CLASS__,'drain']);
   add_action('init',[__CLASS__,'native_web_cdn_refresh'],30);
