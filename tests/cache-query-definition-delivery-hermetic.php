@@ -16,3 +16,18 @@ $r=$c::status(['k'=>$v],$plan);ck($r['all_observed_routes_verified']&&!$r['cover
 $v['proof']['observed_revision']=$a['revision'];ck(!$c::status(['k'=>$v],$plan)['all_observed_routes_verified'],'wrong proof');
 ck($c::status(['k'=>$a],$plan)['routes']['k']==='awaiting_stage','await stage');
 echo "QUERY_DEFINITION_ROUTE_DELIVERY: PASS 9 cases\n";
+
+$url='https://example.test/en/';
+$a['url']=$url;$b['url']=$url;
+$plan=$c::plan(['k'=>$b],['k'=>$a]);
+$other=['revision'=>str_repeat('c',24),'url'=>$url,'state'=>'VERIFIED','proof'=>['revision_match'=>true,'observed_revision'=>str_repeat('c',24)]];
+$replacement=array_replace($b,['revision'=>str_repeat('d',24)]);
+$factory=static fn($key,$intent)=>$replacement;
+$rebased=$c::recover($plan,['k'=>$other],$factory);
+ck($rebased['routes']['k']['prior_revision']===$other['revision'],'bind replacement');
+ck($c::stage(['k'=>$other],$rebased)===['k'=>$replacement],'stage rebased revision');
+ck($c::recover($rebased,['k'=>$other],$factory)===$rebased,'repeat rebase unchanged');
+ck($c::recover($plan,['k'=>array_replace($other,['state'=>'VERIFY_FAILED'])],$factory)===$plan,'unverified successor');
+ck($c::recover($plan,['k'=>array_replace($other,['url'=>'https://example.test/other'])],$factory)===$plan,'wrong route');
+ck($c::recover($plan,[],$factory)===$plan,'missing route not evidence');
+echo "QUERY_DEFINITION_SUPERSESSION: PASS 6 cases\n";
