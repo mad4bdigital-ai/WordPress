@@ -10432,6 +10432,56 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-adaptive-overlay-source-review",
+      "semantic_unit": "Wayfa overlay source successor review evidence only.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "ops/site-company-overlays/wayfatours/adaptive-runtime/source-successor-review-20261202.json"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-policy-and-theme-builder-evidence",
+      "semantic_unit": "Native policy readback fixture and theme builder priority evidence regressions.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tests/fixtures/native-filter-e2e/policy-evidence-readback.php",
+        "tests/mad4b-theme-builder-priority-evidence-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-bootstrap-successor-regression",
+      "semantic_unit": "Exact version successor regression for Control Plane bootstrap.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-jetengine-row-context",
+      "semantic_unit": "JetEngine native row context option provider and isolated regression.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-jetengine/core/class-row-context-options.php",
+        "wp-content/plugins/mad4b-jetengine/tests/row-context-options.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

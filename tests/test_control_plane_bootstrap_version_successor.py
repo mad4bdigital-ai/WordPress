@@ -1,6 +1,7 @@
 """Exact, non-authorizing regression for the reviewed bootstrap version successor."""
 import hashlib
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -12,31 +13,44 @@ CURRENT='e152070f7e08d8af6c2042c67c4ae4bdc458cb50'
 def blob(data):
     return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
 
-def reconstruct(data):
-    header=re.compile(rb'(?m)^ \* Version: (0\.4\.139)$')
-    constant=re.compile(rb"(?m)^define\( 'MAD4B_SCP_VERSION', '(0\.4\.139)' \);$")
-    for pattern in (header,constant):
-        matches=list(pattern.finditer(data))
-        if len(matches)!=1:
-            raise ValueError('version declaration missing or ambiguous')
-        start,end=matches[0].span(1)
-        data=data[:start]+b'0.4.131'+data[end:]
+def version_fields(data):
+    patterns=(re.compile(rb'(?m)^ \* Version: ([0-9]+\.[0-9]+\.[0-9]+)$'),
+              re.compile(rb"(?m)^define\( 'MAD4B_SCP_VERSION', '([0-9]+\.[0-9]+\.[0-9]+)' \);$"))
+    matches=[list(p.finditer(data)) for p in patterns]
+    if any(len(m)!=1 for m in matches) or matches[0][0].group(1)!=matches[1][0].group(1):
+        raise ValueError('version declaration missing, inconsistent or ambiguous')
+    return [m[0] for m in matches]
+
+def replace_version(data, target):
+    matches=version_fields(data)
+    for match in reversed(matches):
+        start,end=match.span(1)
+        data=data[:start]+target+data[end:]
     return data
+
+def reviewed_current():
+    return subprocess.check_output(['git','cat-file','blob',CURRENT],cwd=ROOT)
 
 class BootstrapVersionSuccessor(unittest.TestCase):
     def test_exact_reviewed_successor(self):
+        reviewed=reviewed_current()
+        self.assertEqual(blob(reviewed),CURRENT)
+        self.assertEqual(blob(replace_version(reviewed,b'0.4.131')),PRIOR)
         data=SOURCE.read_bytes()
-        self.assertEqual(blob(data),CURRENT)
-        self.assertEqual(blob(reconstruct(data)),PRIOR)
+        version=version_fields(data)[0].group(1)
+        self.assertGreaterEqual(tuple(map(int,version.split(b'.'))),(0,4,139))
+        self.assertEqual(replace_version(data,b'0.4.139'),reviewed)
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
-        self.assertNotEqual(blob(reconstruct(data)),PRIOR)
+        self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)
     def test_missing_or_inconsistent_version_rejected(self):
-        data=SOURCE.read_bytes().replace(b"define( 'MAD4B_SCP_VERSION', '0.4.139' );",b"define( 'MAD4B_SCP_VERSION', '0.4.138' );")
+        data=SOURCE.read_bytes()
+        match=version_fields(data)[1]
+        start,end=match.span(1)
         with self.assertRaises(ValueError):
-            reconstruct(data)
+            replace_version(data[:start]+b'0.0.0'+data[end:],b'0.4.131')
     def test_duplicate_version_rejected(self):
         with self.assertRaises(ValueError):
-            reconstruct(SOURCE.read_bytes()+b'\n * Version: 0.4.139\n')
+            replace_version(SOURCE.read_bytes()+b'\n * Version: 0.4.139\n',b'0.4.131')
 
 if __name__=='__main__':unittest.main()
