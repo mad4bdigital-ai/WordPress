@@ -460,3 +460,32 @@ write, removal and scheduling operations. Source-file reachability can
 include unrelated methods and omit dynamic calls, extensions, raw SQL
 and external effects; even an empty candidate list is not read-only
 certification. The effect review does not issue grants.
+
+### Callable-level candidate effect review
+
+The existing lexical extractor now emits a separate callable-site
+inventory. It records named function/method scope, literal registration
+callbacks, direct global/FQN function calls, candidate this/self/FQN
+method calls, hook emissions, and known write/cache/scheduling/external/
+filesystem API candidates. Direct wpdb insert/update/delete/replace
+calls are SQL write candidates; wpdb query remains SQL-effect unresolved.
+The ownership graph keeps these observations separate from ownership
+edges. The existing tokenizer fingerprint invalidates old extraction
+cache entries.
+
+The AJAX effect review traverses uniquely defined callable candidates
+and literal hook subscribers, reporting ambiguous definitions, unknown
+receivers, dynamic calls, constructor/closure/arrow scope and missing
+subscribers as gaps. It excludes unrelated methods from the callable
+effect list while retaining the coarser file review independently.
+No absence of a candidate effect is a read-only certificate. Inheritance,
+imports, dynamic dispatch, includes, control flow, and transitive effects
+outside the inventory remain incomplete.
+
+The synthetic regression exercises same-file unrelated writes, a chain
+of method/function calls, a hook subscriber with SQL, and ambiguous
+definitions. A separate local snapshot of the actual JetEngine AJAX
+handler and JetSmartFilters render file was also tokenized without
+executing either file: eight and seven candidate callables respectively,
+with unresolved call sites in each. The source snapshot excludes the
+rest of the vendor tree and does not establish read-only operation.

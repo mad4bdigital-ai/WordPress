@@ -33,7 +33,7 @@ def build_graph(inventory, catalog, portability=None):
     declarations=defaultdict(set)
     symbol_definitions=defaultdict(set); symbol_references=[]; unresolved_symbols=0; unresolved_loads=[]
     source_paths={f["path"] for f in inventory["files"]}
-    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list); ajax_candidates=[]
+    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list); ajax_candidates=[]; callable_sites=[]
     def node(kind, key):
         identity=kind+':'+key
         nodes[identity]={'id':identity,'kind':kind,'key':key}
@@ -54,6 +54,10 @@ def build_graph(inventory, catalog, portability=None):
         for index, observation in enumerate(file['observations']):
             operation=observation['operation']
             provenance={'blob':file['blob'],'line':observation['line'],'source_role':'TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE','confidence':'LEXICAL_CANDIDATE','lexical_guards':observation.get('lexical_guards',[])}
+            if operation=='php_callable_site':
+                if not test_candidate:
+                    callable_sites.append({'path':path,'blob':file['blob'],**observation})
+                continue
             if operation in ('php_class_definition','php_function_definition','php_method_definition','php_function_call'):
                 if observation['literal'] is None:
                     unresolved_symbols+=1; continue
@@ -156,4 +160,4 @@ def build_graph(inventory, catalog, portability=None):
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
                 if not dependency['present_in_git']:
                     findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
-    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'ajax_operation_candidates':ajax_candidates,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'ajax_operation_candidates':ajax_candidates,'callable_sites':callable_sites,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}

@@ -70,6 +70,56 @@ def analyze(graph, changed=()):
     return {'candidate_impacted':sorted(candidate_impacted),'candidate_dependency_count':candidate_count,'declared_dependency_order':ordered,'contract':'mad4b.architecture.impact.v1' ,'source_commit':graph['source_commit'],'cycles':sorted(g for g in groups if len(g)>1 or g[0] in forward[g[0]]),'impacted':sorted(impacted),'dependency_count':sum(map(len,forward.values())),'coverage_complete':False,'transfer_authorized':False}
 
 
+def review_callable_effects(graph, hooks, max_symbols=500):
+    """Follow lexical callable candidates, not arbitrary PHP execution."""
+    if not isinstance(max_symbols,int) or not 1<=max_symbols<=5000:
+        raise ValueError('INVALID_CALLABLE_REVIEW_LIMIT')
+    definitions=defaultdict(list);sites=defaultdict(list);subscribers=defaultdict(list)
+    for edge in graph['edges']:
+        if edge['relation']=='DEFINES_SYMBOL' and edge.get('evidence',{}).get('source_role')!='TEST_CANDIDATE' and edge['target'].startswith(('php_function:','php_method:')):
+            definitions[edge['target'].split(':',1)[1]].append(edge['source'].removeprefix('source_file:'))
+    for site in graph.get('callable_sites',[]):
+        if site['call_kind']=='SUBSCRIPTION' and site.get('hook'):
+            subscribers[site['hook']].append(site)
+        if site.get('caller'):
+            sites[(site['path'],site['caller'])].append(site)
+    rows=[]
+    for hook in sorted(set(hooks)):
+        roots=subscribers[hook];queue=deque();visited=set();effects=[];gaps=[];truncated=False
+        def gap(site,reason):
+            nonlocal truncated
+            if len(gaps)<5000:
+                gaps.append({'path':site.get('path'),'line':site.get('line'),'caller':site.get('caller'),'target':site.get('literal'),'reason':reason})
+            else:truncated=True
+        def resolve(site):
+            target=site.get('literal');matches=definitions.get(target,[])
+            if len(matches)==1:queue.append((matches[0],target))
+            else:gap(site,'UNRESOLVED_CALLABLE' if not matches else 'AMBIGUOUS_DEFINITION')
+        for site in roots:resolve(site)
+        if not roots:gap({},'REGISTRATION_CALLBACK_UNRESOLVED')
+        while queue:
+            key=queue.popleft()
+            if key in visited:continue
+            if len(visited)>=max_symbols:truncated=True;break
+            visited.add(key)
+            for site in sites[key]:
+                kind=site['call_kind'];effect=site.get('effect')
+                if effect:
+                    if len(effects)<5000:effects.append({'path':site['path'],'line':site['line'],'caller':site['caller'],'target':site.get('literal'),'method':site.get('method'),'effect':effect})
+                    else:truncated=True
+                if kind=='EMISSION':
+                    event=site.get('hook')
+                    gap(site,'HOOK_RUNTIME_SUBSCRIBERS_UNVERIFIED' if event else 'DYNAMIC_HOOK')
+                    for sub in subscribers.get(event,[]):resolve(sub)
+                elif kind=='SUBSCRIPTION':gap(site,'RUNTIME_REGISTRATION_EFFECT')
+                elif kind in ('FUNCTION','METHOD'):resolve(site)
+                else:gap(site,site.get('reason') or 'DYNAMIC_CALL')
+        rows.append({'hook':hook,'roots':[{'path':r['path'],'line':r['line'],'callback':r.get('literal')} for r in roots],
+            'visited':[{'path':p,'symbol':sym} for p,sym in sorted(visited)],'effects':effects,'gaps':gaps,'truncated':truncated,
+            'granularity':'CALLABLE_LEXICAL_CANDIDATE','coverage_complete':False,'read_only_certified':False,'authorizing':False})
+    return rows
+
+
 def review_ajax_effects(graph, hooks, max_files=500):
     """Bounded source-file reachability review; never a callback effect proof."""
     if not isinstance(max_files,int) or isinstance(max_files,bool) or not 1<=max_files<=5000:
@@ -110,4 +160,4 @@ def review_ajax_effects(graph, hooks, max_files=500):
             'state':'EFFECT_CANDIDATES_FOUND' if effects else ('NO_EFFECT_CANDIDATE_OBSERVED' if roots else 'REGISTRATION_NOT_OBSERVED'),
             'granularity':'SOURCE_FILE_CANDIDATE','coverage_complete':False,'read_only_certified':False,'authorizing':False})
     return {'contract':'mad4b.architecture.ajax-effect-review.v1','source_commit':graph['source_commit'],
-        'operations':results,'coverage_complete':False,'read_only_certified':False,'authorizing':False}
+        'operations':results,'callable_review':review_callable_effects(graph,hooks,max_files),'coverage_complete':False,'read_only_certified':False,'authorizing':False}
