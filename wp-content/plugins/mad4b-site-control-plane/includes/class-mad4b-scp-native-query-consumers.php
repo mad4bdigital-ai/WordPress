@@ -63,7 +63,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         $row=self::$consumers[$renderer];unset(self::$consumers[$renderer]);
         $receipt=$row['receipt'];
         if(!is_array($receipt)||!in_array($receipt['state'],['AVAILABLE','EMPTY'],true)||!is_int($receipt['count']))return $attributes;
-        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null];
+        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'post_ids'=>null,'position'=>0];
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
         return $attributes;
@@ -73,10 +73,25 @@ final class MAD4B_SCP_Native_Query_Consumers {
      * Observe its own final input; do not equate it with the raw query count. */
     public static function loop_items($items,$settings,$renderer) {
         if(self::$loops!==null&&is_object($renderer)&&isset(self::$loops[$renderer])){
-            $count=is_array($items)?count(array_filter($items)):null;
-            self::$loops[$renderer]=['count'=>$count];
+            $filtered=is_array($items)?array_values(array_filter($items)):null;
+            $count=is_array($filtered)?count($filtered):null;
+            // Only published WP_Post identities are qualified here. Native term,
+            // user, CCT and arbitrary SQL rows require their own identity adapter.
+            $ids=is_array($filtered)?[]:null;
+            foreach($filtered??[] as $item){
+                $id=self::public_post_id($item);
+                if($id===null){$ids=null;break;}
+                $ids[]=$id;
+            }
+            self::$loops[$renderer]=['count'=>$count,'post_ids'=>$ids,'position'=>0];
         }
         return $items;
+    }
+
+    private static function public_post_id($item): ?int {
+        if(!$item instanceof WP_Post||($item->post_status??null)!=='publish'||
+            !is_int($item->ID??null)||$item->ID<1)return null;
+        return $item->ID;
     }
 
     public static function item_attributes($attributes,$item,$index,$renderer,$static=false) {
@@ -85,6 +100,19 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(!is_int($count)||!is_bool($static))return $attributes;
         $attributes['data-mad4b-listing-item-kind']=$static?'static':'result';
         $attributes['data-mad4b-listing-loop-count']=(string)$count;
+        if(!$static){
+            $loop=self::$loops[$renderer];
+            $position=$loop['position'];
+            $loop['position']++;
+            self::$loops[$renderer]=$loop;
+            if(is_array($loop['post_ids'])&&isset($loop['post_ids'][$position])){
+                $expected=$loop['post_ids'][$position];
+                $attributes['data-mad4b-listing-result-position']=(string)($position+1);
+                // This ID is already present as the public listing data-post-id.
+                $attributes['data-mad4b-listing-expected-post']=(string)$expected;
+                $attributes['data-mad4b-listing-source-match']=self::public_post_id($item)===$expected?'1':'0';
+            }
+        }
         return $attributes;
     }
 

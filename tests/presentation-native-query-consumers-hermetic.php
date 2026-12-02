@@ -16,6 +16,7 @@ namespace {
  function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook]=$cb;}
  function add_filter($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook]=$cb;}
  function check($ok,$name){if(!$ok)throw new RuntimeException($name);}
+ class WP_Post {function __construct(public int $ID,public string $post_status='publish'){}}
  class Query {public function __construct(public int $id){}}
  class Renderer {
   public array $query_vars;
@@ -36,6 +37,18 @@ namespace {
  check($c::item_attributes([],null,1,$r,false)===['data-mad4b-listing-item-kind'=>'result','data-mad4b-listing-loop-count'=>'2'],'result marker after native loop filter');
  check($c::item_attributes([],null,1,$r,true)===['data-mad4b-listing-item-kind'=>'static','data-mad4b-listing-loop-count'=>'2'],'static injection distinguished');
  check($c::item_attributes([],null,1,$s,false)===[],'different renderer not marked');
+ $posts=[new WP_Post(11),new WP_Post(22),new WP_Post(11)];
+ $c::loop_items($posts,[],$r);
+ $static=$c::item_attributes([],$posts[0],1,$r,true);
+ check(!isset($static['data-mad4b-listing-result-position']),'static does not consume position');
+ $first=$c::item_attributes([],$posts[0],1,$r,false);
+ $second=$c::item_attributes([],$posts[0],2,$r,false);
+ $third=$c::item_attributes([],$posts[2],3,$r,false);
+ check($first['data-mad4b-listing-expected-post']==='11'&&$first['data-mad4b-listing-result-position']==='1'&&$first['data-mad4b-listing-source-match']==='1','native first result identity');
+ check($second['data-mad4b-listing-expected-post']==='22'&&$second['data-mad4b-listing-source-match']==='0','same count substitution detected');
+ check($third['data-mad4b-listing-result-position']==='3'&&$third['data-mad4b-listing-source-match']==='1','duplicate legitimate result position');
+ $c::loop_items([new WP_Post(33,'private')],[],$r);
+ check(!isset($c::item_attributes([],new WP_Post(33,'private'),1,$r,false)['data-mad4b-listing-expected-post']),'nonpublic identities not projected');
  $c::finish($r);
  check($c::item_attributes([],null,1,$r,false)===[],'finished loop cannot mark next render');
  check(!str_contains(json_encode($attrs),'not-exported'),'no result values exposed');
