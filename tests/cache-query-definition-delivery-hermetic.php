@@ -31,3 +31,12 @@ ck($c::recover($plan,['k'=>array_replace($other,['state'=>'VERIFY_FAILED'])],$fa
 ck($c::recover($plan,['k'=>array_replace($other,['url'=>'https://example.test/other'])],$factory)===$plan,'wrong route');
 ck($c::recover($plan,[],$factory)===$plan,'missing route not evidence');
 echo "QUERY_DEFINITION_SUPERSESSION: PASS 6 cases\n";
+
+$base=$c::plan(['k'=>$b],['k'=>$a]);
+$new=array_replace($b,['revision'=>str_repeat('e',24),'url'=>'https://example.test/es/']);
+$expanded=$c::expand_plan($base,['k'=>$replacement,'j'=>$new],['k'=>$other]);
+ck($expanded['routes']['k']===$base['routes']['k'],'prior route preserved');
+ck($expanded['routes']['j']['intent']===$new,'new route included');
+ck($expanded===$c::expand_plan($expanded,['k'=>$replacement,'j'=>$new],['k'=>$other]),'repeat expansion stable');
+ck($c::expand_plan($expanded,[],[])===$expanded,'missing observation retains known routes');
+echo "QUERY_ROUTE_EXPANSION: PASS 4 cases\n";
