@@ -68,3 +68,46 @@ def analyze(graph, changed=()):
             prerequisites[d].discard(i)
             if not prerequisites[d]: heapq.heappush(ready,(tuple(groups[d]),d))
     return {'candidate_impacted':sorted(candidate_impacted),'candidate_dependency_count':candidate_count,'declared_dependency_order':ordered,'contract':'mad4b.architecture.impact.v1' ,'source_commit':graph['source_commit'],'cycles':sorted(g for g in groups if len(g)>1 or g[0] in forward[g[0]]),'impacted':sorted(impacted),'dependency_count':sum(map(len,forward.values())),'coverage_complete':False,'transfer_authorized':False}
+
+
+def review_ajax_effects(graph, hooks, max_files=500):
+    """Bounded source-file reachability review; never a callback effect proof."""
+    if not isinstance(max_files,int) or isinstance(max_files,bool) or not 1<=max_files<=5000:
+        raise ValueError('INVALID_EFFECT_REVIEW_LIMIT')
+    if not isinstance(hooks,(list,tuple)) or not hooks or len(hooks)>100 or any(not isinstance(h,str) or not h.startswith('wp_ajax_') for h in hooks):
+        raise ValueError('INVALID_AJAX_HOOK_SCOPE')
+    edges=defaultdict(list); subscribers=defaultdict(set)
+    for e in graph['edges']:
+        if e.get('evidence',{}).get('source_role')=='TEST_CANDIDATE': continue
+        edges[e['source']].append(e)
+        if e['relation']=='SUBSCRIBES' and e['source'].startswith('source_file:'):
+            subscribers[e['target']].add(e['source'])
+    results=[]
+    for hook in sorted(set(hooks)):
+        roots=sorted({'source_file:'+r['path'] for r in graph.get('ajax_operation_candidates',[]) if r['hook']==hook})
+        visited=set(); queue=deque(roots); effects=[]; unresolved_hooks=set(); truncated=False
+        while queue:
+            source=queue.popleft()
+            if source in visited:continue
+            if len(visited)>=max_files:
+                truncated=True;break
+            visited.add(source)
+            for e in edges[source]:
+                target=e['target'];relation=e['relation'];ev=e.get('evidence',{})
+                if relation in ('CALLS_CANDIDATE','LOADS_CANDIDATE') and target.startswith('source_file:'):
+                    if target not in visited:queue.append(target)
+                elif relation=='EMITS' and target.startswith(('hook:','filter:')):
+                    targets=subscribers[target]
+                    # Other registrations may exist outside this graph.
+                    unresolved_hooks.add(target)
+                    for f in sorted(targets-visited):queue.append(f)
+                elif relation in ('WRITES','UNREGISTERS','UNSUBSCRIBES') or (relation=='REGISTERS' and target.startswith(('cron_hook:','action_scheduler_hook:'))):
+                    if len(effects)>=5000:
+                        truncated=True;continue
+                    effects.append({'source':source,'target':target,'relation':relation,'line':ev.get('line'),'operation':ev.get('operation')})
+        results.append({'hook':hook,'root_files':roots,'observed_files':sorted(visited),
+            'effects':effects,'unresolved_emissions':sorted(unresolved_hooks),'truncated':truncated,
+            'state':'EFFECT_CANDIDATES_FOUND' if effects else ('NO_EFFECT_CANDIDATE_OBSERVED' if roots else 'REGISTRATION_NOT_OBSERVED'),
+            'granularity':'SOURCE_FILE_CANDIDATE','coverage_complete':False,'read_only_certified':False,'authorizing':False})
+    return {'contract':'mad4b.architecture.ajax-effect-review.v1','source_commit':graph['source_commit'],
+        'operations':results,'coverage_complete':False,'read_only_certified':False,'authorizing':False}

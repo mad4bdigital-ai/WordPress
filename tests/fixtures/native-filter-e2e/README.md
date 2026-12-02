@@ -427,3 +427,36 @@ fixture grant still tests direct loading. This is not production
 automatic review issuance. The isolated PHP CLI bootstrap loads
 WordPress before enabling the WP_CLI observer guard; it is not a real
 wp-cli executable or an actual AJAX-context inventory.
+
+### Conditional native dispatch evidence
+
+The runtime observer's AJAX inventory function can be reused by an
+explicitly installed trusted local observer without printing the WP-CLI
+owner report. The isolated conditional-ajax-observer.php captures the
+actual anonymous JetEngine registration at its native pre-dispatch hook,
+without invoking or adding a target callback. It writes a fixture-only
+receipt to /tmp inside the WordPress container, not to the page response.
+Use the existing reviewed fixture request to collect this receipt, then
+copy it to a trusted host file. The exact request URL and form-body
+SHA-256 bind conditional evidence to the reviewed operation.
+
+The optional host CLI input MAD4B_DIAGNOSTIC_DISPATCH_OBSERVATIONS_FILE
+contains a JSON array of these receipts, accompanies the existing
+inventory/review pair, and requires the same external authentication
+and freshness checks. A matching conditional registration may qualify
+an otherwise unobserved operation; callback conflicts or changed
+request scope remain denied. This is prior dispatch observation, not
+proof that a subsequent request has identical runtime state. No live
+capture hook or automatic grant issuer is installed.
+
+The fixture browser test accepts MAD4B_FIXTURE_DISPATCH_RECEIPT for
+the single isolated JetEngine receipt. Both JetEngine and JetSmartFilters
+must match the independently supplied fixture review before execution.
+
+Architecture Intelligence's focused review of exact AJAX hook symbols
+also returns a bounded source-file effect review. It follows existing
+lexical call/load edges and observed hook subscribers to locate possible
+write, removal and scheduling operations. Source-file reachability can
+include unrelated methods and omit dynamic calls, extensions, raw SQL
+and external effects; even an empty candidate list is not read-only
+certification. The effect review does not issue grants.

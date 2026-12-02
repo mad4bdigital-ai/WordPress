@@ -20,3 +20,22 @@ class ImpactTest(unittest.TestCase):
         self.assertEqual(result['candidate_dependency_count'],1)
         self.assertLess(result['declared_dependency_order'].index(['a']),result['declared_dependency_order'].index(['b']))
         self.assertFalse(result['transfer_authorized'])
+
+    def test_ajax_effect_candidates_are_bounded_and_nonauthorizing(self):
+        a,b,c,d=['source_file:'+x for x in ('a.php','b.php','c.php','test.php')]
+        graph={'source_commit':'a'*40,'ajax_operation_candidates':[{'hook':'wp_ajax_nopriv_render','path':'a.php'}],
+          'edges':[{'source':a,'target':b,'relation':'CALLS_CANDIDATE'},
+                   {'source':b,'target':a,'relation':'LOADS_CANDIDATE'},
+                   {'source':b,'target':'hook:render','relation':'EMITS'},
+                   {'source':c,'target':'hook:render','relation':'SUBSCRIBES'},
+                   {'source':c,'target':'option:state','relation':'WRITES'},
+                   {'source':d,'target':'hook:render','relation':'SUBSCRIBES','evidence':{'source_role':'TEST_CANDIDATE'}},
+                   {'source':d,'target':'option:test','relation':'WRITES'}]}
+        result=m.review_ajax_effects(graph,['wp_ajax_nopriv_render'])['operations'][0]
+        self.assertEqual(result['observed_files'],sorted([a,b,c]))
+        self.assertEqual(result['effects'][0]['target'],'option:state')
+        self.assertEqual(result['unresolved_emissions'],['hook:render'])
+        self.assertFalse(result['read_only_certified'])
+        self.assertFalse(result['authorizing'])
+        self.assertTrue(m.review_ajax_effects(graph,['wp_ajax_nopriv_render'],1)['operations'][0]['truncated'])
+        self.assertEqual(m.review_ajax_effects(graph,['wp_ajax_nopriv_missing'])['operations'][0]['state'],'REGISTRATION_NOT_OBSERVED')

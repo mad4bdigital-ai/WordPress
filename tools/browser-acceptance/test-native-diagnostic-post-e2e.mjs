@@ -26,15 +26,17 @@ try{
    let grant=phase==='reviewed'?{contract:'mad4b.diagnostic-read-post.v1',page:url,expires_at:Date.now()+60000,operations}:undefined;
    if(grant&&inventory){
     const hook='wp_ajax_nopriv_'+(direct?'jet_engine_ajax':'jet_smart_filters');
-    const row=inventory.operations.find(r=>r.hook===hook);
+    const dispatchObservations=direct&&process.env.MAD4B_FIXTURE_DISPATCH_RECEIPT?[JSON.parse(await readFile(process.env.MAD4B_FIXTURE_DISPATCH_RECEIPT,'utf8'))]:[];
+    const row=inventory.operations.find(r=>r.hook===hook)??dispatchObservations[0]?.operation;
     const review={contract:'mad4b.diagnostic-operation-review.v1',page:url,expires_at:grant.expires_at,review_digest:operations[0].review_digest,
      operations:operations.map(op=>({...op,callback_digest:row?.callback_digest??'0'.repeat(64),read_only_reviewed:true}))};
-    const qualified=qualifyDiagnosticOperations({page:url,inventory,review});
+    const qualified=qualifyDiagnosticOperations({page:url,inventory,review,dispatchObservations});
     if(direct&&!row){
      assert.equal(qualified.grant,null);assert.equal(qualified.decisions[0].state,'REGISTRATION_NOT_OBSERVED');
      console.log('NATIVE_QUALIFICATION: conditional JetEngine registration not inferred');
     }else{
      assert(qualified.complete);grant=qualified.grant;
+     if(direct&&dispatchObservations.length)assert.equal(qualified.decisions[0].state,'CONDITIONAL_REVIEW_MATCHED');
      console.log('NATIVE_QUALIFICATION: actual callback inventory matches isolated review '+kind);
     }
    }

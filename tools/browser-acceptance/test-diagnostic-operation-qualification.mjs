@@ -23,3 +23,19 @@ assert.throws(()=>run(inventory,{...review,operations:[{...op,read_only_reviewed
 const missing={...op,kind:'jetengine_listing_load_more',url:page};
 assert.equal(run(inventory,{...review,operations:[op,missing]}).grant,null);
 console.log('DIAGNOSTIC_OPERATION_QUALIFICATION: PASS reviewed callbacks, source drift, conditional registration, atomic scope, origin and freshness');
+
+const conditionalRow={...row,action:'jet_engine_ajax',hook:'wp_ajax_nopriv_jet_engine_ajax'};
+const conditional={contract:'mad4b.ajax-dispatch-observation.v1',site_url:inventory.site_url,observed_epoch:100,
+ lane:'native_pre_dispatch',url:page+'?nocache=1',body_sha256:op.body_sha256,operation:conditionalRow,authorizing:false,read_only_certified:false};
+const directReview={...review,operations:[{...missing,url:conditional.url}]};
+const qualify=(d,r=directReview,i=inventory)=>qualifyDiagnosticOperations({page,inventory:i,review:r,dispatchObservations:d,now});
+assert.equal(qualify([conditional]).decisions[0].state,'CONDITIONAL_REVIEW_MATCHED');
+assert(qualify([conditional]).grant);
+assert.equal(qualify([{...conditional,body_sha256:'e'.repeat(64)}]).grant,null);
+assert.equal(qualify([{...conditional,url:page}]).grant,null);
+assert.equal(qualify([{...conditional,operation:{...conditionalRow,resolved:false}}]).decisions[0].state,'CALLBACK_UNRESOLVED');
+assert.throws(()=>qualify([{...conditional,observed_epoch:-1000}]));
+assert.throws(()=>qualify([conditional,conditional]));
+const conflicting={...conditionalRow,callbacks:[changed],callback_digest:diagnosticPostDigest(JSON.stringify([changed]))};
+assert.equal(qualify([conditional],directReview,{...inventory,operations:[row,conflicting]}).grant,null);
+console.log('CONDITIONAL_AJAX_QUALIFICATION: PASS exact request scope, callback drift, freshness, duplicate and inventory conflict');

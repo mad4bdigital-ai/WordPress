@@ -9,11 +9,14 @@ try{
  const grantFile=env.MAD4B_DIAGNOSTIC_READ_POST_GRANT_FILE;
  if(grantFile&&env.MAD4B_DIAGNOSTIC_QUEUE==='1')throw Error('diagnostic_post_grant_single_scan_only');
  const inventoryFile=env.MAD4B_DIAGNOSTIC_AJAX_INVENTORY_FILE,reviewFile=env.MAD4B_DIAGNOSTIC_OPERATION_REVIEW_FILE;
+ const dispatchFile=env.MAD4B_DIAGNOSTIC_DISPATCH_OBSERVATIONS_FILE;
+ if(dispatchFile&&!reviewFile)throw Error('diagnostic_dispatch_review_required');
  if(!!inventoryFile!==!!reviewFile||(grantFile&&reviewFile)||(reviewFile&&env.MAD4B_DIAGNOSTIC_QUEUE==='1'))throw Error('diagnostic_post_review_input_invalid');
  let readPostGrant=grantFile?JSON.parse(await readFile(grantFile,'utf8')):undefined;
  if(reviewFile){
   const inventory=JSON.parse(await readFile(inventoryFile,'utf8')),review=JSON.parse(await readFile(reviewFile,'utf8'));
-  const result=qualifyDiagnosticOperations({page:env.MAD4B_DIAGNOSTIC_TARGET,inventory,review});
+  const dispatchObservations=dispatchFile?JSON.parse(await readFile(dispatchFile,'utf8')):[];
+  const result=qualifyDiagnosticOperations({page:env.MAD4B_DIAGNOSTIC_TARGET,inventory,review,dispatchObservations});
   if(!result.complete)throw Error('diagnostic_post_review_not_matched');
   readPostGrant=result.grant;
  }

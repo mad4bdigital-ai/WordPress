@@ -4,7 +4,7 @@
  * Read-only WP-CLI audit. Never detaches hooks, activates plugins, grants
  * authority, mutates options, or decides semantic parity from class presence.
  */
-if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI) {
+if (!defined('ABSPATH')) {
     return;
 }
 if (!function_exists('mad4b_ajax_operation_observe_v1')) {
@@ -15,10 +15,10 @@ if (!function_exists('mad4b_ajax_operation_observe_v1')) {
         foreach((array)$wp_filter as $hook=>$object){
             if(!is_string($hook)||!preg_match('/^wp_ajax_(nopriv_)?[A-Za-z0-9_-]{1,150}$/D',$hook))continue;
             if(count($rows)>=1000){$complete=false;break;}
-            $callbacks=[];$resolved=true;
+            $callbacks=[];$resolved=true;$count=0;
             if(!is_object($object)||!is_array($object->callbacks??null)){$complete=false;continue;}
             foreach($object->callbacks as $priority=>$entries)foreach((array)$entries as $entry){
-                if(count($callbacks)>=100){$resolved=false;break 2;}
+                if(++$count>100){$resolved=false;break 2;}
                 $cb=$entry['function']??null;$symbol=null;$ref=null;
                 try{
                     if(is_array($cb)&&count($cb)===2){
@@ -54,6 +54,8 @@ if (!function_exists('mad4b_ajax_operation_observe_v1')) {
             'lane'=>'read_only_wp_cli','complete'=>$complete,'operations'=>$rows,'authorizing'=>false,'read_only_certified'=>false];
     }
 }
+// Allow trusted local request observers to reuse inventory without CLI report output.
+if (!defined('WP_CLI') || !WP_CLI) return;
 if (!function_exists('mad4b_company_owner_observe_v1')) {
     function mad4b_company_owner_observe_v1(array $portableDiscovery=[]): array {
         $contract='mad4b.company-runtime-owner-observation.v1';

@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from architecture_inventory import inventory
 from architecture_graph import build_graph
-from architecture_impact import analyze
+from architecture_impact import analyze, review_ajax_effects
 from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates
 from plugin_portability_review import inspect, CATALOG
 
@@ -63,10 +63,12 @@ def focused_review(repo, commit, symbols, cache_dir=None):
     source=inventory(repo,commit,cache_dir=cache_dir,paths=sorted(paths))
     catalog=json.loads(subprocess.check_output(['git','-C',str(repo),'show',commit+':'+CATALOG],timeout=30))
     graph=build_graph(source,catalog)
+    hooks=sorted({r['hook'] for r in graph.get('ajax_operation_candidates',[]) if r['hook'] in symbols})
+    effect_review=review_ajax_effects(graph,hooks) if hooks else None
     ownership=resolve(graph,{'source_commit':commit,'claims':[]})
     return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,
             'matches':matches,'state':'PARTIAL_EVIDENCE' if source['gaps'] else 'FOCUSED_EVIDENCE',
-            'inventory':source,'graph':graph,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
+            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
             'repository_coverage_complete':False,'runtime_certified':False,'transfer_authorized':False}
 
 if __name__=='__main__':
