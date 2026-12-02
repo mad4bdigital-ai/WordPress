@@ -936,3 +936,26 @@ posts. Both cover normal inclusion, legitimate empty results, an
 out-of-scope insertion and mutation after the owner decision. The
 observer exports counts only. No policy configuration or live data
 is changed.
+
+### Native WordPress post scope to listing binding
+
+The native post scope receipt now retains the private endpoint identity
+sequence in its request-local WeakMap until the exact native WP_Query
+object is consumed by JetEngine's existing posts-query/wp-query hook.
+The sequence must match the returned WP_Query posts, and the receipt
+can be consumed only once. Existing preflight and execution sequence
+checks apply. A later provider transformation leaves provider_binding
+unresolved unless the exact sequence is preserved. The listing
+consumer requires exact identity parity, not just count equality.
+Aggregate SSR scope markers are emitted for the bound service post-type
+scope only. The markers do not certify final DOM or change closure.
+Native term-query provider binding and browser normalization of scope
+markers remain open; no new AJAX or pagination verdict is issued.
+
+The existing native policy browser fixture now includes native-scope
+and native-scope-fault. The first preserves the actual pre_get_posts
+restriction and renders the eligible property, with a bound scope
+receipt. The second replaces the sole eligible result with an
+ineligible transport after the provider policy; the marker is absent
+and independent selector integrity fails despite the unchanged count.
+The other three existing browser scenarios continue to pass.

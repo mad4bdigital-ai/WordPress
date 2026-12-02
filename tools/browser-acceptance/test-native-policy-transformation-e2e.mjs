@@ -8,7 +8,7 @@ const seed=JSON.parse(await readFile(process.env.MAD4B_FIXTURE_SERVICE_MANIFEST,
 const url=new URL(seed.url);assert.equal(url.origin,'https://fixture.example.test');
 const browser=await chromium.launch({headless:true});
 try{
- for(const mode of ['clean','fault-before','fault-after']){
+ for(const mode of ['clean','fault-before','fault-after','native-scope','native-scope-fault']){
   const ctx=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false});
   await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.route('**/*',route=>{const r=route.request();return new URL(r.url()).origin===url.origin&&['GET','HEAD'].includes(r.method())?route.continue():route.abort();});
@@ -21,7 +21,19 @@ try{
     state:n.getAttribute('data-mad4b-query-policy-state'),kind:n.getAttribute('data-mad4b-query-policy-kind'),
     input:n.getAttribute('data-mad4b-query-policy-input'),output:n.getAttribute('data-mad4b-query-policy-output'),removed:n.getAttribute('data-mad4b-query-policy-removed'),
     ids:[...n.querySelectorAll(':scope > .jet-listing-grid__item')].map(x=>Number(x.getAttribute('data-post-id')))}));
-  console.log(JSON.stringify({mode,receipt,delta:row.semantic?.delta,selectors:compareListingSelectors(row),nativePage:compareListingNativePage(row)}));
+  const scope=await page.locator('.jet-listing-grid__items').evaluate(n=>({
+    state:n.getAttribute('data-mad4b-query-wp-scope-state'),kind:n.getAttribute('data-mad4b-query-wp-scope-kind'),
+    allowed:n.getAttribute('data-mad4b-query-wp-scope-allowed'),returned:n.getAttribute('data-mad4b-query-wp-scope-returned'),outside:n.getAttribute('data-mad4b-query-wp-scope-outside')}));
+  console.log(JSON.stringify({mode,receipt,scope,delta:row.semantic?.delta,selectors:compareListingSelectors(row),nativePage:compareListingNativePage(row)}));
+  if(mode==='native-scope'){
+   assert.deepEqual(scope,{state:'owner_scope_match',kind:'service_post_type_scope',allowed:'1',returned:'1',outside:'0'});
+   assert.deepEqual(receipt.ids,[seed.posts.properties]);assert.equal(compareListingSelectors(row),'passed');
+   await ctx.close();continue;
+  }
+  if(mode==='native-scope-fault'){
+   assert.equal(scope.state,null);assert.deepEqual(receipt.ids,[seed.posts.transportations]);assert.equal(compareListingSelectors(row),'failed');
+   await ctx.close();continue;
+  }
   if(mode==='clean'){
    assert.equal(receipt.state,'owner_policy_match');assert.equal(receipt.kind,'service_channel_visibility');
    assert.equal(receipt.input,'2');assert.equal(receipt.output,'1');assert.equal(receipt.removed,'1');

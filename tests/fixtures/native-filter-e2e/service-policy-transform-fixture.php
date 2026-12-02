@@ -3,11 +3,20 @@
  * of its normal earlier WP_Query restriction. Do not deploy this fixture. */
 if(!defined('WP_HOME')||WP_HOME!=='https://fixture.example.test'||wp_get_environment_type()!=='local')return;
 $mode=$_GET['fixture_policy_transform']??null;
-if(!in_array($mode,['clean','fault-before','fault-after'],true)||!is_readable(ABSPATH.'service-ids.json')||
+if(!in_array($mode,['clean','fault-before','fault-after','native-scope','native-scope-fault'],true)||!is_readable(ABSPATH.'service-ids.json')||
     parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)!=='/p1-service-eligibility/')return;
 $seed=json_decode(file_get_contents(ABSPATH.'service-ids.json'),true);
 if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 require_once ABSPATH.'observer/098-service-visibility-elementor.php';
+if(in_array($mode,['native-scope','native-scope-fault'],true)){
+    add_filter('jet-engine/query-builder/query/items',static function($items,$q)use($mode,$seed){
+        if($mode==='native-scope-fault'&&(int)($q->id??0)===$seed['query']&&is_array($items)&&count($items)===1)
+            return [get_post($seed['posts']['transportations'])];
+        return $items;
+    },1501,2);
+    return;
+}
+
 add_action('pre_get_posts',static function($q)use($seed){
     $ids=array_map('intval',(array)$q->get('post__in'));
     $expected=array_values($seed['posts']);sort($ids);sort($expected);

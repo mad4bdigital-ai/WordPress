@@ -75,7 +75,8 @@ trait MAD4B_SCP_Native_WP_Policy_Observation {
                 'policy'=>$row['policy'],'allowed_count'=>count($allowed),'returned_count'=>count($items),'outside_count'=>$outside]);
         }
         // Discard private decisions and IDs; repeated endpoints cannot qualify.
-        self::$native_wp_policy_rows[$query]=['state'=>'FINISHED','term'=>$term,'receipt'=>$result];
+        self::$native_wp_policy_rows[$query]=['state'=>'FINISHED','term'=>$term,'receipt'=>$result,
+            'endpoint_ids'=>$term?self::destination_term_ids($items):self::public_post_result_ids($items),'consumed'=>false];
     }
 
     public static function native_wp_policy_terms($items,$taxonomies,$args,$query){
@@ -84,6 +85,19 @@ trait MAD4B_SCP_Native_WP_Policy_Observation {
     public static function native_wp_policy_posts($items,$query){
         self::native_wp_policy_finish($items,$query,false);return $items;
     }
+    /** The native adapter supplies the very object returned by JetEngine's
+     * WP_Query hook. A matching count is never enough. Consume once. */
+    private static function consume_native_wp_post_scope($native):?array {
+        if(!$native instanceof WP_Query||self::$native_wp_policy_rows===null)return null;
+        $row=self::$native_wp_policy_rows[$native]??null;
+        if(!is_array($row)||$row['state']!=='FINISHED'||$row['term']||$row['consumed'])return null;
+        $row['consumed']=true;
+        self::$native_wp_policy_rows[$native]=$row;
+        $ids=self::public_post_result_ids($native->posts??null);
+        if($ids===null||$ids!==$row['endpoint_ids'])return null;
+        return $row['receipt'];
+    }
+
     public static function native_wp_scope_observation(object $query):?array {
         $row=self::$native_wp_policy_rows!==null?(self::$native_wp_policy_rows[$query]??null):null;
         return is_array($row)&&$row['state']==='FINISHED'?$row['receipt']:null;

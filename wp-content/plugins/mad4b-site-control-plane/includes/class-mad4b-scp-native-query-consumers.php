@@ -94,6 +94,17 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $attributes[]='data-mad4b-query-policy-output="'.(string)$policy['output_count'].'"';
             $attributes[]='data-mad4b-query-policy-removed="'.(string)$policy['removed'].'"';
         }
+        $wp_scope=$receipt['native_wp_scope_observation']??null;
+        if(is_array($wp_scope)&&$wp_scope['provider_binding']==='EXACT_SEQUENCE'&&
+            in_array($wp_scope['state'],['OWNER_SCOPE_MATCH','OWNER_SCOPE_MISMATCH'],true)&&
+            $wp_scope['policy']==='service_post_type_scope.v1'&&$wp_scope['returned_count']===$receipt['count']&&
+            $receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
+            $attributes[]='data-mad4b-query-wp-scope-state="'.strtolower($wp_scope['state']).'"';
+            $attributes[]='data-mad4b-query-wp-scope-kind="service_post_type_scope"';
+            $attributes[]='data-mad4b-query-wp-scope-allowed="'.(string)$wp_scope['allowed_count'].'"';
+            $attributes[]='data-mad4b-query-wp-scope-returned="'.(string)$wp_scope['returned_count'].'"';
+            $attributes[]='data-mad4b-query-wp-scope-outside="'.(string)$wp_scope['outside_count'].'"';
+        }
         // Delta is a diagnostic, not a verdict: native result filters can
         // intentionally remove, inject or reorder items before listing.
         $delta=$receipt['native_page_delta']??null;

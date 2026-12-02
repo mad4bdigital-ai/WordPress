@@ -389,6 +389,32 @@ namespace {
    $expected=match($mode){'match','empty'=>'OWNER_SCOPE_MATCH','outside'=>'OWNER_SCOPE_MISMATCH',default=>'UNRESOLVED'};
    check($r['state']===$expected,'native WP post '.$mode);
  }
+ foreach(['match','preflight','late-native','late-provider','late-consumer','duplicate','replay','cached'] as $mode){
+   $native=new WP_Query(['post_type'=>['post']]);$native->posts=[$p1];
+   $a::native_wp_policy_begin($native);
+   $a::native_wp_policy_scope($native,'service_post_type_scope.v1',['post','transportations'],['post'],['post']);
+   $a::native_wp_policy_posts([$p1],$native);
+   if($mode==='late-native')$native->posts=[$p2];
+   $a::listing_query_bound($query,[],$render);
+   if($mode!=='preflight')$a::query_started($query,$mode==='cached');
+   $a::observe_wp_query($native,$query);
+   if($mode==='duplicate')$a::observe_wp_query($native,$query);
+   if($mode==='preflight')$a::query_started($query);
+   $final=$mode==='late-provider'?[$p2]:$native->posts;
+   $a::query_finished($final,$query);
+   $r=$a::query_observation($query)['native_wp_scope_observation'];
+   $a::listing_query_consumed($mode==='late-consumer'?[$p2]:$final,[],$render);
+   $receipt=$a::listing_query_observation($render,$a::listing_observation_ordinal($render));
+   $expected=in_array($mode,['match','preflight','replay','late-consumer'],true)?'EXACT_SEQUENCE':($mode==='late-provider'?'UNRESOLVED':null);
+   check(($r['provider_binding']??null)===$expected,'WP provider scope '.$mode);
+   check(($receipt['native_wp_scope_observation']['provider_binding']??null)===($mode==='late-consumer'?null:$expected),'WP listing scope '.$mode);
+   if($mode==='replay'){
+     $a::query_started($query);$a::observe_wp_query($native,$query);$a::query_finished($final,$query);
+     check($a::query_observation($query)['native_wp_scope_observation']===null,'WP scope receipt single use');
+   }
+   $a::discard_listing_observation($render);
+ }
+ echo "NATIVE_WP_PROVIDER_SCOPE: PASS exact identity, preflight, drift and single-use receipt\n";
  echo "NATIVE_WP_SCOPE_POLICY: PASS native endpoint identity, duplicate, nested, reset and mismatch\n";
  echo "NATIVE_DESTINATION_INCLUDE_SCOPE: PASS intersection, empty, outside membership, drift, duplicate, cached and replay\n";
  echo "NATIVE_DESTINATION_FILTER_RANK_CHAIN: PASS membership, empty, ordering, gap and mixed identity\n";
