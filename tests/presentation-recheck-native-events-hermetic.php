@@ -145,3 +145,22 @@ foreach(['generation'=>'old','page'=>'https://foreign.example/','page_index'=>25
  check($c::repair_dispatch_cursor(array_replace($dispatch,[$k=>$v]),$item,$impact)===null,'invalid dispatch '.$k);
 check($c::repair_dispatch_cursor($dispatch,array_replace($item,['origin_pending'=>true]),$impact)===null,'pending origin no dispatch');
 echo "PRESENTATION_DISPATCH_CURSOR: PASS exact route, scope, generation and revision CAS\n";
+
+$token=str_repeat('a',64);$now=time();
+$binding=['generation'=>'g','dispatch_revision'=>2,'dispatch_token'=>$token,'page'=>$dispatch['page'],'viewport'=>$dispatch['viewport'],'scope_digest'=>$dispatch['scope_digest'],'viewport_digest'=>$dispatch['viewport_digest']];
+$leased=['reason'=>'native_index_repaired','generation'=>'g','origin_pending'=>false,'dispatch_lease'=>[
+ 'revision'=>2,'token_sha256'=>hash('sha256',$token),'expires_at'=>$now+60,'page_sha256'=>hash('sha256',$binding['page']),
+ 'device'=>'viewport-1280x900','scope_digest'=>$binding['scope_digest'],'viewport_digest'=>$binding['viewport_digest']]];
+check($c::repair_lease_active($leased,$now),'active lease');
+check($c::repair_lease_receipt_matches($binding,$leased,$now),'matching lease receipt');
+foreach(['dispatch_token'=>str_repeat('b',64),'dispatch_revision'=>1,'generation'=>'old','page'=>'https://fixture.example.test/b/','viewport'=>['width'=>400,'height'=>900],'scope_digest'=>str_repeat('c',64)] as $k=>$v)
+ check(!$c::repair_lease_receipt_matches(array_replace($binding,[$k=>$v]),$leased,$now),'invalid lease '.$k);
+check(!$c::repair_lease_receipt_matches($binding,$leased,$now+60),'expired lease cannot acknowledge');
+check(!$c::repair_lease_active($leased,$now+60),'expired lease reclaimable');
+$key=hash('sha256','native_index_repaired|0');
+$qrows=get_option($q);$qrows[$key]=$leased;update_option($q,$qrows,false);
+$release=array_intersect_key($binding,array_flip(['generation','dispatch_revision','dispatch_token']));
+check(!$c::release_repair_dispatch(array_replace($release,['dispatch_revision'=>1]))['released'],'stale worker cannot release');
+check($c::release_repair_dispatch($release)['released'],'exact lease released');
+check(!isset(get_option($q)[$key]['dispatch_lease']),'release persisted');
+echo "PRESENTATION_DISPATCH_LEASE: PASS active lease, exact receipt fence, expiry and release CAS\n";

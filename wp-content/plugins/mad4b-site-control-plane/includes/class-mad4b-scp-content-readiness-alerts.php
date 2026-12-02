@@ -598,7 +598,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=$r['key'];$item=$queue[$key]??null;
             if(!$item||($item['generation']??'')!==$r['generation'])return false;
-            if(($item['reason']??'')==='native_index_repaired'&&!self::browser_index_response_fresh($input,$item,$validated_raw))return false;
+            if(($item['reason']??'')==='native_index_repaired'&&
+                (!self::repair_lease_receipt_matches($r,$item,time())||!self::browser_index_response_fresh($input,$item,$validated_raw)))return false;
             $captured=is_string($input['captured_at']??null)?strtotime($input['captured_at']):false;
             $requested=is_string($item['requested_at']??null)?strtotime($item['requested_at']):false;
             if($captured===false||$requested===false||$captured<$requested||$captured>time()+300)return false;
@@ -958,11 +959,55 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $item=$queue[$key]??null;
             if(!is_array($item)||($item['generation']??null)!==($input['generation']??null)||($item['origin_pending']??null)!==false)return $denied;
             $impact=self::browser_impact_candidates(0,intdiv($input['page_index'],250)*250,250);
+            if(self::repair_lease_active($item,time()))return $denied+['state'=>'lease_busy'];
             $cursor=self::repair_dispatch_cursor($input,$item,$impact);
             if($cursor===null)return $denied;
-            $queue[$key]['dispatch_cursor']=$cursor;update_option(self::BROWSER_QUEUE,$queue,false);
+            $token=bin2hex(random_bytes(32));
+            $expires=time()+900; // existing Remote Work Queue maximum lease
+            $queue[$key]['dispatch_cursor']=$cursor;
+            $queue[$key]['dispatch_lease']=['revision'=>$cursor['revision'],'token_sha256'=>hash('sha256',$token),
+                'expires_at'=>$expires,'page_sha256'=>hash('sha256',$input['page']),
+                'device'=>MAD4B_SCP_Browser_Context_Coverage::device($input['viewport']),
+                'scope_digest'=>$cursor['scope_digest'],'viewport_digest'=>$cursor['viewport_digest']];
+            update_option(self::BROWSER_QUEUE,$queue,false);
             if((array)get_option(self::BROWSER_QUEUE,[])!==$queue)return $denied;
-            return array_replace($denied,['persisted'=>true,'cursor'=>$cursor]);
+            return array_replace($denied,['persisted'=>true,'cursor'=>$cursor,
+                'lease'=>['contract'=>'mad4b.repair-dispatch-lease.v1','token'=>$token,'expires_at'=>$expires]]);
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
+
+    public static function repair_lease_active(array $item,int $now):bool {
+        $lease=$item['dispatch_lease']??null;
+        return is_array($lease)&&is_int($lease['expires_at']??null)&&$lease['expires_at']>$now;
+    }
+    private static function repair_lease_identity(array $input,array $item,int $now):bool {
+        $lease=$item['dispatch_lease']??[];
+        return self::repair_lease_active($item,$now)&&($item['origin_pending']??null)===false&&
+            ($input['generation']??null)===($item['generation']??null)&&
+            is_int($input['dispatch_revision']??null)&&$input['dispatch_revision']===($lease['revision']??null)&&
+            is_string($input['dispatch_token']??null)&&preg_match('/^[a-f0-9]{64}$/D',$input['dispatch_token'])&&
+            is_string($lease['token_sha256']??null)&&hash_equals($lease['token_sha256'],hash('sha256',$input['dispatch_token']));
+    }
+    public static function repair_lease_receipt_matches(array $input,array $item,int $now):bool {
+        if(!self::repair_lease_identity($input,$item,$now))return false;
+        $lease=$item['dispatch_lease'];
+        $view=$input['viewport']??null;
+        return is_string($input['page']??null)&&hash_equals($lease['page_sha256'],hash('sha256',$input['page']))&&
+            is_array($view)&&is_int($view['width']??null)&&is_int($view['height']??null)&&
+            MAD4B_SCP_Browser_Context_Coverage::device($view)===$lease['device']&&
+            ($input['scope_digest']??null)===$lease['scope_digest']&&($input['viewport_digest']??null)===$lease['viewport_digest'];
+    }
+    public static function release_repair_dispatch(array $input):array {
+        $result=['contract'=>'mad4b.repair-dispatch-lease.v1','released'=>false,'certifies_behavior'=>false];
+        if(!current_user_can('manage_options')||array_diff(array_keys($input),['generation','dispatch_revision','dispatch_token']))return $result;
+        global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return $result;
+        try{
+            $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=hash('sha256','native_index_repaired|0');$item=$queue[$key]??null;
+            if(!is_array($item)||!self::repair_lease_identity($input,$item,time()))return $result;
+            unset($queue[$key]['dispatch_lease']);update_option(self::BROWSER_QUEUE,$queue,false);
+            $result['released']=(array)get_option(self::BROWSER_QUEUE,[])===$queue;
+            return $result;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
 
@@ -970,6 +1015,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
         $requests=(array)get_option(self::BROWSER_QUEUE,[]);
         foreach($requests as &$item){
+            if(isset($item['dispatch_lease']))unset($item['dispatch_lease']['token_sha256']);
             if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish'){
                 $item['page']=get_permalink((int)$item['object_id']);
                 if(is_string($item['page'])&&$item['page']!=='')$item['page_scope_digest']=MAD4B_SCP_Browser_Context_Coverage::page_scope($item['page'],$plan);
@@ -995,7 +1041,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 // Priority discovery failure must not suppress normal coverage.
             }
         }
-        return ['contract'=>'mad4b.browser-recheck-queue.v1','repair_dispatch_contract'=>'mad4b.repair-dispatch-cursor.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','repair_dispatch_contract'=>'mad4b.repair-dispatch-cursor.v1','repair_lease_contract'=>'mad4b.repair-dispatch-lease.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
@@ -1028,6 +1074,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             'methods'=>'GET',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
             'callback'=>array(__CLASS__,'browser_queue_status'),
+        ));
+        register_rest_route($namespace, '/browser-repair-release', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static function($request){
+                $input=$request->get_json_params();
+                return self::release_repair_dispatch(is_array($input)?$input:[]);
+            },
         ));
         register_rest_route($namespace, '/browser-repair-dispatch', array(
             'methods'=>'POST',

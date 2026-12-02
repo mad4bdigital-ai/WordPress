@@ -116,6 +116,10 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
       !item.generation||item.object_id!==0)){
    results.push({key,status:'pending_origin_acknowledgment'});continue;
   }
+  const leasedDispatch=repaired&&queue.repair_lease_contract==='mad4b.repair-dispatch-lease.v1';
+  if(leasedDispatch&&Number.isSafeInteger(item.dispatch_lease?.expires_at)&&item.dispatch_lease.expires_at>Math.floor(Date.now()/1000)){
+   results.push({key,status:'pending_worker_lease'});continue;
+  }
   if(queuePlan&&!queuePlan.complete){results.push({key,status:'pending_viewport_inventory'});continue;}
   if(item.reason!=='public_content_changed'||!item.page){
    if(!['template_changed','template_status_changed','runtime_changed','sitewide_recheck','taxonomy_changed','taxonomy_relationship_changed','public_status_changed','query_definition_changed','listing_definition_changed','smart_filter_definition_changed','native_index_repaired'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
@@ -182,6 +186,8 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const durableDispatch=repaired&&queue.repair_dispatch_contract==='mad4b.repair-dispatch-cursor.v1';
      const dispatchUrl=new URL(u.href);dispatchUrl.pathname=dispatchUrl.pathname.replace(/browser-observations$/,'browser-repair-dispatch');
      let revision=item.dispatch_cursor?.revision??0;
+     const releaseUrl=new URL(dispatchUrl.href);releaseUrl.pathname=releaseUrl.pathname.replace(/browser-repair-dispatch$/,'browser-repair-release');
+
      const pageIndices=new Map([...pages].map((page,index)=>[page,index]));
      const contexts=repaired?repairContextOrder(pages,plan,item,digest,done,scopeComplete&&allDone):
       (function*(){for(const page of pages)for(const view of plan.viewports)yield {page,view};})();
@@ -191,6 +197,8 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
        if(repairAttempts>=configured){budgetDeferred=true;break;}
        repairAttempts++;
       }
+      let leaseBinding=null;
+      if(leasedDispatch&&!durableDispatch){failed++;break;}
       if(durableDispatch){
        try{
         if(!Number.isSafeInteger(revision)||revision<0)throw Error('dispatch_revision_invalid');
@@ -203,13 +211,30 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
          cursor?.revision!==revision+1||cursor.scope_digest!==digest||cursor.viewport_digest!==plan.digest||
          cursor.page_index!==page_index||cursor.viewport_index!==viewport_index)throw Error('dispatch_readback_unverified');
         revision=cursor.revision;
+        if(leasedDispatch){
+         const lease=ack.lease;
+         if(lease?.contract!=='mad4b.repair-dispatch-lease.v1'||!/^[a-f0-9]{64}$/.test(lease.token||'')||
+          !Number.isSafeInteger(lease.expires_at)||lease.expires_at<=Math.floor(Date.now()/1000))throw Error('repair_lease_unverified');
+         leaseBinding={generation:item.generation,dispatch_revision:revision,dispatch_token:lease.token};
+        }
        }catch{failed++;break;}
       }
       try{
        const result=await run({...options,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,
-        recheck:{key,generation:item.generation,page:raw,scope_digest:digest,viewport:view,viewport_digest:plan.digest},fetchImpl});
+        recheck:{key,generation:item.generation,page:raw,scope_digest:digest,viewport:view,viewport_digest:plan.digest,...(leaseBinding||{})},fetchImpl});
        if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt.recheck_closed===true)closed=true;}else failed++;
       }catch{failed++;}
+      finally{
+       if(leaseBinding&&!closed){
+        try{
+         const released=await fetchImpl(releaseUrl.href,{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(leaseBinding),signal:AbortSignal.timeout(30000)});
+         if(!released.ok)throw Error('repair_lease_release_failed');
+         const receipt=await released.json();
+         if(receipt.contract!=='mad4b.repair-dispatch-lease.v1'||receipt.released!==true||receipt.certifies_behavior!==false)throw Error('repair_lease_release_unverified');
+        }catch{failed++;break;}
+       }
+      }
+      if(closed&&leasedDispatch)break;
      }
      results.push({key,status:failed?'retry_required':closed?'completed':budgetDeferred?'pending_execution_budget':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,required_contexts:required,previously_observed:done.size,scope_complete:scopeComplete,...(repaired?{budget_deferred:budgetDeferred,context_attempts:repairAttempts}: {})});
      continue;

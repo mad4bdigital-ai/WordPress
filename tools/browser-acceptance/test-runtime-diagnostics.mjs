@@ -1048,3 +1048,33 @@ console.log('PASS observed filter page coverage, scope change, receipt mismatch,
  deny=true;await cycle();assert.deepEqual(seen,pages,'no browser launch without persisted dispatch');
  console.log('PASS transport failure cursor rotation, exact persisted admission and no false coverage');
 }
+
+{
+ const pages=['https://target.example/lease-a/','https://target.example/lease-b/'];
+ const view={width:1280,height:900},plan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'a'.repeat(64),viewports:[view]};
+ const scope='b'.repeat(64),token='c'.repeat(64);
+ const item={reason:'native_index_repaired',object_id:0,generation:'repair-lease',origin_pending:false,origin_acknowledged_ms:Date.now()-60000,origin_path_count:2};
+ let lease={expires_at:Math.floor(Date.now()/1000)+900},cursor,releaseFails=false;
+ const seen=[],released=[];
+ const cycle=()=>consumeRechecks({endpoint,authorization:'test',maxRepairContexts:2,fetchImpl:async(url,opts)=>{
+  if(url.includes('browser-repair-release')){
+   const p=JSON.parse(opts.body);assert.equal(p.dispatch_token,token);assert.equal(p.dispatch_revision,cursor.revision);
+   released.push(p.dispatch_revision);
+   if(releaseFails)return {ok:false};
+   lease=null;return {ok:true,json:async()=>({contract:'mad4b.repair-dispatch-lease.v1',released:true,certifies_behavior:false})};
+  }
+  if(url.includes('browser-repair-dispatch')){
+   const p=JSON.parse(opts.body);assert.equal(lease,null);
+   cursor={revision:p.expected_revision+1,scope_digest:scope,viewport_digest:plan.digest,page_index:p.page_index,viewport_index:0};
+   lease={expires_at:Math.floor(Date.now()/1000)+900};
+   return {ok:true,json:async()=>({contract:'mad4b.repair-dispatch-cursor.v1',persisted:true,certifies_behavior:false,cursor,lease:{contract:'mad4b.repair-dispatch-lease.v1',token,...lease}})};
+  }
+  return {ok:true,json:async()=>url.includes('browser-impact')?{pages,total:2,complete:true,next_cursor:null,scope_digest:scope,viewport_plan:plan}:
+   {contract:'mad4b.browser-recheck-queue.v1',repair_dispatch_contract:'mad4b.repair-dispatch-cursor.v1',repair_lease_contract:'mad4b.repair-dispatch-lease.v1',viewport_plan:plan,requests:{repair:{...item,dispatch_cursor:cursor,dispatch_lease:lease}}}};
+ },run:async opts=>{assert.equal(opts.recheck.dispatch_token,token);assert.equal(opts.recheck.dispatch_revision,cursor.revision);seen.push(opts.targetUrl);throw Error('probe_failed');}});
+ assert.equal((await cycle())[0].status,'pending_worker_lease');assert.equal(seen.length,0);
+ lease=null;assert.equal((await cycle())[0].status,'retry_required');assert.deepEqual(seen,pages);assert.deepEqual(released,[1,2]);
+ releaseFails=true;await cycle();assert.equal(seen.length,3);
+ assert.equal((await cycle())[0].status,'pending_worker_lease');assert.equal(seen.length,3);
+ console.log('PASS distributed lease respects active worker, binds receipt, releases failures and stops on ambiguous release');
+}
