@@ -94,6 +94,33 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,'sequence'=>$sequence];
         }
     }
+    /** Only typed public WP_Post objects share the native data-post-id semantics.
+     * Other providers, arbitrary arrays, users and protected posts remain unknown.
+     * Keep IDs request-local and never expose them from the observation interface. */
+    private static function public_post_result_ids($items):?array {
+        if(!is_array($items)||count($items)>1000)return null;
+        $ids=[];
+        foreach($items as $item){
+            if(!($item instanceof WP_Post)||!is_int($item->ID)||$item->ID<1||
+                $item->post_status!=='publish'||$item->post_password!==''||
+                !function_exists('is_post_publicly_viewable')||!is_post_publicly_viewable($item))return null;
+            $ids[]=$item->ID;
+        }
+        return $ids;
+    }
+
+    /** Multiset comparison: preserve duplicates and distinguish reordered results.
+     * This is evidence of data differences, not a verdict on authored injections. */
+    private static function compare_result_ids(?array $expected,?array $actual):array {
+        if($expected===null||$actual===null)return ['state'=>'UNRESOLVED','missing'=>null,'extra'=>null,'order_matches'=>null];
+        $e=array_count_values($expected);$a=array_count_values($actual);
+        $missing=0;$extra=0;
+        foreach($e as $id=>$n)$missing+=max(0,$n-($a[$id]??0));
+        foreach($a as $id=>$n)$extra+=max(0,$n-($e[$id]??0));
+        return ['state'=>$missing||$extra?'MEMBERSHIP_DIFFERS':($expected===$actual?'EXACT_SEQUENCE':'ORDER_DIFFERS'),
+            'missing'=>$missing,'extra'=>$extra,'order_matches'=>$expected===$actual];
+    }
+
     public static function query_finished($items,$query) {
         if(is_object($query)&&self::$query_results!==null){
             $previous=self::$query_results[$query]??[];
@@ -101,7 +128,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             if(($previous['state']??null)==='PENDING'){
                 $state=function_exists('is_wp_error')&&is_wp_error($items)?'QUERY_ERROR':
                     (is_array($items)?($items?'AVAILABLE':'EMPTY'):'UNRESOLVED');
-                self::$query_results[$query]=['state'=>$state,'count'=>is_array($items)?count($items):null,'cached'=>$previous['cached'],'sequence'=>$previous['sequence']];
+                self::$query_results[$query]=['state'=>$state,'count'=>is_array($items)?count($items):null,'cached'=>$previous['cached'],'sequence'=>$previous['sequence'],'public_post_ids'=>self::public_post_result_ids($items)];
             }
         }
         return $items; // never alter the provider's result
@@ -135,6 +162,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $row['state']='UNRESOLVED';
         }else{
             $row['state']='COUNT_OBSERVED';$row['sequence']=$sequence;$row['count']=$count;
+            $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
         }
         self::$listing_queries[$render]=$row;
         return $items;
@@ -151,7 +179,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         if(!is_array($row)||$row['ordinal']!==$ordinal||$row['state']!=='COUNT_OBSERVED'||
             self::query_execution_sequence($row['query'])!==$row['sequence'])return $unknown;
         return ['state'=>'COUNT_OBSERVED','count'=>$row['count'],'execution_sequence'=>$row['sequence'],
-            'render_ordinal'=>$ordinal,'certifies_behavior'=>false,'result_identity_verified'=>false];
+            'render_ordinal'=>$ordinal,'certifies_behavior'=>false,
+            'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null)];
     }
 
     /** Callers capture this token at the exact native execution they consume.

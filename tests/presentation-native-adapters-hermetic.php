@@ -22,6 +22,9 @@ namespace {
  define('ABSPATH',__DIR__);
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
  class WP_Error {}
+ class WP_Post {public $ID;public $post_status='publish';public $post_password='';public function __construct(int $id){$this->ID=$id;}}
+ function is_post_publicly_viewable($post){return $post->ID!==99;}
+
  function is_wp_error($v){return $v instanceof WP_Error;}
  function did_action($h){return ($GLOBALS['actions_ready']??true)?1:0;}
  function is_admin(){return $GLOBALS['admin']??false;}
@@ -121,6 +124,30 @@ namespace {
  $a::listing_query_consumed([],[],$render);
  check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['state']==='UNRESOLVED','count drift rejected');
  echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
+ $post1=new WP_Post(11);$post2=new WP_Post(12);$post3=new WP_Post(13);
+ $identity=static function($before,$after)use($a,$query,$render){
+   $a::listing_query_bound($query,[],$render);
+   $a::query_started($query);$a::query_finished($before,$query);
+   $a::listing_query_consumed($after,[],$render);
+   return $a::listing_query_observation($render,$a::listing_observation_ordinal($render));
+ };
+ foreach([
+   [[$post1,$post2],[$post1,$post2],'EXACT_SEQUENCE',0,0],
+   [[$post1,$post2],[$post2,$post1],'ORDER_DIFFERS',0,0],
+   [[$post1,$post2],[$post1,$post3],'MEMBERSHIP_DIFFERS',1,1],
+   [[$post1,$post2],[$post1,$post1],'MEMBERSHIP_DIFFERS',1,1],
+   [[$post1,$post1],[$post1,$post1],'EXACT_SEQUENCE',0,0],
+   [[],[],'EXACT_SEQUENCE',0,0],
+   [[new WP_Post(99)],[new WP_Post(99)],'UNRESOLVED',null,null],
+   [[(object)['ID'=>11]],[(object)['ID'=>11]],'UNRESOLVED',null,null],
+ ] as [$before,$after,$state,$missing,$extra]){
+   $r=$identity($before,$after);$d=$r['native_result_identity'];
+   check($d['state']===$state&&$d['missing']===$missing&&$d['extra']===$extra&&!$r['certifies_behavior']&&!$r['result_identity_verified'],'identity '.$state);
+   check(!array_key_exists('ids',$d),'raw identities not projected');
+ }
+ $protected=clone $post1;$protected->post_password='secret';
+ check($identity([$protected],[$protected])['native_result_identity']['state']==='UNRESOLVED','protected result not projected');
+ echo "NATIVE_LISTING_RESULT_IDENTITY: PASS 9 scenarios\n";
  $GLOBALS['admin']=true;
  check($resolve('jetengine_query_data',$binding)['data_state']==='UNRESOLVED','admin context rejected');
  echo "PRESENTATION_NATIVE_ADAPTERS: PASS WordPress data, native observed query, relation states, native visibility and integrated mandatory gates\n";
