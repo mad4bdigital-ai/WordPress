@@ -109,18 +109,18 @@ if (!function_exists('mad4b_home_term_has_local_image')) {
 }
 add_action('jet-engine/query-builder/query/after-query-setup', static function($q) {
  if (($q->query_type??'')!=='terms'||!is_array($q->final_query??null))return;
- $scope=['mad4b-home-attractions-static'=>'place_attraction','mad4b-home-zones-static'=>'zone_area'];
+ $scope=['mad4b-home-attractions-static'=>'place_attraction','mad4b-home-zones-static'=>'zone_area','mad4b-home-authorized-states-cities'=>'states_cities'];
  $role=$scope[$q->query_id??'']??null;
  if (!$role||array_values((array)($q->final_query['taxonomy']??[]))!==['destinations'])return;
  $q->final_query['_mad4b_home_featured_role']=$role;
 }, 1001);
 add_action('pre_get_terms', static function($q) {
  $role=$q->query_vars['_mad4b_home_featured_role']??null;
- if (!in_array($role,['place_attraction','zone_area'],true)||array_values((array)($q->query_vars['taxonomy']??[]))!==['destinations'])return;
+ if (!in_array($role,['place_attraction','zone_area','states_cities'],true)||array_values((array)($q->query_vars['taxonomy']??[]))!==['destinations'])return;
  // Run an unpaginated native term census with WPML's configured language policy.
  // No recursive opt-in marker on the census query.
  $probe=new WP_Term_Query(['taxonomy'=>['destinations'],'hide_empty'=>(bool)($q->query_vars['hide_empty']??false),'meta_query'=>[
-  ['key'=>'destination_type','value'=>$role,'compare'=>'='],
+  ['key'=>'destination_type','value'=>$role==='states_cities'?['state_governorate','city']:$role,'compare'=>$role==='states_cities'?'IN':'='],
   ['key'=>'destination_public_status','value'=>'1','compare'=>'='],
   ['key'=>'is_featured','value'=>['true','1'],'compare'=>'IN'],
  ]]);
@@ -265,4 +265,3 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     $context = get_queried_object();
     $q->final_query = mad4b_property_archive_scope_args($q->final_query, (array)($q->dynamic_query ?? []), $context);
 }, 1003);
-
