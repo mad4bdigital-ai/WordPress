@@ -2,6 +2,23 @@
 export function collectListingResults(maxGrids=250){
  const grids=[...document.querySelectorAll('.jet-listing-grid__items')].filter(e=>!e.closest('.slick-cloned,.swiper-slide-duplicate'));
  const integer=(value,min=0)=>typeof value==='string'&&/^(0|[1-9][0-9]*)$/.test(value)&&Number.isSafeInteger(Number(value))&&Number(value)>=min?Number(value):null;
+ const families=['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility'];
+ function parseSemantic(selectorAttrs,deltaAttrs){
+  const semantic={};
+  if(selectorAttrs.some(x=>x!=null)){
+   const [state,f,c,m]=selectorAttrs,checked=integer(c,1),mismatches=integer(m);
+   const fs=typeof f==='string'?f.split(','):[];
+   semantic.selector=['selectors_match','selector_mismatch'].includes(state)&&fs.length>0&&fs.length<=families.length&&
+    fs.every(x=>families.includes(x))&&new Set(fs).size===fs.length&&checked!==null&&checked<=1000&&mismatches!==null&&mismatches<=checked&&
+    (state==='selectors_match')===(mismatches===0)?{state,families:fs,checked,mismatches}:null;
+  }
+  if(deltaAttrs.some(x=>x!=null)){
+   const [state,m,e]=deltaAttrs,missing=integer(m),extra=integer(e);
+   semantic.delta=['exact_sequence','membership_differs','order_differs'].includes(state)&&missing!==null&&extra!==null&&
+    missing<=1000&&extra<=1000&&(state==='membership_differs')===(missing+extra>0)?{state,missing,extra}:null;
+  }
+  return semantic;
+ }
  const rows=[];
  for(const grid of grids.slice(0,maxGrids)){
   const queryId=integer(grid.getAttribute('data-query-id'),1);
@@ -36,12 +53,25 @@ export function collectListingResults(maxGrids=250){
        page>1000000||pages>1000000||count===null||!['result','static'].includes(kind))fragmentInvalid++;
     else if(!fragments.has(token)&&fragments.size>=250)fragmentOverflow=true;
     else{
-     if(!fragments.has(token))fragments.set(token,{ordinal:fragments.size+1,page,query,pages,runs:0,marker_conflicts:0,result_count:0,static_count:0,identity_qualified_count:0,identity_mismatch_count:0,counts:new Set()});
+     if(!fragments.has(token))fragments.set(token,{ordinal:fragments.size+1,page,query,pages,runs:0,marker_conflicts:0,result_count:0,static_count:0,identity_qualified_count:0,identity_mismatch_count:0,counts:new Set(),semanticCount:0,semanticBound:0,semanticConflict:false,semanticSignature:null,semanticReceipt:null});
      fragment=fragments.get(token);
      if(previousFragment!==token)fragment.runs++;
      if(fragment.page!==page||fragment.query!==query||fragment.pages!==pages)fragment.marker_conflicts++;
      fragment.counts.add(count);
      if(kind==='result')fragment.result_count++;else fragment.static_count++;
+     if(kind==='result'){
+      const selector=['state','families','checked','mismatches'].map(k=>item.getAttribute('data-mad4b-fragment-selector-'+k));
+      const delta=['state','missing','extra'].map(k=>item.getAttribute('data-mad4b-fragment-delta-'+k));
+      const qc=item.getAttribute('data-mad4b-fragment-query-count');
+      if(qc!==null||selector.some(v=>v!=null)||delta.some(v=>v!=null)){
+       const signature=JSON.stringify([qc,...selector,...delta]);
+       if(fragment.semanticCount&&signature!==fragment.semanticSignature)fragment.semanticConflict=true;
+       fragment.semanticCount++;
+       fragment.semanticSignature=signature;
+       fragment.semanticReceipt={query_count:integer(qc),...parseSemantic(selector,delta)};
+       if(item.getAttribute('data-mad4b-listing-semantic-bound')==='1'&&item.getAttribute('data-mad4b-listing-identity-kind')==='post')fragment.semanticBound++;
+      }
+     }
     }
    }
    previousFragment=fragment?token:null;
@@ -59,7 +89,7 @@ export function collectListingResults(maxGrids=250){
 
    if(kind==='result'){
     results++;
-    if(item.getAttribute('data-mad4b-listing-semantic-bound')==='1')semanticBound++;
+    if(item.getAttribute('data-mad4b-listing-semantic-bound')==='1'&&item.getAttribute('data-mad4b-listing-identity-kind')==='post')semanticBound++;
     const position=integer(item.getAttribute('data-mad4b-listing-result-position'),1);
     const kind=item.getAttribute('data-mad4b-listing-identity-kind');
     const expectedId=integer(item.getAttribute('data-mad4b-listing-expected-object'),1);
@@ -82,20 +112,7 @@ export function collectListingResults(maxGrids=250){
   }
   const selectorAttrs=['state','families','checked','mismatches'].map(k=>grid.getAttribute('data-mad4b-query-selector-'+k));
   const deltaAttrs=['state','missing','extra'].map(k=>grid.getAttribute('data-mad4b-query-native-page-'+k));
-  const semantic={};
-  const families=['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility'];
-  if(selectorAttrs.some(x=>x!=null)){
-   const [state,f,c,m]=selectorAttrs,checked=integer(c,1),mismatches=integer(m);
-   const fs=typeof f==='string'?f.split(','):[];
-   semantic.selector=['selectors_match','selector_mismatch'].includes(state)&&fs.length>0&&fs.length<=families.length&&
-    fs.every(x=>families.includes(x))&&new Set(fs).size===fs.length&&checked!==null&&checked<=1000&&mismatches!==null&&mismatches<=checked&&
-    (state==='selectors_match')===(mismatches===0)?{state,families:fs,checked,mismatches}:null;
-  }
-  if(deltaAttrs.some(x=>x!=null)){
-   const [state,m,e]=deltaAttrs,missing=integer(m),extra=integer(e);
-   semantic.delta=['exact_sequence','membership_differs','order_differs'].includes(state)&&missing!==null&&extra!==null&&
-    missing<=1000&&extra<=1000&&(state==='membership_differs')===(missing+extra>0)?{state,missing,extra}:null;
-  }
+  const semantic=parseSemantic(selectorAttrs,deltaAttrs);
   if(Object.keys(semantic).length)semantic.bound_items=semanticBound;
   rows.push({ordinal:rows.length+1,query_id:queryId,marker_query_id:markerId,query_count:expected,
    loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
@@ -105,7 +122,7 @@ export function collectListingResults(maxGrids=250){
     item_pages:[...itemPages].sort((a,b)=>a-b),unmarked_items:unmarkedPages,
     ...(batches.size<=250?{batches:[...batches.values()].sort((a,b)=>a.page-b.page).map(({counts,...b})=>({...b,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}:{})},
    ...(fragmentMarked?{fragment_context:{marked_items:fragmentMarked,invalid_items:fragmentInvalid,complete:!fragmentOverflow,
-    groups:[...fragments.values()].map(({counts,...f})=>({...f,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}}:{}),
+    groups:[...fragments.values()].map(({counts,semanticCount,semanticBound,semanticConflict,semanticSignature,semanticReceipt,...f})=>({...f,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1,...(semanticCount?{semantic:{marked_items:semanticCount,bound_items:semanticBound,conflict:semanticConflict,query_count:semanticConflict?null:semanticReceipt.query_count,selector:semanticConflict?null:semanticReceipt.selector??null,delta:semanticConflict?null:semanticReceipt.delta??null}}:{})}))}}:{}),
    ...(Object.keys(semantic).length?{semantic}:{}),
    empty_marker:grid.classList.contains('jet-listing-not-found'),
    pagination:{native_page:integer(grid.getAttribute('data-mad4b-native-page'),1),native_pages:integer(grid.getAttribute('data-mad4b-native-pages'),1),
@@ -205,4 +222,21 @@ export function compareListingFragments(row,settled=true){
  const batches=row.page_context?.batches;
  if(!Array.isArray(batches)||!batches.some(b=>b.page===base)||batches.some(b=>b.page!==base&&!f.groups.some(g=>g.page===b.page&&g.result_count===b.result_count&&g.static_count===b.static_count))||f.groups.some(g=>!batches.some(b=>g.page===b.page&&g.result_count===b.result_count&&g.static_count===b.static_count)))uncertain=true;
  return uncertain||!f.groups.length?'unknown':'passed';
+}
+
+// Each direct fragment is a locally bound native page. No transport scope or
+// cumulative database proof is implied by this diagnostic.
+export function compareListingFragmentSemantics(row,settled=true){
+ const f=row.fragment_context;
+ if(!f)return 'not_observed';
+ if(compareListingFragments(row,settled)!=='passed')return 'unknown';
+ let uncertain=false,failed=false;
+ for(const g of f.groups){
+  const s=g.semantic;
+  if(!s||s.conflict||s.marked_items!==g.result_count||s.bound_items!==g.result_count||s.query_count!==g.result_count){uncertain=true;continue;}
+  if(!s.selector||s.selector.checked!==g.result_count)uncertain=true;
+  else if(s.selector.mismatches)failed=true;
+  if(!s.delta||s.delta.state!=='exact_sequence'||s.delta.missing||s.delta.extra)uncertain=true;
+ }
+ return failed?'failed':uncertain?'unknown':'passed';
 }

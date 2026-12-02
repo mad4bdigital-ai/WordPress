@@ -297,3 +297,31 @@ This increment covers the verified JetSmartFilters replace/append
 transport. Direct JetEngine load-more fragments still have local
 structural correlation only; no complete database result universe,
 arbitrary predicates or production POST authorization is certified.
+
+### Direct JetEngine load-more fragment semantics
+
+Run seed-direct-load-more.php with the base seed-ids.json in the isolated
+WordPress root and save its output to direct-ids.json. Install
+direct-load-more-fault.php only in the isolated MU directory. Run
+test-native-direct-load-more-e2e.mjs with MAD4B_ISOLATED_NATIVE_FIXTURE=1
+and MAD4B_FIXTURE_DIRECT_MANIFEST pointing to that manifest.
+The native provider sends a POST to the fixture page itself, with
+jet_engine_ajax and listing_load_more, and a native document/query
+reference. The test narrowly permits only this fixture route and
+checks actual response HTML against the added DOM markers. No
+production POST permission is changed.
+
+The direct handler bypasses the usual renderer listing_query_id
+assignment. Only in the native load-more consumer path, an absent
+renderer ID may be resolved from the native validated custom query
+settings, and must equal the bound query and native request ID.
+The observed page still must match the renderer page, exact execution,
+count and public result sequence. Semantic receipts travel on result
+items and are checked for completeness and consistency per fragment.
+The test verifies two successive pages, a second-page substitution,
+and late marker drift. The browser packet normalizer independently
+recomputes the local fragment verdict. This is not a proof of direct
+transport generation or cumulative query scope in production; the
+runtime observer still needs a native direct transport correlation
+contract. No complete result universe or production authorization
+is certified.

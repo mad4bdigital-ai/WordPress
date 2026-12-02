@@ -409,6 +409,28 @@ $bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['frag
 expect($c::normalize_component_observation($bad)===null,'fragment count conservation');
 $bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['token']='private-token';
 expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private-token'),'raw token excluded');
+$sf=$fragment;
+$sf['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['semantic']=[
+ 'marked_items'=>1,'bound_items'=>1,'conflict'=>false,'query_count'=>1,
+ 'selector'=>['state'=>'selectors_match','families'=>['post_type'],'checked'=>1,'mismatches'=>0,'private'=>'never-export'],
+ 'delta'=>['state'=>'exact_sequence','missing'=>0,'extra'=>0]];
+$sf['checks'][]=array_replace($sf['checks'][1],['kind'=>'native_listing_fragment_semantic_integrity','status'=>'passed']);
+$r=$c::normalize_component_observation($sf)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['fragment_context']['semantic_status']==='passed','bound local fragment semantics');
+expect(!str_contains(json_encode($r),'never-export'),'fragment receipt privacy');
+foreach([
+ ['bound_items',0,'unknown'],
+ ['selector',['state'=>'selector_mismatch','families'=>['post_type'],'checked'=>1,'mismatches'=>1],'failed'],
+ ['delta',['state'=>'order_differs','missing'=>0,'extra'=>0],'unknown'],
+ ['selector',null,'unknown']
+] as [$field,$value,$expected]){
+ $bad=$sf;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['semantic'][$field]=$value;
+ $r=$c::normalize_component_observation($bad)['listing_results'];
+ expect(!$r['complete']&&$r['groups'][0]['fragment_context']['semantic_status']===$expected,'independent fragment semantic verdict '.$field);
+}
+$bad=$sf;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['semantic']['marked_items']=2;
+expect($c::normalize_component_observation($bad)===null,'impossible semantic fragment marker count');
+echo "PRESENTATION_NATIVE_FRAGMENT_SEMANTICS: PASS bound local receipt, mismatch, missing marker, privacy\n";
 echo "PRESENTATION_NATIVE_FRAGMENT_INTEGRITY: PASS server parity, forged verdicts, counts and privacy\n";
 
 $rules=$packet;

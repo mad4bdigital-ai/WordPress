@@ -485,8 +485,28 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         $status='unknown';
         if($settled&&$raw['complete']&&!$raw['invalid_items']&&$row['query_id']!==null&&$row['query_id']===$row['marker_query_id'])
             $status=$failed?'failed':($uncertain||!$groups?'unknown':'passed');
+        $semantic_failed=false;$semantic_unknown=false;
+        foreach($groups as $i=>&$g){
+            $sem=$raw['groups'][$i]['semantic']??null;
+            if($sem===null){$semantic_unknown=true;continue;}
+            if(!is_array($sem)||!is_bool($sem['conflict']??null)||!is_int($sem['marked_items']??null)||
+                $sem['marked_items']<1||$sem['marked_items']>$g['result_count']||
+                !is_int($sem['bound_items']??null)||$sem['bound_items']>$sem['marked_items']||
+                !array_key_exists('query_count',$sem)||($sem['query_count']!==null&&(!is_int($sem['query_count'])||$sem['query_count']<0))||
+                !array_key_exists('selector',$sem)||!array_key_exists('delta',$sem))return null;
+            if($sem['conflict']&&($sem['query_count']!==null||$sem['selector']!==null||$sem['delta']!==null))return null;
+            $receipt=self::normalize_listing_semantic($sem,$g+['query_count'=>$sem['query_count']],
+                $status==='passed'&&!$sem['conflict']&&$sem['marked_items']===$g['result_count']?'passed':'unknown','single_page');
+            if($receipt===null)return null;
+            $g['semantic']=['marked_items'=>$sem['marked_items'],'conflict'=>$sem['conflict'],'query_count'=>$sem['query_count']]+$receipt;
+            if($receipt['selector_status']==='failed')$semantic_failed=true;
+            elseif($receipt['selector_status']!=='passed')$semantic_unknown=true;
+            if($receipt['delta_status']!=='passed')$semantic_unknown=true;
+        }
+        unset($g);
+        $semantic_status=$status!=='passed'?'unknown':($semantic_failed?'failed':($semantic_unknown?'unknown':'passed'));
         return ['marked_items'=>$raw['marked_items'],'invalid_items'=>$raw['invalid_items'],'complete'=>$raw['complete'],
-            'groups'=>$groups,'status'=>$status,'certifies_cumulative_scope'=>false,'certifies_filter_generation'=>false];
+            'groups'=>$groups,'status'=>$status,'semantic_status'=>$semantic_status,'certifies_cumulative_scope'=>false,'certifies_filter_generation'=>false];
     }
 
     private static function normalize_listing_semantic($raw,array $row,string $identity,string $page_state):?array {
@@ -536,7 +556,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
             !is_array($raw['groups']??null)||!array_is_list($raw['groups'])||count($raw['groups'])>250)return null;
         $groups=[];$complete=$raw['complete'];
-        $observed=[];$identities=[];$paginations=[];$fragments=[];$lazy_checks=[];$selectors=[];$deltas=[];
+        $observed=[];$identities=[];$paginations=[];$fragments=[];$fragment_semantics=[];$lazy_checks=[];$selectors=[];$deltas=[];
         foreach($checks as $check){
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_loop_count_parity')
                 $observed[$check['component']??''][]=$check['status']??null;
@@ -544,6 +564,8 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 $identities[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_pagination_parity')
                 $paginations[$check['component']??''][]=$check['status']??null;
+            if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_fragment_semantic_integrity')
+                $fragment_semantics[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_fragment_integrity')
                 $fragments[$check['component']??''][]=$check['status']??null;
             if(($check['channel']??null)==='listing'&&($check['kind']??null)==='native_listing_selector_integrity')
@@ -669,7 +691,12 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 if($fragment===null)return null;
                 $clean['fragment_context']=$fragment;
                 if(($fragments[$component]??[])!==[$fragment['status']])$complete=false;
-            }elseif(isset($fragments[$component]))$complete=false;
+                // Legacy structural packets remain readable; a new semantic
+                // receipt or diagnostic must agree with independent readback.
+                if(isset($fragment_semantics[$component])||array_filter($fragment['groups'],static fn($g)=>isset($g['semantic'])))
+                    if(($fragment_semantics[$component]??[])!==[$fragment['semantic_status']])$complete=false;
+            }elseif(isset($fragments[$component])||isset($fragment_semantics[$component]))$complete=false;
+            unset($fragment_semantics[$component]);
             if(array_key_exists('semantic',$row)){
                 $semantic=self::normalize_listing_semantic($row['semantic'],$clean,$identity,$page_state);
                 if($semantic===null)return null;
@@ -680,7 +707,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             unset($selectors[$component],$deltas[$component]);
             $groups[]=$clean+['status'=>$status,'identity_status'=>$identity,'pagination_status'=>$pagination];
         }
-        if($selectors||$deltas)$complete=false;
+        if($selectors||$deltas||$fragment_semantics)$complete=false;
         return ['contract'=>'mad4b.listing-result-observation.v1','complete'=>$complete,'settled'=>$raw['settled'],
             'groups'=>$groups,'initial'=>$initial,'lazy'=>$lazy,'certifies_result_semantics'=>false];
     }

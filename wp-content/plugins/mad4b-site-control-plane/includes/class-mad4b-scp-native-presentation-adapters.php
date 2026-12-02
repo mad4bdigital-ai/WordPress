@@ -454,7 +454,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         ];
     }
 
-    public static function listing_query_consumed($items,$settings,$render) {
+    public static function listing_query_consumed($items,$settings,$render,bool $native_fragment=false) {
         if(self::$listing_queries===null||!is_object($render)||!isset(self::$listing_queries[$render]))return $items;
         $row=self::$listing_queries[$render];
         if($row['state']!=='PENDING'){
@@ -466,6 +466,13 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         $request=$render->query_vars['request']??[];
         $request_id=filter_var($request['query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         $listing_id=filter_var($render->listing_query_id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        // The validated direct load-more handler bypasses render(), which
+        // normally sets listing_query_id. Accept only the exact native
+        // custom-query settings supplied to this consumer in that path.
+        if($native_fragment&&($render->listing_query_id??null)===null&&
+            in_array($settings['custom_query']??null,['yes',true,1,'1'],true)){
+            $listing_id=filter_var($settings['custom_query_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        }
         // Pagination/helpers may execute the same object more than once.
         // Such evidence is ambiguous; even equal counts cannot identify it.
         if($sequence!==$row['start_sequence']+1||

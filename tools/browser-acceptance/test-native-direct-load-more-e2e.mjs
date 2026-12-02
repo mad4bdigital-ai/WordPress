@@ -1,0 +1,77 @@
+/** Direct native JetEngine loading; fixture-only HTTP admission. */
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+import {collectListingResults,compareListingFragments,compareListingFragmentSemantics} from './listing-result-observation.mjs';
+if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
+const {chromium}=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
+const seed=JSON.parse(await readFile(process.env.MAD4B_FIXTURE_DIRECT_MANIFEST,'utf8'));
+const url=new URL(seed.direct_url);
+assert.equal(url.origin,'https://fixture.example.test');
+assert.equal(url.pathname,'/p1-direct-load-more/');
+const browser=await chromium.launch({headless:true});
+try{
+ for(const fault of [false,true]){
+  const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false});
+  await context.routeWebSocket('**/*',s=>s.close());
+  const requests=[],errors=[];
+  await context.route('**/*',route=>{
+   const r=route.request(),u=new URL(r.url());
+   if(u.origin!==url.origin)return route.abort();
+   if(['GET','HEAD'].includes(r.method()))return route.continue();
+   const f=new URLSearchParams(r.postData()??'');
+   const exactly=(key,value)=>f.getAll(key).length===1&&f.get(key)===String(value);
+   if(r.method()!=='POST'||r.resourceType()!=='xhr'||u.pathname!==url.pathname||
+    !exactly('action','jet_engine_ajax')||!exactly('handler','listing_load_more')||
+    !exactly('query[custom_query_id]',seed.query)||!exactly('page_settings[queried_id]',seed.direct_page+'|WP_Post')||!exactly('page_settings[element_id]','ab11112')||
+    !['2','3'].includes(f.get('page_settings[page]'))||f.getAll('page_settings[page]').length!==1)return route.abort();
+   requests.push(Number(f.get('page_settings[page]')));
+   if(fault&&requests.length===1)u.searchParams.set('fixture_direct_fault','1');
+   return route.continue({url:u.href});
+  });
+  const page=await context.newPage();page.setDefaultTimeout(12000);
+  page.on('pageerror',e=>errors.push(e.name));
+  assert.equal((await page.goto(url.href,{waitUntil:'domcontentloaded'})).status(),200);
+  const items=page.locator('.jet-listing-grid__items > .jet-listing-grid__item');
+  const fields=['data-mad4b-listing-fragment','data-mad4b-listing-item-page','data-mad4b-listing-item-query',
+   'data-mad4b-listing-fragment-pages','data-mad4b-listing-semantic-bound','data-mad4b-fragment-query-count',
+   'data-mad4b-fragment-selector-state','data-mad4b-fragment-selector-families','data-mad4b-fragment-selector-checked',
+   'data-mad4b-fragment-selector-mismatches','data-mad4b-fragment-delta-state','data-mad4b-fragment-delta-missing',
+   'data-mad4b-fragment-delta-extra','data-post-id','data-mad4b-listing-expected-object','data-mad4b-listing-identity-kind'];
+  const read=()=>items.evaluateAll((ns,fs)=>ns.map(n=>fs.map(f=>n.getAttribute(f))),fields);
+  let previous=await read();assert.equal(previous.length,2);
+  for(const [pageNo,total] of [[2,4],[3,5]]){
+   const pending=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===url.pathname);
+   await page.getByText('More native results',{exact:true}).click();
+   const res=await pending;assert.equal(res.status(),200);
+   const body=await res.json();assert.equal(body.success,true);assert.equal(typeof body.data.html,'string');
+   await page.waitForFunction(n=>document.querySelectorAll('.jet-listing-grid__items > .jet-listing-grid__item').length===n,total);
+   const actual=await read();
+   assert.deepEqual(actual.slice(0,previous.length),previous);
+   const receipt=await page.evaluate(({html,fields})=>{
+    const t=document.createElement('template');t.innerHTML=html;
+    return [...t.content.querySelectorAll('.jet-listing-grid__item')].map(n=>fields.map(f=>n.getAttribute(f)));
+   },{html:body.data.html,fields});
+   assert.deepEqual(actual.slice(previous.length),receipt);
+   previous=actual;
+   const row=(await page.evaluate(collectListingResults)).groups[0];
+   assert.equal(compareListingFragments(row),'passed');
+   assert.equal(compareListingFragmentSemantics(row),fault?'failed':'passed');
+   const g=row.fragment_context.groups.at(-1);
+   assert.equal(g.page,pageNo);assert.equal(g.semantic.bound_items,g.result_count);
+   assert.equal(g.semantic.selector.mismatches,fault&&pageNo===2?1:0);
+   console.log(JSON.stringify({fault,page:pageNo,results:g.result_count,structural:'passed',semantic:compareListingFragmentSemantics(row)}));
+  }
+  assert.deepEqual(requests,[2,3]);assert.deepEqual(errors,[]);
+  if(!fault){
+   const second=items.nth(2);
+   await second.evaluate(n=>n.removeAttribute('data-mad4b-listing-semantic-bound'));
+   assert.equal(compareListingFragmentSemantics((await page.evaluate(collectListingResults)).groups[0]),'unknown');
+   await second.evaluate(n=>n.setAttribute('data-mad4b-listing-semantic-bound','1'));
+   await second.evaluate(n=>n.setAttribute('data-mad4b-fragment-selector-mismatches','1'));
+   assert.equal(compareListingFragmentSemantics((await page.evaluate(collectListingResults)).groups[0]),'unknown');
+  }
+  await context.close();
+ }
+ console.log('DIRECT_NATIVE_LOAD_MORE_E2E: PASS actual response/DOM, local semantic fault and marker conflict');
+}finally{await browser.close();}

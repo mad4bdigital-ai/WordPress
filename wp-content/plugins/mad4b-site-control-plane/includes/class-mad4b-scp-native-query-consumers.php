@@ -54,7 +54,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
     }
 
     public static function consume($items,$settings,$renderer) {
-        return MAD4B_SCP_Native_Presentation_Adapters::listing_query_consumed($items,$settings,$renderer);
+        return MAD4B_SCP_Native_Presentation_Adapters::listing_query_consumed($items,$settings,$renderer,self::$load_more);
     }
 
     /** Preserve legacy count markers only for exact, settled native binding.
@@ -140,6 +140,13 @@ final class MAD4B_SCP_Native_Query_Consumers {
         try {$batch=bin2hex(random_bytes(16));}catch(Throwable $e){return;}
         self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page,'query_id'=>$receipt['query_id'],
             'fragment'=>['batch'=>$batch,'pages'=>$pages,'sequence'=>$receipt['execution_sequence']]];
+        if($receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
+            $loop=self::$loops[$renderer];
+            $loop['semantic_sequence']=$receipt['execution_sequence'];
+            $loop['fragment_semantic']=['query_count'=>$receipt['count'],
+                'selector'=>$receipt['selector_observation']??null,'delta'=>$receipt['native_page_delta']??null];
+            self::$loops[$renderer]=$loop;
+        }
     }
 
     /** The native listing loop may intentionally transform the query result.
@@ -296,6 +303,21 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 if($actual===$expected&&!empty($loop['semantic_bound'])&&
                     MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])===$loop['semantic_sequence'])
                     $attributes['data-mad4b-listing-semantic-bound']='1';
+                if($fragment!==null&&isset($attributes['data-mad4b-listing-semantic-bound'],$loop['fragment_semantic'])){
+                    $sem=$loop['fragment_semantic'];$s=$sem['selector'];$d=$sem['delta'];
+                    $attributes['data-mad4b-fragment-query-count']=(string)$sem['query_count'];
+                    if(is_array($s)&&in_array($s['state'],['SELECTORS_MATCH','SELECTOR_MISMATCH'],true)&&$s['checked_items']===$sem['query_count']){
+                        $attributes['data-mad4b-fragment-selector-state']=strtolower($s['state']);
+                        $attributes['data-mad4b-fragment-selector-families']=implode(',',array_intersect($s['selectors'],['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility']));
+                        $attributes['data-mad4b-fragment-selector-checked']=(string)$s['checked_items'];
+                        $attributes['data-mad4b-fragment-selector-mismatches']=(string)$s['mismatched_items'];
+                    }
+                    if(is_array($d)&&in_array($d['state'],['EXACT_SEQUENCE','MEMBERSHIP_DIFFERS','ORDER_DIFFERS'],true)){
+                        $attributes['data-mad4b-fragment-delta-state']=strtolower($d['state']);
+                        $attributes['data-mad4b-fragment-delta-missing']=(string)$d['missing'];
+                        $attributes['data-mad4b-fragment-delta-extra']=(string)$d['extra'];
+                    }
+                }
             }
         }
         return $attributes;

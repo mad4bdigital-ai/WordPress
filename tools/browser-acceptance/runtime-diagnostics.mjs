@@ -5,7 +5,7 @@ import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus, filterSemanticCoverageStatus} from './filter-event-observation.mjs';
-import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments, compareListingSelectors, compareListingNativePage } from './listing-result-observation.mjs';
+import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments, compareListingSelectors, compareListingNativePage, compareListingFragmentSemantics } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
 export function diagnosticAccumulator(page,device){
@@ -252,6 +252,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
    for(const [kind,verdict] of [['native_listing_selector_integrity',compareListingSelectors(row,settled)],['native_listing_page_delta',compareListingNativePage(row,settled)]]){
     if(verdict!=='not_observed')out.add('listing',kind,'query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,verdict);
    }
+   const fragmentSemantic=compareListingFragmentSemantics(row,settled);
+   if(fragmentSemantic!=='not_observed')out.add('listing','native_listing_fragment_semantic_integrity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,fragmentSemantic);
    const fragment=compareListingFragments(row,settled);
    if(fragment!=='not_observed')out.add('listing','native_listing_fragment_integrity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,fragment);
    const pagination=compareListingPagination(row,initial);
