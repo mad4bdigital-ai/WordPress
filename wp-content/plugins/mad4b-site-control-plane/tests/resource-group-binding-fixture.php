@@ -110,6 +110,11 @@ $j->init();
 $j->components->register_components();
 $j->components->init_components();
 check(isset($j->cpt->data,$j->taxonomies->data),'native JetEngine providers loaded');
+if($jfbLoader){
+ jet_form_builder()->init_plugin();
+ check(is_object(\JFB_Modules\Jet_Style\Style_Manager::instance()->get_manager()),'JetFormBuilder native style manager initialized');
+ check(is_object(jet_form_builder()->form_handler),'native JetFormBuilder handler available before resource operations');
+}
 $base='/package/includes/adapters/';
 foreach(array('schema','plan','executor') as $n)require_once $base.'class-mad4b-scp-jetengine-definition-'.$n.'.php';
 $m=\Jet_Engine\Query_Builder\Manager::instance();
@@ -1237,8 +1242,7 @@ check(MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt)['state']==
 
 if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php')){
  check($jfbLoader!==null,'JetFormBuilder framework registered before native initialization');
- jet_form_builder()->init_plugin();
- check(is_object(\JFB_Modules\Jet_Style\Style_Manager::instance()->get_manager()),'JetFormBuilder native style manager initialized');
+ check(is_object(jet_form_builder()->form_handler),'JetFormBuilder native handler remains initialized');
  jet_form_builder()->actions->register_action_types();
  $native=jet_form_builder()->actions->get_actions();
  check(count($native)>0,'actual JFB action registry populated');
