@@ -366,6 +366,43 @@
             "executed_new_scenarios": 0
           },
           "next_action": "Execute admitted PHP fixture against this source; record actual results; then review new source blob under existing controls. Do not update governance coverage or infer authorization until evidence is available."
+        },
+        {
+          "candidate_sha": "e034378476192a5b921d3b3186e221f2b41ec286",
+          "scope": "Five-axis source review and atomic single-observation lease fix; source-only verification",
+          "changed_paths": [
+            "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+            "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+            "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+          ],
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+              "sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+              "sha": "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php",
+              "sha": "9ae46b7ee073aa40b5cf52c616be6d6c5e9f9c12"
+            }
+          ],
+          "source_review": {
+            "finding": "Separate get_option reads could combine timing metadata from first record with validity and expiry from second record; possible diagnostic inconsistency during concurrent update or option filtering.",
+            "fix": "Canonical lease status optionally returns typed timestamps from its single record. Default shape unchanged; consumer requests diagnostics and no longer separately reads the lock. No change to authorization, acquisition, renewal, CAS or release policy.",
+            "checks": {
+              "default_status_unchanged": true,
+              "single_read_opt_in": true,
+              "changing_read_fixture": true,
+              "original_shape_fixture": true
+            },
+            "review_skill": "https://github.com/addyosmani/agent-skills/blob/main/skills/code-review-and-quality/SKILL.md"
+          },
+          "tests": "Added changing-read and original default-shape regression checks; not executed in this turn.",
+          "blocker": "Fresh CI runs absent at last observed head; runtime evidence not obtained. Do not certify exact source coverage.",
+          "next_action": "Run isolated existing and new fixtures on exact candidate; review both modified source blobs under existing controls; re-evaluate readiness and release package eligibility."
         }
       ],
       "blocker": null,
