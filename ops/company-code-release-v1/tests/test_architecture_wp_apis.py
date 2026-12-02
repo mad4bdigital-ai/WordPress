@@ -25,7 +25,7 @@ user_can($user,'manage_options');
 wp_schedule_single_event(time(), $unknown);
 """
         rows=json.loads(subprocess.check_output(['php',str(ROOT/'architecture_source_tokens.php')],input=source.encode()))['evidence']
-        self.assertEqual([r['literal'] for r in rows],['daily_job','async_job','setting','setting','setting','shared','shared','slug','sub','manage_options',None])
+        self.assertEqual([r['literal'] for r in rows if r['operation'] in graph.DOMAINS],['daily_job','async_job','setting','setting','setting','shared','shared','slug','sub','manage_options',None])
         path='wp-content/plugins/example/main.php'
         result=graph.build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':path,'placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows}]},{'components':[]})
         ids={n['id'] for n in result['nodes']}

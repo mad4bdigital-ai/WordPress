@@ -36,4 +36,35 @@ def analyze(graph, changed=()):
     while queue:
         for dependent in sorted(reverse[queue.popleft()]):
             if dependent not in impacted: impacted.add(dependent); queue.append(dependent)
-    return {'contract':'mad4b.architecture.impact.v1','source_commit':graph['source_commit'],'cycles':sorted(g for g in groups if len(g)>1 or g[0] in forward[g[0]]),'impacted':sorted(impacted),'dependency_count':sum(map(len,forward.values())),'coverage_complete':False,'transfer_authorized':False}
+    # Keep candidate propagation separate from declared dependency guarantees.
+    candidate_reverse={n:set(reverse[n]) for n in ids}
+    candidate_count=0
+    for e in graph['edges']:
+        if e['relation'] not in ('CALLS_CANDIDATE','LOADS_CANDIDATE'): continue
+        if e.get('evidence',{}).get('source_role')=='TEST_CANDIDATE': continue
+        a,b=e['source'],e['target']
+        if a not in ids or b not in ids: raise ValueError('DANGLING_CANDIDATE_DEPENDENCY')
+        if a!=b:
+            candidate_reverse[b].add(a); candidate_count+=1
+    candidate_impacted=set(changed); queue=deque(sorted(changed))
+    while queue:
+        for dependent in sorted(candidate_reverse[queue.popleft()]):
+            if dependent not in candidate_impacted:
+                candidate_impacted.add(dependent); queue.append(dependent)
+    # Condensation graph: provider groups precede their dependent groups.
+    group_index={member:i for i,g in enumerate(groups) for member in g}
+    prerequisites={i:set() for i in range(len(groups))}
+    dependents={i:set() for i in range(len(groups))}
+    for a,targets in forward.items():
+        for b in targets:
+            u,v=group_index[a],group_index[b]
+            if u!=v: prerequisites[u].add(v); dependents[v].add(u)
+    import heapq
+    ready=[(tuple(groups[i]),i) for i,p in prerequisites.items() if not p]
+    heapq.heapify(ready); ordered=[]
+    while ready:
+        _,i=heapq.heappop(ready); ordered.append(groups[i])
+        for d in dependents[i]:
+            prerequisites[d].discard(i)
+            if not prerequisites[d]: heapq.heappush(ready,(tuple(groups[d]),d))
+    return {'candidate_impacted':sorted(candidate_impacted),'candidate_dependency_count':candidate_count,'declared_dependency_order':ordered,'contract':'mad4b.architecture.impact.v1' ,'source_commit':graph['source_commit'],'cycles':sorted(g for g in groups if len(g)>1 or g[0] in forward[g[0]]),'impacted':sorted(impacted),'dependency_count':sum(map(len,forward.values())),'coverage_complete':False,'transfer_authorized':False}
