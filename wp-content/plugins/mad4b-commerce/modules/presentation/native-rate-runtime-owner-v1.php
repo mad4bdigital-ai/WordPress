@@ -159,3 +159,59 @@ if (!function_exists('mad4b_commerce_native_tour_card_price_tags_ensure_v1')) {
  }
 }
 add_action('plugins_loaded','mad4b_commerce_native_tour_card_price_tags_ensure_v1',17);
+
+/** Read-only JetEngine adapter for the canonical BookingExperience stay plan.
+ * Register alongside the existing native presentation owner. A legacy macro
+ * remains authoritative when already registered. Never compute a second plan,
+ * enable checkout, or turn an empty plan into an unrestricted posts query. */
+if (!function_exists('mad4b_native_rate_accommodation_ids_v1')) {
+ function mad4b_native_rate_accommodation_ids_v1(): string {
+  $empty=(string)PHP_INT_MAX;
+  if(!function_exists('jet_engine')||!function_exists('BookingExperience\\tour_stay_rate_plan'))return $empty;
+  try {
+   $engine=jet_engine();
+   $macros=$engine->listings->macros??null;
+   $object=is_object($macros)&&is_callable([$macros,'get_macros_object'])?$macros->get_macros_object():null;
+   if(!$object instanceof WP_Post){
+    $data=$engine->listings->data??null;
+    $object=is_object($data)&&is_callable([$data,'get_current_object'])?$data->get_current_object():null;
+   }
+   if(!$object instanceof WP_Post||$object->post_type!=='tour-rates'||$object->ID<1||
+      get_post_type($object->ID)!=='tour-rates'||get_post_status($object->ID)!=='publish'||
+      (string)get_post_meta($object->ID,'has_properties',true)==='0'||
+      (function_exists('service_channel_allowed')&&!service_channel_allowed('properties','tour_component')))return $empty;
+   $plan=\BookingExperience\tour_stay_rate_plan((int)$object->ID);
+   if(is_wp_error($plan)||!is_array($plan)||!is_string($plan['mode']??null))return $empty;
+   $ids=[];
+   if($plan['mode']==='simple_or'){
+    if(!is_array($plan['properties']??null))return $empty;
+    $ids=$plan['properties'];
+   }
+   $stages=$plan['stages']??[];
+   if(!is_array($stages))return $empty;
+   foreach($stages as $stage){
+    if(!is_array($stage)||!is_array($stage['properties']??null))return $empty;
+    $ids=array_merge($ids,$stage['properties']);
+   }
+   $valid=[];
+   foreach($ids as $id){
+    if(!is_int($id)&&!is_string($id))return $empty;
+    $id=filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if($id===false)return $empty;
+    if(get_post_type($id)==='properties'&&get_post_status($id)==='publish')$valid[$id]=true;
+   }
+   return $valid?implode(',',array_keys($valid)):$empty;
+  }catch(Throwable $e){return $empty;}
+ }
+}
+if (!function_exists('mad4b_native_rate_accommodation_macro_v1')) {
+ function mad4b_native_rate_accommodation_macro_v1($macros) {
+  if(!is_array($macros)||array_key_exists('tour_rate_accommodation_ids',$macros))return $macros;
+  $macros['tour_rate_accommodation_ids']=[
+   'label'=>'Tour Rate eligible accommodation IDs',
+   'cb'=>'mad4b_native_rate_accommodation_ids_v1',
+  ];
+  return $macros;
+ }
+}
+add_filter('jet-engine/listings/macros-list','mad4b_native_rate_accommodation_macro_v1',100);
