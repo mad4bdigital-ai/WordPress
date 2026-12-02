@@ -1496,7 +1496,12 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $chain=new ReflectionMethod('MAD4B_SCP_Resource_Registry','native_custom_update_chain_matches');
  check($chain->invoke(null,$storage,'fixture_custom','fixture_tours')===true,'original lifecycle observer is neutral for unrelated native field');
  check($chain->invoke(null,$storage,'related_tour_id','fixture_tours')===false,'relation dependency observer is not omitted for its active field');
- check($chain->invoke(null,$storage,'fixture_custom','product')===false,'WooCommerce product metadata observer remains unqualified');
+ if(has_filter('update_post_metadata',['WC_Post_Data','update_post_metadata'])!==false){
+  check($chain->invoke(null,$storage,'fixture_custom','product')===false,'WooCommerce product metadata observer remains unqualified');
+ }else{
+  check(!class_exists('WC_Post_Data',false),'WooCommerce observer not loaded in provider-optional fixture');
+  echo "SKIP WooCommerce product metadata observer: original provider not loaded".PHP_EOL;
+ }
  $opaque=static fn($result)=>$result;add_filter('update_post_metadata',$opaque,20,1);
  try{check($chain->invoke(null,$storage,'fixture_custom','fixture_tours')===false,'unknown metadata interceptor remains unqualified with lifecycle active');}
  finally{remove_filter('update_post_metadata',$opaque,20);}
