@@ -11,7 +11,7 @@ function trustedOriginSet(endpoint, declared=[]) {
  }
  return origins;
 }
-export async function deliverObservations({packet, endpoint, authorization, recheck, trustedOrigins=[], fetchImpl=fetch}) {
+export async function deliverObservations({packet, endpoint, authorization, recheck, trustedOrigins=[], fetchImpl=fetch, signal}) {
  const u=new URL(endpoint);
  const origins=trustedOriginSet(endpoint,trustedOrigins);
  // Never submit an empty or malformed observation packet as successful evidence.
@@ -21,19 +21,28 @@ export async function deliverObservations({packet, endpoint, authorization, rech
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>!origins.has(x.origin)||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
  if(pages.some(x=>x.href!==pages[0].href))throw Error("diagnostic_delivery_mixed_pages");
  if(recheck?.page!==undefined&&recheck.page!==pages[0].href)throw Error("diagnostic_delivery_recheck_page_mismatch");
- const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(packet.elementor_document_observation?{elementor_document_observation:packet.elementor_document_observation}:{}),...(packet.component_instances?{component_instances:packet.component_instances}:{}),...(packet.ajax_lifecycle?{ajax_lifecycle:packet.ajax_lifecycle}:{}),...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
+ signal?.throwIfAborted();
+ const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(packet.elementor_document_observation?{elementor_document_observation:packet.elementor_document_observation}:{}),...(packet.component_instances?{component_instances:packet.component_instances}:{}),...(packet.ajax_lifecycle?{ajax_lifecycle:packet.ajax_lifecycle}:{}),...(recheck?{recheck}: {})}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');if(packet.component_instances&&receipt.component_observation_readback!==true)throw Error('component_observation_delivery_unverified');if(packet.ajax_lifecycle&&receipt.ajax_observation_readback!==true)throw Error('ajax_observation_delivery_unverified');return receipt;
 }
-export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,readPostGrant,trustedOrigins=[],observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch}){
+export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,readPostGrant,trustedOrigins=[],observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch,signal}){
  for(const url of [sourceUrl,targetUrl].filter(Boolean))originHostname(url);
  if(readPostGrant&&readPostGrant.page!==targetUrl)throw Error('diagnostic_post_grant_target_mismatch');
- const scan=async(url,expected={})=>{let connection;
- try{if(provider==='local'){const browser=await chromium.launch();connection={browser,release:()=>browser.close()};}else connection=(await connect({chromium,env,origin:new URL(url).origin,requested:provider})).connection;
- return await observe({browser:connection.browser,url,viewport,env,probeInteractions,readPostGrant:expected.readPostGrant,...expected});}finally{if(connection)await connection.release();}};
+ const scan=async(url,expected={})=>{let connection,closing;
+ const close=()=>connection?(closing??=Promise.resolve().then(()=>connection.release())):Promise.resolve();
+ const abort=()=>{close().catch(()=>{});};
+ try{
+  signal?.throwIfAborted();
+  if(provider==='local'){const browser=await chromium.launch();connection={browser,release:()=>browser.close()};}else connection=(await connect({chromium,env,origin:new URL(url).origin,requested:provider})).connection;
+  signal?.addEventListener('abort',abort,{once:true});
+  signal?.throwIfAborted();
+  const packet=await observe({browser:connection.browser,url,viewport,env,probeInteractions,readPostGrant:expected.readPostGrant,...expected});
+  signal?.throwIfAborted();return packet;
+ }finally{signal?.removeEventListener('abort',abort);await close();}};
  const source=sourceUrl?await scan(sourceUrl):null;
  const target=await scan(targetUrl,{readPostGrant,expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedInteractions:source?.interaction_contract||[]});
- const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,trustedOrigins,fetchImpl}):null;
+ const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,trustedOrigins,fetchImpl,signal}):null;
  return {source,target,receipt};
 }
 
@@ -92,6 +101,37 @@ function* repairContextOrder(pages,plan,item,digest,done,repeatClosure){
  retries.sort((a,b)=>a.at-b.at);
  for(const row of retries)yield row;
  if(repeatClosure)yield {page:[...pages].at(-1),view:plan.viewports.at(-1)};
+}
+// Use server-relative durations and monotonic elapsed time, not client wall clock.
+// A lost renewal or elapsed deadline fences subsequent evidence delivery.
+export function startRepairHeartbeat({lease,binding,renew,startedAt=performance.now(),clock=()=>performance.now(),schedule=setTimeout,cancel=clearTimeout}){
+ const controller=new AbortController();
+ let stopped=false,tick=null,expiry=null,inflight=null;
+ const fail=()=>{cancel(tick);cancel(expiry);controller.abort(Error('repair_lease_lost'));};
+ const arm=(receipt,sent)=>{
+  const ttl=(receipt.expires_at-receipt.server_now)*1000;
+  const interval=receipt.heartbeat_seconds*1000;
+  if(!Number.isSafeInteger(receipt.server_now)||!Number.isSafeInteger(receipt.expires_at)||
+     !Number.isSafeInteger(receipt.heartbeat_seconds)||ttl<60000||ttl>900000||
+     interval<10000||interval>=ttl/2)throw Error('repair_lease_duration_invalid');
+  const remaining=sent+ttl-clock();
+  if(remaining<=0)throw Error('repair_lease_expired');
+  cancel(tick);cancel(expiry);expiry=schedule(fail,remaining);
+  tick=schedule(()=>{
+   const sentAt=clock();
+   inflight=(async()=>{
+    try{
+     const next=await renew(binding,controller.signal);
+     if(stopped||controller.signal.aborted)return;
+     if(next?.contract!=='mad4b.repair-dispatch-lease.v1'||next.renewed!==true||
+        next.certifies_behavior!==false||next.revision!==binding.dispatch_revision)throw Error('repair_lease_renew_unverified');
+     arm(next,sentAt);
+    }catch{if(!stopped)fail();}
+   })();
+  },Math.max(0,Math.min(interval,remaining-1000)));
+ };
+ try{arm(lease,startedAt);}catch{fail();}
+ return {signal:controller.signal,async stop(){stopped=true;cancel(tick);cancel(expiry);await inflight;}};
 }
 export async function consumeRechecks({endpoint,authorization,run=runDiagnostics,fetchImpl=fetch,...options}){
  if(options.readPostGrant)throw Error('diagnostic_post_grant_single_scan_only');
@@ -186,6 +226,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
      const durableDispatch=repaired&&queue.repair_dispatch_contract==='mad4b.repair-dispatch-cursor.v1';
      const dispatchUrl=new URL(u.href);dispatchUrl.pathname=dispatchUrl.pathname.replace(/browser-observations$/,'browser-repair-dispatch');
      let revision=item.dispatch_cursor?.revision??0;
+     const renewUrl=new URL(dispatchUrl.href);renewUrl.pathname=renewUrl.pathname.replace(/browser-repair-dispatch$/,'browser-repair-renew');
      const releaseUrl=new URL(dispatchUrl.href);releaseUrl.pathname=releaseUrl.pathname.replace(/browser-repair-dispatch$/,'browser-repair-release');
 
      const pageIndices=new Map([...pages].map((page,index)=>[page,index]));
@@ -197,13 +238,14 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
        if(repairAttempts>=configured){budgetDeferred=true;break;}
        repairAttempts++;
       }
-      let leaseBinding=null;
+      let leaseBinding=null,heartbeat=null;
       if(leasedDispatch&&!durableDispatch){failed++;break;}
       if(durableDispatch){
        try{
         if(!Number.isSafeInteger(revision)||revision<0)throw Error('dispatch_revision_invalid');
         const page_index=pageIndices.get(raw),viewport_index=plan.viewports.indexOf(view);
         const payload={key,generation:item.generation,scope_digest:digest,viewport_digest:plan.digest,page:raw,viewport:view,page_index,expected_revision:revision};
+        const dispatchStarted=performance.now();
         const response=await fetchImpl(dispatchUrl.href,{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
         if(!response.ok)throw Error('dispatch_http_failed');
         const ack=await response.json(),cursor=ack.cursor;
@@ -214,17 +256,25 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
         if(leasedDispatch){
          const lease=ack.lease;
          if(lease?.contract!=='mad4b.repair-dispatch-lease.v1'||!/^[a-f0-9]{64}$/.test(lease.token||'')||
-          !Number.isSafeInteger(lease.expires_at)||lease.expires_at<=Math.floor(Date.now()/1000))throw Error('repair_lease_unverified');
+          !Number.isSafeInteger(lease.expires_at)||(queue.repair_heartbeat_contract!=='mad4b.repair-dispatch-lease.v1'&&lease.expires_at<=Math.floor(Date.now()/1000)))throw Error('repair_lease_unverified');
          leaseBinding={generation:item.generation,dispatch_revision:revision,dispatch_token:lease.token};
+         if(queue.repair_heartbeat_contract==='mad4b.repair-dispatch-lease.v1'){
+          heartbeat=startRepairHeartbeat({lease,binding:leaseBinding,startedAt:dispatchStarted,renew:async(binding,signal)=>{
+           const response=await fetchImpl(renewUrl.href,{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(binding),signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])});
+           if(!response.ok)throw Error('repair_lease_renew_http');return response.json();
+          }});
+         }
         }
        }catch{failed++;break;}
       }
       try{
-       const result=await run({...options,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,
+       heartbeat?.signal.throwIfAborted();
+       const result=await run({...options,signal:heartbeat?.signal,sourceUrl:undefined,targetUrl:raw,viewport:view,probeInteractions:false,endpoint,authorization,trustedOrigins,
         recheck:{key,generation:item.generation,page:raw,scope_digest:digest,viewport:view,viewport_digest:plan.digest,...(leaseBinding||{})},fetchImpl});
        if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt.recheck_closed===true)closed=true;}else failed++;
       }catch{failed++;}
       finally{
+       await heartbeat?.stop();
        if(leaseBinding&&!closed){
         try{
          const released=await fetchImpl(releaseUrl.href,{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(leaseBinding),signal:AbortSignal.timeout(30000)});

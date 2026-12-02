@@ -1078,3 +1078,32 @@ console.log('PASS observed filter page coverage, scope change, receipt mismatch,
  assert.equal((await cycle())[0].status,'pending_worker_lease');assert.equal(seen.length,3);
  console.log('PASS distributed lease respects active worker, binds receipt, releases failures and stops on ambiguous release');
 }
+
+import {startRepairHeartbeat} from './runtime-diagnostics-runner.mjs';
+{
+ let now=0,id=0;const timers=new Map();
+ const schedule=(fn,ms)=>{timers.set(++id,{fn,at:now+ms});return id;};
+ const cancel=id=>timers.delete(id);
+ async function advance(to){
+  while(true){
+   const next=[...timers].filter(([,x])=>x.at<=to).sort((a,b)=>a[1].at-b[1].at)[0];
+   if(!next)break;timers.delete(next[0]);now=next[1].at;next[1].fn();await Promise.resolve();await Promise.resolve();
+  }now=to;
+ }
+ const lease={server_now:1000,expires_at:1060,heartbeat_seconds:20};
+ let allowed=true,renewals=0;
+ const h=startRepairHeartbeat({lease,binding:{dispatch_revision:1},startedAt:0,clock:()=>now,schedule,cancel,
+  renew:async()=>{renewals++;return {contract:'mad4b.repair-dispatch-lease.v1',renewed:allowed,certifies_behavior:false,revision:1,server_now:1020,expires_at:1080,heartbeat_seconds:20};}});
+ await advance(20000);assert.equal(renewals,1);assert(!h.signal.aborted);
+ allowed=false;await advance(40000);assert.equal(renewals,2);assert(h.signal.aborted);await h.stop();assert.equal(timers.size,0);
+ console.log('PASS monotonic heartbeat renewal, rejected renewal abort and timer cleanup');
+}
+{
+ const controller=new AbortController();let released=0,delivered=0;
+ await assert.rejects(()=>runDiagnostics({targetUrl:'https://target.example/',endpoint,authorization:'test',signal:controller.signal,
+  connect:async()=>({connection:{browser:{},release:async()=>{released++;}}}),
+  observe:async()=>{controller.abort(Error('lease lost'));return packet;},
+  fetchImpl:async()=>{delivered++;throw Error('must not deliver');}}),/lease lost/);
+ assert.equal(released,1);assert.equal(delivered,0);
+ console.log('PASS lost lease releases browser once and prevents observation delivery');
+}
