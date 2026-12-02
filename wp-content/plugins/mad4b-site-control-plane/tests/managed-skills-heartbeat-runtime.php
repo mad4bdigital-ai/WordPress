@@ -129,3 +129,50 @@ unset($GLOBALS['mad4b_test_options'][$lock_option]);
 $status=MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status();
 if(!$status['ready']||$status['lock']['state']!=='IDLE')throw new RuntimeException('valid completed checkpoint lost');
 echo "PASS exact checkpoint status distinguishes malformed lock from idle\n";
+
+/** Status must project only typed diagnostic fields; malformed metadata must
+ * neither produce cast warnings nor turn an invalid lease into an idle one. */
+$now=time();
+$valid=['owner'=>$owner,'expires_at_epoch'=>$now+600,
+    'acquired_at'=>gmdate('c',$now-20),'heartbeat_at'=>gmdate('c',$now-10)];
+$GLOBALS['mad4b_test_options'][$lock_option]=$valid;
+$before=$GLOBALS['mad4b_test_options'];
+$status=MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status();
+if($status['lock']['state']!=='ACTIVE'||$status['lock']['active']!==true||
+    !is_int($status['lock']['lease_remaining_seconds'])||$status['lock']['lease_remaining_seconds']<=0||
+    $status['lock']['lease_remaining_seconds']>600||
+    $status['lock']['acquired_at']!==$valid['acquired_at']||
+    $status['lock']['heartbeat_at']!==$valid['heartbeat_at']||
+    $GLOBALS['mad4b_test_options']!==$before)
+    throw new RuntimeException('valid typed lease diagnostics lost');
+
+foreach([true,false] as $valid_expiry){
+    $record=$valid;
+    if(!$valid_expiry)$record['expires_at_epoch']='invalid';
+    $record['acquired_at']=['unexpected'=>'array'];
+    $record['heartbeat_at']=(object)['unexpected'=>'object'];
+    $GLOBALS['mad4b_test_options'][$lock_option]=$record;
+    $before=$GLOBALS['mad4b_test_options'];
+    set_error_handler(static function($severity,$message,$file,$line){
+        throw new ErrorException($message,0,$severity,$file,$line);
+    });
+    try{
+        $status=MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status();
+    }finally{
+        restore_error_handler();
+    }
+    if($status['lock']['acquired_at']!==''||$status['lock']['heartbeat_at']!==''||
+        $GLOBALS['mad4b_test_options']!==$before)
+        throw new RuntimeException('malformed timestamps leaked or mutated lease state');
+    if($valid_expiry){
+        if($status['lock']['state']!=='ACTIVE'||$status['lock']['active']!==true||
+            !is_int($status['lock']['lease_remaining_seconds'])||$status['lock']['lease_remaining_seconds']<=0)
+            throw new RuntimeException('optional malformed metadata changed qualified lease state');
+    }elseif($status['lock']['state']!=='INVALID_LEASE_REVIEW_REQUIRED'||
+        $status['lock']['active']!==null||$status['lock']['lease_remaining_seconds']!==null||
+        $status['ready']||$status['resume_eligible_after_fresh_permission'])
+        throw new RuntimeException('invalid lease diagnostic was projected as valid');
+}
+unset($GLOBALS['mad4b_test_options'][$lock_option]);
+echo "PASS typed lease diagnostic timestamps and invalid expiry remain distinct\n";
+
