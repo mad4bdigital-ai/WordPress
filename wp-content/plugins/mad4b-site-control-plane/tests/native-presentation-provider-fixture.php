@@ -56,7 +56,7 @@ $titleControl=$widgets['heading']->get_controls('title');
 $alignControl=$widgets['heading']->get_controls('align');
 ck(is_array($titleControl)&&is_array($alignControl),'native heading controls registered');
 ck(!empty($titleControl['dynamic']['active']),'native heading dynamic capability');
-ck(!empty($alignControl['responsive']),'native responsive alignment capability');
+ck(!empty($alignControl['is_responsive'])||!empty($alignControl['responsive']),'native responsive alignment capability');
 $ids=[];$trid=null;
 foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي'] as $lang=>$title){
  $doc=good($manager->create('wp-page',['post_title'=>$title,'post_type'=>'page','post_status'=>'draft']));
