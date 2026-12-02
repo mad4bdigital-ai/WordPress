@@ -31278,6 +31278,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no site or production permission inferred.",
       "execution_note": "Exact source 5c13503bc87b052e5768d06cda49afa6c8be553e; isolated runtime and source checks in wave32; no site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+      "source_blob_sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01",
+        "RECOVERY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php"
+      ],
+      "owner_role": "Automated source and hermetic CI review",
+      "review_rationale": "Exact-source technical review of optional typed timestamps from the same canonical lease observation. Default status contract and owner privacy preserved; invalid/idle states retain original response, malformed diagnostic metadata excluded without changing lease validity. The complete original maintainability-domain-service runtime fixture and its six additional assertions passed using exact production and test blobs in isolated PHP 8.4.24. No grant, live database, or Production approval inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing AUTOMATION-01, PERFORMANCE-01 and RECOVERY-01 controls cover read-only lease observations and bounded reconciliation; no new executable operation.",
+      "execution_note": "Local isolated fixture, PHP 8.4.24; source 8b038a7ae93e3497a2d42ed6851c8adffeb82a75, test 22e6ca94470e5d86ba1081dd142f4dfa10dde27a, dependency f37dbd6cda93b0674e6a6779116e9a8560298e2d; exit 0; stdout SHA256 003e6c4aa840bf24b054c85878f10a33b23149b56b992f0e6ef1793af4ed37fe. Full repository and live integration remain unverified."
     }
   ],
   "code_change_rules": {
