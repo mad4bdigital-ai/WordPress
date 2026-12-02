@@ -1,7 +1,9 @@
 """Resolve ownership dimensions without equating writes with implementation."""
-from collections import defaultdict
+from collections import defaultdict, deque
+import hashlib
+import json
 
-RELATIONS={'REGISTERS':'registration','WRITES':'data_write','READS':'data_read','SUBSCRIBES':'subscription','EMITS':'emission','CONSUMES':'consumption','IMPLEMENTS':'implementation','CALLS':'call'}
+RELATIONS={'REGISTERS':'registration','WRITES':'data_write','READS':'data_read','SUBSCRIBES':'subscription','EMITS':'emission','CONSUMES':'consumption','IMPLEMENTS':'implementation','CALLS':'call','DEFINES_SYMBOL':'implementation','REFERENCES_SYMBOL':'call'}
 DIMENSIONS={'code','data','shared_contract','compatibility_bridge'}
 
 def resolve(graph, contracts):
@@ -42,6 +44,9 @@ def resolve(graph, contracts):
     # Registry derives from evidence and declared contracts, not plugin names.
     # Runtime and package placement are candidates, not certified ownership.
     registry=[]
+    bridges=defaultdict(list)
+    for bridge in graph.get("compatibility_bridge_candidates",[]):
+        bridges[bridge["symbol"]].append(bridge)
     for resource in sorted(set(receipts)|set(observed)|{r for r,d in claims}):
         roles=observed[resource]
         def locations(role_names):
@@ -58,7 +63,78 @@ def resolve(graph, contracts):
             'package_membership_candidates':sorted({p for f in implementation for p in packages[f]}),
             'source_files':sorted(sources),
             'evidence_provenance':receipts[resource],
+            'compatibility_bridge_candidates':bridges[resource],
             'runtime_verified':False,
             'transfer_authorized':False,
         })
     return {'contract':'mad4b.architecture.ownership-review.v2','source_commit':graph['source_commit'],'findings':findings,'registry':{'contract':'mad4b.architecture.ownership-registry.v1','source_commit':graph['source_commit'],'entries':registry,'claims_provenance':contracts.get('provenance'),'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+
+
+def plan_reconciliation(graph, ownership):
+    """Evidence-bound, non-mutating plans. Never promote lexical matches to transfers."""
+    commit=graph['source_commit']
+    if ownership['source_commit']!=commit:
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    registry={entry['capability_identity']:entry for entry in ownership['registry']['entries']}
+    nodes={n['id'] for n in graph['nodes']}
+    reverse=defaultdict(set); placements=defaultdict(set); by_file=defaultdict(set)
+    for e in graph['edges']:
+        a,b=e['source'],e['target']
+        if e['relation']=='CONTAINS':
+            placements[b].add(a)
+        elif e['relation'] in ('CALLS_CANDIDATE','LOADS_CANDIDATE','DEPENDS_ON') and e.get('evidence',{}).get('source_role')!='TEST_CANDIDATE':
+            reverse[b].add(a)
+        elif e['relation']=='DELEGATES_CANDIDATE':
+            evidence=e.get('evidence',{})
+            if evidence.get('source_file') and evidence.get('target_file'):
+                reverse[evidence['target_file']].add(evidence['source_file'])
+        elif e['relation'] in RELATIONS and e.get('evidence',{}).get('source_role')!='TEST_CANDIDATE':
+            by_file[a].add(b)
+    plans=[]
+    for finding in ownership['findings']:
+        state=finding['classification']
+        if state=='DECLARED_PLACEMENT_MATCH':
+            continue
+        resource=finding['resource']; dimension=finding['dimension']
+        entry=registry[resource]; owners=finding['declared_owners']
+        files=set(finding['source_files'])
+        consumers={receipt['source'] for receipt in entry['evidence_provenance']
+                   if receipt['role'] in ('data_read','subscription','consumption','call')
+                   and receipt['evidence'].get('source_role')!='TEST_CANDIDATE'}
+        seeds=(files|consumers|set(finding['observed_placements'])) & nodes
+        impacted=set(seeds); queue=deque(sorted(seeds))
+        while queue:
+            for dependent in sorted(reverse[queue.popleft()]):
+                if dependent not in impacted:
+                    impacted.add(dependent); queue.append(dependent)
+        impacted_placements={p for f in impacted for p in placements[f]}
+        impacted_placements.update(p for p in impacted if p.startswith('placement:'))
+        affected_resources=sorted({r for f in files for r in by_file[f]}|{resource})
+        blockers=['SEMANTIC_OWNERSHIP_UNVERIFIED','RUNTIME_VERIFICATION_MISSING','PACKAGE_PARITY_UNVERIFIED']
+        if len(owners)!=1: blockers.append('OWNER_NOT_UNIQUELY_DECLARED')
+        elif owners[0] not in nodes: blockers.append('DESTINATION_NOT_DISCOVERED')
+        if not files: blockers.append('IMPLEMENTATION_UNOBSERVED')
+        if graph.get('coverage_gaps'): blockers.append('SOURCE_EXTRACTION_GAPS')
+        if entry.get('compatibility_bridge_candidates'): blockers.append('COMPATIBILITY_BEHAVIOR_UNVERIFIED')
+        if dimension in ('shared_contract','compatibility_bridge'): blockers.append('SHARED_CONTRACT_REVIEW')
+        if dimension=='data': blockers.append('DATA_MIGRATION_CONTRACT_UNVERIFIED')
+        if len(affected_resources)>1: blockers.append('MIXED_FILE_RESPONSIBILITY_REVIEW')
+        destination=owners[0] if len(owners)==1 and owners[0] in nodes else None
+        action=('REVIEW_DATA_WRITER' if dimension=='data' else 'REVIEW_CODE_PLACEMENT') if destination and files else 'RESOLVE_OWNERSHIP'
+        if state=='DUPLICATE_OWNER': action='RESOLVE_CONFLICTING_CLAIMS'
+        identity=json.dumps([commit,resource,dimension],separators=(',',':'))
+        plans.append({
+            'plan_id':hashlib.sha256(identity.encode()).hexdigest(),
+            'resource':resource,'dimension':dimension,'classification':state,
+            'action_candidate':action,'source_files':sorted(files),
+            'destination_candidate':destination,'direct_consumers':sorted(consumers),
+            'candidate_impacted_nodes':sorted(impacted),'candidate_impacted_placements':sorted(impacted_placements),
+            'co_located_resources':affected_resources,
+            'compatibility_bridge_candidates':entry.get('compatibility_bridge_candidates',[]),
+            'public_contracts_to_preserve':affected_resources,
+            'required_verification':['SOURCE_CONTRACT','RUNTIME_ISOLATION','RUNTIME_INTEGRATION','PACKAGE_PARITY']+(['DATA_MIGRATION','ROLLBACK_READBACK'] if dimension=='data' else ['COMPATIBILITY_REGRESSION']),
+            'blockers':sorted(set(blockers)),'coverage_complete':False,
+            'state':'REVIEW_REQUIRED','transfer_authorized':False,
+        })
+    return {'contract':'mad4b.architecture.reconciliation-plan.v1','source_commit':commit,
+            'plans':plans,'coverage_complete':False,'transfer_authorized':False}

@@ -42,3 +42,28 @@ class OwnershipTest(unittest.TestCase):
         self.assertEqual(entries['option:read_only']['consumer_scope_candidates'],['placement:consumer'])
         self.assertEqual(entries['hook:x']['declared_owners'],{})
         self.assertFalse(entries['hook:x']['transfer_authorized'])
+
+    def test_reconciliation_plan_preserves_evidence_and_impact(self):
+        commit='a'*40
+        nodes=['placement:central','placement:company','source_file:provider.php','source_file:consumer.php','source_file:downstream.php','php_function:legacy','option:local']
+        graph={'source_commit':commit,'nodes':[{'id':n} for n in nodes],'coverage_gaps':[],
+               'compatibility_bridge_candidates':[{'symbol':'php_function:legacy','classification':'FORWARDING_WRAPPER_CANDIDATE','runtime_verified':False}],
+               'edges':[
+                   {'source':'placement:central','target':'source_file:provider.php','relation':'CONTAINS'},
+                   {'source':'placement:company','target':'source_file:consumer.php','relation':'CONTAINS'},
+                   {'source':'source_file:provider.php','target':'php_function:legacy','relation':'DEFINES_SYMBOL'},
+                   {'source':'source_file:provider.php','target':'option:local','relation':'WRITES'},
+                   {'source':'source_file:consumer.php','target':'php_function:legacy','relation':'REFERENCES_SYMBOL'},
+                   {'source':'source_file:downstream.php','target':'source_file:consumer.php','relation':'LOADS_CANDIDATE'}]}
+        ownership=m.resolve(graph,{'source_commit':commit,'claims':[{'resource':'php_function:legacy','dimension':'code','owner_placement':'placement:company'}]})
+        result=m.plan_reconciliation(graph,ownership)
+        plans={p['resource']:p for p in result['plans']}
+        plan=plans['php_function:legacy']
+        self.assertEqual(plan['destination_candidate'],'placement:company')
+        self.assertIn('source_file:downstream.php',plan['candidate_impacted_nodes'])
+        self.assertIn('option:local',plan['public_contracts_to_preserve'])
+        self.assertIn('COMPATIBILITY_BEHAVIOR_UNVERIFIED',plan['blockers'])
+        self.assertIsNone(plans['option:local']['destination_candidate'])
+        self.assertFalse(plan['transfer_authorized'])
+        self.assertEqual(result,m.plan_reconciliation(graph,ownership))
+        with self.assertRaises(ValueError): m.plan_reconciliation({**graph,'source_commit':'b'*40},ownership)
