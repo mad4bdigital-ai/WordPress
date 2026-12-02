@@ -26,9 +26,61 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
         }catch(Throwable $e){return ['state'=>'UNRESOLVED','source'=>'wordpress_metadata'];}
     }
 
+    /**
+     * Resolve the current WordPress request only; never simulate a front-end
+     * query from a REST or administrative request. No raw query/user data escapes.
+     */
+    public static function current_context(array $viewport,string $instance,string $phase): array {
+        $width=$viewport['width']??null;$height=$viewport['height']??null;
+        if(!is_int($width)||!is_int($height)||$width<=0||$height<=0||$instance===''||
+            !in_array($phase,['initial','pending','settled','interaction'],true)||
+            !function_exists('is_admin')||is_admin()||
+            !function_exists('did_action')||!did_action('wp'))
+            return ['complete'=>false,'reason'=>'native_request_context_unavailable'];
+        try {
+            $locale=get_locale();
+            $wpml=has_filter('wpml_current_language')!==false||has_filter('wpml_default_language')!==false;
+            $current=$wpml?apply_filters('wpml_current_language',null):str_replace('_','-',$locale);
+            $default=$wpml?apply_filters('wpml_default_language',null):str_replace('_','-',get_option('WPLANG')?:$locale);
+            if(!is_string($current)||$current===''||!is_string($default)||$default==='')
+                return ['complete'=>false,'reason'=>'native_language_context_unavailable'];
+            $object=get_queried_object();
+            $kind=$object instanceof WP_Post?'post':($object instanceof WP_Term?'term':($object instanceof WP_Post_Type?'post_type':($object instanceof WP_User?'user':'none')));
+            $object_id=$kind==='post'?(int)$object->ID:($kind==='term'?(int)$object->term_id:0);
+            $object_type=$kind==='post'?$object->post_type:($kind==='term'?$object->taxonomy:($kind==='post_type'?$object->name:null));
+            $breakpoints=[];$breakpoints_complete=false;
+            $elementor='Elementor\Plugin';
+            if(class_exists($elementor,false)){
+                $manager=$elementor::$instance->breakpoints??null;
+                if($manager&&is_callable([$manager,'get_active_breakpoints'])){
+                    $breakpoints_complete=true;
+                    foreach($manager->get_active_breakpoints() as $name=>$point){
+                        if(!is_string($name)||!is_callable([$point,'get_value'])||!is_callable([$point,'get_direction'])){
+                            $breakpoints_complete=false;continue;
+                        }
+                        $breakpoints[$name]=['value'=>$point->get_value(),'direction'=>$point->get_direction()];
+                    }
+                    ksort($breakpoints,SORT_STRING);
+                }
+            }
+            $context=['site_id'=>get_current_blog_id(),'language'=>$current,'default_language'=>$default,'locale'=>$locale,
+                'object_kind'=>$kind,'object_id'=>$object_id,'object_type'=>$object_type,
+                'archive'=>is_archive(),'singular'=>is_singular(),'logged_in'=>is_user_logged_in(),
+                'currency'=>function_exists('get_woocommerce_currency')?get_woocommerce_currency():null,
+                'viewport'=>['width'=>$width,'height'=>$height],'breakpoints'=>$breakpoints,'breakpoints_complete'=>$breakpoints_complete,
+                'instance'=>$instance,'phase'=>$phase];
+            // Personalized and author archive contexts require an adapter-owned identity;
+            // a public observation must not certify a different user's state.
+            $context['complete']=!$context['logged_in']&&$kind!=='user';
+            $context['context_digest']=hash('sha256',wp_json_encode($context));
+            return $context;
+        }catch(Throwable $e){return ['complete'=>false,'reason'=>'native_request_context_failed'];}
+    }
+
     /** Provider callbacks return normalized, native-source decisions, never raw settings. */
     public static function resolve(array $component,array $context): array {
         $provider=$component['provider']??null;
+        if(($context['complete']??true)!==true)return ['complete'=>false,'reason'=>'provider_context_incomplete'];
         try {
             $adapters=function_exists('apply_filters')?apply_filters('mad4b_presentation_runtime_behavior_adapters',[],$context):[];
             if(!is_string($provider)||!is_array($adapters)||!is_callable($adapters[$provider]??null))
