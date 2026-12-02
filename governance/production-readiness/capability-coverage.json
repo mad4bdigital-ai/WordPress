@@ -31298,6 +31298,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing AUTOMATION-01, PERFORMANCE-01 and RECOVERY-01 controls cover read-only lease observations and bounded reconciliation; no new executable operation.",
       "execution_note": "Local isolated fixture, PHP 8.4.24; source 8b038a7ae93e3497a2d42ed6851c8adffeb82a75, test 22e6ca94470e5d86ba1081dd142f4dfa10dde27a, dependency f37dbd6cda93b0674e6a6779116e9a8560298e2d; exit 0; stdout SHA256 003e6c4aa840bf24b054c85878f10a33b23149b56b992f0e6ef1793af4ed37fe. Full repository and live integration remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+      "source_blob_sha": "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-principal-and-lease-diagnostic-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Reviewed exact successor to bf84e3db: preserve native typed lease expiry and invalid-state fail-closed semantics while projecting timestamps from the same canonical observation. Optional malformed metadata is excluded; invalid leases do not promote readiness or resume eligibility. No separate lock read, new privilege, mutation, or authorization introduced. Original heartbeat, native principal/lease diagnostic and maintainability-domain fixtures executed successfully at exact checkout e7a077f69c983999942bb485258ec0acf160c515 using PHP 8.5.12.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover read-only reconciliation, ownership fencing and diagnostic integrity; no additional permission or live approval inferred.",
+      "execution_note": "Registry VPS durable receipts 91121ce3cc864e6992da9b8d6ba38e64 (initial status), 69ef41bca14147a9871a31e12cf902c3 (fast-forward to exact tested head), 02fd18b48b154766a8baaacf2d446014 (original heartbeat fixture PASS), 4e46a89ff6154af9b661f9a0940bad14 (source blob readback, PHP lint, principal and maintainability fixtures PASS). All completed exit 0; no tracked dirty changes; no live-site mutation. Full readiness matrix remains outstanding."
     }
   ],
   "code_change_rules": {
