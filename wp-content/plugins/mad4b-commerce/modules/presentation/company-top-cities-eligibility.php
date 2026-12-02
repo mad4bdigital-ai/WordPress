@@ -216,3 +216,53 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     if ($existing) $ids = array_values(array_intersect($ids, wp_parse_id_list($existing)));
     $q->final_query['include'] = $ids ?: [0];
 }, 1002);
+
+/** Keep the archive constraint independent from the user's facet group.
+ * A queried destination ID must never become a star, board or property-type ID.
+ */
+if (!function_exists('mad4b_property_archive_scope_args')) {
+    function mad4b_property_archive_scope_args(array $args, array $dynamic, $context): array {
+        $rows = []; $has_unresolved_context = false;
+        foreach ((array)($args['tax_query'] ?? []) as $row) {
+            if (!is_array($row)) continue;
+            $macro = $dynamic['tax_query'][$row['_id'] ?? '']['terms'] ?? null;
+            if (is_string($macro) && preg_match('/^%queried_term%(?:\{|$)/', $macro)) {
+                if (!empty($row['terms'])) $has_unresolved_context = true;
+                continue;
+            }
+            if (($row['taxonomy'] ?? '') === 'destinations' && ($row['operator'] ?? 'IN') === 'IN') {
+                $row['include_children'] = true;
+                unset($row['exclude_children']);
+            }
+            $rows[] = $row;
+        }
+        if ($context instanceof WP_Term) {
+            $taxonomy = get_taxonomy($context->taxonomy);
+            if (!$taxonomy || !in_array('properties', (array)$taxonomy->object_type, true)
+                || (int)$context->term_id <= 0) {
+                $args['post__in'] = [0];
+            } else {
+                // JetEngine's custom clause is ANDed with the existing OR facet group.
+                $scope = ['taxonomy'=>$context->taxonomy,'field'=>'term_id',
+                    'terms'=>[(int)$context->term_id],'operator'=>'IN','custom'=>true];
+                if ($context->taxonomy === 'destinations') {
+                    $scope['include_children'] = true;
+                    if (!mad4b_homepage_destination_is_eligible($context->term_id, false)) $args['post__in'] = [0];
+                }
+                $rows[] = $scope;
+            }
+        } elseif ($has_unresolved_context) {
+            // A nonempty macro with no typed term is ambiguous: never widen the archive.
+            $args['post__in'] = [0];
+        }
+        $args['tax_query'] = $rows;
+        return $args;
+    }
+}
+add_action('jet-engine/query-builder/query/after-query-setup', static function($q) {
+    if (($q->query_id ?? '') !== 'property_query_archive' || ($q->query_type ?? '') !== 'posts'
+        || !is_array($q->final_query ?? null) || array_values((array)($q->final_query['post_type'] ?? [])) !== ['properties']) return;
+    $context = get_queried_object();
+    $q->final_query = mad4b_property_archive_scope_args($q->final_query, (array)($q->dynamic_query ?? []), $context);
+}, 1003);
+
