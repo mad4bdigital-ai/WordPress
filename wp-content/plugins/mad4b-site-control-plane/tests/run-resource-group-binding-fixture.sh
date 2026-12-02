@@ -22,6 +22,9 @@ cp -R "$p/includes" "$p/config" "$p/tests" "$t/package/"
 chmod -R a+rX "$t/package"
 chmod 1777 "$t/socket"
 mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
+mkdir -p "$t/wp/wp-content/uploads/wc-logs"
+# Minimal isolated entrypoint for native filesystem introspection.
+printf '<?php // Disposable fixture only.\n' > "$t/wp/index.php"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp -r "$s/wp-content/plugins/jet-engine" "$t/wp/wp-content/plugins/"
@@ -68,4 +71,4 @@ ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --entrypoint php "$php_image" /fixture-wp/test.php
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --tmpfs /fixture-wp/wp-content/uploads:rw,nosuid,nodev,size=16m,mode=1777 --entrypoint php "$php_image" /fixture-wp/test.php

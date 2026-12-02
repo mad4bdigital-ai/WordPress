@@ -1259,9 +1259,14 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
  wp_installing(false);
  require_once ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php';
  WC()->on_plugins_loaded();
+ // Install the native schema before boot reads session and webhook storage.
+ WC_Install::create_tables();
+ foreach(['woocommerce_sessions','wc_webhooks'] as $table){
+  $name=$wpdb->prefix.$table;
+  check($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($name)))===$name,'native WooCommerce table ready before init '.$table);
+ }
  WC()->init();
  check(did_action('woocommerce_init')>0,'actual WooCommerce runtime initialized');
- WC_Install::create_tables();
  $controller=wc_get_container()->get(\Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController::class);
  $read=static function(){
   $r=MAD4B_SCP_Resource_Registry::discover();explain($r);
