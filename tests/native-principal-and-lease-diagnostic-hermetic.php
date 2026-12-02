@@ -1,0 +1,68 @@
+<?php
+/** Isolated diagnostic regression: synthetic WordPress functions, no real credentials or writes. */
+define('ABSPATH',__DIR__.'/');
+$GLOBALS['options']=[];$GLOBALS['admin']=true;$GLOBALS['cookie']=7;$GLOBALS['reads']=0;
+class WP_Error {function __construct(public $code,public $message=''){}}
+function get_option($key,$default=false){return $GLOBALS['options'][$key]??$default;}
+function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['admin'];}
+function get_current_user_id(){return 7;}
+function get_userdata($id){return (object)['ID'=>$id];}
+function user_can($user,$cap){return $cap==='read'&&$user->ID===7;}
+function wp_validate_auth_cookie($cookie,$scheme){$GLOBALS['reads']++;return $GLOBALS['cookie'];}
+function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
+function check($ok,$why){if(!$ok)throw new RuntimeException($why);}
+class MAD4B_SCP_Site_Profile {
+ static $bound=false;
+ static function origin_enrolled(){return self::$bound;}
+ static function status(){return ['authority_ready'=>true,'environment'=>'staging','skills_enabled'=>true];}
+}
+class MAD4B_SCP_Identity_Context {
+ static $row=[];
+ static function current(){return self::$row;}
+}
+class MAD4B_SCP_Live_Acceptance_Observer {
+ static function build_provenance_identity_status(){return ['identity_ready'=>true,'source_commit_sha'=>str_repeat('a',40),'build_fingerprint'=>str_repeat('b',64),'package_manifest_digest'=>str_repeat('c',64)];}
+}
+class MAD4B_SCP_Skill_Registry {static function editor_enabled(){return true;}}
+class MAD4B_SCP_Skill_Seeder {}
+class MAD4B_SCP_Skill_Provider_Discovery {}
+class MAD4B_SCP_Skill_Runtime_Certification {}
+$root=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/';
+require $root.'class-mad4b-scp-delegation-mode.php';
+require $root.'class-mad4b-scp-enrollment-dispatch.php';
+require $root.'class-mad4b-scp-remote-operation-parity.php';
+$d=MAD4B_SCP_Delegation_Mode::class;
+$r=$d::diagnostic_status();
+check($r['local_session_observed']&&!$r['site_origin_bound']&&!$r['execution_authorized']&&!$r['delegated_execution_evaluated']&&!$r['mutation_performed'],'local diagnostics remain nonauthorizing without site binding');
+check($d::verified_wordpress_user()===null,'unbound site still denies verified delegation');
+MAD4B_SCP_Site_Profile::$bound=true;
+check($d::verified_wordpress_user()->ID===7,'existing verified native principal');
+$GLOBALS['cookie']='7';check(!$d::diagnostic_status()['local_session_observed'],'numeric string cookie rejected');
+$GLOBALS['cookie']=7;
+MAD4B_SCP_Identity_Context::$row=['subject_type'=>'oauth','authenticated'=>true];
+$before=$GLOBALS['reads'];
+check(!$d::diagnostic_status()['local_session_observed']&&$GLOBALS['reads']===$before,'remote subject not reinterpreted as local cookie');
+MAD4B_SCP_Identity_Context::$row=[];
+$GLOBALS['options'][$d::OPTION]=$d::INDEPENDENT;
+check(!$d::diagnostic_status()['local_session_observed']&&$d::verified_wordpress_user()===null,'independent mode preserved');
+$GLOBALS['admin']=false;check($d::diagnostic_status() instanceof WP_Error,'administrator permission required');
+$GLOBALS['admin']=true;
+$p=MAD4B_SCP_Remote_Operation_Parity::class;
+$m=new ReflectionMethod(MAD4B_SCP_Enrollment_Dispatch::class,'live_managed_skills_preflight');
+if(PHP_VERSION_ID<80100)$m->setAccessible(true);
+$id=MAD4B_SCP_Live_Acceptance_Observer::build_provenance_identity_status();
+$GLOBALS['options'][$p::SKILLS_STATE_OPTION]=['status'=>'running','stage'=>'preflight','operation_id'=>'11111111-1111-4111-8111-111111111111','expected_identity'=>$id];
+$lock=$p::SKILLS_LOCK_OPTION;
+foreach(['idle'=>null,'expired'=>['owner'=>'fixture','expires_at_epoch'=>time()-60],'active'=>['owner'=>'fixture','expires_at_epoch'=>time()+60],'invalid'=>['owner'=>'fixture','expires_at_epoch'=>'invalid']] as $kind=>$record){
+ if($record===null)unset($GLOBALS['options'][$lock]);else $GLOBALS['options'][$lock]=$record;
+ $snapshot=$GLOBALS['options'];$a=$m->invoke(null);$b=$p::managed_skills_reconciliation_status();
+ $open=in_array($kind,['idle','expired'],true);
+ check($a['structurally_ready']===$open&&!$a['authorization_performed']&&!$a['mutation_performed'],'preflight '.$kind);
+ check($b['resume_eligible_after_fresh_permission']===$open&&!$b['blind_retry_allowed']&&!$b['mutation_performed'],'status '.$kind);
+ if($kind==='invalid')check($b['state']==='invalid_lease_review_required'&&$b['lock']['active']===null&&$b['next_action']==='review_invalid_lease'&&!$b['ready'],'invalid lease diagnostic');
+ check($GLOBALS['options']===$snapshot,'read-only '.$kind);
+}
+$GLOBALS['options'][$p::SKILLS_STATE_OPTION]['status']='completed';
+$GLOBALS['options'][$p::SKILLS_STATE_OPTION]['certification_ready']=true;
+check(!$p::managed_skills_reconciliation_status()['ready'],'corrupt lease cannot certify completed checkpoint');
+echo "PASS: principal diagnostics and native lease preflight/status boundaries\n";
