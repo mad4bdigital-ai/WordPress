@@ -239,3 +239,39 @@ def reconcile_runtime_effect_candidates(effect_review, runtime_review):
             group['lexical_effect_candidates']=sorted(candidates[(row['hook'],source['path'],source['symbol'])]) if source else []
             group['certifies_exact_callsite']=False
     return runtime_review
+
+
+def reconcile_runtime_policies(graph, packets):
+    """Correlate trusted diagnostic receipts with immutable emission candidates."""
+    if not isinstance(packets,list) or len(packets)>16:
+        raise ValueError('INVALID_POLICY_PACKETS')
+    hook_re=re.compile(r'mad4b/native_[a-z0-9_]+_policy/[a-z0-9_/-]+')
+    policy_re=re.compile(r'[a-z][a-z0-9_.-]*\.v[1-9][0-9]*')
+    sites=defaultdict(list)
+    for candidate in graph.get('native_policy_candidates',[]):
+        for emitter in candidate['emitters']:
+            sites[(candidate['hook'],candidate['policy_id'],emitter['path'],emitter['line'])].append(emitter)
+    reports=[]
+    for packet in packets:
+        if not isinstance(packet,dict) or packet.get('contract')!='mad4b.native-policy-runtime-observation.v1' or any(packet.get(k) is not False for k in ('coverage_complete','ownership_certified','authorizing')):
+            raise ValueError('INVALID_POLICY_SCOPE')
+        events=packet.get('events')
+        if not isinstance(events,list) or len(events)>250 or type(packet.get('unresolved')) is not int or not 0<=packet['unresolved']<=250 or type(packet.get('truncated')) is not bool:
+            raise ValueError('INVALID_POLICY_COUNTS')
+        rows=[];objects={}
+        for index,event in enumerate(events,1):
+            if not isinstance(event,dict) or type(event.get('ordinal')) is not int or event['ordinal']!=index or not _match(hook_re,event.get('hook')) or len(event['hook'])>180 or not _match(policy_re,event.get('policy_id')) or len(event['policy_id'])>128 or not _match(CLASS,event.get('object_class')) or type(event.get('object_ordinal')) is not int or not 1<=event['object_ordinal']<=250:
+                raise ValueError('INVALID_POLICY_EVENT')
+            obj=event['object_ordinal'];cls=event['object_class']
+            if obj in objects and objects[obj]!=cls:raise ValueError('POLICY_OBJECT_IDENTITY_CONFLICT')
+            objects[obj]=cls
+            source=event.get('source')
+            if not isinstance(source,dict) or not _match(PATH,source.get('path')) or '..' in source['path'].split('/') or not _match(BLOB,source.get('blob')) or not _match(DIGEST,source.get('sha256')) or type(source.get('line')) is not int or source['line']<1:
+                raise ValueError('INVALID_POLICY_SOURCE')
+            candidates=sites.get((event['hook'],event['policy_id'],source['path'],source['line']),[])
+            exact=[s for s in candidates if s['blob']==source['blob'] and s.get('api_binding')=='LEXICAL_GLOBAL_CANDIDATE']
+            state='EMITTER_SITE_MATCH' if len(exact)==1 else 'AMBIGUOUS_EMISSION_SITE' if len(exact)>1 else 'SOURCE_DRIFT_OR_UNRESOLVED_BINDING' if candidates else 'NO_STATIC_EMISSION_SITE'
+            rows.append({k:event[k] for k in ('ordinal','hook','policy_id','object_ordinal','object_class')}|{'source':{k:source[k] for k in ('path','blob','sha256','line')},'state':state,
+                         'placement_candidate':exact[0]['placement'] if len(exact)==1 else None})
+        reports.append({'events':rows,'object_count':len(objects),'unresolved':packet['unresolved'],'truncated':packet['truncated']})
+    return {'contract':'mad4b.native-policy-runtime-review.v1','source_commit':graph['source_commit'],'observations':reports,'coverage_complete':False,'ownership_certified':False,'qualification_supported':False,'authorizing':False}

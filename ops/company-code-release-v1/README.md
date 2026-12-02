@@ -383,3 +383,28 @@ execution. Existing typed runtime/browser contracts and qualification
 rules remain unchanged. Runtime emitter/source correlation and explicit
 qualification descriptors are separate subsequent work. A focused scan
 does not certify complete inventory coverage.
+
+### Runtime native policy evidence
+
+The optional MAD4B_Architecture_Runtime_Policy diagnostic observer attaches
+to the WordPress all hook only during an explicit observation window.
+It recognizes the versioned native policy protocol, keeps request-local
+object ordinals, and records direct global do_action callsite path,
+line and on-disk source fingerprints. It does not retain payloads,
+execute policies, change their decisions or enable policy-specific
+subscribers. Samples are bounded; indirect, unknown and unsupported
+emission sites are unresolved. On-disk source hashes are not opcode
+attestation, and event order is not a complete causal trace.
+
+The architecture review accepts a trusted out-of-band JSON array via
+--runtime-policies. It compares the exact hook, policy ID, file, line and
+Git blob with the existing immutable graph. Source drift, absent and
+ambiguous emission candidates are distinguished; the report does not
+certify ownership, qualification, full execution coverage or authority.
+
+The isolated runtime-policy-readback.php exercises the existing service
+and home destination owners with their persisted synthetic JetEngine
+queries, using exact source copies at their original relative plugin
+paths inside the disposable fixture. The three observed emission sites
+match the immutable Git inventory. This is opt-in diagnostic evidence,
+not live deployment or proof of all discovered policy contracts.
