@@ -83,7 +83,7 @@ namespace {
   $one=$c::item_attributes([],$items[0],3,$r,false);
   $two=$c::item_attributes([],$items[1],4,$r,false);
   check(preg_match('/^[a-f0-9]{32}$/D',$one['data-mad4b-listing-fragment'])===1,'opaque fragment identity');
-  check($one['data-mad4b-listing-fragment']===$two['data-mad4b-listing-fragment']&&$one['data-mad4b-listing-fragment-query']==='17'&&$one['data-mad4b-listing-item-page']==='2'&&$one['data-mad4b-listing-fragment-pages']==='4','same native fragment and bounds');
+  check($one['data-mad4b-listing-fragment']===$two['data-mad4b-listing-fragment']&&$one['data-mad4b-listing-item-query']==='17'&&$one['data-mad4b-listing-item-page']==='2'&&$one['data-mad4b-listing-fragment-pages']==='4','same native fragment and bounds');
   check($one['data-mad4b-listing-result-position']==='1'&&$two['data-mad4b-listing-result-position']==='2','native offset does not affect local order');
   $c::finish($r);
   $c::loop_items($items,[],$r);check($c::item_attributes([],$items[0],1,$r,false)===[],'receipt cannot replay');

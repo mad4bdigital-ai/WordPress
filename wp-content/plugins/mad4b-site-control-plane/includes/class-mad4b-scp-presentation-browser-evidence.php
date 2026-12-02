@@ -227,7 +227,28 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                     ($row['component']??null)==='page')$dom_checks[]=$row['status']??null;
             if($dom_checks!==($dom_status==='not_observed'?[]:[$dom_status]))$result['complete']=false;
         }
-        return $result+['status'=>$status,'dom_status'=>$dom_status,'certifies_filter_behavior'=>false];
+        $listing_status='unknown';
+        if(array_key_exists('append_verified',$raw)||array_key_exists('replace_verified',$raw)||
+            array_key_exists('listing_unresolved',$raw)||array_key_exists('listing_not_applicable',$raw)){
+            $fields=['append_verified','replace_verified','listing_unresolved','listing_not_applicable'];
+            $sum=0;
+            foreach($fields as $field){
+                $v=$raw[$field]??null;
+                if(!is_int($v)||$v<0||$v>$result['completed'])return null;
+                $result[$field]=$v;$sum+=$v;
+            }
+            if($sum!==$result['completed']||
+                $result['append_verified']+$result['replace_verified']>($result['dom_changed']??0))return null;
+            if($status==='not_observed')$listing_status='not_observed';
+            elseif($status==='passed'&&!$result['listing_unresolved'])
+                $listing_status=$result['listing_not_applicable']===$result['completed']?'not_applicable':'passed';
+            $listing_checks=[];
+            foreach($checks as $row)
+                if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_filter_listing_binding'&&
+                    ($row['component']??null)==='page')$listing_checks[]=$row['status']??null;
+            if($listing_checks!==(in_array($listing_status,['not_observed','not_applicable'],true)?[]:[$listing_status]))$result['complete']=false;
+        }
+        return $result+['status'=>$status,'dom_status'=>$dom_status,'listing_status'=>$listing_status,'certifies_filter_behavior'=>false];
     }
 
     private static function normalize_listing_results($raw,array $checks): ?array {

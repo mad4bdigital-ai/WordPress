@@ -406,7 +406,7 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
 
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
 function filterEventFixture(){
  const listeners=new Map(),channels=new Map();
  const group={provider:'jet-engine',queryId:'default'};
@@ -414,7 +414,7 @@ function filterEventFixture(){
  globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':group}}};
  globalThis.document={addEventListener:(name,cb)=>listeners.set(name,cb)};
  installFilterEventObserver();
- const emit=(name,queryId='default')=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,{private:'not-exported'});
+ const emit=(name,queryId='default',options={})=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,{private:'not-exported'},options);
  const init=()=>{listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();};
  return {emit,init,group,bus};
 }
@@ -459,7 +459,7 @@ console.log('PASS native filter event order, missing update, overlap, group repl
 function domFilterFixture(){
  const f=filterEventFixture();
  let list={isConnected:true,children:[{},{}]};
- const provider={isConnected:true,matches:()=>true,get children(){return list.children;},contains:n=>n===provider};
+ const provider={isConnected:true,matches:s=>s==='.native-list',get children(){return list.children;},contains:n=>n===provider};
  f.group.getProvider=()=>({toArray:()=>[provider]});
  f.group.providerSelectorData={list:'.native-list'};
  f.init();
@@ -490,3 +490,36 @@ try{
  assert.equal(filterDomStatus(collectFilterEvents()),'unknown');
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter DOM replacement, unchanged results, later mutation and unbound provider');
+function listingFilterFixture(){
+ const f=filterEventFixture();
+ const attrs={'data-query-id':'17','data-mad4b-query-result-id':'17','data-mad4b-listing-render-page':'1','data-mad4b-query-result-count':'2'};
+ const make=(page,id,pos,query=17)=>({
+  matches:s=>s==='.jet-listing-grid__item',
+  getAttribute:k=>({'data-mad4b-listing-item-query':String(query),'data-mad4b-listing-item-page':String(page),'data-mad4b-listing-item-kind':'result','data-mad4b-listing-loop-count':'2','data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),'data-post-id':String(id),'data-mad4b-listing-source-match':'1'})[k]??null
+ });
+ const list={isConnected:true,children:[make(1,11,1),make(1,12,2)],matches:s=>s==='.jet-listing-grid__items',getAttribute:k=>attrs[k]??null,contains:n=>n===list};
+ f.group.getProvider=()=>({toArray:()=>[list]});
+ f.group.providerSelectorData={list:'.jet-listing-grid__items'};
+ f.init();
+ return {...f,list,make,attrs};
+}
+try{
+ let f=listingFilterFixture();
+ f.emit('start-loading');f.list.children.push(f.make(2,21,1),f.make(2,22,2));
+ f.emit('updated','default',{append:true});f.emit('end-loading');
+ assert.equal(collectFilterEvents().append_verified,1);
+ assert.equal(filterListingStatus(collectFilterEvents()),'passed');
+ f=listingFilterFixture();f.emit('start-loading');f.list.children.push(f.make(3,21,1),f.make(3,22,2));
+ f.emit('updated','default',{append:true});f.emit('end-loading');
+ assert.equal(collectFilterEvents().listing_unresolved,1);
+ f=listingFilterFixture();f.emit('start-loading');f.list.children.push(f.make(2,21,1,99),f.make(2,22,2,99));
+ f.emit('updated','default',{append:true});f.emit('end-loading');
+ assert.equal(filterListingStatus(collectFilterEvents()),'unknown');
+ f=listingFilterFixture();f.emit('start-loading');f.list.children=[f.make(1,21,1),f.make(1,22,2)];
+ f.emit('updated','default',{});f.emit('end-loading');
+ assert.equal(collectFilterEvents().replace_verified,1);
+ f=listingFilterFixture();f.emit('start-loading');f.list.children=[f.make(1,21,1),f.make(1,22,2)];
+ f.emit('updated','default',{append:true});f.emit('end-loading');
+ assert.equal(collectFilterEvents().listing_unresolved,1);
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter listing binding, append page continuity, foreign query and replacement');

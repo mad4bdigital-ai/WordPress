@@ -57,7 +57,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         $page=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
         $pages=filter_var($renderer->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
         if(is_array($renderer->query_vars??null)&&array_key_exists('pages',$renderer->query_vars)&&($pages===false||$page>$pages))$page=false;
-        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page===false?null:$page];
+        if(self::$loops!==null)self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page===false?null:$page,'query_id'=>$receipt['query_id']];
         if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
@@ -91,8 +91,8 @@ final class MAD4B_SCP_Native_Query_Consumers {
         $actual=filter_var($renderer->query_vars['page']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
         if(!is_int($page)||!is_int($pages)||$page>$pages||$actual!==$page)return;
         try {$batch=bin2hex(random_bytes(16));}catch(Throwable $e){return;}
-        self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page,
-            'fragment'=>['batch'=>$batch,'query_id'=>$receipt['query_id'],'pages'=>$pages,'sequence'=>$receipt['execution_sequence']]];
+        self::$loops[$renderer]=['count'=>null,'identities'=>null,'position'=>0,'query'=>$query,'page'=>$page,'query_id'=>$receipt['query_id'],
+            'fragment'=>['batch'=>$batch,'pages'=>$pages,'sequence'=>$receipt['execution_sequence']]];
     }
 
     /** The native listing loop may intentionally transform the query result.
@@ -216,11 +216,13 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(!is_int($count)||!is_bool($static))return $attributes;
         $attributes['data-mad4b-listing-item-kind']=$static?'static':'result';
         $attributes['data-mad4b-listing-loop-count']=(string)$count;
-        if(is_int(self::$loops[$renderer]['page']??null))$attributes['data-mad4b-listing-item-page']=(string)self::$loops[$renderer]['page'];
+        if(is_int(self::$loops[$renderer]['page']??null)){
+            $attributes['data-mad4b-listing-item-page']=(string)self::$loops[$renderer]['page'];
+            $attributes['data-mad4b-listing-item-query']=(string)self::$loops[$renderer]['query_id'];
+        }
         if($fragment!==null){
             // Opaque per-render grouping, not an authorization token or proof of cumulative coverage.
             $attributes['data-mad4b-listing-fragment']=$fragment['batch'];
-            $attributes['data-mad4b-listing-fragment-query']=(string)$fragment['query_id'];
             $attributes['data-mad4b-listing-fragment-pages']=(string)$fragment['pages'];
         }
         if(!$static){
