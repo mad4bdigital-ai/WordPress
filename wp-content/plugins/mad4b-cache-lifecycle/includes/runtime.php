@@ -741,14 +741,20 @@ final class MAD4B_Cache_Lifecycle_V1 {
      $customKey=$owner->get_cache_key($id);
      $owner->db->reset_found_items_cache();
      wp_cache_delete($customKey,'jet_engine_custom_tables');
-     $found=null;wp_cache_get($customKey,'jet_engine_custom_tables',true,$found);
      $local=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()&&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
-     $absence=is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[];
-     if($found!==false||(!$local&&($absence['backend_absence_observed']??null)!==true)){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+     if($local){
+      $found=null;wp_cache_get($customKey,'jet_engine_custom_tables',true,$found);
+      $confirmed=$found===false;
+     }else{
+      // The native observer owns the first forced read; a preliminary
+      // miss can populate the provider's request-local negative cache.
+      $absence=is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[];
+      $confirmed=($absence['backend_absence_observed']??null)===true;
+     }
+     if(!$confirmed){++$out['unconfirmed_absence'];++$out['failed'];continue;}
     }
     $deleted=wp_cache_delete($id,'post_meta');
-    $found=null;wp_cache_get($id,'post_meta',true,$found);
-    if($found!==false){++$out['failed'];continue;}
+    // For native providers, the qualified observer owns the read.
     // A generic cache miss may be an outage or a fallback. Only accept
     // a positive delete observation, or core's request-local cache with
     // no external drop-in. Neither is an independent provider receipt.
@@ -760,7 +766,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
      $evidence=is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[];
      $native=($evidence['backend_absence_observed']??false)===true;
      if(!$native){++$out['unconfirmed_absence'];++$out['failed'];continue;}
-    }elseif($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    }else{
+     $found=null;wp_cache_get($id,'post_meta',true,$found);
+     if($found!==false){++$out['failed'];continue;}
+     if($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    }
     if($native)++$out['native_absence_observed'];
     if($custom){
      $rechecked=null;

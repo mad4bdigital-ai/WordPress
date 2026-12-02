@@ -18,7 +18,7 @@ function wp_cache_delete(...$a){
  }
  return false;
 }
-function wp_cache_get($id,$group,$force,&$found){if($GLOBALS['cache_miss_outage']??false){$found=false;return false;}$found=isset($GLOBALS['object_cache'][$id]);return $found?$GLOBALS['object_cache'][$id]:false;}
+function wp_cache_get($id,$group,$force,&$found){if($group==='post_meta'&&isset($GLOBALS['fixture_native_reads']))++$GLOBALS['fixture_native_reads'];if($GLOBALS['cache_miss_outage']??false){$found=false;return false;}$found=isset($GLOBALS['object_cache'][$id]);return $found?$GLOBALS['object_cache'][$id]:false;}
 function has_action($name){return $GLOBALS['provider']??true;}
 function do_action($name,...$a){$GLOBALS['events'][]=$name;if(isset($GLOBALS['during_hook']))($GLOBALS['during_hook'])();}
 final class FixtureDB {
@@ -134,3 +134,29 @@ reset_db();$object['route_keys']=['malformed'];$wpdb->rows[$objectKey]=$object;
 $GLOBALS['object_delete_failure']=true;$provider=false;$c::queue_urls([$url,$other]);$provider=true;
 $out=$c::recover_ready_delivery();
 ck($out['entered']===0&&$out['object_cache_observation']['pending']===1,'unknown scope preserves conservative site hold');
+
+// Model a reviewed provider which can distinguish a first backend miss from
+// subsequent request-local negative hits. This tests ordering, not vendor trust.
+class Fixture_LiteSpeed_Native {}
+class_alias('Fixture_LiteSpeed_Native','LiteSpeed\\Object_Cache');
+final class MAD4B_SCP_Object_Cache_Diagnostics {
+ public static function observe_native_post_meta_absence(int $id):array {
+  $first=$GLOBALS['fixture_native_reads']===0;
+  $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
+  return ['backend_absence_observed'=>$first&&$found===false&&$value===false&&!($GLOBALS['cache_miss_outage']??false)];
+ }
+}
+reset_db();$object['route_keys']=[$key];$wpdb->rows[$objectKey]=$object;
+$GLOBALS['object_cache']=[202=>'unrelated'];$GLOBALS['object_delete_failure']=false;
+$GLOBALS['fixture_native_reads']=0;$GLOBALS['cache_miss_outage']=false;
+$out=$c::recover_object_intents();
+ck($GLOBALS['fixture_native_reads']===1&&$out['native_absence_observed']===1&&$out['pending']===0,'qualified observer owns first forced read after prior deletion');
+reset_db();$wpdb->rows[$objectKey]=$object;$GLOBALS['fixture_native_reads']=0;
+$GLOBALS['cache_miss_outage']=true;
+$out=$c::recover_object_intents();
+ck($GLOBALS['fixture_native_reads']===1&&$out['native_absence_observed']===0&&$out['pending']===1,'native outage still retains intent');
+$GLOBALS['cache_miss_outage']=false;
+reset_db();$wpdb->rows[$objectKey]=$object;$GLOBALS['fixture_native_reads']=0;
+$GLOBALS['object_cache']=[101=>'present',202=>'unrelated'];$GLOBALS['object_delete_failure']=true;
+$out=$c::recover_object_intents();
+ck($GLOBALS['fixture_native_reads']===1&&$out['native_absence_observed']===0&&$out['pending']===1&&$GLOBALS['object_cache'][202]==='unrelated','native present key prevents acknowledgement');
