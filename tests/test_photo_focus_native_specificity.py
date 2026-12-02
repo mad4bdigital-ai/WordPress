@@ -1,6 +1,6 @@
 """Elementor native photo focus must match its own Background selector specificity."""
 from pathlib import Path
-s=(Path(__file__).resolve().parents[1]/'wp-content/mu-plugins/mad4b-tour-gallery-popup-layout.php').read_text()
+s=(Path(__file__).resolve().parents[1]/'wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php').read_text()
 start=s.index('public static function add_elementor_controls(')
 end=s.index('public static function register_tag(',start)
 block=s[start:end]

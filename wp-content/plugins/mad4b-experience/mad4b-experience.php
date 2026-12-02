@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Experience
  * Description: Modular presentation, performance and visitor UX for all registered company environments.
- * Version: 1.2.13
+ * Version: 1.2.14
  * Requires PHP: 8.0
  * Text Domain: mad4b-experience
  */
 defined('ABSPATH')||exit;
 final class MAD4B_Experience {
- const VERSION='1.2.13';
+ const VERSION='1.2.14';
  const MODULE_GROUPS=['presentation'=>15,'performance'=>5,'visitor'=>2];
  public static function boot():void {
   require_once __DIR__.'/src/shared/class-mad4b-experience-site-scope.php';
@@ -17,6 +17,8 @@ final class MAD4B_Experience {
   require_once __DIR__.'/src/visitor/bootstrap.php';
   require_once __DIR__.'/src/presentation/modules/tour-navigation/class-mad4b-native-tour-navigation-loader.php';
   add_action('plugins_loaded',[MAD4B_Native_Tour_Navigation_Loader_V1::class,'boot'],8);
+  require_once __DIR__.'/src/presentation/modules/tour-gallery/class-mad4b-experience-tour-gallery-loader.php';
+  add_action('plugins_loaded',[MAD4B_Experience_Tour_Gallery_Loader_V1::class,'boot'],31);
   add_action('admin_menu',[__CLASS__,'menu']);
  }
  public static function menu():void {
