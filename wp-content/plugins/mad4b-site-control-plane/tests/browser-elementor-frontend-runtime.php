@@ -6,12 +6,12 @@ namespace ElementorPro\Modules\ThemeBuilder {
         public function get_conditions_manager(){return new Conditions;}
     }
     class Manager {
-        public function get_locations(){return ['header'=>[],'footer'=>[]];}
-        public function get_documents_for_location($location){return $location==='header'?[10=>10,12=>12]:[20=>20];}
+        public function get_locations(){return ['header'=>[],'footer'=>[],'empty'=>[]];}
+        public function get_documents_for_location($location){return $location==='header'?[10=>10,12=>12]:($location==='footer'?[20=>20]:[]);}
         public function is_printed($location,$id){return $id!==20;}
     }
     class Conditions {
-        public function get_documents_for_location($location){return $location==='header'?[10=>new \stdClass]:[20=>new \stdClass];}
+        public function get_documents_for_location($location){return $location==='header'?[10=>new \stdClass]:($location==='footer'?[20=>new \stdClass]:[]);}
     }
 }
 namespace {
@@ -34,7 +34,8 @@ namespace {
     ob_start();$class::browser_emit_frontend_locations();$html=ob_get_clean();
     if(!preg_match('~<script[^>]+>(.*)</script>~s',$html,$m))throw new \RuntimeException('missing marker');
     $e=json_decode($m[1],true,512,JSON_THROW_ON_ERROR);
-    if($e['locations']['header']!==['expected'=>[10,12],'complete'=>true,'printed'=>[10,12]])throw new \RuntimeException('manual queue parity');
-    if($e['locations']['footer']!==['expected'=>[20],'complete'=>true,'printed'=>[]])throw new \RuntimeException('missing printed document');
+    if($e['locations']['header']!==['expected'=>[10,12],'complete'=>true,'printed'=>[10,12],'selection_complete'=>true])throw new \RuntimeException('manual queue parity');
+    if($e['locations']['footer']!==['expected'=>[20],'complete'=>true,'printed'=>[],'selection_complete'=>true])throw new \RuntimeException('missing printed document');
+    if($e['locations']['empty']!==['expected'=>[],'printed'=>[],'complete'=>true,'selection_complete'=>true,'invocation'=>'not_required_empty_selection'])throw new \RuntimeException('native empty location receipt');
     echo "browser-elementor-frontend-runtime: PASS\n";
 }

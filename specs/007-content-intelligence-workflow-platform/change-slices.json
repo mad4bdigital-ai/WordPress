@@ -10224,6 +10224,22 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py",
         "wp-content/plugins/mad4b-tenant-sync/tests/supplier-cost-estimate-contract.php"
       ]
+    },
+    {
+      "id": "pr1107-inventory-readiness-browser-extraction",
+      "semantic_unit": "Extract existing browser event, cache receipt, impact and dispatch methods into facade-owned traits; exact extraction regression.",
+      "revert_boundary": "Behavior-preserving extraction and source test routing only; existing historical approval unchanged.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-events.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-cache-receipts.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-dispatch.php",
+        "tests/test_content_readiness_browser_extraction.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

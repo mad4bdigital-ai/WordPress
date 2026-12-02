@@ -1,19 +1,9 @@
 <?php
 /** Execute the production page-receipt validator in an isolated PHP fixture. */
-$source = file_get_contents(__DIR__.'/../includes/class-mad4b-scp-content-readiness-alerts.php');
-$start = strpos($source, '    private static function browser_page_checks_pass(');
-if ($start === false) throw new RuntimeException('validator missing');
-$open = strpos($source, '{', $start);
-$depth = 0;
-$end = null;
-for ($i = $open, $length = strlen($source); $i < $length; $i++) {
-    if ($source[$i] === '{') $depth++;
-    if ($source[$i] === '}' && --$depth === 0) { $end = $i; break; }
-}
-if ($end === null) throw new RuntimeException('validator malformed');
-$method = substr($source, $start, $end-$start+1);
-$method = preg_replace('/private static function/', 'public static function', $method, 1);
-eval('class BrowserReceiptFixture {'.$method.'}');
+define('ABSPATH',__DIR__);
+require __DIR__.'/../includes/class-mad4b-scp-content-readiness-alerts.php';
+$method=new ReflectionMethod(MAD4B_SCP_Content_Readiness_Alerts::class,'browser_page_checks_pass');
+if(PHP_VERSION_ID<80100)$method->setAccessible(true);
 $url = 'https://example.test/page/';
 $marker = ['page'=>$url,'channel'=>'observer','kind'=>'page_probe_complete','status'=>'passed'];
 $good = ['checks'=>[$marker, ['page'=>$url,'channel'=>'javascript','kind'=>'pageerror','status'=>'passed']]];
@@ -29,7 +19,7 @@ $cases = [
     'wrong_page'=>[$good,false],
 ];
 foreach ($cases as $name=>[$packet,$expected]) {
-    $actual=BrowserReceiptFixture::browser_page_checks_pass($packet,$name==='wrong_page'?'https://example.test/other/':$url);
+    $actual=$method->invoke(null,$packet,$name==='wrong_page'?'https://example.test/other/':$url);
     if ($actual!==$expected) throw new RuntimeException($name.' expected '.var_export($expected,true));
 }
 echo 'browser-page-receipt-runtime: PASS ('.count($cases).' cases)'.PHP_EOL;

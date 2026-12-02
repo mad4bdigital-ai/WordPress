@@ -4,6 +4,18 @@ from pathlib import Path
 import subprocess
 source = Path(__file__).resolve().parents[1] / 'includes/class-mad4b-scp-content-readiness-alerts.php'
 s = source.read_text(encoding='utf-8')
+# Assertions follow the same facade-owned methods after extraction.
+traits = (
+    'trait-mad4b-scp-content-readiness-browser-events.php',
+    'trait-mad4b-scp-content-readiness-cache-receipts.php',
+    'trait-mad4b-scp-content-readiness-browser-impact.php',
+    'trait-mad4b-scp-content-readiness-browser-dispatch.php',
+)
+for name in traits:
+    assert "require_once __DIR__.'/" + name + "';" in s
+    path=source.with_name(name)
+    subprocess.run(['php','-l',str(path)],check=True,capture_output=True,text=True)
+    s += '\n' + path.read_text(encoding='utf-8')
 for token in (
     "private static function ack_browser_recheck(array $input,?array $validated_raw=null):bool",
     "($item['generation']??'')!==$r['generation']",
