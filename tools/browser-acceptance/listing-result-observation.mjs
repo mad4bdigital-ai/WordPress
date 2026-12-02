@@ -28,7 +28,7 @@ export function collectListingResults(maxGrids=250){
   if(queryId===null&&markerId===null&&expected===null)continue;
   const children=[...grid.children].filter(e=>e.classList.contains('jet-listing-grid__item')&&!e.matches('.slick-cloned,.swiper-slide-duplicate'));
   let results=0,staticItems=0,unqualified=0,identityQualified=0,identityMismatch=0;
-  let semanticBound=0;
+  let semanticBound=0,termBound=0;
   const loopCounts=new Set();
   const renderPage=integer(grid.getAttribute('data-mad4b-listing-render-page'),1);
   const nativePage=integer(grid.getAttribute('data-page'),1);
@@ -89,6 +89,7 @@ export function collectListingResults(maxGrids=250){
 
    if(kind==='result'){
     results++;
+    if(item.getAttribute('data-mad4b-listing-term-policy-bound')==='1'&&item.getAttribute('data-mad4b-listing-identity-kind')==='term')termBound++;
     if(item.getAttribute('data-mad4b-listing-semantic-bound')==='1'&&item.getAttribute('data-mad4b-listing-identity-kind')==='post')semanticBound++;
     const position=integer(item.getAttribute('data-mad4b-listing-result-position'),1);
     const kind=item.getAttribute('data-mad4b-listing-identity-kind');
@@ -114,6 +115,29 @@ export function collectListingResults(maxGrids=250){
   const deltaAttrs=['state','missing','extra'].map(k=>grid.getAttribute('data-mad4b-query-native-page-'+k));
   const semantic=parseSemantic(selectorAttrs,deltaAttrs);
   if(Object.keys(semantic).length)semantic.bound_items=semanticBound;
+  const policies={};
+  for(const [key,prefix,kind,bound] of [
+   ['post_scope','wp-scope','service_post_type_scope',semanticBound],
+   ['term_scope','term-scope','home_destination_include',termBound]
+  ]){
+   const attrs=['state','kind','allowed','returned','outside'].map(k=>grid.getAttribute('data-mad4b-query-'+prefix+'-'+k));
+   if(attrs.every(x=>x===null))continue;
+   const [state,k]=attrs,[allowed,returned,outside]=attrs.slice(2).map(x=>integer(x));
+   policies[key]=['owner_scope_match','owner_scope_mismatch'].includes(state)&&k===kind&&
+    allowed!==null&&allowed<=10000&&returned!==null&&returned<=1000&&outside!==null&&outside<=returned&&
+    (state!=='owner_scope_match'||outside===0)?{state,kind,allowed,returned,outside,bound_items:bound}:null;
+  }
+  const policyAttrs=['state','kind','stages','input','output','removed'].map(k=>grid.getAttribute('data-mad4b-query-policy-'+k));
+  if(policyAttrs.some(x=>x!==null)){
+   const [state,kind]=policyAttrs;
+   const kinds=typeof kind==='string'?kind.split(','):[];
+   const [stages,input,output,removed]=policyAttrs.slice(2).map(x=>integer(x));
+   const known=['service_channel_visibility','recommendation_audience_visibility'];
+   policies.transformation=['owner_policy_match','owner_policy_mismatch'].includes(state)&&stages!==null&&stages>0&&
+    stages===kinds.length&&kinds.every(k=>known.includes(k))&&new Set(kinds).size===kinds.length&&
+    input!==null&&input<=1000&&output!==null&&output<=1000&&removed!==null&&removed<=2000&&
+    (state!=='owner_policy_match'||input-output===removed)?{state,kinds,input,output,removed,bound_items:semanticBound}:null;
+  }
   rows.push({ordinal:rows.length+1,query_id:queryId,marker_query_id:markerId,query_count:expected,
    loop_count:loopCounts.size===1?[...loopCounts][0]:null,conflicting_loop_counts:loopCounts.size>1,
    result_count:results,static_count:staticItems,unqualified_count:unqualified,
@@ -124,6 +148,7 @@ export function collectListingResults(maxGrids=250){
    ...(fragmentMarked?{fragment_context:{marked_items:fragmentMarked,invalid_items:fragmentInvalid,complete:!fragmentOverflow,
     groups:[...fragments.values()].map(({counts,semanticCount,semanticBound,semanticConflict,semanticSignature,semanticReceipt,...f})=>({...f,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1,...(semanticCount?{semantic:{marked_items:semanticCount,bound_items:semanticBound,conflict:semanticConflict,query_count:semanticConflict?null:semanticReceipt.query_count,selector:semanticConflict?null:semanticReceipt.selector??null,delta:semanticConflict?null:semanticReceipt.delta??null}}:{})}))}}:{}),
    ...(Object.keys(semantic).length?{semantic}:{}),
+   ...(Object.keys(policies).length?{policy_evidence:policies}:{}),
    empty_marker:grid.classList.contains('jet-listing-not-found'),
    pagination:{native_page:integer(grid.getAttribute('data-mad4b-native-page'),1),native_pages:integer(grid.getAttribute('data-mad4b-native-pages'),1),
     actual_page:integer(grid.getAttribute('data-page'),1),actual_pages:integer(grid.getAttribute('data-pages'),1)}});
@@ -183,6 +208,16 @@ export function compareListingNativePage(row,settled=true){
     row.result_count+d.missing-d.extra>1000)return 'unknown';
  // Differences can be authored filters; do not classify them as defects.
  return d.state==='exact_sequence'?'passed':'unknown';
+}
+
+// Scope evidence covers only a settled, nonempty, identity-bound page.
+export function compareListingPolicy(row,key,settled=true){
+ if(!row.policy_evidence||!Object.hasOwn(row.policy_evidence,key))return 'not_observed';
+ const receipt=row.policy_evidence[key];
+ if(!receipt||!settled||listingPageContext(row)!=='single_page'||compareListingIdentity(row,settled)!=='passed'||
+  row.result_count===0||row.query_count!==row.result_count||receipt.bound_items!==row.result_count||
+  (key==='transformation'?receipt.output:receipt.returned)!==row.result_count)return 'unknown';
+ return ['owner_scope_mismatch','owner_policy_mismatch'].includes(receipt.state)?'failed':'passed';
 }
 
 // A lazy wrapper is a native pending state, not a result set with zero items.

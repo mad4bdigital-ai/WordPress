@@ -116,6 +116,31 @@ expect($c::normalize_component_observation($bad)===null,'contradictory delta rej
 $bad=$sem;$bad['component_instances']['listing_results']['groups'][0]['semantic']['bound_items']=3;
 expect($c::normalize_component_observation($bad)===null,'impossible binding count rejected');
 echo "PRESENTATION_SEMANTIC_EVIDENCE: PASS independent verdict, binding, privacy and contradictory receipts\n";
+$policy=$sem;
+$pg=&$policy['component_instances']['listing_results']['groups'][0];
+$pg['policy_evidence']=['post_scope'=>['state'=>'owner_scope_match','kind'=>'service_post_type_scope','allowed'=>1,'returned'=>2,'outside'=>0,'bound_items'=>2,'private'=>'hidden'],
+ 'transformation'=>['state'=>'owner_policy_match','kinds'=>['service_channel_visibility'],'input'=>3,'output'=>2,'removed'=>1,'bound_items'=>2]];
+unset($pg);
+foreach(['post_scope','transformation'] as $key)$policy['checks'][]=array_replace($policy['checks'][1],['kind'=>'native_listing_policy_'.$key,'status'=>'passed']);
+$r=$c::normalize_component_observation($policy)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['policy_evidence']['post_scope']['status']==='passed'&&!str_contains(json_encode($r),'hidden'),'policy readback privacy');
+$term=$policy;
+$term['component_instances']['listing_results']['groups'][0]['policy_evidence']=['term_scope'=>['state'=>'owner_scope_match','kind'=>'home_destination_include','allowed'=>2,'returned'=>2,'outside'=>0,'bound_items'=>2]];
+array_pop($term['checks']);array_pop($term['checks']);
+$term['checks'][]=array_replace($term['checks'][1],['kind'=>'native_listing_policy_term_scope','status'=>'passed']);
+expect($c::normalize_component_observation($term)['listing_results']['complete'],'term policy readback');
+foreach(['bound_items'=>1,'returned'=>1,'state'=>'owner_scope_mismatch'] as $key=>$value){
+ $bad=$term;$bad['component_instances']['listing_results']['groups'][0]['policy_evidence']['term_scope'][$key]=$value;
+ expect(!$c::normalize_component_observation($bad)['listing_results']['complete'],'false scope success '.$key);
+}
+$bad=$term;$bad['component_instances']['listing_results']['groups'][0]['policy_evidence']['term_scope']['outside']=1;
+expect($c::normalize_component_observation($bad)===null,'contradictory scope rejected');
+$bad=$policy;$bad['component_instances']['listing_results']['groups'][0]['policy_evidence']['transformation']['removed']=2;
+expect($c::normalize_component_observation($bad)===null,'contradictory transformation rejected');
+$bad=$term;unset($bad['component_instances']['listing_results']['groups'][0]['policy_evidence']);
+expect(!$c::normalize_component_observation($bad)['listing_results']['complete'],'orphan policy verdict rejected');
+echo "PRESENTATION_POLICY_EVIDENCE: PASS independent scope and transformation validation\n";
+
 
 $listing['component_instances']['listing_results']['groups'][0]['pagination']=['native_page'=>2,'native_pages'=>5,'actual_page'=>2,'actual_pages'=>5];
 $listing['component_instances']['listing_results']['initial']=true;

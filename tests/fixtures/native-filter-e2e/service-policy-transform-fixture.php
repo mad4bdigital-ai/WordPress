@@ -2,7 +2,7 @@
 /** Isolated test only: exercise the native POST-query policy independently
  * of its normal earlier WP_Query restriction. Do not deploy this fixture. */
 if(!defined('WP_HOME')||WP_HOME!=='https://fixture.example.test'||wp_get_environment_type()!=='local')return;
-$mode=$_GET['fixture_policy_transform']??null;
+$mode=$_GET['fixture_policy_transform']??($_SERVER['HTTP_X_MAD4B_ISOLATED_POLICY_FIXTURE']??null);
 if(!in_array($mode,['clean','fault-before','fault-after','native-scope','native-scope-fault'],true)||!is_readable(ABSPATH.'service-ids.json')||
     parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)!=='/p1-service-eligibility/')return;
 $seed=json_decode(file_get_contents(ABSPATH.'service-ids.json'),true);
