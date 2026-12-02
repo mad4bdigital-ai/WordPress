@@ -22,7 +22,12 @@ namespace {
  define('ABSPATH',__DIR__);
  require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php';
  class WP_Error {}
- class WP_Post {public $ID;public $post_status='publish';public $post_password='';public function __construct(int $id){$this->ID=$id;}}
+ class WP_Post {public $ID;public $post_status='publish';public $post_password='';public $post_type='post';public $post_parent=0;public function __construct(int $id){$this->ID=$id;}}
+ class WP_Query {
+  public function __construct(public array $query_vars,private bool $singular=false,private bool $home=false){}
+  public function is_singular(){return $this->singular;}
+  public function is_home(){return $this->home;}
+ }
  function is_post_publicly_viewable($post){return $post->ID!==99;}
 
  function is_wp_error($v){return $v instanceof WP_Error;}
@@ -31,7 +36,7 @@ namespace {
  function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook][]=$cb;}
  function add_filter($hook,$cb,$priority=10,$args=1){$GLOBALS['filters'][$hook][]=$cb;}
  function apply_filters($hook,$v,...$args){foreach($GLOBALS['filters'][$hook]??[] as $cb)$v=$cb($v,...$args);return $v;}
- function get_option($key,$default=null){return $key==='zero'?0:$default;}
+ function get_option($key,$default=null){return $key==='zero'?0:($key==='sticky_posts'?($GLOBALS['sticky_posts']??[]):$default);}
  function get_post($id){return $id===12?(object)['post_type'=>'attachment']:null;}
  function jet_engine(){return $GLOBALS['engine'];}
  function check($v,$msg){if(!$v)throw new RuntimeException($msg);}
@@ -126,6 +131,44 @@ namespace {
  $a::query_started($query);$a::query_finished($items,$query);
  $a::listing_query_consumed([],[],$render);
  check($a::listing_query_observation($render,$a::listing_observation_ordinal($render))['count_matches']===false,'count drift retained as diagnostic');
+ $p1=new WP_Post(11);$p2=new WP_Post(12);$p2->post_type='page';$p2->post_parent=9;
+ $selectorCases=[
+  [['post_type'=>'post','post__in'=>[11],'post_parent'=>0],[$p1],'SELECTORS_MATCH',1,0],
+  [['post_type'=>'post','post__in'=>[11],'post_parent'=>0],[$p1,$p2],'SELECTOR_MISMATCH',2,1],
+  [['post__not_in'=>['12']],[$p2],'SELECTOR_MISMATCH',1,1],
+  [['post__in'=>[11],'post__not_in'=>[11]],[$p1],'SELECTORS_MATCH',1,0],
+  [['post_type'=>'any','post__in'=>[]],[$p1],'UNRESOLVED',0,0],
+  [['post__in'=>[11]],[],'UNRESOLVED',0,0],
+  [['post_type'=>'post'],[new WP_Post(99)],'UNRESOLVED',0,0],
+  [['p'=>11,'post__in'=>[12]],[$p1],'UNRESOLVED',0,0]
+ ];
+ foreach($selectorCases as [$vars,$posts,$state,$checked,$mismatch]){
+  $native=new WP_Query($vars);$a::query_started($query);
+  check($a::observe_wp_query($native,$query)===$native,'native query not altered');
+  check($a::query_finished($posts,$query)===$posts,'selector check never changes items');
+  $obs=$a::query_observation($query)['selector_observation'];
+  check($obs['state']===$state&&$obs['checked_items']===$checked&&$obs['mismatched_items']===$mismatch&&!$obs['certifies_semantics'],'explicit native selector state '.$state);
+  check(!str_contains(json_encode($obs),'[11]'),'selector values not exported');
+ }
+ foreach(['cached','multiple','singular','sticky','unobserved'] as $kind){
+  $a::query_started($query,$kind==='cached');
+  $GLOBALS['sticky_posts']=$kind==='sticky'?[11]:[];
+  $native=new WP_Query(['post_type'=>'post'],$kind==='singular',$kind==='sticky');
+  if($kind!=='unobserved')$a::observe_wp_query($native,$query);
+  if($kind==='multiple')$a::observe_wp_query($native,$query);
+  $a::query_finished([$p1],$query);
+  check($a::query_observation($query)['selector_observation']['state']==='UNRESOLVED','ambiguous or unavailable '.$kind);
+ }
+ foreach(['preflight','preflight-reused','preflight-duplicate','preflight-cached'] as $kind){
+  $a::listing_query_bound($query,[],$render);$native=new WP_Query(['post_type'=>'post','post__in'=>[11]]);
+  $a::observe_wp_query($native,$query);
+  if($kind==='preflight-duplicate')$a::observe_wp_query($native,$query);
+  $a::query_started($query,$kind==='preflight-cached');$a::query_finished([$p1],$query);
+  if($kind==='preflight-reused'){$a::query_started($query);$a::query_finished([$p1],$query);}
+  check($a::query_observation($query)['selector_observation']['state']===($kind==='preflight'?'SELECTORS_MATCH':'UNRESOLVED'),'exact one-use native preflight '.$kind);
+  $a::discard_listing_observation($render);
+ }
+ echo "NATIVE_QUERY_SELECTOR_OBSERVATION: PASS explicit constraints, precedence, privacy and unresolved paths\n";
  echo "NATIVE_LISTING_QUERY_OBSERVATION: PASS 9 assertions\n";
  $post1=new WP_Post(11);$post2=new WP_Post(12);$post3=new WP_Post(13);
  $identity=static function($before,$after)use($a,$query,$render){

@@ -6,6 +6,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     private static ?WeakMap $query_results=null;
     private static bool $observing=false;
     private static ?WeakMap $listing_queries=null;
+    private static ?WeakMap $wp_preflight=null;
 
     public static function register(): void {
         add_filter('mad4b_presentation_runtime_behavior_adapters',[self::class,'adapters']);
@@ -73,7 +74,9 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         self::$query_results=new WeakMap;
         add_action('jet-engine/query-builder/query/before-get-items',[self::class,'query_started'],PHP_INT_MAX,2);
         add_filter('jet-engine/query-builder/query/items',[self::class,'query_finished'],PHP_INT_MAX,2);
+        add_filter('jet-engine/query-builder/types/posts-query/wp-query',[self::class,'observe_wp_query'],PHP_INT_MAX,2);
         self::$listing_queries=new WeakMap;
+        self::$wp_preflight=new WeakMap;
 
     }
     public static function query_started($query,$cached=false): void {
@@ -83,8 +86,80 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $depth=($previous['depth']??0)+1;
             self::$query_results[$query]=['state'=>'PENDING','count'=>null,'cached'=>$cached===true,
                 'sequence'=>$sequence,'depth'=>$depth,'ambiguous'=>$depth>1||(($previous['depth']??0)>0&&!empty($previous['ambiguous']))];
+            // Listing consumers may initialize WP_Query while obtaining native
+            // pagination, before JetEngine emits before-get-items.
+            $pre=self::$wp_preflight[$query]??null;
+            if(self::$wp_preflight!==null)unset(self::$wp_preflight[$query]);
+            if($cached!==true&&$depth===1&&is_array($pre)&&$pre['sequence']===$sequence-1&&$pre['observations']>0)
+                self::$query_results[$query]=array_replace(self::$query_results[$query],['wp_selectors'=>$pre['observations']===1?$pre['wp_selectors']:null]);
         }
     }
+    /** Observe the actual native WP_Query, never invoke get_current_wp_query().
+     * Only deterministic, explicit collection selectors are covered here.
+     * Arbitrary SQL filters, taxonomy/meta expressions and missing rows are
+     * not certified by this membership observation. */
+    public static function observe_wp_query($native,$query) {
+        if(!is_object($query)||self::$query_results===null)return $native;
+        $row=self::$query_results[$query]??[];
+        $pending=($row['state']??null)==='PENDING';
+        if($pending){
+            if($row['depth']!==1||$row['cached']||$row['ambiguous'])return $native;
+            if(array_key_exists('wp_selectors',$row)){
+                $row['wp_selectors']=null;self::$query_results[$query]=$row;return $native;
+            }
+        }else{
+            $row=self::$wp_preflight[$query]??null;
+            if(!is_array($row)||$row['sequence']!==(self::query_execution_sequence($query)??0))return $native;
+            if(++$row['observations']!==1){
+                $row['wp_selectors']=null;self::$wp_preflight[$query]=$row;return $native;
+            }
+        }
+        $row['wp_selectors']=null;
+        if($native instanceof WP_Query&&is_array($native->query_vars)&&!$native->is_singular()&&
+           (!$native->is_home()||!empty($native->query_vars['ignore_sticky_posts'])||get_option('sticky_posts',[])===[])){
+            $v=$native->query_vars;$selectors=[];
+            $types=$v['post_type']??null;
+            if(is_string($types)&&$types!==''&&$types!=='any')$types=[$types];
+            if(is_array($types)&&$types&&count($types)<=100&&
+                !array_filter($types,static fn($t)=>!is_string($t)||$t===''||$t==='any'))
+                $selectors['post_type']=$types;
+            // WP precedence: p, then post__in, then post__not_in.
+            if(empty($v['p'])){
+                foreach(['post__in','post__not_in'] as $key){
+                    $ids=$v[$key]??null;
+                    if(empty($ids))continue;
+                    if(is_array($ids)&&count($ids)<=10000&&!array_filter($ids,static fn($id)=>
+                        !(is_int($id)&&$id>=0)&&!(is_string($id)&&ctype_digit($id)&&strlen($id)<=18)))
+                        $selectors[$key]=array_fill_keys(array_map('intval',$ids),true);
+                    break;
+                }
+            }
+            $parent=$v['post_parent']??null;
+            if(is_int($parent)&&$parent>=0)$selectors['post_parent']=$parent;
+            elseif(is_string($parent)&&ctype_digit($parent)&&strlen($parent)<=18)$selectors['post_parent']=(int)$parent;
+            $row['wp_selectors']=$selectors?:null;
+        }
+        if($pending)self::$query_results[$query]=$row;else self::$wp_preflight[$query]=$row;
+        return $native;
+    }
+
+    private static function selector_observation(array $row,$items,?array $ids):array {
+        $unknown=['state'=>'UNRESOLVED','selectors'=>[],'checked_items'=>0,'mismatched_items'=>0,'certifies_semantics'=>false];
+        $selectors=$row['wp_selectors']??null;
+        if(!is_array($selectors)||$ids===null||!$ids)return $unknown;
+        $mismatch=0;
+        foreach($items as $post){
+            if(isset($selectors['post_type'])&&!is_string($post->post_type??null))return $unknown;
+            if(isset($selectors['post_parent'])&&!is_int($post->post_parent??null))return $unknown;
+            if((isset($selectors['post_type'])&&!in_array($post->post_type,$selectors['post_type'],true))||
+               (isset($selectors['post__in'])&&!isset($selectors['post__in'][$post->ID]))||
+               (isset($selectors['post__not_in'])&&isset($selectors['post__not_in'][$post->ID]))||
+               (isset($selectors['post_parent'])&&$post->post_parent!==$selectors['post_parent']))$mismatch++;
+        }
+        return ['state'=>$mismatch?'SELECTOR_MISMATCH':'SELECTORS_MATCH','selectors'=>array_keys($selectors),
+            'checked_items'=>count($ids),'mismatched_items'=>$mismatch,'certifies_semantics'=>false];
+    }
+
     /** Only typed public WP_Post objects share the native data-post-id semantics.
      * Other providers, arbitrary arrays, users and protected posts remain unknown.
      * Keep IDs request-local and never expose them from the observation interface. */
@@ -128,9 +203,12 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                     $error=$query->sql_query_strings['items']['error']??null;
                     if(is_string($error)&&$error!=='')$state='QUERY_ERROR';
                 }
+                $ids=in_array($state,['AVAILABLE','EMPTY'],true)?self::public_post_result_ids($items):null;
+                $selector=self::selector_observation($previous,$items,$ids);
+                unset($previous['wp_selectors']);
                 self::$query_results[$query]=array_replace($previous,['state'=>$state,'depth'=>$depth,
                     'count'=>in_array($state,['AVAILABLE','EMPTY'],true)?count($items):null,
-                    'public_post_ids'=>in_array($state,['AVAILABLE','EMPTY'],true)?self::public_post_result_ids($items):null]);
+                    'public_post_ids'=>$ids,'selector_observation'=>$selector]);
             }
         }
         return $items; // never alter the provider's result
@@ -142,6 +220,11 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         $id=filter_var($query->id??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         if($id===false){self::discard_listing_observation($render);return;}
         $old=self::$listing_queries[$render]??[];
+        if(self::$wp_preflight!==null){
+            $sequence=self::query_execution_sequence($query)??0;
+            $prior=self::$wp_preflight[$query]??null;
+            self::$wp_preflight[$query]=['sequence'=>$sequence,'observations'=>is_array($prior)&&$prior['sequence']===$sequence?2:0,'wp_selectors'=>null];
+        }
         self::$listing_queries[$render]=[
             'ordinal'=>($old['ordinal']??0)+1,'query'=>$query,'query_id'=>$id,
             'start_sequence'=>self::query_execution_sequence($query)??0,
@@ -175,6 +258,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             $pages=filter_var($render->query_vars['pages']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>1000000]]);
             $row['native_pages']=$pages!==false&&($pages>0||$count===0)?$pages:null;
             $row['result_identity']=self::compare_result_ids($execution['public_post_ids']??null,self::public_post_result_ids($items));
+            $row['selector_observation']=$execution['selector_observation']??null;
         }
         self::$listing_queries[$render]=$row;
         return $items;
@@ -209,7 +293,8 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
             'render_ordinal'=>$ordinal,'query_id'=>$row['query_id'],'query_count'=>$row['query_count'],
             'native_page'=>$row['native_page']??null,'native_pages'=>$row['native_pages']??null,
             'count_matches'=>$row['count']===$row['query_count'],'certifies_behavior'=>false,
-            'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null)];
+            'result_identity_verified'=>false,'native_result_identity'=>$row['result_identity']??self::compare_result_ids(null,null),
+            'selector_observation'=>$row['selector_observation']??null];
     }
 
     /** Callers capture this token at the exact native execution they consume.
@@ -221,7 +306,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     /** Only a request-local completed execution, not a query definition or cached global. */
     public static function query_observation(object $query): ?array {
         $row=self::$query_results!==null?(self::$query_results[$query]??null):null;
-        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence'])):null;
+        return is_array($row)&&($row['depth']??null)===0?array_intersect_key($row,array_flip(['state','count','cached','sequence','selector_observation'])):null;
     }
 
     public static function query_data(array $component,array $context): array {
@@ -242,7 +327,7 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
                 !isset(self::$query_results[$query]))return self::state($base,'UNRESOLVED');
             $observed=self::$query_results[$query];
             if(($binding['execution_sequence']??null)!==$observed['sequence'])return self::state($base,'UNRESOLVED');
-            return self::state($base,$observed['state'],$observed['count'])+['cached'=>$observed['cached'],'execution_sequence'=>$observed['sequence']];
+            return self::state($base,$observed['state'],$observed['count'])+['cached'=>$observed['cached'],'execution_sequence'=>$observed['sequence'],'selector_observation'=>$observed['selector_observation']??null];
         }catch(Throwable $e){return self::state($base,'UNRESOLVED');}
     }
 

@@ -152,3 +152,28 @@ asserts the correct native result and no query-cache hit, and checks that
 the old entry is unchanged. This tests denied/shared-cache isolation,
 not admission of public queries across markets. It does not authorize
 enabling production market cache partitioning.
+
+## Explicit native query selector observation
+
+The existing native presentation adapter observes the actual WP_Query
+produced by JetEngine, including initialization during listing binding
+before before-get-items. Its first selector slice covers post_type,
+post__in / post__not_in (native precedence), and post_parent. Only
+bounded, typed public results of the observed noncached execution are
+checked. Empty, ambiguous, unobserved, and sticky-expanded queries are
+not certified. Selector values remain request-local; the container
+receipt carries state and counts only.
+
+Run test-native-selector-e2e.mjs with the existing commerce-query
+manifest and install selector-fault-observer.php **only** in the isolated
+fixture. The negative test substitutes one synthetic public page for
+the selected product before the native result observer. Count and
+identity parity still pass; the new selector receipt must report one
+mismatch. The commerce-query browser matrix also checks the receipt on
+initial and native AJAX replacement renders.
+
+A receipt is diagnostic evidence of the selected predicates, not an
+authorization to repair a query or proof of the whole result universe.
+Taxonomy, numeric/meta predicates, relations, ordering, missing results,
+provider-specific extensions, cumulative append evidence, and independent
+browser packet normalization remain separate semantic checks.

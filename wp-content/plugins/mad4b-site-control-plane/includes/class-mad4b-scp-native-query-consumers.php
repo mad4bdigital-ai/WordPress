@@ -39,7 +39,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
         self::$registered=true;
         self::$loops=new WeakMap;
         MAD4B_SCP_Native_Presentation_Adapters::observe_queries();
-        add_action('jet-engine/query-builder/listings/on-query',[self::class,'bind'],PHP_INT_MAX,3);
+        add_action('jet-engine/query-builder/listings/on-query',[self::class,'bind'],PHP_INT_MIN,3);
         add_filter('jet-engine/listing/grid/query/'.$source,[self::class,'consume'],PHP_INT_MAX,3);
         add_filter('jet-engine/listing/container-atts',[self::class,'attributes'],PHP_INT_MAX,3);
         add_filter('jet-engine/listing/query/items',[self::class,'loop_items'],PHP_INT_MAX,3);
@@ -74,6 +74,13 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
+        $selector=$receipt['selector_observation']??null;
+        if(is_array($selector)&&in_array($selector['state'],['SELECTORS_MATCH','SELECTOR_MISMATCH'],true)&&
+            $selector['checked_items']===$receipt['count']&&$receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
+            $attributes[]='data-mad4b-query-selector-state="'.strtolower($selector['state']).'"';
+            $attributes[]='data-mad4b-query-selector-checked="'.(string)$selector['checked_items'].'"';
+            $attributes[]='data-mad4b-query-selector-mismatches="'.(string)$selector['mismatched_items'].'"';
+        }
         if(self::$filter_render&&self::$loops!==null&&$page!==false&&$pages!==false&&
             $receipt['native_page']===$page&&$receipt['native_pages']===$pages){
             try {
