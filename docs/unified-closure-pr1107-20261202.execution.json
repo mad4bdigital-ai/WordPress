@@ -986,6 +986,22 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-37dcb8cb.5zk1Gv",
           "independent_readback": "Exact candidate and parent, authorizing false, production_authorized false, owner approval absent."
+        },
+        {
+          "candidate_sha": "5686e50e45488450a73b686420f053912f21d6a0",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact coverage after default provider provisioning and observer source review",
+          "receipt_ids": [
+            "1fb52ed2005e4fd0a676f8c555fbaea8",
+            "8c115374cd5649dc9e34b25bf85fdd74"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "initial_missing_exact_source_review": 1,
+            "final_uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-5686e50.VxCyYG",
+          "independent_readback": "Exact candidate/base coverage passes after recorded technical review; no production authorization or independent approval."
         }
       ],
       "blocker": null,
@@ -1281,6 +1297,45 @@
           ],
           "independent_readback": "Git-tracked archives JetEngine, JetFormBuilder, Elementor, Elementor Pro, LiteSpeed, SitePress and WPML string translation found. No tracked standalone WooCommerce archive/core or local Memcached/LSMCD fixture image established; WooCommerce mixed runtime not accepted. JetFormBuilder archive found but not executed this batch.",
           "next_action": "Materialize exact available vendor packages and obtain approved WooCommerce test dependency; qualify real mixed provider matrix."
+        },
+        {
+          "candidate_sha": "5686e50e45488450a73b686420f053912f21d6a0",
+          "scope": "Default mixed native provider provisioning and real isolated resource binding fixture",
+          "receipt_ids": [
+            "833eb126f8e44af38be60617f928c238",
+            "67747ae98eb44e96ada34d3def980c26",
+            "14ea74b6f4ae4773aaf20471c26d735c",
+            "db1d6674b6364188bc8a12d8d25007b4"
+          ],
+          "result_counts": {
+            "woocommerce_files": 5489,
+            "jetformbuilder_files": 1829,
+            "initial_assertions_before_failure": 567,
+            "final_assertions_pass": 665,
+            "jfb_actions": 14,
+            "wc_store_declarations": 21,
+            "skipped_markers": 0
+          },
+          "fix_commits": [
+            "e76e8448497ddc61c0ff40ac39debd7da20eabca",
+            "3f88f99fde1580b879b4d3692362577040cef054"
+          ],
+          "provider_archives": [
+            {
+              "slug": "woocommerce",
+              "version": "11.2.2",
+              "source": "https://downloads.wordpress.org/plugin/woocommerce.11.2.2.zip",
+              "sha256": "a4746183efd951de5837396aad119f7cf508f06cb699ccb590a01cada4c44932",
+              "archive_path": "/tmp/pr1113-provider-archives.rfzkBH/woocommerce.11.2.2.zip"
+            },
+            {
+              "slug": "jetformbuilder",
+              "version": "3.6.3.1",
+              "sha256": "87764b02a98622957087f3b0e947078d712e98c93d4770970d356214fd22e527"
+            }
+          ],
+          "independent_readback": "Default profile mixed, missing required packages provisioned via common helper used by readiness workflow, optional explicit jetengine-only profile. Existing supplied fixture versions retained for compatibility testing. Official downloaded Woo archive pinned and extracted, not committed as binary; both providers materialized in disposable /tmp/pr1113-native-provider.YtgqZm. Verified native WC_Post_Data method; exact reviewed 11.2.2 hash added while retaining previous pin and commerce restrictions. Final original mixed suite exits 0 with 665 checks, 14 JFB actions, 21 WC declarations, CPT/HPOS, ActionScheduler_HybridStore, custom transactional cache recovery in local cache mode. Fixture emits initial missing sessions/webhooks table and filesystem logging warnings; clean initialization and real shared cache remain open.",
+          "next_action": "Correct isolated WooCommerce bootstrap order and logging setup; expand actual mixed provider matrix to Elementor/WPML and shared Redis/Memcached/LSMCD. No live installation."
         }
       ],
       "blocker": null,
