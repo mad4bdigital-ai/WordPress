@@ -10240,6 +10240,24 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-experience-native-context-providers",
+      "semantic_unit": "Experience portable artwork and native page context providers with Elementor registration regressions.",
+      "revert_boundary": "Source classification only; existing provider ownership, historical review and release authorization unchanged.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/brand-pattern-library.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/brand-pattern-library/elementor-tag.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/native-page-context.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/native-page-context/elementor-tag.php",
+        "wp-content/plugins/mad4b-experience/tests/test-brand-pattern-library.php",
+        "wp-content/plugins/mad4b-experience/tests/test-native-page-context.php",
+        "wp-content/plugins/mad4b-experience/tests/test-portable-provider-registration.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
