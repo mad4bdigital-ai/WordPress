@@ -30628,6 +30628,88 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new grant, expanded control scope or live approval is inferred.",
       "execution_note": "Exact source 0653d8a48681833f99e3ec42761d96c1413803ea; VPS requests ce1a2356df804bdab237f0a1c75e6923, f2a47d5c86f0434a91be37d582c019fa, d88f46a2c11b431d9e2ab0746f6e19a2, bd3a28bf3d244cb4a1ae836bdf0014aa: relevant isolated regressions passed; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_blob_sha": "10bea05c1b2ab23d1c5027831a49bea234ae5b1b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-principal-and-lease-diagnostic-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 29347349 extracts local WordPress session observation while preserving the origin gate for verified delegation. Admin diagnostic reports local session and site binding separately, never execution authorization. New synthetic fixture passed unbound and bound site, invalid cookie type, independent mode, remote subject rejection and administrator permission; no live authorization evaluated.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
+      "execution_note": "Exact source ebdba9c1f0c1b1d1a7d688bd05f1fec84240f0bd; VPS request 8d1e45013af748b6b8e21a4c59b7020d: all selected isolated regressions passed after correcting fixture-only missing hook stubs; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php",
+      "source_blob_sha": "dcd0e5d8fe7f217c232ecb1da8a2d72ccb73f5f7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-principal-and-lease-diagnostic-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 020b8b41 replaces local lease inference with canonical managed-skills lease status. Invalid or unreadable state remains blocked rather than idle. New synthetic fixture invokes actual preflight for idle, expired, active and invalid leases, checking non-authorizing outputs and unchanged options. Existing pure preflight suite also passed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
+      "execution_note": "Exact source ebdba9c1f0c1b1d1a7d688bd05f1fec84240f0bd; VPS request 8d1e45013af748b6b8e21a4c59b7020d: all selected isolated regressions passed after correcting fixture-only missing hook stubs; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+      "source_blob_sha": "bf84e3db75fcb2135c44781ae701389ecd87931e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-principal-and-lease-diagnostic-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact diff against 8be10ec3 preserves unknown lock activity, suppresses ready and resume hints for invalid leases, and reports review_invalid_lease rather than blind retry. Direct synthetic status fixture covered idle, expired, active and invalid leases, completed checkpoint with invalid lease, unchanged options, and no authorization. Heartbeat regression passed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
+      "execution_note": "Exact source ebdba9c1f0c1b1d1a7d688bd05f1fec84240f0bd; VPS request 8d1e45013af748b6b8e21a4c59b7020d: all selected isolated regressions passed after correcting fixture-only missing hook stubs; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "02d91e7598c2b7f8e4bf36f2403ef6f842397789",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_are_destination_taxonomy_query_fix.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Compared exact source with reviewed 81bc5b60: only numeric header and constant change from 0.4.140 to 0.4.141. Existing exact successor regression reconstructs reviewed 0.4.139 blob and rejects unrelated changes, duplicates and inconsistent versions. Four successor and seven destination cases passed. Numeric version is not deployment authority.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
+      "execution_note": "Exact source ebdba9c1f0c1b1d1a7d688bd05f1fec84240f0bd; VPS request 8d1e45013af748b6b8e21a4c59b7020d: all selected isolated regressions passed after correcting fixture-only missing hook stubs; no live mutation."
     }
   ],
   "code_change_rules": {
