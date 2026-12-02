@@ -750,3 +750,50 @@ and one read verb. No persistent fixture rows were changed by that
 test. Redis command attribution, filesystem and external HTTP effect
 observation remain open. No production instrumentation or permission
 change is included.
+
+### Object-cache counters, Redis service window and HTTP outcomes
+
+Copy architecture_runtime_channels.php to the isolated WordPress root as
+architecture-runtime-channels.php alongside the existing stack/effect
+helpers. The updated effect fixture observes the actual LiteSpeed object
+cache instance's raw numeric counters before and after the native request
+window. No getter is invoked, no cache key/value or connection credentials
+are exported. Same-instance and source-file fingerprint checks plus
+counter conservation reject unsupported/drifting observations. Counter
+interpretation is based on the tested LiteSpeed implementation, not a
+generic cache contract; other implementations are unresolved. Backend
+set attempts are not confirmed writes; delete and flush history are not
+available from these counters.
+
+The existing native diagnostic POST test observed 236 and 836 reads,
+215 and 808 local hits, 20 and 27 backend hits, one backend miss each,
+zero backend set attempts, and one WordPress HTTP GET blocked in each
+window. The HTTP monitor counts pre-request events and HTTP API outcome
+events separately, not paired network requests; it never records URLs,
+headers or bodies. An API error need not indicate network transmission.
+The existing focused effect normalization retains bounded validated
+channel aggregates without authorizing any operation.
+
+For independent Redis telemetry, collect INFO server commandstats before
+and after an isolated test and run architecture_redis_window.py --before
+PATH --after PATH. The parser compares run identity and monotonic
+counters and aggregates read/write/delete/invalidation/other commands,
+including failed/rejected counts. It never resets counters or exports
+server identity. Global service counters include other clients, bootstrap,
+monitoring and cleanup; they do not certify request attribution or
+mutation success. A reset followed by sufficient counter growth may
+not be detected. The four-process synthetic cache lifecycle produced
+422 read, 89 write and one delete command in the measured service window;
+these totals include WordPress bootstrap and are not the counts of the
+four target operations.
+
+The runtime-channel-readback.php CLI fixture requires the isolated guard,
+a random effect-fixture-<24 hex> key, and seed/verify/delete/absent phases.
+These independently verify persistence and cleanup, without global
+flush. For its http phase, copy only the fixture TLS public certificate
+to /tmp/mad4b-fixture-ca.crt in the isolated container. The fixture
+performs a verified TLS read of a local static asset, a short-circuit
+response and an external URL blocked by the existing WordPress policy.
+No production permission, instrumentation, cache flush or outbound
+request is authorized. Full filesystem observation and request-level
+Redis command attribution remain open.

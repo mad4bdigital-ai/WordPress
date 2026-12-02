@@ -12,17 +12,20 @@ $filter=$action==='jet_smart_filters'&&($_POST['provider']??null)==='jet-engine/
 if(!$direct&&!$filter)return;
 require_once ABSPATH.'architecture-runtime-stack.php';
 require_once ABSPATH.'architecture-runtime-effects.php';
+require_once ABSPATH.'architecture-runtime-channels.php';
 $body=file_get_contents('php://input',false,null,0,65537);
 if(!is_string($body)||!$body||strlen($body)>65536)return;
 $stack=new MAD4B_Architecture_Runtime_Stack(ABSPATH,['wp-content/plugins/jet-engine','wp-content/plugins/jet-smart-filters']);
 $effects=new MAD4B_Architecture_Runtime_Effects($stack);
 $started=false;
-$begin=static function()use($effects,&$started){
+$channels=new MAD4B_Architecture_Runtime_Channels();
+$begin=static function()use($effects,$channels,&$started){
     if($started||is_user_logged_in())return;
     $started=true;
     // Fixture only; native logging retains raw SQL in wpdb memory temporarily.
     if(!defined('SAVEQUERIES'))define('SAVEQUERIES',true);
     $effects->begin((array)$GLOBALS['wp_filter']);
+    $channels->begin($GLOBALS['wp_object_cache']??null);
 };
 add_action('jet-engine/ajax-handlers/before-call-handler',$begin,PHP_INT_MAX,0);
 add_action('jet-smart-filters/render/ajax/before',$begin,PHP_INT_MAX,0);
@@ -35,9 +38,23 @@ add_filter('log_query_custom_data',static function($data,$query)use($effects,&$s
     $effects->observeSQL($query,debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS|DEBUG_BACKTRACE_PROVIDE_OBJECT,64),$state);
     return $data;
 },PHP_INT_MAX,2);
-register_shutdown_function(static function()use(&$started,$effects,$direct,$action,$body){
+add_filter('pre_http_request',static function($pre,$args)use($channels,&$started){
+    if($started)$channels->httpPre(is_string($args['method']??null)?$args['method']:'OTHER',$pre!==false);
+    return $pre;
+},PHP_INT_MAX,2);
+add_action('http_api_debug',static function($response,$context,$transport,$args)use($channels,&$started){
+    if(!$started||$context!=='response')return;
+    $method=is_string($args['method']??null)?$args['method']:'OTHER';
+    if(is_wp_error($response))$outcome=$response->get_error_code()==='http_request_not_executed'?'API_BLOCKED':'API_ERROR';
+    else{
+        $code=(int)wp_remote_retrieve_response_code($response);
+        $outcome=$code>=200&&$code<600?'RESPONSE_'.intdiv($code,100).'XX':'OUTCOME_UNRESOLVED';
+    }
+    $channels->httpOutcome($method,$outcome);
+},PHP_INT_MAX,4);
+register_shutdown_function(static function()use(&$started,$effects,$channels,$direct,$action,$body){
     if(!$started)return;
     $packet=['contract'=>'mad4b.native-runtime-effect-observation.v1','hook'=>'wp_ajax_nopriv_'.$action,
-        'body_sha256'=>hash('sha256',$body),'site_url'=>WP_HOME,'observed_epoch'=>time()]+$effects->finish((array)$GLOBALS['wp_filter']);
+        'body_sha256'=>hash('sha256',$body),'site_url'=>WP_HOME,'observed_epoch'=>time()]+$effects->finish((array)$GLOBALS['wp_filter'])+$channels->finish($GLOBALS['wp_object_cache']??null);
     file_put_contents('/tmp/mad4b-runtime-effects-'.($direct?'direct':'filter').'.json',wp_json_encode($packet,JSON_UNESCAPED_SLASHES),LOCK_EX);
 });

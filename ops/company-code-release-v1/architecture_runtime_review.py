@@ -81,6 +81,43 @@ def normalize_runtime_stacks(packets, hooks):
                                 'coverage_complete':False,'authorizing':False,'read_only_certified':False}
 
 
+def normalize_runtime_channels(packet):
+    """Keep provider-instance counters distinct from service-wide telemetry."""
+    out={}
+    def bounded(v,limit):return type(v) is int and 0<=v<=limit
+    if 'object_cache' in packet:
+        c=packet['object_cache']
+        keys=('reads','local_hits','backend_hits','local_misses','backend_misses','backend_set_attempts')
+        if not isinstance(c,dict) or c.get('lane')!='litespeed_instance_counter_delta' or c.get('state') not in ('OBSERVED','UNRESOLVED') or c.get('certifies_backend_mutations') is not False or c.get('certifies_delete_history') is not False:
+            raise ValueError('INVALID_OBJECT_CACHE_CHANNEL')
+        counts=c.get('counts');sha=c.get('source_sha256')
+        if c['state']=='OBSERVED':
+            if not _match(DIGEST,sha) or not isinstance(counts,dict) or any(not bounded(counts.get(k),1000000) for k in keys):
+                raise ValueError('INVALID_OBJECT_CACHE_COUNTERS')
+            if counts['reads']!=sum(counts[k] for k in keys[1:5]):raise ValueError('OBJECT_CACHE_COUNT_MISMATCH')
+            counts={k:counts[k] for k in keys}
+        elif counts is not None or sha is not None:raise ValueError('UNRESOLVED_OBJECT_CACHE_CLAIM')
+        out['object_cache']={'lane':c['lane'],'state':c['state'],'source_sha256':sha,'counts':counts,
+                             'certifies_backend_mutations':False,'certifies_delete_history':False}
+    if 'http' in packet:
+        h=packet['http']
+        methods={'GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS','CONNECT','TRACE','OTHER'}
+        events={'PRE_CONTINUES','PRE_SHORT_CIRCUITED','API_BLOCKED','API_ERROR','RESPONSE_2XX','RESPONSE_3XX','RESPONSE_4XX','RESPONSE_5XX','OUTCOME_UNRESOLVED'}
+        if not isinstance(h,dict) or h.get('lane')!='wordpress_http_api_hooks' or h.get('certifies_network_transmission') is not False or h.get('certifies_complete_history') is not False or not bounded(h.get('total'),1000) or type(h.get('truncated')) is not bool or not isinstance(h.get('groups'),list) or len(h['groups'])>90:
+            raise ValueError('INVALID_RUNTIME_HTTP_CHANNEL')
+        groups=[];seen=set()
+        for g in h['groups']:
+            if not isinstance(g,dict) or g.get('method') not in methods or g.get('event') not in events or not bounded(g.get('count'),1000) or g['count']==0:
+                raise ValueError('INVALID_RUNTIME_HTTP_GROUP')
+            key=(g['method'],g['event'])
+            if key in seen:raise ValueError('DUPLICATE_RUNTIME_HTTP_GROUP')
+            seen.add(key);groups.append({k:g[k] for k in ('method','event','count')})
+        if sum(g['count'] for g in groups)!=h['total']:raise ValueError('RUNTIME_HTTP_COUNT_MISMATCH')
+        out['http']={'lane':h['lane'],'total':h['total'],'groups':groups,'truncated':h['truncated'],
+                     'certifies_network_transmission':False,'certifies_complete_history':False}
+    return out
+
+
 def normalize_runtime_effects(packets,hooks):
     """Host-supplied native post-driver observations, not commit evidence."""
     if not isinstance(packets,(list,tuple)) or len(packets)>16:
@@ -131,7 +168,8 @@ def normalize_runtime_effects(packets,hooks):
         reports.append({'hook':packet['hook'],'sql_total':sql['total'],'sql_counts':dict(counts),'driver_results':dict(drivers),
                         'sql_groups':groups,'sql_truncated':sql['truncated'],
                         'hooks':{k:delta[k] for k in (*keys,'complete','certifies_full_history')},
-                        'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False})
+                        'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False,
+                        **normalize_runtime_channels(packet)})
     return list(roots.values()),{'contract':'mad4b.native-runtime-effect-review.v1','operations':reports,
                                 'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False}
 

@@ -83,6 +83,7 @@ jobs:
           php ops/company-code-release-v1/tests/test_runtime_owner_observer.php
           php ops/company-code-release-v1/tests/test_architecture_runtime_stack.php
           php ops/company-code-release-v1/tests/test_architecture_runtime_effects.php
+          php ops/company-code-release-v1/tests/test_architecture_runtime_channels.php
       - name: Reject accidental third-party/site-write artifacts
         shell: bash
         run: |
