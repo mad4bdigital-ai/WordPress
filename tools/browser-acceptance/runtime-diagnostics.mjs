@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
+import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
@@ -179,10 +180,14 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
     }catch{return null;}
   });
   if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
+  const filterProviders=await page.evaluate(collectFilterProviderState,250);
+  const filterStatus=filterProviderStatus(filterProviders);
+  if(filterStatus!=='not_applicable')out.add('filter','native_filter_provider_readiness','page',filterStatus);
+  componentInstances.filter_providers=filterProviders;
   const listingResults=await page.evaluate(collectListingResults,250);
   const lazy=await page.evaluate(collectLazyListingState,250);
   const ajaxState=ajax.snapshot();
-  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed;
+  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed&&filterStatus!=='unknown';
   const initial=settled&&ajaxState.observed===0;
   if(lazy.pending||!lazy.complete)out.add('listing','native_listing_lazy_pending','page','unknown');
   if(!listingResults.complete)out.add('listing','listing_result_inventory_incomplete','page','unknown');

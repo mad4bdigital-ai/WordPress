@@ -964,6 +964,9 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     if(is_array($row['native_binding']??null)&&($row['native_binding']['state']??null)!=='current_definition_matched'){
                         $ack_input['component_instances']['complete']=false;break;
                     }
+                $filters=$component_snapshot['filter_providers']??null;
+                if(is_array($filters)&&(!$filters['complete']||!in_array($filters['status'],['passed','not_applicable'],true)))
+                    $ack_input['component_instances']['complete']=false;
                 $listing=$component_snapshot['listing_results']??null;
                 if(is_array($listing)){
                     $lazy=$listing['lazy']??null;

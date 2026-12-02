@@ -322,3 +322,28 @@ try{
  assert.deepEqual(collectLazyListingState(0),{pending:0,complete:false});
 }finally{delete globalThis.document;}
 console.log('PASS native pagination markers, initial context and lazy pending inventory');
+
+import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
+const nativeGroup=(id,nodes,loading=false)=>({provider:'jet-engine',queryId:id,filters:[{}],isAjaxLoading:loading,getProvider:()=>({toArray:()=>nodes})});
+globalThis.window={JetSmartFilters:{filterGroups:{
+ 'jet-engine/default':nativeGroup('default',[{isConnected:true}]),
+ 'jet-engine/pending':nativeGroup('pending',[],true),
+ 'jet-engine/missing':nativeGroup('missing',[{isConnected:false}]),
+ 'jet-engine/ambiguous':nativeGroup('ambiguous',[{isConnected:true},{isConnected:true}]),
+ 'wrong-key':nativeGroup('invalid',[])
+}}};
+globalThis.document={querySelector:()=>null};
+try{
+ const state=collectFilterProviderState();
+ assert.deepEqual(state,{contract:'mad4b.filter-provider-observation.v1',available:true,complete:true,groups:5,ready:1,pending:1,missing:1,ambiguous:1,unresolved:1});
+ assert.equal(filterProviderStatus(state),'unknown');
+ assert.equal(collectFilterProviderState(1).complete,false);
+ window.JetSmartFilters.filterGroups={'jet-engine/default':nativeGroup('default',[{isConnected:true}])};
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'passed');
+ delete window.JetSmartFilters;
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'not_applicable');
+ document.querySelector=()=>({});
+ assert.equal(filterProviderStatus(collectFilterProviderState()),'unknown');
+ assert(!JSON.stringify(state).includes('jet-engine'));
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');

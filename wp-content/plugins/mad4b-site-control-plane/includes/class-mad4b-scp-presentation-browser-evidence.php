@@ -75,6 +75,11 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         if(($generation!==null&&(!is_string($generation)||!preg_match('/^[A-Za-z0-9_-]{1,128}$/D',$generation)))||
             ($scope!==null&&(!is_string($scope)||!preg_match('/^[a-f0-9]{64}$/D',$scope)))||
             (isset($recheck['page'])&&$recheck['page']!==$page))return null;
+        $filter_providers=null;
+        if(array_key_exists('filter_providers',$raw)){
+            $filter_providers=self::normalize_filter_providers($raw['filter_providers'],$checks);
+            if($filter_providers===null)return null;
+        }
         $listing_results=null;
         if(array_key_exists('listing_results',$raw)){
             $listing_results=self::normalize_listing_results($raw['listing_results'],$checks);
@@ -83,11 +88,32 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'certifies_behavior'=>false];
     }
 
     /** Keep bounded counts and independently recompute parity at ingestion.
      * This is count evidence, not proof of the identity/content of query items. */
+    private static function normalize_filter_providers($raw,array $checks): ?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.filter-provider-observation.v1'||
+            !is_bool($raw['available']??null)||!is_bool($raw['complete']??null))return null;
+        $result=['contract'=>$raw['contract'],'available'=>$raw['available'],'complete'=>$raw['complete']];
+        foreach(['groups','ready','pending','missing','ambiguous','unresolved'] as $key){
+            $v=$raw[$key]??null;
+            if(!is_int($v)||$v<0||$v>250)return null;
+            $result[$key]=$v;
+        }
+        if($result['groups']!==$result['ready']+$result['pending']+$result['missing']+$result['ambiguous']+$result['unresolved']||
+            (!$result['available']&&$result['groups']!==0))return null;
+        $status=!$result['complete']||$result['pending']||$result['missing']||$result['ambiguous']||$result['unresolved']?
+            'unknown':($result['available']&&$result['groups']>0?'passed':'not_applicable');
+        $observed=[];
+        foreach($checks as $row)
+            if(($row['channel']??null)==='filter'&&($row['kind']??null)==='native_filter_provider_readiness'&&
+                ($row['component']??null)==='page')$observed[]=$row['status']??null;
+        if($observed!==($status==='not_applicable'?[]:[$status]))$result['complete']=false;
+        return $result+['status'=>$status,'certifies_filter_behavior'=>false];
+    }
+
     private static function normalize_listing_results($raw,array $checks): ?array {
         if(!is_array($raw)||($raw['contract']??null)!=='mad4b.listing-result-observation.v1'||
             !is_bool($raw['complete']??null)||!is_bool($raw['settled']??null)||
