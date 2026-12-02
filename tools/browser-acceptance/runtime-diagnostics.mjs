@@ -68,6 +68,39 @@ export function compareElementorLocations(evidence,actual){
  }
  return result;
 }
+// Browser-only evidence: instance ordinals are observation-local, not cross-site identities.
+export function collectComponentInstances(maxInstances=1000){
+ const nodes=[...document.querySelectorAll('.elementor-element[data-id]')];
+ const rows=[],ordinals=new Map(),ancestorHidden=new WeakMap();
+ const hiddenByAncestor=e=>{
+  const trail=[];let current=e,hidden=false;
+  while(current){
+   if(ancestorHidden.has(current)){hidden=ancestorHidden.get(current);break;}
+   trail.push(current);const css=getComputedStyle(current);
+   if(css.display==='none'||css.contentVisibility==='hidden'||Number(css.opacity)===0){hidden=true;break;}
+   current=current.parentElement;
+  }
+  for(const item of trail)ancestorHidden.set(item,hidden);
+  return hidden;
+ };
+ const positiveId=value=>typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value))?Number(value):null;
+ for(const e of nodes.slice(0,maxInstances)){
+  const elementId=e.getAttribute('data-id');
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(elementId||''))continue;
+  const documentId=positiveId(e.closest('[data-elementor-id]')?.getAttribute('data-elementor-id'));
+  const listing=e.closest('.jet-listing-grid__item[data-post-id]');
+  const objectId=positiveId(listing?.getAttribute('data-post-id'));
+  const base=JSON.stringify([documentId,elementId,objectId]);const ordinal=(ordinals.get(base)||0)+1;ordinals.set(base,ordinal);
+  const css=getComputedStyle(e),rect=e.getBoundingClientRect();
+  const hidden=hiddenByAncestor(e)||['hidden','collapse'].includes(css.visibility);
+  const visible=hidden?false:rect.width>0&&rect.height>0?true:null;
+  rows.push({document_id:documentId,element_id:elementId,object_id:objectId,instance_ordinal:ordinal,
+   identity_complete:documentId!==null&&(!listing||objectId!==null),rendered:true,visible,
+   geometry:{width:Math.round(rect.width),height:Math.round(rect.height)},
+   accessibility_hidden:e.closest('[aria-hidden="true"],[inert]')!==null});
+ }
+ return {contract:'mad4b.presentation-component-observation.v1',complete:rows.length===nodes.length&&rows.every(x=>x.identity_complete),total:nodes.length,instances:rows};
+}
 export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
@@ -108,6 +141,7 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
   const interactions=probeInteractions?await observeLocalInteractions(page):[];
   for(const check of compareInteractionContract(expectedInteractions,interactions))out.add('widget',check.kind,check.component,check.status);
+  const componentInstances=await page.evaluate(collectComponentInstances,1000);
   const templateEvidence=await page.evaluate(()=>{
     const marker=document.querySelectorAll('#mad4b-elementor-location-evidence');
     if(marker.length!==1)return null;
@@ -127,6 +161,6 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   });
   if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),elementor_evidence:templateEvidence?.evidence??null,interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),component_instances:componentInstances,elementor_evidence:templateEvidence?.evidence??null,interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }
