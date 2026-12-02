@@ -194,3 +194,9 @@ jobs:
                   raise SystemExit('MCP Adapter plugin header version mismatch')
           print(f'mad4b.mcp-adapter-upstream-certification.v1: PASS version={version} files={len(critical)}')
           PY
+
+      - name: Verify upstream Adapter test candidates without runtime promotion
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/verify-mcp-adapter-test-candidates.py
