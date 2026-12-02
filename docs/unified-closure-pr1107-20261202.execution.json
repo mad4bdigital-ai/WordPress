@@ -248,6 +248,34 @@
             }
           ],
           "next_action": "Remaining exact-source reconciliation: other governance/recovery historical differences and untracked meaningful files; full fresh behavior tests and readiness evaluation remain unverified. Keep historical workspaces unchanged."
+        },
+        {
+          "candidate_sha": "22a9d88897597f32ddbf1b7059cbecc72603ff8f",
+          "scope": "Current GitHub governance and recovery sources; historical VPS diff/untracked inventory request refused",
+          "result_counts": {
+            "reviewed_capabilities": 526,
+            "reviewed_changes": 1062,
+            "batch78_paths_registered_in_change_slices": 5,
+            "batch78_paths_missing_from_change_slices": 0,
+            "changed_runtime_source_blobs_without_exact_existing_review": 1
+          },
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+              "source_blob_sha": "138cde07d02f08b3df1e3a6bc19ab511ff59c80e",
+              "reviewed_predecessor_blob": "bf84e3db75fcb2135c44781ae701389ecd87931e",
+              "finding": "Restored batch78 typed lease observation has new exact source blob; prior review does not certify it. Earlier targeted fixtures passed at 0ed769ccc7; subsequent changes through 22a9d8889759 affected only execution documentation."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/runtime-update-recovery-contract.py",
+              "finding": "Current source includes standalone recovery fixtures with CLI extension selection for context and Drive scans. Historical patch comparison remains pending."
+            },
+            {
+              "path": "tests/readiness-seven-original-p0-source-review.py",
+              "finding": "Existing exact-blob source review contract retained; historical patch comparison remains pending."
+            }
+          ],
+          "blocker": "VPS historical governance diff/untracked inventory request denied by execution safety checks. No bypass attempted. Untracked source inventory not certified."
         }
       ],
       "blocker": null,
@@ -310,6 +338,20 @@
           },
           "blocker": "C00/C01 not accepted; prior evaluation and runtime invocation safety refusals remain recorded.",
           "next_action": "After dependency closure, execute admitted exact-head coverage and targeted fixture suite; never replace result with source declaration counts."
+        },
+        {
+          "candidate_sha": "04f8bb3291403b796365d689fa9990630fe3b0f6",
+          "scope": "Regression test source extension only",
+          "changed_paths": [
+            "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+          ],
+          "test_blob_sha": "872adfdcea52403a5934f1830485a9b2e37e2f6f",
+          "runtime_source_blob_sha": "138cde07d02f08b3df1e3a6bc19ab511ff59c80e",
+          "result_counts": {
+            "new_scenarios": 3,
+            "executed_new_scenarios": 0
+          },
+          "next_action": "Execute admitted PHP fixture against this source; record actual results; then review new source blob under existing controls. Do not update governance coverage or infer authorization until evidence is available."
         }
       ],
       "blocker": null,
