@@ -169,6 +169,13 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
         return $items;
     }
 
+    /** Request-local native object for provider identity resolution only. */
+    public static function listing_query_instance(object $render,int $ordinal):?object {
+        $receipt=self::listing_query_observation($render,$ordinal);
+        if(($receipt['state']??null)!=='COUNT_OBSERVED')return null;
+        return self::$listing_queries[$render]['query'];
+    }
+
     public static function discard_listing_observation(object $render):void {
         // Keep the ordinal monotonic even after emitting/invalidating a receipt.
         if(self::$listing_queries!==null&&isset(self::$listing_queries[$render])){
