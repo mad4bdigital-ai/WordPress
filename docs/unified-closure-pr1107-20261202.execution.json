@@ -567,9 +567,37 @@
           "review_commit": "b719be3dbf26204111f484af6de5531a8d0f6ba1",
           "test_commit": "74bd97fcdb082b96bda53a87114f6d691b6119f9",
           "next_action": "Execute complete Remote Operation Parity source and original heartbeat fixture; review its exact blob a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f if successful. Full readiness matrix still required."
+        },
+        {
+          "candidate_sha": "e7a077f69c983999942bb485258ec0acf160c515",
+          "scope": "Complete original repository files and fixtures at exact VPS checkout. No shortened harness or live site mutation.",
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "receipt_ids": [
+            "91121ce3cc864e6992da9b8d6ba38e64",
+            "69ef41bca14147a9871a31e12cf902c3",
+            "02fd18b48b154766a8baaacf2d446014",
+            "4e46a89ff6154af9b661f9a0940bad14"
+          ],
+          "source_blobs": [
+            "8b038a7ae93e3497a2d42ed6851c8adffeb82a75",
+            "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f"
+          ],
+          "fixture_blob": "9ae46b7ee073aa40b5cf52c616be6d6c5e9f9c12",
+          "result_counts": {
+            "original_fixture_suites_pass": 3,
+            "php_lint_pass": 1,
+            "git_blob_hashes_verified": 3,
+            "identified_lease_source_reviews_registered": 2,
+            "remaining_identified_lease_source_gaps": 0
+          },
+          "independent_readback": "All four Registry receipts completed exit 0. GitHub exact review records for both blobs independently read back with production_authorized=false; review count 1064.",
+          "review_commit": "42d7f5301dda6889fcd661c27587df648b087229",
+          "next_action": "Evaluate remaining historical source coverage and full readiness matrix on exact updated candidate; no release authorization inferred."
         }
       ],
-      "blocker": "Remote Operation Parity complete original fixture and full CI remain unverified; canonical lease exact-source review now registered. C00/C01 closure remains pending.",
+      "blocker": "Full readiness matrix and remaining historical source/fixture coverage not yet evaluated at exact candidate; two identified lease source gaps now reviewed after exact original tests passed.",
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
@@ -773,6 +801,24 @@
             "executed_fixture_invocations_this_turn": 0
           },
           "next_action": "Obtain exact-head functional CI evidence; no live acceptance inferred."
+        },
+        {
+          "candidate_sha": "e7a077f69c983999942bb485258ec0acf160c515",
+          "scope": "Original complete repository hierarchy and taxonomy presentation hermetic fixtures on synchronized VPS checkout; not live WP/Elementor or mixed-version certification",
+          "receipt_ids": [
+            "260625b54cf04918ba34fee2fc29c48a"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "fixture_files": 3,
+            "mode_invocations_pass": 14,
+            "pass_lines": 72,
+            "exit_code": 0
+          },
+          "independent_readback": "Completed Registry job stdout contains 72 PASS lines and no stderr; exact HEAD and clean tracked state preflight passed.",
+          "next_action": "Run original native brand and shared provider fixture modes, then mixed-version native provider integration. Keep O01 OPEN."
         }
       ],
       "blocker": null,
