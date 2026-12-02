@@ -79,13 +79,64 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
         $scan($data);
         return array_keys($deps);
     }
-    private static function observe_document_dependencies(array $data):void {
+
+    /** Walk only native typed, literal document references. Shared references
+     * are visited once and missing/private/mismatched documents stay unknown. */
+    public static function transitive_document_dependencies(array $root,array $pages,callable $references,callable $load,?callable $continue=null):array {
+        $deps=[];$seen=[];$unknown=[];$queue=[$root];$stopped=false;
+        for($i=0;$i<count($queue);++$i){
+            if($continue!==null&&!$continue()){$stopped=true;break;}
+            $doc=$queue[$i];
+            foreach(self::document_dependency_keys($doc,$pages) as $key)$deps[$key]=true;
+            try{$edges=$references($doc);}catch(Throwable $e){$unknown['parser']=true;continue;}
+            if(!is_array($edges)){$unknown['parser']=true;continue;}
+            foreach($edges as $edge){
+                $family=$edge['target_family']??null;
+                $id=filter_var($edge['reference']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+                if(!in_array($family,['elementor_template','listing'],true)||$id===false){$unknown['reference']=true;continue;}
+                $key=($family==='listing'?'listing:':'template:').$id;
+                $deps[$key]=true;
+                if(isset($seen[$key]))continue;
+                if($continue!==null&&!$continue()){$stopped=true;break 2;}
+                $seen[$key]=true;
+                try{$child=$load($family,$id);}catch(Throwable $e){$child=null;}
+                if(!is_array($child)){$unknown[$key]=true;continue;}
+                $queue[]=$child;
+            }
+        }
+        return ['dependencies'=>array_keys($deps),'visited_references'=>count($seen),
+            'unresolved_references'=>array_keys($unknown),'budget_deferred'=>$stopped,
+            'coverage_complete'=>false];
+    }
+    private static function load_public_document(string $family,int $id):?array {
+        $post=get_post($id);
+        $expected=$family==='listing'?'jet-engine':'elementor_library';
+        if(!$post||($post->post_type??null)!==$expected||($post->post_status??null)!=='publish'||
+            !empty($post->post_password))return null;
+        $raw=get_post_meta($id,'_elementor_data',true);
+        if(!is_string($raw)||$raw==='')return null;
+        $nodes=json_decode($raw,true);
+        return is_array($nodes)&&array_is_list($nodes)?$nodes:null;
+    }
+    private static function observe_document_dependencies(array $data,int $post_id):void {
         if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!is_callable(['MAD4B_Page_Dependency_Cache','depend'])||
             !function_exists('jet_engine'))return;
         try{
             $pages=jet_engine()->options_pages->registered_pages??null;
-            if(!is_array($pages))return;
-            foreach(self::document_dependency_keys($data,$pages) as $key)MAD4B_Page_Dependency_Cache::depend($key);
+            if(!is_array($pages))$pages=[];
+            $keys=self::document_dependency_keys($data,$pages);
+            if(class_exists('MAD4B_SCP_Resource_Dependencies',false)&&
+                is_callable(['MAD4B_SCP_Resource_Dependencies','authored_document_references'])){
+                $started=microtime(true);
+                $result=self::transitive_document_dependencies($data,$pages,
+                    ['MAD4B_SCP_Resource_Dependencies','authored_document_references'],
+                    [self::class,'load_public_document'],static fn()=>microtime(true)-$started<0.15);
+                $keys=$result['dependencies'];
+            }
+            $type=get_post_type($post_id);
+            if($type==='elementor_library')$keys[]='template:'.$post_id;
+            elseif($type==='jet-engine')$keys[]='listing:'.$post_id;
+            foreach(array_unique($keys) as $key)MAD4B_Page_Dependency_Cache::depend($key);
         }catch(Throwable $e){return;}
     }
 
@@ -100,7 +151,7 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
         try{
             $elementor=\Elementor\Plugin::$instance;
             if($elementor->editor->is_edit_mode()||$elementor->preview->is_preview_mode())return $data;
-            self::observe_document_dependencies($data);
+            self::observe_document_dependencies($data,$post_id);
             // Existing cache owner isolation is discovered automatically.
             // Shared cache routes still need explicit evidence from their owner.
             $native=self::native_scope($data,$post_id,$elementor);
