@@ -85,3 +85,22 @@ class OwnershipTest(unittest.TestCase):
         self.assertEqual(g['declared_owner_candidates'],[])
         self.assertEqual(g['file_evidence'][1]['release_membership'][0]['capabilities'],['pricing'])
         self.assertFalse(g['transfer_authorized'])
+
+    def test_profile_detects_single_misplaced_provider(self):
+        resource='php_function:resolve_offer'
+        evidence={'profile_path':'company/mad4b-portability.json','sha256':'a'*64,'features':['offers'],'ownership_claims':[{'resource':resource,'capability':'offers','contract':'owner.v1'}]}
+        graph={'source_commit':'a'*40,'edges':[
+            {'source':'placement:company','target':'plugin_scope:tenant-portable','relation':'DECLARES_PLUGIN_SCOPE','evidence':evidence},
+            {'source':'placement:central','target':'file:only','relation':'CONTAINS'},
+            {'source':'file:only','target':resource,'relation':'DEFINES_SYMBOL'}]}
+        result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        row=result['findings'][0]
+        self.assertEqual(row['classification'],'MISPLACED_COMPONENT_CANDIDATE')
+        self.assertTrue(row['single_placement'])
+        self.assertEqual(row['declared_owners'],['placement:company'])
+        self.assertFalse(result['transfer_authorized'])
+        self.assertEqual(m.group_ownership_candidates(graph,result)['groups'],[])
+        evidence['ownership_claims'][0]['capability']='unregistered'
+        result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        self.assertEqual(result['findings'][0]['classification'],'UNRESOLVED_OWNERSHIP')
+        self.assertEqual(len(result['registry']['profile_claim_discovery']['gaps']),1)

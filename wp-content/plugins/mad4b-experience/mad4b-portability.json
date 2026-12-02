@@ -62,5 +62,31 @@
       "unbound_fields_must_stay_read_only": true,
       "reconcile_contract": "mad4b.tenant-option-canonical-bridge.v1"
     }
+  ],
+  "ownership_claims": [
+    {
+      "resource": "php_class:mad4b_native_tour_navigation_loader_v1",
+      "dimension": "code",
+      "capability": "tour-navigation",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_function:mad4b_is_main_tour_singular",
+      "dimension": "code",
+      "capability": "tour-navigation",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_class:mad4b_jetengine_elementor_frame_focus_v2",
+      "dimension": "code",
+      "capability": "tour-gallery",
+      "contract": "mad4b.architecture.source-owner.v1"
+    },
+    {
+      "resource": "php_function:company_brand_context",
+      "dimension": "code",
+      "capability": "company-brand-context",
+      "contract": "mad4b.architecture.source-owner.v1"
+    }
   ]
 }
