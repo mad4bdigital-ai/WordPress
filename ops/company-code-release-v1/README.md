@@ -362,3 +362,24 @@ verification, target scope, source/preimage, locking, backup and independent
 readback remain unchanged. Any future native-user publication integration
 requires a verified original entrypoint with equivalent operation-level
 authorization and transaction guarantees.
+
+### Native policy discovery in the architecture graph
+
+The existing immutable PHP token inventory recognizes literal versioned
+contract identifiers emitted through the native policy hook namespace
+(mad4b/native_*_policy/*). The graph exposes native_policy_candidates,
+grouped by exact hook and contract ID, with emitter and subscriber source
+locations, blob identities, placement and declared release component
+candidates. File-level source dependency candidates are bounded and
+explicitly non-causal; they are not a complete call graph. Dynamic
+contract IDs remain unresolved, multiple emission sites remain visible,
+and test-path candidates are excluded. Argument payloads are not
+recorded. Newly named policy contracts in this protocol require no
+policy-specific extractor changes.
+
+Discovery does not register or qualify a policy, infer semantic behavior
+from its name, prove runtime activation or ownership, or authorize
+execution. Existing typed runtime/browser contracts and qualification
+rules remain unchanged. Runtime emitter/source correlation and explicit
+qualification descriptors are separate subsequent work. A focused scan
+does not certify complete inventory coverage.

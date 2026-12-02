@@ -1,6 +1,7 @@
 """Evidence graph: placement and declared ownership remain independent."""
 import json
 import posixpath
+import re
 from collections import defaultdict
 from pathlib import PurePosixPath
 
@@ -44,7 +45,7 @@ def build_graph(inventory, catalog, portability=None):
     declarations=defaultdict(set)
     symbol_definitions=defaultdict(set); symbol_references=[]; unresolved_symbols=0; unresolved_loads=[]
     source_paths={f["path"] for f in inventory["files"]}
-    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list); ajax_candidates=[]; callable_sites=[]
+    definition_receipts=[]; bridge_candidates=[]; files_by_blob=defaultdict(list); ajax_candidates=[]; callable_sites=[]; policy_emissions=[]; policy_subscribers=defaultdict(list)
     def node(kind, key):
         identity=kind+':'+key
         nodes[identity]={'id':identity,'kind':kind,'key':key}
@@ -124,6 +125,19 @@ def build_graph(inventory, catalog, portability=None):
                     edge(target,endpoint,'CONTAINS_ENDPOINT')
                     edge(source,endpoint,'REGISTERS',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',confidence='LEXICAL_ONLY',blob=file['blob'],line=observation['line'],registration_condition='UNRESOLVED',lexical_guards=observation.get('lexical_guards',[]))
                 continue
+            if domain=='hook' and not test_candidate and re.fullmatch(r'mad4b/native_[a-z0-9_]+_policy/[a-z0-9_/-]+',observation['literal']):
+                site={'hook':observation['literal'],'path':path,'blob':file['blob'],'line':observation['line'],
+                      'placement':file['placement'],'caller':observation.get('caller'),'api_binding':observation.get('api_binding'),
+                      'lexical_guards':observation.get('lexical_guards',[])}
+                if operation=='do_action':
+                    policy=observation.get('policy_contract_id')
+                    site.update(policy_id=policy,argument_count=observation.get('policy_argument_count'),
+                                identity_state='LEXICAL_LITERAL' if policy else 'UNRESOLVED_DYNAMIC')
+                    policy_emissions.append(site)
+                    if policy:
+                        edge(source,node('native_policy',policy),'EMITS_POLICY_CANDIDATE',**site)
+                elif operation=='add_action':
+                    policy_subscribers[site['hook']].append(site)
             if operation=='add_action' and domain=='hook' and observation['literal'].startswith('wp_ajax_') and not test_candidate:
                 hook=observation['literal']
                 anonymous=hook.startswith('wp_ajax_nopriv_')
@@ -173,4 +187,26 @@ def build_graph(inventory, catalog, portability=None):
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
                 if not dependency['present_in_git']:
                     findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
-    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'ajax_operation_candidates':ajax_candidates,'callable_sites':callable_sites,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
+    # Preserve source placement, release declarations and dependency candidates
+    # separately. None of these establishes actual owner or runtime activation.
+    policy_groups=defaultdict(list)
+    for site in policy_emissions:
+        policy_groups[(site['hook'],site['policy_id'])].append(site)
+    native_policies=[]
+    policy_paths={'source_file:'+s['path'] for s in policy_emissions}
+    dependency_index=defaultdict(list)
+    for e in edges:
+        if e['source'] in policy_paths and e['relation'] in ('READS','LOADS_CANDIDATE','CALLS_CANDIDATE','SUBSCRIBES'):
+            dependency_index[e['source']].append({'source':e['source'],'target':e['target'],'relation':e['relation']})
+    for (hook,policy),sites in sorted(policy_groups.items(),key=lambda x:(x[0][0],x[0][1] or '')):
+        paths={s['path'] for s in sites}
+        dependencies=[d for p in paths for d in dependency_index['source_file:'+p]]
+        unique={(d['source'],d['target'],d['relation']):d for d in dependencies}
+        native_policies.append({'policy_id':policy,'hook':hook,'emitters':sites,'subscribers':policy_subscribers.get(hook,[]),
+            'placement_candidates':sorted({s['placement'] for s in sites}),
+            'declared_release_components':sorted({d for p in paths for d in declarations[p]}),
+            'source_dependency_candidates':[unique[k] for k in sorted(unique)[:500]],
+            'dependency_candidates_truncated':len(unique)>500,'dependency_scope':'EMITTER_FILE_NOT_CAUSAL',
+            'identity_state':'UNRESOLVED_DYNAMIC' if policy is None else 'MULTIPLE_EMISSION_SITES' if len(sites)>1 else 'LEXICAL_LITERAL',
+            'runtime_observed':False,'ownership_certified':False,'qualification_supported':False,'authorizing':False})
+    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'identical_source_groups':identical_source_groups,'compatibility_bridge_candidates':bridge_candidates,'ajax_operation_candidates':ajax_candidates,'native_policy_candidates':native_policies,'callable_sites':callable_sites,'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}

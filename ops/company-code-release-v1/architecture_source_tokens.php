@@ -683,6 +683,14 @@ foreach ($significant as $i => $t) {
         $literal=$identity!==null;
     }
 
+    // Discover the versioned policy protocol, not a list of policy IDs.
+    // Only its literal contract argument is recorded; payload values are never exported.
+    if ($name==='do_action' && is_string($identity) && preg_match('~^mad4b/native_[a-z0-9_]+_policy/[a-z0-9_/-]+$~D',$identity)) {
+        $args=architecture_split($significant, ')', $i+2);
+        $policy=architecture_literal($args[2]??[]);
+        $extra['policy_contract_id']=is_string($policy)&&strlen($policy)<=128&&preg_match('/^[a-z][a-z0-9_.-]*\.v[1-9][0-9]*$/D',$policy)?$policy:null;
+        $extra['policy_argument_count']=is_array($args)?count($args)-1:null;
+    }
     if ($name === 'register_rest_route') {
         $route = $significant[$i+4] ?? null;
         $extra['route'] = $literal && $next === ',' && is_array($route) && $route[0] === T_CONSTANT_ENCAPSED_STRING && ($significant[$i+5] ?? null) === ',' ? substr($route[1],1,-1) : null;
