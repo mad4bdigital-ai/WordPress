@@ -68,6 +68,15 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
         try{
             $cache=$GLOBALS['wp_object_cache']??null;
             if(!is_object($cache)||get_class($cache)!=='WP_Object_Cache')return $out;
+            // Discover the observation contract before checking its reviewed source.
+            // A generic false result or connectivity API is not a miss receipt.
+            $required=['usable','can_read','last_get_missed','is_non_persistent'];
+            $missing=array_values(array_filter($required,static fn($method)=>!method_exists('LiteSpeed\\Object_Cache',$method)));
+            if($missing){
+                $out['state']='PROVIDER_MISS_SEMANTICS_UNQUALIFIED';
+                $out['missing_observation_methods']=$missing;
+                return $out;
+            }
             // Exact reviewed implementations, not an assertion based on class names.
             $pins=[
                 'LiteSpeed\Object_Cache'=>['1ce8de683382a35231194285c48abf7bebb6d0d9e0812937fe005ed279de9da5'],

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-generation-race]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-generation-race) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race) ;; *) exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -27,7 +27,7 @@ if [ "$provider" = typed-meta ]; then
 elif [ "$provider" = native-generation-race ]; then
   cp "$p/tests/native-cache-generation-race-fixture.php" "$t/wp/test.php"
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
-elif [ "$provider" = native-absence ]; then
+elif [ "$provider" = native-absence ] || [ "$provider" = native-absence-unqualified ]; then
   cp "$p/tests/native-cache-absence-redis-process-fixture.php" "$t/wp/test.php"
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
 elif [ "$provider" = owned-evidence ]; then
@@ -46,7 +46,7 @@ else
   for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
   cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
 fi
-if [ "$provider" != litespeed ] && [ "$provider" != native-absence ] && [ "$provider" != native-generation-race ]; then
+if [ "$provider" != litespeed ] && [ "$provider" != native-absence ] && [ "$provider" != native-absence-unqualified ] && [ "$provider" != native-generation-race ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
 python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" "$provider" <<'PYDROP'
 from pathlib import Path
@@ -117,7 +117,7 @@ if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recove
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger fault-head commit observe supersede deliver confirm fault-existing-head fault-owner inverse inverse-confirm"; fi
 if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit reconcile-postimage"; fi
 if [ "$provider" = native-generation-race ]; then phases="seed legacy-race legacy-observe fenced-race fenced-observe actual-seed actual-advance actual-api actual-old-write actual-observe actual-repair actual-final writer-closure writer-observe"; fi
-if [ "$provider" = native-absence ]; then phases="seed warm absent outage recover"; fi
+if [ "$provider" = native-absence ] || [ "$provider" = native-absence-unqualified ]; then phases="seed warm absent outage recover"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
   if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then
