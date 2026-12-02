@@ -195,7 +195,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             if($direct_listing_transport===null)return null;
         }else{
             foreach($checks as $check)if(($check['channel']??null)==='listing'&&
-                in_array($check['kind']??null,['native_direct_transport_generation','native_direct_transport_coverage'],true))return null;
+                in_array($check['kind']??null,['native_direct_transport_generation','native_direct_transport_coverage','native_direct_policy_coverage'],true))return null;
         }
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
@@ -591,7 +591,66 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             ($result['complete']&&$result['attached']&&!$result['pending']&&!$result['unresolved']&&
              !$unknown&&$groups&&$result['verified']===$result['sent']&&$result['fragment_groups']===$result['verified']&&$consistent?'passed':'unknown'));
         $coverage=$status==='passed'?($covered?'passed':'unknown'):$status;
-        foreach(['native_direct_transport_generation'=>$status,'native_direct_transport_coverage'=>$coverage] as $kind=>$expected){
+        $policy_status='not_observed';$policy_groups=[];
+        $policy_observed=$raw['policy_observed']??false;
+        if(!is_bool($policy_observed))return null;
+        if(array_key_exists('policy_groups',$raw)){
+            if(!is_array($raw['policy_groups'])||!array_is_list($raw['policy_groups'])||count($raw['policy_groups'])!==count($groups))return null;
+            $uncertain=$coverage!=='passed';$failed=false;
+            foreach($raw['policy_groups'] as $i=>$g){
+                if(!is_array($g)||!array_key_exists('batches',$g))return null;
+                $batches=$g['batches'];
+                if($batches===null){$uncertain=true;$policy_groups[]=['batches'=>null];continue;}
+                if(!is_array($batches)||!array_is_list($batches)||count($batches)!==$groups[$i]['verified_pages']+1)return null;
+                $rows=[];$signature=null;$total=0;
+                foreach($batches as $j=>$b){
+                    if(!is_array($b)||($b['page']??null)!==$j+1||!is_int($b['result_count']??null)||
+                        $b['result_count']<0||$b['result_count']>1000||!array_key_exists('query_count',$b)||
+                        ($b['query_count']!==null&&(!is_int($b['query_count'])||$b['query_count']<0||$b['query_count']>1000))||
+                        !array_key_exists('policy_evidence',$b))return null;
+                    $total+=$b['result_count'];if($total>1000)return null;
+                    $policy=null;
+                    if($b['policy_evidence']!==null){
+                        if(!$policy_observed)return null;
+                        $policy=self::normalize_listing_policy($b['policy_evidence'],$b,$status==='passed'?'passed':'unknown','single_page');
+                        if($policy===null||isset($policy['term_scope']))return null;
+                        $kinds=[];
+                        foreach($policy as $key=>$v){
+                            $kinds[$key]=$v['receipt']['kind']??$v['receipt']['kinds']??null;
+                            if($v['status']==='failed')$failed=true;
+                            elseif($v['status']!=='passed')$uncertain=true;
+                        }
+                        ksort($kinds);
+                        if($signature!==null&&$signature!==$kinds)$uncertain=true;
+                        $signature=$kinds;
+                    }else $uncertain=true;
+                    $rows[]=array_intersect_key($b,array_flip(['page','result_count','query_count']))+['policy_evidence'=>$policy];
+                }
+                $policy_groups[]=['batches'=>$rows];
+            }
+            if($policy_observed&&$coverage==='passed'){
+                $native_counts=[];$policy_counts=[];
+                foreach($listing['groups']??[] as $grid){
+                    if(empty($grid['fragment_context']['groups']))continue;
+                    $counts=[];
+                    foreach($grid['page_context']['batches']??[] as $b){
+                        if($b['local_count_status']!=='passed'||$b['local_identity_status']!=='passed')$uncertain=true;
+                        $counts[]=[$b['page'],$b['result_count']];
+                    }
+                    $native_counts[]=wp_json_encode($counts);
+                }
+                foreach($policy_groups as $g){
+                    $counts=[];
+                    foreach($g['batches']??[] as $b)$counts[]=[$b['page'],$b['result_count']];
+                    $policy_counts[]=wp_json_encode($counts);
+                }
+                sort($native_counts,SORT_STRING);sort($policy_counts,SORT_STRING);
+                if($native_counts!==$policy_counts)$uncertain=true;
+            }
+            if($policy_observed)$policy_status=$status==='failed'?'failed':($coverage!=='passed'?'unknown':($failed?'failed':($uncertain?'unknown':'passed')));
+        }elseif($policy_observed)return null;
+        $result['policy_observed']=$policy_observed;$result['policy_groups']=$policy_groups;$result['policy_coverage_status']=$policy_status;
+        foreach(['native_direct_transport_generation'=>$status,'native_direct_transport_coverage'=>$coverage,'native_direct_policy_coverage'=>$policy_status] as $kind=>$expected){
             $found=[];
             foreach($checks as $check)if(($check['channel']??null)==='listing'&&($check['kind']??null)===$kind&&($check['component']??null)==='page')$found[]=$check['status']??null;
             if($found!==($expected==='not_observed'?[]:[$expected]))$result['complete']=false;

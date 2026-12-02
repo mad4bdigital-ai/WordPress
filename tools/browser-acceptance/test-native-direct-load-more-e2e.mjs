@@ -2,19 +2,20 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,writeFile} from 'node:fs/promises';
-import {collectListingResults,compareListingFragments,compareListingFragmentSemantics,compareListingResult,compareListingIdentity,compareListingSelectors,compareListingNativePage,compareListingPagination} from './listing-result-observation.mjs';
-import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus,directListingCoverageStatus} from './direct-listing-transport-observation.mjs';
+import {collectListingResults,compareListingFragments,compareListingFragmentSemantics,compareListingResult,compareListingIdentity,compareListingSelectors,compareListingNativePage,compareListingPagination,compareListingPolicy} from './listing-result-observation.mjs';
+import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus,directListingCoverageStatus,directListingPolicyCoverageStatus} from './direct-listing-transport-observation.mjs';
 if(process.env.MAD4B_ISOLATED_NATIVE_FIXTURE!=='1')throw Error('isolated_fixture_required');
 const {chromium}=createRequire(process.env.MAD4B_FIXTURE_PLAYWRIGHT_PACKAGE||import.meta.url)('playwright');
 const seed=JSON.parse(await readFile(process.env.MAD4B_FIXTURE_DIRECT_MANIFEST,'utf8'));
 const url=new URL(seed.direct_url);
 assert.equal(url.origin,'https://fixture.example.test');
 assert.equal(url.pathname,'/p1-direct-load-more/');
+const policy=process.env.MAD4B_FIXTURE_FILTER_POLICY==='1';
 const browser=await chromium.launch({headless:true});
 try{
  for(const mode of ['normal','predicate','stale']){
   const fault=mode==='predicate';let priorResponse=null;
-  const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false});
+  const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',acceptDownloads:false,...(policy?{extraHTTPHeaders:{'X-MAD4B-Isolated-Filter-Policy':'observe'}}:{})});
   await context.routeWebSocket('**/*',s=>s.close());
   const requests=[],errors=[];
   await context.route('**/*',async route=>{
@@ -71,10 +72,12 @@ try{
    if(mode==='stale'&&pageNo===3){
     assert.equal(transport.stale,1);assert.equal(transport.verified,1);assert.equal(transport.pending,0);
     assert.equal(directListingTransportStatus(transport),'failed');assert.equal(directListingCoverageStatus(transport),'failed');
+    if(policy)assert.equal(directListingPolicyCoverageStatus(transport),'failed');
     console.log('DIRECT_STALE_SUCCESS: PASS HTTP 200 replay detected');continue;
    }
    assert.equal(directListingTransportStatus(transport),'passed');
    assert.equal(directListingCoverageStatus(transport),pageNo===3?'passed':'unknown');
+   if(policy)assert.equal(directListingPolicyCoverageStatus(transport),pageNo===3&&!fault?'passed':'unknown');
    const row=(await page.evaluate(collectListingResults)).groups[0];
    assert.equal(compareListingFragments(row),'passed');
    assert.equal(compareListingFragmentSemantics(row),fault?'failed':'passed');
@@ -88,8 +91,13 @@ try{
     add('observer','page_probe_complete','page','passed');
     add('listing','native_direct_transport_generation','page',directListingTransportStatus(transport));
     add('listing','native_direct_transport_coverage','page',directListingCoverageStatus(transport));
+    if(policy)add('listing','native_direct_policy_coverage','page',directListingPolicyCoverageStatus(transport));
     for(const r of listing.groups){
      const key='query:'+r.query_id+':grid:'+r.ordinal;
+     for(const policyKey of ['post_scope','term_scope','transformation']){
+      const status=compareListingPolicy(r,policyKey);
+      if(status!=='not_observed')add('listing','native_listing_policy_'+policyKey,key,status);
+     }
      for(const [kind,status] of [
       ['native_listing_loop_count_parity',compareListingResult(r)],
       ['native_listing_result_identity_parity',compareListingIdentity(r)],
@@ -111,6 +119,7 @@ try{
   if(mode==='normal'){
    const second=items.nth(2);
    await second.evaluate(n=>n.removeAttribute('data-mad4b-listing-semantic-bound'));
+   if(policy)assert.equal(directListingPolicyCoverageStatus(await page.evaluate(collectDirectListingTransport)),'unknown');
    assert.equal(compareListingFragmentSemantics((await page.evaluate(collectListingResults)).groups[0]),'unknown');
    assert.equal(directListingTransportStatus(await page.evaluate(collectDirectListingTransport)),'unknown');
    await second.evaluate(n=>n.setAttribute('data-mad4b-listing-semantic-bound','1'));

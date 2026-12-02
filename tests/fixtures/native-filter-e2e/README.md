@@ -1041,3 +1041,28 @@ readback.php accepts an optional third argument 'policy' to validate
 and persist the covered/empty packets and reject missing and mismatched
 middle-batch evidence. Real term rendering and direct load-more policy
 coverage are not established by this test.
+
+### Direct load-more policy coverage
+
+The direct fragment consumer emits bounded post-policy and post-scope
+receipts only with the existing exact semantic loop binding. The direct
+transport observer retains initial and subsequent page receipts, compares
+fragment attributes with the actual response and DOM, and requires a
+consistent policy set across the covered traversal. PHP independently
+validates receipt arithmetic and compares per-page result count sequences
+against observed listing batches. Missing policy, partial traversal or
+unbound evidence is unknown; stale response or qualified owner mismatch
+fails. Recheck closure retains all previous requirements and holds on an
+observed direct policy failure or unresolved verdict. No new request
+permission or certification of owner correctness is introduced.
+
+Use MAD4B_FIXTURE_FILTER_POLICY=1 with the native direct-load-more test
+and the isolated filter-policy fixture. Actual ordinary posts exercise
+the existing service owner with no removal. Two requests complete a
+2+2+1 traversal; a native predicate fault removes the middle policy
+receipt without changing transport coverage; replay of the page-two
+response on page three fails generation. Post-render marker mutation
+invalidates the observation. The optional 'policy' argument to
+direct-transport-readback.php tests persistence and rejection of missing,
+mismatched and count-divergent receipts. Direct term policy rendering
+and service-removal pagination remain unqualified.

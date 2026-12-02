@@ -181,7 +181,8 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $loop=self::$loops[$renderer];
             $loop['semantic_sequence']=$receipt['execution_sequence'];
             $loop['fragment_semantic']=['query_count'=>$receipt['count'],
-                'selector'=>$receipt['selector_observation']??null,'delta'=>$receipt['native_page_delta']??null];
+                'selector'=>$receipt['selector_observation']??null,'delta'=>$receipt['native_page_delta']??null,
+                'policy'=>$receipt['policy_observation']??null,'wp_scope'=>$receipt['native_wp_scope_observation']??null];
             self::$loops[$renderer]=$loop;
         }
     }
@@ -348,6 +349,24 @@ final class MAD4B_SCP_Native_Query_Consumers {
                 if($fragment!==null&&isset($attributes['data-mad4b-listing-semantic-bound'],$loop['fragment_semantic'])){
                     $sem=$loop['fragment_semantic'];$s=$sem['selector'];$d=$sem['delta'];
                     $attributes['data-mad4b-fragment-query-count']=(string)$sem['query_count'];
+                    $policy=$sem['policy']??null;
+                    if(is_array($policy)&&in_array($policy['state'],['OWNER_POLICY_MATCH','OWNER_POLICY_MISMATCH'],true)&&
+                        !empty($policy['stages'])&&$policy['output_count']===$sem['query_count']){
+                        $kinds=array_map(static fn($stage)=>str_replace('.v1','',$stage['policy']),$policy['stages']);
+                        if(!array_diff($kinds,['service_channel_visibility','recommendation_audience_visibility'])){
+                            foreach(['state'=>strtolower($policy['state']),'kind'=>implode(',',$kinds),'stages'=>count($kinds),
+                                'input'=>$policy['input_count'],'output'=>$policy['output_count'],'removed'=>$policy['removed']] as $key=>$value)
+                                $attributes['data-mad4b-fragment-policy-'.$key]=(string)$value;
+                        }
+                    }
+                    $scope=$sem['wp_scope']??null;
+                    if(is_array($scope)&&($scope['provider_binding']??null)==='EXACT_SEQUENCE'&&
+                        in_array($scope['state'],['OWNER_SCOPE_MATCH','OWNER_SCOPE_MISMATCH'],true)&&
+                        $scope['policy']==='service_post_type_scope.v1'&&$scope['returned_count']===$sem['query_count']){
+                        foreach(['state'=>strtolower($scope['state']),'kind'=>'service_post_type_scope','allowed'=>$scope['allowed_count'],
+                            'returned'=>$scope['returned_count'],'outside'=>$scope['outside_count']] as $key=>$value)
+                            $attributes['data-mad4b-fragment-wp-scope-'.$key]=(string)$value;
+                    }
                     if(is_array($s)&&in_array($s['state'],['SELECTORS_MATCH','SELECTOR_MISMATCH'],true)&&$s['checked_items']===$sem['query_count']){
                         $attributes['data-mad4b-fragment-selector-state']=strtolower($s['state']);
                         $attributes['data-mad4b-fragment-selector-families']=implode(',',array_intersect($s['selectors'],['post_type','post__in','post__not_in','post_parent','tax_query','meta_query','relation_query','service_eligibility']));

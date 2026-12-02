@@ -9,7 +9,7 @@ import {collectFilterProviderState,filterProviderStatus} from './filter-provider
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
 import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus, filterSemanticCoverageStatus,filterPolicyCoverageStatus} from './filter-event-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments, compareListingSelectors, compareListingNativePage, compareListingPolicy, compareListingFragmentSemantics } from './listing-result-observation.mjs';
-import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus,directListingCoverageStatus} from './direct-listing-transport-observation.mjs';
+import {installDirectListingTransportObserver,collectDirectListingTransport,directListingTransportStatus,directListingCoverageStatus,directListingPolicyCoverageStatus} from './direct-listing-transport-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
 export function diagnosticAccumulator(page,device){
@@ -277,6 +277,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const listingResults=await page.evaluate(collectListingResults,250);
   const directTransport=await page.evaluate(collectDirectListingTransport);
   const directStatus=directListingTransportStatus(directTransport);
+  const directPolicy=directListingPolicyCoverageStatus(directTransport);
+  if(directPolicy!=='not_observed')out.add('listing','native_direct_policy_coverage','page',directPolicy);
   const directCoverage=directListingCoverageStatus(directTransport);
   if(directStatus!=='not_observed')out.add('listing','native_direct_transport_generation','page',directStatus);
   if(directCoverage!=='not_observed')out.add('listing','native_direct_transport_coverage','page',directCoverage);

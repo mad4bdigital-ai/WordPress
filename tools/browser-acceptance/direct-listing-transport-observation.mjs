@@ -9,6 +9,40 @@ export function installDirectListingTransportObserver(){
   'data-mad4b-fragment-query-count','data-mad4b-fragment-selector-state','data-mad4b-fragment-selector-families',
   'data-mad4b-fragment-selector-checked','data-mad4b-fragment-selector-mismatches','data-mad4b-fragment-delta-state',
   'data-mad4b-fragment-delta-missing','data-mad4b-fragment-delta-extra'];
+ const policyFields=['wp-scope-state','wp-scope-kind','wp-scope-allowed','wp-scope-returned','wp-scope-outside',
+  'policy-state','policy-kind','policy-stages','policy-input','policy-output','policy-removed'];
+ fields.push(...policyFields.map(k=>'data-mad4b-fragment-'+k));
+ let policyObserved=false;
+ function policyBatch(nodes,grid,page){
+  const results=nodes.filter(n=>n.getAttribute('data-mad4b-listing-item-kind')==='result');
+  const count=results.length;
+  const integer=(v,max)=>typeof v==='string'&&/^(0|[1-9][0-9]*)$/.test(v)&&Number(v)<=max?Number(v):null;
+  const bound=results.filter((n,i)=>n.getAttribute('data-mad4b-listing-semantic-bound')==='1'&&
+   n.getAttribute('data-mad4b-listing-identity-kind')==='post'&&n.getAttribute('data-mad4b-listing-source-match')==='1'&&
+   n.getAttribute('data-mad4b-listing-result-position')===String(i+1)&&n.getAttribute('data-mad4b-listing-loop-count')===String(count)&&pos(n.getAttribute('data-post-id'))!==null&&
+   n.getAttribute('data-post-id')===n.getAttribute('data-mad4b-listing-expected-object')).length;
+  const read=k=>{
+   const key='data-mad4b-'+(grid?'query-':'fragment-')+k;
+   return grid?grid.getAttribute(key):results[0]?.getAttribute(key)??null;
+  };
+  const values=policyFields.map(read),out={};
+  const conflict=!grid&&results.some(n=>n.getAttribute('data-mad4b-fragment-query-count')!==results[0]?.getAttribute('data-mad4b-fragment-query-count')||policyFields.some((k,i)=>n.getAttribute('data-mad4b-fragment-'+k)!==values[i]));
+  const [state,k,allow,ret,ext,ps,pk,st,inp,outp,rem]=values;
+  if(values.slice(0,5).some(x=>x!==null)){
+   const allowed=integer(allow,10000),returned=integer(ret,1000),outside=integer(ext,1000);
+   out.post_scope=!conflict&&['owner_scope_match','owner_scope_mismatch'].includes(state)&&k==='service_post_type_scope'&&allowed!==null&&returned!==null&&outside!==null&&outside<=returned&&(state!=='owner_scope_match'||outside===0)?{state,kind:k,allowed,returned,outside,bound_items:bound}:null;
+  }
+  if(values.slice(5).some(x=>x!==null)){
+   const kinds=typeof pk==='string'?pk.split(','):[],stages=integer(st,2),input=integer(inp,1000),output=integer(outp,1000),removed=integer(rem,2000);
+   out.transformation=!conflict&&['owner_policy_match','owner_policy_mismatch'].includes(ps)&&stages>0&&stages===kinds.length&&
+    kinds.every(x=>['service_channel_visibility','recommendation_audience_visibility'].includes(x))&&new Set(kinds).size===kinds.length&&
+    input!==null&&output!==null&&removed!==null&&(ps!=='owner_policy_match'||input-output===removed)?
+    {state:ps,kinds,input,output,removed,bound_items:bound}:null;
+  }
+  if(Object.keys(out).length)policyObserved=true;
+  const q=grid?grid.getAttribute('data-mad4b-query-result-count'):results[0]?.getAttribute('data-mad4b-fragment-query-count');
+  return {page,result_count:count,query_count:integer(q,1000),policy_evidence:Object.keys(out).length?out:null};
+ }
  const owners=new WeakMap(),scopes=new Map(),responses=new WeakMap();
  let attached=false,complete=true,sentCount=0,verified=0,stale=0,unresolved=0,pending=0,jq=null;
  const pos=v=>typeof v==='string'&&/^[1-9][0-9]{0,6}$/.test(v)?Number(v):null;
@@ -19,9 +53,9 @@ export function installDirectListingTransportObserver(){
   const children=items(grid);
   return {grid,nav:grid.getAttribute('data-nav'),query:grid.getAttribute('data-query-id'),
    pages:pos(grid.getAttribute('data-mad4b-native-pages')),
-   initial:grid.getAttribute('data-mad4b-listing-render-page'),rows:children.map(n=>({node:n,attrs:attrs(n)}))};
+   initial:grid.getAttribute('data-mad4b-listing-render-page'),policySignature:JSON.stringify([...policyFields,'result-count'].map(k=>grid.getAttribute('data-mad4b-query-'+k))),rows:children.map(n=>({node:n,attrs:attrs(n)}))};
  };
- const same=(a,b,prefix=false)=>!!a&&!!b&&a.grid===b.grid&&a.nav===b.nav&&a.query===b.query&&a.pages===b.pages&&a.initial===b.initial&&
+ const same=(a,b,prefix=false)=>!!a&&!!b&&a.grid===b.grid&&a.nav===b.nav&&a.query===b.query&&a.pages===b.pages&&a.initial===b.initial&&a.policySignature===b.policySignature&&
   (prefix?a.rows.length<=b.rows.length:a.rows.length===b.rows.length)&&
   a.rows.every((r,i)=>r.node===b.rows[i].node&&JSON.stringify(r.attrs)===JSON.stringify(b.rows[i].attrs));
  function request(settings){
@@ -69,7 +103,7 @@ export function installDirectListingTransportObserver(){
    let s=scopes.get(r.grid);
    if(!s){
     if(scopes.size>=250){complete=false;return;}
-    s={grid:r.grid,scope:r.scope,pending:0,last:1,pages:owner.before?.pages??null,snapshot:owner.before,tokens:new Set(),invalid:false};
+    s={grid:r.grid,scope:r.scope,pending:0,last:1,pages:owner.before?.pages??null,snapshot:owner.before,tokens:new Set(),invalid:false,policyBatches:owner.before?[policyBatch(owner.before.rows.map(r=>r.node),r.grid,1)]:[]};
     scopes.set(r.grid,s);
     if(!owner.before||owner.before.initial!=='1'||!owner.before.pages||!owner.before.rows.length||
       owner.before.grid.getAttribute('data-mad4b-query-result-id')!==String(r.query)||
@@ -118,7 +152,7 @@ export function installDirectListingTransportObserver(){
    if(typeof token!=='string'||!/^[a-f0-9]{32}$/.test(token))return unknown();
    if(s.tokens.has(token)||rows.some(r=>pos(r[3])!==null&&pos(r[3])<o.page))return old();
    if(rows.some(r=>r[9]!==token||r[3]!==String(o.page)||r[2]!==String(o.query)||pos(r[10])!==s.pages))return unknown();
-   s.tokens.add(token);s.last=o.page;s.snapshot=current;verified++;
+   s.tokens.add(token);s.last=o.page;s.snapshot=current;s.policyBatches.push(policyBatch(nodes,null,o.page));verified++;
   }catch{unknown();}
  }
  function attach(){
@@ -144,7 +178,7 @@ export function installDirectListingTransportObserver(){
     .map(n=>n.getAttribute('data-mad4b-listing-fragment')).filter(t=>t!==null)).size;
   }
   return {contract:'mad4b.direct-listing-transport.v1',attached:attached&&jq===window.jQuery,complete,fragment_groups:fragmentGroups,
-   sent:sentCount,verified,stale,unresolved,pending,groups};
+   sent:sentCount,verified,stale,unresolved,pending,groups,policy_observed:policyObserved,policy_groups:[...scopes.values()].map((s,i)=>({batches:groups[i].state==='unknown'?null:s.policyBatches}))};
  };
 }
 export function collectDirectListingTransport(){
@@ -162,4 +196,27 @@ export function directListingTransportStatus(r){
 export function directListingCoverageStatus(r){
  const status=directListingTransportStatus(r);
  return status!=='passed'?status:r.groups.every(g=>g.state==='covered')?'passed':'unknown';
+}
+
+// Only verified generations with every observed page bound can pass.
+export function directListingPolicyCoverageStatus(row){
+ if(!row.policy_observed)return 'not_observed';
+ const structural=directListingCoverageStatus(row);
+ if(structural==='failed')return 'failed';
+ if(structural!=='passed'||!Array.isArray(row.policy_groups)||row.policy_groups.length!==row.groups.length)return 'unknown';
+ let uncertain=false,failed=false;
+ for(const [i,g] of row.policy_groups.entries()){
+  if(!Array.isArray(g.batches)||g.batches.length!==row.groups[i].verified_pages+1){uncertain=true;continue;}
+  let previous=null;
+  for(const [j,b] of g.batches.entries()){
+   if(b.page!==j+1||b.result_count<1||b.query_count!==b.result_count||!b.policy_evidence){uncertain=true;continue;}
+   const signature=JSON.stringify(Object.keys(b.policy_evidence).sort().map(k=>[k,b.policy_evidence[k]?.kind??b.policy_evidence[k]?.kinds??null]));
+   if(previous!==null&&previous!==signature)uncertain=true;previous=signature;
+   for(const [key,p] of Object.entries(b.policy_evidence)){
+    if(!p||p.bound_items!==b.result_count||(key==='transformation'?p.output:p.returned)!==b.result_count){uncertain=true;continue;}
+    if(p.state.endsWith('_mismatch'))failed=true;
+   }
+  }
+ }
+ return failed?'failed':uncertain?'unknown':'passed';
 }
