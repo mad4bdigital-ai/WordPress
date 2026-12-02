@@ -40,6 +40,39 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         version=version_fields(data)[0].group(1)
         self.assertGreaterEqual(tuple(map(int,version.split(b'.'))),(0,4,139))
         self.assertEqual(replace_version(data,b'0.4.139'),reviewed)
+    def test_unified_closure_numeric_release_identity(self):
+        data=SOURCE.read_bytes()
+        version=version_fields(data)[0].group(1)
+        self.assertGreaterEqual(tuple(map(int,version.split(b'.'))),(0,4,143))
+        self.assertEqual(blob(replace_version(data,b'0.4.142')),
+                         '3d0cb4b16510f182f539aa2eb44eef37b6aee9b3')
+        self.assertIn(b'release='+version+b'\n',
+                      (SOURCE.parent/'MAD4B-RUNTIME-BUILD.txt').read_bytes())
+        self.assertIn(b'Current plugin version: **'+version+b'**.',
+                      (SOURCE.parent/'README.md').read_bytes())
+        cache=ROOT/'wp-content/plugins/mad4b-cache-lifecycle'
+        header=re.search(rb'(?m)^ \* Version: ([0-9]+\.[0-9]+\.[0-9]+)
+        data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
+        self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)
+    def test_missing_or_inconsistent_version_rejected(self):
+        data=SOURCE.read_bytes()
+        match=version_fields(data)[1]
+        start,end=match.span(1)
+        with self.assertRaises(ValueError):
+            replace_version(data[:start]+b'0.0.0'+data[end:],b'0.4.131')
+    def test_duplicate_version_rejected(self):
+        with self.assertRaises(ValueError):
+            replace_version(SOURCE.read_bytes()+b'\n * Version: 0.4.139\n',b'0.4.131')
+
+if __name__=='__main__':unittest.main()
+,
+                         (cache/'mad4b-cache-lifecycle.php').read_bytes())
+        runtime=re.search(rb"const VERSION='([0-9]+\.[0-9]+\.[0-9]+)';",
+                          (cache/'includes/runtime.php').read_bytes())
+        self.assertIsNotNone(header)
+        self.assertIsNotNone(runtime)
+        self.assertEqual(header.group(1),runtime.group(1))
+        self.assertGreaterEqual(tuple(map(int,header.group(1).split(b'.'))),(1,0,18))
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
         self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)
