@@ -7,6 +7,7 @@ define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
 define('WP_HOME','http://fixture.invalid');define('WP_SITEURL','http://fixture.invalid');define('DISABLE_WP_CRON',true);define('WP_DEBUG',false);
 if($phase==='install')define('WP_INSTALLING',true);
+if($phase==='verify')define('WP_ADMIN',true);
 $table_prefix='fixture_';
 $_SERVER['HTTP_HOST']='fixture.invalid';$_SERVER['REQUEST_URI']='/';$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';$_SERVER['PHP_SELF']='/test.php';
 // Early WordPress hooks, no outbound provider requests.
@@ -49,6 +50,10 @@ ck(defined('ELEMENTOR_VERSION')&&class_exists('Elementor\\Plugin')&&did_action('
 ck(defined('ELEMENTOR_PRO_VERSION'),'native Elementor Pro loaded');
 ck(defined('ICL_SITEPRESS_VERSION')&&is_object($sitepress),'native WPML initialized');
 ck(defined('WPML_ST_VERSION'),'native WPML String Translation loaded');
+foreach(['icl_strings','icl_string_packages','icl_string_translations'] as $suffix){
+ $table=$wpdb->prefix.$suffix;
+ ck($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table,'native string schema ready '.$suffix);
+}
 ck($sitepress->get_default_language()==='en','English default');
 $languages=array_keys($sitepress->get_active_languages());sort($languages);
 ck($languages===['ar','de','en','es','fr','it'],'six real active languages');
@@ -61,7 +66,7 @@ ck(is_array($titleControl)&&is_array($alignControl),'native heading controls reg
 ck(!empty($titleControl['dynamic']['active']),'native heading dynamic capability');
 ck(!empty($alignControl['is_responsive'])||!empty($alignControl['responsive']),'native responsive alignment capability');
 $ids=[];$trid=null;
-foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي'] as $lang=>$title){
+foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان تجريبي','fr'=>'Titre de test','de'=>'Testüberschrift','it'=>'Titolo di prova'] as $lang=>$title){
  $doc=good($manager->create('wp-page',['post_title'=>$title,'post_type'=>'page','post_status'=>'draft']));
  ck(is_object($doc),'native document created '.$lang);
  $id=$doc->get_main_id();$ids[$lang]=$id;
@@ -74,8 +79,8 @@ foreach(['en'=>'Fixture heading','es'=>'Encabezado de prueba','ar'=>'عنوان 
  ck(is_array($saved)&&($saved[0]['settings']['title']??null)===$title,'native localized content '.$lang);
  ck(($saved[0]['settings']['align_mobile']??null)==='start','native responsive setting '.$lang);
 }
-ck(count(array_unique($ids))===3,'separate localized documents');
+ck(count(array_unique($ids))===6,'separate localized documents');
 $rows=$wpdb->get_results($wpdb->prepare("SELECT element_id,language_code,source_language_code FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND element_type='post_page'",$trid),ARRAY_A);
-ck(count($rows)===3,'physical translation rows');
+ck(count($rows)===6,'physical translation rows');
 foreach($rows as $row)ck((int)$row['element_id']===$ids[$row['language_code']]&&($row['language_code']==='en'?$row['source_language_code']===null:$row['source_language_code']==='en'),'physical language mapping '.$row['language_code']);
 echo "FIXTURE_ONLY_NO_LIVE_DATA\n";
