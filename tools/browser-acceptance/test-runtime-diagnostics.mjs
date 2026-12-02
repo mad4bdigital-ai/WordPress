@@ -18,7 +18,7 @@ console.log('PASS source-backed layout comparison, missing and intended differen
 
 import {compareInteractionContract} from './runtime-diagnostics.mjs';
 assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'},{id:'b',kind:'accordion',status:'failed'}],[{id:'a',kind:'tab',status:'failed'},{id:'b',kind:'accordion',status:'passed'}]),[{component:'a',kind:'tab_runtime_regression',status:'failed'}]);
-assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[]);
+assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[{component:'a',kind:'tab_runtime_regression',status:'unknown'}]);
 console.log('PASS source-backed interaction regression and uncertain evidence');
 import {runDiagnostics,deliverObservations} from './runtime-diagnostics-runner.mjs';
 let released=0,observed=0,posted=0;
@@ -231,3 +231,19 @@ for(const reason of ['public_content_changed','template_changed']){
  assert.equal(result[0].status,'completed');
 }
 console.log('PASS dynamic viewport queue matrix, exact receipts and legacy-independent progress');
+
+import {ajaxLifecycle} from './ajax-lifecycle.mjs';
+const tracker=ajaxLifecycle('https://target.example');
+const req=(type='xhr',origin='https://target.example')=>({resourceType:()=>type,url:()=>origin+'/data?private=secret'});
+const ok=req(),error=req('fetch'),blocked=req(),other=req('xhr','https://other.example'),asset=req('image');
+assert.equal(tracker.snapshot().state,'not_observed');
+tracker.start(other);tracker.start(asset);assert.equal(tracker.snapshot().observed,0);
+tracker.start(ok);tracker.start(ok);assert.equal(tracker.snapshot().pending,1);
+tracker.response(ok,200);tracker.end(ok);assert.equal(tracker.snapshot().state,'network_complete');
+tracker.start(blocked);tracker.blocked(blocked);tracker.end(blocked,true);assert.equal(tracker.snapshot().state,'unresolved');
+tracker.start(error);tracker.response(error,500);tracker.end(error);assert.equal(tracker.snapshot().state,'failed');
+assert.deepEqual(tracker.snapshot(),{observed:3,completed:1,failed:1,blocked:1,pending:0,state:'failed'});
+assert(!JSON.stringify(tracker.snapshot()).includes('secret'));
+assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[])[0].status,'unknown');
+assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
+console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');
