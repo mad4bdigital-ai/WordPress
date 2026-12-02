@@ -103,6 +103,95 @@ function architecture_rest_endpoints(array $tokens): ?array {
     ]];
 }
 
+
+// Source candidates only: no PHP from the inspected file is ever executed.
+function architecture_symbols(array $tokens, array $operations): array {
+    $out=[]; $namespace=''; $depth=0; $scopes=[]; $pending=null; $namespaceScopes=[];
+    $nameTypes=[T_STRING,T_NAME_QUALIFIED,T_NAME_FULLY_QUALIFIED,T_NAME_RELATIVE];
+    $emit=static function($op,$edge,$line,$literal,$extra=[]) use (&$out) {
+        $out[]=$extra+['operation'=>$op,'edge'=>$edge,'line'=>$line,'literal'=>$literal,'resolution'=>$literal===null?'UNRESOLVED_DYNAMIC':'LEXICAL_CANDIDATE'];
+    };
+    $text=static fn($t)=>is_array($t)?$t[1]:$t;
+    $isName=static fn($t)=>is_array($t)&&in_array($t[0],$nameTypes,true);
+    $qualify=static fn($name,$ns)=>strtolower(($ns!==''?$ns.'\\':'').$name);
+    for ($i=0,$n=count($tokens);$i<$n;$i++) {
+        $t=$tokens[$i]; $next=$tokens[$i+1]??null; $prev=$tokens[$i-1]??null;
+        if ($t==='{') {
+            $depth++;
+            if ($pending!==null) {
+                $scopes[$depth]=$pending; $pending=null;
+            }
+            continue;
+        }
+        if (is_array($t)&&in_array($t[0],[T_CURLY_OPEN,T_DOLLAR_OPEN_CURLY_BRACES],true)) { $depth++; continue; }
+        if ($t==='}') {
+            unset($scopes[$depth]);
+            if (isset($namespaceScopes[$depth])) { $namespace=$namespaceScopes[$depth]; unset($namespaceScopes[$depth]); }
+            $depth=max(0,$depth-1); continue;
+        }
+        if ($t===';') { $pending=null; continue; }
+        if (!is_array($t)) continue;
+        if ($t[0]===T_NAMESPACE && ($isName($next)||$next==='{')) {
+            $end=$next==='{'?$i+1:$i+2;
+            if (in_array($tokens[$end]??null,[';','{'],true)) {
+                if ($tokens[$end]==='{') $namespaceScopes[$depth+1]=$namespace;
+                $namespace=$next==='{'?'':trim($next[1],'\\');
+                $i=$end-1;
+            }
+            continue;
+        }
+        if (in_array($t[0],[T_CLASS,T_INTERFACE,T_TRAIT,T_ENUM],true)) {
+            if (is_array($prev)&&$prev[0]===T_DOUBLE_COLON) continue;
+            if ($isName($next)&&$next[0]===T_STRING && !(is_array($prev)&&$prev[0]===T_NEW)) {
+                $symbol=$qualify($next[1],$namespace);
+                $emit('php_class_definition','DEFINES_SYMBOL',$t[2],$symbol,['symbol_kind'=>strtolower($t[1]),'scope_depth'=>$depth]);
+                $pending=['kind'=>'class','name'=>$symbol];
+            } elseif (is_array($prev)&&$prev[0]===T_NEW) {
+                $pending=['kind'=>'class','name'=>null];
+            }
+            continue;
+        }
+        if ($t[0]===T_FUNCTION && !(is_array($prev)&&$prev[0]===T_USE)) {
+            $j=$i+1;
+            if ($text($tokens[$j]??null)==='&') $j++;
+            $name=$tokens[$j]??null;
+            $scope=$scopes[$depth]??null;
+            if ($isName($name)&&$name[0]===T_STRING&&($tokens[$j+1]??null)==='(') {
+                if (($scope['kind']??null)==='class') {
+                    if ($scope['name']!==null) $emit('php_method_definition','DEFINES_SYMBOL',$t[2],$scope['name'].'::'.strtolower($name[1]),['symbol_kind'=>'method','scope_depth'=>$depth]);
+                } else $emit('php_function_definition','DEFINES_SYMBOL',$t[2],$qualify($name[1],$namespace),['symbol_kind'=>'function','scope_depth'=>$depth]);
+            }
+            // Named methods and closures can contain nested scopes. Abstract methods have no body.
+            $pending=['kind'=>'function','name'=>null];
+            continue;
+        }
+        if (in_array($t[0],[T_INCLUDE,T_INCLUDE_ONCE,T_REQUIRE,T_REQUIRE_ONCE],true)) {
+            $j=$i+1; $wrapped=($tokens[$j]??null)==='('; if ($wrapped) $j++;
+            $base=$tokens[$j]??null; $path=$tokens[$j+2]??null;
+            $end=$tokens[$j+3]??null;
+            $literal=null;
+            if (is_array($base)&&$base[0]===T_DIR&&($tokens[$j+1]??null)==='.'&&is_array($path)&&$path[0]===T_CONSTANT_ENCAPSED_STRING
+                && ($wrapped?$end===')':$end===';')) {
+                $value=substr($path[1],1,-1);
+                if (str_starts_with($value,'/')&&!str_contains($value,'\\')&&!str_contains($value,'$')) $literal=$value;
+            }
+            $emit('php_include','LOADS_CANDIDATE',$t[2],$literal,['include_kind'=>strtolower($t[1]),'path_base'=>'SOURCE_DIR']);
+            continue;
+        }
+        // Explicit global/FQN calls only. Aliases, methods, dynamic and namespaced fallback remain unresolved.
+        if ($isName($t)&&$next==='(') {
+            if (isset($operations[strtolower(ltrim($t[1],'\\'))])) continue;
+            if (is_array($prev)&&in_array($prev[0],[T_FUNCTION,T_NEW,T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON,T_FN],true)) continue;
+            if ($text($prev)==='&' && is_array($tokens[$i-2]??null)&&$tokens[$i-2][0]===T_FUNCTION) continue;
+            if (($tokens[$i+2]??null)!==null && is_array($tokens[$i+2])&&$tokens[$i+2][0]===T_ELLIPSIS&&($tokens[$i+3]??null)===')') continue;
+            if ($t[0]===T_NAME_FULLY_QUALIFIED) $emit('php_function_call','REFERENCES_SYMBOL',$t[2],strtolower(ltrim($t[1],'\\')),['symbol_kind'=>'function']);
+            // Global unqualified calls may use function imports. Keep their identity as a candidate, never certify.
+            elseif ($t[0]===T_STRING && $namespace==='') $emit('php_function_call','REFERENCES_SYMBOL',$t[2],strtolower($t[1]),['symbol_kind'=>'function','alias_resolution'=>'UNVERIFIED']);
+        }
+    }
+    return $out;
+}
+
 $source = stream_get_contents(STDIN);
 $tokens = token_get_all($source);
 $evidence = [];
@@ -175,4 +264,5 @@ foreach ($significant as $i => $t) {
     }
     $evidence[] = $extra + ['operation'=>$name,'edge'=>$operations[$name],'line'=>$t[2],'literal'=>$literal ? substr($arg[1],1,-1) : null,'resolution'=>$literal ? 'LEXICAL_LITERAL' : 'UNRESOLVED_DYNAMIC'];
 }
+$evidence = array_merge($evidence, architecture_symbols($significant,$operations));
 echo json_encode(['contract'=>'mad4b.architecture.lexical-evidence.v1','evidence'=>$evidence,'ownership_certified'=>false], JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE), PHP_EOL;

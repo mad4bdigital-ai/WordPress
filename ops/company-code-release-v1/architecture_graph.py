@@ -1,5 +1,6 @@
 """Evidence graph: placement and declared ownership remain independent."""
 import json
+import posixpath
 from collections import defaultdict
 from pathlib import PurePosixPath
 
@@ -30,6 +31,8 @@ for domain, apis in {
 def build_graph(inventory, catalog, portability=None):
     nodes, edges, findings = {}, [], []
     declarations=defaultdict(set)
+    symbol_definitions=defaultdict(set); symbol_references=[]; unresolved_symbols=0; unresolved_loads=[]
+    source_paths={f["path"] for f in inventory["files"]}
     def node(kind, key):
         identity=kind+':'+key
         nodes[identity]={'id':identity,'kind':kind,'key':key}
@@ -47,7 +50,28 @@ def build_graph(inventory, catalog, portability=None):
         parts=PurePosixPath(path).parts
         test_candidate=any(part.lower() in ('test','tests','fixtures','__tests__') for part in parts[3:-1])
         for index, observation in enumerate(file['observations']):
-            domain=DOMAINS.get(observation['operation'])
+            operation=observation['operation']
+            provenance={'blob':file['blob'],'line':observation['line'],'source_role':'TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE','confidence':'LEXICAL_CANDIDATE'}
+            if operation in ('php_class_definition','php_function_definition','php_method_definition','php_function_call'):
+                if observation['literal'] is None:
+                    unresolved_symbols+=1; continue
+                symbol=node('php_'+observation['symbol_kind'],observation['literal'])
+                if observation['edge']=='DEFINES_SYMBOL':
+                    edge(source,symbol,'DEFINES_SYMBOL',**provenance)
+                    if not test_candidate: symbol_definitions[symbol].add(source)
+                else:
+                    edge(source,symbol,'REFERENCES_SYMBOL',**provenance)
+                    if not test_candidate: symbol_references.append((source,symbol,provenance))
+                continue
+            if operation=='php_include':
+                literal=observation['literal']
+                destination=posixpath.normpath(posixpath.dirname(path)+literal) if literal is not None and observation.get('path_base')=='SOURCE_DIR' else None
+                if destination in source_paths:
+                    edge(source,node('source_file',destination),'LOADS_CANDIDATE',**provenance,include_kind=observation.get('include_kind'))
+                else:
+                    unresolved_loads.append({'path':path,'line':observation['line'],'candidate':destination,'reason':'DYNAMIC_OR_OUTSIDE_INVENTORY'})
+                continue
+            domain=DOMAINS.get(operation)
             if not domain or observation['literal'] is None or domain=='cron_timestamp':
                 findings.append({'classification':'UNRESOLVED_OWNERSHIP','path':path,'observation':observation}); continue
             if domain=='rest_namespace':
@@ -80,6 +104,15 @@ def build_graph(inventory, catalog, portability=None):
             edge(source,target,observation['edge'],blob=file['blob'],line=observation['line'],operation=observation['operation'],observation_index=index,confidence='LEXICAL_ONLY',source_role='TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE',registration_condition='UNRESOLVED',method_resolution=observation.get('method_resolution'))
         if len(declarations[path])>1:
             findings.append({'classification':'OVERLAPPING_RELEASE_MEMBERSHIP','path':path,'components':sorted(declarations[path])})
+    for source,symbol,provenance in symbol_references:
+        providers=symbol_definitions.get(symbol,set())
+        if len(providers)==1:
+            edge(source,next(iter(providers)),'CALLS_CANDIDATE',**provenance,symbol=symbol)
+        else:
+            unresolved_symbols+=1
+    for symbol, providers in sorted(symbol_definitions.items()):
+        if len(providers)>1:
+            findings.append({'classification':'MULTIPLE_SYMBOL_DEFINITION_CANDIDATES','symbol':symbol,'source_files':sorted(providers)})
     if portability is not None:
         if portability['source_commit'] != inventory['source_commit']:
             raise ValueError('SOURCE_COMMIT_MISMATCH')
@@ -90,4 +123,4 @@ def build_graph(inventory, catalog, portability=None):
                 edge(source,target,'DEPENDS_ON',confidence='DECLARED_PLUGIN_HEADER',present_in_git=dependency['present_in_git'])
                 if not dependency['present_in_git']:
                     findings.append({'classification':'DEPENDENCY_RUNTIME_UNVERIFIED','source':source,'target':target})
-    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'ownership_certified':False,'transfer_authorized':False}
+    return {'contract':'mad4b.architecture.evidence-graph.v1','source_commit':inventory['source_commit'],'nodes':sorted(nodes.values(),key=lambda n:n['id']),'edges':edges,'findings':findings,'coverage_gaps':inventory['gaps'],'symbol_resolution':{'unresolved_reference_count':unresolved_symbols,'unresolved_loads':unresolved_loads,'coverage_complete':False},'ownership_certified':False,'transfer_authorized':False}
