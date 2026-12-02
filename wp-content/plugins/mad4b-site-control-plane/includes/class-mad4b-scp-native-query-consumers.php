@@ -82,6 +82,16 @@ final class MAD4B_SCP_Native_Query_Consumers {
             $attributes[]='data-mad4b-query-selector-checked="'.(string)$selector['checked_items'].'"';
             $attributes[]='data-mad4b-query-selector-mismatches="'.(string)$selector['mismatched_items'].'"';
         }
+        $policy=$receipt['policy_observation']??null;
+        if(is_array($policy)&&in_array($policy['state'],['OWNER_POLICY_MATCH','OWNER_POLICY_MISMATCH'],true)&&
+            $policy['policy']==='service_channel_visibility.v1'&&$policy['output_count']===$receipt['count']&&
+            $receipt['native_result_identity']['state']==='EXACT_SEQUENCE'){
+            $attributes[]='data-mad4b-query-policy-state="'.strtolower($policy['state']).'"';
+            $attributes[]='data-mad4b-query-policy-kind="service_channel_visibility"';
+            $attributes[]='data-mad4b-query-policy-input="'.(string)$policy['input_count'].'"';
+            $attributes[]='data-mad4b-query-policy-output="'.(string)$policy['output_count'].'"';
+            $attributes[]='data-mad4b-query-policy-removed="'.(string)$policy['removed'].'"';
+        }
         // Delta is a diagnostic, not a verdict: native result filters can
         // intentionally remove, inject or reorder items before listing.
         $delta=$receipt['native_page_delta']??null;

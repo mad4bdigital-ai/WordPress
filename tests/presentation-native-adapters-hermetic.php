@@ -257,6 +257,27 @@ namespace {
   check($delta['state']===($mode==='pending'?'MEMBERSHIP_DIFFERS':'UNRESOLVED'),'native page delta lifecycle '.$mode);
   $a::discard_listing_observation($render);
  }
+ foreach([
+  ['match',[$p1,$p2],[$p1],[$p1], [true,false],'OWNER_POLICY_MATCH'],
+  ['wrong',[$p1,$p2],[$p2],[$p2], [true,false],'OWNER_POLICY_MISMATCH'],
+  ['before',[$p2,$p1],[$p2],[$p2], [true,false],'UNRESOLVED'],
+  ['after',[$p1,$p2],[$p1],[$p2], [true,false],'UNRESOLVED'],
+  ['duplicate',[$p1,$p2],[$p1],[$p1], [true,false],'UNRESOLVED'],
+  ['invalid',[$p1,$p2],[$p1],[$p1], [1,0],'UNRESOLVED'],
+ ] as [$label,$input,$output,$final,$decisions,$expected]){
+   $a::listing_query_bound($query,[],$render);
+   $native=new WP_Query(['post_type'=>'post']);$native->posts=[$p1,$p2];
+   $a::observe_wp_query($native,$query);$a::query_started($query);
+   $a::observe_policy_transformation($query,'service_channel_visibility.v1',$input,$output,$decisions);
+   if($label==='duplicate')$a::observe_policy_transformation($query,'service_channel_visibility.v1',$input,$output,$decisions);
+   $a::query_finished($final,$query);$a::listing_query_consumed($final,[],$render);
+   $receipt=$a::listing_query_observation($render,$a::listing_observation_ordinal($render));
+   $policy=$receipt['policy_observation'];
+   check($policy['state']===$expected&&!$policy['certifies_pagination']&&!$policy['certifies_result_universe'],'policy transformation '.$label);
+   check(!array_key_exists('input',$policy)&&!array_key_exists('expected',$policy),'policy identity privacy');
+   $a::discard_listing_observation($render);
+ }
+ echo "NATIVE_POLICY_TRANSFORMATION: PASS exact owner decisions, mismatch, before/after drift, duplicate and invalid receipts\n";
  echo "NATIVE_PAGE_DELTA: PASS omission, substitution, ordering, empty, duplicates, privacy and lifecycle\n";
  echo "NATIVE_RELATION_PREDICATES: PASS exact object, membership, context drift, unsupported source and cached result\n";
  echo "NATIVE_COMPOUND_PREDICATES: PASS hierarchy, nested groups, exact decimal, multivalue, unknown cache and unsupported expressions\n";

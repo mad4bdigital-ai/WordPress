@@ -832,3 +832,43 @@ into a request. Both native samples report REVIEW_EFFECTS because of
 net hook changes. Existing older packets without filesystem evidence
 remain accepted with that channel unresolved. No production observer,
 live deployment or automatic reconciliation executor is enabled.
+
+### Native owner policy transformation qualification
+
+The existing Platform service-visibility result filter emits an optional
+in-process observation of its actual input, output and per-item decisions.
+The observer does not rerun the service policy, replay the query, or alter
+results. The existing Site Control Plane native-query adapter matches a
+single receipt against the exact noncached native WP_Query page and the
+final provider sequence. Ordered public post identities remain request
+local. Duplicate receipts, unsupported identity types, unbound lifecycle,
+or input/output drift cannot qualify the transformation. An internally
+inconsistent projection is OWNER_POLICY_MISMATCH; matching projection is
+OWNER_POLICY_MATCH. This is a trusted in-process owner contract for the
+service-channel policy, not cryptographic attestation of arbitrary hooks.
+Other policies and transformation chains remain unsupported.
+
+A normal SSR listing with an exact consumer receipt can emit aggregate
+policy state, kind and counts. The existing selector, native page delta,
+browser normalization and closure checks are unchanged; a policy receipt
+cannot waive a selector violation or certify pagination, final DOM parity,
+or the entire result universe. Direct fragments and cumulative AJAX policy
+qualification are not yet integrated.
+
+The isolated service-policy-transform-fixture.php loads the actual 098
+service-visibility module only for the synthetic service listing and
+three explicit fixture modes. It restores the original post-type selector
+only for the exact synthetic ID list after pre_get_posts, deliberately
+isolating the owner's post-query filtering stage from its normal earlier
+query restriction. No live query is changed. Copy 098 into observer/ and
+the fixture into the isolated MU directory. Run
+test-native-policy-transformation-e2e.mjs with the existing isolated
+service manifest and transport tour_only mode.
+
+The clean case renders the eligible property, removes the standalone
+ineligible transport, and emits OWNER_POLICY_MATCH with input 2, output 1,
+removed 1. The before fault reverses input before the policy; the final
+property remains correct but no matching receipt is emitted. The after
+fault reinjects the ineligible transport, removes the policy qualification,
+and fails selector integrity. These are controlled fixture perturbations,
+not observed production defects.
