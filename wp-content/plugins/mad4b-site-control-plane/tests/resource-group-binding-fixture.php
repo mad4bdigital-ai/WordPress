@@ -84,8 +84,25 @@ require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
 $j=jet_engine();
 \Jet_Engine\MCP_Tools\Registry::instance()->load();
 $j->framework_loader();
+// WordPress has already booted in this fixture. Reproduce the native Cherry X
+// phase ordering: register all participating loaders, collect versions, then
+// include the selected modules before initializing either provider.
+$jfbAvailable=is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php');
+$jfbLoader=null;
+if($jfbAvailable){
+ require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
+ jet_form_builder_init();
+ $jfbLoader=jet_form_builder()->module('framework')->get_loader();
+}
 $j->framework->store_versions();
+if($jfbLoader)$jfbLoader->store_versions();
 $j->framework->include_modules();
+if($jfbLoader){
+ $jfbLoader->include_modules();
+ $style=$jfbLoader->get_included_module_data('style-manager.php');
+ $jeStyle=$j->framework->get_included_module_data('style-manager.php');
+ check(is_array($style)&&is_array($jeStyle)&&$style['path']===$jeStyle['path']&&is_file($style['path'].'style-manager.php')&&!empty($style['url']),'native Cherry X loaders agree on selected shared style module');
+}
 require_once ABSPATH.'wp-content/plugins/jet-engine/includes/core/db.php';
 Jet_Engine_DB::create_all_tables();
 update_option('jet_engine_modules',array('calendar','maps-listings','custom-content-types'));
@@ -1219,9 +1236,9 @@ explain(MAD4B_SCP_Audit::record('mad4b/authorization:fixture/typed-operation',$t
 check(MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt)['state']==='RECEIPT_PROJECTION_AMBIGUOUS','duplicate terminal receipt projections remain unresolved');
 
 if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php')){
- require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
- jet_form_builder_init();
+ check($jfbLoader!==null,'JetFormBuilder framework registered before native initialization');
  jet_form_builder()->init_plugin();
+ check(is_object(\JFB_Modules\Jet_Style\Style_Manager::instance()->get_manager()),'JetFormBuilder native style manager initialized');
  jet_form_builder()->actions->register_action_types();
  $native=jet_form_builder()->actions->get_actions();
  check(count($native)>0,'actual JFB action registry populated');
