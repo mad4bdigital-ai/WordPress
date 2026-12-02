@@ -79,3 +79,72 @@ def normalize_runtime_stacks(packets, hooks):
                         'truncated':packet['truncated'],'coverage_complete':False,'read_only_certified':False,'authorizing':False})
     return list(roots.values()),{'contract':'mad4b.native-runtime-stack-review.v1','operations':reports,
                                 'coverage_complete':False,'authorizing':False,'read_only_certified':False}
+
+
+def normalize_runtime_effects(packets,hooks):
+    """Host-supplied native post-driver observations, not commit evidence."""
+    if not isinstance(packets,(list,tuple)) or len(packets)>16:
+        raise ValueError('INVALID_RUNTIME_EFFECT_PACKETS')
+    roots={};reports=[]
+    kinds={'READ_VERB','MUTATION_VERB','SCHEMA_OR_ADMIN_VERB','CONTROL_OR_SESSION_VERB','UNRESOLVED'}
+    results={'RESULT','SUCCESS_FLAG','FAILURE_FLAG','UNKNOWN'}
+    def bounded(value,limit):
+        return type(value) is int and 0<=value<=limit
+    for packet in packets:
+        if not isinstance(packet,dict) or packet.get('contract')!='mad4b.native-runtime-effect-observation.v1' or packet.get('hook') not in hooks or any(packet.get(k) is not False for k in ('coverage_complete','authorizing','read_only_certified')):
+            raise ValueError('INVALID_RUNTIME_EFFECT_SCOPE')
+        if not _match(DIGEST,packet.get('body_sha256')) or type(packet.get('observed_epoch')) is not int:
+            raise ValueError('INVALID_RUNTIME_EFFECT_CONTEXT')
+        sql=packet.get('sql');delta=packet.get('hooks')
+        if not isinstance(sql,dict) or sql.get('lane')!='wpdb_post_driver_log' or sql.get('certifies_commit') is not False or not bounded(sql.get('total'),2000) or type(sql.get('truncated')) is not bool:
+            raise ValueError('INVALID_RUNTIME_SQL')
+        if not isinstance(sql.get('groups'),list) or len(sql['groups'])>250:
+            raise ValueError('INVALID_RUNTIME_SQL_GROUPS')
+        counts=defaultdict(int);drivers=defaultdict(int);groups=[];seen=set()
+        for group in sql['groups']:
+            if not isinstance(group,dict) or group.get('kind') not in kinds or group.get('driver_result') not in results or not bounded(group.get('count'),2000) or group['count']==0 or 'source' not in group:
+                raise ValueError('INVALID_RUNTIME_SQL_GROUP')
+            source=group['source'];clean=None
+            if source is not None:
+                if not isinstance(source,dict) or not _match(SYMBOL,source.get('symbol')) or not _match(PATH,source.get('path')) or '..' in source['path'].split('/') or not _match(BLOB,source.get('blob')):
+                    raise ValueError('INVALID_RUNTIME_EFFECT_SOURCE')
+                clean={k:source[k] for k in ('path','blob','symbol')}
+                key=(packet['hook'],clean['path'],clean['symbol'])
+                root={'contract':'mad4b.native-selected-callable-observation.v1','hook':packet['hook'],**clean,
+                      'authorizing':False,'read_only_certified':False}
+                if key in roots and roots[key]!=root:raise ValueError('RUNTIME_EFFECT_SOURCE_CONFLICT')
+                roots[key]=root
+                if len(roots)>250:raise ValueError('RUNTIME_EFFECT_ROOT_LIMIT')
+            key=(group['kind'],group['driver_result'],tuple(clean.items()) if clean else None)
+            if key in seen:raise ValueError('DUPLICATE_RUNTIME_SQL_GROUP')
+            seen.add(key)
+            counts[group['kind']]+=group['count'];drivers[group['driver_result']]+=group['count']
+            groups.append({'kind':group['kind'],'driver_result':group['driver_result'],'count':group['count'],'source':clean})
+        total=sum(counts.values())
+        if total>sql['total'] or (not sql['truncated'] and total!=sql['total']):
+            raise ValueError('RUNTIME_SQL_COUNT_MISMATCH')
+        keys=('before','after','added','removed','changed')
+        if not isinstance(delta,dict) or type(delta.get('complete')) is not bool or delta.get('certifies_full_history') is not False or any(not bounded(delta.get(k),20000) for k in keys):
+            raise ValueError('INVALID_RUNTIME_HOOK_DELTA')
+        if delta['removed']>delta['before'] or delta['added']>delta['after'] or delta['after']!=delta['before']-delta['removed']+delta['added'] or delta['changed']>delta['before']-delta['removed']:
+            raise ValueError('RUNTIME_HOOK_DELTA_MISMATCH')
+        reports.append({'hook':packet['hook'],'sql_total':sql['total'],'sql_counts':dict(counts),'driver_results':dict(drivers),
+                        'sql_groups':groups,'sql_truncated':sql['truncated'],
+                        'hooks':{k:delta[k] for k in (*keys,'complete','certifies_full_history')},
+                        'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False})
+    return list(roots.values()),{'contract':'mad4b.native-runtime-effect-review.v1','operations':reports,
+                                'coverage_complete':False,'authorizing':False,'read_only_certified':False,'certifies_commit':False}
+
+
+def reconcile_runtime_effect_candidates(effect_review, runtime_review):
+    """Correlate nearest provider callable with lexical effects; not exact callsite attribution."""
+    candidates=defaultdict(set)
+    for row in (effect_review or {}).get('callable_review',[]):
+        for effect in row['effects']:
+            candidates[(row['hook'],effect['path'],effect['caller'])].add(effect['effect'])
+    for row in runtime_review['operations']:
+        for group in row['sql_groups']:
+            source=group['source']
+            group['lexical_effect_candidates']=sorted(candidates[(row['hook'],source['path'],source['symbol'])]) if source else []
+            group['certifies_exact_callsite']=False
+    return runtime_review

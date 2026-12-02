@@ -709,3 +709,44 @@ There were 26 candidate effects in the expanded scope; their execution
 is not proved by source reachability. Neither PHP Xdebug nor complete
 runtime call tracing was available. No production observer, permission
 change or automatic read-only certificate is included.
+
+### Native runtime effect observation
+
+The isolated runtime-effect-observer.php starts at the native dispatcher
+or selected-provider event. It enables native WordPress SAVEQUERIES in
+that fixture request and observes log_query_custom_data after the
+driver attempt. Only bounded verb categories, driver-result type and
+nearest provider callable/source identity are exported. Raw SQL is
+temporarily retained in WordPress's native in-memory query log, not
+exported by this collector. A leading read verb is not a read-only
+certificate; driver success does not prove a durable commit, and
+queries before the observer starts or outside wpdb are not covered.
+The hook inventory compares callback registration keys and accepted
+argument counts at two points; it reports net additions, removals
+and changes, not the entire intervening history.
+
+Copy architecture_runtime_effects.php to the isolated WordPress root
+as architecture-runtime-effects.php, alongside the existing runtime
+stack helper, and install runtime-effect-observer.php in the isolated
+MU directory. The native diagnostic POST E2E yields effect packets
+in the container /tmp directory. Pass their trusted JSON array via
+--runtime-effects to focused review. The normalizer validates bounded
+counts and delta arithmetic and seeds exact source-blob-bound roots.
+It correlates nearest observed provider callables with lexical effect
+candidates without claiming exact callsite attribution or complete
+runtime coverage. Separate request samples are not joined solely by
+equal payload digests. The host must authenticate the evidence.
+
+In the isolated request samples, direct loading recorded four read
+verbs with result objects, 12 added callback registrations and none
+removed; filter rendering recorded seven read verbs with result
+objects, 32 added registrations and one removed. Four distinct
+operation-scoped provider callable roots were bound across two source
+files. No mutation verb was observed in those windows. A separate
+runtime-effect-db-readback.php CLI fixture created a temporary table,
+inserted, updated, selected, deleted and dropped it, verifying the
+updated value and observing two schema verbs, three mutation verbs
+and one read verb. No persistent fixture rows were changed by that
+test. Redis command attribution, filesystem and external HTTP effect
+observation remain open. No production instrumentation or permission
+change is included.

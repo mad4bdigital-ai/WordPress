@@ -5,7 +5,7 @@ import sys
 import subprocess
 from pathlib import Path
 from architecture_inventory import inventory
-from architecture_runtime_review import normalize_runtime_stacks
+from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates
 from architecture_graph import build_graph
 from architecture_impact import analyze, review_ajax_effects
 from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates
@@ -116,7 +116,7 @@ def expand_ajax_dependencies(repo, commit, source, catalog, hooks, cache_dir=Non
         'remaining_search_patterns':remaining_patterns,'truncated':truncated,'coverage_complete':False,'authorizing':False}
 
 
-def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_files=500, observed_targets=(), runtime_stacks=()):
+def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_files=500, observed_targets=(), runtime_stacks=(), runtime_effects=()):
     """Discover exact source candidates on demand; never infer runtime ownership.
     Uses the canonical lexical extractor and shared immutable blob cache.
     """
@@ -127,7 +127,8 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
         raise ValueError('INVALID_FOCUS_SYMBOL')
     stack_roots,stack_review=normalize_runtime_stacks(runtime_stacks,symbols)
     if not isinstance(observed_targets,(list,tuple)):raise ValueError('INVALID_OBSERVED_CALLABLES')
-    observed_targets=[*observed_targets,*stack_roots]
+    effect_roots,runtime_effect_review=normalize_runtime_effects(runtime_effects,symbols)
+    observed_targets=[*observed_targets,*stack_roots,*effect_roots]
     paths=set();matches={}
     for symbol in sorted(set(symbols)):
         p=subprocess.run(['git','-C',str(repo),'grep','-l','-z','-F','-e',symbol,commit,'--','wp-content/plugins','wp-content/mu-plugins'],capture_output=True,timeout=60)
@@ -162,17 +163,17 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
     ownership=resolve(graph,{'source_commit':commit,'claims':[]})
     return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,
             'matches':matches,'state':'PARTIAL_EVIDENCE' if source['gaps'] else 'FOCUSED_EVIDENCE',
-            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'runtime_stack_review':stack_review,'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
+            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'runtime_stack_review':stack_review,'runtime_effect_review':reconcile_runtime_effect_candidates(effect_review,runtime_effect_review),'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),
             'repository_coverage_complete':False,'runtime_certified':False,'transfer_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--repo',required=True,type=Path); p.add_argument('--commit',required=True); p.add_argument('--claims-path'); p.add_argument('--output',required=True,type=Path); p.add_argument('--cache-dir',type=Path)
-    p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path); p.add_argument('--runtime-stacks',type=Path)
+    p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path); p.add_argument('--runtime-stacks',type=Path); p.add_argument('--runtime-effects',type=Path)
     args=p.parse_args()
-    if (args.observed_callables or args.runtime_stacks) and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
+    if (args.observed_callables or args.runtime_stacks or args.runtime_effects) and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
     if args.focus_symbol:
         if args.claims_path:raise ValueError('FOCUSED_OWNERSHIP_CLAIMS_UNSUPPORTED')
-        result=focused_review(args.repo,args.commit,args.focus_symbol,args.cache_dir,max_rounds=args.dependency_rounds,max_files=args.dependency_files,observed_targets=json.loads(args.observed_callables.read_text()) if args.observed_callables else (),runtime_stacks=json.loads(args.runtime_stacks.read_text()) if args.runtime_stacks else ())
+        result=focused_review(args.repo,args.commit,args.focus_symbol,args.cache_dir,max_rounds=args.dependency_rounds,max_files=args.dependency_files,observed_targets=json.loads(args.observed_callables.read_text()) if args.observed_callables else (),runtime_stacks=json.loads(args.runtime_stacks.read_text()) if args.runtime_stacks else (),runtime_effects=json.loads(args.runtime_effects.read_text()) if args.runtime_effects else ())
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
