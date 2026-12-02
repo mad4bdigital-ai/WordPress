@@ -16,6 +16,32 @@ final class MAD4B_Query_Definition_Delivery_V1 {
         }
         return array_keys($urls);
     }
+
+    /** Use the complete positive path set rather than the operator preview
+     * (which is intentionally limited to 50 graph rows). No negative proof. */
+    private static function observed_query_urls(int $id):?array {
+        global $wpdb;
+        $p=$wpdb->prefix.'mad4b_pd_pages';$e=$wpdb->prefix.'mad4b_pd_edges';
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT DISTINCT p.page_path,p.node_kind
+            FROM $p p JOIN $e e ON p.page_hash=e.page_hash
+            WHERE e.dep_hash=%s AND e.expires_at>UTC_TIMESTAMP()
+            AND p.expires_at>UTC_TIMESTAMP() AND p.node_kind='page'
+            ORDER BY p.page_path",hash('sha256','query_id:'.$id)),ARRAY_A);
+        if(!is_array($rows)||$wpdb->last_error!=='')return null;
+        return self::observed_urls(['contract'=>'mad4b.page-dependency.impact-preview.v1','nodes'=>$rows],
+            (string)get_option('home'),[MAD4B_Cache_Lifecycle_V1::class,'safe_url']);
+    }
+    /** Existing route intents are immutable; add newly observed consumers. */
+    public static function expand_plan(array $plan,array $intents,array $ledger):?array {
+        if(!is_array($plan['routes']??null))return null;
+        $new=array_diff_key($intents,$plan['routes']);
+        if(!$new)return $plan;
+        $extension=self::plan($new,$ledger);
+        if($extension===null)return null;
+        $plan['routes']+=$extension['routes'];
+        return $plan;
+    }
+
     /** Persist the intended revision and its predecessor before queue delivery. */
     public static function plan(array $intents,array $ledger):?array {
         if(!$intents)return null;
@@ -102,14 +128,26 @@ final class MAD4B_Query_Definition_Delivery_V1 {
             $created=false;$plans=[];
             foreach($state['pending'] as $id=>$pending){
                 if(!is_int($id)||$id<1||!is_array($pending))continue;
+                // HTML invalidation must follow the observed internal epoch transitions.
+                $epoch=$pending['epoch_plan']??null;
+                if(!is_array($epoch)||!MAD4B_Query_Definition_Epochs_V1::status($epoch)['complete_observed_nodes'])continue;
                 $plan=$pending['route_plan']??null;
+                // A plan made by an older release may have verified before epoch delivery.
+                if(is_array($plan)&&($pending['route_after_epoch']??false)!==true)$plan=null;
                 if(!is_array($plan)&&!$created){
-                    $preview=MAD4B_Page_Dependency_Cache::impact_preview('query_id:'.$id);
-                    $urls=self::observed_urls($preview,(string)get_option('home'),[MAD4B_Cache_Lifecycle_V1::class,'safe_url']);
+                    $urls=self::observed_query_urls($id);
+                    if($urls===null)continue;
                     $plan=self::plan(MAD4B_Cache_Lifecycle_V1::build_route_intents($urls,'query_definition_change'),$ledger);
-                    if($plan!==null){$state['pending'][$id]['route_plan']=$plan;$created=true;}
+                    if($plan!==null){$state['pending'][$id]['route_plan']=$plan;$state['pending'][$id]['route_after_epoch']=true;$created=true;}
                 }
                 if(is_array($plan)){
+                    $urls=self::observed_query_urls($id);
+                    if($urls!==null){
+                        $expanded=self::expand_plan($plan,MAD4B_Cache_Lifecycle_V1::build_route_intents($urls,'query_definition_change'),$ledger);
+                        if($expanded!==null&&$expanded!==$plan){
+                            $plan=$expanded;$state['pending'][$id]['route_plan']=$plan;$created=true;
+                        }
+                    }
                     $rebased=self::recover($plan,$ledger,static function($key,$intent){
                         $rows=MAD4B_Cache_Lifecycle_V1::build_route_intents([$intent['url']],'query_definition_change');
                         return $rows[$key]??null;
