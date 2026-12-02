@@ -1058,6 +1058,24 @@
           },
           "artifact_directory": "/tmp/pr1113-readiness-bcc6714e.XdkS8l",
           "independent_readback": "Exact candidate/base evaluator exit 0, no production authorization or independent owner approval."
+        },
+        {
+          "candidate_sha": "25cc6751aac68415b56318765d67b3dddf846d0c",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact source and new service coverage plus same-PR regression mapping",
+          "receipt_ids": [
+            "1633d824fcc44da3a4b54ed657a180f1",
+            "4b83c9435f2d4fcb89afe37d0c2c4d33",
+            "167807e0141344988d1f39a399736301"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "initial_uncovered": 4,
+            "intermediate_same_pr_mapping_gaps": 3,
+            "final_uncovered": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-25cc6751.wP3Osd",
+          "independent_readback": "Mapped exact source hashes and current standalone changed tests; independent native runner evidence retained outside hermetic mapping. Final exact-head/base evaluator exit 0, no authorization or owner approval."
         }
       ],
       "blocker": null,
@@ -1469,6 +1487,28 @@
           },
           "independent_readback": "Original packaged Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6 and ST 3.5.3 installed/activated through native WordPress on a fresh isolated MariaDB. Native WPML initial language migration, active language configuration and original subscription capability discovery; no entitlement override. Native admin setup creates String Translation tables. Per-control lookup observes modern split style controls; responsive metadata is_responsive or legacy responsive. Six native draft pages saved with localized heading and align_mobile, joined to one actual trid and physically verified. Earlier failures identified missing setup, schema and 128 MiB PHP memory; bounded 384 MiB PHP/512 MiB container final run exits 0 without PHP diagnostics. Dynamic capability only (not actual dynamic tag save/render); no production adapter changes or full browser/CSS acceptance, no live mutation.",
           "next_action": "Extend native fixture to actual dynamic tag storage/render, CSS generation/readback and separate-process persistence; review MAD4B adapter split style and responsive metadata handling, wire original CI, and test presentation plus JetEngine in a shared lifecycle."
+        },
+        {
+          "candidate_sha": "25cc6751aac68415b56318765d67b3dddf846d0c",
+          "scope": "Native provider discovery compatibility for Elementor 4.1.4 and WPML 4.9.6",
+          "receipt_ids": [
+            "7376add33365488eb16c66d573843a0f",
+            "d37f8c0cdfb24e2a9f7c31ada1c1292d",
+            "f1ba577c95514142b763770949a178ac"
+          ],
+          "fix_commits": [
+            "a8d528b09cf6f0cf980e610d8621106c89ece01f",
+            "72c9c0581a3bad941e3af2799b4ceb4744296ec2"
+          ],
+          "result_counts": {
+            "total_assertions_pass": 148,
+            "native_provider_assertions_pass": 70,
+            "hermetic_assertions_pass": 78,
+            "php_runtime_warnings": 0,
+            "production_mutations": 0
+          },
+          "independent_readback": "Read native get_controls and get_stack controls/style_controls without deprecated active-only get_style_controls. Preserve canonical definitions and device restrictions. Recognize modern is_responsive, legacy responsive, and only observed stored keys associated with active breakpoint; explicit native definitions win; unknown and recursive aliases rejected. Snapshot and comparison share discovery; listing schema reports original native definitions. Native exact control planning and write authority remain unchanged. Actual Elementor 4.1.4+WPML six languages fixture checks real split style registry and responsive aliases; hermetic listing and original reconciliation consumers confirm translated content/brand preservation and no unregistered write admission. Upstream code-review-and-quality consulted; not independent approval. Actual dynamic tag render, physical CSS parity and browser checks remain open.",
+          "next_action": "Exercise actual native dynamic tag persistence/render and CSS regeneration per language with independent process readback; wire fixture to CI; expand actual mixed JetEngine/presentation runtime and historical source reconciliation."
         }
       ],
       "blocker": null,
@@ -1746,7 +1786,30 @@
       ],
       "acceptance": "Elementor effective Theme Builder conditions, dynamic tags/listings/query dependency mapping; classify nine fingerprint differences and 465 external providers by real package and contracts; compare native render and browser.",
       "status": "OPEN",
-      "evidence": [],
+      "evidence": [
+        {
+          "candidate_sha": "25cc6751aac68415b56318765d67b3dddf846d0c",
+          "scope": "Native Elementor combined/split controls and modern responsive storage evidence shared by original Elementor Adapter and Listing Intelligence",
+          "receipt_ids": [
+            "7376add33365488eb16c66d573843a0f",
+            "d37f8c0cdfb24e2a9f7c31ada1c1292d",
+            "f1ba577c95514142b763770949a178ac"
+          ],
+          "fix_commits": [
+            "a8d528b09cf6f0cf980e610d8621106c89ece01f",
+            "72c9c0581a3bad941e3af2799b4ceb4744296ec2"
+          ],
+          "result_counts": {
+            "total_assertions_pass": 148,
+            "native_provider_assertions_pass": 70,
+            "hermetic_assertions_pass": 78,
+            "php_runtime_warnings": 0,
+            "production_mutations": 0
+          },
+          "independent_readback": "Read native get_controls and get_stack controls/style_controls without deprecated active-only get_style_controls. Preserve canonical definitions and device restrictions. Recognize modern is_responsive, legacy responsive, and only observed stored keys associated with active breakpoint; explicit native definitions win; unknown and recursive aliases rejected. Snapshot and comparison share discovery; listing schema reports original native definitions. Native exact control planning and write authority remain unchanged. Actual Elementor 4.1.4+WPML six languages fixture checks real split style registry and responsive aliases; hermetic listing and original reconciliation consumers confirm translated content/brand preservation and no unregistered write admission. Upstream code-review-and-quality consulted; not independent approval. Actual dynamic tag render, physical CSS parity and browser checks remain open.",
+          "next_action": "Exercise actual native dynamic tag persistence/render and CSS regeneration per language with independent process readback; wire fixture to CI; expand actual mixed JetEngine/presentation runtime and historical source reconciliation."
+        }
+      ],
       "blocker": null,
       "checkpoint": "CP4",
       "required_by_release_dependency_closure": false
