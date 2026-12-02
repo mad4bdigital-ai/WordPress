@@ -19,6 +19,11 @@ function wp_check_filetype($p){return ['type'=>str_ends_with($p,'.jpg')?'image/j
 function wp_attachment_is_image($i){return $i===99;}
 function get_attached_file($i){return $i===99?$GLOBALS['upload'].'/café.jpg':false;}
 function wp_parse_id_list($ids){return array_map('intval',(array)$ids);}
+function get_ancestors($id,$tax,$type){$seen=[];$out=[];while(isset($GLOBALS['terms'][$id])&&$GLOBALS['terms'][$id]->parent){if(isset($seen[$id]))break;$seen[$id]=true;$id=$GLOBALS['terms'][$id]->parent;$out[]=$id;}return $out;}
+function get_term_children($id,$tax){return array_values(array_filter(array_keys($GLOBALS['terms']),fn($i)=>$i!==$id&&in_array($id,get_ancestors($i,$tax,'taxonomy'),true)));}
+function get_terms($args){return $GLOBALS['country_ids']??[];}
+function is_tax($tax){return $tax==='destinations'&&!empty($GLOBALS['current']);}
+function get_queried_object(){return $GLOBALS['current']??null;}
 define('ARRAY_A','ARRAY_A');
 class FakeDB {
  public string $prefix='wp_';public string $term_taxonomy='wp_term_taxonomy';
@@ -60,5 +65,22 @@ try{
  $other=(object)['query_id'=>'archive','query_type'=>'terms','final_query'=>['taxonomy'=>['destinations']]];$scope($other);check(!isset($other->final_query['_mad4b_home_featured_role']),'archive untouched');
  $GLOBALS['probe']=[$a,$b];$query=new WP_Term_Query($q->final_query);$pre($query);check($query->query_vars['include']===[14],'eligible IDs before pagination');
  $query=new WP_Term_Query(array_merge($q->final_query,['include'=>[15]]));$pre($query);check($query->query_vars['include']===[0],'empty intersection stays empty');
+
+ term(30,0,'continent',['1'],'30','de');term(31,30,'country',['1'],'31','de');term(32,30,'country',['0'],'32','de');
+ term(33,2,'state_governorate',['1'],'33','de');term(34,33,'city',['1'],'34','de');term(35,34,'zone_area',['1'],'35','de');term(36,34,'zone_area',['1'],'36','de');term(37,35,'place_attraction',['1'],'37','de');term(38,36,'place_attraction',['1'],'38','de');term(39,34,'zone_area',['0'],'39','de');
+ foreach([2,21,31,32,35,36,37,38,39] as $id)$GLOBALS['meta'][$id]['featured_image']=['99'];
+ $GLOBALS['country_ids']=[2,21,31,32];
+ check(mad4b_destination_related_scope($GLOBALS['terms'][37],'same_city:zone_area')===[36],'exclude current zone and disabled sibling');
+ check(mad4b_destination_related_scope($GLOBALS['terms'][35],'same_governorate:place_attraction')===[38],'exclude descendants from regional section');
+ check(mad4b_destination_related_scope($GLOBALS['terms'][2],'descendants:place_attraction')===[37,38],'country descendants remain scoped');
+ check(mad4b_destination_related_scope($GLOBALS['terms'][2],'other_countries:country')===[21,31],'cross-continent and legacy roots, no disabled country');
+ check(mad4b_destination_related_scope($GLOBALS['terms'][21],'other_countries:country')===[2,31],'legacy country current context');
+ check(mad4b_destination_related_scope($GLOBALS['terms'][22],'same_city:zone_area')===[],'missing city returns no results');
+ check(mad4b_destination_related_scope(null,'descendants:city')===[],'missing archive context');
+ $related=$GLOBALS['hooks']['jet-engine/query-builder/query/after-query-setup'][1002];
+ $GLOBALS['current']=$GLOBALS['terms'][37];$query=(object)['query_id'=>'mad4b-destination-related-same_city--zone_area','query_type'=>'terms','final_query'=>['taxonomy'=>['destinations']]];$related($query);
+ check($query->final_query['include']===[36],'semantic related scope applied before pagination');
+ $query->final_query=['taxonomy'=>['destinations'],'include'=>[39]];$related($query);check($query->final_query['include']===[0],'empty constrained relation never broadens');
+ $GLOBALS['current']=null;$query->final_query=['taxonomy'=>['destinations']];$related($query);check($query->final_query['include']===[0],'missing queried object fails closed');
 }finally{unlink($upload.'/café.jpg');rmdir($upload);}
 echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;
