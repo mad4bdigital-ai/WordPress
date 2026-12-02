@@ -59,6 +59,21 @@ final class MAD4B_SCP_Resource_Dependencies {
 			if ( is_array( $n['elements'] ?? null ) ) self::widgets( $edges, $from, $n['elements'], $widget_contracts, $signals, $p . '.elements' );
 		}
 	}
+
+    /** Reuse the authored native widget parser without invoking administrative
+     * inventory discovery. Only literal typed references are returned. */
+    public static function authored_document_references(array $nodes): array {
+        $edges=[];$signals=['provider_references'=>[],'dynamic_bindings'=>0];
+        self::widgets($edges,'document',$nodes,[],$signals);
+        return array_values(array_filter($edges,static function($edge){
+            return in_array($edge['evidence']??null,['template_widget_native_control',
+                'literal_elementor_template_shortcode','listing_grid_native_control'],true)
+                && in_array($edge['target_family']??null,['elementor_template','listing'],true)
+                && preg_match('/^[1-9][0-9]*$/D',$edge['reference']??'')
+                && (string)(int)$edge['reference']===$edge['reference'];
+        }));
+    }
+
 	/** Expression references are observed candidates, not proven active runtime dependencies. */
 	private static function expressions(array &$edges,$key,$value,array $registry,$manager,array &$signals,$prefix) {
 		$r=MAD4B_SCP_Dynamic_Expression_Intelligence::scan($value,$registry,$manager);
