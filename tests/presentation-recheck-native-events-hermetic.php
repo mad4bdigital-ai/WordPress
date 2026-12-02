@@ -164,3 +164,17 @@ check(!$c::release_repair_dispatch(array_replace($release,['dispatch_revision'=>
 check($c::release_repair_dispatch($release)['released'],'exact lease released');
 check(!isset(get_option($q)[$key]['dispatch_lease']),'release persisted');
 echo "PRESENTATION_DISPATCH_LEASE: PASS active lease, exact receipt fence, expiry and release CAS\n";
+
+$GLOBALS['fixture_options'][$c::POLICY]=['index_cache_recovery'=>['browser_lease_seconds'=>120,'browser_heartbeat_seconds'=>20]];
+check($c::repair_lease_policy()===['lease_seconds'=>120,'heartbeat_seconds'=>20],'configured lease policy');
+$qrows=get_option($q);$qrows[$key]=$leased;update_option($q,$qrows,false);
+$renew=$c::renew_repair_dispatch($release);
+check($renew['renewed']&&$renew['revision']===2&&$renew['expires_at']-$renew['server_now']===120,'exact lease renewal');
+check($renew['certifies_behavior']===false,'renewal does not certify behavior');
+check(!$c::renew_repair_dispatch(array_replace($release,['dispatch_token'=>str_repeat('b',64)]))['renewed'],'wrong token cannot renew');
+check(!$c::renew_repair_dispatch(array_replace($release,['generation'=>'other']))['renewed'],'wrong generation cannot renew');
+$qrows=get_option($q);$qrows[$key]['dispatch_lease']['expires_at']=time()-1;update_option($q,$qrows,false);
+check(!$c::renew_repair_dispatch($release)['renewed'],'expired lease cannot revive');
+$GLOBALS['fixture_options'][$c::POLICY]=['index_cache_recovery'=>['browser_lease_seconds'=>-1,'browser_heartbeat_seconds'=>5000]];
+check($c::repair_lease_policy()===['lease_seconds'=>900,'heartbeat_seconds'=>30],'invalid policy falls back');
+echo "PRESENTATION_DISPATCH_HEARTBEAT: PASS configurable policy, exact renewal, expiry, invalid token and generation\n";

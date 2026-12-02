@@ -949,6 +949,17 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             'page_index'=>$input['page_index'],'viewport_index'=>$view,'recorded_at'=>gmdate('c')];
     }
 
+    public static function repair_lease_policy():array {
+        $raw=get_option(self::POLICY,[]);
+        $raw=is_array($raw)?($raw['index_cache_recovery']??[]):[];
+        $raw=is_array($raw)?$raw:[];
+        $seconds=$raw['browser_lease_seconds']??900;
+        if(!is_int($seconds)||$seconds<60||$seconds>900)$seconds=900;
+        $heartbeat=$raw['browser_heartbeat_seconds']??30;
+        if(!is_int($heartbeat)||$heartbeat<10||$heartbeat>300)$heartbeat=30;
+        return ['lease_seconds'=>$seconds,'heartbeat_seconds'=>min($heartbeat,intdiv($seconds,3))];
+    }
+
     public static function record_repair_dispatch(array $input):array {
         $denied=['contract'=>'mad4b.repair-dispatch-cursor.v1','persisted'=>false,'certifies_behavior'=>false];
         if(!current_user_can('manage_options')||!is_int($input['page_index']??null)||$input['page_index']<0)return $denied;
@@ -963,7 +974,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             $cursor=self::repair_dispatch_cursor($input,$item,$impact);
             if($cursor===null)return $denied;
             $token=bin2hex(random_bytes(32));
-            $expires=time()+900; // existing Remote Work Queue maximum lease
+            $now=time();$policy=self::repair_lease_policy();$expires=$now+$policy['lease_seconds'];
             $queue[$key]['dispatch_cursor']=$cursor;
             $queue[$key]['dispatch_lease']=['revision'=>$cursor['revision'],'token_sha256'=>hash('sha256',$token),
                 'expires_at'=>$expires,'page_sha256'=>hash('sha256',$input['page']),
@@ -972,7 +983,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             update_option(self::BROWSER_QUEUE,$queue,false);
             if((array)get_option(self::BROWSER_QUEUE,[])!==$queue)return $denied;
             return array_replace($denied,['persisted'=>true,'cursor'=>$cursor,
-                'lease'=>['contract'=>'mad4b.repair-dispatch-lease.v1','token'=>$token,'expires_at'=>$expires]]);
+                'lease'=>['contract'=>'mad4b.repair-dispatch-lease.v1','token'=>$token,'expires_at'=>$expires,'server_now'=>$now,'heartbeat_seconds'=>$policy['heartbeat_seconds']]]);
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
 
@@ -997,6 +1008,25 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             MAD4B_SCP_Browser_Context_Coverage::device($view)===$lease['device']&&
             ($input['scope_digest']??null)===$lease['scope_digest']&&($input['viewport_digest']??null)===$lease['viewport_digest'];
     }
+    public static function renew_repair_dispatch(array $input):array {
+        $result=['contract'=>'mad4b.repair-dispatch-lease.v1','renewed'=>false,'certifies_behavior'=>false];
+        if(!current_user_can('manage_options')||array_diff(array_keys($input),['generation','dispatch_revision','dispatch_token']))return $result;
+        global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return $result;
+        try{
+            $queue=(array)get_option(self::BROWSER_QUEUE,[]);$key=hash('sha256','native_index_repaired|0');$item=$queue[$key]??null;
+            $now=time();
+            if(!is_array($item)||!self::repair_lease_identity($input,$item,$now))return $result;
+            $policy=self::repair_lease_policy();
+            $expires=$now+$policy['lease_seconds'];
+            $queue[$key]['dispatch_lease']['expires_at']=$expires;
+            update_option(self::BROWSER_QUEUE,$queue,false);
+            if((array)get_option(self::BROWSER_QUEUE,[])!==$queue)return $result;
+            return array_replace($result,['renewed'=>true,'revision'=>$input['dispatch_revision'],
+                'server_now'=>$now,'expires_at'=>$expires,'heartbeat_seconds'=>$policy['heartbeat_seconds']]);
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
+
     public static function release_repair_dispatch(array $input):array {
         $result=['contract'=>'mad4b.repair-dispatch-lease.v1','released'=>false,'certifies_behavior'=>false];
         if(!current_user_can('manage_options')||array_diff(array_keys($input),['generation','dispatch_revision','dispatch_token']))return $result;
@@ -1041,7 +1071,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 // Priority discovery failure must not suppress normal coverage.
             }
         }
-        return ['contract'=>'mad4b.browser-recheck-queue.v1','repair_dispatch_contract'=>'mad4b.repair-dispatch-cursor.v1','repair_lease_contract'=>'mad4b.repair-dispatch-lease.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','repair_dispatch_contract'=>'mad4b.repair-dispatch-cursor.v1','repair_lease_contract'=>'mad4b.repair-dispatch-lease.v1','repair_heartbeat_contract'=>'mad4b.repair-dispatch-lease.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
@@ -1074,6 +1104,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             'methods'=>'GET',
             'permission_callback'=>static fn()=>current_user_can('manage_options'),
             'callback'=>array(__CLASS__,'browser_queue_status'),
+        ));
+        register_rest_route($namespace, '/browser-repair-renew', array(
+            'methods'=>'POST',
+            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'callback'=>static function($request){
+                $input=$request->get_json_params();
+                return self::renew_repair_dispatch(is_array($input)?$input:[]);
+            },
         ));
         register_rest_route($namespace, '/browser-repair-release', array(
             'methods'=>'POST',

@@ -1,7 +1,13 @@
 <?php
 /** MAD4B Experience owns the historical full brand-profile provider. Display only. */
 defined('ABSPATH') || exit;
-if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)return;
+// Permit the existing legacy runtime entrypoint OR the enabled local
+// Experience feature. Rendering local visual settings is not a commerce grant.
+$mad4b_legacy_brand_lane=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED;
+$mad4b_local_brand_lane=class_exists('MAD4B_Presentation_Experience',false)
+    && MAD4B_Presentation_Experience::enabled('company-brand-context');
+if (!$mad4b_legacy_brand_lane && !$mad4b_local_brand_lane) return;
+unset($mad4b_legacy_brand_lane,$mad4b_local_brand_lane);
 if (!function_exists('company_brand_context')) {
 function company_brand_media_id($value):int {
  if(is_array($value))$value=$value['id']??$value['attachment_id']??$value['url']??0;
@@ -85,7 +91,7 @@ final class Company_Brand_Context_v1 {
    $id=company_brand_media_id($bundle[$key]??0);$mime=$id?(string)get_post_mime_type($id):'';
    $font_urls[$key]=in_array($mime,['font/woff2','font/ttf','application/x-font-ttf','application/font-sfnt'],true)?(string)wp_get_attachment_url($id):'';
   }
-  return ['enabled'=>defined('MAD4B_COMMERCE_RUNTIME_ENABLED')&&MAD4B_COMMERCE_RUNTIME_ENABLED&&$profile!=='inherit','profile'=>$profile,'name'=>$name,'palette'=>$palette,
+  return ['enabled'=>$profile!=='inherit','profile'=>$profile,'name'=>$name,'palette'=>$palette,
    'revision'=>sanitize_text_field(is_string($o['company_brand_revision']??null)?$o['company_brand_revision']:'1'),'colors'=>$colors,'fonts'=>$fonts,'media'=>$media,'media_ids'=>$ids,'font_urls'=>$font_urls,'font_face_family'=>$profile==='wayfa'?'Playfair Display':'','radii'=>$radii,
    'heading_scale'=>is_numeric($o['company_brand_heading_scale']??null)?max(.85,min(1.2,(float)$o['company_brand_heading_scale'])):1,
    'body_size'=>is_numeric($o['company_brand_body_size']??null)?max(14,min(20,(int)$o['company_brand_body_size'])):16,
