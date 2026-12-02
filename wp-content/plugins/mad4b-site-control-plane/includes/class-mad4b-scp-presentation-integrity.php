@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-scp-presentation-browser-evidence.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-runtime-behavior.php';
 require_once __DIR__.'/class-mad4b-scp-native-presentation-adapters.php';
+require_once __DIR__.'/class-mad4b-scp-presentation-behavior-plan.php';
 
 final class MAD4B_SCP_Presentation_Integrity_V1 {
     public const CONTRACT = 'mad4b.presentation-integrity.v1';
@@ -17,7 +18,7 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
     private static $complete = false;
 
     /** Native provider decisions and observations are deliberately separate inputs. */
-    public static function evaluate_runtime_behavior(array $component,array $context,array $actual): array {
+    public static function evaluate_runtime_behavior(array $component,array $context,array $actual,?array $graph=null): array {
         $expected=MAD4B_SCP_Presentation_Runtime_Behavior::resolve($component,$context);
         if(array_key_exists('visibility_layers',$component)||array_key_exists('native_element_lineage',$component)){
             $layers=$component['visibility_layers']??[];
@@ -35,7 +36,8 @@ final class MAD4B_SCP_Presentation_Integrity_V1 {
             }
         }
         return ['contract'=>MAD4B_SCP_Presentation_Runtime_Behavior::CONTRACT,
-            'result'=>MAD4B_SCP_Presentation_Runtime_Behavior::compare($expected,$actual)];
+            'result'=>MAD4B_SCP_Presentation_Runtime_Behavior::compare($expected,$actual),
+            'reconciliation_plan'=>MAD4B_SCP_Presentation_Behavior_Plan::project($component,$context,$expected,$actual,$graph)];
     }
 
     public static function covered(): bool { return self::$complete; }
