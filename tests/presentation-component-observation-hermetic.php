@@ -151,6 +151,27 @@ $events['checks'][2]['status']='passed';
 $events['checks'][]=array_replace($events['checks'][1],['kind'=>'native_filter_listing_binding','status'=>'passed']);
 $r=$c::normalize_component_observation($events)['filter_events'];
 expect($r['complete']&&$r['listing_status']==='passed'&&!$r['certifies_filter_behavior'],'append evidence validated without semantic certification');
+$generation=$events;
+$generation['component_instances']['filter_events']['generation']=['attached'=>true,'verified'=>1,'stale'=>0,'unresolved'=>0];
+$generation['checks'][]=array_replace($generation['checks'][1],['kind'=>'native_filter_generation_binding','status'=>'passed']);
+$gr=$c::normalize_component_observation($generation)['filter_events'];
+expect($gr['complete']&&$gr['generation_status']==='passed'&&!$gr['certifies_filter_behavior'],'transport generation is not semantic proof');
+foreach(['stale'=>'failed','unresolved'=>'unknown'] as $field=>$expected){
+ $bad=$generation;
+ $bad['component_instances']['filter_events']['generation']['verified']=0;
+ $bad['component_instances']['filter_events']['generation'][$field]=1;
+ $gr=$c::normalize_component_observation($bad)['filter_events'];
+ expect(!$gr['complete']&&$gr['generation_status']===$expected,'generation verdict independently checked');
+ $bad['checks'][4]['status']=$expected;
+ expect($c::normalize_component_observation($bad)['filter_events']['complete'],'consistent diagnostic accepted');
+}
+$bad=$generation;$bad['component_instances']['filter_events']['generation']['attached']=false;
+expect($c::normalize_component_observation($bad)===null,'unattached transport cannot prove generation');
+$bad=$generation;$bad['component_instances']['filter_events']['generation']['stale']=1;
+expect($c::normalize_component_observation($bad)===null,'generation count conservation');
+$bad=$generation;$bad['component_instances']['filter_events']['generation']['private']='secret-response';
+expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'secret-response'),'response contents excluded');
+echo "PRESENTATION_FILTER_GENERATION: PASS independent verdict, stale, unresolved, count conservation and privacy\n";
 $events['component_instances']['filter_events']['append_verified']=0;
 $events['component_instances']['filter_events']['listing_unresolved']=1;
 $r=$c::normalize_component_observation($events)['filter_events'];
@@ -264,6 +285,36 @@ $index['component_instances']['filter_indexer']['pending_filters']=1;
 expect($c::normalize_component_observation($index)===null,'pending-only filter cannot have observed counts');
 echo "PRESENTATION_FILTER_INDEXER: PASS applied counter parity, privacy and inconsistent receipts\n";
 
+$fragment=$batch;
+$fragment['component_instances']['listing_results']['initial']=false;
+$fragment['component_instances']['listing_results']['lazy']=['pending'=>0,'complete'=>true];
+$fg=&$fragment['component_instances']['listing_results']['groups'][0];
+$fg['page_context']['render_page']=1;
+$fg['pagination']=['native_page'=>1,'native_pages'=>4,'actual_page'=>2,'actual_pages'=>4];
+$fg['fragment_context']=['marked_items'=>1,'invalid_items'=>0,'complete'=>true,'groups'=>[
+ ['ordinal'=>1,'page'=>2,'query'=>17,'pages'=>4,'runs'=>1,'marker_conflicts'=>0,
+  'result_count'=>1,'static_count'=>0,'identity_qualified_count'=>1,'identity_mismatch_count'=>0,
+  'loop_count'=>1,'conflicting_loop_counts'=>false]
+]];
+$fragment['checks'][]=array_replace($fragment['checks'][1],['kind'=>'native_listing_pagination_parity','status'=>'unknown']);
+$fragment['checks'][]=array_replace($fragment['checks'][1],['kind'=>'native_listing_fragment_integrity','status'=>'passed']);
+$r=$c::normalize_component_observation($fragment)['listing_results'];
+expect($r['complete']&&$r['groups'][0]['fragment_context']['status']==='passed'&&!$r['groups'][0]['fragment_context']['certifies_cumulative_scope']&&$r['groups'][0]['status']==='unknown','fragment parity does not certify cumulative coverage');
+unset($fg);
+foreach([['runs',2,null],['query',999,'failed'],['page',3,'unknown'],['pages',5,'unknown'],['identity_mismatch_count',1,'failed'],['loop_count',2,'failed']] as [$key,$value,$expected]){
+ $bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0][$key]=$value;
+ $r=$c::normalize_component_observation($bad);
+ if($expected===null){expect($r===null,'impossible fragment '.$key);continue;}
+ expect(!$r['listing_results']['complete']&&$r['listing_results']['groups'][0]['fragment_context']['status']===$expected,'independent fragment verdict '.$key);
+ $bad['checks'][4]['status']=$expected;
+ expect($c::normalize_component_observation($bad)['listing_results']['complete'],'consistent fragment diagnostic '.$key);
+}
+$bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['marked_items']=2;
+expect($c::normalize_component_observation($bad)===null,'fragment count conservation');
+$bad=$fragment;$bad['component_instances']['listing_results']['groups'][0]['fragment_context']['groups'][0]['token']='private-token';
+expect(!str_contains(json_encode($c::normalize_component_observation($bad)),'private-token'),'raw token excluded');
+echo "PRESENTATION_NATIVE_FRAGMENT_INTEGRITY: PASS server parity, forged verdicts, counts and privacy\n";
+
 $rules=$packet;
 $rules['component_instances']['filter_indexer_rules']=['contract'=>'mad4b.filter-indexer-rules.v1','complete'=>true,
  'filters'=>1,'items'=>3,'matched'=>3,'mismatched'=>0,'unresolved'=>0,'pending_filters'=>0,'unresolved_filters'=>0];
@@ -279,3 +330,23 @@ expect($c::normalize_component_observation($rules)['filter_indexer_rules']['comp
 $rules['component_instances']['filter_indexer_rules']['contract']='mad4b.filter-indexer-observation.v1';
 expect($c::normalize_component_observation($rules)===null,'counter receipt cannot substitute rule receipt');
 echo "PRESENTATION_FILTER_RULES: PASS independent rule marker evidence and invalid contract rejection\n";
+
+$rules['component_instances']['filter_indexer_rules']['contract']='mad4b.filter-indexer-rules.v1';
+$rules['component_instances']['filter_indexer_rules']['matched']=3;
+$rules['component_instances']['filter_indexer_rules']['mismatched']=0;
+$rules['component_instances']['filter_indexer_rules']['effects']=['matched'=>3,'mismatched'=>0,'external'=>0,'unresolved'=>0];
+$rules['checks'][1]['status']='passed';
+$rules['checks'][]=array_replace($rules['checks'][1],['kind'=>'native_indexed_rule_effect']);
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect($rr['complete']&&$rr['effect_status']==='passed'&&!$rr['certifies_interaction'],'CSS evidence not full interaction proof');
+$rules['component_instances']['filter_indexer_rules']['effects']=['matched'=>2,'mismatched'=>1,'external'=>0,'unresolved'=>0];
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect(!$rr['complete']&&$rr['effect_status']==='failed','local CSS override rejects success');
+$rules['component_instances']['filter_indexer_rules']['effects']=['matched'=>2,'mismatched'=>0,'external'=>1,'unresolved'=>0];
+$rules['checks'][2]['status']='unknown';
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect($rr['complete']&&$rr['effect_status']==='unknown','external visibility kept distinct from local failure');
+$rules['component_instances']['filter_indexer_rules']['matched']=2;
+$rules['component_instances']['filter_indexer_rules']['mismatched']=1;
+expect($c::normalize_component_observation($rules)===null,'effect qualification cannot exceed marker matches');
+echo "PRESENTATION_FILTER_RULE_EFFECT: PASS local CSS, inherited context and inconsistent counts\n";

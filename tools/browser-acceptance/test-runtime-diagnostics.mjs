@@ -272,7 +272,7 @@ await deliverObservations({packet:ajaxPacket,endpoint,authorization:'test',fetch
 }});
 console.log('PASS AJAX count-only evidence transport and explicit readback');
 
-import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination} from './listing-result-observation.mjs';
+import {collectListingResults,compareListingResult,compareListingIdentity,collectLazyListingState,compareListingPagination,compareListingFragments} from './listing-result-observation.mjs';
 const item=(kind,count,clone=false,identity={})=>({
  getAttribute(k){return {'data-mad4b-listing-item-kind':kind,'data-mad4b-listing-loop-count':count,...identity}[k]??null;},
  classList:{contains(k){return k==='jet-listing-grid__item';}},
@@ -406,7 +406,7 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter provider readiness, pending, missing, ambiguous and bounded evidence');
 
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus} from './filter-event-observation.mjs';
 function filterEventFixture(){
  const listeners=new Map(),channels=new Map();
  const group={provider:'jet-engine',queryId:'default'};
@@ -414,7 +414,7 @@ function filterEventFixture(){
  globalThis.window={JetSmartFilters:{events:bus,filterGroups:{'jet-engine/default':group}}};
  globalThis.document={addEventListener:(name,cb)=>listeners.set(name,cb)};
  installFilterEventObserver();
- const emit=(name,queryId='default',options={})=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,{private:'not-exported'},options);
+ const emit=(name,queryId='default',options={},response={private:'not-exported'})=>channels.get('ajaxFilters/'+name)('jet-engine',queryId,response,options);
  const init=()=>{listeners.get('jet-smart-filters/before-init')();listeners.get('jet-smart-filters/inited')();};
  return {emit,init,group,bus};
 }
@@ -524,7 +524,7 @@ try{
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native filter listing binding, append page continuity, foreign query and replacement');
 
-import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules} from './filter-indexer-observation.mjs';
+import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
 const indexInput=(value,shown,duplicates=false)=>({value,tagName:'INPUT',isConnected:true,
  closest:()=>({querySelectorAll:()=>duplicates?[{textContent:shown},{textContent:shown}]:[{textContent:shown}]})});
 const indexOption=(value,shown)=>({value,tagName:'OPTION',isConnected:true,shown,
@@ -557,6 +557,38 @@ try{
  assert.equal(filterIndexerStatus(collectFilterIndexerState()),'not_applicable');
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native applied index counts, zero, option labels, stale global index and ambiguous counters');
+
+const fragMarkers={...pageMarkers,'data-page':'3','data-mad4b-listing-render-page':'1','data-mad4b-native-pages':'4'};
+const frag=(page,pos,id,token,query='17',pages='4')=>item('result','1',false,{
+ 'data-mad4b-listing-item-page':String(page),'data-mad4b-listing-item-query':query,
+ 'data-mad4b-listing-fragment':token,'data-mad4b-listing-fragment-pages':pages,
+ 'data-mad4b-listing-result-position':String(pos),'data-mad4b-listing-expected-object':String(id),
+ 'data-mad4b-listing-identity-kind':'post','data-post-id':String(id),'data-mad4b-listing-source-match':'1'
+});
+const fa='a'.repeat(32),fb='b'.repeat(32),fc='c'.repeat(32);
+const baseItem=batchItem(1,1,11,'1');
+const fragmentRows=[
+ [baseItem,frag(2,1,22,fa),frag(3,1,33,fb)],
+ [baseItem,frag(2,1,22,fa),frag(2,1,23,fb)],
+ [baseItem,frag(2,1,22,fa),frag(2,1,22,fa)],
+ [baseItem,frag(3,1,33,fb),frag(2,1,22,fa)],
+ [baseItem,frag(3,1,33,fb)],
+ [baseItem,frag(2,1,22,fa,'999')],
+ [baseItem,frag(2,1,22,'bad')],
+ [baseItem,frag(2,1,22,fa),frag(3,1,33,fb),frag(2,1,22,fa)],
+ [baseItem,frag(2,1,22,fa),frag(3,1,33,fb),batchItem(4,1,44,'1')],
+ [baseItem,frag(2,1,22,fa,'17','5')],
+ [baseItem]
+];
+globalThis.document={querySelectorAll:()=>fragmentRows.map(items=>listingGrid(fragMarkers,items))};
+try{
+ const rows=collectListingResults().groups;
+ assert.deepEqual(rows.map(x=>compareListingFragments(x)),['passed','failed','failed','failed','unknown','failed','unknown','failed','unknown','unknown','not_observed']);
+ assert.equal(compareListingFragments(rows[0],false),'unknown');
+ assert(!JSON.stringify(rows).includes(fa));
+ assert.equal(rows[7].fragment_context.groups[0].runs,2);
+}finally{delete globalThis.document;}
+console.log('PASS local fragment correlation, duplicate batches, replay, order, missing pages, foreign query, bounds and privacy');
 
 
 const ruleNode=(value,{tag='INPUT',selected=false,nested=false,marked=false,wrapped=false,disabled=false}={})=>({
@@ -597,3 +629,96 @@ try{
  assert(!JSON.stringify(result).includes('stringZero'));
 }finally{delete globalThis.window;delete globalThis.document;}
 console.log('PASS native indexer hide/disable, selected zero, nonempty descendants, option wrapper and disabled state');
+
+
+const cssNode=(value,options={})=>{
+ const node=ruleNode(value,options);
+ node.style={display:'block',opacity:'1',visibility:'visible',pointerEvents:'auto',contentVisibility:'visible',...options.style};
+ node.parentElement=options.parent??null;
+ node.matches=s=>s===':disabled'?node.disabled:s==='span.jet-filter-row-hide'&&node.wrapped;
+ node.closest=s=>s==='select'?options.select??null:s==='[inert]'&&options.inert?node:null;
+ node.querySelectorAll=()=>options.controls??[];
+ node.getClientRects=()=>options.rects===false?[]:[{}];
+ return node;
+};
+const cssJq=node=>({0:node,node,length:1,hasClass:()=>node.marked,closest:()=>cssJq(node),
+ parent:()=>({length:node.wrapped?1:0})});
+globalThis.window={JetSmartFilters:{filterGroups:{'jet-engine/default':ruleGroup}},jQuery:cssJq};
+globalThis.document={querySelector:()=>null};
+globalThis.getComputedStyle=node=>node.style;
+try{
+ ruleGroup.isAjaxLoading=false;ruleIndex.indexerRule='hide';
+ ruleIndex.$items={toArray:()=>[
+ cssNode('positive'),cssNode('zero',{marked:true,style:{display:'none'}})
+ ]};
+ let observed=collectFilterIndexerRules();
+ assert.equal(filterIndexerEffectStatus(observed),'passed');
+ assert.deepEqual(observed.effects,{matched:2,mismatched:0,external:0,unresolved:0});
+ ruleIndex.$items={toArray:()=>[cssNode('zero',{marked:true})]};
+ observed=collectFilterIndexerRules();
+ assert.equal(filterIndexerStatus(observed),'passed');
+ assert.equal(filterIndexerEffectStatus(observed),'failed');
+ ruleIndex.$items={toArray:()=>[cssNode('positive',{parent:cssNode('',{style:{display:'none'}})})]};
+ observed=collectFilterIndexerRules();
+ assert.equal(observed.effects.external,1);
+ assert.equal(filterIndexerEffectStatus(observed),'unknown');
+ ruleIndex.$items={toArray:()=>[cssNode('positive',{rects:false})]};
+ assert.equal(collectFilterIndexerRules().effects.unresolved,1);
+ ruleIndex.indexerRule='disable';
+ ruleIndex.$items={toArray:()=>[cssNode('zero',{marked:true,style:{pointerEvents:'none'},controls:[cssNode('',{style:{pointerEvents:'none'}})]})]};
+ assert.equal(filterIndexerEffectStatus(collectFilterIndexerRules()),'passed');
+ ruleIndex.$items={toArray:()=>[cssNode('zero',{marked:true,style:{pointerEvents:'none'},controls:[cssNode('')]})]};
+ assert.equal(filterIndexerEffectStatus(collectFilterIndexerRules()),'failed');
+ ruleIndex.$items={toArray:()=>[cssNode('zero',{tag:'OPTION',marked:true,disabled:true})]};
+ assert.equal(filterIndexerEffectStatus(collectFilterIndexerRules()),'passed');
+ ruleIndex.indexerRule='hide';
+ const wrapper=cssNode('',{wrapped:true,style:{display:'none'}});
+ ruleIndex.$items={toArray:()=>[cssNode('zero',{tag:'OPTION',marked:true,wrapped:true,parent:wrapper})]};
+ assert.equal(filterIndexerEffectStatus(collectFilterIndexerRules()),'passed');
+ ruleIndex.$items={toArray:()=>[cssNode('positive',{tag:'OPTION',select:cssNode('')})]};
+ assert.equal(filterIndexerEffectStatus(collectFilterIndexerRules()),'passed');
+ ruleIndex.$items={toArray:()=>[cssNode('zero',{marked:false})]};
+ observed=collectFilterIndexerRules();
+ assert.equal(observed.effects.unresolved,1);
+ assert.equal(filterIndexerEffectStatus(observed),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;delete globalThis.getComputedStyle;}
+console.log('PASS indexer CSS suppression, pointer override, inherited visibility, select control and unresolved marker');
+
+function generationFixture(){
+ const f=filterEventFixture(),ajax=new Map();
+ window.jQuery=()=>({on:(name,cb)=>ajax.set(name,cb)});
+ f.init();
+ const send=(response,route='action=jet_smart_filters&provider=jet-engine%2Fdefault',status=200)=>{
+  const xhr={status,responseJSON:response};
+  ajax.get('ajaxSend.mad4bPresentation')({},xhr,{data:route});
+  return xhr;
+ };
+ const complete=xhr=>ajax.get('ajaxComplete.mad4bPresentation')({},xhr);
+ const update=response=>{f.emit('updated','default',{},response);f.emit('end-loading');};
+ return {...f,send,complete,update};
+}
+try{
+ let f=generationFixture();
+ const first={pagination:{page:1},content:'private-html'};
+ f.emit('start-loading');f.complete(f.send(first));f.update({...first});
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'passed');
+ f.emit('start-loading');f.send({pagination:{page:2}});f.update({...first});
+ assert.equal(collectFilterEvents().generation.stale,1);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'failed');
+ assert(!JSON.stringify(collectFilterEvents()).includes('private-html'));
+ f=generationFixture();f.emit('start-loading');
+ const copied={pagination:{page:1}};f.complete(f.send(copied));f.update({pagination:{page:1}});
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');
+ f.complete(f.send({content:'same'}));f.update({content:'same'});
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first,'action=jet_smart_filters&provider=jet-engine%2Fforeign'));f.update(first);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first));f.complete(f.send(copied));f.update(copied);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first,undefined,500));f.update(first);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+ f=generationFixture();f.emit('start-loading');f.complete(f.send(first));f.emit('start-loading');f.complete(f.send(copied));f.update(first);f.update(copied);
+ assert.equal(filterGenerationStatus(collectFilterEvents()),'unknown');
+}finally{delete globalThis.window;delete globalThis.document;}
+console.log('PASS native transport generation identity, stale responses, ambiguous overlap, foreign route and privacy');

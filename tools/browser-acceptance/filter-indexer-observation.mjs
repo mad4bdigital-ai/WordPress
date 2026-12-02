@@ -76,7 +76,47 @@ export function filterIndexerStatus(row){
 // Verify native indexer-owned rule markers, not effective CSS visibility.
 // Selection and nonempty descendants are native exceptions to zero-count rules.
 export function collectFilterIndexerRules({maxFilters=250,maxItems=5000}={}){
- const result={contract:'mad4b.filter-indexer-rules.v1',complete:true,filters:0,items:0,matched:0,mismatched:0,unresolved:0,pending_filters:0,unresolved_filters:0};
+ const result={contract:'mad4b.filter-indexer-rules.v1',complete:true,filters:0,items:0,matched:0,mismatched:0,unresolved:0,pending_filters:0,unresolved_filters:0,effects:{matched:0,mismatched:0,external:0,unresolved:0}};
+ // Inspect the local native CSS rule separately from inherited visibility.
+ // Pointer suppression is not proof of keyboard or assistive-tech behavior.
+ function effect(node,row,rule,expected){
+  try{
+   let target=row[0];
+   if(!target?.isConnected)return 'unresolved';
+   if(node.tagName==='OPTION'){
+    if(rule==='disable'){
+     const disabled=node.matches(':disabled');
+     return expected?(disabled?'matched':'mismatched'):(disabled?'external':'matched');
+    }
+    if(expected){
+     const wrapper=node.parentElement;
+     if(!wrapper?.matches('span.jet-filter-row-hide'))return 'unresolved';
+     return getComputedStyle(wrapper).display==='none'?'matched':'mismatched';
+    }
+    // Check the option CSS and its owning select, not popup geometry.
+    if(getComputedStyle(node).display==='none')return 'external';
+    target=node.closest('select');
+    if(!target?.isConnected)return 'unresolved';
+   }
+   const local=getComputedStyle(target);
+   if(expected&&rule==='hide')return local.display==='none'?'matched':'mismatched';
+   if(expected&&rule==='disable'){
+    if(local.pointerEvents!=='none')return 'mismatched';
+    const controls=target.querySelectorAll('input,label,button,a,select,textarea,[tabindex]');
+    if(controls.length>100)return 'unresolved';
+    return Array.from(controls).some(el=>getComputedStyle(el).pointerEvents!=='none')?'mismatched':'matched';
+   }
+   let depth=0;
+   for(let el=target;el;el=el.parentElement){
+    if(++depth>128)return 'unresolved';
+    const style=getComputedStyle(el);
+    if(style.display==='none'||style.contentVisibility==='hidden'||Number(style.opacity)===0||
+       (rule==='disable'&&style.pointerEvents==='none'))return 'external';
+   }
+   if(local.visibility==='hidden'||local.visibility==='collapse'||target.closest('[inert]'))return 'external';
+   return target.getClientRects().length>0?'matched':'unresolved';
+  }catch{return 'unresolved';}
+ }
  const native=window.JetSmartFilters;
  if(!native){if(document.querySelector('.jet-filter-indexed'))result.complete=false;return result;}
  const registry=native.filterGroups;
@@ -113,25 +153,35 @@ export function collectFilterIndexerRules({maxFilters=250,maxItems=5000}={}){
       // as numbers; an invalid provider count is not a verified zero.
       const numeric=typeof raw==='number'?raw:typeof raw==='string'&&/^(0|[1-9][0-9]*)$/.test(raw)?Number(raw):null;
       if(!node.isConnected||!Number.isSafeInteger(numeric)||numeric<0||!['INPUT','OPTION'].includes(node.tagName)){
-       result.unresolved++;continue;
+       result.unresolved++;result.effects.unresolved++;continue;
       }
       const $item=jq(node),selected=indexer.isSelectedItem($item);
       const $row=node.tagName==='INPUT'?$item.closest(indexer.rowSelector):$item;
-      if(typeof selected!=='boolean'||$row.length!==1){result.unresolved++;continue;}
+      if(typeof selected!=='boolean'||$row.length!==1){result.unresolved++;result.effects.unresolved++;continue;}
       const nested=indexer.hasNonEmptyNestedItems($row);
-      if(typeof nested!=='boolean'){result.unresolved++;continue;}
+      if(typeof nested!=='boolean'){result.unresolved++;result.effects.unresolved++;continue;}
       const expected=!raw&&!selected&&!nested;
       let equal=$row.hasClass('jet-filter-row-'+rule)===expected;
       if(node.tagName==='OPTION'){
        if(rule==='hide')equal=equal&&($item.parent('span.jet-filter-row-hide').length>0)===expected;
        else equal=equal&&node.hasAttribute('disabled')===expected;
       }
-      if(equal)result.matched++;else result.mismatched++;
-     }catch{result.unresolved++;}
+      if(equal){result.matched++;result.effects[effect(node,$row,rule,expected)]++;}
+      else{result.mismatched++;result.effects.unresolved++;}
+     }catch{result.unresolved++;result.effects.unresolved++;}
     }
     if(result.items===before)result.unresolved_filters++;
    }catch{result.complete=false;}
   }
  }
  return result;
+}
+
+
+export function filterIndexerEffectStatus(row){
+ if(!row.effects||!row.complete||row.pending_filters||row.unresolved_filters)return 'unknown';
+ if(row.effects.mismatched)return 'failed';
+ if(row.effects.external||row.effects.unresolved)return 'unknown';
+ if(row.items>0&&row.effects.matched===row.items)return 'passed';
+ return row.filters?'unknown':'not_applicable';
 }

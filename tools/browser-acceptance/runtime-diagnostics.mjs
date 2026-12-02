@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
-import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules} from './filter-indexer-observation.mjs';
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus} from './filter-event-observation.mjs';
-import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination } from './listing-result-observation.mjs';
+import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus} from './filter-event-observation.mjs';
+import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
 export function diagnosticAccumulator(page,device){
@@ -221,6 +221,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   const indexerRules=await page.evaluate(collectFilterIndexerRules,{});
   const rulesStatus=filterIndexerStatus(indexerRules);
   if(rulesStatus!=='not_applicable')out.add('filter','native_indexed_rule_parity','page',rulesStatus);
+  const effectStatus=filterIndexerEffectStatus(indexerRules);
+  if(effectStatus!=='not_applicable')out.add('filter','native_indexed_rule_effect','page',effectStatus);
   componentInstances.filter_indexer_rules=indexerRules;
   const filterEvents=await page.evaluate(collectFilterEvents);
   const eventStatus=filterEventStatus(filterEvents);
@@ -229,11 +231,13 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   if(domStatus!=='not_observed')out.add('filter','native_filter_dom_transition','page',domStatus);
   const filterListing=filterListingStatus(filterEvents);
   if(!['not_observed','not_applicable'].includes(filterListing))out.add('filter','native_filter_listing_binding','page',filterListing);
+  const generationStatus=filterGenerationStatus(filterEvents);
+  if(generationStatus!=='not_observed')out.add('filter','native_filter_generation_binding','page',generationStatus);
   componentInstances.filter_events=filterEvents;
   const listingResults=await page.evaluate(collectListingResults,250);
   const lazy=await page.evaluate(collectLazyListingState,250);
   const ajaxState=ajax.snapshot();
-  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed&&filterStatus!=='unknown'&&eventStatus!=='unknown'&&domStatus!=='unknown'&&filterListing!=='unknown';
+  const settled=!probeInteractions&&!ajaxState.pending&&!ajaxState.blocked&&!ajaxState.failed&&filterStatus!=='unknown'&&eventStatus!=='unknown'&&domStatus!=='unknown'&&filterListing!=='unknown'&&['passed','not_observed'].includes(generationStatus);
   const initial=settled&&ajaxState.observed===0;
   if(lazy.pending||!lazy.complete)out.add('listing','native_listing_lazy_pending','page','unknown');
   if(!listingResults.complete)out.add('listing','listing_result_inventory_incomplete','page','unknown');
@@ -241,6 +245,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
    const status=compareListingResult(row,settled);
    out.add('listing','native_listing_loop_count_parity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,status);
    out.add('listing','native_listing_result_identity_parity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,compareListingIdentity(row,settled));
+   const fragment=compareListingFragments(row,settled);
+   if(fragment!=='not_observed')out.add('listing','native_listing_fragment_integrity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,fragment);
    const pagination=compareListingPagination(row,initial);
    if(pagination!=='not_applicable')out.add('listing','native_listing_pagination_parity','query:'+String(row.query_id??'unknown')+':grid:'+row.ordinal,pagination);
   }

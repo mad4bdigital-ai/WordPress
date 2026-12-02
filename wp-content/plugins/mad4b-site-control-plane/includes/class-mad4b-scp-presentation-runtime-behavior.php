@@ -122,6 +122,37 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
             'reason'=>$unknown?'visibility_layer_unresolved':'allowed_not_render_proof','evidence'=>$evidence];
     }
 
+    /**
+     * Project explicitly resolved panel availability before Elementor creates
+     * nested-tab instances. The title repeater and child tree are one unit.
+     * Missing or uncertain evidence must preserve the authored document.
+     */
+    public static function project_nested_tabs(array $node,array $gates): array {
+        $unresolved=['state'=>'unresolved','node'=>$node];
+        if(($node['widgetType']??null)!=='nested-tabs')return $unresolved;
+        $settings=$node['settings']??null;$panels=$node['elements']??null;
+        $tabs=is_array($settings)?($settings['tabs']??null):null;
+        if(!is_array($tabs)||!is_array($panels)||!array_is_list($tabs)||!array_is_list($panels)||
+            !$tabs||count($tabs)!==count($panels)||isset($settings['__dynamic__']['tabs']))return $unresolved;
+        $seen=[];$titles=[];$kept_tabs=[];$kept_panels=[];
+        foreach($panels as $i=>$panel){
+            $id=is_array($panel)?($panel['id']??null):null;
+            $tab=$tabs[$i];$tid=is_array($tab)?($tab['_id']??null):null;
+            if(!is_string($id)||$id===''||isset($seen[$id])||
+                !is_string($tid)||$tid===''||isset($titles[$tid])||
+                !in_array($gates[$id]??null,['allow','deny'],true))return $unresolved;
+            $seen[$id]=true;$titles[$tid]=true;
+            if($gates[$id]==='allow'){$kept_tabs[]=$tab;$kept_panels[]=$panel;}
+        }
+        if(count($gates)!==count($seen))return $unresolved;
+        if(!$kept_tabs)return ['state'=>'empty','node'=>null];
+        if(count($kept_tabs)===count($tabs))return ['state'=>'unchanged','node'=>$node];
+        // Native renderer assigns indices/ARIA relationships and initial
+        // selection from the projected arrays; preserve stable authored IDs.
+        $node['settings']['tabs']=$kept_tabs;$node['elements']=$kept_panels;
+        return ['state'=>'projected','node'=>$node];
+    }
+
     private static function result(string $classification,string $status): array {
         return ['classification'=>$classification,'status'=>$status,'blocking'=>$status!=='verified'];
     }

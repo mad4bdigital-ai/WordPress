@@ -18,9 +18,32 @@ export function collectListingResults(maxGrids=250){
   const itemPages=new Set();
   let unmarkedPages=0;
   const batches=new Map();
+  const fragments=new Map();
+  let previousFragment=null,fragmentMarked=0,fragmentInvalid=0,fragmentOverflow=false;
   for(const item of children){
    const kind=item.getAttribute('data-mad4b-listing-item-kind');
    const count=integer(item.getAttribute('data-mad4b-listing-loop-count'));
+   const token=item.getAttribute('data-mad4b-listing-fragment');
+   const bounds=item.getAttribute('data-mad4b-listing-fragment-pages');
+   let fragment=null;
+   if(token!=null||bounds!=null){
+    fragmentMarked++;
+    const page=integer(item.getAttribute('data-mad4b-listing-item-page'),1);
+    const query=integer(item.getAttribute('data-mad4b-listing-item-query'),1);
+    const pages=integer(bounds,1);
+    if(typeof token!=='string'||!/^[a-f0-9]{32}$/.test(token)||page===null||query===null||pages===null||
+       page>1000000||pages>1000000||count===null||!['result','static'].includes(kind))fragmentInvalid++;
+    else if(!fragments.has(token)&&fragments.size>=250)fragmentOverflow=true;
+    else{
+     if(!fragments.has(token))fragments.set(token,{ordinal:fragments.size+1,page,query,pages,runs:0,marker_conflicts:0,result_count:0,static_count:0,identity_qualified_count:0,identity_mismatch_count:0,counts:new Set()});
+     fragment=fragments.get(token);
+     if(previousFragment!==token)fragment.runs++;
+     if(fragment.page!==page||fragment.query!==query||fragment.pages!==pages)fragment.marker_conflicts++;
+     fragment.counts.add(count);
+     if(kind==='result')fragment.result_count++;else fragment.static_count++;
+    }
+   }
+   previousFragment=fragment?token:null;
    if(count===null||!['result','static'].includes(kind)){unqualified++;continue;}
    loopCounts.add(count);
    const itemPage=integer(item.getAttribute('data-mad4b-listing-item-page'),1);
@@ -44,6 +67,10 @@ export function collectListingResults(maxGrids=250){
     if(typed&&position!==null&&expectedId!==null&&actualId!==null&&['0','1'].includes(sourceMatch)){
      identityQualified++;
      if(position!==results||expectedId!==actualId||sourceMatch!=='1')identityMismatch++;
+     if(fragment){
+      fragment.identity_qualified_count++;
+      if(position!==fragment.result_count||expectedId!==actualId||sourceMatch!=='1')fragment.identity_mismatch_count++;
+     }
      if(batch){
       batch.identity_qualified_count++;
       if(position!==batch.result_count||expectedId!==actualId||sourceMatch!=='1')batch.identity_mismatch_count++;
@@ -58,6 +85,8 @@ export function collectListingResults(maxGrids=250){
    page_context:{render_page:renderPage,native_page:nativePage,native_pages:nativePages,
     item_pages:[...itemPages].sort((a,b)=>a-b),unmarked_items:unmarkedPages,
     ...(batches.size<=250?{batches:[...batches.values()].sort((a,b)=>a.page-b.page).map(({counts,...b})=>({...b,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}:{})},
+   ...(fragmentMarked?{fragment_context:{marked_items:fragmentMarked,invalid_items:fragmentInvalid,complete:!fragmentOverflow,
+    groups:[...fragments.values()].map(({counts,...f})=>({...f,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}}:{}),
    empty_marker:grid.classList.contains('jet-listing-not-found'),
    pagination:{native_page:integer(grid.getAttribute('data-mad4b-native-page'),1),native_pages:integer(grid.getAttribute('data-mad4b-native-pages'),1),
     actual_page:integer(grid.getAttribute('data-page'),1),actual_pages:integer(grid.getAttribute('data-pages'),1)}});
@@ -113,4 +142,27 @@ export function compareListingPagination(row,initial=true){
  const p=row.pagination;
  if(!p||![p.native_page,p.native_pages,p.actual_page,p.actual_pages].every(v=>Number.isSafeInteger(v)&&v>0)||p.native_page>p.native_pages)return 'unknown';
  return p.native_page===p.actual_page&&p.native_pages===p.actual_pages?'passed':'failed';
+}
+
+// Local fragment structure only. Filter generation and complete cumulative scope
+// are deliberately not certified by DOM markers, even with contiguous pages.
+export function compareListingFragments(row,settled=true){
+ const f=row.fragment_context;
+ if(!f)return 'not_observed';
+ if(!settled||!f.complete||f.invalid_items||row.query_id===null||row.query_id!==row.marker_query_id)return 'unknown';
+ let previous=row.page_context?.render_page??null;
+ const seen=new Set();
+ const base=previous;
+ let uncertain=previous===null||row.unqualified_count>0||row.page_context?.unmarked_items>0;
+ for(const g of f.groups){
+  if(g.runs!==1||g.marker_conflicts||g.query!==row.query_id||g.page>g.pages||seen.has(g.page)||
+     g.conflicting_loop_counts||g.result_count!==g.loop_count||g.identity_mismatch_count>0)return 'failed';
+  if(previous!==null&&g.page<=previous)return 'failed';
+  if(previous===null||g.page!==previous+1||g.identity_qualified_count!==g.result_count||!g.result_count)uncertain=true;
+  if(row.pagination?.native_pages!==g.pages)uncertain=true;
+  previous=g.page;seen.add(g.page);
+ }
+ const batches=row.page_context?.batches;
+ if(!Array.isArray(batches)||!batches.some(b=>b.page===base)||batches.some(b=>b.page!==base&&!f.groups.some(g=>g.page===b.page&&g.result_count===b.result_count&&g.static_count===b.static_count))||f.groups.some(g=>!batches.some(b=>g.page===b.page&&g.result_count===b.result_count&&g.static_count===b.static_count)))uncertain=true;
+ return uncertain||!f.groups.length?'unknown':'passed';
 }
