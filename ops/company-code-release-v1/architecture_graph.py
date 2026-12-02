@@ -65,6 +65,8 @@ def build_graph(inventory, catalog, portability=None):
         for index, observation in enumerate(file['observations']):
             operation=observation['operation']
             provenance={'blob':file['blob'],'line':observation['line'],'source_role':'TEST_CANDIDATE' if test_candidate else 'RUNTIME_CANDIDATE','confidence':'LEXICAL_CANDIDATE','lexical_guards':observation.get('lexical_guards',[])}
+            if operation=='php_top_level_call':
+                continue  # File-scope test candidates are not runtime ownership edges.
             if operation=='php_callable_site':
                 if not test_candidate:
                     callable_sites.append({'path':path,'blob':file['blob'],**observation})

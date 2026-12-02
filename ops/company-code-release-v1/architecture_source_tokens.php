@@ -424,6 +424,12 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
             $receiver=$tokens[$i-2]??null;
             $firstClass=isset($tokens[$i+2])&&is_array($tokens[$i+2])&&$tokens[$i+2][0]===T_ELLIPSIS&&($tokens[$i+3]??null)===')';
             if(!$firstClass&&in_array($prevType,[T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON],true)){
+                // Standalone regression scripts often call a class directly at
+                // file scope. Keep these separate from named runtime callers.
+                if(!$scopes&&$prevType===T_DOUBLE_COLON&&is_array($receiver)
+                    &&!in_array(strtolower($receiver[1]),['static','self','parent'],true)
+                    &&($base=$resolveName($receiver,'class'))!==null)
+                    $emit('php_top_level_call','CALLABLE_CANDIDATE',$t[2],$base.'::'.$name,['call_kind'=>'METHOD']);
                 if($caller!==null){
                     $target=null;$effect=null;
                     if(is_array($receiver)&&$receiver[0]===T_VARIABLE&&$receiver[1]==='$this'&&$class!==null)$target=$class.'::'.$name;
@@ -472,6 +478,8 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                     }
                     $site($t[2],$caller,'SUBSCRIPTION',$target,['hook'=>$hook,'hook_kind'=>$name]);
                 }
+                if(!$scopes&&($topTarget=$resolveName($t,'function'))!==null)
+                    $emit('php_top_level_call','CALLABLE_CANDIDATE',$t[2],$topTarget,['call_kind'=>'FUNCTION']);
                 if($caller!==null){
                     $target=$resolveName($t,'function');
                     $effect=in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)?($effects[$name]??null):null;

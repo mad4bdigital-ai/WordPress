@@ -127,7 +127,7 @@ def validated_evidence(value):
     return value
 
 
-def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=None):
+def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=None, *, test_scope=False):
     def git(*args):
         return subprocess.check_output(['git','-C',str(repo),*args], timeout=120)
     if not re.fullmatch(r'[0-9a-f]{40}', commit) or git('rev-parse',commit+'^{commit}').decode().strip()!=commit:
@@ -142,7 +142,16 @@ def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=N
     workers=InventoryWorkers(repo,tokenizer)
     if extract is None: extract=workers.extract
     cache, files, gaps = {}, [], []
-    entries = [e for e in git('ls-tree','-rz',commit,'--','wp-content/plugins','wp-content/mu-plugins').split(b'\0') if e and e.lower().endswith(b'.php')]
+    if test_scope:
+        if not paths or any(not isinstance(p,str) or '..' in p.split('/') or
+                            not (p.startswith('tests/') or
+                                 (p.startswith('wp-content/plugins/') and 'tests' in p.split('/')[3:-1]))
+                            for p in paths):
+            raise ValueError('EXPLICIT_TEST_SCOPE_REQUIRED')
+        roots = ['tests','wp-content/plugins']
+    else:
+        roots = ['wp-content/plugins','wp-content/mu-plugins']
+    entries = [e for e in git('ls-tree','-rz',commit,'--',*roots).split(b'\0') if e and e.lower().endswith(b'.php')]
     # A focused consumer shares the same immutable extraction/cache engine.
     # An explicit empty scope is not equivalent to repository-wide coverage.
     scope = None
@@ -190,6 +199,8 @@ def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=N
     result={'contract':'mad4b.architecture.source-inventory.v1','source_commit':commit,'files':files,'gaps':gaps,'unique_blobs':len(cache),'persistent_cache_hits':hits,'worker_stats':workers.stats,'ownership_certified':False,'runtime_certified':False}
     if scope is not None:
         result.update(scope='focused',requested_paths=scope,repository_coverage_complete=False)
+    if test_scope:
+        result['source_role']='TEST_CANDIDATE'
     return result
 
 def callable_delta(before, after):
@@ -252,6 +263,55 @@ def callable_delta(before, after):
             'items': rows, 'authorizing': False, 'behavior_coverage_verified': False,
             'base_gaps': [g for g in before['gaps'] if not (g['path'] in additions and g['reason']=='FOCUSED_SOURCE_NOT_FOUND')],
             'head_gaps': [g for g in after['gaps'] if not (g['path'] in removals and g['reason']=='FOCUSED_SOURCE_NOT_FOUND')]}
+
+
+def callable_test_candidates(delta, tests):
+    """Exact symbol call sites, not proof a test executed or asserted a result."""
+    if (delta.get('contract') != 'mad4b.architecture.callable-delta.v1'
+            or tests.get('contract') != 'mad4b.architecture.source-inventory.v1'
+            or tests.get('source_role') != 'TEST_CANDIDATE'
+            or tests.get('source_commit') != delta.get('exact_head_sha')):
+        raise ValueError('TEST_INVENTORY_REVISION_MISMATCH')
+    calls = {}
+    for f in tests['files']:
+        local = {r['literal'] for r in f['observations'] if r['operation'] in
+                 ('php_method_definition','php_function_definition')}
+        for row in f['observations']:
+            if row['operation'] not in ('php_callable_site','php_top_level_call'):
+                continue
+            if row.get('call_kind') not in ('METHOD','FUNCTION') or not row.get('literal'):
+                continue
+            if row['literal'] in local:
+                continue  # A fixture-local definition can shadow the source.
+            if row.get('dispatch') == 'PARENT':
+                continue  # Parent dispatch requires separate resolution.
+            calls.setdefault(row['literal'], []).append({
+                'test_path': f['path'], 'test_blob': f['blob'], 'line': row['line'],
+                'caller': row.get('caller'), 'kind': row['call_kind'],
+                'scope': 'FILE_SCOPE' if row['operation']=='php_top_level_call' else 'NAMED_CALLABLE',
+                'executed': False, 'assertion_verified': False})
+    # Duplicate declarations across the delta never establish a unique owner.
+    owners = {}
+    for f in delta['items']:
+        for c in f['callables']:
+            owners.setdefault(c['symbol'], set()).add(f['path'])
+    items = []
+    for f in delta['items']:
+        for c in f['callables']:
+            symbol = c['symbol']
+            candidates = calls.get(symbol, [])
+            state = ('OWNER_OR_REMOVAL_REVIEW_REQUIRED' if len(owners[symbol])!=1 or
+                     c['state'] in ('REMOVED','UNRESOLVED_SYMBOL') else
+                     'DIRECT_CALL_CANDIDATE' if candidates else 'NO_DIRECT_CALL_DISCOVERED')
+            items.append({'source_path': f['path'], 'source_blob': f.get('head_blob'),
+                          'symbol': symbol, 'change': c['state'], 'state': state,
+                          'candidate_count': len(candidates), 'candidates': candidates[:100],
+                          'truncated': len(candidates)>100, 'behavior_coverage_verified': False})
+    return {'contract':'mad4b.architecture.callable-test-candidates.v1',
+            'base_sha':delta['base_sha'],'exact_head_sha':delta['exact_head_sha'],
+            'test_files_examined':len(tests['files']), 'test_extraction_gaps':tests['gaps'],
+            'source_extraction_gaps':delta['base_gaps']+delta['head_gaps'],
+            'items':items,'authorizing':False,'behavior_coverage_verified':False}
 
 
 if __name__ == '__main__':

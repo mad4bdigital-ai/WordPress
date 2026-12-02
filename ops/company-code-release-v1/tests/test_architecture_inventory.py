@@ -103,4 +103,31 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(module.callable_delta(old,new)['items'][0]['state'],'UNRESOLVED_SOURCE')
 
 
+    def test_focused_callable_test_sites_exclude_strings_and_local_shadows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args): return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/main.php'
+            f=root/path;f.parent.mkdir(parents=True);f.write_text('<?php class A { static function run(){return 1;} static function other(){} }')
+            git('add','.');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            f.write_text('<?php class A { static function run(){return 2;} static function other(){return 3;} }')
+            (root/'tests').mkdir()
+            (root/'tests/check.php').write_text('<?php check(A::run()); function verify(){ A::run(); } $s="A::other()"; $x::other(); A::other(...);')
+            (root/'tests/shadow.php').write_text('<?php class A { static function other(){} } A::other();')
+            git('add','.');git('commit','-qm','head');head=git('rev-parse','HEAD')
+            delta=module.callable_delta(module.inventory(root,base,paths=[path]),module.inventory(root,head,paths=[path]))
+            tests=module.inventory(root,head,paths=['tests/check.php','tests/shadow.php'],test_scope=True)
+            report=module.callable_test_candidates(delta,tests)
+            rows={r['symbol']:r for r in report['items']}
+            self.assertEqual(rows['a::run']['state'],'DIRECT_CALL_CANDIDATE')
+            self.assertEqual({x['scope'] for x in rows['a::run']['candidates']},{'FILE_SCOPE','NAMED_CALLABLE'})
+            self.assertEqual(rows['a::other']['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertFalse(report['behavior_coverage_verified'])
+            self.assertTrue(all(not x['assertion_verified'] and not x['executed'] for x in rows['a::run']['candidates']))
+            with self.assertRaises(ValueError):
+                module.callable_test_candidates(delta,{**tests,'source_commit':base})
+            with self.assertRaises(ValueError):
+                module.inventory(root,head,paths=[path],test_scope=True)
+
 if __name__=='__main__': unittest.main()

@@ -1125,6 +1125,33 @@ def attach_architecture_review_candidates(plan, graph):
     return plan
 
 
+def focused_callable_review_candidates(plan):
+    """Reuse exact Git inventories; report candidate calls separately from admission."""
+    base, head = plan["base_sha"], plan["exact_head_sha"]
+    paths = [row["path"] for row in plan["items"] if row["path"].endswith(".php")]
+    if not paths:
+        return {"contract": "mad4b.architecture.callable-test-candidates.v1",
+                "base_sha": base, "exact_head_sha": head, "items": [],
+                "test_files_examined": 0, "test_extraction_gaps": [], "source_extraction_gaps": [],
+                "authorizing": False, "behavior_coverage_verified": False}
+    tests = sorted({t["path"] for row in plan["items"] for t in row["test_candidates"]
+                    if t["path"].endswith(".php") and review_test_path(t["path"])})
+    engine = str(ROOT / "ops/company-code-release-v1")
+    sys.path.insert(0, engine)
+    try:
+        from architecture_inventory import inventory, callable_delta, callable_test_candidates
+        delta = callable_delta(inventory(ROOT, base, paths=paths), inventory(ROOT, head, paths=paths))
+        test_inventory = (inventory(ROOT, head, paths=tests, test_scope=True) if tests else
+                          {"contract": "mad4b.architecture.source-inventory.v1", "source_role": "TEST_CANDIDATE",
+                           "source_commit": head, "files": [], "gaps": []})
+        report = callable_test_candidates(delta, test_inventory)
+    finally:
+        sys.path.remove(engine)
+    report["scope"] = "SOURCE_REVIEW_PLAN_PHP_CANDIDATES"
+    report["test_inventory_complete"] = False
+    return report
+
+
 def evaluate(base, head, architecture_graph=None):
     ensure(SHA.fullmatch(base or "") and SHA.fullmatch(head or ""),
            "Exact base and head commit SHAs are required")
@@ -1426,6 +1453,7 @@ def main():
     parser.add_argument("--head-sha", default=os.environ.get("HEAD_SHA", ""))
     parser.add_argument("--out", default="artifacts/production-readiness")
     parser.add_argument("--architecture-graph", help="Optional exact-head architecture graph (candidate evidence only)")
+    parser.add_argument("--callable-candidates", action="store_true", help="Emit focused PHP callable/test candidate evidence")
     args = parser.parse_args()
     if args.command == "self-test":
         self_test()
@@ -1438,6 +1466,10 @@ def main():
             graph = json.loads(graph_path.read_text(encoding="utf-8"))
         result = evaluate(args.base_sha, args.head_sha, graph)
         p = emit(result, args.out)
+        if args.callable_candidates:
+            candidate_report = focused_callable_review_candidates(result["incremental_source_review"])
+            (Path(args.out) / "callable-review-candidates.json").write_text(
+                json.dumps(candidate_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("DYNAMIC_READINESS_REPORT:", p)
         print("DYNAMIC_READINESS_RESULT:", result["decision"])
         return 0 if not result["coverage_gaps"] else 1
