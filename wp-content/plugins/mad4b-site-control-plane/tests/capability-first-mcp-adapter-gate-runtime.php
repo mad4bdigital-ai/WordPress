@@ -62,6 +62,19 @@ foreach ([
      $report['state']===($compatible?'compatible_runtime':'runtime_capabilities_unverified')&&
      !$report['version_gate']&&!$report['release_identity_verified']&&!$report['write_authorized']&&!$report['mutation_performed']);
 }
+foreach ([
+ ['0.8.0','0.7.1',true,true],
+ ['0.8.0','0.7.1',false,true],
+ ['0.7.0','0.7.1',true,false],
+ ['0.7.1','0.7.1',true,false],
+ ['0.8.0','',true,false],
+] as [$installed,$target,$compatible,$blocked]){
+ $report=MAD4B_SCP_Runtime_Release_Set::adapter_version_relationship($installed,$target,['read_runtime_ready'=>$compatible]);
+ pass_case('forward_release_downgrade_'.$installed.'_'.$target.'_'.(int)$compatible,
+     $report['forward_release_downgrade_blocked']===$blocked&&
+     (!$blocked||$report['ordinary_update_recommendation']==='retain_installed_review_release_target')&&
+     !$report['release_identity_verified']&&!$report['write_authorized']);
+}
 echo json_encode(array('contract'=>'mad4b.capability-first-mcp-adapter-gate-runtime.v1',
  'state'=>'PASS','checks'=>$n,'installed_version_gate'=>false,'grant_mutation'=>false,
  'release_apply'=>false))."\n";

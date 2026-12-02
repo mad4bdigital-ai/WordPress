@@ -356,6 +356,11 @@ final class MAD4B_SCP_Runtime_Release_Set {
         // actually present in the certified release manifest (with SHA).
         $adapter_update_required = '' !== $target_adapter &&
             ( '' === $current_adapter || ! hash_equals( $target_adapter, $current_adapter ) );
+        $adapter_relationship=self::adapter_version_relationship($current_adapter,$target_adapter,$adapter_observation);
+        // The signed pair remains exact. Never silently downgrade the installed
+        // Adapter in a forward release transaction, including its first phase.
+        if($adapter_update_required && $adapter_relationship['forward_release_downgrade_blocked'])
+            $blockers[]='adapter_forward_release_would_downgrade';
         if ( $control_update_required && '' === $target_adapter )
             $blockers[] = 'certified_release_set_adapter_component_missing';
 
@@ -410,6 +415,7 @@ final class MAD4B_SCP_Runtime_Release_Set {
                 'runtime_compatible' => $adapter_compatible,
                 'version_gate' => false,
                 'compatibility_observation' => $adapter_observation,
+                'version_relationship' => $adapter_relationship,
 				'update_required' => $adapter_update_required,
 				'current_version' => $current_adapter,
 				'target_version' => $target_adapter,
@@ -642,6 +648,8 @@ final class MAD4B_SCP_Runtime_Release_Set {
             'installed_version'=>$installed,'release_target_version'=>$target,
             'relationship'=>$relation,'read_runtime_compatible'=>$compatible,
             'state'=>$compatible?'compatible_runtime':'runtime_capabilities_unverified',
+            'ordinary_update_recommendation'=>$relation==='newer_than_target'?'retain_installed_review_release_target':($compatible?'retain_compatible_runtime':'review_runtime_capabilities'),
+            'forward_release_downgrade_blocked'=>$relation==='newer_than_target',
             'version_gate'=>false,'release_identity_verified'=>false,
             'write_authorized'=>false,'mutation_performed'=>false];
     }
