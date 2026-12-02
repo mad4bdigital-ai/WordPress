@@ -161,6 +161,7 @@ jobs:
           php tests/presentation-native-render-binding-hermetic.php
           php tests/presentation-native-query-consumers-hermetic.php
           php tests/presentation-native-query-consumers-hermetic.php load-more
+          php tests/presentation-native-query-consumers-hermetic.php filter-render
           php wp-content/plugins/mad4b-site-control-plane/tests/browser-elementor-receipt-runtime.php
           python3 wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py
           node tools/browser-acceptance/test-network-policy.mjs

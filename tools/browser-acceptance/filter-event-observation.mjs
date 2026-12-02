@@ -2,20 +2,26 @@
 // Only aggregate lifecycle counters are exported; native response references are compared in memory.
 export function installFilterEventObserver(){
  if(window.__mad4bFilterEventObserver)return;
- const groups=new Map();
+ const groups=new Map(),coverage=new Map();
  const transports=new WeakMap(),responseOwners=new WeakMap();
  let serial=0,transportAttached=false,generationVerified=0,generationStale=0,generationUnresolved=0;
  // The native AJAX module sends a provider routing key via jQuery. Inspect only
- // the action and provider, never filter values, settings or response content.
+ // the action and provider. Compare request scope locally; never export values.
  function route(settings){
   try{
    const data=settings?.data;
-   if(typeof data!=='string'||data.length>1048576)return null;
+   if(typeof data!=='string'||data.length>65536)return null;
    const fields=new URLSearchParams(data);
    if(fields.getAll('action').length!==1||fields.getAll('provider').length!==1||
       fields.get('action')!=='jet_smart_filters')return null;
    const key=fields.get('provider');
-   return typeof key==='string'&&key.length<=512?key:null;
+   if(typeof key!=='string'||key.length>512)return null;
+   const paged=fields.getAll('paged');
+   if(paged.length>1||paged.some(v=>!/^[1-9][0-9]{0,6}$/.test(v)))return null;
+   // Only native pagination bookkeeping may vary between same-scope requests.
+   // Preserve duplicate field order; unfamiliar fields remain part of scope.
+   for(const k of ['paged','props[page]','props[found_posts]','props[max_num_pages]'])fields.delete(k);
+   return {key,page:paged.length?Number(paged[0]):1,scope:fields.toString()};
   }catch{return null;}
  }
  // JetSmartFilters shallow-copies the response before emitting updated.
@@ -28,12 +34,12 @@ export function installFilterEventObserver(){
  }
  function sent(_event,xhr,settings){
   try{
-   const key=route(settings),row=groups.get(key);
+   const request=route(settings),key=request?.key,row=groups.get(key);
    if(!row||!xhr||typeof xhr!=='object')return;
    row.transportCount++;
    if(row.transportCount!==1||transports.has(xhr)){row.transport=null;return;}
    row.transport=xhr;
-   transports.set(xhr,{key,serial:row.serial});
+   transports.set(xhr,{key,serial:row.serial,page:request.page,scope:request.scope});
   }catch{complete=false;}
  }
  function finished(_event,xhr){
@@ -76,7 +82,7 @@ export function installFilterEventObserver(){
     const marker=positive(list.getAttribute('data-mad4b-query-result-id'));
     const page=positive(list.getAttribute('data-mad4b-listing-render-page'));
     const items=children.filter(n=>n.matches('.jet-listing-grid__item')&&!n.matches('.slick-cloned,.swiper-slide-duplicate')).map(n=>({
-     node:n,query:positive(n.getAttribute('data-mad4b-listing-item-query')),
+     node:n,token:n.getAttribute('data-mad4b-listing-filter-batch'),pages:positive(n.getAttribute('data-mad4b-listing-filter-pages')),query:positive(n.getAttribute('data-mad4b-listing-item-query')),
      page:positive(n.getAttribute('data-mad4b-listing-item-page')),
      kind:n.getAttribute('data-mad4b-listing-item-kind'),
      count:n.getAttribute('data-mad4b-listing-loop-count'),
@@ -85,7 +91,7 @@ export function installFilterEventObserver(){
      actual:positive(n.getAttribute('data-post-id')),
      match:n.getAttribute('data-mad4b-listing-source-match')
     }));
-    listing={query,marker,page,items,empty:list.matches('.jet-listing-not-found'),count:list.getAttribute('data-mad4b-query-result-count')};
+    listing={query,marker,page,token:list.getAttribute('data-mad4b-listing-filter-batch'),pages:positive(list.getAttribute('data-mad4b-listing-filter-pages')),items,empty:list.matches('.jet-listing-not-found'),count:list.getAttribute('data-mad4b-query-result-count')};
    }
    return {provider,list,children,listing};
   }catch{return null;}
@@ -106,7 +112,7 @@ export function installFilterEventObserver(){
    results.every((x,i)=>x.position===i+1&&x.expected!==null&&x.expected===x.actual&&x.match==='1');
  }
  function sameItem(x,y){
-  return !!y&&x.node===y.node&&x.query===y.query&&x.page===y.page&&x.kind===y.kind&&x.count===y.count&&x.position===y.position&&x.expected===y.expected&&x.actual===y.actual&&x.match===y.match;
+  return !!y&&x.node===y.node&&x.token===y.token&&x.pages===y.pages&&x.query===y.query&&x.page===y.page&&x.kind===y.kind&&x.count===y.count&&x.position===y.position&&x.expected===y.expected&&x.actual===y.actual&&x.match===y.match;
  }
  function binding(row,end){
   const a=row.before?.listing,b=end?.listing;
@@ -125,6 +131,76 @@ export function installFilterEventObserver(){
    !previousPages.every(page=>pageParity(a.items.filter(x=>x.page===page),a.query,page)))return 'unknown';
   const added=b.items.slice(a.items.length),next=previousPages.at(-1)+1;
   return pageParity(added,b.query,next)?'append':'unknown';
+ }
+ // The provider appends children of its returned list, discarding the
+ // enclosing container. Match the actual native response receipt to DOM items.
+ function responseReceipt(row,response){
+  try{
+   const owner=transports.get(row.transport);
+   if(row.generation!=='verified'||!owner||typeof response?.content!=='string'||
+      response.content!==row.transport.responseJSON?.content||response.content.length>2097152)return null;
+   const template=document.createElement('template');
+   template.innerHTML=response.content; // inert, never inserted into document
+   const lists=[...template.content.querySelectorAll('.jet-listing-grid__items')].filter(n=>!n.parentElement?.closest('.jet-listing-grid__items'));
+   if(lists.length!==1)return null;
+   const list=lists[0],integer=k=>{
+    const v=list.getAttribute(k);return typeof v==='string'&&/^[1-9][0-9]*$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
+   };
+   const token=list.getAttribute('data-mad4b-listing-filter-batch'),page=integer('data-mad4b-listing-render-page'),
+    pages=integer('data-mad4b-listing-filter-pages'),query=integer('data-mad4b-query-result-id');
+   if(!/^[a-f0-9]{32}$/.test(token??'')||page!==owner.page||pages===null||page>pages||pages>1000000||query===null||
+      ![page,String(page)].includes(response.pagination?.page)||![pages,String(pages)].includes(response.pagination?.max_num_pages)||
+      list.children.length>1000)return null;
+   const items=[...list.children].filter(n=>n.matches('.jet-listing-grid__item')&&!n.matches('.slick-cloned,.swiper-slide-duplicate'));
+   if(items.some(n=>n.getAttribute('data-mad4b-listing-filter-batch')!==token||n.getAttribute('data-mad4b-listing-item-page')!==String(page)||
+     n.getAttribute('data-mad4b-listing-filter-pages')!==String(pages)||n.getAttribute('data-mad4b-listing-item-query')!==String(query)))return null;
+   if(!items.length)return null; // Empty terminal results need their own explicit receipt.
+   const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind'];
+   return {token,page,pages,query,scope:owner.scope,items:items.map(n=>fields.map(k=>n.getAttribute(k)))};
+  }catch{return null;}
+ }
+ function exactRegion(a,b){
+  return a&&b&&same(a,b)&&a.listing&&b.listing&&a.listing.query===b.listing.query&&
+   a.listing.marker===b.listing.marker&&a.listing.page===b.listing.page&&a.listing.token===b.listing.token&&
+   a.listing.pages===b.listing.pages&&a.listing.count===b.listing.count&&a.listing.empty===b.listing.empty&&
+   a.listing.items.length===b.listing.items.length&&a.listing.items.every((x,i)=>sameItem(x,b.listing.items[i]));
+ }
+ function invalidateCoverage(key,group){
+  if(!coverage.has(key)&&coverage.size>=250){complete=false;return;}
+  coverage.set(key,{group,state:'unknown'});
+ }
+ function updateCoverage(key,row,end,verified){
+  const previous=coverage.get(key),receipt=row.receipt,b=end?.listing;
+  if(!row.before?.listing&&!b&&!previous)return;
+  if(!previous&&coverage.size>=250){complete=false;return;}
+  // A failed or unbound update invalidates earlier coverage instead of
+  // preserving a stale PASS. Only a fresh verified page-one replace reseeds.
+  const unknown=()=>invalidateCoverage(key,row.group);
+  if(!receipt||!b||row.generation!=='verified'||!['replace','append'].includes(verified)||
+     receipt.query!==b.query||!exactRegion(row.after,end)){unknown();return;}
+  const added=verified==='replace'?b.items:b.items.slice(row.before.listing.items.length);
+  const fields=['data-mad4b-listing-item-kind','data-mad4b-listing-loop-count','data-mad4b-listing-result-position','data-mad4b-listing-expected-object','data-post-id','data-mad4b-listing-source-match','data-mad4b-listing-identity-kind'];
+  if(added.length!==receipt.items.length||added.some((x,i)=>x.token!==receipt.token||x.pages!==receipt.pages||x.page!==receipt.page||
+    fields.some((k,j)=>x.node.getAttribute(k)!==receipt.items[i][j]))){unknown();return;}
+  if(verified==='replace'){
+   if(receipt.page!==1||b.token!==receipt.token||b.pages!==receipt.pages){unknown();return;}
+   coverage.set(key,{group:row.group,state:'tracked',scope:receipt.scope,query:receipt.query,pages:receipt.pages,last:1,tokens:new Set([receipt.token]),snapshot:end});
+   return;
+  }
+  if(previous?.state!=='tracked'||previous.group!==row.group||previous.scope!==receipt.scope||previous.query!==receipt.query||
+    previous.pages!==receipt.pages||receipt.page!==previous.last+1||previous.tokens.has(receipt.token)||!exactRegion(previous.snapshot,row.before)){
+   unknown();return;
+  }
+  previous.last=receipt.page;previous.tokens.add(receipt.token);previous.snapshot=end;
+ }
+ function coverageSnapshot(){
+  const rows=[];
+  for(const [key,row] of coverage){
+   const current=window.JetSmartFilters?.filterGroups?.[key];
+   if(row.state!=='tracked'||row.group!==current||!exactRegion(row.snapshot,region(current)))rows.push({state:'unknown',pages:null,observed_pages:0});
+   else rows.push({state:row.last===row.pages?'covered':'partial',pages:row.pages,observed_pages:row.last});
+  }
+  return {groups:rows};
  }
  function receive(kind,provider,queryId,options,response){
   try{
@@ -152,13 +228,14 @@ export function installFilterEventObserver(){
     if(row.updated)row.ambiguous=true;
     row.updated=true;
     row.generation=generation(row,response);
+    row.receipt=responseReceipt(row,response);
     row.after=region(group);
     row.mode=options&&typeof options==='object'?(options.append===true?'append':options.append===undefined||options.append===false?'replace':null):null;
     return;
    }
    if(--row.pending>0)return;
    groups.delete(key);
-   if(row.ambiguous)ambiguous++;
+   if(row.ambiguous){ambiguous++;if(coverage.has(key)||row.before?.listing)invalidateCoverage(key,group);}
    else if(row.updated){
     completed++;
     if(row.generation==='stale')generationStale++;
@@ -169,12 +246,13 @@ export function installFilterEventObserver(){
     else if(same(row.before,row.after))domUnchanged++;
     else domChanged++;
     const verified=binding(row,end);
+    updateCoverage(key,row,end,verified);
     if(verified==='append')appendVerified++;
     else if(verified==='replace')replaceVerified++;
     else if(verified==='not_applicable')listingNotApplicable++;
     else listingUnresolved++;
    }
-   else withoutUpdate++;
+   else {withoutUpdate++;if(coverage.has(key)||row.before?.listing)invalidateCoverage(key,group);}
   }catch{complete=false;}
  }
  function attach(){
@@ -200,14 +278,14 @@ export function installFilterEventObserver(){
   const attached=bus!==null&&window.JetSmartFilters?.events===bus;
   return {contract:'mad4b.filter-event-observation.v1',available,attached,initialized,
    complete:complete&&(available?attached&&initialized:bus===null),events,completed,without_update:withoutUpdate,
-   ambiguous,orphan,pending:groups.size,dom_changed:domChanged,dom_unchanged:domUnchanged,dom_unresolved:domUnresolved,append_verified:appendVerified,replace_verified:replaceVerified,listing_unresolved:listingUnresolved,listing_not_applicable:listingNotApplicable,generation:{attached:transportAttached,verified:generationVerified,stale:generationStale,unresolved:generationUnresolved}};
+   ambiguous,orphan,pending:groups.size,dom_changed:domChanged,dom_unchanged:domUnchanged,dom_unresolved:domUnresolved,append_verified:appendVerified,replace_verified:replaceVerified,listing_unresolved:listingUnresolved,listing_not_applicable:listingNotApplicable,generation:{attached:transportAttached,verified:generationVerified,stale:generationStale,unresolved:generationUnresolved},coverage:coverageSnapshot()};
  };
 }
 
 export function collectFilterEvents(){
  if(typeof window.__mad4bFilterEventObserver==='function')return window.__mad4bFilterEventObserver();
  return {contract:'mad4b.filter-event-observation.v1',available:!!window.JetSmartFilters,attached:false,
-  initialized:false,complete:false,events:0,completed:0,without_update:0,ambiguous:0,orphan:0,pending:0,dom_changed:0,dom_unchanged:0,dom_unresolved:0,append_verified:0,replace_verified:0,listing_unresolved:0,listing_not_applicable:0,generation:{attached:false,verified:0,stale:0,unresolved:0}};
+  initialized:false,complete:false,events:0,completed:0,without_update:0,ambiguous:0,orphan:0,pending:0,dom_changed:0,dom_unchanged:0,dom_unresolved:0,append_verified:0,replace_verified:0,listing_unresolved:0,listing_not_applicable:0,generation:{attached:false,verified:0,stale:0,unresolved:0},coverage:{groups:[]}};
 }
 
 export function filterEventStatus(row){
@@ -241,4 +319,13 @@ export function filterGenerationStatus(row){
  if(status!=='passed'||!g||!g.attached)return 'unknown';
  if(g.stale)return 'failed';
  return !g.unresolved&&g.verified===row.completed?'passed':'unknown';
+}
+
+// Full observed page traversal, not business-result or database snapshot proof.
+export function filterCoverageStatus(row){
+ const event=filterEventStatus(row),groups=row.coverage?.groups;
+ if(event==='not_observed')return 'not_observed';
+ if(event!=='passed'||!Array.isArray(groups)||filterGenerationStatus(row)!=='passed')return 'unknown';
+ if(!groups.length)return row.listing_not_applicable===row.completed?'not_applicable':'unknown';
+ return groups.every(g=>g.state==='covered')?'passed':'unknown';
 }

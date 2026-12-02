@@ -5,6 +5,7 @@ final class MAD4B_SCP_Native_Query_Consumers {
     private static bool $registered=false;
     private static ?WeakMap $loops=null;
     private static bool $load_more=false;
+    private static bool $filter_render=false;
 
     public static function register(): void {
         if(is_admin()||is_preview()||is_feed()||is_user_logged_in())return;
@@ -16,6 +17,15 @@ final class MAD4B_SCP_Native_Query_Consumers {
     public static function register_load_more(): void {
         if(is_user_logged_in())return;
         self::$load_more=true;
+        self::register_observers();
+    }
+
+    /** Passive observation only. JetSmartFilters still validates the request
+     * and renders through its own provider; never register for generic AJAX. */
+    public static function register_filter_render($render,$provider_id,$query_id,$provider): void {
+        if(is_user_logged_in()||$provider_id!=='jet-engine'||
+           !is_object($provider)||!is_a($provider,'Jet_Smart_Filters_Provider_Jet_Engine'))return;
+        self::$filter_render=true;
         self::register_observers();
     }
 
@@ -61,6 +71,17 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if($page!==false)$attributes[]='data-mad4b-listing-render-page="'.(string)$page.'"';
         $attributes[]='data-mad4b-query-result-count="'.(string)$receipt['count'].'"';
         $attributes[]='data-mad4b-query-result-id="'.(string)$receipt['query_id'].'"';
+        if(self::$filter_render&&self::$loops!==null&&$page!==false&&$pages!==false&&
+            $receipt['native_page']===$page&&$receipt['native_pages']===$pages){
+            try {
+                $batch=bin2hex(random_bytes(16));
+                $loop=self::$loops[$renderer];
+                $loop['filter_batch']=['batch'=>$batch,'pages'=>$pages,'sequence'=>$receipt['execution_sequence']];
+                self::$loops[$renderer]=$loop;
+                $attributes[]='data-mad4b-listing-filter-batch="'.$batch.'"';
+                $attributes[]='data-mad4b-listing-filter-pages="'.(string)$pages.'"';
+            }catch(Throwable $e){}
+        }
         if($receipt['count']>0){
             if($page!==false&&$pages!==false&&$page<=$pages){
                 $attributes[]='data-mad4b-native-page="'.(string)$page.'"';
@@ -101,8 +122,9 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(is_object($renderer))self::claim_fragment($renderer);
         if(self::$loops!==null&&is_object($renderer)&&isset(self::$loops[$renderer])){
             $loop=self::$loops[$renderer];
-            if(isset($loop['fragment'])&&($loop['count']!==null||
-                MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])!==$loop['fragment']['sequence'])){
+            $bound=$loop['fragment']??$loop['filter_batch']??null;
+            if($bound!==null&&($loop['count']!==null||
+                MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])!==$bound['sequence'])){
                 unset(self::$loops[$renderer]);return $items;
             }
             $filtered=is_array($items)?array_values(array_filter($items)):null;
@@ -209,7 +231,8 @@ final class MAD4B_SCP_Native_Query_Consumers {
         if(!is_array($attributes)||self::$loops===null||!is_object($renderer)||!isset(self::$loops[$renderer]))return $attributes;
         $loop=self::$loops[$renderer];
         $fragment=$loop['fragment']??null;
-        if($fragment!==null&&MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])!==$fragment['sequence']){
+        $bound=$fragment??$loop['filter_batch']??null;
+        if($bound!==null&&MAD4B_SCP_Native_Presentation_Adapters::query_execution_sequence($loop['query'])!==$bound['sequence']){
             unset(self::$loops[$renderer]);return $attributes;
         }
         $count=self::$loops[$renderer]['count'];
@@ -224,6 +247,10 @@ final class MAD4B_SCP_Native_Query_Consumers {
             // Opaque per-render grouping, not an authorization token or proof of cumulative coverage.
             $attributes['data-mad4b-listing-fragment']=$fragment['batch'];
             $attributes['data-mad4b-listing-fragment-pages']=(string)$fragment['pages'];
+        }
+        if(isset($loop['filter_batch'])){
+            $attributes['data-mad4b-listing-filter-batch']=$loop['filter_batch']['batch'];
+            $attributes['data-mad4b-listing-filter-pages']=(string)$loop['filter_batch']['pages'];
         }
         if(!$static){
             $loop=self::$loops[$renderer];

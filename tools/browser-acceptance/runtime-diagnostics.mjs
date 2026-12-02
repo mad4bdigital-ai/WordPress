@@ -4,7 +4,7 @@ import { requestBoundaryDecision } from './network-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
 import {collectFilterIndexerState,filterIndexerStatus,collectFilterIndexerRules,filterIndexerEffectStatus} from './filter-indexer-observation.mjs';
-import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus} from './filter-event-observation.mjs';
+import {installFilterEventObserver,collectFilterEvents,filterEventStatus,filterDomStatus,filterListingStatus,filterGenerationStatus,filterCoverageStatus} from './filter-event-observation.mjs';
 import { collectListingResults, compareListingResult, compareListingIdentity, collectLazyListingState, compareListingPagination, compareListingFragments } from './listing-result-observation.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
@@ -233,6 +233,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   if(!['not_observed','not_applicable'].includes(filterListing))out.add('filter','native_filter_listing_binding','page',filterListing);
   const generationStatus=filterGenerationStatus(filterEvents);
   if(generationStatus!=='not_observed')out.add('filter','native_filter_generation_binding','page',generationStatus);
+  const coverageStatus=filterCoverageStatus(filterEvents);
+  if(!['not_observed','not_applicable'].includes(coverageStatus))out.add('filter','native_filter_page_coverage','page',coverageStatus);
   componentInstances.filter_events=filterEvents;
   const listingResults=await page.evaluate(collectListingResults,250);
   const lazy=await page.evaluate(collectLazyListingState,250);
