@@ -10419,6 +10419,18 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-bootstrap-resource-profile",
+      "semantic_unit": "Opt-in CI bootstrap resource measurement without runtime behavior changes.",
+      "revert_boundary": "CI-only diagnostic instrumentation; preserve runtime admission and lifecycle behavior.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/ci-bootstrap-profile.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
