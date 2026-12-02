@@ -287,3 +287,45 @@ class LegacyFileRetirementTest(unittest.TestCase):
         for e in graph['edges']:
             if e['source']==native and e['target']=='php_class:owner':e['evidence']['type_token_sha256']='a'*64
         self.assertEqual(row()['peer_match_basis'],{native:'EXACT_TYPE_TOKENS'})
+
+    def test_rename_dependency_context_is_evidence_not_authority(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for e in graph['edges']:
+            if e['target']==native and e['relation']=='CONTAINS':e['evidence']['blob']='different'
+            if e['source']==old and e['target']=='php_function:shared':e.setdefault('evidence',{})['callable_rename_token_sha256']='a'*64
+        graph['edges'].append({'source':native,'target':'php_function:renamed','relation':'DEFINES_SYMBOL','evidence':{'callable_rename_token_sha256':'a'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def context():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            item=next(x for x in row['responsibilities'] if x['resource']=='php_function:shared')
+            return item['renamed_callable_candidates'][0]['dependency_context']
+        self.assertEqual(context()['classification'],'LOW_INFORMATION_MATCH')
+        def site(path,caller,target,kind='FUNCTION',**extra):
+            return {'path':path.removeprefix('source_file:'),'caller':caller,'literal':target,'call_kind':kind,**extra}
+        graph['callable_sites']=[site(old,'shared','get_option'),site(native,'renamed','get_option'),site(consumer,'use_old','shared')]
+        ctx=context();self.assertEqual(ctx['classification'],'MATCHED_LEXICAL_CONTEXT_REVIEW')
+        self.assertEqual(ctx['targets_outside_inventory'],['php_function:get_option'])
+        self.assertIn(consumer,ctx['legacy_consumer_files']);self.assertFalse(ctx['removal_authorized'])
+        graph['callable_sites'].append(site(old,'shared',None,'UNRESOLVED',reason='DYNAMIC_CALL'))
+        self.assertEqual(context()['classification'],'DEPENDENCY_CONTEXT_UNRESOLVED')
+        graph['callable_sites'].pop();graph['callable_sites'][1]['literal']='get_post_meta'
+        self.assertEqual(context()['classification'],'DEPENDENCY_CONTEXT_DIFFERENT')
+        graph['callable_sites'][1]['literal']='get_option'
+        graph['callable_sites'] += [site(old,None,'shared','SUBSCRIPTION',hook='init',hook_kind='add_action'),site(native,None,'renamed','SUBSCRIPTION',hook='wp',hook_kind='add_action')]
+        self.assertEqual(context()['classification'],'DEPENDENCY_CONTEXT_DIFFERENT')
+
+    def test_rename_candidate_multiplicity_and_permission_context(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for e in graph['edges']:
+            if e['source']==old and e['target']=='php_function:shared':e.setdefault('evidence',{})['callable_rename_token_sha256']='a'*64
+        for name in ('first','second'):
+            graph['edges'].append({'source':native,'target':'php_function:'+name,'relation':'DEFINES_SYMBOL','evidence':{'callable_rename_token_sha256':'a'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def candidates():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            return next(x for x in row['responsibilities'] if x['resource']=='php_function:shared')['renamed_callable_candidates']
+        self.assertEqual({c['candidate_count'] for c in candidates()},{2})
+        self.assertEqual({c['review_priority'] for c in candidates()},{'AMBIGUOUS_RENAME_CANDIDATES'})
+        graph['callable_sites']=[{'path':old.removeprefix('source_file:'),'caller':None,'literal':'handler','permission_callback':'shared','call_kind':'REST_REGISTRATION'}]
+        self.assertEqual({c['review_priority'] for c in candidates()},{'SEPARATE_POLICY_CONTRACT'})
+        self.assertTrue(all(c['dependency_context']['separate_permission_contract_review'] and not c['dependency_context']['removal_authorized'] for c in candidates()))

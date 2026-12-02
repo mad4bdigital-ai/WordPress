@@ -1,5 +1,5 @@
 """Resolve ownership dimensions without equating writes with implementation."""
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 import hashlib
 import json
 import re
@@ -445,11 +445,74 @@ def review_legacy_file_retirement(graph, ownership):
     for file,resource in set(callable_hashes)|set(type_hashes):
         fp=single_hash(file,resource,1)
         if fp and native_peer(file):renamed_index[(resource.split(':',1)[0],fp)].append((file,resource))
+    # Index named lexical call scopes once. Do not treat a shared hook or
+    # an unresolved dispatch as proof of a common dependency implementation.
+    outbound=defaultdict(Counter); unresolved=defaultdict(Counter)
+    registrations=defaultdict(Counter); callers_by_symbol=defaultdict(set); permission_callbacks=set()
+    def callable_symbol(name):
+        if not isinstance(name,str) or not name:return None
+        return ('php_method:' if '::' in name else 'php_function:')+name
+    for site in graph.get('callable_sites',[]):
+        path=site.get('path')
+        if not isinstance(path,str):continue
+        source='source_file:'+path
+        if source not in meta or is_test(source):continue
+        caller=callable_symbol(site.get('caller')); target=callable_symbol(site.get('literal'))
+        kind=site.get('call_kind')
+        if kind in ('REST_REGISTRATION','ABILITY_REGISTRATION'):
+            permission=callable_symbol(site.get('permission_callback'))
+            if permission:permission_callbacks.add(permission)
+        if target and kind in ('FUNCTION','METHOD','INDIRECT','REFLECTION'):
+            callers_by_symbol[target].add(source)
+        if target and kind=='SUBSCRIPTION' and isinstance(site.get('hook'),str):
+            registrations[target][(site.get('hook_kind') or '',site['hook'])]+=1
+        if not caller:continue
+        key=(source,caller)
+        if kind in ('FUNCTION','METHOD','INDIRECT','REFLECTION') and target and site.get('dispatch')!='PARENT':
+            outbound[key][(kind,target,site.get('effect') or '')]+=1
+        elif kind=='UNRESOLVED' or site.get('dispatch')=='PARENT' or (kind in ('FUNCTION','METHOD','INDIRECT','REFLECTION') and not target):
+            unresolved[key][site.get('reason') or 'UNRESOLVED_DISPATCH']+=1
+    def compare_context(file,resource,peer,symbol):
+        a,b=(file,resource),(peer,symbol)
+        left,right=outbound[a],outbound[b]
+        old_hooks,new_hooks=registrations[resource],registrations[symbol]
+        # Multiple definitions of a target are not resolved merely by name.
+        ambiguous=sorted({target for _,target,_ in left.keys()|right.keys() if len(providers[(target,'implementation')])>1})
+        unindexed=sorted({target for _,target,_ in left.keys()|right.keys() if not providers[(target,'implementation')]})
+        if left!=right or (old_hooks and new_hooks and old_hooks!=new_hooks):state='DEPENDENCY_CONTEXT_DIFFERENT'
+        elif unresolved[a] or unresolved[b] or ambiguous:state='DEPENDENCY_CONTEXT_UNRESOLVED'
+        elif not left and not (old_hooks and new_hooks):state='LOW_INFORMATION_MATCH'
+        else:state='MATCHED_LEXICAL_CONTEXT_REVIEW'
+        def rows(counter):
+            return [{'kind':k,'target':t,'effect':e,'count':n} for (k,t,e),n in sorted(counter.items())]
+        return {'classification':state,'legacy_calls':rows(left),'native_calls':rows(right),
+                'legacy_unresolved':dict(sorted(unresolved[a].items())),'native_unresolved':dict(sorted(unresolved[b].items())),
+                'ambiguous_target_symbols':ambiguous,'targets_outside_inventory':unindexed,
+                'legacy_consumer_files':sorted(callers_by_symbol[resource]|consumers[resource]),
+                'native_consumer_files':sorted(callers_by_symbol[symbol]|consumers[symbol]),
+                'legacy_hook_candidates':[{'kind':k,'hook':h,'count':n} for (k,h),n in sorted(old_hooks.items())],
+                'native_hook_candidates':[{'kind':k,'hook':h,'count':n} for (k,h),n in sorted(new_hooks.items())],
+                'runtime_verified':False,'removal_authorized':False}
     def rename_candidates(file,resource):
         fp=single_hash(file,resource,1)
         if not fp:return []
-        return [{'source_file':p,'symbol':r,'match_basis':'DECLARATION_NAME_NORMALIZED_TOKENS',
-                 'requires_reference_and_context_review':True} for p,r in sorted(renamed_index[(resource.split(':',1)[0],fp)]) if r!=resource]
+        candidates=[(p,r) for p,r in sorted(renamed_index[(resource.split(':',1)[0],fp)]) if r!=resource]
+        rows=[]
+        for p,r in candidates:
+            row={'source_file':p,'symbol':r,'match_basis':'DECLARATION_NAME_NORMALIZED_TOKENS',
+                 'requires_reference_and_context_review':True,'candidate_count':len(candidates)}
+            if resource.startswith(('php_function:','php_method:')):
+                ctx=compare_context(file,resource,p,r)
+                # Permission callbacks have separate contracts even if they
+                # happen to use identical source. Never infer policy ownership.
+                policy_related=resource in permission_callbacks or r in permission_callbacks or any(
+                    target in ('php_function:current_user_can','php_function:user_can','php_function:is_user_logged_in','php_function:wp_verify_nonce','php_function:check_ajax_referer','php_function:check_admin_referer')
+                    for _,target,_ in outbound[(file,resource)].keys()|outbound[(p,r)].keys())
+                ctx['separate_permission_contract_review']=policy_related
+                row['dependency_context']=ctx
+                row['review_priority']='SEPARATE_POLICY_CONTRACT' if policy_related else ('AMBIGUOUS_RENAME_CANDIDATES' if len(candidates)>1 else ctx['classification'])
+            rows.append(row)
+        return rows
     def peer_basis(file, peer, resource, role):
         if meta[file]['blob'] and meta[file]['blob']==meta[peer]['blob']:return 'IDENTICAL_SOURCE_BLOB'
         if role=='implementation' and resource.startswith(('php_function:','php_class:','php_method:','php_interface:','php_trait:','php_enum:')):
