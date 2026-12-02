@@ -26,8 +26,23 @@ class ConfigurationReviewTest(unittest.TestCase):
     def test_local_option_sources_and_unknown_extensions(self):
         self.snapshot['jet_definition_families']={'glossary':[{'identity':'Choices','local_id':'7','glossary_option_count':3}], 'query':[{'identity':'Lookup','local_id':'8'}], 'post_type':[{'identity':'tour','identity_kind':'slug','local_id':'9','field_types':{'choice':'select'},'option_sources':{'choice':{'source':'glossary','glossary_id':'7'},'missing':{'source':'query','query_id':'99'},'extension':{'source':'future_provider'},'query':{'source':'query','query_id':'8'}}}]}
         r=review_configuration(self.graph,self.snapshot,self.identity)
-        self.assertEqual(r['option_source_counts'],{'LOCAL_REFERENCE_MATCH':2,'LOCAL_REFERENCE_UNRESOLVED':1,'EXTENSION_SOURCE_REVIEW':1})
+        self.assertEqual(r['option_source_counts'],{'LOCAL_REFERENCE_MATCH':2,'LOCAL_REFERENCE_NOT_FOUND':1,'EXTENSION_SOURCE_REVIEW':1})
         self.assertTrue(all(not x['cross_site_identity_verified'] for x in r['option_source_links']))
         self.snapshot['jet_definition_families']['glossary']*=2
         r=review_configuration(self.graph,self.snapshot,self.identity)
         self.assertEqual(r['option_source_counts']['AMBIGUOUS_LOCAL_REFERENCE'],1)
+
+    def test_registered_option_provider_candidates_not_execution(self):
+        self.snapshot['option_source_providers']=[
+            {'state':'REFLECTED_SOURCE','source_name':'manual','selector_candidates':[],'source_path':self.path,'git_blob_candidate':'b'*40,'callback_executed':False},
+            {'state':'REFLECTED_SOURCE','source_name':None,'selector_candidates':['extension'],'source_path':self.path,'git_blob_candidate':'c'*40,'callback_executed':False}]
+        self.snapshot['jet_definition_families']={'post_type':[{'identity':'tour','option_sources':{
+            'legacy':{'source':None,'manual_option_count':2,'field_type':'select'},
+            'extension':{'source':'extension','field_type':'select'},
+            'missing':{'source':'query','field_type':'select'},
+            'not_choice':{'source':'query','field_type':'text'},
+            'other':{'source':'future','field_type':'custom'}}}]}
+        r=review_configuration(self.graph,self.snapshot,self.identity)
+        self.assertEqual(r['option_source_counts'],{'REGISTERED_EXTENSION_PROVIDER_CANDIDATE':1,'LEGACY_MANUAL_PROVIDER_CANDIDATE':1,'MISSING_LOCAL_REFERENCE':1,'NON_STANDARD_CHOICE_FIELD_REVIEW':1,'EXTENSION_SOURCE_REVIEW':1})
+        self.assertEqual(r['option_source_providers'][1]['source_match_state'],'SOURCE_BLOB_DRIFT')
+        self.assertFalse(any(x['effective_options_verified'] or x['transfer_authorized'] for x in r['option_source_links']))
