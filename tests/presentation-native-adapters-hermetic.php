@@ -323,6 +323,25 @@ namespace {
    check(($r['state']??null)===$expected,'ranking '.$mode);
    if($mode==='match')check($r['baseline']==='PROVIDER_FILTER_ENTRY'&&$r['identity_kind']==='destination_terms'&&$r['removed']===0&&!$r['certifies_pagination'],'ranking scope');
  }
+ foreach(['match','gap','rank-wrong','empty','mixed-kind'] as $mode){
+   $a::query_started($termQuery);$a::observe_term_policy_entry($terms,$termQuery);
+   $filtered=$mode==='empty'?[]:[$terms[0],$terms[1]];
+   $a::observe_policy_transformation($termQuery,'destination_featured_tour_eligibility.v1',$terms,$filtered,$mode==='empty'?[false,false,false]:[true,true,false]);
+   $final=$filtered;
+   if($mode!=='empty'){
+    $input=$mode==='gap'?[$terms[0],$terms[2]]:$filtered;
+    $final=$mode==='rank-wrong'?$filtered:array_reverse($input);
+    if($mode==='mixed-kind'){
+     $a::observe_policy_transformation($termQuery,'service_channel_visibility.v1',[$p1,$p2],[$p1],[true,false]);
+    }else $a::observe_policy_transformation($termQuery,'destination_demand_order.v1',$input,$final,[0,2]);
+   }
+   $a::query_finished($final,$termQuery);
+   $r=$a::query_observation($termQuery)['policy_observation'];
+   $expected=match($mode){'match','empty'=>'OWNER_POLICY_MATCH','rank-wrong'=>'OWNER_POLICY_MISMATCH',default=>'UNRESOLVED'};
+   check($r['state']===$expected,'destination filter-rank '.$mode);
+   if($mode==='match')check(count($r['stages'])===2&&$r['input_count']===3&&$r['output_count']===2&&$r['removed']===1,'destination chain counts');
+ }
+ echo "NATIVE_DESTINATION_FILTER_RANK_CHAIN: PASS membership, empty, ordering, gap and mixed identity\n";
  echo "NATIVE_DESTINATION_RANK_POLICY: PASS stable ties, membership, lifecycle and drift\n";
  echo "NATIVE_POLICY_CHAIN: PASS ordered stages, empty result, intermediate gap, mismatch, duplicate, unknown, late, cached and nested\n";
  echo "NATIVE_POLICY_TRANSFORMATION: PASS exact owner decisions, mismatch, before/after drift, duplicate and invalid receipts\n";
