@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {projection}=require('../assets/reactive-row-options.js');
+const {projection,changedPair}=require('../assets/reactive-row-options.js');
 const opts=[{key:'1',value:'One'},{key:'1',value:'Duplicate'},{key:'2',value:'Two'}];
 assert.deepEqual(projection(opts,'2').choices.map(o=>o.key),['','1','2']);
 assert.equal(projection(opts,'2').selected,'2');
@@ -12,4 +12,7 @@ assert.equal(stale.selected,'99');
 assert.deepEqual(stale.choices.at(-1),{key:'99',value:'Review saved value: Old'});
 assert.equal(projection([],'99').stale,true);
 assert.deepEqual(projection([],'').choices,[{key:'',value:'Select an option'}]);
-console.log('PASS 9 reactive choice assertions');
+assert.equal(changedPair('10','99','10','99'),false);
+assert.equal(changedPair('11','99','10','99'),true);
+assert.equal(changedPair('10','98','10','99'),true);
+console.log('PASS 12 reactive choice assertions');
