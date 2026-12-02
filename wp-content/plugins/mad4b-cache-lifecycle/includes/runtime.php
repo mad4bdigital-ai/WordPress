@@ -844,6 +844,27 @@ final class MAD4B_Cache_Lifecycle_V1 {
   foreach(array_keys($_GET) as $key)if(preg_match('/^(?:currency|market|country|passport|travel_date|start_date|adults|children|infants|wc-ajax|wcmlc|mad4b_date_(?:mode|from|to|clear))$/i',(string)$key))return 'personalized_query';
   return null;
  }
+
+ /** A current response already isolated by the cache owner, not a request
+  * to disable caching or certify CDN/element cache configuration. */
+ public static function render_isolation_evidence():array {
+  $unknown=['isolated'=>false,'reason'=>'private_response_not_observed'];
+  if(!defined('DONOTCACHEPAGE')||DONOTCACHEPAGE!==true||!function_exists('headers_list'))return $unknown;
+  $control=[];$policy=[];
+  foreach(headers_list() as $header){
+   if(stripos($header,'Cache-Control:')===0)$control[]=strtolower(trim(substr($header,14)));
+   if(stripos($header,'X-MAD4B-Cache-Policy:')===0)$policy[]=trim(substr($header,21));
+  }
+  return self::classify_render_isolation($control,$policy);
+ }
+ public static function classify_render_isolation(array $control,array $policy):array {
+  $unknown=['isolated'=>false,'reason'=>'private_response_not_observed'];
+  if(count($control)!==1||$policy!==['private-context']||!is_string($control[0]))return $unknown;
+  $tokens=array_map('trim',explode(',',strtolower($control[0])));
+  if(!in_array('private',$tokens,true)||!in_array('no-store',$tokens,true)||in_array('public',$tokens,true))return $unknown;
+  foreach($tokens as $token)if(str_starts_with($token,'s-maxage='))return $unknown;
+  return ['isolated'=>true,'reason'=>'native_private_response','scope'=>'current_origin_response_only'];
+ }
  public static function early_headers($headers){if(self::context()){$headers['Cache-Control']='private, no-store, no-cache, max-age=0, must-revalidate';$headers['X-MAD4B-Cache-Policy']='private-context';}return $headers;}
  public static function headers(){
   if(headers_sent())return;
