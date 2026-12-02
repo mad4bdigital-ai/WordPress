@@ -132,7 +132,7 @@ def inspect(plugin_root: Path, core_seed: Path|None=None, expected_wp_head=None,
                     plugin_root/"includes/class-mad4b-scp-context-authority.php",
                     plugin_root/"includes/class-mad4b-scp-servers.php"]
                 native_fixtures=[fixture,plugin_root/"tests/unified-operational-scope-runtime.php"]
-                lint=[subprocess.run([php,"-l",str(p)],capture_output=True,text=True,timeout=15,check=False)
+                lint=[subprocess.run([php,"-l",str(p)],cwd=plugin_root,capture_output=True,text=True,timeout=15,check=False)
                       for p in native_files]
                 runs=[subprocess.run([php,str(p)],cwd=plugin_root,capture_output=True,text=True,timeout=30,check=False)
                       for p in native_fixtures]
