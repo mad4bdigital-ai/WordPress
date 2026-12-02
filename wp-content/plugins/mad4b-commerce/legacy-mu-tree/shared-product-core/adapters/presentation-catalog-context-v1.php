@@ -42,7 +42,7 @@ function shared_presentation_catalog_url_context_v1($referrer): ?array {
                 'mad4b_date_mode','mad4b_date_from','mad4b_date_to',
                 'jet_search','jet_ajax_search_settings','jet_ajax_search_categories'
             ],true) || !is_string($value) || strlen($value) > 160) return null;
-            if ($key==='travel_date' && (!function_exists('mad4b_shared_travel_date_parse_v1') || !mad4b_shared_travel_date_parse_v1($value))) return null;
+            if ($key==='travel_date' && (!is_callable(['MAD4B_Unified_Date_Intent_V1','parse_legacy_date']) || !MAD4B_Unified_Date_Intent_V1::parse_legacy_date($value))) return null;
         }
     }
     // The public Date Intent is a display-only filter. Validate all three
@@ -105,8 +105,8 @@ function shared_presentation_catalog_url_context_v1($referrer): ?array {
         if ($type === 'meta') {
             // Signed native date facet may accompany other existing native facets.
             if (preg_match('/^advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:([0-9.\-]+)$/D',$value,$dateFacet)) {
-                if (isset($seen['date']) || !function_exists('mad4b_shared_travel_date_window_v1')
-                    || !mad4b_shared_travel_date_window_v1($dateFacet[1])) return null;
+                if (isset($seen['date']) || !is_callable(['MAD4B_Unified_Date_Intent_V1','parse_legacy_window'])
+                    || !MAD4B_Unified_Date_Intent_V1::parse_legacy_window($dateFacet[1])) return null;
                 $seen['date']=true;
                 continue;
             }

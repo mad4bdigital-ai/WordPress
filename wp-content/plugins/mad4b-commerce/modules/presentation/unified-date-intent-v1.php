@@ -35,6 +35,39 @@ final class MAD4B_Unified_Date_Intent_V1 {
             && $date->format('Y-m-d') === $value ? $date : null;
     }
 
+    /** Normalize the historical public date parameter without a MU dependency. */
+    public static function parse_legacy_date($raw): ?string {
+        if (!is_scalar($raw)) return null;
+        $raw = trim((string)$raw);
+        if (strlen($raw) > 90) return null;
+        if (preg_match('/^\d{4}\.\d{1,2}\.\d{1,2}$/D', $raw)) {
+            [$y, $m, $d] = array_map('intval', explode('.', $raw));
+            $raw = sprintf('%04d-%02d-%02d', $y, $m, $d);
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $raw)) return null;
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $raw, wp_timezone());
+        return $date && $date->format('Y-m-d') === $raw ? $raw : null;
+    }
+
+    /** Historical JSF archive date range contract, distinct from booking lead-time policy. */
+    public static function parse_legacy_window($raw): ?array {
+        if (!is_scalar($raw)) return null;
+        $text = (string)$raw;
+        if (strlen($text) > 180) return null;
+        if (preg_match('/^(\d{4}\.\d{1,2}\.\d{1,2})(?:-(\d{4}\.\d{1,2}\.\d{1,2}))?$/D', $text, $m)) {
+            $range = [$m[1], $m[2] ?? $m[1]];
+        } elseif (preg_match('/^(\d{4}-\d{2}-\d{2})$/D', $text)) {
+            $range = [$text, $text];
+        } else return null;
+        $from = self::parse_legacy_date($range[0]);
+        $to = self::parse_legacy_date($range[1]);
+        if (!$from || !$to || $from > $to || $from < current_time('Y-m-d')) return null;
+        $a = new DateTimeImmutable($from, wp_timezone());
+        $b = new DateTimeImmutable($to, wp_timezone());
+        if ($a->diff($b)->days > 30) return null;
+        return ['from'=>$from, 'to'=>$to];
+    }
+
     public static function normalize(array $input, bool $enforce_policy = true, int $tourId = 0) {
         $mode = isset($input['mad4b_date_mode']) ? strtolower(trim((string)$input['mad4b_date_mode'])) : '';
         if (!$mode && isset($input['tour_date_flexibility'])) {
