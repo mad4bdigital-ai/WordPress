@@ -22,3 +22,23 @@ class OwnershipTest(unittest.TestCase):
         self.assertEqual([f['dimension'] for f in findings],['code','data'])
         self.assertEqual([f['classification'] for f in findings],['DECLARED_PLACEMENT_MATCH']*2)
         self.assertEqual(findings[0]['consumer_placements'],['placement:company'])
+
+    def test_registry_discovers_consumers_and_excludes_test_providers(self):
+        graph={'source_commit':'a'*40,'edges':[
+            {'source':'placement:provider','target':'file:p','relation':'CONTAINS'},
+            {'source':'placement:consumer','target':'file:c','relation':'CONTAINS'},
+            {'source':'placement:test','target':'file:t','relation':'CONTAINS'},
+            {'source':'release_component:one','target':'file:p','relation':'DECLARES_RELEASE_MEMBERSHIP'},
+            {'source':'file:p','target':'hook:x','relation':'REGISTERS'},
+            {'source':'file:c','target':'hook:x','relation':'CONSUMES'},
+            {'source':'file:t','target':'hook:x','relation':'REGISTERS','evidence':{'source_role':'TEST_CANDIDATE'}},
+            {'source':'file:c','target':'option:read_only','relation':'READS'}]}
+        result=m.resolve(graph,{'source_commit':'a'*40,'claims':[]})
+        entries={r['capability_identity']:r for r in result['registry']['entries']}
+        self.assertEqual(entries['hook:x']['runtime_provider_candidates'],['placement:provider'])
+        self.assertEqual(entries['hook:x']['consumer_scope_candidates'],['placement:consumer'])
+        self.assertEqual(entries['hook:x']['package_membership_candidates'],['release_component:one'])
+        self.assertEqual(len(entries['hook:x']['evidence_provenance']),3)
+        self.assertEqual(entries['option:read_only']['consumer_scope_candidates'],['placement:consumer'])
+        self.assertEqual(entries['hook:x']['declared_owners'],{})
+        self.assertFalse(entries['hook:x']['transfer_authorized'])
