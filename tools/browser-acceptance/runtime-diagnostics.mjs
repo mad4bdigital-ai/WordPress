@@ -1,6 +1,7 @@
 // Separate active diagnostic mode; never produces acceptance certification.
 import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
+import { ajaxLifecycle } from './ajax-lifecycle.mjs';
 const digest=s=>createHash('sha256').update(String(s)).digest('hex').slice(0,24);
 const token=s=>String(s||'unknown').replace(/[^a-zA-Z0-9_.:-]/g,'_').slice(0,100)||'unknown';
 export function diagnosticAccumulator(page,device){
@@ -30,7 +31,7 @@ export function compareLayoutContract(expected,actual){
  }return result;
 }
 export function compareInteractionContract(expected,actual){
- const result=[];for(const x of expected){const y=actual.find(v=>v.id===x.id&&v.kind===x.kind);if(!y||x.status!=='passed'||!['passed','failed'].includes(y.status))continue;result.push({component:x.id,kind:x.kind+'_runtime_regression',status:y.status});}return result;
+ const result=[];for(const x of expected){const matches=actual.filter(v=>v.id===x.id&&v.kind===x.kind);if(x.status!=='passed')continue;const y=matches.length===1?matches[0]:null;result.push({component:x.id,kind:x.kind+'_runtime_regression',status:y&&['passed','failed'].includes(y.status)?y.status:'unknown'});}return result;
 }
 // Only explicit local UI relationships; never submit forms or click arbitrary links.
 export async function observeLocalInteractions(page){
@@ -44,11 +45,19 @@ export async function observeLocalInteractions(page){
   const key=owner+':'+kind;if(ids.has(key))continue;ids.add(key);result.push({id:key,kind,elementId:e.id,owner,controls});if(result.length>=12)break;
  }return result;});
  const results=[];for(const p of probes){let status='unknown';try{
- const locator=p.kind==='accordion'?page.locator(`[data-id="${p.owner}"] details > summary`).first():page.locator('[id='+JSON.stringify(p.elementId)+']');
- if(await locator.count()!==1)continue;
+ const locator=p.kind==='accordion'?page.locator(`[data-id="${p.owner}"] details > summary`):page.locator('[id='+JSON.stringify(p.elementId)+']');
+ if(await locator.count()!==1){results.push({id:p.id,kind:p.kind,status});continue;}
  const read=()=>locator.evaluate(e=>{if(e.matches('summary'))return String(e.parentElement.open);const attr=e.getAttribute('role')==='tab'?'aria-selected':'aria-expanded';return e.getAttribute(attr);});
- const before=await read();if(!['true','false'].includes(before))continue;
- await locator.click({timeout:2000});await page.waitForTimeout(450);const after=await read();status=after!==before&&['true','false'].includes(after)?'passed':'failed';
+ const before=await read();if(!['true','false'].includes(before)){results.push({id:p.id,kind:p.kind,status});continue;}
+ await locator.click({timeout:2000});
+ // Wait for a native DOM state transition, not a fixed delay. Timeout alone
+ // cannot distinguish a broken interaction from an unfinished one.
+ const end=Date.now()+5000;
+ while(Date.now()<end){
+  const after=await read();
+  if(after!==before&&['true','false'].includes(after)){status='passed';break;}
+  await page.waitForTimeout(100);
+ }
  }catch{/* blocked or detached is not conclusive */}results.push({id:p.id,kind:p.kind,status});}return results;
 }
 // Positive DOM evidence only. A missing wrapper does not establish that a
@@ -130,16 +139,18 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
- const blocked=new Set();
+ const blocked=new Set();const ajax=ajaxLifecycle(target.origin);
  try{
   if(typeof context.routeWebSocket!=='function')throw Error('runtime_websocket_boundary_unavailable');
   await context.routeWebSocket('**/*',s=>s.close());
-  await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow){blocked.add(r);return route.abort('blockedbyclient');}return route.continue();});
+  await context.route('**/*',async route=>{const r=route.request();const decision=requestBoundaryDecision({url:r.url(),resourceType:r.resourceType(),method:r.method(),origin:target.origin,env});let allow=decision.allow&&['GET','HEAD'].includes(r.method());if(r.resourceType()==='document')allow=allow&&r.url()===target.href&&r.frame().parentFrame()===null; if(!allow){blocked.add(r);ajax.blocked(r);return route.abort('blockedbyclient');}return route.continue();});
   const page=await context.newPage();
   page.on('pageerror',e=>out.add('javascript','pageerror','error:'+digest(e.name||'Error')));
   page.on('console',m=>{if(['error','warning'].includes(m.type()))out.add('console',m.type(),resourceComponent(m.location()?.url));});
-  page.on('response',r=>{if(r.status()>=400)out.add('network','http'+r.status(),resourceComponent(r.url()));});
-  page.on('requestfailed',r=>{if(!blocked.has(r))out.add('network','request_failed',resourceComponent(r.url()));});
+  page.on('request',r=>ajax.start(r));
+  page.on('requestfinished',r=>ajax.end(r));
+  page.on('response',r=>{ajax.response(r.request(),r.status());if(r.status()>=400)out.add('network','http'+r.status(),resourceComponent(r.url()));});
+  page.on('requestfailed',r=>{ajax.end(r,true);if(!blocked.has(r))out.add('network','request_failed',resourceComponent(r.url()));});
   try{const cdp=await context.newCDPSession(page);await cdp.send('Audits.enable');cdp.on('Audits.issueAdded',({issue})=>{const detail=Object.values(issue.details||{})[0]||{};out.add('devtools',issue.code,resourceComponent(detail.sourceCodeLocation?.url||detail.url));});}catch{out.add('observer','devtools_unavailable','page','unknown');}
   const response=await page.goto(target.href,{waitUntil:'domcontentloaded',timeout:30000});if(page.url()!==target.href||!response?.ok())return out.packet();
   const carouselSnapshot=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.swiper,.swiper-container,.jet-listing-grid__items')).filter(e=>e.swiper&&e.getBoundingClientRect().height>0).map(e=>{const s=e.swiper;return {id:e.closest('[data-id]')?.getAttribute('data-id')||'',index:s.realIndex,enabled:s.params?.autoplay?.enabled===true,running:s.autoplay?.running===true,paused:s.autoplay?.paused===true,delay:Number(s.params?.autoplay?.delay||0),slides:s.slides?.length||0,locked:!!s.isLocked,loop:!!s.params?.loop,end:!!s.isEnd,stop:!!s.params?.autoplay?.stopOnLastSlide};}).filter(x=>x.id));
@@ -188,7 +199,11 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   });
   if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
   const elementorDocuments=await observeElementorDocuments(page);
+  const ajaxState=ajax.snapshot();
+  if(ajaxState.failed)out.add('ajax','ajax_network_failure','page','failed');
+  else if(ajaxState.state==='network_complete')out.add('ajax','ajax_network_failure','page','passed');
+  if(ajaxState.pending||ajaxState.blocked)out.add('ajax','ajax_lifecycle_unresolved','page','unknown');
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),component_instances:componentInstances,elementor_evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

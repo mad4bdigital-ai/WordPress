@@ -11,6 +11,7 @@ require_once __DIR__.'/class-mad4b-scp-geo-quality.php';
 require_once __DIR__.'/class-mad4b-scp-locale-experience-alerts.php';
 require_once __DIR__.'/class-mad4b-scp-brand-experience-quality.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-integrity.php';
+require_once __DIR__.'/class-mad4b-scp-browser-context-coverage.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-scanning.php';
 require_once __DIR__.'/trait-mad4b-scp-content-readiness-reconciliation.php';
 
@@ -368,10 +369,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             if($captured===false||$requested===false||$captured<$requested||$captured>time()+300)return false;
             if(($item['reason']??'')!=='public_content_changed'){
                 $url=$r['page']??'';if(!is_string($url)||!$url)return false;
-                if(!self::browser_page_checks_pass($input,$url))return false;
                 // Only record local evidence progress; never close an unresolved impact scope.
                 $impact=self::browser_impact_candidates((int)$item['object_id'],0,250);
-                if(!empty($impact['elementor_condition_inventory'])&&!self::browser_elementor_receipt_fresh($input,$item,$impact))return false;
+                $plan=$impact['viewport_plan']??[];
+                if(!is_string($impact['scope_digest']??null)||($r['scope_digest']??null)!==$impact['scope_digest'])return false;
+                $device=MAD4B_SCP_Browser_Context_Coverage::receipt_device($input,$url,$plan);
+                if($device===null)return false;
                 $in_scope=in_array($url,$impact['pages'],true);
                 $cursor=$impact['next_cursor']??null;
                 while(!$in_scope&&$cursor!==null){
@@ -384,22 +387,24 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     $cursor=$next;
                 }
                 if(!$in_scope)return false;
-                // A changing route inventory invalidates receipts collected against the previous snapshot.
-                if(isset($item['scope_digest'])&&!hash_equals((string)$item['scope_digest'],(string)$impact['scope_digest'])){
-                    $queue[$key]['observed_pages']=[];
+                $passed=($input['component_instances']['complete']??null)===true&&self::browser_page_checks_pass($input,$url)&&
+                    (empty($impact['elementor_condition_inventory'])||self::browser_elementor_receipt_fresh($input,$item,$impact));
+                $queue[$key]=MAD4B_SCP_Browser_Context_Coverage::record($item,$url,$device,$plan,$impact['scope_digest'],$input['captured_at'],$passed);
+                $stored=$queue[$key]['observed_contexts'][MAD4B_SCP_Browser_Context_Coverage::key($url,$device)]??[];
+                if(!$passed||($stored['captured_at']??null)!==$input['captured_at']||($stored['status']??null)!=='passed'){
+                    update_option(self::BROWSER_QUEUE,$queue,false);return false;
                 }
-                $queue[$key]['observed_pages'][hash('sha256',$url)]=['page'=>$url,'captured_at'=>$input['captured_at']];
-                $queue[$key]['scope_digest']=$impact['scope_digest'];
+                if(MAD4B_SCP_Browser_Context_Coverage::page_covered($queue[$key]['observed_contexts']??[],$url,$plan,$requested))
+                    $queue[$key]['observed_pages'][hash('sha256',$url)]=['page'=>$url,'captured_at'=>$input['captured_at']];
                 if($impact['complete']){
-                    $covered=true;
+                    $covered=$impact['total']>0;
                     for($offset=0;$offset<$impact['total'];$offset+=250){
                         $batch=$offset===0?$impact:self::browser_impact_candidates((int)$item['object_id'],$offset,250);
                         if($batch['scope_digest']!==$impact['scope_digest']||!$batch['complete']){$covered=false;break;}
                         foreach($batch['pages'] as $page){
-                            $receipt=$queue[$key]['observed_pages'][hash('sha256',$page)]??null;
-                            if(!$receipt||!is_string($receipt['captured_at']??null)){$covered=false;break;}
-                            $receipt_time=strtotime($receipt['captured_at']);
-                            if($receipt_time===false||$receipt_time<$requested||$receipt_time>time()+300){$covered=false;break;}
+                            if(!MAD4B_SCP_Browser_Context_Coverage::page_covered($queue[$key]['observed_contexts']??[],$page,$plan,$requested)){
+                                $covered=false;break;
+                            }
                         }
                         if(!$covered)break;
                     }
@@ -420,9 +425,19 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 return false;
             }
             // A page-specific request needs a completed page probe, not a missing/empty audit.
-            if(!self::browser_page_checks_pass($input,$url))return false;
-            unset($queue[$key]);update_option(self::BROWSER_QUEUE,$queue,false);
-            return (array)get_option(self::BROWSER_QUEUE,[])===$queue;
+            $plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
+            $scope=MAD4B_SCP_Browser_Context_Coverage::page_scope($url,$plan);
+            if(($r['scope_digest']??null)!==$scope)return false;
+            $device=MAD4B_SCP_Browser_Context_Coverage::receipt_device($input,$url,$plan);
+            if($device===null)return false;
+            $passed=($input['component_instances']['complete']??null)===true&&self::browser_page_checks_pass($input,$url);
+            $queue[$key]=MAD4B_SCP_Browser_Context_Coverage::record($item,$url,$device,$plan,$scope,$input['captured_at'],$passed);
+            $stored=$queue[$key]['observed_contexts'][MAD4B_SCP_Browser_Context_Coverage::key($url,$device)]??[];
+            $passed=$passed&&($stored['captured_at']??null)===$input['captured_at']&&($stored['status']??null)==='passed';
+            if($passed&&MAD4B_SCP_Browser_Context_Coverage::page_covered($queue[$key]['observed_contexts']??[],$url,$plan,$requested))
+                unset($queue[$key]);
+            update_option(self::BROWSER_QUEUE,$queue,false);
+            return $passed&&(array)get_option(self::BROWSER_QUEUE,[])===$queue;
         }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
     private static function browser_active_languages() {
@@ -445,6 +460,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             return $snapshot;
         }
         $urls=[];$blockers=[];$nodes=[];$conditions=[];$elementor_inventory=[];$dependency_snapshot=null;
+        $viewport_plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
+        if(!$viewport_plan['complete'])$blockers[]='native_viewport_plan_unavailable';
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
         $add(home_url('/'));
         // Resolve WPML languages once per inventory, not once for every post and term.
@@ -593,10 +610,10 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         if($rejected_urls)$blockers[]='public_url_scope_rejected:'.$rejected_urls;
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
         $snapshot=['all_pages'=>$urls,'total'=>$total,
-            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,
+            'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan,
             // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
-            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot]))];
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan]))];
         $request_snapshots[$id]=$snapshot;
         unset($snapshot['all_pages']);
         return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);
@@ -671,7 +688,14 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
             'priority_post_types'=>$types,'priority_only'=>true,'priority_scope_verified'=>false];
     }
     public static function browser_queue_status() {
-        $requests=(array)get_option(self::BROWSER_QUEUE,[]);foreach($requests as &$item){if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish')$item['page']=get_permalink((int)$item['object_id']);}unset($item);
+        $plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
+        $requests=(array)get_option(self::BROWSER_QUEUE,[]);
+        foreach($requests as &$item){
+            if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish'){
+                $item['page']=get_permalink((int)$item['object_id']);
+                if(is_string($item['page'])&&$item['page']!=='')$item['page_scope_digest']=MAD4B_SCP_Browser_Context_Coverage::page_scope($item['page'],$plan);
+            }
+        }unset($item);
         // One graph scan for the queue; no graph is needed on ordinary page events.
         $roots=[];
         foreach($requests as $item)foreach((array)($item['resource_roots']??[]) as $root)
@@ -692,7 +716,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                 // Priority discovery failure must not suppress normal coverage.
             }
         }
-        return ['contract'=>'mad4b.browser-recheck-queue.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'requests'=>$requests];
+        return ['contract'=>'mad4b.browser-recheck-queue.v1','trusted_origins'=>MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),'viewport_plan'=>$plan,'requests'=>$requests];
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());

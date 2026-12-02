@@ -18,7 +18,7 @@ console.log('PASS source-backed layout comparison, missing and intended differen
 
 import {compareInteractionContract} from './runtime-diagnostics.mjs';
 assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'},{id:'b',kind:'accordion',status:'failed'}],[{id:'a',kind:'tab',status:'failed'},{id:'b',kind:'accordion',status:'passed'}]),[{component:'a',kind:'tab_runtime_regression',status:'failed'}]);
-assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[]);
+assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[{component:'a',kind:'tab_runtime_regression',status:'unknown'}]);
 console.log('PASS source-backed interaction regression and uncertain evidence');
 import {runDiagnostics,deliverObservations} from './runtime-diagnostics-runner.mjs';
 let released=0,observed=0,posted=0;
@@ -223,3 +223,38 @@ await deliverObservations({packet:instancesPacket,endpoint,authorization:'test',
  return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true,component_observation_readback:true})};
 }});
 console.log('PASS component observation transport and explicit readback acknowledgement');
+
+import {normalizeViewportPlan} from './runtime-diagnostics-runner.mjs';
+const matrixPlan={contract:'mad4b.browser-context-coverage.v1',complete:true,digest:'a'.repeat(64),viewports:[{width:700,height:900},{width:701,height:900}]};
+assert.equal(normalizeViewportPlan(matrixPlan).viewports.length,2);
+assert.throws(()=>normalizeViewportPlan({...matrixPlan,viewports:[matrixPlan.viewports[0],matrixPlan.viewports[0]]}),/duplicate/);
+const matrixPage='https://target.example/';
+const matrixScope='b'.repeat(64);
+const matrixReceipt={page:matrixPage,device:'viewport-700x900',status:'passed',viewport_digest:matrixPlan.digest,captured_at:new Date().toISOString()};
+for(const reason of ['public_content_changed','template_changed']){
+ const attempted=[];
+ const job={reason,generation:'g',page:matrixPage,page_scope_digest:matrixScope,scope_digest:matrixScope,observed_contexts:{one:matrixReceipt}};
+ const result=await consumeRechecks({endpoint,authorization:'test',fetchImpl:async url=>({ok:true,json:async()=>url.includes('browser-impact')?
+  {pages:[matrixPage],total:1,complete:true,scope_digest:matrixScope,next_cursor:null,viewport_plan:matrixPlan}:
+  {contract:'mad4b.browser-recheck-queue.v1',viewport_plan:matrixPlan,requests:{job}}}),
+  run:async opts=>{attempted.push(opts.viewport.width);assert.equal(opts.recheck.viewport_digest,matrixPlan.digest);assert.equal(opts.recheck.scope_digest,matrixScope);return {receipt:{recheck_acknowledged:true,recheck_closed:true}};}});
+ assert.deepEqual(attempted,[701]);
+ assert.equal(result[0].status,'completed');
+}
+console.log('PASS dynamic viewport queue matrix, exact receipts and legacy-independent progress');
+
+import {ajaxLifecycle} from './ajax-lifecycle.mjs';
+const tracker=ajaxLifecycle('https://target.example');
+const req=(type='xhr',origin='https://target.example')=>({resourceType:()=>type,url:()=>origin+'/data?private=secret'});
+const ok=req(),error=req('fetch'),blocked=req(),other=req('xhr','https://other.example'),asset=req('image');
+assert.equal(tracker.snapshot().state,'not_observed');
+tracker.start(other);tracker.start(asset);assert.equal(tracker.snapshot().observed,0);
+tracker.start(ok);tracker.start(ok);assert.equal(tracker.snapshot().pending,1);
+tracker.response(ok,200);tracker.end(ok);assert.equal(tracker.snapshot().state,'network_complete');
+tracker.start(blocked);tracker.blocked(blocked);tracker.end(blocked,true);assert.equal(tracker.snapshot().state,'unresolved');
+tracker.start(error);tracker.response(error,500);tracker.end(error);assert.equal(tracker.snapshot().state,'failed');
+assert.deepEqual(tracker.snapshot(),{observed:3,completed:1,failed:1,blocked:1,pending:0,state:'failed'});
+assert(!JSON.stringify(tracker.snapshot()).includes('secret'));
+assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[])[0].status,'unknown');
+assert.equal(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'passed'},{id:'a',kind:'tab',status:'passed'}])[0].status,'unknown');
+console.log('PASS passive AJAX lifecycle, blocked vs failed, missing and ambiguous interaction evidence');
