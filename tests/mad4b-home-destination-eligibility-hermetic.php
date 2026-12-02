@@ -24,6 +24,7 @@ function get_term_children($id,$tax){return array_values(array_filter(array_keys
 function get_terms($args){return $GLOBALS['country_ids']??[];}
 function is_tax($tax){return $tax==='destinations'&&!empty($GLOBALS['current']);}
 function get_queried_object(){return $GLOBALS['current']??null;}
+function get_taxonomy($name){return in_array($name,['destinations','stars','board-type','property-types','amenities','unit-type'],true)?(object)['object_type'=>['properties']]:false;}
 define('ARRAY_A','ARRAY_A');
 class FakeDB {
  public string $prefix='wp_';public string $term_taxonomy='wp_term_taxonomy';
@@ -83,4 +84,32 @@ try{
  $query->final_query=['taxonomy'=>['destinations'],'include'=>[39]];$related($query);check($query->final_query['include']===[0],'empty constrained relation never broadens');
  $GLOBALS['current']=null;$query->final_query=['taxonomy'=>['destinations']];$related($query);check($query->final_query['include']===[0],'missing queried object fails closed');
 }finally{unlink($upload.'/café.jpg');rmdir($upload);}
+
+$star=new WP_Term(99,199,0);$star->taxonomy='stars';
+$unknown=new WP_Term(100,200,0);$unknown->taxonomy='other-tax';
+$args=['post_type'=>['properties'],'tax_query_relation'=>'or','tax_query'=>[
+ ['_id'=>1,'taxonomy'=>'destinations','terms'=>'2','operator'=>'IN','exclude_children'=>true],
+ ['_id'=>2,'taxonomy'=>'stars','terms'=>'2','operator'=>'IN'],
+ ['_id'=>3,'taxonomy'=>'board-type','terms'=>'2','operator'=>'IN'],
+ ['_id'=>4,'taxonomy'=>'property-types','terms'=>'2','operator'=>'IN'],
+ ['_id'=>5,'taxonomy'=>'amenities','terms'=>[91],'operator'=>'IN'],
+ ['_id'=>6,'taxonomy'=>'destinations','terms'=>[34],'operator'=>'IN'],
+ ],'meta_query'=>[['key'=>'prop_puplic','value'=>'true','compare'=>'=']]];
+$dyn=['tax_query'=>[]];foreach([1,2,3,4] as $i)$dyn['tax_query'][$i]=['terms'=>'%queried_term%{"context":"default_object"}'];
+$r=mad4b_property_archive_scope_args($args,$dyn,$GLOBALS['terms'][2]);
+check(count($r['tax_query'])===3,'remove four ambiguous context clauses and keep two facets');
+check($r['tax_query'][0]===$args['tax_query'][4],'preserve amenity facet');
+check($r['tax_query'][1]['include_children']===true,'destination facet inherits');
+check($r['tax_query'][2]===['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2],'operator'=>'IN','custom'=>true,'include_children'=>true],'typed mandatory geographic constraint');
+check($r['tax_query_relation']==='or'&&$r['meta_query']===$args['meta_query'],'retain facet group and public visibility');
+$r=mad4b_property_archive_scope_args($args,$dyn,$star);
+check($r['tax_query'][2]['taxonomy']==='stars'&&$r['tax_query'][2]['terms']===[99]&&$r['tax_query'][2]['custom']===true,'typed stars context');
+$r=mad4b_property_archive_scope_args($args,$dyn,$unknown);check($r['post__in']===[0],'unbound taxonomy cannot widen');
+$r=mad4b_property_archive_scope_args($args,$dyn,null);check($r['post__in']===[0],'unresolved macro cannot widen');
+$empty=$args;for($i=0;$i<4;$i++)$empty['tax_query'][$i]['terms']='';
+$r=mad4b_property_archive_scope_args($empty,$dyn,null);check(!isset($r['post__in'])&&count($r['tax_query'])===2,'ordinary properties archive retains facets');
+$r=mad4b_property_archive_scope_args($args,$dyn,$GLOBALS['terms'][32]);check($r['post__in']===[0],'disabled country excluded');
+$hook=$GLOBALS['hooks']['jet-engine/query-builder/query/after-query-setup'][1003];
+$q=(object)['query_id'=>'other','query_type'=>'posts','final_query'=>$args,'dynamic_query'=>$dyn];$hook($q);check($q->final_query===$args,'unrelated query unchanged');
+$GLOBALS['current']=$star;$q->query_id='property_query_archive';$hook($q);check($q->final_query['tax_query'][2]['terms']===[99],'hook uses typed archive term');$GLOBALS['current']=null;
 echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;
