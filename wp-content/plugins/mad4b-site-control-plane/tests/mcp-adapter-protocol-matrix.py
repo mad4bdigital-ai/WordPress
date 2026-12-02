@@ -45,7 +45,7 @@ with zipfile.ZipFile(archive_path) as zf:
         match = re.match(r"^\s*\*\s*Version:\s*([^\s]+)\s*$", line)
         if match:
             version_values.append(match.group(1))
-    if len(version_values) != 1 or version_values[0] not in ("0.7.0", "0.7.1"):
+    if len(version_values) != 1 or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version_values[0]) is None:
         fail(f"unsupported or ambiguous plugin version header: {version_values}")
     observed_version = version_values[0]
     # The independently SHA-pinned certified ZIP is the source of truth.
@@ -103,7 +103,16 @@ with zipfile.ZipFile(archive_path) as zf:
 
     if "McpWireOrchestrator::negotiated_protocol_version" not in handler:
         fail("HTTP handler no longer binds protocol header to negotiated legacy session")
-    if "McpVersionNegotiator::requires_protocol_version_header" not in handler:
+    # Check the declared transport capability, not an Adapter version range.
+    # A new profile must explicitly attest the relaxed legacy-header behavior.
+    relaxed_header = (profile.get("transport_compatibility") or {}).get(
+        "legacy_missing_protocol_header_accepted", False)
+    if type(relaxed_header) is not bool:
+        fail("legacy protocol-header capability must be boolean")
+    if relaxed_header:
+        if not re.search(r"if\s*\(\s*null\s*===\s*\$header_version\s*\)\s*\{\s*return null;", handler):
+            fail("declared missing legacy header acceptance not observed")
+    elif "McpVersionNegotiator::requires_protocol_version_header" not in handler:
         fail("legacy protocol-header policy missing")
 
     # Independently pinned upstream release deliberately collapses WP_Error from a custom
