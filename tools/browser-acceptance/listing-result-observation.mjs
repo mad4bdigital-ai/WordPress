@@ -17,13 +17,21 @@ export function collectListingResults(maxGrids=250){
   const nativePages=integer(grid.getAttribute('data-pages'),1);
   const itemPages=new Set();
   let unmarkedPages=0;
+  const batches=new Map();
   for(const item of children){
    const kind=item.getAttribute('data-mad4b-listing-item-kind');
    const count=integer(item.getAttribute('data-mad4b-listing-loop-count'));
    if(count===null||!['result','static'].includes(kind)){unqualified++;continue;}
    loopCounts.add(count);
    const itemPage=integer(item.getAttribute('data-mad4b-listing-item-page'),1);
-   if(itemPage===null)unmarkedPages++;else itemPages.add(itemPage);
+   let batch=null;
+   if(itemPage===null)unmarkedPages++;
+   else{
+    itemPages.add(itemPage);
+    if(!batches.has(itemPage))batches.set(itemPage,{page:itemPage,counts:new Set(),result_count:0,static_count:0,identity_qualified_count:0,identity_mismatch_count:0});
+    batch=batches.get(itemPage);batch.counts.add(count);
+    if(kind==='result')batch.result_count++;else batch.static_count++;
+   }
 
    if(kind==='result'){
     results++;
@@ -36,6 +44,10 @@ export function collectListingResults(maxGrids=250){
     if(typed&&position!==null&&expectedId!==null&&actualId!==null&&['0','1'].includes(sourceMatch)){
      identityQualified++;
      if(position!==results||expectedId!==actualId||sourceMatch!=='1')identityMismatch++;
+     if(batch){
+      batch.identity_qualified_count++;
+      if(position!==batch.result_count||expectedId!==actualId||sourceMatch!=='1')batch.identity_mismatch_count++;
+     }
     }
    }else staticItems++;
   }
@@ -44,7 +56,8 @@ export function collectListingResults(maxGrids=250){
    result_count:results,static_count:staticItems,unqualified_count:unqualified,
    identity_qualified_count:identityQualified,identity_mismatch_count:identityMismatch,
    page_context:{render_page:renderPage,native_page:nativePage,native_pages:nativePages,
-    item_pages:[...itemPages].sort((a,b)=>a-b),unmarked_items:unmarkedPages},
+    item_pages:[...itemPages].sort((a,b)=>a-b),unmarked_items:unmarkedPages,
+    ...(batches.size<=250?{batches:[...batches.values()].sort((a,b)=>a.page-b.page).map(({counts,...b})=>({...b,loop_count:counts.size===1?[...counts][0]:null,conflicting_loop_counts:counts.size>1}))}:{})},
    empty_marker:grid.classList.contains('jet-listing-not-found')});
  }
  return {contract:'mad4b.listing-result-observation.v1',complete:grids.length<=maxGrids,groups:rows};

@@ -198,6 +198,34 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                     else $page_state='single_page';
                 }
                 $clean['page_context']=array_intersect_key($p,array_flip(['render_page','native_page','native_pages','item_pages','unmarked_items']));
+                if(array_key_exists('batches',$p)){
+                    $batches=$p['batches'];
+                    if(!is_array($batches)||!array_is_list($batches)||count($batches)!==count($pages))return null;
+                    $normalized=[];$results=0;$static=0;
+                    foreach($batches as $i=>$batch){
+                        if(!is_array($batch)||($batch['page']??null)!==$pages[$i])return null;
+                        $b=['page'=>$pages[$i]];
+                        foreach(['result_count','static_count','identity_qualified_count','identity_mismatch_count'] as $k){
+                            if(!is_int($batch[$k]??null)||$batch[$k]<0||$batch[$k]>9007199254740991)return null;
+                            $b[$k]=$batch[$k];
+                        }
+                        if($b['identity_mismatch_count']>$b['identity_qualified_count']||$b['identity_qualified_count']>$b['result_count'])return null;
+                        if(!array_key_exists('loop_count',$batch)||($batch['loop_count']!==null&&(!is_int($batch['loop_count'])||$batch['loop_count']<0||$batch['loop_count']>9007199254740991))||
+                           !is_bool($batch['conflicting_loop_counts']??null)||($batch['conflicting_loop_counts']&&$batch['loop_count']!==null))return null;
+                        $b['loop_count']=$batch['loop_count'];$b['conflicting_loop_counts']=$batch['conflicting_loop_counts'];
+                        $results+=$b['result_count'];$static+=$b['static_count'];
+                        if($results>$clean['result_count']||$static>$clean['static_count'])return null;
+                        // Diagnostic consistency within the observed page only.
+                        // No claim that all fragments are present or belong to the same filter generation.
+                        $status='unknown';
+                        if($raw['settled']&&$b['loop_count']!==null&&!$b['conflicting_loop_counts']&&$p['unmarked_items']===0&&$clean['unqualified_count']===0)
+                            $status=$b['result_count']===$b['loop_count']?'passed':'failed';
+                        $identity=$status==='passed'?($b['identity_mismatch_count']>0?'failed':($b['identity_qualified_count']===$b['result_count']?'passed':'unknown')):'unknown';
+                        $normalized[]=$b+['local_count_status'=>$status,'local_identity_status'=>$identity,'certifies_fragment_scope'=>false];
+                    }
+                    if($results+$static+$p['unmarked_items']!==$clean['result_count']+$clean['static_count'])return null;
+                    $clean['page_context']['batches']=$normalized;
+                }
             }
             $clean['page_context_state']=$page_state;
             $status='unknown';
