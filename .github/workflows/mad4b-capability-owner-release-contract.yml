@@ -45,7 +45,7 @@ jobs:
         run: python -m unittest discover -s ops/company-code-release-v1/tests -p "test_architecture_*.py" -v
       - name: Company policy capability provider regression
         run: |
-          for mode in inactive canonical-first platform-first partial external late-inactive late-canonical; do
+          for mode in inactive canonical-first platform-first partial external late-inactive late-canonical missing; do
             php tests/mad4b-company-policy-provider-hermetic.php "$mode" || exit 1
           done
       - name: Shared local media owner handoff

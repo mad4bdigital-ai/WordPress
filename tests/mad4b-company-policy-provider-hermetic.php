@@ -1,9 +1,11 @@
 <?php
 /** Exercise source modules, not copies or a payment execution environment. */
 define('ABSPATH',__DIR__);
-define('WP_PLUGIN_DIR',dirname(__DIR__).'/wp-content/plugins');
 $mode=$argv[1]??'inactive';
-if(!in_array($mode,['inactive','canonical-first','platform-first','partial','external','late-inactive','late-canonical'],true))exit(2);
+$source_plugins=dirname(__DIR__).'/wp-content/plugins';
+$missing_root=sys_get_temp_dir().'/mad4b-policy-absent-'.bin2hex(random_bytes(12));
+define('WP_PLUGIN_DIR',$mode==='missing'?$missing_root:$source_plugins);
+if(!in_array($mode,['inactive','canonical-first','platform-first','partial','external','late-inactive','late-canonical','missing'],true))exit(2);
 $hooks=[];$shortcodes=[];$events=[];$writes=0;$did=[];
 function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$hook][$priority][]=$cb;}
 function add_shortcode($name,$cb){$GLOBALS['shortcodes'][$name][]=$cb;}
@@ -20,7 +22,7 @@ function sanitize_key($v){return strtolower($v);}
 function shortcode_atts($defaults,$attributes,$tag=''){return array_replace($defaults,$attributes);}
 function update_option(...$args){$GLOBALS['writes']++;throw new RuntimeException('unexpected write');}
 function check($ok,$why){if(!$ok)throw new RuntimeException($why);}
-$platform=WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/mad4b-company-policy-library.php';
+$platform=$source_plugins.'/mad4b-platform/modules/operations/mad4b-company-policy-library.php';
 $canonical=WP_PLUGIN_DIR.'/commerce-composition/includes/CompanyPolicyLibrary.php';
 $core=WP_PLUGIN_DIR.'/commerce-composition/includes/CompanyPolicyLibraryCore.php';
 $advance=WP_PLUGIN_DIR.'/commerce-composition/includes/RequestAdvancePayments.php';
@@ -32,6 +34,17 @@ if($mode==='platform-first'){require $canonical;require $advance;}
 if($mode==='partial')require $canonical;
 if($mode==='inactive')check(!class_exists('MAD4B_Customer_Policy_Control',false),'inactive installed provider was loaded');
 if(!str_starts_with($mode,'late-')){do_action('plugins_loaded');do_action('plugins_loaded');}
+if($mode==='missing'){
+    check(!class_exists('MAD4B_Customer_Policy_Control',false)&&!function_exists('mad4b_company_policy_html'),'absent canonical owner must not synthesize a fallback');
+    check(!$shortcodes&&!isset($hooks['rest_api_init'])&&!isset($hooks['save_post'])&&!isset($hooks['init']),'missing dependency registers no policy controls');
+    $diagnostics=array_values(array_filter($events,static fn($e)=>$e[0]==='mad4b/company_policy_library/hold'));
+    check(count($diagnostics)===1,'one idempotent dependency hold');
+    $hold=$diagnostics[0][1][0];
+    check($hold['contract']==='mad4b.company-policy-library.missing-dependency.v1'&&$hold['site_data_mutated']===false,'nonmutating hold contract');
+    check($hold['missing_dependencies']===['CompanyPolicyLibraryCore.php','LifecycleAccess.php','CompanyLegalRules.php'],'exact missing canonical dependency inventory');
+    check($writes===0,'no writes');
+    echo "PASS $mode\n";exit;
+}
 check(count($shortcodes['mad4b_company_policy']??[])===1,'single shortcode owner');
 if(in_array($mode,['canonical-first','platform-first','partial','late-canonical'],true)){
     check((new ReflectionFunction('mad4b_company_policy_html'))->getFileName()===$core,'canonical implementation');
