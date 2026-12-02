@@ -3,7 +3,7 @@
 define('ABSPATH', __DIR__);
 function wp_parse_url($url) { return parse_url($url); }
 function add_action(...$args) {}
-$source = file_get_contents(getenv('MAD4B_TEST_FIRECRAWL_SOURCE') ?: __DIR__ . '/../wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php');
+$source = file_get_contents(getenv('MAD4B_TEST_FIRECRAWL_SOURCE') ?: __DIR__ . '/../wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-firecrawl.php');
 $cases = [
  'default'=>[null,'http://gateway:8080'],
  'https'=>['https://providers.example.com','https://providers.example.com'],

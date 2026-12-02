@@ -236,11 +236,15 @@ require_once __DIR__.'/../includes/Diagnostics/InventoryProfilePlanner.php';
 $plannerClass=new ReflectionClass('ETG\DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner');
 $planner=$plannerClass->newInstanceWithoutConstructor();
 $role=$plannerClass->getMethod('suggestedRole');
+// PHP before 8.1 requires explicit Reflection access to private methods.
+if(PHP_VERSION_ID<80100)$role->setAccessible(true);
 check($role->invoke($planner,'destinations')==='location','canonical destination inventory role');
 check($role->invoke($planner,'location_jet')==='location_jet','retired geography has no implicit travel role');
 $builderClass=new ReflectionClass('ETG\DynamicFilterSEOBridge\Context\FilterContextBuilder');
 $builder=$builderClass->newInstanceWithoutConstructor();
 $role=$builderClass->getMethod('roleForTaxonomy');
+// PHP before 8.1 requires explicit Reflection access to private methods.
+if(PHP_VERSION_ID<80100)$role->setAccessible(true);
 check($role->invoke($builder,'destinations',['composition_mode'=>'travel'])==='location','canonical destination context role');
 check($role->invoke($builder,'location_jet',['composition_mode'=>'travel'])==='location_jet','no implicit legacy context role');
 check($role->invoke($builder,'property_city',['taxonomy_rules'=>['property_city'=>['role'=>'location']]])==='location','explicit generic taxonomy remains supported');
