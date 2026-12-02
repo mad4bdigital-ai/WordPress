@@ -19,6 +19,27 @@ foreach ($significant as $i => $t) {
         $route = $significant[$i+4] ?? null;
         $extra['route'] = $literal && $next === ',' && is_array($route) && $route[0] === T_CONSTANT_ENCAPSED_STRING && ($significant[$i+5] ?? null) === ',' ? substr($route[1],1,-1) : null;
         $extra['method_resolution'] = 'UNRESOLVED';
+        $extra['methods'] = [];
+        // Resolve only a direct literal methods field in a single endpoint array.
+        if (($significant[$i+6] ?? null) === '[') {
+            $depth = 1; $fields = 0; $methods = []; $ambiguous = false;
+            for ($j=$i+7; isset($significant[$j]) && $depth>0; $j++) {
+                $v=$significant[$j];
+                if ($depth===1 && is_array($v) && $v[0]===T_ELLIPSIS) $ambiguous=true;
+                if ($depth===1 && is_array($v) && $v[0]===T_CONSTANT_ENCAPSED_STRING && substr($v[1],1,-1)==='methods' && is_array($significant[$j+1]??null) && $significant[$j+1][0]===T_DOUBLE_ARROW) {
+                    $fields++; $m=$significant[$j+2]??null;
+                    if (is_array($m) && $m[0]===T_CONSTANT_ENCAPSED_STRING && in_array($significant[$j+3]??null,[',',']'],true)) {
+                        $methods=preg_split('/\s*,\s*/',strtoupper(substr($m[1],1,-1)));
+                    } else $ambiguous=true;
+                }
+                if (in_array($v,['[','(','{'],true)) $depth++;
+                if (in_array($v,[']',')','}'],true)) $depth--;
+            }
+            if (!$ambiguous && $fields===1 && $methods && !array_diff($methods,['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'])) {
+                $extra['methods']=array_values(array_unique($methods));
+                $extra['method_resolution']='LEXICAL_LITERAL';
+            }
+        }
     }
     $evidence[] = $extra + ['operation'=>$name,'edge'=>$operations[$name],'line'=>$t[2],'literal'=>$literal ? substr($arg[1],1,-1) : null,'resolution'=>$literal ? 'LEXICAL_LITERAL' : 'UNRESOLVED_DYNAMIC'];
 }
