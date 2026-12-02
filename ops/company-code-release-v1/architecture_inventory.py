@@ -273,10 +273,20 @@ def callable_test_candidates(delta, tests):
             or tests.get('source_commit') != delta.get('exact_head_sha')):
         raise ValueError('TEST_INVENTORY_REVISION_MISMATCH')
     calls = {}
+    hook_emissions = []
     for f in tests['files']:
         local = {r['literal'] for r in f['observations'] if r['operation'] in
                  ('php_method_definition','php_function_definition')}
         for row in f['observations']:
+            if (row['operation']=='php_callable_site' and row.get('call_kind')=='EMISSION'
+                    and row.get('native_api_candidate') is True and row.get('hook')
+                    and row.get('hook_kind') in ('do_action','apply_filters')):
+                # Mock dispatch functions are common in hermetic tests. Record
+                # the event, but do not infer native callback dispatch from it.
+                hook_emissions.append({'test_path':f['path'],'test_blob':f['blob'],
+                    'line':row['line'],'caller':row.get('caller'),'hook':row['hook'],
+                    'hook_kind':row['hook_kind'],'local_dispatch_defined':row['hook_kind'] in local,
+                    'local_definitions':sorted(local),'executed':False,'assertion_verified':False})
             if row['operation'] not in ('php_callable_site','php_top_level_call'):
                 continue
             if row.get('call_kind') not in ('METHOD','FUNCTION') or not row.get('literal'):
@@ -311,6 +321,7 @@ def callable_test_candidates(delta, tests):
             'base_sha':delta['base_sha'],'exact_head_sha':delta['exact_head_sha'],
             'test_files_examined':len(tests['files']), 'test_extraction_gaps':tests['gaps'],
             'entry_candidates':[{'symbol':symbol,**entry} for symbol in sorted(calls) for entry in calls[symbol]],
+            'hook_emission_candidates':hook_emissions,
             'source_extraction_gaps':delta['base_gaps']+delta['head_gaps'],
             'items':items,'authorizing':False,'behavior_coverage_verified':False}
 
@@ -343,12 +354,38 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             # Deterministic first call site, not an assertion of branch execution.
             if target not in edges[caller] or receipt['line']<edges[caller][target]['line']:
                 edges[caller][target]=receipt
+    # Hook registration is not invocation. Pair exact literal events with
+    # registered callback candidates; keep a distinct evidence lane.
+    registrations=defaultdict(list)
+    for f in runtime['files']:
+        local={r['literal'] for r in f['observations'] if r['operation']=='php_function_definition'}
+        for row in f['observations']:
+            if (row['operation']!='php_callable_site' or row.get('call_kind')!='SUBSCRIPTION'
+                    or row.get('native_api_candidate') is not True or not row.get('hook')
+                    or row.get('hook_kind') not in ('add_action','add_filter')
+                    or row.get('hook_kind') in local or row.get('literal') not in unique):
+                continue
+            kind='do_action' if row['hook_kind']=='add_action' else 'apply_filters'
+            registrations[(kind,row['hook'])].append({'symbol':row['literal'],'path':f['path'],
+                'blob':f['blob'],'line':row['line'],'registrar':row.get('caller'),
+                'hook':row['hook'],'registration_kind':row['hook_kind']})
+    hook_seeds=[];hook_seed_truncated=False
+    for event in report.get('hook_emission_candidates',[]):
+        if event['local_dispatch_defined']:continue
+        for registration in registrations.get((event['hook_kind'],event['hook']),[]):
+            if registration['symbol'] in event['local_definitions']:continue
+            if len(hook_seeds)>=max_visits:
+                hook_seed_truncated=True;break
+            hook_seeds.append({'symbol':registration['symbol'],'test_path':event['test_path'],
+                'test_blob':event['test_blob'],'line':event['line'],'caller':event['caller'],
+                'kind':'HOOK_DISPATCH_CANDIDATE','registration':registration,
+                'hook_kind':event['hook_kind'],'executed':False,'assertion_verified':False})
     # Seed from all discovered explicit calls, including unchanged entry points.
-    seeds=report.get('entry_candidates',[])
+    seeds=report.get('entry_candidates',[])+hook_seeds
     targets={(r['source_path'],r['symbol']):r for r in report['items']
              if r['change'] not in ('REMOVED','UNRESOLVED_SYMBOL') and
                 unique.get(r['symbol'])==(r['source_path'],r['source_blob'])}
-    found=defaultdict(list);visits=0;truncated=False
+    found=defaultdict(list);hook_found=defaultdict(list);visits=0;truncated=hook_seed_truncated
     for seed in seeds:
         entry=seed['symbol']
         if entry not in unique:
@@ -360,9 +397,11 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
                 truncated=True;break
             current,chain=queue.popleft();visits+=1
             key=(unique[current][0],current)
-            if chain and key in targets:
-                if len(found[key])<100:
-                    found[key].append({'entry':seed,'chain':chain,'executed':False,'assertion_verified':False})
+            is_hook=seed.get('kind')=='HOOK_DISPATCH_CANDIDATE'
+            if (chain or is_hook) and key in targets:
+                lane=hook_found if is_hook else found
+                if len(lane[key])<100:
+                    lane[key].append({'entry':seed,'chain':chain,'executed':False,'assertion_verified':False})
                 else:
                     truncated=True
             for target,edge in sorted(edges[current].items()):
@@ -374,6 +413,9 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
     for row in report['items']:
         candidates=found.get((row['source_path'],row['symbol']),[])
         row['transitive_candidates']=candidates
+        row['hook_candidates']=hook_found.get((row['source_path'],row['symbol']),[])
+        if row['state']=='NO_DIRECT_CALL_DISCOVERED' and row['hook_candidates']:
+            row['state']='HOOK_DISPATCH_CANDIDATE'
         if row['state']=='NO_DIRECT_CALL_DISCOVERED' and candidates:
             row['state']='TRANSITIVE_CALL_CANDIDATE'
         # Focused scope cannot prove globally unique ownership.
@@ -381,7 +423,9 @@ def transitive_test_candidates(report, runtime, *, max_depth=12, max_visits=5000
             row['state']='OWNER_OR_REMOVAL_REVIEW_REQUIRED'
     report['transitive_analysis']={'runtime_files_examined':len(runtime['files']),
         'runtime_extraction_gaps':runtime['gaps'],'lexical_edges':sum(map(len,edges.values())),
-        'entry_candidates':len(seeds),'visits':visits,'max_depth':max_depth,'max_visits':max_visits,
+        'entry_candidates':len(seeds),'hook_registration_candidates':sum(map(len,registrations.values())),
+        'hook_emission_candidates':len(report.get('hook_emission_candidates',[])),
+        'hook_dispatch_seeds':len(hook_seeds),'visits':visits,'max_depth':max_depth,'max_visits':max_visits,
         'truncated':truncated,'coverage_complete':False,'ownership_certified':False}
     return report
 

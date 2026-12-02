@@ -164,4 +164,33 @@ class InventoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.transitive_test_candidates(report(),{**runtime,'source_commit':'e'*40})
 
+    def test_hook_dispatch_candidates_native_literals_and_mock_denial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/hooks.php'
+            f=root/path;f.parent.mkdir(parents=True)
+            f.write_text('<?php class A { static function run(){return self::helper();} static function helper(){return 1;} static function filter(){return 2;} static function idle(){return 3;} } add_action("fixture", [A::class,"run"]); add_filter("fixture",[A::class,"filter"]); add_action("unused",[A::class,"idle"]);')
+            git('add','.');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            f.write_text(f.read_text().replace('return 1','return 4').replace('return 2','return 5').replace('return 3','return 6'))
+            (root/'tests').mkdir()
+            (root/'tests/native.php').write_text('<?php do_action("fixture"); $s="apply_filters"; do_action($dynamic);')
+            (root/'tests/mock.php').write_text('<?php function do_action($hook){} do_action("unused");')
+            git('add','.');git('commit','-qm','head');head=git('rev-parse','HEAD')
+            runtime=module.inventory(root,head,paths=[path])
+            delta=module.callable_delta(module.inventory(root,base,paths=[path]),runtime)
+            tests=module.inventory(root,head,paths=['tests/native.php','tests/mock.php'],test_scope=True)
+            report=module.transitive_test_candidates(module.callable_test_candidates(delta,tests),runtime)
+            rows={r['symbol']:r for r in report['items']}
+            self.assertEqual(rows['a::helper']['state'],'HOOK_DISPATCH_CANDIDATE')
+            receipt=rows['a::helper']['hook_candidates'][0]
+            self.assertEqual(receipt['entry']['registration']['symbol'],'a::run')
+            self.assertEqual(receipt['entry']['test_path'],'tests/native.php')
+            self.assertEqual(receipt['chain'][0]['callee'],'a::helper')
+            self.assertFalse(receipt['assertion_verified'])
+            self.assertEqual(rows['a::filter']['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertEqual(rows['a::idle']['state'],'NO_DIRECT_CALL_DISCOVERED')
+            self.assertFalse(report['behavior_coverage_verified'])
+
 if __name__=='__main__': unittest.main()

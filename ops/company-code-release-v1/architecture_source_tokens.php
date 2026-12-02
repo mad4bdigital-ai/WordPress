@@ -456,7 +456,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                 }
             }elseif(!$firstClass&&!in_array($prevType,[T_FUNCTION,T_NEW,T_FN],true)&&
                 !($text($prev)==='&'&&is_array($tokens[$i-2]??null)&&$tokens[$i-2][0]===T_FUNCTION)){
-                if(in_array($name,['add_action','add_filter'],true)&&in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)){
+                if(in_array($name,['add_action','add_filter'],true)&&$resolveName($t,'function')===$name&&($caller!==null||!$scopes)){
                     $args=architecture_split($tokens,')',$i+2);
                     $hook=isset($args[0])?architecture_literal($args[0]):null;
                     $cb=$args[1]??[];$target=architecture_literal($cb);
@@ -476,7 +476,11 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                             }
                         }
                     }
-                    $site($t[2],$caller,'SUBSCRIPTION',$target,['hook'=>$hook,'hook_kind'=>$name]);
+                    $site($t[2],$caller,'SUBSCRIPTION',$target,['hook'=>$hook,'hook_kind'=>$name,'native_api_candidate'=>true]);
+                }
+                if(!$scopes&&in_array($name,['do_action','apply_filters'],true)&&$resolveName($t,'function')===$name){
+                    $args=architecture_split($tokens,')',$i+2);
+                    $site($t[2],null,'EMISSION',$name,['hook'=>isset($args[0])?architecture_literal($args[0]):null,'hook_kind'=>$name,'native_api_candidate'=>true]);
                 }
                 if(!$scopes&&($topTarget=$resolveName($t,'function'))!==null)
                     $emit('php_top_level_call','CALLABLE_CANDIDATE',$t[2],$topTarget,['call_kind'=>'FUNCTION']);
@@ -499,10 +503,11 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                         $site($t[2],$caller,$indirect!==null?'INDIRECT':'UNRESOLVED',$indirect,['reason'=>$indirect===null?'DYNAMIC_CALLBACK':null]);
                     }
 
-                    if(in_array($name,['do_action','apply_filters'],true)&&in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)){
+                    if(in_array($name,['do_action','apply_filters'],true)&&$target===$name){
                         $args=architecture_split($tokens,')',$i+2);
                         $extra['hook']=isset($args[0])?architecture_literal($args[0]):null;
                         $extra['hook_kind']=$name;
+                        $extra['native_api_candidate']=true;
                         $site($t[2],$caller,'EMISSION',$target,$extra);
                     }else $site($t[2],$caller,$target!==null?'FUNCTION':'UNRESOLVED',$target,$extra);
                 }
