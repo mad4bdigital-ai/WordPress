@@ -163,7 +163,8 @@ final class MAD4B_Hub_Field_Fusion_V1 {
         if($field==='source_url')return get_post_meta($hubId,'_mad4b_hub_import_source_url',true);
         if($field==='source_slug')return get_post_meta($hubId,'_mad4b_hub_import_source_slug',true);
         if($field==='source_wpml_trid')return get_post_meta($hubId,'_mad4b_hub_import_translation_trid',true);
-        if($field==='taxonomy_refs')return get_post_meta($hubId,'_mad4b_hub_import_taxonomy_refs',true);
+        if($field==='taxonomy_refs')return class_exists('MAD4B_Hub_Source_Import_V1')?
+            MAD4B_Hub_Source_Import_V1::operational_taxonomy_refs((int)$hubId,(string)get_post_meta($hubId,'_mad4b_hub_import_type',true)):[];
         $facts=get_post_meta($hubId,'_mad4b_hub_import_identity_facts',true);
         if(is_array($facts)&&array_key_exists($field,$facts))return $facts[$field];
         $custom=get_post_meta($hubId,'_mad4b_hub_import_source_metadata',true);
