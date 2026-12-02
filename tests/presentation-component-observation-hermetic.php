@@ -263,3 +263,19 @@ expect($c::normalize_component_observation($index)['filter_indexer']['complete']
 $index['component_instances']['filter_indexer']['pending_filters']=1;
 expect($c::normalize_component_observation($index)===null,'pending-only filter cannot have observed counts');
 echo "PRESENTATION_FILTER_INDEXER: PASS applied counter parity, privacy and inconsistent receipts\n";
+
+$rules=$packet;
+$rules['component_instances']['filter_indexer_rules']=['contract'=>'mad4b.filter-indexer-rules.v1','complete'=>true,
+ 'filters'=>1,'items'=>3,'matched'=>3,'mismatched'=>0,'unresolved'=>0,'pending_filters'=>0,'unresolved_filters'=>0];
+$rules['checks'][]=array_replace($rules['checks'][0],['channel'=>'filter','kind'=>'native_indexed_rule_parity','component'=>'page','status'=>'passed']);
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect($rr['complete']&&$rr['status']==='passed','native rule marker parity accepted independently');
+$rules['component_instances']['filter_indexer_rules']['matched']=2;
+$rules['component_instances']['filter_indexer_rules']['mismatched']=1;
+$rr=$c::normalize_component_observation($rules)['filter_indexer_rules'];
+expect(!$rr['complete']&&$rr['status']==='failed','hidden or disabled marker drift rejects pass');
+$rules['checks'][1]['status']='failed';
+expect($c::normalize_component_observation($rules)['filter_indexer_rules']['complete'],'rule mismatch retained');
+$rules['component_instances']['filter_indexer_rules']['contract']='mad4b.filter-indexer-observation.v1';
+expect($c::normalize_component_observation($rules)===null,'counter receipt cannot substitute rule receipt');
+echo "PRESENTATION_FILTER_RULES: PASS independent rule marker evidence and invalid contract rejection\n";
