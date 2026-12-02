@@ -622,7 +622,7 @@ jobs:
               '.github/workflows/mad4b-local-oauth-standalone.yml': [
                   'Local OAuth standalone contract',
                   'Local OAuth runtime (latest / PHP 8.3 / bundled-0.6.1)',
-                  'Local OAuth runtime (latest / PHP 8.3 / target-0.7.0)',
+                  'Local OAuth runtime (latest / PHP 8.3 / target-latest-certified)',
                   'Local OAuth runtime (6.9 / PHP 7.4 / bundled-0.6.1)',
               ],
           }
@@ -777,7 +777,7 @@ jobs:
               'OAuth bridge runtime (latest)',
               'Local OAuth standalone contract',
               'Local OAuth runtime (latest / PHP 8.3 / bundled-0.6.1)',
-              'Local OAuth runtime (latest / PHP 8.3 / target-0.7.0)',
+              'Local OAuth runtime (latest / PHP 8.3 / target-latest-certified)',
               'Local OAuth runtime (6.9 / PHP 7.4 / bundled-0.6.1)',
               schema_check,
               'Repository governance policy',
