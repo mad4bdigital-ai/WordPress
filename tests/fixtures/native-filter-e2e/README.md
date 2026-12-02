@@ -46,3 +46,27 @@ isolated network with MAD4B_ISOLATED_NATIVE_FIXTURE=1 to verify native
 supersession: the old server response is held back, the actual browser
 request is cancelled, and the newer native response is correlated. The
 test does not simulate a successful stale response overwriting the DOM.
+
+## Composite taxonomy, numeric range and multiple providers
+
+After the base fixture is seeded, run the following once against the
+same isolated database (the second fixture assigns synthetic categories
+and numeric metadata to the five fixture posts):
+
+```sh
+MAD4B_ISOLATED_NATIVE_FIXTURE=1 php /path/to/seed-composite.php seed-ids.json > composite-ids.json
+```
+
+Run `tools/browser-acceptance/test-native-filter-composite-e2e.mjs` with
+`MAD4B_ISOLATED_NATIVE_FIXTURE=1` and
+`MAD4B_FIXTURE_COMPOSITE_MANIFEST` pointing to that manifest.
+The test exercises visible native controls, validates exact public IDs
+and ordering, verifies parent term inheritance and taxonomy/range
+intersection, checks both listing providers independently, and holds
+a real secondary response while the primary request completes. Only
+the two fixture provider keys and the native filter AJAX action are
+allowed by this dedicated browser test.
+
+Coverage refers to observed provider scopes, not every possible filter
+combination or all providers on an arbitrary page. Neither production
+network authorization nor WPML/WooCommerce behavior is certified.
