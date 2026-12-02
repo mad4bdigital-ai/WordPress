@@ -2011,6 +2011,25 @@ class CodeReleaseTests(unittest.TestCase):
 
 
 class NativeLoaderCatalogClosureTests(unittest.TestCase):
+    def test_native_contact_details_exact_component(self):
+        root = MODULE.parents[2]
+        catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())
+        component = next(c for c in catalog["components"]
+                         if c["id"] == "mad4b-platform-native-contact-details-owner")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".native-details-fixture-") as temporary:
+            fixture = Path(temporary)
+            test = "tests/mad4b-native-contact-details-hermetic.php"
+            for path in component["files"] + [test]:
+                target = fixture / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                local = root / path
+                target.write_bytes(local.read_bytes() if local.is_file() else
+                    subprocess.check_output(["git", "-C", str(root), "show", "HEAD:" + path]))
+            for case in ("native", "existing", "legacy"):
+                result = subprocess.run(["php", str(fixture / test), case], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("PASS " + case, result.stdout)
+
     def test_native_contact_delivery_exact_component(self):
         root = MODULE.parents[2]
         catalog = json.loads((MODULE.parent / "catalog/mad4b-release-components.json").read_text())

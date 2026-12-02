@@ -219,6 +219,15 @@
       "capabilities": [
         "native-presentation-module-owner"
       ]
+    },
+    {
+      "id": "mad4b-platform-native-contact-details-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/contact/public-details.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
     }
   ]
 }

@@ -51,3 +51,10 @@ add_action('plugins_loaded',static function():void{
     require_once $loader;
     MAD4B_Native_Contact_Delivery_Loader_V1::boot();
 },33);
+
+// Public contact details are independent of the operational mail owner.
+add_action('plugins_loaded',static function():void{
+    $module=__DIR__.'/modules/presentation/contact/public-details.php';
+    if(is_readable($module)&&!class_exists('MAD4B_Native_Contact_Details_V1',false))
+        require_once $module;
+},34);
