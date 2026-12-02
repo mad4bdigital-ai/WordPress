@@ -270,3 +270,20 @@ class LegacyFileRetirementTest(unittest.TestCase):
         for edge in graph['edges']:
             if edge['source']==native and edge['target']=='php_function:shared':edge['evidence']['callable_token_sha256']='a'*64
         self.assertEqual(shared()['peer_match_basis'],{native:'EXACT_CALLABLE_TOKENS'})
+
+    def test_type_matching_detects_property_or_parent_drift(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for e in graph['edges']:
+            if e['target']==native and e['relation']=='CONTAINS':e['evidence']['blob']='different'
+        for file,digest in ((old,'a'),(native,'b')):
+            graph['edges'].append({'source':file,'target':'php_class:owner','relation':'DEFINES_SYMBOL','evidence':{'type_token_sha256':digest*64,'type_rename_token_sha256':digest*64}})
+        graph['edges'].append({'source':native,'target':'php_class:renamed','relation':'DEFINES_SYMBOL','evidence':{'type_token_sha256':'c'*64,'type_rename_token_sha256':'a'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def row():
+            f=next(x for x in m.review_legacy_file_retirement(graph,own)['files'] if x['source_file']==old)
+            return next(x for x in f['responsibilities'] if x['resource']=='php_class:owner')
+        self.assertEqual(row()['native_peer_candidates'],[])
+        self.assertEqual(row()['renamed_type_candidates'][0]['symbol'],'php_class:renamed')
+        for e in graph['edges']:
+            if e['source']==native and e['target']=='php_class:owner':e['evidence']['type_token_sha256']='a'*64
+        self.assertEqual(row()['peer_match_basis'],{native:'EXACT_TYPE_TOKENS'})

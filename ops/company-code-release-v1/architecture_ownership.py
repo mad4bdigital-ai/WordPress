@@ -380,7 +380,7 @@ def review_legacy_file_retirement(graph, ownership):
         return any(p.lower() in ('test','tests','fixtures','__tests__') for p in parts[start:-1])
     meta = {}; effects = defaultdict(lambda: defaultdict(set))
     providers = defaultdict(set); consumers = defaultdict(set)
-    incoming = defaultdict(set); packages = defaultdict(set); callable_hashes=defaultdict(list)
+    incoming = defaultdict(set); packages = defaultdict(set); callable_hashes=defaultdict(list); type_hashes=defaultdict(list)
     for e in graph['edges']:
         a, b, rel = e['source'], e['target'], e['relation']
         evidence = e.get('evidence', {})
@@ -395,6 +395,8 @@ def review_legacy_file_retirement(graph, ownership):
             effects[a][role].add(b)
             if rel=='DEFINES_SYMBOL' and b.startswith(('php_function:','php_method:')):
                 callable_hashes[(a,b)].append((evidence.get('callable_token_sha256'),evidence.get('callable_rename_token_sha256')))
+            if rel=='DEFINES_SYMBOL' and b.startswith(('php_class:','php_interface:','php_trait:','php_enum:')):
+                type_hashes[(a,b)].append((evidence.get('type_token_sha256'),evidence.get('type_rename_token_sha256')))
             if role in ('implementation','registration','data_write','subscription','emission'):
                 providers[(b,role)].add(a)
             if role in ('call','consumption','data_read','subscription'):
@@ -437,10 +439,10 @@ def review_legacy_file_retirement(graph, ownership):
     def digest(value):
         return isinstance(value,str) and re.fullmatch(r'[0-9a-f]{64}',value) is not None
     def single_hash(file,resource,index):
-        values=callable_hashes.get((file,resource),[])
+        values=(callable_hashes if resource.startswith(('php_function:','php_method:')) else type_hashes).get((file,resource),[])
         return values[0][index] if len(values)==1 and digest(values[0][index]) else None
     renamed_index=defaultdict(list)
-    for file,resource in callable_hashes:
+    for file,resource in set(callable_hashes)|set(type_hashes):
         fp=single_hash(file,resource,1)
         if fp and native_peer(file):renamed_index[(resource.split(':',1)[0],fp)].append((file,resource))
     def rename_candidates(file,resource):
@@ -450,9 +452,11 @@ def review_legacy_file_retirement(graph, ownership):
                  'requires_reference_and_context_review':True} for p,r in sorted(renamed_index[(resource.split(':',1)[0],fp)]) if r!=resource]
     def peer_basis(file, peer, resource, role):
         if meta[file]['blob'] and meta[file]['blob']==meta[peer]['blob']:return 'IDENTICAL_SOURCE_BLOB'
-        if role=='implementation' and resource.startswith(('php_function:','php_class:','php_method:')):
+        if role=='implementation' and resource.startswith(('php_function:','php_class:','php_method:','php_interface:','php_trait:','php_enum:')):
             x,y=single_hash(file,resource,0),single_hash(peer,resource,0)
-            if x and y:return 'EXACT_CALLABLE_TOKENS' if x==y else None
+            if x and y:
+                if x!=y:return None
+                return 'EXACT_CALLABLE_TOKENS' if resource.startswith(('php_function:','php_method:')) else 'EXACT_TYPE_TOKENS'
             return 'SYMBOL_IDENTITY'
         if role=='subscription':
             a=callback_identity(file,resource);b=callback_identity(peer,resource)
@@ -475,7 +479,8 @@ def review_legacy_file_retirement(graph, ownership):
                 responsibilities.append({'resource':resource,'role':role,'native_peer_candidates':peers,
                     'declared_owners':claims.get(resource,{}),'consumer_candidates':callers,
                     'peer_match_basis':matches,'shared_surface_only_count':len(shared)-len(peers),
-                    'renamed_callable_candidates':rename_candidates(file,resource) if role=='implementation' else []})
+                    'renamed_callable_candidates':rename_candidates(file,resource) if role=='implementation' and resource.startswith(('php_function:','php_method:')) else [],
+                    'renamed_type_candidates':rename_candidates(file,resource) if role=='implementation' and resource.startswith(('php_class:','php_interface:','php_trait:','php_enum:')) else []})
         blockers={'RUNTIME_LOAD_ORDER_UNVERIFIED','FUNCTIONAL_PARITY_UNVERIFIED','PACKAGE_PARITY_UNVERIFIED',
                   'DYNAMIC_DEPENDENCIES_UNVERIFIED','RETIREMENT_NOT_AUTHORIZED'}
         if unique: blockers.add('RESPONSIBILITIES_WITHOUT_NATIVE_PEER')

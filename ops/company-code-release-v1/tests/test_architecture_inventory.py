@@ -462,4 +462,20 @@ class RenameFingerprintTest(unittest.TestCase):
         e=next(e for e in graph['edges'] if e['relation']=='DEFINES_SYMBOL' and e['target']=='php_function:old')
         self.assertEqual(e['evidence'][key],a[key])
 
+    def test_type_fingerprint_keeps_structure_and_parent(self):
+        import json
+        tokenizer=pathlib.Path(module.__file__).with_name('architecture_source_tokens.php')
+        source=b'<?php final class Old extends Base {private int $x=1; public function get():int{return $this->x;}} final class Newer extends Base {private int $x=1; public function get():int{return $this->x;}} final class Changed extends Base {private int $x=2; public function get():int{return $this->x;}} final class Other extends Different {private int $x=1; public function get():int{return $this->x;}} interface Shape {public function area():int;} trait Shared {public function get():int{return 1;}} enum Mode:string {case A="a";}'
+        rows=json.loads(subprocess.check_output(['php',str(tokenizer)],input=source))['evidence']
+        defs={r['literal']:r for r in rows if r['operation']=='php_class_definition'}
+        key='type_rename_token_sha256'
+        self.assertEqual(defs['old'][key],defs['newer'][key])
+        self.assertNotEqual(defs['old'][key],defs['changed'][key]);self.assertNotEqual(defs['old'][key],defs['other'][key])
+        self.assertNotEqual(defs['old']['type_token_sha256'],defs['newer']['type_token_sha256'])
+        for name in ('shape','shared','mode'):self.assertIn('type_token_sha256',defs[name])
+        from architecture_graph import build_graph
+        graph=build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':'wp-content/plugins/example/main.php','placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows}]},{'components':[]})
+        edge=next(e for e in graph['edges'] if e['relation']=='DEFINES_SYMBOL' and e['target']=='php_class:old')
+        self.assertEqual(edge['evidence'][key],defs['old'][key])
+
 if __name__=='__main__': unittest.main()
