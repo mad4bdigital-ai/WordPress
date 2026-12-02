@@ -33,6 +33,32 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed source-owned, isolated PHP fixtures (no live WordPress bootstrap).
+    'tests/firecrawl-control-plane-bridge-test.php',
+    'tests/firecrawl-external-discovery-test.php',
+    'tests/firecrawl-owner-handoff-test.php',
+    'tests/firecrawl-provider-routing-test.php',
+    'tests/firecrawl-research-workflow-test.php',
+    'tests/native-principal-and-lease-diagnostic-hermetic.php',
+    'tests/presentation-native-index-cache-impact-hermetic.php',
+    'tests/presentation-native-index-calculation-hermetic.php',
+    'tests/presentation-native-index-filter-consumers-hermetic.php',
+    'tests/presentation-native-index-fixture-executor-hermetic.php',
+    'tests/presentation-native-index-reconciliation-hermetic.php',
+    'tests/presentation-native-policy-contracts-hermetic.php',
+    'tests/presentation-recheck-native-events-hermetic.php',
+    'tests/presentation-responsive-adapter-hermetic.php',
+    'tests/presentation-transitive-document-dependencies-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/capability-first-mcp-adapter-gate-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/content-job-transaction-fault-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/mcp-runtime-recovery-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-admin-preflight-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-runtime.php',
     # Hermetic Firecrawl fixtures: synthetic WordPress options/permissions and HTTP
     # responses only. No real provider requests, database writes or site grants.
     "tests/firecrawl-unregistered-site-status-test.php",
@@ -687,6 +713,70 @@ def trusted_wordpress_readback(test, stdout):
     return False
 
 
+# Exact reviewed fixtures requiring native PHP assertions and source-owned receipts.
+ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
+    'tests/firecrawl-control-plane-bridge-test.php',
+    'tests/firecrawl-provider-routing-test.php',
+    'tests/firecrawl-research-workflow-test.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-admin-preflight-runtime.php',
+))
+
+EXACT_STANDALONE_RECEIPTS = {
+    'tests/firecrawl-external-discovery-test.php': (
+        'available PASS',
+        'enrollment_available PASS',
+        'registration_required PASS',
+        'credential_issued PASS',
+    ),
+    'tests/presentation-native-index-cache-impact-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_FULL_SCOPE: PASS native global definitions, unaffected rows, source drift, stale plans, custom writers and unresolved metadata',
+        'PRESENTATION_NATIVE_INDEX_READBACK: PASS exact row and numeric projection, stale source and duplicates',
+        'PRESENTATION_NATIVE_INDEX_CACHE_IMPACT: PASS prior membership, verified readback gate, missing graph and dependency budgets',
+        'PRESENTATION_NATIVE_INDEX_GRAPH_HANDOFF: PASS existing census, zero matches, incomplete coverage and bounded lookups',
+    ),
+    'tests/presentation-native-index-calculation-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_CALCULATION: PASS direct source scope, zero, drift, native hook, privacy and conservative qualification',
+        'PRESENTATION_NATIVE_META_INDEX: PASS scalar, inclusive range, zero, overlap, drift, ambiguity, privacy and budgets',
+        'PRESENTATION_NATIVE_META_REPRESENTATION: PASS decimal boundaries, flat serialized list/map, overlap, objects, privacy and qualified comparison',
+        'PRESENTATION_NATIVE_COMPOSITE_INDEX: PASS disjoint sources, shared budgets, collisions, partial and mismatch preservation',
+    ),
+    'tests/presentation-native-index-filter-consumers-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_FILTER_CONSUMERS: PASS native controls, zero result, transitive typed cycle, dynamic, unresolved and budgets',
+    ),
+    'tests/presentation-native-index-fixture-executor-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_FULL_SCOPE: PASS native global definitions, unaffected rows, source drift, stale plans, custom writers and unresolved metadata',
+        'PRESENTATION_NATIVE_INDEX_READBACK: PASS exact row and numeric projection, stale source and duplicates',
+        'PRESENTATION_NATIVE_INDEX_CACHE_IMPACT: PASS prior membership, verified readback gate, missing graph and dependency budgets',
+        'PRESENTATION_NATIVE_INDEX_FIXTURE_EXECUTION: PASS mocked native writer, transaction, stale plan, readback and fixture isolation',
+    ),
+    'tests/presentation-native-index-reconciliation-hermetic.php': (
+        'PRESENTATION_NATIVE_INDEX_RECONCILIATION: PASS membership swaps, duplicates, source qualification, native table identity, budgets, revision and nonauthorizing plan',
+        'PRESENTATION_NATIVE_INDEX_FULL_SCOPE: PASS native global definitions, unaffected rows, source drift, stale plans, custom writers and unresolved metadata',
+        'PRESENTATION_NATIVE_INDEX_READBACK: PASS exact row and numeric projection, stale source and duplicates',
+        'PRESENTATION_NATIVE_INDEX_CACHE_IMPACT: PASS prior membership, verified readback gate, missing graph and dependency budgets',
+    ),
+    'tests/presentation-native-policy-contracts-hermetic.php': (
+        'NATIVE_POLICY_CONTRACTS: PASS builtins, extensibility, lane isolation, immutable lifecycle and wire compatibility',
+    ),
+    'tests/presentation-recheck-native-events-hermetic.php': (
+        'PRESENTATION_INDEX_CACHE_WATCHDOG: PASS configurable policy, invalid defaults and missing schedule recovery',
+        'PRESENTATION_DISPATCH_CURSOR: PASS exact route, scope, generation and revision CAS',
+        'PRESENTATION_DISPATCH_LEASE: PASS active lease, exact receipt fence, expiry and release CAS',
+        'PRESENTATION_DISPATCH_HEARTBEAT: PASS configurable policy, exact renewal, expiry, invalid token and generation',
+    ),
+    'tests/presentation-responsive-adapter-hermetic.php': (
+        'PRESENTATION_RESPONSIVE_ADAPTER: PASS native ranges, authored switchers, boundary, comparison and stale context',
+    ),
+    'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php': (
+        'LIVE_TRUTH_DYNAMIC_SUBJECT_POLICY: PASS (3 cases)',
+    ),
+    'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php': (
+        'ADAPTER_GENERATION_OBSERVATION_PASS 6',
+        'PROVIDER_VERSION_NEUTRAL_READ_RUNTIME_PASS',
+    ),
+}
+
+
 def command_for(test):
     path = (ROOT / test).resolve()
     ensure(path.is_relative_to(ROOT), "Test escapes checkout")
@@ -737,6 +827,8 @@ def command_for(test):
             return ["php", str(path), "/tmp/mad4b-readiness-certified-mcp-adapter/mcp-adapter"]
         if test in STANDALONE_PHP_REGRESSIONS:
             ensure(not path.is_symlink(), "Standalone test symlink denied " + test)
+            if test in ASSERTION_REQUIRED_PHP_REGRESSIONS:
+                return ["php", "-d", "zend.assertions=1", "-d", "assert.exception=1", str(path)]
             return ["php", str(path)]
         # Unreviewed PHP still requires a dedicated trusted PHPUnit runner.
         runner = ROOT / "vendor/bin/phpunit"
@@ -759,6 +851,9 @@ def has_assertion_pass(stdout, test=None):
     if re.search(r"(?m)^(?:FAIL(?::|\s)|[^\n]{3,130}: FAIL(?:\s|$))", stdout):
         return False
     lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    if test in EXACT_STANDALONE_RECEIPTS:
+        expected = EXACT_STANDALONE_RECEIPTS[test]
+        return tuple(lines[-len(expected):]) == expected
     if test == "tests/company-executor-time-cas-offline.php":
         try:
             result = json.loads(lines[-1]) if lines else {}
@@ -999,6 +1094,17 @@ def self_test():
         altered = dict(oauth_evidence)
         altered[invalid_field] = invalid_value
         assert not trusted_wordpress_readback(oauth_path, oauth_prefix + json.dumps(altered))
+    for path, receipt in EXACT_STANDALONE_RECEIPTS.items():
+        assert path in STANDALONE_PHP_REGRESSIONS
+        assert command_for(path) == ["php", str((ROOT / path).resolve())]
+        output = "\n".join(receipt) + "\n"
+        assert has_assertion_pass(output, path)
+        assert not has_assertion_pass(output.replace(receipt[-1], "PASS unrelated"), path)
+        assert not has_assertion_pass("FAIL: earlier assertion\n" + output, path)
+        assert not has_assertion_pass("No syntax errors detected\n", path)
+    for path in ASSERTION_REQUIRED_PHP_REGRESSIONS:
+        assert path in STANDALONE_PHP_REGRESSIONS
+        assert command_for(path) == ["php", "-d", "zend.assertions=1", "-d", "assert.exception=1", str((ROOT / path).resolve())]
     assert has_assertion_pass("PASS: verified real case\n")
     assert has_assertion_pass("SUMMARY pass=8 fail=0\n")
     assert has_assertion_pass("SUMMARY checks=21 failures=0\n")
