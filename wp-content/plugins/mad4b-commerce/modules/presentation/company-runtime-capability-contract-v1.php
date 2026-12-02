@@ -17,6 +17,150 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return $commerce && $presentation ? 'conflict_hold' : ($commerce ? 'commerce' : ($presentation ? 'presentation' : 'disabled'));
     }
 
+    /** Resolve local Tour presentation roles from explicit settings or an exact
+     * Theme Builder Tour root and its literal native Template references.
+     * This is discovery only, never a template publication or quote grant. */
+    public static function tour_template_role(string $role): int {
+        $options=[
+            'content'=>'mad4b_tour_content_master_template',
+            'hero'=>'mad4b_tour_hero_master_template',
+            'rates'=>'mad4b_tour_rate_archive_template',
+            'extras'=>'mad4b_tour_extra_presentation_template',
+        ];
+        if(!isset($options[$role]))return 0;
+        $valid=static function(int $id):bool{
+            $post=get_post($id);
+            return $post && $post->post_type==='elementor_library' && $post->post_status==='publish'
+                && $post->post_password==='' && in_array(get_post_meta($id,'_elementor_template_type',true),
+                    ['section','container','single','single-page','single-post','page','archive'],true);
+        };
+        $configured=get_option($options[$role],null);
+        if($configured!==null && $configured!==false && $configured!==''){
+            if(!is_scalar($configured)||is_bool($configured)||!ctype_digit((string)$configured))return 0;
+            $id=(int)$configured;
+            if($id>0)return $valid($id)?$id:0;
+        }
+        if(!function_exists('get_posts'))return 0;
+        return self::tour_template_role_graph($valid)[$role]??0;
+    }
+
+    /** One discovery pass for all roles; request-local read-only memoization.
+     * Admin and mutation requests deliberately resolve fresh source data. */
+    private static function tour_template_role_graph(callable $valid):array {
+        static $memo=[];
+        $default=apply_filters('wpml_default_language',null);
+        $current=apply_filters('wpml_current_language',null);
+        $tourContext=function_exists('did_action')&&did_action('wp')>0
+            && function_exists('is_singular')&&is_singular('tours-and-activities')
+            && function_exists('get_queried_object_id')?(int)get_queried_object_id():0;
+        $cacheable=function_exists('is_admin')&&!is_admin()
+            && in_array($_SERVER['REQUEST_METHOD']??'',['GET','HEAD'],true)
+            && !(defined('REST_REQUEST')&&REST_REQUEST)
+            && !(defined('DOING_AJAX')&&DOING_AJAX)
+            && function_exists('get_current_blog_id')&&function_exists('wp_cache_get_last_changed');
+        $key=$cacheable?serialize([get_current_blog_id(),$default,$current,$tourContext,wp_cache_get_last_changed('posts')]):null;
+        if($key!==null&&array_key_exists($key,$memo))return $memo[$key];
+        $finish=static function(array $result)use(&$memo,$key):array{
+            if($key!==null)$memo[$key]=$result;
+            return $result;
+        };
+        $qualified=[];
+        // On a resolved Tour request the native Theme Builder is the
+        // authority for Include/Exclude, taxonomy and document priority.
+        // An empty, ambiguous or failed native selection is not a reason
+        // to substitute another template.
+        if($tourContext>0 && class_exists(\ElementorPro\Modules\ThemeBuilder\Module::class)){
+            try{
+                $manager=\ElementorPro\Modules\ThemeBuilder\Module::instance()->get_conditions_manager();
+                $selected=$manager->get_documents_for_location('single');
+                if(!is_array($selected)||count($selected)!==1)return $finish([]);
+                foreach($selected as $id=>$doc){
+                    if(!is_object($doc)||!is_callable([$doc,'get_main_id'])||
+                       (int)$id!==(int)$doc->get_main_id())return $finish([]);
+                    $id=(int)$id;
+                    if(!$valid($id)||!in_array(get_post_meta($id,'_elementor_template_type',true),
+                       ['single','single-page','single-post'],true))return $finish([]);
+                    $qualified[$id]=$id;
+                }
+            }catch(\Throwable $e){return $finish([]);}
+        }else{
+            // Without a resolved native selection, only the existing exact
+            // unambiguous generic Tour rule is accepted for discovery.
+            $roots=get_posts(['post_type'=>'elementor_library','post_status'=>'publish','fields'=>'ids',
+                'posts_per_page'=>201,'suppress_filters'=>true,'no_found_rows'=>true,
+                'meta_query'=>[['key'=>'_elementor_conditions','value'=>'include/singular/tours-and-activities','compare'=>'LIKE']]]);
+            if(!is_array($roots)||count($roots)>200)return $finish([]);
+            foreach($roots as $raw){
+                $id=absint($raw);
+                if(!$valid($id))continue;
+                if(is_string($default)&&$default!==''){
+                    $id=absint(apply_filters('wpml_object_id',$id,'elementor_library',false,$default));
+                    if(!$id||!$valid($id))continue;
+                }
+                $type=get_post_meta($id,'_elementor_template_type',true);
+                $conditions=get_post_meta($id,'_elementor_conditions',true);
+                if(in_array($type,['single','single-page','single-post'],true)
+                   && $conditions===['include/singular/tours-and-activities'])$qualified[$id]=$id;
+            }
+        }
+        if(count($qualified)!==1)return $finish([]);
+        $seen=[];$visiting=[];$matches=['content'=>[],'hero'=>[],'rates'=>[],'extras'=>[]];$budget=12000;$invalid=false;
+        $visit=function(int $id,int $depth=0)use(&$visit,&$seen,&$visiting,&$matches,&$budget,&$invalid,$valid):void{
+            if(isset($visiting[$id])||$depth>20||count($seen)>=80){$invalid=true;return;}
+            if(isset($seen[$id]))return;
+            if(!$valid($id)){$invalid=true;return;}
+            $raw=get_post_meta($id,'_elementor_data',true);
+            if(!is_string($raw)||strlen($raw)>4000000){$invalid=true;return;}
+            $tree=json_decode($raw,true,64);
+            if(!is_array($tree)){$invalid=true;return;}
+            $seen[$id]=true;$visiting[$id]=true;
+            $found=[];$children=[];
+            $walk=static function(array $nodes,int $level=0)use(&$walk,&$budget,&$invalid,&$found,&$children):void{
+                if($level>40){$invalid=true;return;}
+                foreach($nodes as $node){
+                    if(--$budget<0){$invalid=true;return;}
+                    if(!is_array($node)){$invalid=true;return;}
+                    $s=$node['settings']??[];
+                    if(!is_array($s))$s=[];
+                    $kind=$node['widgetType']??'';
+                    $short=$kind==='shortcode' && is_string($s['shortcode']??null) && empty($s['__dynamic__']['shortcode'])?$s['shortcode']:'';
+                    if((($kind==='fluent-form-widget' && in_array($s['form_list']??null,[6,'6'],true)
+                       && empty($s['__dynamic__']['form_list']))||preg_match('/^\s*\[fluentform\s+id\s*=\s*(?:"6"|\'6\'|6)\s*\]\s*$/D',$short)))$found['content']=true;
+                    {
+                        $tag=$s['__dynamic__']['background_image']??'';
+                        if(is_string($tag)&&preg_match('/"img_field"\s*:\s*"(?:image_vertical|grid_image_[a-zA-Z0-9_]{1,80})"/',rawurldecode($tag)))$found['hero']=true;
+                    }
+                    if($kind==='jet-listing-grid'&&!empty($s['custom_query_id'])){
+                        foreach((array)($s['jedv_conditions']??[]) as $c)
+                            if(is_array($c)&&in_array($c['jedv_value']??null,['Accordion','Grid Listing'],true))$found['rates']=true;
+                    }
+                    if(is_string($s['css_classes']??null)){
+                        $classes=preg_split('/\s+/',$s['css_classes'],-1,PREG_SPLIT_NO_EMPTY);
+                        if(array_intersect($classes,['shared-extra-standard-listing','shared-extra-feature-carousel']))$found['extras']=true;
+                    }
+                    if($kind==='template'){
+                        $ref=$s['template_id']??null;
+                        if(!empty($s['__dynamic__']['template_id'])||!is_scalar($ref)||is_bool($ref)||!ctype_digit((string)$ref)||(int)$ref<1){$invalid=true;return;}
+                        $children[]=(int)$ref;
+                    }elseif(preg_match('/^\s*\[elementor-template\s+id\s*=\s*(?:"([1-9][0-9]*)"|\'([1-9][0-9]*)\'|([1-9][0-9]*))\s*\]\s*$/D',$short,$m)){
+                        $children[]=(int)($m[1]?:($m[2]?:$m[3]));
+                    }
+                    if(is_array($node['elements']??null))$walk($node['elements'],$level+1);
+                }
+            };
+            $walk($tree);
+            foreach(array_keys($found) as $kind)$matches[$kind][$id]=$id;
+            foreach(array_unique($children) as $child){if($invalid)break;$visit($child,$depth+1);}
+            unset($visiting[$id]);
+        };
+        $visit((int)reset($qualified));
+        if($invalid)return $finish([]);
+        $result=[];
+        foreach($matches as $kind=>$ids)
+            if(count($ids)===1)$result[$kind]=(int)reset($ids);
+        return $finish($result);
+    }
+
     /** Fixed read-only provider set. No arbitrary include or operation authority. */
     public static function shared_preview_load_plan(): array {
         if (!in_array(self::runtime_mode(), ['commerce', 'presentation'], true)) return [];
@@ -35,8 +179,111 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         foreach ($files as $file) {
             if (!is_string($file) || !preg_match('/^[a-zA-Z0-9._-]+\.php$/D', $file)) return null;
         }
-        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
-        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/pricing/';
+        $root = self::shared_provider_root(array_map(static fn($file) => 'pricing/' . $file, $files));
+        return $root === null ? null : $root . 'pricing/';
+    }
+
+    /**
+     * Locate a complete, explicitly selected provider group. The caller owns
+     * the file plan and admission; this method neither includes files nor
+     * selects a runtime mode. An incomplete legacy group is not mixed with
+     * the relocated tree.
+     */
+    public static function shared_provider_root(array $files): ?string {
+        if (!$files || !defined('WPMU_PLUGIN_DIR')) return null;
+        foreach ($files as $file) {
+            if (!is_string($file) || !preg_match('~^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*\.php$~D', $file)) return null;
+            foreach (explode('/', $file) as $part) {
+                if ($part === '.' || $part === '..') return null;
+            }
+        }
+        return self::selected_shared_root($files);
+    }
+
+    /**
+     * Reuse the original Form 6 stay and occupancy providers. No quote or
+     * booking authority is granted. Keep stay endpoint registration on the
+     * original Commerce boot lane; occupancy is requested lazily by consumers.
+     */
+    public static function load_form6_stay_provider(bool $withStay = false): bool {
+        $mode = self::runtime_mode();
+        if ($withStay ? $mode !== 'commerce' : !in_array($mode, ['commerce','presentation'], true)) return false;
+        $plan = [
+            'adapters/presentation-form6-occupancy-policy-v1.php' => [
+                'shared_form6_verified_rate_parent_v1','shared_form6_stay_ui_contract_v1',
+                'shared_form6_accommodation_policy_v1',
+            ],
+            'adapters/presentation-form6-stay-options-v1.php' => [
+                'shared_form6_stay_stage','shared_form6_stay_catalog','shared_form6_review_stays',
+            ],
+        ];
+        $wanted = [$withStay ? array_key_last($plan) : array_key_first($plan)];
+        $stayLoaded = count(array_filter($plan[array_key_last($plan)], 'function_exists')) > 0;
+        // A presentation-only occupancy consumer does not require the optional
+        // stay endpoint file unless that endpoint is already loaded.
+        $root = self::shared_provider_root($withStay || $stayLoaded ? array_keys($plan) : $wanted);
+        if ($root === null) return false;
+        foreach ($plan as $file => $symbols) {
+            $count = count(array_filter($symbols, 'function_exists'));
+            if ($count !== 0 && $count !== count($symbols)) return false;
+            if ($count) {
+                $expected = realpath($root . $file);
+                foreach ($symbols as $symbol) {
+                    $actual = (new ReflectionFunction($symbol))->getFileName();
+                    if (!$actual || realpath($actual) !== $expected) return false;
+                }
+            }
+        }
+        foreach ($wanted as $file) {
+            if (function_exists($plan[$file][0])) continue;
+            require_once $root . $file;
+            foreach ($plan[$file] as $symbol) if (!function_exists($symbol)) return false;
+        }
+        return true;
+    }
+
+    /** File and URL are resolved from one source; existence is not runtime readiness. */
+    public static function shared_asset(string $file): ?array {
+        if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
+        if (!defined('WPMU_PLUGIN_DIR')) return null;
+        $relative = 'assets/' . $file;
+        $root = self::selected_shared_root([$relative]);
+        if ($root === null) return null;
+        $path = $root . $relative;
+        if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
+            $url = defined('WPMU_PLUGIN_URL')
+                ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative
+                : content_url('mu-plugins/shared-product-core/' . $relative);
+            $source = 'legacy_mu';
+        } else {
+            $url = plugins_url('legacy-mu-tree/shared-product-core/' . $relative,
+                dirname(__DIR__, 2) . '/mad4b-commerce.php');
+            $source = 'packaged_commerce';
+        }
+        $version = filemtime($path);
+        if ($version === false) return null;
+        return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
+    }
+
+    /** Distinguish disk presence from request-local registration and enqueue. */
+    public static function shared_asset_observation(string $file, string $handle = ''): array {
+        $asset = self::shared_asset($file);
+        $isStyle = str_ends_with($file, '.css');
+        $status = $isStyle ? 'wp_style_is' : 'wp_script_is';
+        $observable = $handle !== '' && function_exists($status);
+        return [
+            'present' => $asset !== null,
+            'source' => $asset['source'] ?? null,
+            'registered' => $observable ? $status($handle, 'registered') : null,
+            'enqueued' => $observable ? $status($handle, 'enqueued') : null,
+            'browser_verified' => false,
+        ];
+    }
+
+    /** Shared physical resolution only; callers retain their own eligibility. */
+    private static function selected_shared_root(array $files): ?string {
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
         $legacyPresent = false;
         foreach ($files as $file) {
             if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;

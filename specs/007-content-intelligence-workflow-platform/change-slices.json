@@ -3679,8 +3679,8 @@
     },
     {
       "id": "pr814-source-cohort-wp-content-plugins-mad4b-commerce-runtime-phases-01",
-      "semantic_unit": "PR #814 plugins mad4b commerce runtime phases source-owner cohort 1: 5 exact changed paths; this is scope accounting, not publication authority.",
-      "revert_boundary": "Revert the 5 listed plugins mad4b commerce runtime phases source artifacts as an explicit cohort, then revalidate dependent owner and runtime tests. No approvals, grants, or live sites are changed by this inventory.",
+      "semantic_unit": "PR #814 plugins mad4b commerce runtime phases source-owner cohort 1: 6 exact changed paths; this is scope accounting, not publication authority.",
+      "revert_boundary": "Revert the 6 listed plugins mad4b commerce runtime phases source artifacts as an explicit cohort, then revalidate dependent owner and runtime tests. No approvals, grants, or live sites are changed by this inventory.",
       "certification": "exact_head",
       "review_state": "source_inventory_only_pending_independent_acceptance",
       "authorizing": false,
@@ -3689,7 +3689,8 @@
         "wp-content/plugins/mad4b-commerce/runtime-phases/10-financial.php",
         "wp-content/plugins/mad4b-commerce/runtime-phases/20-pricing.php",
         "wp-content/plugins/mad4b-commerce/runtime-phases/30-presentation.php",
-        "wp-content/plugins/mad4b-commerce/runtime-phases/40-booking-and-filters.php"
+        "wp-content/plugins/mad4b-commerce/runtime-phases/40-booking-and-filters.php",
+        "wp-content/plugins/mad4b-commerce/runtime-phases/provider-plan.json"
       ]
     },
     {
@@ -9827,7 +9828,74 @@
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-oauth-autoconfig.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-passive-connection-identity-projection.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-identity-optional-admin-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-browser-diagnostic-recheck-inventory",
+      "semantic_unit": "Browser diagnostic runner, bounded impact-page inventory, generation-bound recheck acknowledgement and paired regression fixtures.",
+      "revert_boundary": "Review and revert the runner, route inventory and matching recheck contract together; this inventory does not certify delivery, browser acceptance or release.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tools/browser-acceptance/run-runtime-diagnostics.mjs",
+        "tools/browser-acceptance/runtime-diagnostics-runner.mjs",
+        "tools/browser-acceptance/runtime-diagnostics.mjs",
+        "tools/browser-acceptance/test-runtime-diagnostics.mjs",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-mcp-runtime-dependency-inventory",
+      "semantic_unit": "Static portable dependency and bootstrap bottleneck inventory with isolated source regression.",
+      "revert_boundary": "Revert the advisory inventory independently; preserve existing boot, authority and release decisions. Source review is not a runtime performance claim.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "tools/mad4b_mcp_bottleneck_inventory.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-assistant-local-registration-diagnostic",
+      "semantic_unit": "Read-only assistant entrypoint registration diagnostic and corresponding local registration regression.",
+      "revert_boundary": "Revert the diagnostic and paired registration test together; retain administrator read permissions and separate enrollment and mutation authorization.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-assistant-bootstrap-diagnostic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/assistant-entrypoint-registration-runtime.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-original-lifecycle-local-owner-candidate",
+      "semantic_unit": "Byte-identical transitional local lifecycle access owner; original MU source remains available for legacy installations.",
+      "revert_boundary": "Revert the packaged compatibility owner and its native entrypoint together; preserve existing role grants, metadata guards and authorization. No deployment approval asserted.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/authority/003-mad4b-lifecycle-access.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-shared-selection-view-owner",
+      "semantic_unit": "Shared non-commercial selection projection used by the original Commerce and Presentation adapters. Preserve admission and legacy fallback.",
+      "revert_boundary": "Revert shared projection and both callers together; preserve source visibility, identity, and booking authorization. No release authorization asserted.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php"
       ],
       "authorizing": false,
       "production_authorized": false

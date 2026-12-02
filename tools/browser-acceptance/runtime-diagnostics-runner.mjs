@@ -21,7 +21,7 @@ export async function deliverObservations({packet, endpoint, authorization, rech
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||pages.some(x=>!origins.has(x.origin)||x.protocol!=='https:'||x.search||x.hash||x.username||x.password)||!authorization)throw Error('diagnostic_delivery_scope_invalid');
  if(pages.some(x=>x.href!==pages[0].href))throw Error("diagnostic_delivery_mixed_pages");
  if(recheck?.page!==undefined&&recheck.page!==pages[0].href)throw Error("diagnostic_delivery_recheck_page_mismatch");
- const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
+ const response=await fetchImpl(u.href,{method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},body:JSON.stringify({contract:packet.contract,captured_at:packet.captured_at,checks:packet.checks,...(packet.elementor_evidence?{elementor_evidence:packet.elementor_evidence}:{}),...(packet.elementor_document_observation?{elementor_document_observation:packet.elementor_document_observation}:{}),...(recheck?{recheck}: {})}),signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');return receipt;
 }
@@ -44,7 +44,7 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
  const trustedOrigins=[...origins];
  const results=[];for(const [key,item] of Object.entries(queue.requests||{})){
   if(item.reason!=='public_content_changed'||!item.page){
-   if(!['template_changed','template_status_changed','runtime_changed','sitewide_recheck','taxonomy_changed','taxonomy_relationship_changed','public_status_changed'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
+   if(!['template_changed','template_status_changed','runtime_changed','sitewide_recheck','taxonomy_changed','taxonomy_relationship_changed','public_status_changed','query_definition_changed','listing_definition_changed','smart_filter_definition_changed'].includes(item.reason)||!item.generation){results.push({key,status:'pending_scope_discovery'});continue;}
    try{
     const impactUrl=new URL(u.href);impactUrl.pathname=impactUrl.pathname.replace(/browser-observations$/,'browser-impact');impactUrl.searchParams.set('object_id',String(item.object_id||0));
     const pages=new Set();let cursor=0,digest=null,scopeComplete=true,total=null;
@@ -95,9 +95,12 @@ export async function consumeRechecks({endpoint,authorization,run=runDiagnostics
     const done=new Set(digest===item.scope_digest?Object.values(item.observed_pages||{}).map(x=>x.page):[]);let completed=0,failed=0,closed=false;
     // Re-probe one previously acknowledged page only when every current page
     // is already covered, so the server can confirm closure after a lost receipt.
-    const lastPage=[...pages].at(-1);
+    // Priorities are hints, never a new route or a reduced coverage scope.
+    const priority=Array.isArray(item.priority_pages)?item.priority_pages.filter(page=>typeof page==='string'&&pages.has(page)):[];
+    const orderedPages=[...new Set([...priority,...pages])];
+    const lastPage=orderedPages.at(-1);
     const retryClosure=scopeComplete&&pages.size>0&&[...pages].every(page=>done.has(page));
-    for(const raw of pages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(!origins.has(page.origin)||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,trustedOrigins,recheck:{key,generation:item.generation,page:page.href,scope_digest:digest},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
+    for(const raw of orderedPages){if(done.has(raw)&&!(retryClosure&&raw===lastPage))continue;try{const page=new URL(raw);if(!origins.has(page.origin)||page.search||page.hash||page.username||page.password)throw Error('queue_page_scope_invalid');const result=await run({...options,sourceUrl:undefined,targetUrl:page.href,endpoint,authorization,trustedOrigins,recheck:{key,generation:item.generation,page:page.href,scope_digest:digest},fetchImpl});if(result.receipt?.recheck_acknowledged===true){completed++;if(result.receipt?.recheck_closed===true)closed=true;}else failed++;}catch{failed++;}}
     results.push({key,status:failed?'retry_required':closed?'completed':scopeComplete?'coverage_submitted':'pending_scope_discovery',completed,failed,previously_observed:done.size,scope_complete:scopeComplete});
    }catch{results.push({key,status:'retry_required'});}continue;
   }

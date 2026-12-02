@@ -10,6 +10,26 @@ if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABL
 
 function shared_commerce_suite_certification_v1(int $tourId=0):array {
     global $wpdb;
+    if(!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)){
+        $contract=(defined('WP_PLUGIN_DIR')?WP_PLUGIN_DIR.'/mad4b-commerce':dirname(__DIR__,3))
+            .'/modules/presentation/company-runtime-capability-contract-v1.php';
+        if(is_readable($contract))require_once $contract;
+    }
+    $projectionAsset=is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_asset_observation'])
+        ?MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset_observation(
+            'presentation-fluent-projection-v1.js','shared-presentation-fluent-projection-v1')
+        :['present'=>is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-projection-v1.js'),
+          'source'=>'legacy_mu_probe','registered'=>null,'enqueued'=>null,'browser_verified'=>false];
+    $projectionPaths=[
+        WPMU_PLUGIN_DIR.'/local-presentation-fluent-projection-v1.php',
+        (defined('WP_PLUGIN_DIR')?WP_PLUGIN_DIR.'/mad4b-commerce':dirname(__DIR__,3)).'/modules/compat/local-presentation-fluent-projection-v1.php',
+    ];
+    $included=array_fill_keys(get_included_files(),true);
+    $projectionLoaded=false;
+    foreach($projectionPaths as $path){
+        $real=realpath($path);
+        if($real!==false&&isset($included[$real])){$projectionLoaded=true;break;}
+    }
     $check=static function(array $items):array {
         $gates=[];
         foreach($items as $k=>$v)$gates[$k]=(bool)$v;
@@ -55,8 +75,7 @@ function shared_commerce_suite_certification_v1(int $tourId=0):array {
         'quote_preview_route'=>function_exists('shared_presentation_form6_quote_preview_v1')
            || isset(rest_get_server()->get_routes()['/shared-product/v1/tour-form-price-preview']),
         'submission_guard'=>has_filter('fluentform/filter_insert_data')!==false,
-        'selection_projection'=>is_readable(WPMU_PLUGIN_DIR.'/local-presentation-fluent-projection-v1.php')
-             &&is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-projection-v1.js')
+        'selection_projection'=>$projectionLoaded && $projectionAsset['present']
     ]);
     $markets=$check([
         'control_plane_profile_provider'=>$marketSource,
@@ -71,7 +90,8 @@ function shared_commerce_suite_certification_v1(int $tourId=0):array {
         'offer_resolver'=>function_exists('global_offer_resolved'),
         'discount_verifier'=>function_exists('shared_product_verify_global_offer_quote'),
         'coupon_bridge'=>function_exists('shared_product_global_offer_coupon_context_v1')
-             ||is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/pricing/global-offer-coupon.php')
+             ||(function_exists('shared_product_global_offer_coupon_context')
+                &&function_exists('shared_product_global_offer_coupon_code'))
     ]);
     $company=$check([
         'commerce_composition'=>class_exists('Commerce\Composition\CommerceEngineInspector'),
@@ -134,6 +154,7 @@ function shared_commerce_suite_certification_v1(int $tourId=0):array {
             'tenant'=>'company_owned_configuration_not_global_mutation'
         ],
         'components'=>$components,'mounted_component_count'=>$mounted,
+        'projection_asset_observation'=>$projectionAsset,'projection_provider_loaded'=>$projectionLoaded,
         'component_count'=>count($components),
         'data_readiness'=>[
             'form6_schema_available'=>$form6===1,

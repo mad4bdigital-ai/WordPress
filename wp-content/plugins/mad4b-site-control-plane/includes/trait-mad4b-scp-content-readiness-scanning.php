@@ -296,6 +296,9 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                 $issues[]=$row;
             }
         }
+        // Diagnostic provider signals are not issue closure authority.
+        if(is_array($presentation['translation_readiness']??null))
+            $scope_status['presentation_integrity']['translation_readiness']=$presentation['translation_readiness'];
         $capacity_ok=count($issues)<=self::MAX_ISSUES;
         if(!$capacity_ok)$complete=false;
         return array('contract'=>'mad4b.content-readiness.discovery.v1','complete'=>$complete,

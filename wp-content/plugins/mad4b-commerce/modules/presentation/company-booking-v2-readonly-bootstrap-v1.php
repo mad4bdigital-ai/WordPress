@@ -22,26 +22,29 @@ add_action('plugins_loaded',static function():void {
   'pricing/booking-configuration-v2.php',
   'adapters/presentation-form6-price-quote-v1.php',
  ];
- // Keep one complete source tree, including transitive adapter dependencies.
- $required=array_merge($files,[
+ // Include nested dependencies in the same group preflight, without
+ // changing the original eager/deferred include order.
+ $dependencies=[
   'pricing/optional-tour-relations-readonly.php',
   'pricing/rate-date-eligibility-readonly-v1.php',
   'pricing/extra-source-quote.php',
   'adapters/presentation-form6-date-normalization-v1.php',
   'adapters/presentation-form6-source-context-v1.php',
   'adapters/presentation-form6-occupancy-policy-v1.php',
- ]);
- $legacy=WPMU_PLUGIN_DIR.'/shared-product-core/';
- $portable=dirname(__DIR__,2).'/legacy-mu-tree/shared-product-core/';
- // A partial legacy installation is not permission to mix source versions.
- $legacyPresent=false;
- foreach($required as $rel){
-  if(file_exists($legacy.$rel)||is_link($legacy.$rel)){$legacyPresent=true;break;}
- }
- $root=$legacyPresent?$legacy:$portable;
- foreach($required as $rel){
-  $path=$root.$rel;
-  if(!is_file($path)||!is_readable($path)||is_link($path))return;
+ ];
+ $group=array_merge($files,$dependencies);
+ require_once __DIR__.'/company-runtime-capability-contract-v1.php';
+ $root=MAD4B_Company_Runtime_Capability_Contract_V1::shared_provider_root($group);
+ if($root===null)return;
+ // Existing declarations from the other tree must not be loaded again.
+ $alternate=$root===WPMU_PLUGIN_DIR.'/shared-product-core/'
+    ?dirname(__DIR__,2).'/legacy-mu-tree/shared-product-core/'
+    :WPMU_PLUGIN_DIR.'/shared-product-core/';
+ $included=array_fill_keys(get_included_files(),true);
+ foreach($group as $rel){
+  $other=realpath($alternate.$rel);
+  $selected=realpath($root.$rel);
+  if($other!==false&&$other!==$selected&&isset($included[$other]))return;
  }
  // This flag is never a WooCommerce/Original313 entitlement. PHP functions
  // included below are side-effect-free declarations except for the original

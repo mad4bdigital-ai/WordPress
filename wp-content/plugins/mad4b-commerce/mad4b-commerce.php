@@ -2,21 +2,30 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.6
+ * Version: 0.1.7
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
 // Read-only company capability inventory; never a booking/payment grant.
 require_once __DIR__.'/modules/presentation/company-runtime-capability-contract-v1.php';
+// Native plugin lane: preserve the original early MU owner if present.
+// All regular plugins are available at plugins_loaded, before the later
+// presentation and pricing fallback callbacks. No mode is selected here.
+add_action('plugins_loaded', static function (): void {
+    if (MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
+    if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+    if (did_action('init') || did_action('rest_api_init')) return;
+    require_once __DIR__.'/modules/compat/shared-product-core-loader.php';
+}, 7);
+
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
 // Request-local presentation owner, without requiring the legacy MU bootstrap.
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_tour_css_stability'], 15);
 require_once __DIR__.'/modules/presentation/company-booking-v2-readonly-bootstrap-v1.php';
 // Shared read-only price card recovery for both Commerce and Presentation.
 require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.php';
-// Runtime modules are loaded early from the one MU bootstrap, in original
-// order, to preserve authority and inter-module dependencies. This plugin
-// supplies the inventory/Settings surface, not a second module-loader.
+// The original MU bootstrap and native plugin lane share one phase loader.
+// Both preserve existing runtime mode and inter-module dependencies.
 // Source must not rely on the central MU Router for tenant UI parity.
 // The following first-party adapter only restores original *read-only*
 // native Rate price tags and Rate selection controls on Presentation-only
@@ -105,7 +114,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.6';
+ public const VERSION='0.1.7';
  public static function installed():bool {return true;}
 }
 

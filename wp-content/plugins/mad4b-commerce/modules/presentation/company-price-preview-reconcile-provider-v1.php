@@ -22,8 +22,16 @@ final class MAD4B_Company_Price_Preview_Reconcile_Provider_V1 {
         $preview=$commerce?function_exists('shared_presentation_form6_price_quote'):
             !empty($runtime['enabled'])&&!empty($runtime['all_readonly_dependencies']);
         $route=isset(rest_get_server()->get_routes()['/shared-product/v1/tour-form-price-preview']);
-        $asset=is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-fluent-quote-v1.js')&&
-            is_readable(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js');
+        require_once __DIR__.'/company-runtime-capability-contract-v1.php';
+        $assets=[];
+        foreach([
+            'presentation-fluent-quote-v1.js'=>'shared-presentation-fluent-quote-v1',
+            'presentation-selection-state-v1.js'=>'shared-presentation-selection-v1',
+            'presentation-fluent-projection-v1.js'=>'shared-presentation-fluent-projection-v1',
+        ] as $file=>$handle){
+            $assets[$file]=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset_observation($file,$handle);
+        }
+        $asset=!in_array(false,array_column($assets,'present'),true);
         $provider=is_readable(WP_PLUGIN_DIR.'/mad4b-commerce/modules/compat/local-presentation-fluent-projection-v1.php');
         $projectionLoaded=in_array(realpath(WP_PLUGIN_DIR.'/mad4b-commerce/modules/compat/local-presentation-fluent-projection-v1.php'),
             array_map('realpath',get_included_files()),true);
@@ -63,7 +71,8 @@ final class MAD4B_Company_Price_Preview_Reconcile_Provider_V1 {
             'mode_policy_configured'=>$modeReady,'mode_policy_count'=>is_array($mode)?count($mode):0,
             'price_preview_route_registered'=>$route,'form6_projection_provider_present'=>$provider,
             'form6_projection_provider_loaded'=>$projectionLoaded,
-            'selection_assets_present'=>$asset,
+            'selection_assets_present'=>$asset,'selection_asset_observations'=>$assets,
+            'selection_assets_browser_readback_required'=>true,
             'public_price_shortcode_source_owner_native'=>$nativePriceOwner,
             'responsive_design_source_provider_loaded'=>$responsiveLoaded,
             'style_browser_css_readback_required'=>true,

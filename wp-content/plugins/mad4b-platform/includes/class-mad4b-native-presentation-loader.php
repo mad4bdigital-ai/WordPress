@@ -81,5 +81,17 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         ], ['jet_engine','product_navigation_tag_markup','service_channel_allowed']);
 
     }
+    /** Explicit native presentation lane; the historical router keeps its own order. */
+    public static function boot_shared_providers(): void {
+        if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
+            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+            || !class_exists('MAD4B_Commerce_Modules_V1', false)) return;
+        if (did_action('elementor/dynamic_tags/register') || did_action('init')) return;
+        if (!class_exists('Presentation_Policy_Context_v1', false)
+            || !function_exists('service_channel_allowed')) return;
+        $file = dirname(__DIR__) . '/modules/compat/001-mad4b-shared-presentation-provider.php';
+        if (is_readable($file)) require_once $file;
+    }
     public static function status(): array { return self::$results; }
 }

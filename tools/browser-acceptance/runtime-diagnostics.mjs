@@ -51,6 +51,31 @@ export async function observeLocalInteractions(page){
  await locator.click({timeout:2000});await page.waitForTimeout(450);const after=await read();status=after!==before&&['true','false'].includes(after)?'passed':'failed';
  }catch{/* blocked or detached is not conclusive */}results.push({id:p.id,kind:p.kind,status});}return results;
 }
+// Positive DOM evidence only. A missing wrapper does not establish that a
+// template cannot render on this route (lazy, conditional and popup content).
+export async function observeElementorDocuments(page){
+ return page.evaluate(()=>{
+  const documents=new Map();let malformed=0;
+  for(const e of document.querySelectorAll('.elementor[data-elementor-id]')){
+   const raw=e.getAttribute('data-elementor-id');
+   const type=e.getAttribute('data-elementor-type')||'';
+   const postType=e.getAttribute('data-elementor-post-type')||'';
+   if(!/^[1-9][0-9]*$/.test(raw||'')||!Number.isSafeInteger(Number(raw))||
+      !/^[a-zA-Z0-9_-]{0,80}$/.test(type)||!/^[a-zA-Z0-9_-]{0,80}$/.test(postType)){malformed++;continue;}
+   const key=JSON.stringify([raw,type,postType]);
+   const row=documents.get(key)||{id:Number(raw),type,post_type:postType,instances:0,visible_instances:0};
+   row.instances++;
+   const rect=e.getBoundingClientRect(),style=getComputedStyle(e);
+   if(rect.width>0&&rect.height>0&&style.visibility==='visible'&&style.display!=='none')row.visible_instances++;
+   documents.set(key,row);
+  }
+  const rows=[...documents.values()].sort((a,b)=>a.id-b.id||a.type.localeCompare(b.type)||a.post_type.localeCompare(b.post_type));
+  const language=document.documentElement.lang||'';
+  return {contract:'mad4b.elementor-dom-document-observation.v1',language:/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8}){0,5}$/.test(language)?language:'',documents:rows.slice(0,500),
+   malformed_wrappers:malformed,truncated:rows.length>500,complete_route_scope:false,
+   absence_proven:false,authorizing:false};
+ });
+}
 // Compare native selection/queue and printed state with actual Elementor wrappers.
 export function compareElementorLocations(evidence,actual){
  if(!evidence||evidence.contract!=='mad4b.elementor-location-evidence.v1'||!evidence.locations||typeof evidence.locations!=='object'||Array.isArray(evidence.locations))return [];
@@ -123,7 +148,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
     }catch{return null;}
   });
   if(templateEvidence)for(const check of compareElementorLocations(templateEvidence.evidence,templateEvidence.actual))out.add('elementor',check.kind,check.component,check.status);
+  const elementorDocuments=await observeElementorDocuments(page);
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),elementor_evidence:templateEvidence?.evidence??null,interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),elementor_evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }
