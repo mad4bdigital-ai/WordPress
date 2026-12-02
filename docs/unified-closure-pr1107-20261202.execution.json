@@ -616,6 +616,27 @@
           },
           "independent_readback": "Registered worktree heads initially 33/34 ancestors or self, one local-only f1a2e821 commit 16 paths. Reviewed exact files and newer successors, current original 18 loader/service/projection modes passed. Preserved current source tree in nonforce two-parent merge 877978a; GitHub verifies local commit ancestry. Tracked/untracked scope combines registered and previous audit paths, not proof of every directory on host. 54 divergent tracked instances need semantic review, 3 forward candidates: release verdict recovered and tested; email preview slice already mapped in current slice; readiness runner eight proposed standalone tests only four pass standalone, four require WP context; do not admit all eight. 260 distinct untracked pairs remain inventory candidates, not all new work; 9 extra after newer source changes. Initial broad audit timed out; later bounded tracked and untracked sweeps completed. Local release patch committed 4baf4ca, direct SSH push failed timeout then publickey; exact two local Git blobs published using authorized GitHub connector, remote tree equals local 15ec6a475e3a6e3705eac0bde562751cff50b48d. No old trees deleted, no production changes. VPS checkout remains local release commit, not fast-forwarded to equivalent remote commit.",
           "next_action": "Reconcile divergent tracked and distinct untracked source candidates by owner and exact behavior, inspect unregistered/local-only refs and unresolved paths, preserve evidence before cleanup; synchronize VPS local/remote equivalent trees without losing local commit."
+        },
+        {
+          "candidate_sha": "f4a9e4f769e058afcb742bba0e40a7dc1ef7ba97",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Historical source semantic successor review and recovery of verified local readiness runner entries",
+          "receipt_ids": [
+            "7959cb6ecb6e41509c00205cefa3dfc9",
+            "b2c9593d7a7548b1a83a9fcb9825db00",
+            "732f2a8828ba408ebebad8e570cc509a"
+          ],
+          "fix_commit": "f4a9e4f769e058afcb742bba0e40a7dc1ef7ba97",
+          "result_counts": {
+            "standalone_recovered": 4,
+            "additional_skills_regression_registered": 1,
+            "standalone_mapped_executions_pass": 5,
+            "wordpress_context_fixtures_excluded_from_standalone": 4,
+            "asset_revision_assertions_pass": 14,
+            "concurrent_native_travel_date_assertions_pass": 24
+          },
+          "independent_readback": "Preserved local exact-tree release commit under recovery/pr1113-local-release-4baf4caa; clean VPS switched to exact published checkpoint, then fast-forwarded through two concurrently published Commerce travel-date commits and own readiness runner change. Reviewed historical Content Readiness missing additions against current browser-events and cache-receipts traits; original component observation, render binding, native events/cache recovery/watchdog/lease/heartbeat, dependency order, JS browser runtime diagnostic and browser impact suites all pass. Historical CSS revision source/test pair superseded by current CSS+JS local authored/generated assets implementation; native module registration retained and 14 assertions pass. No browser execution or complete semantic equivalence of all 54 divergent instances claimed. Recovered four standalone entries from local runtime-kind patch plus previously recovered Skills paging; exact runner self-test and actual command_for + has_assertion_pass checks all pass. Four original resource cases require WordPress bootstrap and are intentionally not admitted as bare PHP; need real contextual execution. Email preview trait already mapped in current change slices. Historical source candidates and unresolved roots remain open; no source tree deletion.",
+          "next_action": "Finish exact per-patch semantic disposition and review 260 unique untracked source pairs, prioritize remaining brand/policy ownership, browser runner edge cases and native resource WordPress fixtures. Verify independent local refs and invalid worktree recovery."
         }
       ],
       "blocker": null,
@@ -1201,6 +1222,20 @@
           "tree_sha": "15ec6a475e3a6e3705eac0bde562751cff50b48d",
           "artifact_directory": "/tmp/pr1113-readiness-local-release.3jre9Z",
           "independent_readback": "Local SHA differs from GitHub candidate but exact full tree equal; exact remote-head evaluation still pending. No release or owner authorization."
+        },
+        {
+          "candidate_sha": "f4a9e4f769e058afcb742bba0e40a7dc1ef7ba97",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact remote head readiness after recovered runner entries and concurrent Commerce changes",
+          "receipt_ids": [
+            "732f2a8828ba408ebebad8e570cc509a"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-f4a9e4f7.mkMTwL",
+          "independent_readback": "Exact published head/base evaluated on synchronized VPS. No owner approval or production authorization. CI snapshot {\"pending\":2,\"queued\":53,\"success\":11,\"in_progress\":6}"
         }
       ],
       "blocker": null,
