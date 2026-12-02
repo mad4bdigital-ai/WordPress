@@ -67,4 +67,27 @@ foreach(['idle'=>null,'expired'=>['owner'=>'fixture','expires_at_epoch'=>time()-
 $GLOBALS['options'][$p::SKILLS_STATE_OPTION]['status']='completed';
 $GLOBALS['options'][$p::SKILLS_STATE_OPTION]['certification_ready']=true;
 check(!$p::managed_skills_reconciliation_status()['ready'],'corrupt lease cannot certify completed checkpoint');
+// Admission and status must agree on lease validity without projecting the owner
+// or exposing malformed optional diagnostic timestamps.
+$GLOBALS['options'][$p::SKILLS_STATE_OPTION]['status']='running';
+$GLOBALS['options'][$p::SKILLS_STATE_OPTION]['certification_ready']=false;
+foreach([true,false] as $valid_expiry){
+ $record=['owner'=>'fixture-private-owner','expires_at_epoch'=>$valid_expiry?time()+300:'invalid',
+          'acquired_at'=>['unexpected'],'heartbeat_at'=>(object)['unexpected'=>true]];
+ $GLOBALS['options'][$lock]=$record;
+ $snapshot=$GLOBALS['options'];
+ set_error_handler(static function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);});
+ try{$preflight=$m->invoke(null);$status=$p::managed_skills_reconciliation_status();}
+ finally{restore_error_handler();}
+ check(!$preflight['structurally_ready']&&!$preflight['authorization_performed']&&!$preflight['mutation_performed'],'malformed diagnostic metadata cannot admit execution');
+ check(!$status['resume_eligible_after_fresh_permission']&&!$status['ready']&&!$status['blind_retry_allowed']&&!$status['mutation_performed'],'diagnostic status cannot authorize resume');
+ check($status['lock']['acquired_at']===''&&$status['lock']['heartbeat_at']===''&&!array_key_exists('owner',$status['lock']),'typed public diagnostics');
+ check($status['lock']['state']===($valid_expiry?'ACTIVE':'INVALID_LEASE_REVIEW_REQUIRED'),'lease state preserved');
+ check($status['lock']['active']===($valid_expiry?true:null),'typed lease activity');
+ check($valid_expiry?(is_int($status['lock']['lease_remaining_seconds'])&&$status['lock']['lease_remaining_seconds']>0):$status['lock']['lease_remaining_seconds']===null,'typed lease duration');
+ check($GLOBALS['options']===$snapshot,'diagnostics remain read-only');
+}
+unset($GLOBALS['options'][$lock]);
+check($m->invoke(null)['structurally_ready']&&$p::managed_skills_reconciliation_status()['resume_eligible_after_fresh_permission'],'idle lease preserves structurally eligible resume');
+echo "PASS: typed lease diagnostics and admission remain distinct\n";
 echo "PASS: principal diagnostics and native lease preflight/status boundaries\n";
