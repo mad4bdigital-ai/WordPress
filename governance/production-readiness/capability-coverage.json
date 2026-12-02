@@ -30564,6 +30564,70 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover this exact source change; no new grants, control scope expansion or live approval are inferred.",
       "execution_note": "Source 94aaec130851293e5ac41b484a53b0cb3ef1b798; VPS request 3f91c0d2a73b4f368ea67a36b59b4db1, selected tests exited zero in isolated checkout; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/research-compat/mad4b-research-provider-connection.php",
+      "source_blob_sha": "389143872bc440cd648dea67d95ed8eb85ba3b96",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/firecrawl-owner-handoff-test.php",
+        "tests/firecrawl-provider-routing-test.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Compared exact source against 2e47c721: registers the existing manage_options route through the canonical admin registry and schedules the submenu after its parent; credential handler and ability registration unchanged. Four load-order and absent-owner fixtures plus routing test with assertions enabled passed. No live credentials, provider execution or external delivery tested.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new grant, expanded control scope or live approval is inferred.",
+      "execution_note": "Exact source 0653d8a48681833f99e3ec42761d96c1413803ea; VPS requests ce1a2356df804bdab237f0a1c75e6923, f2a47d5c86f0434a91be37d582c019fa, d88f46a2c11b431d9e2ab0746f6e19a2, bd3a28bf3d244cb4a1ae836bdf0014aa: relevant isolated regressions passed; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "81bc5b606ba2910943dbc2b4457343ef26565730",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_are_destination_taxonomy_query_fix.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Compared exact bootstrap against reviewed e152070f7: only header and version constant advance from 0.4.139 to 0.4.140. Current successor test reconstructs the exact reviewed Git blob, confirms numeric consistency and rejects unrelated changes. Four successor and seven destination assertions plus PHP lint passed. Version identity does not authorize deployment.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new grant, expanded control scope or live approval is inferred.",
+      "execution_note": "Exact source 0653d8a48681833f99e3ec42761d96c1413803ea; VPS requests ce1a2356df804bdab237f0a1c75e6923, f2a47d5c86f0434a91be37d582c019fa, d88f46a2c11b431d9e2ab0746f6e19a2, bd3a28bf3d244cb4a1ae836bdf0014aa: relevant isolated regressions passed; no live site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php",
+      "source_blob_sha": "7048c7af5c12514512d5080bf6f74f1d540c4583",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/presentation-native-adapters-hermetic.php",
+        "tests/presentation-native-query-consumers-hermetic.php",
+        "tests/presentation-responsive-adapter-hermetic.php"
+      ],
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Reviewed successor delta against b69add5ef: exact responsive and visibility methods extracted into separately reviewed traits; native scope and owner transformations bind to observed provider execution, typed destination IDs, actual renderer sequence and request-local receipt; unsupported, cached, nested and ambiguous evidence is not certified. Direct native adapter, consumer and responsive fixtures passed. No result-universe, pagination, live query or deployment authority is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new grant, expanded control scope or live approval is inferred.",
+      "execution_note": "Exact source 0653d8a48681833f99e3ec42761d96c1413803ea; VPS requests ce1a2356df804bdab237f0a1c75e6923, f2a47d5c86f0434a91be37d582c019fa, d88f46a2c11b431d9e2ab0746f6e19a2, bd3a28bf3d244cb4a1ae836bdf0014aa: relevant isolated regressions passed; no live site mutation."
     }
   ],
   "code_change_rules": {

@@ -111,6 +111,14 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+      - name: Restore advisory architecture inventory cache
+        id: architecture-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mad4b-readiness-architecture
+          key: readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php') }}-${{ github.event.pull_request.head.sha || github.sha }}
+          restore-keys: |
+            readiness-architecture-v1-${{ runner.os }}-${{ hashFiles('ops/company-code-release-v1/architecture_inventory.py', 'ops/company-code-release-v1/architecture_source_tokens.php') }}-
       - name: Resolve immutable PR base and enforce capability coverage
         env:
           EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -139,7 +147,8 @@ jobs:
           python3 tools/production_readiness_registry.py evaluate \
             --base-sha "$BASE_SHA" \
             --head-sha "$EXACT_HEAD" \
-            --out artifacts/production-readiness --callable-candidates
+            --out artifacts/production-readiness --callable-candidates \\
+            --callable-cache-dir .cache/mad4b-readiness-architecture
           COVERAGE_RESULT=$?
           set -e
           if test -f artifacts/production-readiness/capability-impact.md; then
@@ -156,6 +165,12 @@ jobs:
               || echo "Candidate execution incomplete; inspect evidence artifact"
           fi
           exit "$COVERAGE_RESULT"
+      - name: Save advisory architecture inventory cache
+        if: ${{ always() && !cancelled() && steps.architecture-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/mad4b-readiness-architecture
+          key: ${{ steps.architecture-cache.outputs.cache-primary-key }}
       - name: Provision isolated JetEngine fixture source from reviewed archives
         shell: bash
         run: |

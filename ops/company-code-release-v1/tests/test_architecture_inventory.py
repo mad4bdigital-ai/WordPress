@@ -312,17 +312,51 @@ class InventoryTest(unittest.TestCase):
             self.assertFalse(report['behavior_coverage_verified'])
             _,again=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache,max_files=5)
             self.assertGreaterEqual(again['persistent_cache_hits'],2)
+            self.assertGreaterEqual(again['search_index']['search_cache_hits'],2)
+            self.assertEqual(again['search_index']['search_cache_misses'],0)
             limited,budget=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache,max_files=2)
             self.assertTrue(budget['truncated'])
             self.assertEqual(len(limited['requested_paths']),2)
             self.assertEqual(module.transitive_test_candidates(candidates(),limited)['items'][0]['state'],'NO_DIRECT_CALL_DISCOVERED')
             from unittest.mock import patch
             with patch.object(module,'search_runtime_definition_candidates',side_effect=subprocess.TimeoutExpired('git grep',60)):
-                retained,timeout=module.expand_callable_dependencies(root,runtime,candidates(),cache_dir=cache)
+                retained,timeout=module.expand_callable_dependencies(root,runtime,candidates())
             self.assertEqual(retained['requested_paths'],scope)
             self.assertTrue(timeout['truncated'])
             self.assertEqual(timeout['search_failures'][0]['reason'],'TimeoutExpired')
             self.assertEqual(timeout['searched_patterns'],0)
 
+
+    def test_dependency_search_index_tree_binding_and_invalid_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            path='wp-content/plugins/example/main.php'
+            f=root/path;f.parent.mkdir(parents=True);f.write_text('<?php class Entry {}')
+            git('add','.');git('commit','-qm','base');head=git('rev-parse','HEAD')
+            patterns=['(class|trait|interface|enum)[[:space:]]+&?[[:space:]]*entry([^A-Za-z0-9_]|$)']
+            cache=root/'cache';index=module.DependencySearchIndex(root,head,cache)
+            self.assertEqual(index.search(patterns),{path})
+            self.assertEqual(index.stats['search_cache_writes'],1)
+            (root/'note.txt').write_text('non-runtime change')
+            git('add','note.txt');git('commit','-qm','note');next_head=git('rev-parse','HEAD')
+            again=module.DependencySearchIndex(root,next_head,cache)
+            self.assertEqual(again.search(patterns),{path})
+            self.assertEqual(again.stats['search_cache_hits'],1)
+            entry=next(again.directory.glob('*.json'));entry.write_text('invalid json')
+            self.assertEqual(again.search(patterns),{path})
+            self.assertEqual(again.stats['search_cache_invalid'],1)
+            f.write_text('<?php class Replacement {}')
+            git('add',path);git('commit','-qm','runtime');new_head=git('rev-parse','HEAD')
+            changed=module.DependencySearchIndex(root,new_head,cache)
+            self.assertEqual(changed.search(patterns),set())
+            self.assertEqual(changed.stats['search_cache_hits'],0)
+            self.assertEqual(changed.stats['search_cache_misses'],1)
+            from unittest.mock import patch
+            with patch.object(module,'search_runtime_definition_candidates',side_effect=subprocess.TimeoutExpired('git grep',60)):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    changed.search(['function[[:space:]]+missing'])
+            self.assertEqual(changed.stats['search_cache_writes'],1)
 
 if __name__=='__main__': unittest.main()

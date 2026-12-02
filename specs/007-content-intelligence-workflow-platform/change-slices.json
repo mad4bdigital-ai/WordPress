@@ -10525,6 +10525,32 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-architecture-native-policy-regression",
+      "semantic_unit": "Native policy discovery evidence regression.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "ops/company-code-release-v1/tests/test_architecture_native_policy.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1107-inventory-jetengine-repeater-projection",
+      "semantic_unit": "Native repeater projection save and isolated WordPress regression.",
+      "revert_boundary": "Source and associated regression inventory only; no release acceptance or mutation authority implied.",
+      "certification": "exact_head",
+      "review_state": "source_inventory_only_pending_independent_acceptance",
+      "path_globs": [
+        "wp-content/plugins/mad4b-jetengine/core/class-repeater-projection-save.php",
+        "wp-content/plugins/mad4b-jetengine/tests/repeater-projection-wordpress-fixture.php",
+        "wp-content/plugins/mad4b-jetengine/tests/run-repeater-projection-wordpress-fixture.sh"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

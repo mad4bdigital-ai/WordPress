@@ -340,3 +340,19 @@ they are configurable with --callable-max-files, --callable-max-rounds and
 --callable-max-patterns (the original review scope is always retained).
 Deferred files, unsearched patterns and extraction failures remain visible.
 Expansion does not claim complete ownership, branch coverage or test assertions.
+
+### Persistent advisory dependency index
+
+Use --callable-cache-dir to retain the existing content-addressed extraction
+cache and the dependency-search index across evaluations. The CI job restores
+and saves this dedicated cache even for unresolved review gaps. Search entries
+are bound to the exact Git plugin and MU-plugin tree identities, the discovery
+implementation fingerprint and the normalized search batch. A documentation
+or external test-only revision can reuse the index if those trees are unchanged;
+runtime tree changes cause new searches, while unchanged blobs retain their
+existing tokenizer/PHP-version cache identity. Corrupt entries are rejected,
+failed searches are not cached, and writes are atomic. Cached paths are checked
+against the current regular-file inventory. Cache data is advisory, not a
+source of review approval or trusted execution evidence. Entry-owner candidates
+receive priority over ordinary referenced definitions, but reachability and
+runtime assertions still require independent evidence.
