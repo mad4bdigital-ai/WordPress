@@ -90,7 +90,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     $row=&self::$browser_frontend_locations[$location];
                     try {
                         $row['printed']=array_values(array_filter($row['expected'],static fn($id)=>$manager->is_printed($location,$id)));
-                        $row['complete']=$row['expected']!==[];
+                        // A successfully invoked location with no native selection is a valid empty state.
+                        $row['complete']=true;
                     }catch(Throwable $e){$row['complete']=false;}
                 },100,1);
             }
