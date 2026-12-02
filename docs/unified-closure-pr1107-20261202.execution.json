@@ -377,6 +377,19 @@
           ],
           "blocker": "VPS fast-forward submitted; two internal errors while retrieving receipt prevent confirming checkout update.",
           "next_action": "Confirm VPS exact checkout before any further tests; preserve source and historical evidence."
+        },
+        {
+          "candidate_sha": "d26f39050974ecf13d28a7b839ebece7ab006703",
+          "observed_parent_sha": "f56c1ce1b3b779c8d909b1dba4e547426f456d1c",
+          "receipt_ids": [
+            "56b25d1c67864ba3a3f73cceb879ce60",
+            "8652d0a61927459abcc370ac29b0e1ab"
+          ],
+          "scope": "Confirmed both previous and current VPS fast-forward receipts exit 0; parent observation hardening synchronized",
+          "result_counts": {
+            "new_parent_files": 3,
+            "overlap": 0
+          }
         }
       ],
       "blocker": null,
@@ -653,9 +666,30 @@
           },
           "source_review": "Cloud Cron README describes external wake-up, native WP event ownership, HTTP delivery distinct from callback completion, and health review with nonempty site set and actual 24-hour observation; dispatch and observation fixtures contain eight test methods each. No deployment or runtime acceptance inferred.",
           "next_action": "Run original Cloud Cron offline suite alongside remaining baseline reconciliation and readiness after confirming exact checkout."
+        },
+        {
+          "candidate_sha": "d26f39050974ecf13d28a7b839ebece7ab006703",
+          "observed_parent_sha": "f56c1ce1b3b779c8d909b1dba4e547426f456d1c",
+          "receipt_ids": [
+            "4b93a7acf48844529a56d7390d8a25ae",
+            "543918860fc740939a9595b0d9f44eda"
+          ],
+          "result": "FAIL_UNCOVERED_CHANGES",
+          "result_counts": {
+            "changed_paths": 10,
+            "impacted_files": 7,
+            "coverage_gaps": 1,
+            "new_capabilities": 0,
+            "controls_unchanged": 171
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-d26f3905",
+          "failure": "same_pr_behavior_regression_missing for class-mad4b-scp-remote-operation-parity.php: exact review references both heartbeat fixture and native principal diagnostic fixture; gate requires every referenced test to be changed in same PR; second fixture unchanged.",
+          "fix_commit": "6a36efc4535d972ab43254b7630a045a01c89c24",
+          "fix_test_blob": "ae3f31c1ac78bdbfeefbf3ef837d02c0d7d3bd46",
+          "next_action": "Execute expanded native principal/lease diagnostic fixture and original heartbeat fixture on exact updated checkout, then re-evaluate readiness; runner submission returned internal error, so no new pass claimed. Preserve gate and historical reviews."
         }
       ],
-      "blocker": "Exact-head readiness evaluation still unverified. VPS receipt retrieval returned internal errors following latest parent merge; no substitute certification.",
+      "blocker": "Exact readiness uncovered one same-PR regression requirement for Remote Operation Parity. Missing companion test change has been published, execution and re-evaluation not yet confirmed.",
       "checkpoint": "CP0",
       "required_by_release_dependency_closure": true
     },
@@ -1141,6 +1175,21 @@
           "result": "INTERRUPTED",
           "blocker": "No completed exit status; do not equate partial stdout with total file coverage.",
           "next_action": "Complete lint through bounded batches with durable counts, after runner is confirmed healthy."
+        },
+        {
+          "candidate_sha": "d26f39050974ecf13d28a7b839ebece7ab006703",
+          "receipt_ids": [
+            "9d39a7eec1fa400ca7e362f00aec175c",
+            "c4cf9712f02e4270b8a829206cd31e65"
+          ],
+          "scope": "Exact tracked checkout; complete shared-product-core recursive PHP lint with bounded four workers and original Cloud Cron offline fixtures",
+          "result_counts": {
+            "php_files_pass": 155,
+            "php_files_fail": 0,
+            "cloud_cron_tests_pass": 20,
+            "cloud_cron_tests_fail": 0
+          },
+          "next_action": "PHP 8.3 and live integrations remain outstanding."
         }
       ],
       "blocker": null,
