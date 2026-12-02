@@ -14,6 +14,8 @@ $e=['component_key'=>'element-instance','context_digest'=>'site-language-viewpor
 $a=['component_key'=>$e['component_key'],'context_digest'=>$e['context_digest'],'complete'=>true,'lifecycle'=>'settled','visible'=>true,'rendered'=>true,'data_matches'=>true];
 $cases=[
  ['visible',$e,$a,'VERIFIED_VISIBLE'],
+ ['not applicable but visible',array_replace($e,['eligibility'=>'not_applicable']),$a,'UNEXPECTED_VISIBLE'],
+ ['not applicable absent',array_replace($e,['eligibility'=>'not_applicable']),array_replace($a,['visible'=>false]),'NOT_APPLICABLE'],
  ['hidden',array_replace($e,['visibility'=>'hidden','visibility_reason'=>'parent']),array_replace($a,['visible'=>false]),'EXPECTED_HIDDEN'],
  ['responsive',array_replace($e,['visibility'=>'hidden','visibility_reason'=>'responsive']),array_replace($a,['visible'=>false]),'RESPONSIVE_HIDDEN'],
  ['empty hidden',array_replace($e,['visibility'=>'hidden','visibility_reason'=>'empty','data_state'=>'EMPTY']),array_replace($a,['visible'=>false]),'EXPECTED_EMPTY'],

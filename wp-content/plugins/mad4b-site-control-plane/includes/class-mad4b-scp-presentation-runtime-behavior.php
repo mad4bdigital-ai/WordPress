@@ -93,6 +93,35 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
         }catch(Throwable $e){return ['complete'=>false,'reason'=>'provider_decision_failed'];}
     }
 
+    /**
+     * A native provider may prove one mandatory visibility gate without proving
+     * that the entire component renders. Never turn an allowed gate into a
+     * positive render expectation. Callers supply authored, mandatory layers.
+     */
+    public static function resolve_visibility_layers(array $component,array $context,array $layers): array {
+        $base=['component_key'=>$component['component_key']??null,'context_digest'=>$context['context_digest']??null];
+        if(($context['complete']??false)!==true||!$layers)return $base+['complete'=>false,'reason'=>'visibility_context_incomplete'];
+        $evidence=[];$hidden=null;$unknown=false;
+        foreach($layers as $layer){
+            if(!is_array($layer)||($layer['mandatory']??null)!==true||!is_string($layer['provider']??null)){
+                $unknown=true;continue;
+            }
+            $decision=self::resolve(array_merge($component,$layer,['component_key'=>$base['component_key']]),$context);
+            $gate=$decision['visibility_gate']??null;$source=$decision['source']??null;
+            if(($decision['gate_complete']??null)!==true||!in_array($gate,['allow','deny'],true)||!is_string($source)||$source===''){
+                $unknown=true;continue;
+            }
+            $evidence[]=['provider'=>$layer['provider'],'source'=>$source,'gate'=>$gate,'reason'=>$decision['visibility_reason']??null];
+            if($gate==='deny'&&is_string($decision['visibility_reason']??null)&&$decision['visibility_reason']!=='')
+                $hidden=$decision['visibility_reason'];
+            elseif($gate==='deny')$unknown=true;
+        }
+        if($hidden!==null)return $base+['complete'=>true,'visibility'=>'hidden','visibility_reason'=>$hidden,
+            'data_state'=>'NOT_APPLICABLE','evidence'=>$evidence];
+        return $base+['complete'=>false,'visibility_gate'=>$unknown?'unresolved':'allow',
+            'reason'=>$unknown?'visibility_layer_unresolved':'allowed_not_render_proof','evidence'=>$evidence];
+    }
+
     private static function result(string $classification,string $status): array {
         return ['classification'=>$classification,'status'=>$status,'blocking'=>$status!=='verified'];
     }
@@ -105,12 +134,15 @@ final class MAD4B_SCP_Presentation_Runtime_Behavior {
                 !is_string($actual[$key]??null)||!hash_equals($expected[$key],$actual[$key]))return $unknown;
         }
         if(($expected['complete']??null)!==true)return $unknown;
-        if(($expected['eligibility']??null)==='not_applicable')return self::result('NOT_APPLICABLE','verified');
         if(($actual['lifecycle']??null)==='pending')return self::result('PENDING_RENDER','recheck');
         if(($actual['complete']??null)!==true||($actual['lifecycle']??null)!=='settled')return $unknown;
         $visible=$actual['visible']??null;
         $wanted=$expected['visibility']??null;
-        if(!is_bool($visible)||!in_array($wanted,['visible','hidden'],true))return $unknown;
+        if(!is_bool($visible))return $unknown;
+        if(($expected['eligibility']??null)==='not_applicable'){
+            return $visible?self::result('UNEXPECTED_VISIBLE','remediation'):self::result('NOT_APPLICABLE','verified');
+        }
+        if(!in_array($wanted,['visible','hidden'],true))return $unknown;
         if($wanted==='hidden'){
             if($visible)return self::result('UNEXPECTED_VISIBLE','remediation');
             $reason=$expected['visibility_reason']??null;
