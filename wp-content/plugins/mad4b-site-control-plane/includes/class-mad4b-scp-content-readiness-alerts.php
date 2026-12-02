@@ -1155,7 +1155,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
                     $ack_input['component_instances']['complete']=false;
                 $filter_events=$component_snapshot['filter_events']??null;
                 if(is_array($filter_events)&&(!$filter_events['complete']||!in_array($filter_events['status'],['passed','not_observed'],true)||
-                    ($filter_events['completed']>0&&($filter_events['dom_status']??null)!=='passed')))
+                    ($filter_events['completed']>0&&(($filter_events['dom_status']??null)!=='passed'||
+                        !in_array($filter_events['listing_status']??null,['passed','not_applicable'],true)))))
                     $ack_input['component_instances']['complete']=false;
                 $listing=$component_snapshot['listing_results']??null;
                 if(is_array($listing)){
