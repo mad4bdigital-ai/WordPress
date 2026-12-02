@@ -31439,6 +31439,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route.",
       "execution_note": "Exact source verified on 72c9c058; receipt f1ba577c95514142b763770949a178ac exit 0. Technical review consulted upstream addyosmani code-review-and-quality; independent release approval not implied. Mapped same-PR executable hermetic consumer; original comparison contract and native four-provider fixture were independently executed, not passed to the standalone regression runner."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "bec87ece8e8699317ed61a1f09622e4a488e35a5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Repository technical source review and isolated CI regression; no owner approval",
+      "review_rationale": "Exact bootstrap reconstruction from 0.4.143 to 0.4.142 matches previously reviewed blob 3d0cb4b16510f182f539aa2eb44eef37b6aee9b3. Header, runtime constant, build evidence and README agree. Cache Lifecycle header and runtime version also agree. Five successor tests and seven destination tests passed, PHP lint passed. No behavior or authorization changes in version-only bootstrap.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover exact version successor, no new authority.",
+      "execution_note": "Receipt f85dd203477a42608e7c429897c206ae exit 0; version gate and cache ledger receipt 628608ab5d4b45b89b5064514875f4d6: those steps passed, overall exit 1 due missing exact review now addressed."
     }
   ],
   "code_change_rules": {
