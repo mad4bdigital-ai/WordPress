@@ -171,9 +171,10 @@
       "control_ids": [
         "PLATFORM-10",
         "MCP-01",
-        "MCP-05"
+        "MCP-05",
+        "RECOVERY-01"
       ],
-      "review_rationale": "Review distinct read-only ability identity, governed read permission and sanitized observations without replacing scratch-recovery tools.",
+      "review_rationale": "Review distinct read-only ability identity, governed read permission and sanitized observations without replacing scratch-recovery tools. The executed native recovery status fixture verifies the unbound diagnostic reference, unchanged scratch options and absence of execution authority.",
       "needs_new_control": true,
       "new_control_ids": [
         "PLATFORM-10"
