@@ -44,6 +44,29 @@ final class MAD4B_Query_Definition_Delivery_V1 {
         }
         return $next===$ledger?null:$next;
     }
+
+    /** Rebase only superseded routes whose replacement has independently
+     * verified. Never infer that another mutation covered this query change. */
+    public static function recover(array $plan,array $ledger,callable $new_intent):array {
+        foreach($plan['routes']??[] as $key=>$route){
+            $intent=$route['intent']??null;$old=$ledger[$key]??null;
+            if(!is_array($intent)||!is_array($old))continue;
+            $revision=$old['revision']??null;
+            if(!is_string($revision)||$revision===($intent['revision']??null)||
+                $revision===($route['prior_revision']??null))continue;
+            if(($old['state']??null)!=='VERIFIED'||($old['proof']['revision_match']??false)!==true||
+                ($old['proof']['observed_revision']??null)!==$revision||
+                ($old['url']??null)!==($intent['url']??null))continue;
+            $replacement=$new_intent($key,$intent);
+            if(!is_array($replacement)||($replacement['url']??null)!==($intent['url']??null)||
+                !is_string($replacement['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$replacement['revision'])||
+                $replacement['revision']===$revision||$replacement['revision']===$intent['revision'])continue;
+            $plan['routes'][$key]=['prior_revision'=>$revision,'intent'=>$replacement,
+                'superseded_revision'=>$intent['revision']];
+        }
+        return $plan;
+    }
+
     public static function status(array $ledger,array $plan):array {
         $states=[];
         foreach($plan['routes']??[] as $key=>$route){
@@ -86,7 +109,14 @@ final class MAD4B_Query_Definition_Delivery_V1 {
                     $plan=self::plan(MAD4B_Cache_Lifecycle_V1::build_route_intents($urls,'query_definition_change'),$ledger);
                     if($plan!==null){$state['pending'][$id]['route_plan']=$plan;$created=true;}
                 }
-                if(is_array($plan))$plans[$id]=$plan;
+                if(is_array($plan)){
+                    $rebased=self::recover($plan,$ledger,static function($key,$intent){
+                        $rows=MAD4B_Cache_Lifecycle_V1::build_route_intents([$intent['url']],'query_definition_change');
+                        return $rows[$key]??null;
+                    });
+                    if($rebased!==$plan){$state['pending'][$id]['route_plan']=$rebased;$created=true;$plan=$rebased;}
+                    $plans[$id]=$plan;
+                }
             }
             if($created){
                 if($wpdb->update($wpdb->options,['option_value'=>maybe_serialize($state)],['option_name'=>$key,'option_value'=>$raw])!==1)
