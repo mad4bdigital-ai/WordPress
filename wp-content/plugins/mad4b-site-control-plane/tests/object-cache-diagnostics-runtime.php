@@ -14,7 +14,10 @@ function check_cache($c,$s){if(!$c)throw new RuntimeException($s);}
 require_once dirname(__DIR__).'/includes/class-mad4b-scp-object-cache-diagnostics.php';
 $cls='MAD4B_SCP_Object_Cache_Diagnostics';
 define('ETG_DFSB_EXTERNAL_WAF_RATE_LIMIT_VERIFIED',true);
+if(!class_exists('Memcache',false)){class Memcache {}}
 $passive=$cls::status();
+check_cache($passive['memcache_php_extension_available']&&!$passive['connection_proven'],'legacy Memcache presence is not connectivity');
+check_cache(array_key_exists('redis_cluster_class_available',$passive),'Redis cluster availability reported independently');
 check_cache(!$passive['persistent_object_cache_reported']&&'rate_limit_backend_unavailable'===$passive['ajax_rate_limit_mode'],'missing backend fail closed');
 check_cache(empty($GLOBALS['memtest_data'])&&!$passive['cross_request_proven']&&!$passive['atomic_increment_proven'],'passive read does not write or certify');
 $GLOBALS['memtest_persistent']=true;
@@ -36,6 +39,18 @@ $expiry=$cls::cli_probe('expiry',$token);
 check_cache($expiry['expired_observed'] && !$expiry['ttl_expiration_proven']
     && !$expiry['elapsed_ttl_proven'] && $expiry['expiry_missing_key_is_not_ttl_proof'],
     'deleted key can only prove absence, not passage of TTL or genuine expiry');
+$probe=$cls::cli_probe('invalidation-seed');$t=$probe['token'];
+check_cache($probe['seeded']&&!$probe['execution_ready'],'target and control seeded without admission');
+check_cache($cls::cli_probe('invalidation-verify',$t) instanceof WP_Error,'present target cannot pass verification');
+$deleted=$cls::cli_probe('invalidation-delete',$t);
+check_cache($deleted['target_delete_reported']&&$deleted['control_present'],'targeted deletion reported');
+$verified=$cls::cli_probe('invalidation-verify',$t);
+check_cache($verified['target_absence_observed']&&$verified['control_present']&&!$verified['provider_receipt_verified'],'absence requires surviving control');
+$GLOBALS['memtest_data']=[];
+check_cache($cls::cli_probe('invalidation-verify',$t) instanceof WP_Error,'outage-like double miss rejected');
+$GLOBALS['memtest_env']='production';
+check_cache($cls::cli_probe('invalidation-seed') instanceof WP_Error,'invalidation probe production denied');
+$GLOBALS['memtest_env']='staging';
 $GLOBALS['memtest_persistent']=false;
 check_cache('rate_limit_backend_unavailable'===$cls::status()['ajax_rate_limit_mode'],'site-specific addon constant cannot determine core WAF evidence');
 define('MAD4B_SCP_EXTERNAL_WAF_RATE_LIMIT_VERIFIED',true);

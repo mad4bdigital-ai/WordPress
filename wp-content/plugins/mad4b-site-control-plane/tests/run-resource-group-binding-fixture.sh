@@ -8,6 +8,29 @@ php_image=sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f
 if [ "$backend" = memcached ]; then php_image=mad4b-fixture-php85-memcached-mysqli:3.4.0; fi
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
+# Qualify the actual provider before booting a database or shared cache.
+# Do not convert a different vendor version into an accepted miss contract.
+if [ "$backend" != none ]; then
+  vendor="$s/wp-content/plugins/litespeed-cache"
+  python3 - "$vendor" <<'PYQUAL'
+import re,sys
+from pathlib import Path
+v=Path(sys.argv[1])
+dropin=v/'lib/object-cache.php'
+native=v/'src/object-cache.cls.php'
+if not dropin.is_file() or not native.is_file():
+    sys.exit("CACHE_PROVIDER_SOURCE_MISSING")
+source=native.read_text()
+missing=[method for method in ('usable','can_read','last_get_missed','is_non_persistent')
+         if not re.search(r'function\s+'+method+r'\s*\(',source,re.I)]
+config_ok='.litespeed_conf.php' in dropin.read_text()
+if missing or not config_ok:
+    sys.exit("CACHE_PROVIDER_CONTRACT_UNQUALIFIED missing_methods="+",".join(missing)
+             +" fixture_config_compatible="+str(config_ok).lower())
+PYQUAL
+  docker image inspect "$php_image" >/dev/null 2>&1 || { echo "CACHE_FIXTURE_PHP_IMAGE_MISSING: $php_image" >&2; exit 2; }
+fi
+
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
 name="mad4b-je-fixture-$(basename "$t" | cut -d. -f2)"
 started=0
