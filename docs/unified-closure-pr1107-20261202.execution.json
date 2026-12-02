@@ -495,6 +495,25 @@
           "receipt_digest": "sha256:88392c0b2298a1e4ee8a2fe7db0fa7cd0676ba576e48cef8cadf4b3a97e9df03",
           "independent_readback": "Name-token matching and declaration symbol hits identify possible portfolio host evidence ownership transfer, Experience brand context, FCP observability and provider shared-meta parity. No candidate accepted solely on similarity. Four paths have no filename candidates at chosen threshold.",
           "next_action": "Read exact old/new behaviors and verify owner transfer and replacement tests; examine unmatched CIMD, skills paging and commerce policy files."
+        },
+        {
+          "candidate_sha": "8caa08525e054c1f1fcb21e69926047a6b56e2f7",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Parent integration and current historical host evidence owner regression",
+          "receipt_ids": [
+            "90e04e7516f24a7abab6058297843f00",
+            "2ac07a641ad1461ea51c0217f52ce9c4"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 2,
+            "parent_paths_integrated": 4,
+            "child_paths_preserved": 13,
+            "behind_parent": 0,
+            "resource_host_evidence_assertions_pass": 13,
+            "css_revision_assertions_pass": 14
+          },
+          "independent_readback": "Disjoint changed paths and exact two-parent tree, GitHub comparison and VPS fast-forward; current Portfolio Manager host evidence regression passed, historical equivalence still requires old/new source comparison.",
+          "next_action": "Review remaining missing-path successors and semantic deltas."
         }
       ],
       "blocker": null,
@@ -999,6 +1018,32 @@
           },
           "independent_readback": "Both original runners exit 0; definition receipt recovered without replay. Exact rollback, stale rejection, nested field save, idempotency, option value preservation and protected settings passed. Checkout directory modes 0700 and adapter file 0600 preserved, tracked worktree clean. Prior launcher failure resolved. Native repeater 20 assertions on earlier head, cumulative 394. No live data or production authorization.",
           "next_action": "Complete real concurrency, distributed cache, custom storage and mixed provider version acceptance; no claim D01 or D04 fully closed."
+        },
+        {
+          "candidate_sha": "9761de71ba32bf9c3e73d77f71e06528149b8782",
+          "scope": "Isolated cache concurrency and original atomic route integration with real Redis/MariaDB",
+          "receipt_ids": [
+            "7663d4e3f43e4f838fe11c94630677a2",
+            "0dc73d17722841e48207f3feb9845a33",
+            "8a411f0b4ea34dddb270fd0a178054d3",
+            "0aa0cd03e2d345c7aadf7ff7f3b259dc",
+            "bf16d9df28a74385a3b563876777e46d",
+            "a47980d9a5cc4f669428d3983b7dbc3e",
+            "86c2bdbf1f224ddf906136dd3e5f40dd"
+          ],
+          "result_counts": {
+            "query_cache_context_assertions_pass": 138,
+            "atomic_route_assertions_pass": 126,
+            "atomic_route_phases_pass": 13,
+            "successful_suite_exit_codes": 2
+          },
+          "fix_commits": [
+            "0dcfc4b3640e99ef6698751b331c4729501871f7",
+            "82a2c694587f4f1935612070e9386fe3193fe6fb",
+            "9761de71ba32bf9c3e73d77f71e06528149b8782"
+          ],
+          "independent_readback": "Query fixture passed on 0dcfc4b after readonly staging of includes and tests. Redis original schema initially failed with mad4b_resource_contracts_missing, fixed by staging existing config directory, not bypassing guard. Atomic route on 9761de7 passed all phases with real database and fixture Redis adapter; native LiteSpeed/LSMCD provider and mixed versions not qualified. Launcher original file modes restored. No production data touched.",
+          "next_action": "Test remaining Redis phases and native cache provider, verify historical memcached parity paths, complete real concurrent JetEngine custom-storage acceptance."
         }
       ],
       "blocker": null,
