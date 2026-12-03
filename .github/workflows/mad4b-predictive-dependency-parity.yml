@@ -104,6 +104,11 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+      - name: Verify generated reconciliation source parity
+        run: |
+          python3 ops/company-reconcile/resource-inventory-v1/router-integration/build_single_router.py --check
+          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_single_router.py -v
+          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_pinned_resource_provider.py -v
       - name: Native dependency source regressions
         run: |
           python3 -m unittest discover -s ops/company-code-release-v1/tests -p test_native_dependency_contract_gate.py -v
