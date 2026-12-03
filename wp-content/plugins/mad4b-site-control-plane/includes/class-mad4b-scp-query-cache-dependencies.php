@@ -66,10 +66,15 @@ final class MAD4B_SCP_Query_Cache_Dependencies {
             $review['cct_native_storage_review']=true;
         }elseif($type==='repeater'){
             $source=$base['source']??null;
-            if($source==='custom')$add('owner_meta_candidate',$base['custom_field']??null,'custom_field');
-            elseif($source==='jet_engine'){
-                $parts=explode('::',(string)($base['jet_engine_field']??''));
-                if(count($parts)===2||count($parts)===3)$add('repeater_source_candidate',implode('::',$parts),'jet_engine_field');
+            if(!empty($dyn['source']))$review['repeater_source_unresolved']=true;
+            elseif($source==='custom'){
+                if(empty($dyn['custom_field']))$add('owner_meta_candidate',$base['custom_field']??null,'custom_field');
+                else $review['repeater_source_unresolved']=true;
+            }elseif($source==='jet_engine'){
+                $selector=$base['jet_engine_field']??null;
+                $parts=is_string($selector)?explode('::',$selector):[];
+                if(empty($dyn['jet_engine_field'])&&in_array(count($parts),[2,3],true)&&!in_array('',$parts,true))
+                    $add('repeater_source_candidate',$selector,'jet_engine_field');
                 else $review['repeater_source_unresolved']=true;
             }elseif($source==='custom_content_type_field'){
                 $selector=$base['custom_content_type_field']??null;
@@ -79,8 +84,13 @@ final class MAD4B_SCP_Query_Cache_Dependencies {
                     $add('cct_repeater_source_candidate',$selector,'custom_content_type_field');
                 }else $review['cct_source_unresolved']=true;
                 $review['cct_native_storage_review']=true;
-            }elseif($source==='jet_engine_option')$add('option_source_candidate',$base['jet_engine_option_field']??null,'jet_engine_option_field');
-            else $review['repeater_source_unresolved']=true;
+            }elseif($source==='jet_engine_option'){
+                $selector=$base['jet_engine_option_field']??null;
+                $parts=is_string($selector)?explode('::',$selector):[];
+                if(empty($dyn['jet_engine_option_field'])&&count($parts)===2&&!in_array('',$parts,true))
+                    $add('option_source_candidate',$selector,'jet_engine_option_field');
+                else $review['repeater_source_unresolved']=true;
+            }else $review['repeater_source_unresolved']=true;
             $review['owner_context_required']=true;
         }elseif($type==='merged-query'){
             foreach((array)($base['queries']??array()) as $i=>$member){

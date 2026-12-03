@@ -118,4 +118,23 @@ foreach(['added_option','updated_option','deleted_option'] as $hook){
 cache_check(MAD4B_SCP_Cache_Event_Contract::object_cache_preview($cct)['object_key_candidates']===[],'CCT does not fabricate native cache key');
 cache_check(MAD4B_SCP_Cache_Event_Contract::object_cache_preview($meta)['object_key_candidates']===[['group'=>'post_meta','key'=>'21','scope'=>'native_metadata_object']],'native metadata key candidate');
 cache_check(is_wp_error(MAD4B_SCP_Cache_Event_Contract::observe('deleted_option',[''])),'missing option identity refused');
+foreach([
+ ['custom','custom_field','rows','owner_meta_candidate'],
+ ['jet_engine','jet_engine_field','fixture::rows','repeater_source_candidate'],
+ ['jet_engine_option','jet_engine_option_field','fixture::rows','option_source_candidate']
+] as [$source,$selector,$value,$kind]){
+ $base=['source'=>$source,$selector=>$value];
+ $v=$project('repeater',$base);
+ cache_check(array_column($v['dependencies'],'kind')===[$kind]&&!$v['activation_qualified'],'literal repeater selector '.$source);
+ foreach([['source'=>'dynamic'],[$selector=>'%query_count|12%']] as $dynamic){
+  $v=$project('repeater',$base,$dynamic);
+  cache_check(!in_array($kind,array_column($v['dependencies'],'kind'),true)&&in_array('repeater_source_unresolved',$v['review'],true),'dynamic override excludes stale literal '.$source);
+ }
+}
+foreach(['fixture::','::rows','fixture::rows::','fixture::rows::user::extra'] as $selector){
+ $v=$project('repeater',['source'=>'jet_engine','jet_engine_field'=>$selector]);
+ cache_check(!$v['dependencies']&&in_array('repeater_source_unresolved',$v['review'],true),'malformed native repeater selector stays unresolved');
+}
+$v=$project('repeater',['source'=>'jet_engine','jet_engine_field'=>['fixture','rows']]);
+cache_check(!$v['dependencies']&&in_array('repeater_source_unresolved',$v['review'],true),'non-string native repeater selector rejected');
 echo "CACHE_QUERY_CONTRACTS_HERMETIC: PASS" . PHP_EOL;
