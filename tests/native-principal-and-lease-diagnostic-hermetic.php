@@ -16,16 +16,18 @@ function check($ok,$why){if(!$ok)throw new RuntimeException($why);}
 class MAD4B_SCP_Site_Profile {
  static $bound=false;
  static function origin_enrolled(){return self::$bound;}
- static function status(){return ['authority_ready'=>true,'environment'=>'staging','skills_enabled'=>true];}
+ static $profile=['authority_ready'=>true,'environment'=>'staging','skills_enabled'=>true];
+ static function status(){return self::$profile;}
 }
 class MAD4B_SCP_Identity_Context {
  static $row=[];
  static function current(){return self::$row;}
 }
 class MAD4B_SCP_Live_Acceptance_Observer {
- static function build_provenance_identity_status(){return ['identity_ready'=>true,'source_commit_sha'=>str_repeat('a',40),'build_fingerprint'=>str_repeat('b',64),'package_manifest_digest'=>str_repeat('c',64)];}
+ static $ready=true;
+ static function build_provenance_identity_status(){return ['identity_ready'=>self::$ready,'source_commit_sha'=>str_repeat('a',40),'build_fingerprint'=>str_repeat('b',64),'package_manifest_digest'=>str_repeat('c',64)];}
 }
-class MAD4B_SCP_Skill_Registry {static function editor_enabled(){return true;}}
+class MAD4B_SCP_Skill_Registry {static $enabled=true;static function editor_enabled(){return self::$enabled;}}
 class MAD4B_SCP_Skill_Seeder {}
 class MAD4B_SCP_Skill_Provider_Discovery {}
 class MAD4B_SCP_Skill_Runtime_Certification {}
@@ -91,3 +93,27 @@ unset($GLOBALS['options'][$lock]);
 check($m->invoke(null)['structurally_ready']&&$p::managed_skills_reconciliation_status()['resume_eligible_after_fresh_permission'],'idle lease preserves structurally eligible resume');
 echo "PASS: typed lease diagnostics and admission remain distinct\n";
 echo "PASS: principal diagnostics and native lease preflight/status boundaries\n";
+
+$handoff=new ReflectionMethod(MAD4B_SCP_Enrollment_Dispatch::class,'managed_skills_checkpoint_handoff');
+if(PHP_VERSION_ID<80100)$handoff->setAccessible(true);
+foreach(['idle'=>null,'active'=>['owner'=>'fixture','expires_at_epoch'=>time()+600],'invalid'=>['owner'=>'fixture','expires_at_epoch'=>'invalid']] as $kind=>$record){
+ if($record===null)unset($GLOBALS['options'][$lock]);else $GLOBALS['options'][$lock]=$record;
+ $h=$handoff->invoke(null);
+ check($h['lock_active']===($kind==='invalid'?null:$kind==='active'),'handoff retains typed lease '.$kind);
+ check($h['lock_state']===($kind==='invalid'?'INVALID_LEASE_REVIEW_REQUIRED':($kind==='active'?'ACTIVE':'IDLE')),'handoff retains lease state '.$kind);
+ check(!$h['blind_retry_allowed']&&!$h['mutation_performed'],'handoff stays read-only '.$kind);
+}
+unset($GLOBALS['options'][$lock]);
+foreach(['authority_ready','skills_enabled'] as $key){
+ MAD4B_SCP_Site_Profile::$profile[$key]='false';
+ check(!$m->invoke(null)['structurally_ready'],'nonboolean profile '.$key);
+ MAD4B_SCP_Site_Profile::$profile[$key]=true;
+}
+MAD4B_SCP_Live_Acceptance_Observer::$ready='false';
+check(!$m->invoke(null)['structurally_ready'],'nonboolean build ready');
+MAD4B_SCP_Live_Acceptance_Observer::$ready=true;
+MAD4B_SCP_Skill_Registry::$enabled=1;
+check(!$m->invoke(null)['structurally_ready'],'nonboolean editor ready');
+MAD4B_SCP_Skill_Registry::$enabled=true;
+check($m->invoke(null)['structurally_ready'],'valid preflight preserved');
+echo "PASS: exact structural evidence and tri-state checkpoint handoff\n";

@@ -113,6 +113,19 @@ $GLOBALS['operating_mode'] = 'SINGLE_OWNER_HARDENED';
 $GLOBALS['options'][$cls::OPTION]['modes']['developer_lane'] = 'bypass_auth';
 $invalid = $cls::project( $hard, array() );
 expect( $invalid['degraded'] === $hard && ! $invalid['active_policy'], 'Invalid options must fail closed' );
+$saved_invalid = $GLOBALS['options'][$cls::OPTION];
+foreach ( array(
+    array( 'contract'=>null, 'revision'=>0, 'modes'=>array() ),
+    array( 'contract'=>$cls::CONTRACT, 'revision'=>null, 'modes'=>array() ),
+    array( 'contract'=>$cls::CONTRACT, 'revision'=>0, 'modes'=>null ),
+    array( 'contract'=>$cls::CONTRACT, 'revision'=>0, 'modes'=>array('developer_lane'=>null) ),
+) as $malformed ) {
+    $GLOBALS['options'][$cls::OPTION] = $malformed;
+    $strict = $cls::project( $hard, array() );
+    expect( ! $cls::status()['valid'] && $strict['degraded'] === $hard && ! $strict['active_policy'],
+        'Explicit null persisted policy field must preserve all original warnings' );
+}
+$GLOBALS['options'][$cls::OPTION] = $saved_invalid;
 // Save-path regression: an append-only audit failure after the first-ever
 // persistence must remove the newly added option, not leave it half applied.
 function current_user_can( $capability ) {

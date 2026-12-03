@@ -10423,6 +10423,46 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php",
+      "source_blob_sha": "07cdd20b8bde142f5cb77a6cbb98d8b9fb8d04cd",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-principal-and-lease-diagnostic-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing diagnostics, lease and policy controls remain binding.",
+      "review_rationale": "Preserve exact boolean readiness observations and tri-state lease handoff; original execution permission remains independent.",
+      "execution_note": "Existing isolated regression expanded; exact-head execution not yet confirmed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-optional-governance.php",
+      "source_blob_sha": "4fcf4cadf3748e847a810855e2efc21ac023bfcf",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing diagnostics, lease and policy controls remain binding.",
+      "review_rationale": "Explicit null persisted policy fields are invalid rather than absent legacy fields; original degraded warnings remain intact.",
+      "execution_note": "Existing isolated regression expanded; exact-head execution not yet confirmed."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
       "source_blob_sha": "cfc0fb3bd947f784550c50b936b7589f2da9b63e",
       "control_ids": [

@@ -129,16 +129,16 @@ final class MAD4B_SCP_Optional_Governance {
         $raw = function_exists( 'get_option' ) ? get_option( self::OPTION, null ) : null;
         $new_install = null === $raw;
         if ( $new_install ) $raw = array();
-        if ( ! is_array( $raw ) || ( isset( $raw['contract'] ) && $raw['contract'] !== self::CONTRACT ) )
+        if ( ! is_array( $raw ) || ( array_key_exists( 'contract', $raw ) && $raw['contract'] !== self::CONTRACT ) )
             return new WP_Error( 'mad4b_optional_options_invalid', 'Optional governance configuration is malformed.' );
-        $revision = isset( $raw['revision'] ) ? $raw['revision'] : 0;
+        $revision = array_key_exists( 'revision', $raw ) ? $raw['revision'] : 0;
         if ( ! is_int( $revision ) || $revision < 0 ) return new WP_Error( 'mad4b_optional_revision_invalid', 'Policy revision is invalid.' );
-        $saved = isset( $raw['modes'] ) ? $raw['modes'] : array();
+        $saved = array_key_exists( 'modes', $raw ) ? $raw['modes'] : array();
         if ( ! is_array( $saved ) ) return new WP_Error( 'mad4b_optional_modes_invalid', 'Saved modes are invalid.' );
         $modes = array();
         $effective_modes = array();
         foreach ( $definitions as $id => $row ) {
-            $mode = isset( $saved[$id] ) ? $saved[$id] :
+            $mode = array_key_exists( $id, $saved ) ? $saved[$id] :
                 ( $new_install ? self::$catalog_default_mode : 'inherit' );
             if ( ! in_array( $mode, array( 'inherit', 'enforced', 'advisory', 'off' ), true ) )
                 return new WP_Error( 'mad4b_optional_mode_invalid', 'An optional setting is invalid.' );
