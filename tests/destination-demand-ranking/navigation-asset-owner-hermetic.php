@@ -40,7 +40,9 @@ if($mode!=='native-only'){
 if($mode!=='legacy'){
  $nativeOwner=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/navigation-lazy-listings.php';
  fixture_write($nativeOwner,file_get_contents($root.'/wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'));
- fixture_write($native,$bytes);
+ $packaged=$root.'/wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/'.$filename;
+ ck(is_file($packaged)&&!is_link($packaged)&&file_get_contents($packaged)===$bytes,'actual packaged immutable bytes '.$mode);
+ fixture_write($native,file_get_contents($packaged));
  $GLOBALS['registrations']=[];$GLOBALS['enqueued']=[];$GLOBALS['events']=[];
  if($mode==='mu-first'){require $loader;require_once $nativeOwner;}
  elseif($mode==='native-first'){require $nativeOwner;require $loader;}

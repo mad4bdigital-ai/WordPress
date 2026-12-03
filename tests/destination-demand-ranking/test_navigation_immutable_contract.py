@@ -4,9 +4,13 @@ Run with python3; no network, WordPress, or production changes.
 """
 from pathlib import Path
 import importlib.util
+import hashlib
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 
 ROOT=Path(__file__).resolve().parents[2]
 BUILD=ROOT/'ops/destination-demand-ranking/build-navigation-asset.py'
@@ -14,6 +18,42 @@ COMPONENT=ROOT/'ops/company-code-release-v1/catalog/mad4b-release-components.jso
 sys.path.insert(0,str(ROOT/'ops/company-code-release-v1'))
 import company_code_release as release
 from navigation_asset_acceptance import accepts_asset_url, classify_asset_url
+sys.path.insert(0,str(ROOT/'tools'))
+from verify_reconcile_package_parity import verify_exact_git_package
+
+
+def qualify_platform_package():
+    # Verify the complete versioned plugin against its exact Git commit
+    # before inspecting or executing any extracted source. No deployment.
+    slug='mad4b-platform'
+    head=subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip()
+    with tempfile.TemporaryDirectory(dir=ROOT,prefix='.nav-package-fixture-') as tmp:
+        fixture=Path(tmp)
+        archive=fixture/'platform.zip'
+        with archive.open('wb') as output:
+            subprocess.run(['git','-C',str(ROOT),'archive','--format=zip',
+                            '--prefix='+slug+'/',head+':wp-content/plugins/'+slug],
+                           stdout=output,check=True,timeout=60)
+        evidence=verify_exact_git_package(ROOT,archive,slug,head)
+        plugin_prefix=slug+'/'
+        with zipfile.ZipFile(archive) as zipped:
+            canonical=zipped.read(plugin_prefix+'legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js')
+            digest=hashlib.sha256(canonical).hexdigest()
+            asset=plugin_prefix+'assets/navigation-lazy-listings/navigation.'+digest[:12]+'.js'
+            assert zipped.read(asset)==canonical
+            loader=zipped.read(plugin_prefix+'modules/presentation/navigation-lazy-listings.php')
+            assert ("private const ASSET_SHA256 = '"+digest+"';").encode() in loader
+            assert b"require_once __DIR__.'/modules/presentation/navigation-lazy-listings.php';" in zipped.read(plugin_prefix+slug+'.php')
+            # All paths and payloads were verified against the exact Git tree.
+            zipped.extractall(fixture/'wp-content/plugins')
+        assert not (fixture/'wp-content/mu-plugins').exists()
+        test=fixture/'tests/destination-demand-ranking/navigation-asset-owner-hermetic.php'
+        test.parent.mkdir(parents=True)
+        shutil.copyfile(Path(__file__).with_name(test.name),test)
+        subprocess.run(['php',str(test),'native-only'],cwd=ROOT,check=True,timeout=60)
+        print('NAV_PLATFORM_PACKAGE_PASS',head,evidence['verified_files'],
+              'archive_sha256',hashlib.sha256(archive.read_bytes()).hexdigest())
+
 
 
 def main():
@@ -53,6 +93,7 @@ def main():
     for mode in ('legacy','mu-first','native-first','native-only'):
         subprocess.run(['php',str(Path(__file__).with_name('navigation-asset-owner-hermetic.php')),mode],check=True)
     print('NAV_IMMUTABLE_RELEASE_PASS',result['asset'],'registered',len(entries),'cached_url_sha',result['code_sha256'][:12])
+    qualify_platform_package()
 
 
 if __name__=='__main__':main()
