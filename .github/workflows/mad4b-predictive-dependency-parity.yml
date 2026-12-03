@@ -108,8 +108,6 @@ jobs:
         run: |
           python3 ops/company-reconcile/resource-inventory-v1/router-integration/build_single_router.py --check
           python3 tests/destination-demand-ranking/test_navigation_immutable_contract.py
-          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_single_router.py -v
-          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_pinned_resource_provider.py -v
       - name: Native dependency source regressions
         run: |
           python3 -m unittest discover -s ops/company-reconcile -p test_runtime_source_inventory.py -v
@@ -119,9 +117,9 @@ jobs:
           python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_module_observation.py -v
           python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_execution_bundle.py -v
           python3 -m unittest discover -s ops/company-code-release-v1/tests -p test_native_dependency_contract_gate.py -v
-          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_dependency_plan.py -v
-          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_native_inventory_dependencies.py -v
-          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_compare.py -v
+      - name: Full resource inventory regressions
+        run: |
+          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p 'test_*.py' -v
       - name: Inventory and enforce new dependency review
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
