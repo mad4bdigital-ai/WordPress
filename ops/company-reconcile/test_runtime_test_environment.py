@@ -58,3 +58,36 @@ class EnvironmentTests(unittest.TestCase):
         r=observe_capacity()
         self.assertFalse(r['resource_capacity_verified'])
         self.assertFalse(r['parallelism_authorized'])
+
+    def test_v1_separate_controller_ancestry(self):
+        files={'/proc/meminfo':'MemAvailable: 8192 kB',
+               '/proc/self/cgroup':'3:cpu,cpuacct:/team/worker\n4:memory:/team/worker',
+               '/proc/self/mountinfo':'1 2 0:1 / /cpu rw - cgroup cgroup rw,cpu,cpuacct\n2 3 0:2 / /mem rw - cgroup cgroup rw,memory'}
+        for path,quota,limit,used in [('team/worker','-1',str(2**63-4096),'100'),
+                                      ('team','150000','4096','3000'),
+                                      ('','400000','8192','5000')]:
+            cpu=Path('/cpu')/path;mem=Path('/mem')/path
+            files[str(cpu/'cpu.cfs_quota_us')]=quota
+            files[str(cpu/'cpu.cfs_period_us')]='100000'
+            files[str(mem/'memory.limit_in_bytes')]=limit
+            files[str(mem/'memory.usage_in_bytes')]=used
+        r=capacity_observation(files.__getitem__,8)
+        self.assertEqual(r['observed_cpu_ceiling_cores'],1.5)
+        self.assertEqual(r['observed_memory_headroom_bytes'],1096)
+        self.assertEqual(r['visible_v1_cpu_levels'],3)
+        self.assertEqual(r['visible_v1_memory_levels'],3)
+        self.assertFalse(r['parallelism_authorized'])
+
+    def test_v1_missing_controller_does_not_invent_quota(self):
+        files={'/proc/meminfo':'MemAvailable: 8192 kB',
+               '/proc/self/cgroup':'3:cpu:/worker',
+               '/proc/self/mountinfo':'1 2 0:1 /worker /cpu rw - cgroup cgroup rw,cpu',
+               '/cpu/cpu.cfs_quota_us':'50000','/cpu/cpu.cfs_period_us':'100000'}
+        def read(path):
+            if path not in files:raise FileNotFoundError(path)
+            return files[path]
+        r=capacity_observation(read,8)
+        self.assertEqual(r['observed_cpu_ceiling_cores'],0.5)
+        self.assertIsNone(r['observed_memory_limit_bytes'])
+        self.assertIn('MEMORY_CONTROLLER_SCOPE_UNOBSERVED',r['observation_gaps'])
+        self.assertIn('CGROUP_ANCESTORS_UNOBSERVED',r['observation_gaps'])

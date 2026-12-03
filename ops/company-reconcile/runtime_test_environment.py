@@ -98,8 +98,18 @@ def observe_environment(root,files):
     return {'environment_observation':environment,'environment_observation_sha256':canonical_sha256(environment)}
 
 def cgroup_v2_chain(membership,mountinfo):
+    return cgroup_chain(membership,mountinfo,None)
+
+def cgroup_chain(membership,mountinfo,controller):
     """Locate visible ancestors of the process cgroup, not the host root."""
-    paths=[line.split(':',2)[2] for line in membership.splitlines() if line.startswith('0::')]
+    paths=[]
+    for line in membership.splitlines():
+        fields=line.split(':',2)
+        if len(fields)!=3:continue
+        hierarchy,controllers,path=fields
+        if (controller is None and hierarchy=='0' and not controllers or
+                controller is not None and controller in controllers.split(',')):
+            paths.append(path)
     if len(paths)!=1:return [],False
     unescape=lambda value:re.sub(r'\\([0-7]{3})',lambda m:chr(int(m[1],8)),value)
     member=Path(paths[0])
@@ -108,7 +118,10 @@ def cgroup_v2_chain(membership,mountinfo):
     for line in mountinfo.splitlines():
         before,sep,after=line.partition(' - ')
         fields=before.split()
-        if not sep or after.split()[0:1]!=['cgroup2'] or len(fields)<5:continue
+        tail=after.split()
+        if not sep or len(tail)<3 or len(fields)<5:continue
+        if controller is None and tail[0]!='cgroup2':continue
+        if controller is not None and (tail[0]!='cgroup' or controller not in tail[2].split(',')):continue
         root=Path(unescape(fields[3]));mount=Path(unescape(fields[4]))
         if not root.is_absolute() or not mount.is_absolute() or '..' in (*root.parts,*mount.parts):continue
         if not member.is_relative_to(root):continue
@@ -127,7 +140,11 @@ def capacity_observation(read,affinity_cpu_count):
     mem=sample('/proc/meminfo')
     match=re.search(r'^MemAvailable:\s+(\d+)\s+kB$',mem or '',re.M)
     host_available=int(match[1])*1024 if match else None
-    chain,root_visible=cgroup_v2_chain(sample('/proc/self/cgroup') or '',sample('/proc/self/mountinfo') or '')
+    membership=sample('/proc/self/cgroup') or ''
+    mounts=sample('/proc/self/mountinfo') or ''
+    chain,root_visible=cgroup_v2_chain(membership,mounts)
+    cpu_v1,cpu_v1_root=cgroup_chain(membership,mounts,'cpu')
+    memory_v1,memory_v1_root=cgroup_chain(membership,mounts,'memory')
     quotas=[];headrooms=[];limits=[]
     for path in chain:
         cpu=sample(path/'cpu.max')
@@ -144,8 +161,30 @@ def capacity_observation(read,affinity_cpu_count):
                 limits.append(int(maximum))
                 headrooms.append(max(0,int(maximum)-int(current)))
             else:errors.append('INVALID_MEMORY_LIMIT_OR_USAGE')
+    # v1 CPU and memory may be mounted independently or in a hybrid hierarchy.
+    for path in cpu_v1:
+        quota=sample(path/'cpu.cfs_quota_us')
+        period=sample(path/'cpu.cfs_period_us')
+        if quota=='-1':continue
+        if quota is not None and period is not None and quota.isdigit() and period.isdigit() and int(quota)>0 and int(period)>0:
+            quotas.append(int(quota)/int(period))
+        else:errors.append('INVALID_OR_UNOBSERVED_V1_CPU_QUOTA')
+    for path in memory_v1:
+        maximum=sample(path/'memory.limit_in_bytes')
+        current=sample(path/'memory.usage_in_bytes')
+        if maximum is not None and current is not None and maximum.isdigit() and current.isdigit():
+            # Linux v1 represents unlimited memory by a very large page-aligned
+            # LONG_MAX value. Preserve it as unbounded, not a usable capacity.
+            if int(maximum)<2**60:
+                limits.append(int(maximum))
+                headrooms.append(max(0,int(maximum)-int(current)))
+        else:errors.append('INVALID_OR_UNOBSERVED_V1_MEMORY_LIMIT')
     if not chain:errors.append('CGROUP_V2_SCOPE_UNOBSERVED')
-    if not root_visible:errors.append('CGROUP_ANCESTORS_UNOBSERVED')
+    if not chain and not cpu_v1:errors.append('CPU_CONTROLLER_SCOPE_UNOBSERVED')
+    if not chain and not memory_v1:errors.append('MEMORY_CONTROLLER_SCOPE_UNOBSERVED')
+    if (chain and not root_visible or cpu_v1 and not cpu_v1_root or memory_v1 and not memory_v1_root):
+        errors.append('CGROUP_ANCESTORS_UNOBSERVED')
+    if not chain and not cpu_v1 and not memory_v1:errors.append('CGROUP_ANCESTORS_UNOBSERVED')
     cpu_values=quotas+([affinity_cpu_count] if type(affinity_cpu_count) is int and affinity_cpu_count>0 else [])
     memory_values=headrooms+([host_available] if host_available is not None else [])
     return {'contract':'mad4b.observed-test-resource-capacity.v1',
@@ -154,7 +193,8 @@ def capacity_observation(read,affinity_cpu_count):
             'host_available_memory_bytes':host_available,
             'observed_memory_limit_bytes':min(limits,default=None),
             'observed_memory_headroom_bytes':min(memory_values,default=None),
-            'visible_cgroup_levels':len(chain),'observation_gaps':sorted(set(errors)),
+            'visible_cgroup_levels':len(chain),'visible_v1_cpu_levels':len(cpu_v1),
+            'visible_v1_memory_levels':len(memory_v1),'observation_gaps':sorted(set(errors)),
             'resource_capacity_verified':False,'parallelism_authorized':False,'authorizing':False}
 
 def observe_capacity():
