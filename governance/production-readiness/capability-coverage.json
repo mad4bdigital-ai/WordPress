@@ -32280,6 +32280,90 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Original update, cross-plugin recovery, rollout and security controls remain binding. This is diagnostic corroboration, not a new execution grant or proof of live database continuity.",
       "execution_note": "Exact source dfdc86e630ad329fe26b060391f8592e254b6043, fixture d4f4ee01e7a389a5c098760a399618e16d9eaf20, wrapper 3419512e04e094467771295dfda8689f2cc2eb8e; PHP 8.5.12 isolated network-disabled VPS test at 1e35ec4e0e5781ca902b5db39cd27a965b71a86f receipt 8ebc94fecc724c6a927b3ca28c82097e exit 0 (21/21); wrapper at ba5f9be9ca2af8f86f99aaca8f803624407f2389 receipt b1426309ef2a409fbeebd9a37e0646c0 exit 0. Exact blobs unchanged at ba5f9be9ca2af8f86f99aaca8f803624407f2389. Real database integration and live acceptance remain unverified."
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — isolated CI evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source governance, platform and security controls cover the extracted behavior. No new mutation capability, production permission or live acceptance is asserted.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-db-boundary.php",
+      "source_blob_sha": "f6652dda0780ac3d652a14b1c81a416b4efd7264",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-contract.py"
+      ],
+      "review_rationale": "Lease identity normalization and exact receipt projection moved into the existing database boundary without changing transaction, topology or mutation guards. Isolated assertions verify canonicalization, exact receipt fields and denial of invalid and missing identities.",
+      "execution_note": "Exact source in isolated detached worktree 500a6e0cb533002bb6f20038f83a001b2b87ba09; PHP 8.5.12 / Python; exit 0: runtime receipt c2bb98227f6f49368e1526a21f95bee2; source contract 55f143d5ecf143e089a73793d16907fe. Final CI must independently execute mapped regressions. No live database/provider qualification."
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — isolated CI evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source governance, platform and security controls cover the extracted behavior. No new mutation capability, production permission or live acceptance is asserted.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-execution.php",
+      "source_blob_sha": "a36d2dfeaea64fb85562cee9adcfb0ba77e88d68",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php"
+      ],
+      "review_rationale": "Stable private wrapper signatures delegate unchanged validation and projection, preserving lease contract and authorization. Pending observation fixture confirms actor, writer, identity, duplicate, digest and repeated-read rejection; brand-context regression also passed in the same isolated tree.",
+      "execution_note": "Exact source in isolated detached worktree 500a6e0cb533002bb6f20038f83a001b2b87ba09; PHP 8.5.12 / Python; exit 0: source contract 55f143d5ecf143e089a73793d16907fe; pending 8cf47ef3fa144d7781469d488b7cca74; brand 252dd95888734a5394975aa8fd16a129. Final CI must independently execute mapped regressions. No live database/provider qualification."
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — isolated CI evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source governance, platform and security controls cover the extracted behavior. No new mutation capability, production permission or live acceptance is asserted.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php",
+      "source_blob_sha": "5df092057d743f95b993bd503ea0d8ca408dfd08",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "review_rationale": "Exact historical extraction and reviewed successor compared; unchanged registry bytes and new inventory trait reconstructed exactly. Hermetic projections verify permission-dependent read shape, stale snapshots, duplicate identity denial, credential exclusion and non-authorizing mutation-symbol observation.",
+      "execution_note": "Exact source in isolated detached worktree 500a6e0cb533002bb6f20038f83a001b2b87ba09; PHP 8.5.12 / Python; exit 0: source contract 55f143d5ecf143e089a73793d16907fe; projection c45004e99ad44d2a8e068a08b8fd871f. Final CI must independently execute mapped regressions. No live database/provider qualification."
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — isolated CI evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source governance, platform and security controls cover the extracted behavior. No new mutation capability, production permission or live acceptance is asserted.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-registry-inventory.php",
+      "source_blob_sha": "9c60dfc64959120e9bc243b6a3ef52cfe9a6851e",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "review_rationale": "Byte-exact extraction of existing discovery and inventory functions, preserving read permission, bounded pagination, independent observation for large families, source drift rejection, and false write qualification. No new ability or public transport added.",
+      "execution_note": "Exact source in isolated detached worktree 500a6e0cb533002bb6f20038f83a001b2b87ba09; PHP 8.5.12 / Python; exit 0: source contract 55f143d5ecf143e089a73793d16907fe; projection c45004e99ad44d2a8e068a08b8fd871f. Final CI must independently execute mapped regressions. No live database/provider qualification."
     }
   ],
   "code_change_rules": {
