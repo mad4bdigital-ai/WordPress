@@ -10417,6 +10417,26 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform, provider, security and execution controls cover read-only definition discovery; no new privileged route."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-registry-inventory.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — isolated CI evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source governance, platform and security controls cover the extracted behavior. No new mutation capability, production permission or live acceptance is asserted.",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "review_rationale": "Byte-exact extraction of existing discovery and inventory functions, preserving read permission, bounded pagination, independent observation for large families, source drift rejection, and false write qualification. No new ability or public transport added. This is a discovered internal service identity for relocated existing behavior, not a new public capability.",
+      "execution_note": "Exact source in isolated detached worktree 500a6e0cb533002bb6f20038f83a001b2b87ba09; PHP 8.5.12 / Python; exit 0: source contract 55f143d5ecf143e089a73793d16907fe; projection c45004e99ad44d2a8e068a08b8fd871f. Final CI must independently execute mapped regressions. No live database/provider qualification."
     }
   ],
   "lifecycle": [],
