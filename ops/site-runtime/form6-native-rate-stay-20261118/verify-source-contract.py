@@ -29,14 +29,24 @@ assert manifest["deployment_allowed_by_this_manifest"] is False
 expected = manifest["files"]
 assert len(expected) == 3, "Only the three scoped presentation assets are eligible for this check"
 assert set(manifest["canonical_runtime_relative_paths"]) == set(expected)
-for rel, digest in expected.items():
-    assert rel.startswith("wp-content/mu-plugins/") and ".." not in Path(rel).parts
-    actual = hashlib.sha256((root / rel).read_bytes()).hexdigest()
-    assert actual == digest, f"RUNTIME_SOURCE_SHA_MISMATCH: {rel}"
+base = Path(__file__).parent
+def archive_sources(record):
+    sources = {}
+    for rel, digest in record["files"].items():
+        assert rel.startswith("wp-content/mu-plugins/") and ".." not in Path(rel).parts
+        assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)
+        path = base / "archive" / digest / Path(rel).name
+        assert path.is_file() and not path.is_symlink(), f"HISTORICAL_ARCHIVE_MISSING: {rel}"
+        data = path.read_bytes()
+        assert hashlib.sha256(data).hexdigest() == digest, f"HISTORICAL_SOURCE_SHA_MISMATCH: {rel}"
+        sources[Path(rel).name] = data.decode()
+    return sources
 
-options = (root / "wp-content/mu-plugins/listing-option-selection-assets/options.js").read_text()
-quote = (root / "wp-content/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js").read_text()
-css = (root / "wp-content/mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css").read_text()
+historical_sources = archive_sources(historical)
+sources = archive_sources(manifest)
+options = sources["options.js"]
+quote = sources["presentation-fluent-quote-v1.js"]
+css = sources["presentation-pricing-basis-v1.css"]
 
 for part in (
     "function soleProperty", "function reconcileFromBroker",
@@ -65,6 +75,41 @@ assert all(Path(p).suffix in {".js", ".css"} for p in expected)
 if args.candidate:
     for part in ("shared.form6.stay-ui.v1", "verified_catalog_only", "const visibleStages=stages.filter(needsStayDetail);", "for(const stage of visibleStages)", "if(!units.length)", "state.stayCatalog.delete(token);"):
         assert part in quote, f"FORM_RATE_VERIFIED_CATALOG_REGRESSION: {part}"
-    print("FORM6_NATIVE_STAY_CANDIDATE_SOURCE_CONTRACT_PASS", len(expected), "sha256-pinned assets; live parity pending")
+    # The v1 candidate remains immutable evidence. The current native source
+    # has a separate versioned contract and still must pass all applicable
+    # historical guardrails, the strict native rules, and compatibility parity.
+    current = json.loads((base / "native-integration-candidate-v2.json").read_bytes())
+    assert current["contract"] == "mad4b.site-runtime.form6-native-rate-stay-candidate.v2"
+    assert current["predecessor_manifest_sha256"] == hashlib.sha256((base / "integration-candidate.json").read_bytes()).hexdigest()
+    assert current["historical_manifest_sha256"] == hashlib.sha256(historical_bytes).hexdigest()
+    assert current["state"] == "source-only-candidate" and current["runtime_acceptance"] == "pending"
+    for field in ("runtime_installed", "live_parity_verified", "github_merge_is_release", "deployment_allowed_by_this_manifest"):
+        assert current[field] is False
+    native_prefix = "wp-content/plugins/mad4b-commerce/legacy-mu-tree/"
+    native_paths = {rel: rel.replace("wp-content/mu-plugins/", native_prefix, 1) for rel in expected}
+    assert set(current["files"]) == set(native_paths.values())
+    active = {}
+    for legacy, native in native_paths.items():
+        path = root / native
+        assert path.is_file() and not path.is_symlink()
+        data = path.read_bytes()
+        assert hashlib.sha256(data).hexdigest() == current["files"][native], f"NATIVE_SOURCE_SHA_MISMATCH: {native}"
+        assert (root / legacy).read_bytes() == data, f"COMPATIBILITY_SOURCE_DRIFT: {legacy}"
+        active[Path(native).name] = data.decode()
+    # Exact preserved CSS/selection bytes, and the improved quote retains the
+    # predecessor's behavioral markers while adding stricter native ownership.
+    assert active["options.js"] == options
+    assert active["presentation-pricing-basis-v1.css"] == css
+    active_quote = active["presentation-fluent-quote-v1.js"]
+    for part in ("renderOriginalPriceChoices", "nativeTierAvailable", "SharedPresentationSelectionV1",
+                 "shared-stay-source-selection", "sole_property_form_projection", "state.occupancy.value=''",
+                 "setVisible(row,values.length!==1)", "setVisible(unitLabel", "setVisible(boardLabel",
+                 "setVisible(roomsLabel", "stayOptionsEndpoint", "Number of rooms", "shared.form6.stay-ui.v1",
+                 "verified_catalog_only", "const visibleStages=stages.filter(needsStayDetail);",
+                 "for(const stage of visibleStages)", "if(!units.length)", "state.stayCatalog.delete(token);",
+                 "eligibleNativeRate", "nativeRateButtonsCover", "appliedDateReadyForQuote(form)",
+                 "if(asRateId(broker.getSnapshot().selectedRateId)!==identity.rate)return;"):
+        assert part in active_quote, f"CURRENT_NATIVE_GUARDRAIL_MISSING: {part}"
+    print("FORM6_NATIVE_STAY_CANDIDATE_SOURCE_CONTRACT_PASS", len(expected), "archived v1 + current v2 verified; live parity pending")
 else:
-    print("FORM6_NATIVE_STAY_SOURCE_CONTRACT_PASS", len(expected), "historical sha256-pinned assets")
+    print("FORM6_NATIVE_STAY_SOURCE_CONTRACT_PASS", len(expected), "archived historical sha256-pinned assets; not current live parity")
