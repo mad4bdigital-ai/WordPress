@@ -701,6 +701,14 @@ $expected=array('post_type:'.$cpts['fixture_tours'],'post_type:'.$cpts['fixture_
 foreach($queries as $id)$expected[]='query:'.$id;sort($expected,SORT_STRING);
 $found=false;foreach($g['cyclic_group_plans'] as $cycle)if($cycle['members']===$expected&&$cycle['hypothetical_base_order']['ordered_count']===6)$found=true;
 check($found,'final graph retains all six cyclic resources');
+$reviewProjection=MAD4B_SCP_Resource_Dependencies::reference_review_observation(['snapshot_sha256'=>$g['snapshot_sha256']]);
+check(!is_wp_error($reviewProjection)&&$reviewProjection['snapshot_sha256']===$g['snapshot_sha256'],'reference projection shares exact graph digest');
+check($reviewProjection['unresolved_references']===$g['unresolved_references']&&!$reviewProjection['authorizing'],'reference projection preserves unresolved edges and nonauthorizing status');
+foreach($queries as $id)check(in_array('query',$reviewProjection['known_ids'][$id]??[],true),'reference index reuses native query identity '.$id);
+foreach($cpts as $id)check(in_array('post_type',$reviewProjection['known_ids'][$id]??[],true),'reference index reuses native post type identity '.$id);
+check(!isset($reviewProjection['order_summary'],$reviewProjection['group_plan_summary']),'reference projection omits unused graph ordering');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::reference_review_observation(['snapshot_sha256'=>str_repeat('0',64)])),'reference graph confirmation rejects stale snapshot');
+
 $m->data->reset_raw_cache();$j->db->query_cache=array();$m->setup_queries();
 foreach($queries as $name=>$id){
     $query=$m->get_query_by_id($id);

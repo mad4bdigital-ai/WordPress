@@ -45,14 +45,10 @@ final class MAD4B_SCP_Resource_Reference_Review {
 		}
 		$args=array('include_diagnostics'=>true);
 		if(isset($input['snapshot_sha256']))$args['snapshot_sha256']=$input['snapshot_sha256'];
-		$graph=MAD4B_SCP_Resource_Dependencies::inspect($args);
+		$graph=MAD4B_SCP_Resource_Dependencies::reference_review_observation($args);
 		if(is_wp_error($graph))return $graph;
-		$known_ids=array();
-		foreach(array('query','relation','glossary','post_type','taxonomy','options_page','content_type','data_store') as $family){
-			$page=MAD4B_SCP_Resource_Registry::inventory_complete($family);
-			if(is_wp_error($page))return $page;
-			foreach($page['items'] as $r)$known_ids[$r['id']][]=$family;
-		}
+		if($graph['missing_families'])return new WP_Error('resource_family_unavailable','Native resource family unavailable or ambiguous.');
+		$known_ids=$graph['known_ids'];
 		$trees=array();$rows=array();$target_counts=array();$activity_counts=array();
 		foreach($graph['unresolved_references'] as $edge){
 			$activity='not_proven';$owner_status=null;
@@ -78,7 +74,7 @@ final class MAD4B_SCP_Resource_Reference_Review {
 			$activity_counts[$activity]=($activity_counts[$activity]??0)+1;
 		}
 		// Reobserve graph to reject changed owner/target state during review.
-		$confirm=MAD4B_SCP_Resource_Dependencies::inspect(array('snapshot_sha256'=>$graph['snapshot_sha256']));
+		$confirm=MAD4B_SCP_Resource_Dependencies::reference_review_observation(array('snapshot_sha256'=>$graph['snapshot_sha256']));
 		if(is_wp_error($confirm))return $confirm;
 		$sha=hash('sha256',serialize(array($graph['snapshot_sha256'],$rows)));
 		if(isset($input['review_sha256'])&&$sha!==$input['review_sha256'])return new WP_Error('reference_review_stale','Refresh reference review.');

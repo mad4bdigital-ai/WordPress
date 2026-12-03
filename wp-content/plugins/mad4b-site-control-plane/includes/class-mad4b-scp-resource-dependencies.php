@@ -812,6 +812,22 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function inspect( array $input = array() ) {
 		return self::inspect_internal($input,null);
 	}
+    /** Internal read projection for reference review. The public graph
+     * response is unchanged; no stored observation is reused across calls. */
+    public static function reference_review_observation(array $input=[]){
+        return self::inspect_internal($input,null,null,null,true);
+    }
+    private static function reference_review_index(array $nodes,array $coverage):array {
+        $families=['query','relation','glossary','post_type','taxonomy','options_page','content_type','data_store'];
+        $ids=[];$missing=[];
+        foreach($families as $family){
+            if(!isset($coverage[$family])){$missing[]=$family;continue;}
+            foreach($nodes as $row){
+                if($row['family']===$family)$ids[$row['id']][]=$family;
+            }
+        }
+        return ['known_ids'=>$ids,'missing_families'=>$missing];
+    }
     /** Multiple advisory roots share one authorized definition observation. */
     public static function inspect_resource_roots(array $roots) {
         $keys=[];
@@ -822,7 +838,7 @@ final class MAD4B_SCP_Resource_Dependencies {
         $keys=array_keys($keys);sort($keys,SORT_STRING);
         return self::inspect_internal([],null,null,array_slice($keys,0,32));
     }
-    private static function inspect_internal(array $input,?array $declarations,$metaKey=null,?array $resourceRoots=null) {
+    private static function inspect_internal(array $input,?array $declarations,$metaKey=null,?array $resourceRoots=null,bool $referenceReview=false) {
 		if($metaKey!==null&&!is_string($metaKey)&&!is_array($metaKey))throw new TypeError("Meta key must be a string, array or null");
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
@@ -967,6 +983,11 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$graph = array( 'signals' => $signals, 'widget_contracts' => $widget_contracts, 'expression_registry'=>$expression_registry, 'nodes' => $nodes, 'edges' => $edges, 'coverage' => $coverage, 'family_snapshots' => $snapshots );
 		$sha = hash( 'sha256', serialize( $graph ) );
 		if ( isset( $input['snapshot_sha256'] ) && $input['snapshot_sha256'] !== $sha ) return new WP_Error( 'dependency_snapshot_stale', 'Refresh graph observation.' );
+		if($referenceReview){
+			return ['snapshot_sha256'=>$sha,
+				'unresolved_references'=>array_values(array_filter($edges,static fn($e)=>in_array($e['state'],['outside_inventory_or_missing','ambiguous'],true))),
+				'authorizing'=>false]+self::reference_review_index($nodes,$coverage);
+		}
 		if($declarations!==null){
 			$out=self::project_consumers($nodes,$edges,$declarations);
 			if($metaKey!==null){
