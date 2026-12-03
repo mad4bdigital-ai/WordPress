@@ -276,6 +276,61 @@ def required_startup_blockers(report: dict, pending_names: list[str]) -> list[di
     }]
 
 
+def mapped_pr_startup_blockers(report: dict, pending_names: list[str],
+                               workflow_jobs: dict) -> list[dict]:
+    """Reuse the verdict's existing job inventory for negative-only diagnostics.
+
+    No discovery by names from unrelated runs; ambiguous bindings are ignored.
+    Only ordinary exact-PR runs are covered here. The trusted feature-boundary
+    event has its separate provenance rule in required_startup_blockers.
+    """
+    if report.get("contract") != CONTRACT or report.get("event_name") != "pull_request":
+        return []
+    if report.get("scope_mode") != "exact_pr_event_provenance":
+        return []
+    diagnostic = report.get("run_admission_diagnostics")
+    if not isinstance(diagnostic, dict) or diagnostic.get("contract") != "mad4b.ci-run-admission-observation.v1":
+        return []
+    rows = diagnostic.get("rows")
+    if not isinstance(rows, list) or not isinstance(workflow_jobs, dict):
+        return []
+    bindings = {}
+    for path, names in workflow_jobs.items():
+        if (not isinstance(path, str) or not path.startswith(".github/workflows/")
+                or "/" in path[len(".github/workflows/"):]
+                or not path.endswith((".yml", ".yaml"))
+                or not isinstance(names, list)):
+            continue
+        for name in names:
+            if isinstance(name, str) and name and name != "Repository feature boundary":
+                bindings.setdefault(name, set()).add(path)
+    result = []
+    for name in sorted(set(pending_names)):
+        candidates = bindings.get(name, set())
+        if len(candidates) != 1:
+            continue
+        path = next(iter(candidates))
+        matches = [row for row in rows if isinstance(row, dict)
+                   and row.get("workflow_path") == path
+                   and row.get("event") == "pull_request"]
+        if len(matches) != 1:
+            continue
+        row = matches[0]
+        if (row.get("state") == "STARTUP_FAILURE"
+                and row.get("status") == "completed"
+                and row.get("conclusion") == "startup_failure"
+                and type(row.get("observed_job_count")) is int
+                and row["observed_job_count"] == 0
+                and type(row.get("run_id")) is int and row["run_id"] > 0):
+            result.append({
+                "required_check": name, "workflow_path": path,
+                "run_id": row["run_id"],
+                "reason": "REQUIRED_WORKFLOW_STARTUP_FAILURE",
+                "release_authorized": False, "retry_authorized": False,
+            })
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", required=True)

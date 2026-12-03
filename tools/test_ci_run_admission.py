@@ -172,5 +172,50 @@ class RequiredStartupBlockerTests(unittest.TestCase):
             report, ["Repository feature boundary"]), [])
 
 
+class MappedStartupBlockerTests(unittest.TestCase):
+    path = ".github/workflows/mad4b-dynamic-skills.yml"
+    job = "Dynamic Skills contract"
+
+    def report(self, runs):
+        return {"contract": collector.CONTRACT, "event_name": "pull_request",
+                "scope_mode": "exact_pr_event_provenance",
+                "run_admission_diagnostics": collector.summarize_run_admission(runs, [])}
+
+    def row(self, rid=10, **changes):
+        return dict(run(rid, event="pull_request"), path=self.path, **changes)
+
+    def test_mapped_required_check(self):
+        result = collector.mapped_pr_startup_blockers(
+            self.report([self.row()]), [self.job], {self.path: [self.job]})
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["required_check"], self.job)
+        self.assertIs(result[0]["release_authorized"], False)
+        self.assertIs(result[0]["retry_authorized"], False)
+
+    def test_nonrequired_or_unknown_mapping(self):
+        report = self.report([self.row()])
+        self.assertEqual(collector.mapped_pr_startup_blockers(
+            report, ["Other check"], {self.path: [self.job]}), [])
+        self.assertEqual(collector.mapped_pr_startup_blockers(
+            report, [self.job], {}), [])
+
+    def test_ambiguous_mapping(self):
+        self.assertEqual(collector.mapped_pr_startup_blockers(
+            self.report([self.row()]), [self.job],
+            {self.path: [self.job], ".github/workflows/other.yml": [self.job]}), [])
+
+    def test_active_replacement_and_wrong_event(self):
+        active = dict(self.row(11), status="queued", conclusion=None)
+        wrong_event = dict(self.row(), event="pull_request_target")
+        for runs in ([self.row(), active], [wrong_event]):
+            self.assertEqual(collector.mapped_pr_startup_blockers(
+                self.report(runs), [self.job], {self.path: [self.job]}), [])
+
+    def test_feature_boundary_never_uses_ordinary_mapping(self):
+        self.assertEqual(collector.mapped_pr_startup_blockers(
+            self.report([self.row()]), ["Repository feature boundary"],
+            {self.path: ["Repository feature boundary"]}), [])
+
+
 if __name__ == "__main__":
     unittest.main()
