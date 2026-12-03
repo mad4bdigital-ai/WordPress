@@ -613,6 +613,12 @@ for src, label in (
 ):
     assert "$wpdb" not in src, f"{label} must not use direct SQL"
     assert "database-raw-query" not in src, f"{label} must not expose raw SQL"
+    # The descriptor may only explicitly EXCLUDE the exceptional lane.
+    # Do not confuse a deny predicate with exposing an exceptional capability.
+    if label == "capability-descriptor":
+        exclusion = "false === ( $live['breakglass'] ?? null )"
+        assert src.count(exclusion) == 1, "native descriptor must exclude exceptional lane"
+        src = src.replace(exclusion, "", 1)
     assert "BREAKGLASS" not in src.upper(), f"{label} must not expose breakglass"
 
 assert "array( 'content', 'admin', 'write' )" in servers_src
