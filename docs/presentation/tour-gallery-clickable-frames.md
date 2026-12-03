@@ -9,11 +9,17 @@ on the reference tour. This contract does not own Popup creation.
 
 ## Source and live authority
 
-Existing MU module:
-wp-content/mu-plugins/mad4b-tour-gallery-popup-layout.php
+Current canonical source (Experience):
+wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php
 
-Its small subordinate asset:
-wp-content/mu-plugins/mad4b-tour-gallery-popup-layout/frames.js
+Its sole runtime JavaScript source:
+wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js
+
+The MU and Platform PHP compatibility loaders delegate to the Experience
+loader. The duplicate frames.js copies have been retired from shared source;
+the exact historical bytes remain in the non-installable Wayfa media overlay.
+This is source retirement, not evidence of removal from any deployed site.
+The November 15 live checks below refer to the historical MU deployment.
 
 The module enqueues the subordinate script only for tours-and-activities
 single pages and retains the existing responsive Popup layout CSS.

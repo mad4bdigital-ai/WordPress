@@ -2173,12 +2173,14 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
             key = "mu-plugins/" + rel
             historical = (overlay / "wp-content" / key).read_bytes()
             self.assertEqual(hashlib.sha256(historical).hexdigest(), rows[key]["sha256"])
-            self.assertEqual(historical, (owner / rel).read_bytes())
+            self.assertTrue((owner / rel).is_file())
             self.assertTrue(rows[key]["no_implicit_activation"])
         asset = "mad4b-tour-gallery-popup-layout/frames.js"
-        canonical = (owner / asset).read_bytes()
-        self.assertEqual(canonical, (root / "wp-content/mu-plugins" / asset).read_bytes())
-        self.assertEqual(canonical, (root / "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery" / asset).read_bytes())
+        # Historical bytes remain independently pinned; the native owner
+        # may evolve without republishing compatibility assets.
+        for retired in (root / "wp-content/mu-plugins" / asset,
+                        root / "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery" / asset):
+            self.assertFalse(retired.exists() or retired.is_symlink(), str(retired))
 
     def test_native_tour_navigation_boots_from_exact_component_files(self):
         root = MODULE.parents[2]
