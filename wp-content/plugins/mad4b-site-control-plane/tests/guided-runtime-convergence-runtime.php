@@ -5,6 +5,7 @@ function add_action( $name, $callback, $priority = 10 ) { return true; }
 function sanitize_text_field( $value ) { return (string) $value; }
 function get_option( $name, $default = false ) { return $GLOBALS['guided_options'][$name] ?? $default; }
 function absint( $value ) { return abs( (int) $value ); }
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function wp_next_scheduled( $hook ) { return $GLOBALS['guided_event'] ?? false; }
 function wp_schedule_single_event( $when, $hook, $args = array(), $wp_error = false ) {
     $GLOBALS['guided_schedule_calls'][] = $when;
