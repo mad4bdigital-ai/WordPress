@@ -62,3 +62,34 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(result['configuration_tables_outside_census']['source'],['jet_rel_default'])
         self.assertEqual(result['tables'],[])
         self.assertFalse(result['authorizing'])
+
+    def test_source_only_table_cannot_cover_target_storage_observation(self):
+        self.c['tables'][0]['state']='SOURCE_ONLY_PROVIDER_REVIEW'
+        self.t['definitions']=[self.row(3)]
+        self.t.update(reviewed_source_rules_match=True,plugin_active=True,runtime_observation={
+            'state':'REGISTERED_OBJECTS_OBSERVED','custom_meta_storage':[{
+                'observation_kind':'registered_metadata_callback_object','table':'jet_rel_default',
+                'object_type':'post','object_slug':'tour','physical_table_observed':True}]})
+        result=j.review(self.c,self.s,self.t)
+        self.assertEqual(result['configuration_tables_outside_census']['target'],['jet_rel_default'])
+        self.assertEqual(result['runtime_tables_outside_census']['target'],['jet_rel_default'])
+        self.assertEqual(result['tables'][0]['census_coverage'],{'source':True,'target':False})
+        self.assertFalse(result['tables'][0]['migration_eligible'])
+    def test_target_only_table_cannot_cover_source_storage_observation(self):
+        self.c['tables'][0]['state']='PRESERVE_TARGET_ONLY'
+        self.s['definitions']=[self.row(1)]
+        result=j.review(self.c,self.s,self.t)
+        self.assertEqual(result['configuration_tables_outside_census']['source'],['jet_rel_default'])
+        self.assertEqual(result['tables'][0]['census_coverage'],{'source':False,'target':True})
+        self.assertEqual(result['tables'][0]['state'],'PRESERVE_TARGET_ONLY')
+    def test_matched_table_covers_both_sites(self):
+        self.s['definitions']=[self.row(1)]
+        self.t['definitions']=[self.row(2)]
+        result=j.review(self.c,self.s,self.t)
+        self.assertEqual(result['configuration_tables_outside_census'],{'source':[],'target':[]})
+        self.assertEqual(result['tables'][0]['census_coverage'],{'source':True,'target':True})
+    def test_unknown_census_state_does_not_imply_coverage(self):
+        self.c['tables'][0]['state']='UNKNOWN'
+        self.s['definitions']=[self.row(1)]
+        with self.assertRaisesRegex(ValueError,'CENSUS_TABLE_STATE_INVALID'):
+            j.review(self.c,self.s,self.t)

@@ -88,7 +88,18 @@ def review(c,s,t):
     drift={'source':relation_storage_drift(s,ra),'target':relation_storage_drift(t,rb)}
     drift_tables={table for conflicts in drift.values() for row in conflicts
                   for table in row['declared_tables']+row['runtime_physical_tables']}
-    census_tables={x['table'] for x in c['tables']}
+    # A table name observed on one site cannot cover a physical link on
+    # the other site. Derive membership from the existing census states.
+    census_by_side={'source':set(),'target':set()}
+    for x in c['tables']:
+        state=x.get('state')
+        if state not in ('SOURCE_ONLY_PROVIDER_REVIEW','PRESERVE_TARGET_ONLY',
+                         'METADATA_DIFFERENCE_REVIEW','OBSERVED_METADATA_MATCH'):
+            raise ValueError('CENSUS_TABLE_STATE_INVALID')
+        if state!='PRESERVE_TARGET_ONLY':
+            census_by_side['source'].add(x['table'])
+        if state!='SOURCE_ONLY_PROVIDER_REVIEW':
+            census_by_side['target'].add(x['table'])
     for x in c['tables']:
         name=x['table'];left=a.get(name,[]);right=b.get(name,[])
         rl,rr=ra.get(name,[]),rb.get(name,[])
@@ -96,6 +107,7 @@ def review(c,s,t):
         # Shared relation tables intentionally have multiple local definitions.
         ambiguous=any(len(v)>1 and not all(q['shared_storage'] for q in v) for v in (left,right))
         rows.append({'table':name,'source_links':left,'target_links':right,'source_runtime_links':rl,'target_runtime_links':rr,
+            'census_coverage':{side:name in names for side,names in census_by_side.items()},
             'state':'PRESERVE_TARGET_ONLY' if x['state']=='PRESERVE_TARGET_ONLY' else
                     'LOCAL_RELATION_STORAGE_CONTRACT_DRIFT' if name in drift_tables else
                     'AMBIGUOUS_LOCAL_STORAGE_REVIEW' if ambiguous else 'LOCAL_STORAGE_LINK_OBSERVED',
@@ -103,8 +115,8 @@ def review(c,s,t):
             'cross_site_relation_identity_verified':False,'migration_eligible':False})
     return {'contract':'mad4b.database.jet-storage-review.v1','source_sha256':digest(s),
             'target_sha256':digest(t),'census_sha256':digest(c),'tables':rows,
-            'runtime_tables_outside_census':{'source':sorted(set(ra)-census_tables),'target':sorted(set(rb)-census_tables)},
-            'configuration_tables_outside_census':{'source':sorted(set(a)-census_tables),'target':sorted(set(b)-census_tables)},
+            'runtime_tables_outside_census':{'source':sorted(set(ra)-census_by_side['source']),'target':sorted(set(rb)-census_by_side['target'])},
+            'configuration_tables_outside_census':{'source':sorted(set(a)-census_by_side['source']),'target':sorted(set(b)-census_by_side['target'])},
             'local_relation_storage_drift':drift,
             'authorizing':False,'mutation_performed':False}
 
