@@ -228,6 +228,54 @@ def summarize_run_admission(scoped_runs: list[dict], jobs: list[dict]) -> dict:
     }
 
 
+
+def required_startup_blockers(report: dict, pending_names: list[str]) -> list[dict]:
+    """Stop waiting only on a known required workflow's observed startup failure.
+
+    This is a negative-only diagnostic. Final verdict emission still collects
+    independent job evidence again and enforces the original release gates.
+    """
+    if report.get("contract") != CONTRACT or report.get("event_name") != "pull_request":
+        return []
+    if report.get("scope_mode") != "exact_pr_event_provenance":
+        return []
+    diagnostic = report.get("run_admission_diagnostics") or {}
+    if diagnostic.get("contract") != "mad4b.ci-run-admission-observation.v1":
+        return []
+    if "Repository feature boundary" not in pending_names:
+        return []
+    rows = diagnostic.get("rows", [])
+    if not isinstance(rows, list):
+        return []
+    matches = [
+        row for row in rows
+        if isinstance(row, dict)
+        and row.get("workflow_path") == ".github/workflows/mad4b-feature-boundary-root.yml"
+        and row.get("event") == "pull_request_target"
+    ]
+    if len(matches) != 1:
+        return []
+    row = matches[0]
+    if (
+        row.get("state") != "STARTUP_FAILURE"
+        or row.get("status") != "completed"
+        or row.get("conclusion") != "startup_failure"
+        or type(row.get("observed_job_count")) is not int
+        or row["observed_job_count"] != 0
+        or type(row.get("run_id")) is not int
+        or row["run_id"] <= 0
+    ):
+        return []
+    return [{
+        "required_check": "Repository feature boundary",
+        "workflow_path": row["workflow_path"],
+        "run_id": row["run_id"],
+        "reason": "REQUIRED_WORKFLOW_STARTUP_FAILURE",
+        "release_authorized": False,
+        "retry_authorized": False,
+    }]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", required=True)

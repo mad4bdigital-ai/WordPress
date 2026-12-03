@@ -1045,9 +1045,11 @@ jobs:
             set +e
             python3 - /tmp/mad4b-critical-checks.txt /tmp/checks-1.json /tmp/checks-2.json <<'PY'
           import json,sys
+          from tools.capture_exact_head_action_jobs import required_startup_blockers
           required=[x.strip() for x in open(sys.argv[1],encoding='utf-8') if x.strip()]
+          reports=[json.load(open(path,encoding='utf-8')) for path in sys.argv[2:]]
           runs=[]
-          for path in sys.argv[2:]: runs.extend(json.load(open(path,encoding='utf-8')).get('check_runs',[]))
+          for report in reports: runs.extend(report.get('check_runs',[]))
           latest={}
           for row in sorted(runs,key=lambda x:int(x.get('id',0))): latest[row.get('name','')]=row
           failed=[]; pending=[]
@@ -1058,6 +1060,11 @@ jobs:
                   continue
               if row.get('conclusion')!='success':
                   failed.append((name,row.get('conclusion')))
+          blockers=required_startup_blockers(reports[0],pending)
+          if blockers:
+              print('critical startup blockers:',json.dumps(blockers,sort_keys=True))
+              # Leave the wait loop; final verdict independently re-reads evidence.
+              raise SystemExit(1)
           if pending:
               print('critical pending:',len(pending),pending[:5])
               if failed:

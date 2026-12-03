@@ -124,5 +124,53 @@ class CollectorIntegrationTests(unittest.TestCase):
         self.assertEqual(len(requests), 3)
 
 
+class RequiredStartupBlockerTests(unittest.TestCase):
+    def report(self, runs, jobs=()):
+        return {"contract": collector.CONTRACT, "event_name": "pull_request",
+                "scope_mode": "exact_pr_event_provenance",
+                "run_admission_diagnostics": collector.summarize_run_admission(
+                    runs, list(jobs))}
+
+    def test_required_failure_without_jobs_stops_wait(self):
+        rows = collector.required_startup_blockers(
+            self.report([run()]), ["Repository feature boundary"])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["reason"], "REQUIRED_WORKFLOW_STARTUP_FAILURE")
+        self.assertIs(rows[0]["release_authorized"], False)
+        self.assertIs(rows[0]["retry_authorized"], False)
+
+    def test_unrelated_or_nonrequired_failure_does_not_stop(self):
+        other = dict(run(), path=".github/workflows/unrelated.yml")
+        for report, pending in (
+            (self.report([other]), ["Repository feature boundary"]),
+            (self.report([run()]), ["Repository governance policy"]),
+            (self.report([run(event="pull_request")]), ["Repository feature boundary"]),
+        ):
+            self.assertEqual(collector.required_startup_blockers(report, pending), [])
+
+    def test_newer_active_or_success_is_not_startup_blocker(self):
+        for newer in (run(11, "queued", None), run(11, conclusion="success")):
+            self.assertEqual(collector.required_startup_blockers(
+                self.report([run(), newer]), ["Repository feature boundary"]), [])
+
+    def test_missing_or_ambiguous_evidence_does_not_stop(self):
+        report = self.report([run()])
+        duplicate = report["run_admission_diagnostics"]["rows"][0].copy()
+        report["run_admission_diagnostics"]["rows"].append(duplicate)
+        self.assertEqual(collector.required_startup_blockers(
+            report, ["Repository feature boundary"]), [])
+        report = self.report([run()], [{"workflow_run_id": 10}])
+        self.assertEqual(collector.required_startup_blockers(
+            report, ["Repository feature boundary"]), [])
+        self.assertEqual(collector.required_startup_blockers(
+            {}, ["Repository feature boundary"]), [])
+
+    def test_wrong_scope_is_not_startup_blocker(self):
+        report = self.report([run()])
+        report["scope_mode"] = "exact_branch_push_event"
+        self.assertEqual(collector.required_startup_blockers(
+            report, ["Repository feature boundary"]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
