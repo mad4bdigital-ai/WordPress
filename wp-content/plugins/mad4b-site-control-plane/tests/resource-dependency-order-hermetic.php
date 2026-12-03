@@ -110,3 +110,24 @@ $queries=array_values(array_filter($conditionalEdges,static fn($e)=>$e['target_f
 dependency_check(array_column($queries,'reference')===['49'],'dynamic or disabled query activation does not certify stored query ID');
 dependency_check($conditionalSignals['provider_references']===[]&&$conditionalSignals['dynamic_bindings']===2,'dynamic filter provider not counted as a literal provider');
 dependency_check(count(array_filter($conditionalEdges,static fn($e)=>$e['target_family']==='smart_filter'))===1,'independent literal filter reference retained');
+
+// The observed Elementor Pro shortcode owner exposes id and optional css.
+class Fixture_Template_Shortcode_Owner {
+ public function shortcode($attrs=[]){throw new RuntimeException('shortcode must not execute');}
+}
+class_alias('Fixture_Template_Shortcode_Owner','ElementorPro\\Modules\\Library\\Classes\\Shortcode');
+$GLOBALS['shortcode_tags']['elementor-template']=[new Fixture_Template_Shortcode_Owner,'shortcode'];
+$shortcodeTree=[
+ $widget('shortcode',['shortcode'=>'[elementor-template id="91" css="true"] [elementor-template css="false" id=92]']),
+ $widget('text-editor',['editor'=>'<p>[elementor-template id="93"]</p>']),
+ $widget('text-editor',['editor'=>'[[elementor-template id="94"]] [elementor-template id=95 id=96] [elementor-template id=97 other=1]']),
+ $widget('text-editor',['editor'=>'[elementor-template id="98"]','__dynamic__'=>['editor'=>'dynamic']]),
+ $widget('text-editor',['editor'=>'[elementor-template id=099] [elementor-template id=999999999999999999999999]']),
+];
+$found=$c::authored_document_references($shortcodeTree);
+dependency_check(array_column($found,'reference')===['91','92','93'],'registered native shortcode supports composite literal references and css attribute');
+dependency_check($found[0]['path']!==$found[1]['path'],'composite shortcode occurrence paths distinct');
+$GLOBALS['shortcode_tags']['elementor-template']=static function(){throw new RuntimeException('foreign callback must not execute');};
+dependency_check($c::authored_document_references($shortcodeTree)===[],'replaced callback does not qualify extended shortcode contract');
+unset($GLOBALS['shortcode_tags']['elementor-template']);
+dependency_check($c::authored_document_references($shortcodeTree)===[],'absent callback does not qualify extended shortcode contract');

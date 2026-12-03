@@ -26,6 +26,29 @@ final class MAD4B_SCP_Resource_Dependencies {
 			if ( is_array( $field['repeater-fields'] ?? null ) ) self::fields( $edges, $from, $field['repeater-fields'], $p . '.repeater-fields' );
 		}
 	}
+    /** Expanded literal template grammar is supported only for the observed
+     * native Elementor Pro callback. Registration alone is not a generic
+     * parameter schema; never execute the callback. */
+    private static function native_template_shortcode_refs($raw):array {
+        if(!is_string($raw)||strlen($raw)>262144)return [];
+        $callback=$GLOBALS['shortcode_tags']['elementor-template']??null;
+        if(!is_array($callback)||count($callback)!==2||!is_object($callback[0]??null)
+            ||!is_a($callback[0],'ElementorPro\Modules\Library\Classes\Shortcode')
+            ||($callback[1]??null)!=='shortcode')return [];
+        // Accept only the two native attributes. Reject duplicate IDs, unknown
+        // attributes, dynamic values, escaped forms and unbounded integers.
+        $id='(?: "[1-9][0-9]*" | \'[1-9][0-9]*\' | [1-9][0-9]* )';
+        $css='(?: " (?:true|false|1|0) " | \' (?:true|false|1|0) \' | (?:true|false|1|0) )';
+        $pattern='~(?<!\[)\[elementor-template\s+(?:id\s*=\s*('.$id.')(?:\s+css\s*=\s*'.$css.')?|css\s*=\s*'.$css.'\s+id\s*=\s*('.$id.'))\s*/?\](?!\])~x';
+        $count=preg_match_all($pattern,$raw,$matches,PREG_SET_ORDER);
+        if(!$count)return [];
+        $refs=[];
+        foreach($matches as $index=>$match){
+            $ref=trim(($match[1]??'')!==''?$match[1]:($match[2]??''),"'".chr(34));
+            if((string)(int)$ref===$ref)$refs[$index]=$ref;
+        }
+        return $refs;
+    }
 	private static function widgets( array &$edges, $from, array $nodes, array $widget_contracts, array &$signals, $path = 'elements' ) {
 		foreach ( $nodes as $i => $n ) {
 			if ( ! is_array( $n ) ) continue;
@@ -49,6 +72,12 @@ final class MAD4B_SCP_Resource_Dependencies {
                     $ref=$match[1]?:($match[2]?:$match[3]);
                     if ((string)(int)$ref===$ref)
                         self::edge($edges,$from,'elementor_template','id',$ref,$p.'.shortcode','literal_elementor_template_shortcode');
+                }
+                elseif (in_array($type,['shortcode','text-editor'],true)) {
+                    $control=$type==='shortcode'?'shortcode':'editor';
+                    if(empty($s['__dynamic__'][$control]))
+                        foreach(self::native_template_shortcode_refs($s[$control]??null) as $index=>$ref)
+                            self::edge($edges,$from,'elementor_template','id',$ref,$p.'.'.$control.'.'.$index,'literal_elementor_template_shortcode');
                 }
 
 				if ( isset( $widget_contracts[$type]['filter_id'] ) && empty( $s['__dynamic__']['filter_id'] ) ) foreach ( (array) ( $s['filter_id'] ?? array() ) as $i=>$id ) self::edge( $edges, $from, 'smart_filter', 'id', $id, $p . '.filter_id.' . $i, 'registered_widget_filter_control' );
