@@ -9510,8 +9510,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-registry-inventory.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
       ]
     },
     {
@@ -10358,7 +10357,8 @@
         "tools/test_brand_portability.py",
         "tools/test_exact_plugin_package_parity.py",
         "tools/verify_release_verdict_publish_gate.py"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-integration-documentation-1",
@@ -10370,7 +10370,8 @@
         "docs/plugin-version-preflight.md",
         "docs/unified-closure-pr1107-20261202.execution.json",
         "docs/unified-closure-pr1107-20261202.md"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-native-dependency-review-1",
@@ -10383,7 +10384,8 @@
         "ops/company-code-release-v1/native-dependency-reviews.json",
         "ops/company-code-release-v1/native_dependency_contract_gate.py",
         "ops/company-code-release-v1/tests/test_native_dependency_contract_gate.py"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-company-reconcile-inventory-1",
@@ -10406,7 +10408,8 @@
         "ops/company-reconcile/test_runtime_test_module_observation.py",
         "ops/company-reconcile/test_runtime_test_receipt_catalog.py",
         "ops/company-reconcile/test_runtime_test_receipt_review.py"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-company-source-reconciliation-1",
@@ -10417,7 +10420,8 @@
       "path_globs": [
         "ops/site-company-overlays/wayfatours/adaptive-runtime/source-scan-pagination-review-20261203.json",
         "ops/site-company-overlays/wayfatours/adaptive-runtime/source-successor-review-20261203.json"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-repository-hermetic-fixtures-1",
@@ -10431,7 +10435,8 @@
         "tests/mad4b-native-dtag-probe-hermetic.php",
         "tests/mad4b-tour-origin-sync-hermetic.php",
         "tests/page-dependency-presentation-metadata-hermetic.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-dynamic-filter-seo-bridge-1",
@@ -10444,7 +10449,8 @@
         "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php",
         "wp-content/plugins/dynamic-filter-seo-bridge/tests/native-composite-rebind-observation.test.js",
         "wp-content/plugins/dynamic-filter-seo-bridge/tests/native-rebind.test.js"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-mad4b-adaptive-asset-intelligence-1",
@@ -10459,7 +10465,8 @@
         "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-change-events.php",
         "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
         "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-mad4b-cache-lifecycle-1",
@@ -10469,7 +10476,8 @@
       "authorizing": false,
       "path_globs": [
         "wp-content/plugins/mad4b-cache-lifecycle/includes/generation-identity.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-mad4b-commerce-1",
@@ -10479,7 +10487,8 @@
       "authorizing": false,
       "path_globs": [
         "wp-content/plugins/mad4b-commerce/modules/presentation/native-tour-origin-loader.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-mad4b-jetengine-1",
@@ -10492,7 +10501,8 @@
         "wp-content/plugins/mad4b-jetengine/modules/term-image-css-bridge/module.php",
         "wp-content/plugins/mad4b-jetengine/tests/rate-season-language-context.php",
         "wp-content/plugins/mad4b-jetengine/tests/term-image-css-bridge-hermetic.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-mad4b-platform-1",
@@ -10509,7 +10519,8 @@
         "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php",
         "wp-content/plugins/mad4b-platform/tests/secondary-listing-delivery-guard.php",
         "wp-content/plugins/mad4b-platform/tests/shortcode-reference-sharing-hermetic.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-control-plane-domain-services-1",
@@ -10526,7 +10537,8 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-restore-epoch.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-truth-projection.php"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-control-plane-regression-evidence-1",
@@ -10560,7 +10572,8 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/production-unchanged-attestation-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-recovery-contract.py"
-      ]
+      ],
+      "production_authorized": false
     },
     {
       "id": "pr1113-current-scope-control-plane-regression-evidence-2",
@@ -10585,6 +10598,18 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-provider-field-read-parity-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/verify-mcp-adapter-test-candidates.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php"
+      ],
+      "production_authorized": false
+    },
+    {
+      "id": "pr1113-resource-registry-inventory-extraction",
+      "semantic_unit": "Byte-exact extraction of native resource inventory and independent readback; existing public facade and authorization checks retained.",
+      "revert_boundary": "Revert the inventory trait and facade wiring with exact historical parity and projection regression tests as one unit.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-registry-inventory.php"
       ]
     }
   ],
