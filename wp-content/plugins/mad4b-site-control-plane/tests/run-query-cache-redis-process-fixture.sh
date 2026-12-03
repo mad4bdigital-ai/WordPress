@@ -1,11 +1,11 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|memcached-generation-race|memcached-storage-parity|core-cas|redis-cas-hold]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|memcached-generation-race|memcached-storage-parity|core-cas|redis-cas-hold|memcached-cas-hold]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|memcached-generation-race|memcached-storage-parity|core-cas|redis-cas-hold) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|memcached-generation-race|memcached-storage-parity|core-cas|redis-cas-hold|memcached-cas-hold) ;; *) exit 2;; esac
 php_image=sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8
-if [ "$provider" = memcached-generation-race ] || [ "$provider" = memcached-storage-parity ]; then
+if [ "$provider" = memcached-generation-race ] || [ "$provider" = memcached-storage-parity ] || [ "$provider" = memcached-cas-hold ]; then
   php_image=${MAD4B_FIXTURE_MEMCACHED_PHP_IMAGE_ID:?Immutable Memcached PHP fixture image ID required}
   [[ "$php_image" =~ ^sha256:[a-f0-9]{64}$ ]]
   test "$(docker image inspect "$php_image" --format '{{.Id}}')" = "$php_image"
@@ -28,7 +28,7 @@ chmod 1777 "$t/socket"
 mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
-if [ "$provider" = core-cas ] || [ "$provider" = redis-cas-hold ]; then
+if [ "$provider" = core-cas ] || [ "$provider" = redis-cas-hold ] || [ "$provider" = memcached-cas-hold ]; then
   cp "$p/tests/core-cas-process-fixture.php" "$t/wp/test.php"
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
   cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
@@ -63,7 +63,7 @@ else
 fi
 if [ "$provider" = core-cas ]; then
   : # Core-only object cache; no shared-cache qualification claim.
-elif [ "$provider" = memcached-generation-race ] || [ "$provider" = memcached-storage-parity ]; then
+elif [ "$provider" = memcached-generation-race ] || [ "$provider" = memcached-storage-parity ] || [ "$provider" = memcached-cas-hold ]; then
   cp "$p/tests/fixtures/memcached-generation-object-cache.php" "$t/wp/wp-content/object-cache.php"
 elif [ "$provider" != litespeed ] && [ "$provider" != native-absence ] && [ "$provider" != native-absence-unqualified ] && [ "$provider" != native-generation-race ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
@@ -128,7 +128,7 @@ ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
-if [ "$provider" = memcached-generation-race ] || [ "$provider" = memcached-storage-parity ]; then
+if [ "$provider" = memcached-generation-race ] || [ "$provider" = memcached-storage-parity ] || [ "$provider" = memcached-cas-hold ]; then
   docker run -d --name "$redis_name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=32 --memory=96m --cpus=.25 --tmpfs /tmp:rw,nosuid,nodev,size=16m --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint memcached sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d -m 16 -s /fixture-socket/memcached.sock -a 777 -U 0 >/dev/null
   redis_started=1
   for i in $(seq 1 30); do if [ -S "$t/socket/memcached.sock" ]; then break; fi; sleep .2; done
@@ -142,7 +142,7 @@ fi
 phases="seed warm change verify"
 if [ "$provider" = memcached-storage-parity ]; then phases="seed warm native-write native-verify sql-write stale-verify evict verify restore final term-gen-seed term-gen-rollback term-gen-commit term-gen-observe option-gen-seed option-gen-rollback option-gen-commit option-gen-observe option-outbox-seed option-outbox-rollback option-outbox-commit option-outbox-observe option-outbox-outage option-outbox-recover option-outbox-verify option-outbox-supersede option-outbox-reject"; fi
 if [ "$provider" = core-cas ]; then phases="seed reject commit observe"; fi
-if [ "$provider" = redis-cas-hold ]; then phases="seed shared-hold shared-observe"; fi
+if [ "$provider" = redis-cas-hold ] || [ "$provider" = memcached-cas-hold ]; then phases="seed shared-hold shared-observe"; fi
 if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger fault-head commit observe supersede deliver confirm fault-existing-head fault-owner inverse inverse-confirm"; fi

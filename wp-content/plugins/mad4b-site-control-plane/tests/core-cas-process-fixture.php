@@ -1,9 +1,10 @@
 <?php
 /** Real WordPress + MariaDB, core and shared-cache admission fixtures. No live credentials or data. */
-if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||!file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[2]??'',['core-cas','redis-cas-hold'],true))throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
+if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||!file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[2]??'',['core-cas','redis-cas-hold','memcached-cas-hold'],true))throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');
 define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
+if(($argv[2]??'')==='memcached-cas-hold')define('MAD4B_FIXTURE_MULTI_STORAGE',true);
 define('WP_INSTALLING',true);define('MAD4B_JE_ISOLATED_FIXTURE',true);define('WP_DEBUG',false);define('DISABLE_WP_CRON',true);
 define('WP_HOME','https://fixture.invalid');define('WP_SITEURL','https://fixture.invalid');define('WP_CLI',true);
 $table_prefix='fixture_';$_SERVER['HTTP_HOST']='fixture.invalid';$_SERVER['REQUEST_URI']='/';$_SERVER['REQUEST_METHOD']='GET';$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';$_SERVER['HTTPS']='on';
