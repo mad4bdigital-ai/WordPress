@@ -129,17 +129,27 @@ def review(c,s,t):
             census_by_side['source'].add(x['table'])
         if state!='SOURCE_ONLY_PROVIDER_REVIEW':
             census_by_side['target'].add(x['table'])
+    contexts_by_side={side:collections.defaultdict(list) for side in custom}
+    for side,observation in custom.items():
+        for context in observation['contexts']:
+            for table in context['tables']:
+                contexts_by_side[side][table].append(context)
     for x in c['tables']:
         name=x['table'];left=a.get(name,[]);right=b.get(name,[])
+        contexts={side:by_table.get(name,[]) for side,by_table in contexts_by_side.items()}
+        disagreement=sorted(side for side,items in contexts.items() if
+            name in census_by_side[side] and any(name in item['unobserved_tables'] for item in items))
         rl,rr=ra.get(name,[]),rb.get(name,[])
-        if not left and not right and not rl and not rr and name not in drift_tables:continue
+        if not left and not right and not rl and not rr and not any(contexts.values()) and name not in drift_tables:continue
         # Shared relation tables intentionally have multiple local definitions.
         ambiguous=name in ambiguous_tables or any(len(v)>1 and not all(q['shared_storage'] for q in v) for v in (left,right))
         rows.append({'table':name,'source_links':left,'target_links':right,'source_runtime_links':rl,'target_runtime_links':rr,
             'census_coverage':{side:name in names for side,names in census_by_side.items()},
+            'custom_meta_contexts':contexts,'custom_meta_census_disagreement':disagreement,
             'state':'PRESERVE_TARGET_ONLY' if x['state']=='PRESERVE_TARGET_ONLY' else
                     'LOCAL_RELATION_STORAGE_CONTRACT_DRIFT' if name in drift_tables else
-                    'AMBIGUOUS_LOCAL_STORAGE_REVIEW' if ambiguous else 'LOCAL_STORAGE_LINK_OBSERVED',
+                    'AMBIGUOUS_LOCAL_STORAGE_REVIEW' if ambiguous else
+                    'LOCAL_STORAGE_OBSERVATION_DISAGREEMENT' if disagreement else 'LOCAL_STORAGE_LINK_OBSERVED',
             'runtime_binding_observed':bool(rl or rr),
             'cross_site_relation_identity_verified':False,'migration_eligible':False})
     return {'contract':'mad4b.database.jet-storage-review.v1','source_sha256':digest(s),

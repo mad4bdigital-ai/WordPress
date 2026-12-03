@@ -81,6 +81,8 @@ def catalog(census,evidence):
         if n.get('state')=='DECLARATION_CONFLICT_REVIEW' or j.get('state')=='AMBIGUOUS_LOCAL_STORAGE_REVIEW':
             conflicts.append('DECLARATION_OR_STORAGE_AMBIGUITY')
         if j.get('state')=='LOCAL_RELATION_STORAGE_CONTRACT_DRIFT':conflicts.append('LOCAL_RELATION_STORAGE_CONTRACT_DRIFT')
+        if j.get('state')=='LOCAL_STORAGE_OBSERVATION_DISAGREEMENT' or j.get('custom_meta_census_disagreement'):
+            conflicts.append('LOCAL_STORAGE_OBSERVATION_DISAGREEMENT')
         if d.get('state')=='MULTIPLE_COMPONENT_DDL_CANDIDATES':conflicts.append('MULTIPLE_DDL_COMPONENTS')
         if (j.get('source_links') or j.get('source_runtime_links')) and base.get('source_sha256') is None:conflicts.append('SOURCE_PHYSICAL_OBSERVATIONS_DIFFER')
         if (j.get('target_links') or j.get('target_runtime_links')) and base.get('target_sha256') is None:conflicts.append('TARGET_PHYSICAL_OBSERVATIONS_DIFFER')

@@ -78,3 +78,20 @@ class CatalogTests(unittest.TestCase):
         self.c['dependency_impact']['source']['seed_tables']=[]
         result=catalog(self.c,{})
         self.assertEqual(result['tables'][0]['dependency_review']['source']['state'],'INVALID_OBSERVATION')
+
+    def test_storage_context_disagreement_remains_visible(self):
+        self.j['tables'][0].update(source_links=[],target_links=[],
+            state='LOCAL_STORAGE_OBSERVATION_DISAGREEMENT',
+            custom_meta_census_disagreement=['source'])
+        row=catalog(self.c,{'jet':self.j})['tables'][0]
+        self.assertIn('LOCAL_STORAGE_OBSERVATION_DISAGREEMENT',row['review_reasons'])
+        self.assertEqual(row['state'],'EVIDENCE_REVIEW_REQUIRED')
+        self.assertFalse(row['migration_eligible'])
+    def test_target_only_context_disagreement_preserves_target(self):
+        self.c['tables'][0].update(state='PRESERVE_TARGET_ONLY',source_sha256=None,target_sha256='b')
+        self.j['census_sha256']=digest(self.c)
+        self.j['tables'][0].update(source_links=[],target_links=[],
+            state='PRESERVE_TARGET_ONLY',custom_meta_census_disagreement=['target'])
+        row=catalog(self.c,{'jet':self.j})['tables'][0]
+        self.assertIn('LOCAL_STORAGE_OBSERVATION_DISAGREEMENT',row['review_reasons'])
+        self.assertEqual(row['state'],'PRESERVE_TARGET_ONLY')

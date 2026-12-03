@@ -133,3 +133,27 @@ class StorageTests(unittest.TestCase):
         r=j.review(self.c,self.s,self.t)['custom_meta_owner_review']['source']
         self.assertEqual(r['state'],'OBSERVED')
         self.assertEqual(r['contexts'],[])
+
+    def test_unobserved_runtime_table_retains_census_context(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default',present=False)])
+        result=j.review(self.c,self.s,self.t)
+        row,=result['tables']
+        self.assertEqual(row['source_runtime_links'],[])
+        self.assertEqual(row['custom_meta_contexts']['source'][0]['object_slug'],'tour')
+        self.assertEqual(row['custom_meta_contexts']['target'],[])
+        self.assertEqual(row['custom_meta_census_disagreement'],['source'])
+        self.assertEqual(row['state'],'LOCAL_STORAGE_OBSERVATION_DISAGREEMENT')
+        self.assertFalse(row['migration_eligible'])
+    def test_contexts_on_two_sites_remain_independent(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default',slug='source_tours')])
+        self.custom_snapshot(self.t,[self.custom_meta('jet_rel_default',slug='target_tours')])
+        row,=j.review(self.c,self.s,self.t)['tables']
+        self.assertEqual(row['custom_meta_contexts']['source'][0]['object_slug'],'source_tours')
+        self.assertEqual(row['custom_meta_contexts']['target'][0]['object_slug'],'target_tours')
+        self.assertEqual(row['custom_meta_census_disagreement'],[])
+    def test_preserve_target_only_with_unobserved_runtime_table(self):
+        self.c['tables'][0]['state']='PRESERVE_TARGET_ONLY'
+        self.custom_snapshot(self.t,[self.custom_meta('jet_rel_default',present=False)])
+        row,=j.review(self.c,self.s,self.t)['tables']
+        self.assertEqual(row['state'],'PRESERVE_TARGET_ONLY')
+        self.assertEqual(row['custom_meta_census_disagreement'],['target'])
