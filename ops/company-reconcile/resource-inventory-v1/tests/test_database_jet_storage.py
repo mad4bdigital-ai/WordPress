@@ -93,3 +93,43 @@ class StorageTests(unittest.TestCase):
         self.s['definitions']=[self.row(1)]
         with self.assertRaisesRegex(ValueError,'CENSUS_TABLE_STATE_INVALID'):
             j.review(self.c,self.s,self.t)
+
+    def custom_meta(self,table,slug='tour',present=True,object_type='post'):
+        return {'observation_kind':'registered_metadata_callback_object',
+                'table':table,'object_type':object_type,'object_slug':slug,
+                'physical_table_observed':present}
+    def custom_snapshot(self,snapshot,rows):
+        snapshot.update(reviewed_source_rules_match=True,plugin_active=True,
+            runtime_observation={'state':'REGISTERED_OBJECTS_OBSERVED','custom_meta_storage':rows})
+    def test_multiple_tables_for_post_context(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default'),self.custom_meta('other_table')])
+        r=j.review(self.c,self.s,self.t)
+        row,=r['custom_meta_owner_review']['source']['contexts']
+        self.assertEqual(row['state'],'MULTIPLE_STORAGE_OBJECTS_REVIEW')
+        self.assertEqual(row['tables'],['jet_rel_default','other_table'])
+        self.assertEqual(r['tables'][0]['state'],'AMBIGUOUS_LOCAL_STORAGE_REVIEW')
+    def test_same_table_duplicate_objects_are_not_unique_owner(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default')]*2)
+        row=j.review(self.c,self.s,self.t)['custom_meta_owner_review']['source']['contexts'][0]
+        self.assertEqual(row['state'],'MULTIPLE_STORAGE_OBJECTS_REVIEW')
+        self.assertEqual(row['observation_count'],2)
+        self.assertFalse(row['field_mapping_verified'])
+    def test_unobserved_physical_table_retains_context(self):
+        self.custom_snapshot(self.s,[self.custom_meta('missing_table',present=False)])
+        row=j.review(self.c,self.s,self.t)['custom_meta_owner_review']['source']['contexts'][0]
+        self.assertEqual(row['state'],'PHYSICAL_TABLE_UNOBSERVED')
+        self.assertEqual(row['unobserved_tables'],['missing_table'])
+    def test_sites_and_object_types_are_not_merged(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default'),self.custom_meta('other_table',object_type='term')])
+        self.custom_snapshot(self.t,[self.custom_meta('other_table')])
+        r=j.review(self.c,self.s,self.t)['custom_meta_owner_review']
+        self.assertEqual(len(r['source']['contexts']),1)
+        self.assertEqual(r['source']['contexts'][0]['state'],'SINGLE_STORAGE_OBJECT_OBSERVED')
+        self.assertEqual(r['target']['contexts'][0]['tables'],['other_table'])
+    def test_unavailable_registry_not_empty(self):
+        r=j.review(self.c,self.s,self.t)['custom_meta_owner_review']['source']
+        self.assertEqual(r['state'],'NOT_OBSERVED')
+        self.custom_snapshot(self.s,[])
+        r=j.review(self.c,self.s,self.t)['custom_meta_owner_review']['source']
+        self.assertEqual(r['state'],'OBSERVED')
+        self.assertEqual(r['contexts'],[])
