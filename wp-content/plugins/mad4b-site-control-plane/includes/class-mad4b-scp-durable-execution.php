@@ -1082,42 +1082,9 @@ final class MAD4B_SCP_Durable_Execution {
 		return $postcondition;
 	}
 
-	private static function validate_lease_identity( &$work_id, &$aggregate_type, &$aggregate_id, &$worker_id, $expected_revision ) {
-		$work_id = strtolower( trim( (string) $work_id ) );
-		$aggregate_type = sanitize_key( (string) $aggregate_type );
-		$aggregate_id = trim( (string) $aggregate_id );
-		$worker_id = trim( (string) $worker_id );
-		if ( ! preg_match( '/^[a-f0-9-]{36}$/', $work_id ) || '' === $aggregate_type || '' === $aggregate_id || strlen( $aggregate_id ) > 191 || '' === $worker_id || strlen( $worker_id ) > 191 || absint( $expected_revision ) < 1 ) {
-			return new WP_Error( 'mad4b_lease_identity_invalid', 'Durable work lease identity is invalid.' );
-		}
-		return true;
-	}
-
-	private static function lease_receipt_from_row( $row ) {
-		if ( ! is_array( $row ) ) return new WP_Error( 'mad4b_lease_missing', 'Durable work lease is missing.' );
-		return self::lease_receipt(
-			(string) $row['work_id'], (string) $row['aggregate_type'], (string) $row['aggregate_id'], (string) $row['worker_id'],
-			(int) $row['lease_epoch'], (int) $row['expected_aggregate_revision'], (string) $row['acquired_at'], (string) $row['heartbeat_at'],
-			(string) $row['expires_at'], (string) $row['status'], (string) $row['reconciliation_ref']
-		);
-	}
-
-	private static function lease_receipt( $work_id, $aggregate_type, $aggregate_id, $worker_id, $lease_epoch, $expected_revision, $acquired_at, $heartbeat_at, $expires_at, $status, $reconciliation_ref ) {
-		return array(
-			'contract' => self::LEASE_CONTRACT,
-			'work_id' => (string) $work_id,
-			'aggregate_type' => (string) $aggregate_type,
-			'aggregate_id' => (string) $aggregate_id,
-			'worker_id' => (string) $worker_id,
-			'lease_epoch' => (int) $lease_epoch,
-			'expected_aggregate_revision' => (int) $expected_revision,
-			'acquired_at' => (string) $acquired_at,
-			'heartbeat_at' => (string) $heartbeat_at,
-			'expires_at' => (string) $expires_at,
-			'status' => (string) $status,
-			'reconciliation_ref' => (string) $reconciliation_ref,
-		);
-	}
+	private static function validate_lease_identity( &$work_id, &$aggregate_type, &$aggregate_id, &$worker_id, $expected_revision ) { return MAD4B_SCP_Durable_DB_Boundary::validate_lease_identity( $work_id, $aggregate_type, $aggregate_id, $worker_id, $expected_revision ); }
+	private static function lease_receipt_from_row( $row ) { return MAD4B_SCP_Durable_DB_Boundary::lease_receipt_from_row( $row, self::LEASE_CONTRACT ); }
+	private static function lease_receipt( $work_id, $aggregate_type, $aggregate_id, $worker_id, $lease_epoch, $expected_revision, $acquired_at, $heartbeat_at, $expires_at, $status, $reconciliation_ref ) { return MAD4B_SCP_Durable_DB_Boundary::lease_receipt( $work_id, $aggregate_type, $aggregate_id, $worker_id, $lease_epoch, $expected_revision, $acquired_at, $heartbeat_at, $expires_at, $status, $reconciliation_ref, self::LEASE_CONTRACT ); }
 
 	private static function now_epoch(){return class_exists('MAD4B_SCP_Time_Policy')?MAD4B_SCP_Time_Policy::now_epoch():time();}
 	private static function bounded_ttl($purpose,$requested,$minimum,$maximum){if(class_exists('MAD4B_SCP_Time_Policy')){$v=MAD4B_SCP_Time_Policy::bounded_ttl($purpose,absint($requested));if(!is_wp_error($v))return(int)$v;}return max((int)$minimum,min((int)$maximum,absint($requested)));}

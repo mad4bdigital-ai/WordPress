@@ -92,4 +92,16 @@ $malformed['expires_at_epoch']='invalid';$GLOBALS['_opts'][$option]=$malformed;
 check($lease::status($option,true)===array('state'=>'INVALID_LEASE_REVIEW_REQUIRED','active'=>null,'read_only'=>true),'invalid diagnostic lease shape changed');
 unset($GLOBALS['_opts'][$option]);
 check($lease::status($option,true)===array('state'=>'IDLE','active'=>false,'read_only'=>true),'idle diagnostic lease shape changed');
+// Durable facade retains the exact receipt shape and validation error semantics.
+function absint($value){return abs((int)$value);}
+require_once __DIR__.'/../includes/class-mad4b-scp-durable-db-boundary.php';
+$work='AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA'; $type='content_job'; $aggregate=' job-1 '; $worker=' worker-a ';
+check(true===MAD4B_SCP_Durable_DB_Boundary::validate_lease_identity($work,$type,$aggregate,$worker,1),'lease validation');
+check($work==='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' && $type==='content_job','lease normalization');
+check($aggregate==='job-1' && $worker==='worker-a','lease identity trimming');
+$row=array('work_id'=>$work,'aggregate_type'=>$type,'aggregate_id'=>$aggregate,'worker_id'=>$worker,'lease_epoch'=>'2','expected_aggregate_revision'=>'3','acquired_at'=>'a','heartbeat_at'=>'b','expires_at'=>'c','status'=>'active','reconciliation_ref'=>'ref');
+$receipt=MAD4B_SCP_Durable_DB_Boundary::lease_receipt_from_row($row,'mad4b.execution-plane.v1');
+check($receipt===array('contract'=>'mad4b.execution-plane.v1','work_id'=>$work,'aggregate_type'=>$type,'aggregate_id'=>$aggregate,'worker_id'=>$worker,'lease_epoch'=>2,'expected_aggregate_revision'=>3,'acquired_at'=>'a','heartbeat_at'=>'b','expires_at'=>'c','status'=>'active','reconciliation_ref'=>'ref'),'lease readback projection');
+check(is_wp_error(MAD4B_SCP_Durable_DB_Boundary::lease_receipt_from_row(null,'mad4b.execution-plane.v1')),'missing lease denied');
+$work='invalid';check(is_wp_error(MAD4B_SCP_Durable_DB_Boundary::validate_lease_identity($work,$type,$aggregate,$worker,1)),'invalid identity denied');
 echo "mad4b.maintainability-domain-service-decomposition.v1: PASS\n";

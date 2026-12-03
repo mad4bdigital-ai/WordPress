@@ -72,5 +72,12 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
     ]
+  },
+  "428b8eebfd0458b67a9c258eb34bce52e404e402f61009fd5fceaea71d77806c": {
+    "scope": "shared_runtime",
+    "reason": "Exact bootstrap lexical dependency: native WordPress deactivation callback invalidates only the derived rewrite_rules cache. Plugin load does not delete options; the hermetic fixture invokes the registered callback and checks authored settings and repeat invalidation. No new entry point, CLI permission, runtime certification or production approval.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
+    ]
   }
 }

@@ -10340,6 +10340,251 @@
         "wp-content/plugins/mad4b-platform/assets/presentation/product-navigation.css",
         "wp-content/plugins/mad4b-platform/tests/native-presentation-asset-owner-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1113-current-scope-ci-release-tooling-1",
+      "semantic_unit": "Exact changed-path inventory for ci-release-tooling; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        ".githooks/pre-commit",
+        ".github/workflows/mad4b-control-plane-package.yml",
+        ".github/workflows/mad4b-post-update-continuation-guards.yml",
+        ".github/workflows/mad4b-predictive-dependency-parity.yml",
+        "tools/check_brand_portability.py",
+        "tools/mad4b-local-ci-parity.py",
+        "tools/test_brand_portability.py",
+        "tools/test_exact_plugin_package_parity.py",
+        "tools/verify_release_verdict_publish_gate.py"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-integration-documentation-1",
+      "semantic_unit": "Exact changed-path inventory for integration-documentation; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "docs/plugin-version-preflight.md",
+        "docs/unified-closure-pr1107-20261202.execution.json",
+        "docs/unified-closure-pr1107-20261202.md"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-native-dependency-review-1",
+      "semantic_unit": "Exact changed-path inventory for native-dependency-review; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "ops/company-code-release-v1/native-dependency-contract-gate.md",
+        "ops/company-code-release-v1/native-dependency-reviews.json",
+        "ops/company-code-release-v1/native_dependency_contract_gate.py",
+        "ops/company-code-release-v1/tests/test_native_dependency_contract_gate.py"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-company-reconcile-inventory-1",
+      "semantic_unit": "Exact changed-path inventory for company-reconcile-inventory; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "ops/company-reconcile/resource-inventory-v1/native_inventory_dependencies.py",
+        "ops/company-reconcile/resource-inventory-v1/tests/test_native_inventory_dependencies.py",
+        "ops/company-reconcile/runtime_source_inventory.py",
+        "ops/company-reconcile/runtime_test_environment.py",
+        "ops/company-reconcile/runtime_test_execution_bundle.py",
+        "ops/company-reconcile/runtime_test_module_observation.py",
+        "ops/company-reconcile/runtime_test_receipt_catalog.py",
+        "ops/company-reconcile/runtime_test_receipt_review.py",
+        "ops/company-reconcile/test_runtime_source_inventory.py",
+        "ops/company-reconcile/test_runtime_test_environment.py",
+        "ops/company-reconcile/test_runtime_test_execution_bundle.py",
+        "ops/company-reconcile/test_runtime_test_module_observation.py",
+        "ops/company-reconcile/test_runtime_test_receipt_catalog.py",
+        "ops/company-reconcile/test_runtime_test_receipt_review.py"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-company-source-reconciliation-1",
+      "semantic_unit": "Exact changed-path inventory for company-source-reconciliation; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "ops/site-company-overlays/wayfatours/adaptive-runtime/source-scan-pagination-review-20261203.json",
+        "ops/site-company-overlays/wayfatours/adaptive-runtime/source-successor-review-20261203.json"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-repository-hermetic-fixtures-1",
+      "semantic_unit": "Exact changed-path inventory for repository-hermetic-fixtures; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "tests/authorization-recovery-bounded-audit-hermetic.php",
+        "tests/mad4b-meta-admin-toolkit-hermetic.php",
+        "tests/mad4b-native-dtag-probe-hermetic.php",
+        "tests/mad4b-tour-origin-sync-hermetic.php",
+        "tests/page-dependency-presentation-metadata-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-dynamic-filter-seo-bridge-1",
+      "semantic_unit": "Exact changed-path inventory for dynamic-filter-seo-bridge; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/dynamic-filter-seo-bridge/assets/js/jsf-native-rebind.js",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/native-composite-rebind-observation.test.js",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/native-rebind.test.js"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-mad4b-adaptive-asset-intelligence-1",
+      "semantic_unit": "Exact changed-path inventory for mad4b-adaptive-asset-intelligence; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/document-asset-dependencies.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/listing-inventory.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-change-events.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-mad4b-cache-lifecycle-1",
+      "semantic_unit": "Exact changed-path inventory for mad4b-cache-lifecycle; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/generation-identity.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-mad4b-commerce-1",
+      "semantic_unit": "Exact changed-path inventory for mad4b-commerce; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/modules/presentation/native-tour-origin-loader.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-mad4b-jetengine-1",
+      "semantic_unit": "Exact changed-path inventory for mad4b-jetengine; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-jetengine/modules/term-image-css-bridge/class-term-image-css-bridge.php",
+        "wp-content/plugins/mad4b-jetengine/modules/term-image-css-bridge/module.php",
+        "wp-content/plugins/mad4b-jetengine/tests/rate-season-language-context.php",
+        "wp-content/plugins/mad4b-jetengine/tests/term-image-css-bridge-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-mad4b-platform-1",
+      "semantic_unit": "Exact changed-path inventory for mad4b-platform; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/compat/destination-url-aliases.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/destination-continent-expansion.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/secondary-listing-delivery-guard.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/secondary-listing-lazy.php",
+        "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.js",
+        "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php",
+        "wp-content/plugins/mad4b-platform/tests/secondary-listing-delivery-guard.php",
+        "wp-content/plugins/mad4b-platform/tests/shortcode-reference-sharing-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-control-plane-domain-services-1",
+      "semantic_unit": "Exact changed-path inventory for control-plane-domain-services; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit-integrity.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-experience-profiles.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-db-boundary.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-control-discovery.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-optional-governance.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-restore-epoch.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-truth-projection.php"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-control-plane-regression-evidence-1",
+      "semantic_unit": "Exact changed-path inventory for control-plane-regression-evidence; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/audit-checkpoint-snapshot-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cimd-scoped-bearer-identity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/core-cas-process-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-executor-semantic-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-site-neutral-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/execution-fatal-interruption-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/fixture-manager-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/fixtures/memcached-generation.Dockerfile",
+        "wp-content/plugins/mad4b-site-control-plane/tests/fixtures/memcached-invalidation-probe.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/fixtures/memcached-native-invalidation-probe.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/fixtures/memcached-native.Dockerfile",
+        "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-ci-multi-environment-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-adapter-candidate-behavior.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-adapter-upstream-candidates.json",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-presentation-provider-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/prepare-resource-fixture-providers.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-unchanged-attestation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-recovery-contract.py"
+      ]
+    },
+    {
+      "id": "pr1113-current-scope-control-plane-regression-evidence-2",
+      "semantic_unit": "Exact changed-path inventory for control-plane-regression-evidence; grouped for integration review, not runtime certification.",
+      "revert_boundary": "Review and revert only this named source/test cohort with its affected dependency contracts; no independent release or authority asserted.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-recovery-e2e-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-memcached-invalidation-probe.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-convergence-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-list-pagination-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-company-release-readiness-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-live-safety-regression.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/test_fixture_manager.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-fcp-local-observability-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-catalog-read-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-skills-list-paging-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-source-skills-parity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-provider-field-read-parity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/verify-mcp-adapter-test-candidates.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
