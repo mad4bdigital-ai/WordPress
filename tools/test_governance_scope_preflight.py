@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 import unittest
+from pathlib import Path
+from unittest.mock import patch
+import subprocess
+import importlib.util
+from unified_branch_census import governance_observation
 from governance_scope_preflight import plan, protected_inventory
 
 BASE = "a" * 40
@@ -56,6 +61,49 @@ class PreflightTests(unittest.TestCase):
     def test_exact_baseline_required(self):
         with self.assertRaises(ValueError):
             plan(SOURCE, ["tools/collector.py"], "ci/example", "master")
+
+
+class CensusIntegrationTests(unittest.TestCase):
+    def test_census_imported_by_file_path(self):
+        spec = importlib.util.spec_from_file_location('isolated_census', Path(__file__).with_name('unified_branch_census.py'))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.preflight_module().plan(SOURCE, ['tools/collector.py'], 'ci/example', BASE)['protected_root_paths'], ['tools/collector.py'])
+
+    def test_complete_diff_not_tip_sample(self):
+        with patch("unified_branch_census.git", return_value=(0, "")), \
+             patch("unified_branch_census.subprocess.check_output",
+                   return_value=bytes([0]).join((b"tools/collector.py", b"tools/test_new.py", b""))) as diff:
+            report = governance_observation(Path("."), BASE, SOURCE, "b" * 40, "ci/example")
+        self.assertEqual(report["status"], "observed")
+        self.assertTrue(report["mixed_scope_detected"])
+        self.assertEqual(report["outside_root_inventory"], ["tools/test_new.py"])
+        self.assertFalse(report["merge_authorized"])
+        self.assertIn("--no-renames", diff.call_args.args[0])
+        self.assertIn(BASE + "..." + "b" * 40, diff.call_args.args[0])
+
+    def test_divergent_baseline_is_not_classified(self):
+        with patch("unified_branch_census.git", return_value=(1, "")), \
+             patch("unified_branch_census.subprocess.check_output") as diff:
+            report = governance_observation(Path("."), BASE, SOURCE, "b" * 40, "ci/example")
+        diff.assert_not_called()
+        self.assertEqual(report["reason"], "baseline_not_ancestor_of_branch")
+        self.assertFalse(report["branch_admitted"])
+
+    def test_incomplete_diff_is_unavailable(self):
+        with patch("unified_branch_census.git", return_value=(0, "")), \
+             patch("unified_branch_census.subprocess.check_output",
+                   side_effect=subprocess.TimeoutExpired("git", 65)):
+            report = governance_observation(Path("."), BASE, SOURCE, "b" * 40, "ci/example")
+        self.assertEqual(report["status"], "unavailable")
+        self.assertFalse(report["authorization_granted"])
+
+    def test_empty_diff_does_not_imply_authorization(self):
+        with patch("unified_branch_census.git", return_value=(0, "")), \
+             patch("unified_branch_census.subprocess.check_output", return_value=b""):
+            report = governance_observation(Path("."), BASE, SOURCE, "b" * 40, "ci/example")
+        self.assertEqual(report["status"], "empty_diff")
+        self.assertFalse(report["merge_authorized"])
 
 
 if __name__ == "__main__":
