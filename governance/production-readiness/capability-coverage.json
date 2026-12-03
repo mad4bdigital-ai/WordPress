@@ -31618,6 +31618,85 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
       "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php",
+      "source_blob_sha": "0abab474273ed5fad4fa6e272f9614faff72aae3",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Exact original transaction marker and writer continuity are required; lost marker blocks terminating a replacement transaction. Process-local termination receipts distinguish active, verified commit, verified rollback and unknown; modified lease identity is rejected. Fixture does not claim real database durability.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live provider and deployment acceptance remain independent.",
+      "execution_note": "Exact source and standalone PHP fixture verified on 954504eaab41a0ced3100e04ddaf00544e69f313. Transaction fixture extended with exact termination receipts. No live verification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-object-cache-diagnostics.php",
+      "source_blob_sha": "28a22fa295de447bfd4c3a4572f98b534a301c54",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Passive implementation detection is separated from connectivity and miss evidence. Ephemeral targeted invalidation requires confirmed surviving control and does not establish provider receipt or execution readiness; production and nonadmin rejection, failed increment, double miss, and unknown miss semantics tested.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live provider and deployment acceptance remain independent.",
+      "execution_note": "Exact source and standalone PHP fixture verified on 954504eaab41a0ced3100e04ddaf00544e69f313. Transaction fixture extended with exact termination receipts. No live verification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-portable-identity.php",
+      "source_blob_sha": "fad0a3718b338219231a6cb306d7065f562e6903",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Authorized inventory consumers validate exact continuation snapshots before native discovery and use complete native inventory; 601-row fixture checks two observations rather than four full scans, duplicate rejection and drift. Cross-site identity and authorization remain unqualified.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live provider and deployment acceptance remain independent.",
+      "execution_note": "Exact source and standalone PHP fixture verified on 954504eaab41a0ced3100e04ddaf00544e69f313. Transaction fixture extended with exact termination receipts. No live verification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-maintenance-lease.php",
+      "source_blob_sha": "d60e90b70937e547e644735f013bb79718b15929",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-maintenance-lease-runtime.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Exact lease generation release retains compare-and-swap readback and reports partial release, no record and foreign generation separately; no claim of worker termination, settled operation or retry authority. Fixture exercises complete and partial releases, replacement lease and malformed record.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live provider and deployment acceptance remain independent.",
+      "execution_note": "Exact source and standalone PHP fixture verified on 954504eaab41a0ced3100e04ddaf00544e69f313. Transaction fixture extended with exact termination receipts. No live verification."
     }
   ],
   "code_change_rules": {
