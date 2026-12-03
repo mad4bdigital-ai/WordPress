@@ -89,6 +89,8 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Every path is exhaustively bounded below; arbitrary PHP still denied.
     "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-file-transfer-permission-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-company-environment-provider-parity-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-source-skills-parity-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-reviewed-inventory-runtime.php",
     # Three separately reviewed original source-only fixtures. The Operation
