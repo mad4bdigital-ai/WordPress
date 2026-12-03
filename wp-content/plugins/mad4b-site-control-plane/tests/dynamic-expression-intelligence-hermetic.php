@@ -73,7 +73,13 @@ class Jet_Engine_Shortcodes {
 function jet_engine(){return $GLOBALS['fixture_engine'];}
 $GLOBALS['fixture_engine']=(object)['options_pages'=>(object)['data'=>new class {
  public function get_raw(){return [
- ['id'=>7,'slug'=>'company-options'],['id'=>8,'slug'=>'ambiguous'],['id'=>9,'slug'=>'ambiguous'],
+ ['id'=>7,'slug'=>'company-options','meta_fields'=>serialize([
+ ['name'=>'phone','type'=>'text','object_type'=>'field','default'=>'not exported'],
+ ['name'=>'duplicate','type'=>'text','object_type'=>'field'],
+ ['name'=>'duplicate','type'=>'number','object_type'=>'field'],
+ ['name'=>'section','type'=>'html','object_type'=>'html'],
+ ['name'=>'rows','type'=>'repeater','object_type'=>'field','repeater-fields'=>[['name'=>'child','type'=>'text','object_type'=>'field']]],
+])],['id'=>8,'slug'=>'ambiguous'],['id'=>9,'slug'=>'ambiguous'],
  ['id'=>10,'slug'=>'other-options'],['id'=>10,'slug'=>'conflict-options'],
  ];}
 }]];
@@ -91,3 +97,21 @@ foreach(['[jet_engine component=meta_field page=company-options field=phone]','[
  check(!$c::scan($invalid,$r)['references'],'unqualified option selector remains unresolved');
 $GLOBALS['shortcode_tags']['jet_engine']=[$owner,'data_shortcode'];
 check(!$c::scan($base,$r)['references'],'incorrect native method not qualified');
+
+$GLOBALS['shortcode_tags']['jet_engine']=[$owner,'base_shortcode'];
+$r=$c::registry();
+check(($r['option_page_fields']['7']['phone']??null)==='text'&&($r['option_page_fields']['7']['rows']??null)==='repeater','native field names and types observed');
+check(!isset($r['option_page_fields']['7']['duplicate'],$r['option_page_fields']['7']['section'],$r['option_page_fields']['7']['child'])&&!str_contains(serialize($r),'not exported'),'ambiguous and non-top-level fields not certified; no default values exported');
+$v=$c::scan([$base,$data],$r);
+check(array_column($v['references'],'field_state')===['definition_matched','definition_matched']&&array_column($v['references'],'field_type')===['text','text'],'both shortcodes retain field definition evidence');
+$v=$c::scan('[jet_engine component=option page=company-options field=missing]',$r);
+check(count($v['references'])===1&&$v['references'][0]['field_state']==='unresolved'&&$v['unresolved_reference_count']===1,'missing field preserves page candidate but remains unresolved');
+$r['tags'][]='jet-options-page';
+$optionTag='[elementor-tag id="option" name="jet-options-page" settings="x"]';
+$optionManager=new class {
+ public function tag_text_to_tag_data($s){return ['name'=>'jet-options-page','settings'=>['option_field'=>'company-options::phone']];}
+};
+$v=$c::scan($optionTag,$r,$optionManager);
+check(count($v['references'])===1&&$v['references'][0]['family']==='options_page'&&$v['references'][0]['local_id']==='7'&&$v['references'][0]['field_type']==='text','registered dynamic option tag uses same field definition contract');
+$v=$c::scan($optionTag,array_replace($r,['tags'=>[]]),$optionManager);
+check(!$v['references'],'unregistered option tag not interpreted');

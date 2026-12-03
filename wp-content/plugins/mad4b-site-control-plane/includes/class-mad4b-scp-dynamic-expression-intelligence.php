@@ -3,14 +3,14 @@ if(!defined('ABSPATH'))exit;
 /** Observes saved expression grammar and registries. Never calls render, macro callbacks or condition checks. */
 final class MAD4B_SCP_Dynamic_Expression_Intelligence {
     /** Read definition identities, not option values or rendered output. */
-    private static function option_page_ids():array {
+    private static function option_page_definitions():array {
         if(!function_exists('jet_engine'))return [];
         try{
             $data=jet_engine()->options_pages->data??null;
             if(!is_object($data)||!is_callable([$data,'get_raw']))return [];
             $rows=$data->get_raw();
             if(!is_array($rows))return [];
-            $ids=[];$slugCounts=[];$idCounts=[];
+            $ids=[];$slugCounts=[];$idCounts=[];$fields=[];
             foreach($rows as $row){
                 $slug=$row['slug']??null;$id=$row['id']??null;
                 if(!is_string($slug)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$slug)
@@ -18,12 +18,26 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
                     ||(string)(int)$id!==(string)$id)continue;
                 $id=(string)$id;$ids[$slug]=$id;
                 $slugCounts[$slug]=($slugCounts[$slug]??0)+1;$idCounts[$id]=($idCounts[$id]??0)+1;
+                $raw=$row['meta_fields']??null;
+                if(is_string($raw))$raw=@unserialize($raw,['allowed_classes'=>false]);
+                $seen=[];$types=[];
+                if(is_array($raw))foreach($raw as $field){
+                    if(!is_array($field))continue;
+                    $name=$field['name']??null;$type=$field['type']??null;
+                    if(!is_string($name)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$name))continue;
+                    $seen[$name]=($seen[$name]??0)+1;
+                    if(($field['object_type']??null)!=='field'||!is_string($type)||!preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$type))continue;
+                    $types[$name]=$type;
+                }
+                foreach($types as $name=>$type)if($seen[$name]!==1)unset($types[$name]);
+                ksort($types,SORT_STRING);$fields[$id]=$types;
+
             }
             foreach($ids as $slug=>$id)if($slugCounts[$slug]!==1||$idCounts[$id]!==1)unset($ids[$slug]);
-            ksort($ids,SORT_STRING);return $ids;
+            ksort($ids,SORT_STRING);$fields=array_intersect_key($fields,array_fill_keys(array_values($ids),true));ksort($fields,SORT_STRING);return ['ids'=>$ids,'fields'=>$fields];
         }catch(Throwable $e){return [];}
     }
-    private static function option_shortcode_reference(string $tag,string $literal,array $registry):?string {
+    private static function option_shortcode_reference(string $tag,string $literal,array $registry):?array {
         $callback=$GLOBALS['shortcode_tags'][$tag]??null;
         $method=$tag==='jet_engine'?'base_shortcode':'data_shortcode';
         if(!is_array($callback)||count($callback)!==2||!is_object($callback[0]??null)
@@ -44,7 +58,26 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
             $parts=explode('::',$attrs['dynamic_field_option']??'');
         }
         if(count($parts)!==2||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$parts[0])||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$parts[1]))return null;
-        return $registry['option_page_ids'][$parts[0]]??null;
+        return self::option_field_reference(implode('::',$parts),$registry);
+    }
+    /** Page identity is retained even if the exact field is not qualified. */
+    private static function option_field_reference($selector,array $registry):?array {
+        if(!is_string($selector))return null;
+        $parts=explode('::',$selector);
+        if(count($parts)!==2||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$parts[0])||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$parts[1]))return null;
+        $id=$registry['option_page_ids'][$parts[0]]??null;
+        if(!is_string($id)||!preg_match('/^[1-9][0-9]*$/D',$id))return null;
+        $type=$registry['option_page_fields'][$id][$parts[1]]??null;
+        return ['id'=>$id,'field_name'=>$parts[1],'field_type'=>is_string($type)?$type:null,
+            'field_state'=>is_string($type)?'definition_matched':'unresolved'];
+    }
+    private static function record_option_reference(array &$out,?array $ref,array $path):void {
+        if($ref===null){++$out['unresolved_reference_count'];return;}
+        $id=$ref['id'];unset($ref['id']);
+        self::reference($out,'options_page',$id,$path);
+        $i=count($out['references'])-1;
+        $out['references'][$i]+=$ref;
+        if($ref['field_state']!=='definition_matched')++$out['unresolved_reference_count'];
     }
 	public static function registry(){
 		$tags=array();$macros=array();$conditions=array();$macro_args=array();
@@ -56,7 +89,8 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 		}
 		if(class_exists('Jet_Engine\\Modules\\Dynamic_Visibility\\Module',false))$conditions=array_keys(\Jet_Engine\Modules\Dynamic_Visibility\Module::instance()->conditions->get_conditions_for_options());
 		sort($tags);sort($macros);sort($conditions);
-		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args,'shortcodes'=>$shortcodes,'option_page_ids'=>self::option_page_ids());
+        $optionDefinitions=self::option_page_definitions();
+		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args,'shortcodes'=>$shortcodes,'option_page_ids'=>$optionDefinitions['ids']??[],'option_page_fields'=>$optionDefinitions['fields']??[]);
 	}
 	private static function reference(array &$out,$family,$id,$path){
 		if((is_int($id)||is_string($id))&&preg_match('/^[1-9][0-9]*$/D',(string)$id))$out['references'][]=array('family'=>$family,'local_id'=>(string)$id,'path'=>$path,'state'=>'literal_reference_candidate');
@@ -126,7 +160,10 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 				try {$t=$manager->tag_text_to_tag_data($v);} catch(Throwable $e){++$out['opaque_count'];return;}
 				if(!is_array($t)||!is_string($t['name']??null)||!is_array($t['settings']??null)){++$out['opaque_count'];return;}
 				if($record('tags',$t['name'])&&in_array($t['name'],array('jet-query-count','jet-query-calculations'),true))self::reference($out,'query',$t['settings']['query_id']??null,array_merge($path,array('tag_settings','query_id')));
-				elseif($t['name']!=='jet-macros'||!in_array($t['name'],$registry['tags']??array(),true))++$out['opaque_count'];
+				elseif($t['name']==='jet-options-page'&&in_array($t['name'],$registry['tags']??[],true)){
+                    self::record_option_reference($out,self::option_field_reference($t['settings']['option_field']??null,$registry),array_merge($path,['tag_settings','option_field']));
+                    ++$out['opaque_count'];
+                }elseif($t['name']!=='jet-macros'||!in_array($t['name'],$registry['tags']??array(),true))++$out['opaque_count'];
 				if('jet-macros'===$t['name']&&is_string($t['settings']['macros']??null)){
 					$name=$t['settings']['macros'];
 					if($record('macros',$name)){
@@ -150,8 +187,8 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
                         if($id!==null)self::reference($out,'query',$id,array_merge($path,['shortcode_occurrence',$index,'query_id']));
                     }
                     if($registered&&in_array($match[1],['jet_engine','jet_engine_data'],true)){
-                        $id=self::option_shortcode_reference($match[1],$match[0],$registry);
-                        if($id!==null)self::reference($out,'options_page',$id,array_merge($path,['shortcode_occurrence',$index,'option_page']));
+                        $ref=self::option_shortcode_reference($match[1],$match[0],$registry);
+                        self::record_option_reference($out,$ref,array_merge($path,['shortcode_occurrence',$index,'option_page']));
                     }
                     ++$out['opaque_count'];
                 }
