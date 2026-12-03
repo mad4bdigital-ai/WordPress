@@ -833,17 +833,14 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$expression_manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
 		$widget_contracts = self::native_filter_widget_contracts();
 		foreach ( $registry['families'] as $f ) {
-			$family = $f['family']; $offset = 0; $sha = null;
-			do {
-				$page = MAD4B_SCP_Resource_Registry::inventory( array( 'family' => $family, 'offset' => $offset, 'limit' => 200, 'snapshot_sha256' => $sha ) );
-				if ( is_wp_error( $page ) ) return $page;
-				$sha = $page['snapshot_sha256'];
-				foreach ( $page['items'] as $row ) {
-					$key = $family . ':' . $row['id']; $nodes[$key] = $row + array( 'family' => $family );
-					if ( ! empty( $row['slug'] ) ) $slugs[$family][$row['slug']][] = $key;
-				}
-				$offset = $page['next_offset'];
-			} while ( null !== $offset );
+			$family = $f['family'];
+			$page = MAD4B_SCP_Resource_Registry::inventory_complete( $family );
+			if ( is_wp_error( $page ) ) return $page;
+			$sha = $page['snapshot_sha256'];
+			foreach ( $page['items'] as $row ) {
+				$key = $family . ':' . $row['id']; $nodes[$key] = $row + array( 'family' => $family );
+				if ( ! empty( $row['slug'] ) ) $slugs[$family][$row['slug']][] = $key;
+			}
 			$snapshots[$family] = $sha; $coverage[$family] = 'inventory_only';
 		}
 		if ( function_exists( 'jet_engine' ) ) {

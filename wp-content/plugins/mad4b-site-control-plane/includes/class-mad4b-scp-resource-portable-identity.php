@@ -24,21 +24,18 @@ final class MAD4B_SCP_Resource_Portable_Identity {
 		if(isset($input['snapshot_sha256'])&&(!is_string($input['snapshot_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$input['snapshot_sha256'])))return new WP_Error('portable_snapshot_stale','Refresh identity inventory.');
 		$family = $input['family']??'';
 		// Reuse exact native registry snapshot and its collision checks.
-		$offset=0; $sha=null; $rows=array();
-		do {
-			$page=MAD4B_SCP_Resource_Registry::inventory(array('family'=>$family,'offset'=>$offset,'limit'=>200,'snapshot_sha256'=>$sha));
-			if(is_wp_error($page)) return $page;
-			$sha=$page['snapshot_sha256']; $offset=$page['next_offset'];
-			foreach($page['items'] as $row) {
-				$lang=null;
-				if(in_array($family,array('listing','component','smart_filter','elementor_template'),true)) {
-					$post=get_post((int)$row['id']);
-					if(!$post) return new WP_Error('portable_snapshot_changed','Post no longer exists.');
-					$lang=defined('ICL_SITEPRESS_VERSION') ? apply_filters('wpml_element_language_code',null,array('element_id'=>$post->ID,'element_type'=>'post_'.$post->post_type)) : 'not_localized';
-				}
-				$rows[]=self::project($family,$row,$lang);
+		$page=MAD4B_SCP_Resource_Registry::inventory_complete($family);
+		if(is_wp_error($page)) return $page;
+		$sha=$page['snapshot_sha256']; $rows=array();
+		foreach($page['items'] as $row) {
+			$lang=null;
+			if(in_array($family,array('listing','component','smart_filter','elementor_template'),true)) {
+				$post=get_post((int)$row['id']);
+				if(!$post) return new WP_Error('portable_snapshot_changed','Post no longer exists.');
+				$lang=defined('ICL_SITEPRESS_VERSION') ? apply_filters('wpml_element_language_code',null,array('element_id'=>$post->ID,'element_type'=>'post_'.$post->post_type)) : 'not_localized';
 			}
-		} while(null!==$offset);
+			$rows[]=self::project($family,$row,$lang);
+		}
 		$counts=array_count_values(array_filter(array_column($rows,'candidate_key'),'is_string'));
 		foreach($rows as &$r) $r['state']=null===$r['candidate_key']?'unresolved':($counts[$r['candidate_key']]>1?'ambiguous':'unique_candidate');
 		unset($r);

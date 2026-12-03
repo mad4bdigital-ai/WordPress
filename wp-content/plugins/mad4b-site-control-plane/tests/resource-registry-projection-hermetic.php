@@ -66,6 +66,7 @@ function apply_filters($hook,$value,...$args){
  ++$GLOBALS['fixture_discovery_calls'];
  $value[]=['family'=>'fixture_inventory','provider'=>'fixture','storage'=>'native_definition_table','reader'=>static function(){
   ++$GLOBALS['fixture_reader_calls'];
+  if(!empty($GLOBALS['fixture_change_on_read'])&&$GLOBALS['fixture_reader_calls']===2)$GLOBALS['fixture_inventory_rows'][0]['name']='drift';
   return $GLOBALS['fixture_inventory_rows'];
  }];
  return $value;
@@ -112,3 +113,21 @@ registry_check(!is_wp_error($next)&&$next['next_offset']===null&&$next['items'][
 $GLOBALS['fixture_inventory_rows'][0]['name']='changed again';
 registry_check(is_wp_error($portable::inventory(['family'=>'fixture_inventory','offset'=>2,'snapshot_sha256'=>$page['snapshot_sha256']])),'portable continuation detects native drift');
 echo "RESOURCE_PROJECTION_PAGE_PREFLIGHT: PASS\n";
+
+// One complete family projection must not scan all resources once per page.
+$GLOBALS['fixture_inventory_rows']=array_map(static function($i){return ['id'=>(string)$i,'name'=>'Resource '.$i];},range(1,601));
+$GLOBALS['fixture_reader_calls']=0;
+$large=$portable::inventory(['family'=>'fixture_inventory','limit'=>200]);
+registry_check(!is_wp_error($large)&&$large['total']===601&&count($large['items'])===200,'large portable census retains complete count');
+registry_check($GLOBALS['fixture_reader_calls']===2,'large internal census uses two observations instead of four full scans');
+$GLOBALS['fixture_reader_calls']=0;
+$next=$portable::inventory(['family'=>'fixture_inventory','offset'=>200,'limit'=>200,'snapshot_sha256'=>$large['snapshot_sha256']]);
+registry_check(!is_wp_error($next)&&$next['snapshot_sha256']===$large['snapshot_sha256']&&$GLOBALS['fixture_reader_calls']===2,'external continuation observes fresh source');
+$GLOBALS['fixture_change_on_read']=true;
+$GLOBALS['fixture_reader_calls']=0;
+$changed=$portable::inventory(['family'=>'fixture_inventory','limit'=>200]);
+unset($GLOBALS['fixture_change_on_read']);
+registry_check(is_wp_error($changed)&&$changed->get_error_code()==='resource_snapshot_stale','drift between full observations remains rejected');
+$GLOBALS['fixture_inventory_rows']=[['id'=>'1'],['id'=>'1']];
+registry_check(is_wp_error($portable::inventory(['family'=>'fixture_inventory'])),'complete observation rejects duplicate IDs');
+echo "RESOURCE_SHARED_DISCOVERY: PASS\n";

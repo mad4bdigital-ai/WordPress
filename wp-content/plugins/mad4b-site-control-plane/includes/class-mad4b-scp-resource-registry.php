@@ -898,7 +898,28 @@ final class MAD4B_SCP_Resource_Registry {
 		if ( ! is_int( $offset ) || $offset < 0 || ! is_int( $limit ) || $limit < 1 || $limit > 200 ) return new WP_Error( 'resource_page_invalid', 'Invalid inventory page.' );
 		// Reject impossible continuation requests before invoking native providers.
 		if ( $offset > 0 && ( ! is_string( $input['snapshot_sha256'] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $input['snapshot_sha256'] ) ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
-		$o = self::observe(); $id = $input['family'] ?? '';
+		$full = self::inventory_observation( $input['family'] ?? '' );
+		if ( is_wp_error( $full ) ) return $full;
+		$sha = $full['snapshot_sha256']; $rows = $full['items'];
+		if ( $offset > 0 && ! hash_equals( $sha, $input['snapshot_sha256'] ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
+		$page = array_slice( $rows, $offset, $limit );
+		return array( 'family' => $full['family'], 'total' => count( $rows ), 'items' => $page, 'snapshot_sha256' => $sha, 'next_offset' => $offset + count( $page ) < count( $rows ) ? $offset + count( $page ) : null, 'write_qualified' => false );
+	}
+	/** Internal read projection for consumers that already need every row.
+	 * No persistent memoization or new registered ability. Large inventories
+	 * retain an independent fresh observation before returning the census.
+	 */
+	public static function inventory_complete( $id ) {
+		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
+		$full = self::inventory_observation( $id );
+		if ( is_wp_error( $full ) || $full['total'] <= 200 ) return $full;
+		$confirm = self::inventory_observation( $id );
+		if ( is_wp_error( $confirm ) ) return $confirm;
+		if ( ! hash_equals( $full['snapshot_sha256'], $confirm['snapshot_sha256'] ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
+		return $confirm;
+	}
+	private static function inventory_observation( $id ) {
+		$o = self::observe();
 		if ( ! is_string( $id ) || ! isset( $o['families'][$id] ) ) return new WP_Error( 'resource_family_unavailable', 'Native resource family unavailable or ambiguous.' );
 		try {
 			$d = $o['families'][$id];
@@ -917,9 +938,6 @@ final class MAD4B_SCP_Resource_Registry {
 			$unique[$r['id']] = array_intersect_key( $r, array_flip( array( 'id', 'slug', 'name', 'subtype', 'status', 'definition_sha256' ) ) );
 		}
 		ksort( $unique, SORT_STRING ); $rows = array_values( $unique );
-		$sha = self::digest( $rows );
-		if ( $offset > 0 && ( ! is_string( $input['snapshot_sha256'] ?? null ) || ! hash_equals( $sha, $input['snapshot_sha256'] ) ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
-		$page = array_slice( $rows, $offset, $limit );
-		return array( 'family' => $id, 'total' => count( $rows ), 'items' => $page, 'snapshot_sha256' => $sha, 'next_offset' => $offset + count( $page ) < count( $rows ) ? $offset + count( $page ) : null, 'write_qualified' => false );
+		return array( 'family' => $id, 'total' => count( $rows ), 'items' => $rows, 'snapshot_sha256' => self::digest( $rows ), 'write_qualified' => false );
 	}
 }

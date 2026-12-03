@@ -49,13 +49,9 @@ final class MAD4B_SCP_Resource_Reference_Review {
 		if(is_wp_error($graph))return $graph;
 		$known_ids=array();
 		foreach(array('query','relation','glossary','post_type','taxonomy','options_page','content_type','data_store') as $family){
-			$off=0;$sha=null;
-			do{
-				$page=MAD4B_SCP_Resource_Registry::inventory(array('family'=>$family,'offset'=>$off,'limit'=>200,'snapshot_sha256'=>$sha));
-				if(is_wp_error($page))return $page;
-				$sha=$page['snapshot_sha256'];$off=$page['next_offset'];
-				foreach($page['items'] as $r)$known_ids[$r['id']][]=$family;
-			}while(null!==$off);
+			$page=MAD4B_SCP_Resource_Registry::inventory_complete($family);
+			if(is_wp_error($page))return $page;
+			foreach($page['items'] as $r)$known_ids[$r['id']][]=$family;
 		}
 		$trees=array();$rows=array();$target_counts=array();$activity_counts=array();
 		foreach($graph['unresolved_references'] as $edge){
