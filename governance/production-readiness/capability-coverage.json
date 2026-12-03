@@ -31719,6 +31719,28 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing exact WordPress Ability identity, MCP provenance, PHP runtime and execution controls apply; structural observation is not a grant.",
       "review_rationale": "Compared exact source blob against reviewed predecessor d768e328e7bc4995422f83c6889f5c846e898fd2. Additive permission callback observation inspects real WP_Ability without invoking callback, distinguishes invalid, external and first-party provenance, hashes identity only, and explicitly requires exact input and actor. Reflection remains PHP 8.5 compatible. Standalone inspector and direct MCP regression passed on VPS; original callback pairs and final execution fences remain intact. No authority, deployment or live certification inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-authorization-recovery-state.php",
+      "source_blob_sha": "27eb291d74120dc8ffb35a3ff833ce6d6da8651d",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "MCP-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/authorization-recovery-bounded-audit-hermetic.php",
+        "tests/test_authorization_recovery_trait_nonregression.py"
+      ],
+      "review_rationale": "Exact additive recovery guard refuses terminal classification when the audit scan is bounded, missing or not explicitly complete; all original trait bytes outside the guard are unchanged. A synthetic PHP fixture checks incomplete and complete evidence without accessing live audit data.",
+      "coverage_reuse_rationale": "Existing audit, reconciliation and execution recovery controls remain applicable; no retry, grant or release authority is created.",
+      "owner_role": "Technical source review — CI only, not an Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "Source delta reviewed; linked regression execution remains to be verified on exact head."
     }
   ],
   "code_change_rules": {

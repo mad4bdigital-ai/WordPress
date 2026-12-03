@@ -103,6 +103,14 @@ def check_observation(predecessor: str, facade: str, observation: str) -> None:
     assert facade.count(SCOPED_GUARD) == 1
 
 
+# Review only the exact additive bounded-audit guard; every original byte remains pinned.
+RECOVERY_BOUND_GUARD = "\t\tif ( ( $lookup['scan_bound_reached'] ?? true ) !== false ) {\n            return array(\n                'contract' => 'mad4b.execution-attempt-recovery.v1',\n                'execution_attempt_sha256' => $attempt,\n                'state' => 'RECONCILING',\n                'terminal' => false,\n                'reconciliation_required' => true,\n                'blind_retry_allowed' => false,\n                'client_action' => 'review_bounded_audit_evidence_before_execution_recovery',\n                'evidence_count' => count( $events ),\n                'scan_bound_reached' => true,\n                'authorizing' => false,\n            );\n        }\n"
+
+def check_recovery_successor(historical: str, current: str) -> None:
+    anchor = "\t\tif ( empty( $events ) ) {"
+    assert historical.count(anchor) == 1
+    assert current == historical.replace(anchor, RECOVERY_BOUND_GUARD + anchor, 1), "Unreviewed Recovery Trait successor"
+
 def main() -> None:
     original = subprocess.run(
         ["git", "show", BASE + ":" + FACADE], cwd=REPO,
@@ -113,15 +121,30 @@ def main() -> None:
     guarded = fixed_git_source(GUARDED_PREDECESSOR, GUARDED_BLOB)
     predecessor = fixed_git_source(HANDOFF_PREDECESSOR, HANDOFF_BLOB)
     observation = (REPO / OBSERVATION).read_text(encoding="utf-8")
-    check(original, guarded, trait)
+    historical_trait = TRAIT_HEADER + original[original.index(MARK_BEGIN):original.index(MARK_END)] + "}\n"
+    check(original, guarded, historical_trait)
+    check_recovery_successor(historical_trait, trait)
+    for damaged in (trait.replace(RECOVERY_BOUND_GUARD, "", 1),
+                    trait.replace("['scan_bound_reached'] ?? true", "['scan_bound_reached'] ?? false", 1),
+                    trait.replace("'blind_retry_allowed' => false", "'blind_retry_allowed' => true", 1),
+                    trait + "\n"):
+        # Mutants must actually change the input.
+        if damaged == trait:
+            continue
+        try:
+            check_recovery_successor(historical_trait, damaged)
+        except AssertionError:
+            continue
+        raise AssertionError("Unauthorized Recovery Trait successor accepted")
+    subprocess.run(["php", str(REPO / "tests/authorization-recovery-bounded-audit-hermetic.php")], cwd=REPO, check=True, timeout=30)
     check_observation(predecessor, facade, observation)
     # Regression: missing source loader/use, or any altered method byte fails.
     for damaged_facade, damaged_trait in (
-        (guarded.replace(REQUIRE_NEW, ""), trait),
-        (guarded.replace(USE, ""), trait),
-        (guarded, trait.replace("blind_retry_allowed", "blind_retry_may_skip", 1)),
-        (guarded.replace(SCOPED_GUARD, ''), trait),
-        (guarded.replace('mad4b_content_material_build_not_verified', 'unguarded_material', 1), trait),
+        (guarded.replace(REQUIRE_NEW, ""), historical_trait),
+        (guarded.replace(USE, ""), historical_trait),
+        (guarded, historical_trait.replace("blind_retry_allowed", "blind_retry_may_skip", 1)),
+        (guarded.replace(SCOPED_GUARD, ''), historical_trait),
+        (guarded.replace('mad4b_content_material_build_not_verified', 'unguarded_material', 1), historical_trait),
     ):
         try:
             check(original, damaged_facade, damaged_trait)
