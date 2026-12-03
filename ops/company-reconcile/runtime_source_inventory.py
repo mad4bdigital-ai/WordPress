@@ -63,10 +63,78 @@ def static_imports(data,local_modules):
 DYNAMIC_CALLS={'importlib.import_module','__import__','importlib.util.spec_from_file_location',
                'runpy.run_path','runpy.run_module'}
 
+class SourceContext:
+    """Bounded lexical candidates. No filesystem resolution, imports or evaluation."""
+    def __init__(self,tree):
+        self.bindings={}
+        writes=Counter(n.id for n in ast.walk(tree)
+                       if isinstance(n,ast.Name) and isinstance(n.ctx,(ast.Store,ast.Del)))
+        # A name bound in a nested scope or via an import is not a stable
+        # module-level constant candidate.
+        for n in ast.walk(tree):
+            if isinstance(n,ast.arg):writes[n.arg]+=1
+            elif isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):writes[n.name]+=1
+            elif isinstance(n,ast.alias):writes[n.asname or n.name.split('.')[0]]+=1
+            elif isinstance(n,ast.ExceptHandler) and n.name:writes[n.name]+=1
+            elif isinstance(n,(ast.MatchAs,ast.MatchStar)) and n.name:writes[n.name]+=1
+            elif isinstance(n,ast.MatchMapping) and n.rest:writes[n.rest]+=1
+        for n in tree.body:
+            if isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name):
+                name=n.targets[0].id
+                if writes[name]==1:self.bindings[name]=(n.lineno,n.value)
+            elif isinstance(n,ast.AnnAssign) and isinstance(n.target,ast.Name) and n.value is not None:
+                name=n.target.id
+                if writes[name]==1:self.bindings[name]=(n.lineno,n.value)
+
+    def value(self,node,before,depth=0):
+        if node is None or depth>12:return None
+        def sub(n,at=before):return self.value(n,at,depth+1)
+        if isinstance(node,ast.Constant) and isinstance(node.value,str):
+            return node.value if len(node.value)<=4096 else None
+        if isinstance(node,ast.Name):
+            binding=self.bindings.get(node.id)
+            return sub(binding[1],binding[0]) if binding and binding[0]<before else None
+        if isinstance(node,ast.Attribute) and node.attr=='parent':
+            base=node.value
+            if isinstance(base,ast.Call) and not base.args and not base.keywords and isinstance(base.func,ast.Attribute) and base.func.attr=='resolve':
+                base=base.func.value
+            if (isinstance(base,ast.Call) and ast.unparse(base.func) in {'Path','pathlib.Path'}
+                and len(base.args)==1 and not base.keywords and isinstance(base.args[0],ast.Name)
+                and base.args[0].id=='__file__'):
+                return ('source_directory',)
+        if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Div):
+            left,right=sub(node.left),sub(node.right)
+            if left==('source_directory',) and isinstance(right,str) and re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*',right):
+                return ('source_directory',right)
+        if isinstance(node,ast.Call) and ast.unparse(node.func)=='str' and len(node.args)==1 and not node.keywords:
+            return sub(node.args[0])
+        return None
+
+    def argv_prefix(self,node,before,depth=0):
+        if node is None or depth>12:return []
+        if isinstance(node,(ast.List,ast.Tuple)):
+            return list(node.elts[:3])
+        if isinstance(node,ast.Name):
+            binding=self.bindings.get(node.id)
+            if binding and binding[0]<before:
+                # Resolve only immutable tuples. A list may be appended to or
+                # modified after its declaration without rebinding the name.
+                if isinstance(binding[1],ast.Tuple):
+                    return self.argv_prefix(binding[1],binding[0],depth+1)
+            return []
+        if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Add):
+            # A literal nonempty left prefix is retained even when the tail
+            # is unknown. Never join through an unresolved leading sequence.
+            if isinstance(node.left,(ast.List,ast.Tuple)):
+                left=self.argv_prefix(node.left,before,depth+1)
+                return left if left else self.argv_prefix(node.right,before,depth+1)
+        return []
+
 def dynamic_import_observation(data,local_modules):
     """Recognize literal import targets and direct syntax; never run imports."""
     rows=[]
-    for node in ast.walk(ast.parse(data)):
+    tree=ast.parse(data);context=SourceContext(tree)
+    for node in ast.walk(tree):
         if not isinstance(node,ast.Call):continue
         call=ast.unparse(node.func)
         if call not in DYNAMIC_CALLS:continue
@@ -83,6 +151,14 @@ def dynamic_import_observation(data,local_modules):
             elif arg.value in local_modules:
                 row.update(state='local_literal_candidate',local_file=local_modules[arg.value])
             else:row['state']='literal_outside_scope'
+        elif arg is not None:
+            value=context.value(arg,node.lineno)
+            if call in {'runpy.run_path','importlib.util.spec_from_file_location'} and isinstance(value,tuple) and len(value)==2 and value[0]=='source_directory':
+                row['state']='local_context_candidate' if value[1] in local_modules.values() else 'local_context_target_unobserved'
+                if value[1] in local_modules.values():row['local_file']=value[1]
+            elif call not in {'runpy.run_path','importlib.util.spec_from_file_location'} and isinstance(value,str):
+                row['state']='local_context_candidate' if value in local_modules else 'literal_outside_scope'
+                if value in local_modules:row['local_file']=local_modules[value]
         rows.append(row)
     return sorted(rows,key=lambda row:(row['line'],row['call']))
 
@@ -133,7 +209,8 @@ INTERPRETERS={'python':'python','python3':'python','php':'php','bash':'shell','s
 def process_dependency_observation(data,local_files):
     """Classify direct argv syntax only; never retain or execute command text."""
     rows=[]
-    for node in ast.walk(ast.parse(data)):
+    tree=ast.parse(data);context=SourceContext(tree)
+    for node in ast.walk(tree):
         if not isinstance(node,ast.Call):continue
         call=ast.unparse(node.func)
         if call not in PROCESS_CALLS:continue
@@ -142,8 +219,8 @@ def process_dependency_observation(data,local_files):
         if call in {'os.system','os.popen'} or any(k.arg=='shell' and not
             (isinstance(k.value,ast.Constant) and k.value.value is False) for k in node.keywords):
             row['state']='shell_expression_unresolved'
-        elif isinstance(arg,(ast.List,ast.Tuple)) and arg.elts:
-            first=arg.elts[0]
+        elif (prefix:=context.argv_prefix(arg,node.lineno)):
+            first=prefix[0]
             executable=first.value if isinstance(first,ast.Constant) and isinstance(first.value,str) else None
             if ast.unparse(first)=='sys.executable':executable='python3'
             kind=INTERPRETERS.get(executable)
@@ -151,13 +228,19 @@ def process_dependency_observation(data,local_files):
                 row.update(interpreter=kind,state='interpreter_observed_target_unresolved')
                 # A literal relative filename is only a candidate, not proof
                 # of CWD, interpreter identity or actual execution.
-                target=arg.elts[1] if len(arg.elts)>1 else None
+                target=prefix[1] if len(prefix)>1 else None
                 if isinstance(target,ast.Constant) and isinstance(target.value,str):
                     name=target.value
                     suffix={'python':'.py','php':'.php','shell':'.sh'}.get(kind)
                     if suffix and name.endswith(suffix) and Path(name).name==name:
                         row['state']='local_argv_candidate' if name in local_files else 'local_argv_target_unobserved'
                         if name in local_files:row['local_file']=name
+                elif target is not None:
+                    value=context.value(target,node.lineno)
+                    suffix={'python':'.py','php':'.php','shell':'.sh'}.get(kind)
+                    if (suffix and isinstance(value,tuple) and len(value)==2 and value[0]=='source_directory' and value[1].endswith(suffix)):
+                        row['state']='local_context_argv_candidate' if value[1] in local_files else 'local_argv_target_unobserved'
+                        if value[1] in local_files:row['local_file']=value[1]
             elif executable is not None:row['state']='other_executable_observed'
         rows.append(row)
     return sorted(rows,key=lambda row:(row['line'],row['call']))
@@ -193,11 +276,11 @@ def dependency_graph(rows):
     for name,row in nodes.items():
         targets=set(row.get('local_static_imports',[]))
         targets.update(x['local_file'] for x in row.get('dynamic_import_observations',[])
-                       if x['state']=='local_literal_candidate')
+                       if x['state'] in {'local_literal_candidate','local_context_candidate'})
         targets.update(x['local_file'] for x in row.get('php_dependency_observations',[])
                        if x['state']=='local_directory_candidate')
         targets.update(x['local_file'] for x in row.get('process_dependency_observations',[])
-                       if x['state']=='local_argv_candidate')
+                       if x['state'] in {'local_argv_candidate','local_context_argv_candidate'})
         for target in targets & nodes.keys():
             forward[name].add(target);reverse[target].add(name)
     def closure(seed,edges):

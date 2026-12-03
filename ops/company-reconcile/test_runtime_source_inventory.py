@@ -132,3 +132,31 @@ subprocess.run(argv)
         plan=selective_test_plan(old,{'files':rows,'dependency_graph':dependency_graph(rows)})
         self.assertEqual(plan['changes_without_test_candidate'],['unknown.py'])
         self.assertFalse(plan['selective_test_sufficiency_verified'])
+
+    def test_file_relative_context_and_shadowing(self):
+        data=b"""ROOT=Path(__file__).resolve().parent
+TARGET=ROOT/'local.py'
+importlib.util.spec_from_file_location('fixture',TARGET)
+"""
+        rows=dynamic_import_observation(data,{'local':'local.py'})
+        self.assertEqual(rows[0]['state'],'local_context_candidate')
+        self.assertEqual(rows[0]['local_file'],'local.py')
+        for extra in (b"ROOT=other",b"def f(ROOT): pass",b"def f(): ROOT=other"):
+            self.assertEqual(dynamic_import_observation(data+b'\n'+extra,{'local':'local.py'})[0]['state'],'unresolved_expression')
+    def test_context_outside_scope_is_not_local(self):
+        for expr in ("Path('/tmp')/'local.py'","ROOT/'../local.py'","ROOT/'/tmp/local.py'","ROOT/'sub/local.py'"):
+            data=("ROOT=Path(__file__).parent\nimportlib.util.spec_from_file_location('x',"+expr+")").encode()
+            self.assertEqual(dynamic_import_observation(data,{'local':'local.py'})[0]['state'],'unresolved_expression')
+    def test_context_process_and_prefix(self):
+        data=b"""ROOT=pathlib.Path(__file__).parent
+subprocess.run(['php',str(ROOT/'local.php')]+args)
+subprocess.run(prefix+['php','local.php'])
+subprocess.run(['php',str(ROOT/'local.php')],shell=True)
+"""
+        rows=process_dependency_observation(data,{'local.php'})
+        self.assertEqual([r['state'] for r in rows],['local_context_argv_candidate','unresolved_process_expression','shell_expression_unresolved'])
+    def test_context_graph_edge(self):
+        (self.runtime/'local.py').write_text('x=1')
+        (self.runtime/'test_local.py').write_text("ROOT=Path(__file__).parent\nimportlib.util.spec_from_file_location('x',ROOT/'local.py')")
+        report=observe(self.runtime,self.repo,self.head)
+        self.assertEqual(report['dependency_graph']['impact']['local.py']['test_candidates'],['test_local.py'])
