@@ -34,11 +34,22 @@ $relative='listing-option-selection-assets/';
 $native=WP_PLUGIN_DIR.'/mad4b-commerce/legacy-mu-tree/'.$relative;
 $mu=WPMU_PLUGIN_DIR.'/'.$relative;
 $files=['options.js','options.css','components.lifecycle-2.0.0-20261111.js','components.css'];
-foreach($files as $f)putFixture($mu.$f,'legacy '.$f);
-ck(str_contains(mad4b_listing_selection_assets('listing')['js']['url'],'/mu-plugins/'),'complete legacy-only compatibility');
-putFixture($native.$files[0],'native '.$files[0]);
-ck(mad4b_listing_selection_assets('listing')===[],'partial native pair never mixes MU CSS');
-foreach(array_slice($files,1) as $f)putFixture($native.$f,'native '.$f);
+$mode=$argv[1]??'transition';
+if(!in_array($mode,['transition','native-only'],true))throw new RuntimeException('unknown fixture mode');
+if($mode==='transition'){
+    foreach($files as $f)putFixture($mu.$f,'legacy '.$f);
+    ck(str_contains(mad4b_listing_selection_assets('listing')['js']['url'],'/mu-plugins/'),'complete legacy-only compatibility');
+    putFixture($native.$files[0],'native '.$files[0]);
+    ck(mad4b_listing_selection_assets('listing')===[],'partial native pair never mixes MU CSS');
+    foreach(array_slice($files,1) as $f)putFixture($native.$f,'native '.$f);
+}else{
+    $packaged=dirname($root).'/mad4b-commerce/legacy-mu-tree/'.$relative;
+    foreach($files as $f){
+        ck(is_file($packaged.$f)&&!is_link($packaged.$f),'actual Commerce source '.$f);
+        putFixture($native.$f,file_get_contents($packaged.$f));
+    }
+    ck(!file_exists(WPMU_PLUGIN_DIR),'no MU asset tree');
+}
 $GLOBALS['scripts']=[];$GLOBALS['styles']=[];$GLOBALS['inline']=[];
 foreach($GLOBALS['hooks']['wp_enqueue_scripts'] as $callback)$callback();
 ck(count($GLOBALS['scripts'])===2&&count($GLOBALS['styles'])===2,'both consumers enqueue exact pairs');

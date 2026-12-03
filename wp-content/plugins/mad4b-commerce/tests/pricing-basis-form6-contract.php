@@ -6,8 +6,12 @@
 $plugin=dirname(__DIR__);
 $root=dirname(__DIR__,3);
 $source=$plugin.'/modules/compat/local-presentation-fluent-projection-v1.php';
-$js=$root.'/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js';
-$css=$root.'/mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css';
+$mode=$argv[1]??'native';
+if(!in_array($mode,['native','legacy'],true))throw new RuntimeException('unknown source mode');
+$assets=$mode==='native'?$plugin.'/legacy-mu-tree/shared-product-core/assets':$root.'/mu-plugins/shared-product-core/assets';
+$js=$assets.'/presentation-fluent-quote-v1.js';
+$css=$assets.'/presentation-pricing-basis-v1.css';
+echo 'SOURCE_MODE='.$mode.PHP_EOL;
 foreach([$source,$js,$css] as $file){
  if(!is_file($file)){fwrite(STDERR,"FAIL: module missing\n");exit(1);}
 }
