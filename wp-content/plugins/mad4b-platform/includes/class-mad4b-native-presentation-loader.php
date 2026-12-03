@@ -129,6 +129,37 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             'modules/presentation/wpml-object-id-sanitize.php',
             ['tk_wpml_object_id_pick_first_id','tk_wpml_object_id_sanitize_log'],'wpml_object_id',true):'dependency_missing';
     }
+    /** The probe is diagnostic opt-in, never an automatic logging switch. */
+    public static function boot_compatibility_diagnostics(): void {
+        $key='elementor_dtag_probe';
+        if (!defined('TK_ELEMENTOR_DTAG_PROBE') || !TK_ELEMENTOR_DTAG_PROBE) {
+            self::$results[$key]='module_disabled'; return;
+        }
+        if (function_exists('tk_elementor_dtag_probe_encode_for_log')) {
+            self::$results[$key]='existing_owner'; return;
+        }
+        if (class_exists('MAD4B_MU_File_Resolver_V1',false)) {
+            self::$results[$key]='legacy_router_present'; return;
+        }
+        if (!(defined('ELEMENTOR_VERSION') || class_exists('Elementor\\Plugin',false))) {
+            self::$results[$key]='dependency_missing'; return;
+        }
+        foreach (['elementor/frontend/widget/before_render','elementor/dynamic_tags/parse','elementor_pro/dynamic_tags/parse'] as $event) {
+            if (did_action($event) || (function_exists('did_filter') && did_filter($event))) {
+                self::$results[$key]='registration_already_completed'; return;
+            }
+        }
+        $path=dirname(__DIR__).'/modules/diagnostics/elementor-dtag-probe.php';
+        $included=array_filter(array_map('realpath',get_included_files()));
+        $native=realpath($path);
+        $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/elementor-dtag-probe.php'):false;
+        if (($native&&in_array($native,$included,true))||($legacy&&in_array($legacy,$included,true))) {
+            self::$results[$key]='included_owner_unavailable'; return;
+        }
+        if (!$native || !is_readable($native)) {self::$results[$key]='file_missing';return;}
+        require_once $native;
+        self::$results[$key]=function_exists('tk_elementor_dtag_probe_encode_for_log')?'loaded':'symbol_missing_after_load';
+    }
     private static function social_rail(): string {
         // A legacy MU owner may already have registered this same class.
         if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';

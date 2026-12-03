@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.21
+ * Version: 0.2.22
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.21';
+ public const VERSION='0.2.22';
  public static function installed():bool {return true;}
 }
 
@@ -42,6 +42,7 @@ add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_helpers'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_tags'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_services'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_diagnostics'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_hierarchy_tags'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_taxonomy_archive_tag'], 9);

@@ -266,7 +266,7 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
         }
 
         private function object_is_supported( string $mode, string $object_name ): bool {
-            return 'post' === $mode ? post_type_exists( $object_name ) : taxonomy_exists( $object_name );
+            return 'post' === $mode ? isset( $this->get_supported_post_types()[ $object_name ] ) : isset( $this->get_supported_taxonomies()[ $object_name ] );
         }
 
         private function normalize_meta_key( $raw ): string {
@@ -371,6 +371,9 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
 
             foreach ( $translation_ids as $translation_id ) {
                 if ( (int) $translation_id === (int) $source_id ) {
+                    continue;
+                }
+                if ( 'post' === $mode ? ! $this->validate_post_target( (int) $translation_id, $object_name ) : ! $this->validate_term_target( (int) $translation_id, $object_name ) ) {
                     continue;
                 }
                 if ( ! $dry_run ) {
@@ -526,12 +529,25 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
             global $wpdb;
             $table        = $wpdb->prefix . 'icl_translations';
             $element_type = $this->get_wpml_element_type( $mode, $object_name );
-            $trid         = $wpdb->get_var( $wpdb->prepare( "SELECT trid FROM {$table} WHERE element_id = %d AND element_type = %s LIMIT 1", $source_id, $element_type ) );
+            $element_id   = $source_id;
+            if ( 'term' === $mode ) {
+                $term = get_term( $source_id, $object_name );
+                if ( ! ( $term instanceof WP_Term ) || is_wp_error( $term ) || empty( $term->term_taxonomy_id ) ) return [ $source_id ];
+                $element_id = (int) $term->term_taxonomy_id;
+            }
+            $trid         = $wpdb->get_var( $wpdb->prepare( "SELECT trid FROM {$table} WHERE element_id = %d AND element_type = %s LIMIT 1", $element_id, $element_type ) );
             if ( ! $trid ) {
                 return [ $source_id ];
             }
             $ids = $wpdb->get_col( $wpdb->prepare( "SELECT element_id FROM {$table} WHERE trid = %d AND element_type = %s", (int) $trid, $element_type ) );
-            return array_map( 'intval', is_array( $ids ) ? $ids : [ $source_id ] );
+            if ( ! is_array( $ids ) ) return [ $source_id ];
+            if ( 'term' === $mode ) {
+                $ids = array_map( static function( $ttid ) use ( $object_name ) {
+                    $term = get_term_by( 'term_taxonomy_id', (int) $ttid, $object_name );
+                    return $term instanceof WP_Term && $term->taxonomy === $object_name ? (int) $term->term_id : 0;
+                }, $ids );
+            }
+            return array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
         }
 
         private function expand_ids_to_translation_groups( string $mode, string $object_name, array $ids ): array {
