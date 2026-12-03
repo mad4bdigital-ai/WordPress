@@ -10548,7 +10548,10 @@
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
-        "SECURITY-01"
+        "SECURITY-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/native-principal-gateway-route-runtime.php"
@@ -10559,8 +10562,8 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing identity, journal and canonical gateway controls remain binding. No new grant or live acceptance.",
-      "review_rationale": "Preserve canonical and native denial reasons and prevent empty provider blocker from erasing diagnostic information; candidate and execution authority unchanged.",
-      "execution_note": "Existing hermetic fixture expanded and linked for exact-head execution; runtime result not yet confirmed."
+      "review_rationale": "Exact descriptor review: native candidate requires observed live contract, delegated principal, exact site binding and canonical dispatcher; provider-specific certification denials and original canonical blockers remain visible, empty provider reason cannot erase a denial. The direct native route regression exercises these positive and negative cases including wrong lane, absent dispatcher, non-enrolled site, unverified provider and no authorization inference. Existing MCP, provider and execution controls govern this descriptor as well as the original security and platform controls.",
+      "execution_note": "21 direct hermetic cases passed in network-disabled VPS PHP 8.5.12 at 4755082dbed40f3b105741ce65c4311b7f82c407; request 476add0d60744840af3f8ec54958c3ef exit 0. Exact source and test blobs unchanged at 2e0c803cd79b34c3a4cf152925d9f847d6b9b12d. CI-only evidence, no live certification."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit-integrity.php",
