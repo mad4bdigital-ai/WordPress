@@ -284,6 +284,20 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
             return $key;
         }
 
+        /** Read back the native metadata API result; false can mean unchanged. */
+        private function persist_meta_value( string $mode, int $id, string $key, $value, bool $missing_only = false ): string {
+            if ( metadata_exists( $mode, $id, $key ) ) {
+                if ( $missing_only ) return 'skipped';
+                if ( get_metadata( $mode, $id, $key, true ) === $value ) return 'unchanged';
+            }
+            $result = $missing_only
+                ? add_metadata( $mode, $id, $key, wp_slash( $value ), true )
+                : update_metadata( $mode, $id, $key, wp_slash( $value ) );
+            if ( is_wp_error( $result ) ) return 'failed';
+            if ( ! metadata_exists( $mode, $id, $key ) || get_metadata( $mode, $id, $key, true ) !== $value ) return 'failed';
+            return 'verified';
+        }
+
         private function handle_bulk_update( string $mode, string $object_name ): void {
             $meta_key      = $this->normalize_meta_key( $_POST['meta_key'] ?? '' );
             $meta_value    = isset( $_POST['meta_value'] ) ? sanitize_textarea_field( wp_unslash( (string) $_POST['meta_value'] ) ) : '';
@@ -309,7 +323,8 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
             }
 
             $affected = 0;
-            $skipped  = 0;
+            $skipped = 0;
+            $outcomes = [ 'verified' => 0, 'unchanged' => 0, 'failed' => 0, 'skipped' => 0 ];
             foreach ( array_slice( array_unique( array_map( 'intval', $ids ) ), 0, $limit ) as $id ) {
                 if ( 'post' === $mode ) {
                     if ( ! $this->validate_post_target( $id, $object_name ) ) {
@@ -321,7 +336,7 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                         continue;
                     }
                     if ( ! $dry_run ) {
-                        $missing_only ? add_post_meta( $id, $meta_key, wp_slash( $meta_value ), true ) : update_post_meta( $id, $meta_key, wp_slash( $meta_value ) );
+                        $outcomes[ $this->persist_meta_value( 'post', $id, $meta_key, $meta_value, $missing_only ) ]++;
                     }
                     $affected++;
                 } else {
@@ -334,14 +349,15 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                         continue;
                     }
                     if ( ! $dry_run ) {
-                        $missing_only ? add_term_meta( $id, $meta_key, wp_slash( $meta_value ), true ) : update_term_meta( $id, $meta_key, wp_slash( $meta_value ) );
+                        $outcomes[ $this->persist_meta_value( 'term', $id, $meta_key, $meta_value, $missing_only ) ]++;
                     }
                     $affected++;
                 }
             }
 
             $message = sprintf( '%s completed. Matched items: %d. Skipped: %d. Limit: %d.', $dry_run ? 'Dry run' : 'Bulk operation', $affected, $skipped, $limit );
-            $this->redirect_with_notice( $mode, $object_name, $dry_run ? 'warning' : 'success', $message );
+            if ( ! $dry_run ) $message .= sprintf( ' Verified: %d. Unchanged: %d. Failed: %d. Concurrently skipped: %d.', $outcomes['verified'], $outcomes['unchanged'], $outcomes['failed'], $outcomes['skipped'] );
+            $this->redirect_with_notice( $mode, $object_name, $dry_run || $outcomes['failed'] ? 'warning' : 'success', $message );
         }
 
         private function handle_translation_sync( string $mode, string $object_name ): void {
@@ -365,9 +381,13 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                 $this->redirect_with_notice( $mode, $object_name, 'error', 'Source term does not belong to this taxonomy.' );
             }
 
+            if ( ! metadata_exists( $mode, $source_id, $meta_key ) ) {
+                $this->redirect_with_notice( $mode, $object_name, 'error', 'Source meta does not exist; translation values were preserved.' );
+            }
             $source_value    = 'post' === $mode ? get_post_meta( $source_id, $meta_key, true ) : get_term_meta( $source_id, $meta_key, true );
             $translation_ids = $this->get_wpml_translation_ids( $mode, $object_name, $source_id );
             $synced          = 0;
+            $outcomes = [ 'verified' => 0, 'unchanged' => 0, 'failed' => 0, 'skipped' => 0 ];
 
             foreach ( $translation_ids as $translation_id ) {
                 if ( (int) $translation_id === (int) $source_id ) {
@@ -377,15 +397,14 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                     continue;
                 }
                 if ( ! $dry_run ) {
-                    'post' === $mode
-                        ? update_post_meta( (int) $translation_id, $meta_key, wp_slash( $source_value ) )
-                        : update_term_meta( (int) $translation_id, $meta_key, wp_slash( $source_value ) );
+                    $outcomes[ $this->persist_meta_value( $mode, (int) $translation_id, $meta_key, $source_value ) ]++;
                 }
                 $synced++;
             }
 
             $message = sprintf( '%s completed. Translation targets: %d.', $dry_run ? 'Dry run' : 'WPML sync', $synced );
-            $this->redirect_with_notice( $mode, $object_name, $dry_run ? 'warning' : 'success', $message );
+            if ( ! $dry_run ) $message .= sprintf( ' Verified: %d. Unchanged: %d. Failed: %d.', $outcomes['verified'], $outcomes['unchanged'], $outcomes['failed'] );
+            $this->redirect_with_notice( $mode, $object_name, $dry_run || $outcomes['failed'] ? 'warning' : 'success', $message );
         }
 
         private function safe_limit( $raw ): int {

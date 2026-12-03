@@ -29,6 +29,8 @@ on:
       - 'tests/native-destination-hierarchy-hermetic.php'
       - 'tests/mad4b-native-presentation-loader-hermetic.php'
       - 'tests/mad4b-native-dtag-probe-hermetic.php'
+      - 'tests/mad4b-meta-admin-toolkit-hermetic.php'
+      - 'wp-content/plugins/mad4b-platform/modules/services/tripklik-mu-meta-admin-toolkit.php'
       - 'wp-content/plugins/mad4b-platform/modules/diagnostics/elementor-dtag-probe.php'
       - 'tests/mad4b-native-destination-hierarchy-tags-hermetic.php'
       - 'tests/mad4b-native-taxonomy-archive-tag-hermetic.php'
@@ -106,6 +108,7 @@ jobs:
             for mode in presentation commerce disabled conflict missing partial late legacy-first property-native property-legacy; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
             done
+            php tests/mad4b-meta-admin-toolkit-hermetic.php
             for mode in native legacy disabled missing late filter-late router partial; do
               php tests/mad4b-native-dtag-probe-hermetic.php "$mode"
             done
