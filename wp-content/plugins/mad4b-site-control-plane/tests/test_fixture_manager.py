@@ -19,6 +19,39 @@ def php_visibility(directory):
     finally:
         p.unlink()
 
+def runtime_visibility(*runtimes):
+    """Return a probe requiring visibility to each named interpreter."""
+    supported = {'php', 'node', 'shell'}
+    if not runtimes or any(name not in supported for name in runtimes):
+        raise ValueError('FIXTURE_RUNTIME_UNSUPPORTED')
+    names = tuple(dict.fromkeys(runtimes))
+
+    def probe(directory):
+        if 'php' in names and not php_visibility(directory):
+            return False
+        marker = directory / 'visibility.txt'
+        marker.write_text('MAD4B_FIXTURE_VISIBLE')
+        try:
+            commands = {
+                'node': ['node', '-e',
+                    'try { process.stdout.write(require("fs").readFileSync(process.argv[1],"utf8")) } catch(e) { if(e.code==="ENOENT") process.exit(3); throw e; }',
+                    str(marker)],
+                'shell': ['sh', '-c', 'if [ ! -f "$1" ]; then exit 3; fi; cat "$1"', 'fixture', str(marker)],
+            }
+            for name in names:
+                if name == 'php':
+                    continue
+                result = subprocess.run(commands[name], capture_output=True, text=True, timeout=10)
+                if result.returncode == 3 and marker.is_file():
+                    return False
+                if result.returncode != 0 or result.stdout != 'MAD4B_FIXTURE_VISIBLE':
+                    raise RuntimeError('FIXTURE_INTERPRETER_PROBE_FAILED:' + name)
+            return True
+        finally:
+            marker.unlink()
+    return probe
+
+
 def inventory(root):
     result = {}
     for p in sorted(root.rglob('*')):

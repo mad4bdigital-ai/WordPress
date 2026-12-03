@@ -1,8 +1,9 @@
 """Contract tests for selection, dependency staging, isolation and cleanup."""
 import tempfile
+import shutil
 import unittest
 from pathlib import Path
-from test_fixture_manager import FixtureManager
+from test_fixture_manager import FixtureManager, runtime_visibility
 
 class FixtureContract(unittest.TestCase):
     def setUp(self):
@@ -22,6 +23,21 @@ class FixtureContract(unittest.TestCase):
             self.assertEqual(m.selected,'workspace')
             root=m.root
         self.assertFalse(root.exists())
+    def test_unknown_runtime(self):
+        with self.assertRaisesRegex(ValueError,'FIXTURE_RUNTIME_UNSUPPORTED'):
+            runtime_visibility('unknown')
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_node_workspace(self):
+        with self.manager(probe=runtime_visibility('node')) as m:
+            self.assertEqual(m.selected,'workspace')
+    @unittest.skipUnless(shutil.which('sh'), 'shell unavailable')
+    def test_shell_workspace(self):
+        with self.manager(probe=runtime_visibility('shell')) as m:
+            self.assertEqual(m.selected,'workspace')
+    @unittest.skipUnless(shutil.which('node') and shutil.which('sh'), 'Node.js or shell unavailable')
+    def test_all_runtimes_auto(self):
+        with FixtureManager(self.source,probe=runtime_visibility('php','node','shell')) as m:
+            self.assertTrue(runtime_visibility('php','node','shell')(m.root))
     def test_dynamic_nested_files(self):
         with self.manager(probe=lambda p:True) as m:
             with m.case() as p:
