@@ -2,6 +2,40 @@
 /** Execute the real site-scoped bootstrap without a WordPress database. */
 declare(strict_types=1);
 $mode=$argv[1]??'disabled';
+if($mode==='provider-native-partial'){
+ define('ABSPATH','/');
+ $fixture=sys_get_temp_dir().'/mad4b-native-provider-'.bin2hex(random_bytes(8));
+ $plugin=$fixture.'/plugin';
+ $legacy=$fixture.'/mu/shared-product-core/';
+ $native=$plugin.'/legacy-mu-tree/shared-product-core/';
+ $contract=$plugin.'/modules/presentation/company-runtime-capability-contract-v1.php';
+ $dirs=[];$files=[];
+ register_shutdown_function(static function()use(&$dirs,&$files){
+  foreach(array_reverse($files) as $f)if(is_file($f)||is_link($f))unlink($f);
+  foreach(array_reverse($dirs) as $d)if(is_dir($d))rmdir($d);
+ });
+ $put=static function($path,$data)use(&$dirs,&$files){
+  $pending=[];for($d=dirname($path);!is_dir($d);$d=dirname($d))$pending[]=$d;
+  foreach(array_reverse($pending) as $d){if(!mkdir($d,0700))throw new RuntimeException('fixture mkdir');$dirs[]=$d;}
+  if(!in_array($path,$files,true))$files[]=$path;
+  if(file_put_contents($path,$data)===false)throw new RuntimeException('fixture write');
+ };
+ define('WPMU_PLUGIN_DIR',$fixture.'/mu');
+ $put($contract,file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php'));
+ $group=['pricing/first.php','pricing/second.php'];
+ foreach($group as $path)$put($legacy.$path,'<?php // synthetic provider');
+ require $contract;
+ $c=MAD4B_Company_Runtime_Capability_Contract_V1::class;
+ $pass=$c::shared_provider_root($group)===$legacy;
+ $put($native.$group[0],'<?php // partial native group');
+ $pass=$pass&&$c::shared_provider_root($group)===null;
+ $put($native.$group[1],'<?php // complete native group');
+ $pass=$pass&&$c::shared_provider_root($group)===$native;
+ unlink($native.$group[1]);symlink($legacy.$group[1],$native.$group[1]);
+ $pass=$pass&&$c::shared_provider_root($group)===null;
+ echo json_encode(['mode'=>$mode,'passed'=>$pass,'cases'=>4]).PHP_EOL;exit($pass?0:2);
+}
+
 if($mode==='form-scope-discovery'){
  define('ABSPATH','/');
  $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
@@ -239,15 +273,16 @@ if($mode==='commerce'){
  require_once WPMU_PLUGIN_DIR.'/shared-product-core/pricing/booking-configuration-v2.php';
  require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/woocommerce-booking-configuration.php';
 }
-$expected=in_array($mode,['commerce','presentation','presentation_portable'],true);
-$previewExpected=in_array($mode,['presentation','presentation_portable'],true);
+$expected=in_array($mode,['commerce','presentation','presentation_portable','presentation_partial_legacy','presentation_partial'],true);
+$previewExpected=in_array($mode,['presentation','presentation_portable','presentation_partial_legacy','presentation_partial'],true);
 $declared=function_exists('shared_product_booking_v2_preview')
  &&function_exists('shared_product_booking_configuration_quote')
  &&(!$previewExpected||function_exists('shared_presentation_form6_price_quote'));
 $wooHooks=array_values(array_filter($GLOBALS['hook_names'],static fn($name)=>str_starts_with($name,'woocommerce_')));
 $readOnly=defined('MAD4B_BOOKING_V2_READONLY_ENABLED')&&MAD4B_BOOKING_V2_READONLY_ENABLED===true;
 $pass=$declared===$expected && $readOnly===$previewExpected && ($mode==='commerce'?count($wooHooks)>=4:count($wooHooks)===0);
-if($mode==='presentation_portable'){
+if($mode==='presentation_portable'||$partial){
+ // The packaged complete owner wins; the throwing partial MU provider must never load.
  $pass=$pass && realpath((new ReflectionFunction('shared_form6_dates_equal_v1'))->getFileName())===
  realpath($plugin.'/legacy-mu-tree/shared-product-core/adapters/presentation-form6-date-normalization-v1.php');
 }
