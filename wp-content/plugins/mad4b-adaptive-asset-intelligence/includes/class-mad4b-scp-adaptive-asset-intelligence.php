@@ -73,8 +73,12 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
   add_action('mad4b_adaptive_presentation_scan',[__CLASS__,'run_presentation_scan']);
 
  }
+ /** Native authored LiteSpeed metabox controls, never generated VPI artifacts. */
+ public static function cache_exclusion_keys(): array {
+  return ['litespeed_no_cache','litespeed_no_image_lazy','litespeed_no_vpi'];
+ }
  public static function authored_presentation_key($key): bool {
-  return in_array($key,['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data','_elementor_edit_mode'],true);
+  return in_array($key,array_merge(['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data','_elementor_edit_mode'],self::cache_exclusion_keys()),true);
  }
  private static function presentation_post_type($type): bool {
   if(in_array($type,['elementor_library','jet-engine','jet-smart-filters'],true))return true;

@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.20';
+ const VERSION='1.0.21';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -74,7 +74,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   }catch(Throwable $e){return;}
  }
  public static function observe_presentation_document_change($id,$key):void {
-  if(!in_array($key,['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data'],true))return;
+  if(!in_array($key,['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data','litespeed_no_cache','litespeed_no_image_lazy','litespeed_no_vpi'],true))return;
   $id=absint($id);
   if(!$id||wp_is_post_revision($id)||get_post_status($id)!=='publish')return;
   $type=get_post_type($id);

@@ -19,11 +19,11 @@ function get_post_type_object($t){return (object)['public'=>$t==='custom_public'
 $GLOBALS['opts']=['mad4b_scp_brand_context_profile_v1'=>['site_uuid'=>'e5e64bca-ed62-48d2-b2b3-dff693cd702a','brand_id'=>'4f422f41f1564dc2a687326ac7c21634']];
 require dirname(__DIR__).'/includes/class-mad4b-scp-adaptive-asset-intelligence.php';
 $c='MAD4B_SCP_Adaptive_Asset_Intelligence';
-foreach([[1,'_listing_data'],[1,'_elementor_data'],[2,'_elementor_conditions'],[3,'_elementor_page_settings'],[4,'_elementor_data'],[5,'_elementor_data'],[99,'_elementor_data'],[6,'_elementor_css']] as [$id,$k])$c::presentation_meta_changed(0,$id,$k);
+foreach([[1,'_listing_data'],[1,'_elementor_data'],[2,'_elementor_conditions'],[3,'_elementor_page_settings'],[4,'_elementor_data'],[5,'_elementor_data'],[99,'_elementor_data'],[6,'_elementor_css'],[9,'litespeed_no_cache'],[9,'litespeed_no_image_lazy'],[9,'litespeed_no_vpi'],[11,'litespeed_vpi_list_mobile']] as [$id,$k])$c::presentation_meta_changed(0,$id,$k);
 $c::presentation_status_changed('draft','publish',new WP_Post(7,'jet-smart-filters'));
 $c::presentation_status_changed('draft','draft',new WP_Post(8,'elementor_library'));
 $r=$c::flush_presentation_changes();sort($r['documents']);
-if($r['documents']!==[1,2,3,7]||empty($r['queued'])||count($c::queue())!==1)throw new RuntimeException(json_encode($r));
+if($r['documents']!==[1,2,3,7,9]||empty($r['queued'])||count($c::queue())!==1)throw new RuntimeException(json_encode($r));
 if($c::flush_presentation_changes()['documents']!==[])throw new RuntimeException('duplicate flush');
 if($c::authored_presentation_key('_elementor_css'))throw new RuntimeException('derived CSS loop');
 echo "PASS authored metadata, shared listing, publish transition, dynamic CPT, deduplication and derived CSS exclusion\n";

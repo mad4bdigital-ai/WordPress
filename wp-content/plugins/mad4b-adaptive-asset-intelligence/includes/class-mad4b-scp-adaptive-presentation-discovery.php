@@ -127,6 +127,8 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
                     'js' => array_slice( $js, 0, 20 ) ];
             }
         }
+        $cache_exclusions = self::cache_exclusion_inventory();
+        if ($cache_exclusions['state'] !== 'observed') return ['state'=>'cache_exclusion_read_failed','planning_only'=>true];
         $priority = class_exists( 'MAD4B_SCP_Theme_Builder_Priority_Plan', false )
             ? MAD4B_SCP_Theme_Builder_Priority_Plan::compile()
             : [ 'state' => 'priority_provider_unavailable' ];
@@ -145,6 +147,7 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             'published_graph_digest' => hash_final($graph_digest),
             'published_digest_documents' => $published_digest_documents,
             'published_document_types' => $published_types,
+            'authored_cache_exclusions' => $cache_exclusions,
             'invalid_document_trees' => $invalid_documents,
             'listing_coverage' => [
                 'scope'=>'published_document_inventory_not_runtime_admission',
@@ -204,6 +207,49 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             }
         }
         return $snapshot;
+    }
+
+    /**
+     * Enumerate native authored exclusions for all published post types.
+     * No inference of cache safety or automatic removal is permitted.
+     */
+    public static function cache_exclusion_inventory(): array {
+        global $wpdb;
+        $keys=MAD4B_SCP_Adaptive_Asset_Intelligence::cache_exclusion_keys();
+        $digest=hash_init('sha256');
+        $counts=array_fill_keys($keys,0);
+        $types=[];$duplicates=0;$documents=[];$last=0;
+        // Group by post ID before pagination so all flags of a document stay together.
+        do {
+            $ids=$wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id=p.ID
+                 WHERE p.ID>%d AND p.post_status='publish' AND m.meta_key IN (%s,%s,%s)
+                 AND m.meta_value='1' ORDER BY p.ID LIMIT 100", $last,...$keys));
+            if(!is_array($ids)||!empty($wpdb->last_error))return ['state'=>'read_failed','automatic_removal'=>false];
+            foreach($ids as $id){
+                $id=(int)$id;
+                if($id<=$last)return ['state'=>'read_failed','automatic_removal'=>false];
+                $last=$id;
+                $p=get_post($id);
+                if(!$p||$p->post_status!=='publish')return ['state'=>'read_failed','automatic_removal'=>false];
+                foreach($keys as $key){
+                    $values=get_post_meta($id,$key,false);
+                    if(!is_array($values))return ['state'=>'read_failed','automatic_removal'=>false];
+                    $n=count(array_filter($values,static function($v){return $v==='1'||$v===1;}));
+                    if(!$n)continue;
+                    ++$counts[$key];$duplicates+=max(0,count($values)-1);
+                    $type=(string)$p->post_type;
+                    $types[$type]=($types[$type]??0)+1;
+                    $documents[$id]=true;
+                    hash_update($digest,$id.'|'.$type.'|'.$key.'|'.$n.'|'.count($values).';');
+                }
+            }
+        }while(count($ids)===100);
+        ksort($types);
+        return ['state'=>'observed','counts'=>$counts,'post_type_counts'=>$types,
+            'documents'=>count($documents),'duplicate_metadata_rows'=>$duplicates,
+            'digest'=>hash_final($digest),'automatic_removal'=>false,
+            'scope'=>'published_authored_flags_not_public_cache_eligibility'];
     }
 
     // Discover every stored Listing Grid, including ordinary and explicit-lazy
