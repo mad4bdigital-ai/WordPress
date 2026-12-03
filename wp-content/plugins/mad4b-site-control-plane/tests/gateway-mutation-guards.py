@@ -1,9 +1,9 @@
 """Prove behavioral CI rejects representative regressions, not just marker loss."""
 from pathlib import Path
 import runpy
-import shutil
 import subprocess
-import tempfile
+import sys
+from test_fixture_manager import FixtureManager
 
 root = Path(__file__).resolve().parents[1]
 mutations = [
@@ -45,43 +45,36 @@ mutations = [
     ('not-started execution-entry proof ignored', 'class-mad4b-scp-execution-state-view.php', "'not_started' === $mutation_state && $target_execution_known && false === $target_execution_entered", "'not_started' === $mutation_state", 'execution-state-view-runtime.php'),
     ('cron cleanup omitted', 'class-mad4b-scp-catalog-lifecycle.php', "wp_clear_scheduled_hook( 'mad4b_catalog_gc' );", '/* omitted */', 'catalog-lifecycle-runtime.php'),
 ]
-files = ['class-mad4b-scp-execution-state-view.php', 'class-mad4b-scp-identifiers.php', 'class-mad4b-scp-identity-context.php', 'class-mad4b-scp-context-preflight.php', 'class-mad4b-scp-semantic-content-field-contracts.php', 'class-mad4b-scp-ability-contract-inspector.php', 'class-mad4b-scp-governed-ability-census.php', 'class-mad4b-scp-canonicalization.php', 'class-mad4b-scp-capability-descriptor-registry.php', 'class-mad4b-scp-preparation-receipt.php', 'class-mad4b-scp-entropy.php', 'class-mad4b-scp-crypto-profile.php', 'class-mad4b-scp-time-policy.php', 'class-mad4b-scp-distributed-lock.php', 'class-mad4b-scp-unified-capability-gateway.php', 'class-mad4b-scp-capability-transport-routing.php', 'class-mad4b-scp-central-write-acceptance.php', 'class-mad4b-scp-capability-search-index.php', 'class-mad4b-scp-chatgpt-tool-projection.php', 'class-mad4b-scp-projection-hotset-recommender.php', 'class-mad4b-scp-mcp-adapter-compatibility.php', 'class-mad4b-scp-ability-catalog-transport.php', 'class-mad4b-scp-catalog-object-store.php', 'class-mad4b-scp-abilities.php', 'trait-mad4b-scp-abilities-registration.php', 'class-mad4b-scp-developer-preparation-bridge.php', 'class-mad4b-scp-catalog-lifecycle.php']
-with tempfile.TemporaryDirectory(prefix='mad4b-gateway-mutants-') as tmp:
-    target = Path(tmp)
-    (target / 'includes').mkdir()
-    (target / 'tests').mkdir()
-    (target / 'config').mkdir()
-    for config_name in (
-        'semantic-content-field-contracts.json',
-        'crypto-profiles.json',
-        'time-policy.json',
-    ):
-        shutil.copy2(root / 'config' / config_name, target / 'config' / config_name)
-    for test in {m[4] for m in mutations}:
-        shutil.copy2(root / 'tests' / test, target / 'tests' / test)
-    for name in files:
-        shutil.copy2(root / 'includes' / name, target / 'includes' / name)
-    for test in {m[4] for m in mutations}:
-        baseline = subprocess.run(['php', str(target / 'tests' / test)], capture_output=True, text=True, timeout=10)
-        assert baseline.returncode == 0, f'Pristine behavioral test failed: {test}: {baseline.stderr}'
+fixture_contract = subprocess.run(
+    [sys.executable, str(root / 'tests' / 'fixture-manager-contract.py')],
+    capture_output=True, text=True, timeout=30,
+)
+assert fixture_contract.returncode == 0, fixture_contract.stdout + fixture_contract.stderr
+print('PASS hybrid fixture manager contracts')
+with FixtureManager(root) as fixtures:
+    print('Fixture location:', fixtures.selected)
+    for test in sorted({m[4] for m in mutations}):
+        with fixtures.case(isolation='shared') as target:
+            baseline = subprocess.run(['php', str(target / 'tests' / test)], capture_output=True, text=True, timeout=10)
+            assert baseline.returncode == 0, f'Pristine behavioral test failed: {test}: {baseline.stderr}'
     for label, file, before, after, test in mutations:
-        for name in files:
-            shutil.copy2(root / 'includes' / name, target / 'includes' / name)
-        path = target / 'includes' / file
-        code = path.read_text()
-        assert before in code, f'Mutation anchor missing: {label}'
-        path.write_text(code.replace(before, after))
-        try:
-            result = subprocess.run(['php', str(target / 'tests' / test)], capture_output=True, text=True, timeout=10)
-        except subprocess.TimeoutExpired:
-            # Nonblocking single-flight regressions can recurse: the CI guard
-            # must terminate them rather than hanging the runner.
-            assert label == 'single-flight fail-open'
-            print(f'KILLED {label} (bounded timeout)')
-            continue
-        assert result.returncode != 0, f'Regression survived behavioral CI: {label}'
-        assert 'syntax error' not in result.stderr.lower(), f'Mutation only caused syntax failure: {label}'
-        print(f'KILLED {label}')
+        with fixtures.case(isolation='isolated') as target:
+            path = target / 'includes' / file
+            code = path.read_text()
+            assert before in code, f'Mutation anchor missing: {label}'
+            path.write_text(code.replace(before, after))
+            try:
+                result = subprocess.run(['php', str(target / 'tests' / test)], capture_output=True, text=True, timeout=10)
+            except subprocess.TimeoutExpired:
+                # Nonblocking single-flight regressions can recurse: the CI guard
+                # must terminate them rather than hanging the runner.
+                assert label == 'single-flight fail-open'
+                print(f'KILLED {label} (bounded timeout)')
+                continue
+            assert result.returncode != 0, f'Regression survived behavioral CI: {label}'
+            assert 'Could not open input file:' not in result.stderr and 'Failed opening required' not in result.stderr, f'Fixture failure: {label}'
+            assert 'syntax error' not in result.stderr.lower(), f'Mutation only caused syntax failure: {label}'
+            print(f'KILLED {label}')
 print(f'PASS {len(mutations)} representative regression mutations rejected')
 runpy.run_path(str(root / 'tests' / 'capability-fabric-bulk-hardening-contract.py'), run_name='__main__')
 
