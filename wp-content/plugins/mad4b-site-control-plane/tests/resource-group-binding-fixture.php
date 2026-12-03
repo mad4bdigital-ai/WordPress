@@ -2162,6 +2162,84 @@ try{
  check($resolveKey->invoke(null,$scopeKey)['state']==='UNBOUND','verified commit retires writer scratch');
  check($observeNamespace->invoke(null,$scopeKey)===$fresh,'scratch heads never persisted');
 }finally{if($genGuard::lease_is_current($scopeLease))$genGuard::rollback($scopeLease);}
+// Private typed outbox participant, real DB, no qualified provider delivery.
+$optionPersist=new ReflectionMethod($genOwner,'persist_owned_option_intents');
+$termPersist=new ReflectionMethod($genOwner,'persist_owned_term_intents');
+$routeBlocked=new ReflectionMethod($genOwner,'route_waits_for_object');
+$u1='https://fixture.invalid/typed-outbox-one/';
+$u2='https://fixture.invalid/typed-outbox-two/';
+$i1=$genOwner::build_route_intents([$u1],'native_option_change');
+$i2=$genOwner::build_route_intents([$u2],'native_option_change');
+$it=$genOwner::build_route_intents([$u2],'native_term_meta_change');
+check(count($i1)===1&&count($i2)===1&&count($it)===1,'typed route intents built by original owner');
+$ledgerBefore=$genOwner::read_route_ledger();
+$namespaceBefore=$observeNamespace->invoke(null,$scopeKey);
+$termBefore=$genOwner::observe_term_generation($termProbe);
+$sourceKey='fixture_typed_outbox_value';
+check(add_option($sourceKey,'old','','no'),'synthetic source option seeded');
+$externalDb=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+$readSource=static fn()=>$externalDb->get_var($externalDb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$sourceKey));
+$readLedger=static fn()=>unserialize($externalDb->get_var($externalDb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$genOwner::OPTION)),['allowed_classes'=>false]);
+$typedKeys=array_map(static fn($k)=>'object:options:'.hash('sha256',$k),['alloptions','notoptions',$sourceKey]);
+$typedTerm='object:term_meta:'.$termProbe;
+try{
+ foreach(['rollback','commit'] as $mode){
+  $lease=$genGuard::begin('fixture_typed_outbox',['outbox'],true,'REPEATABLE READ');
+  check(is_array($lease),'typed outbox lease '.$mode);
+  try{
+   check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'new',$sourceKey))===1,'synthetic source mutation '.$mode);
+   $pre=$optCapture->invoke(null,$lease,$sourceKey);
+   $tp=$genCapture->invoke(null,$lease,$termProbe,'term_meta');
+   check(!$optionPersist->invoke(null,$lease,$it,$sourceKey,$pre),'wrong intent reason refused '.$mode);
+   check($optionPersist->invoke(null,$lease,$i1,$sourceKey,$pre),'persist three option intents '.$mode);
+   check($termPersist->invoke(null,$lease,$it,$termProbe,$tp),'persist typed term intent '.$mode);
+   check($readSource()==='old'&&$readLedger()===$ledgerBefore,'independent source and ledger unchanged before '.$mode);
+   check($genGuard::$mode($lease)===true,'typed source and ledger '.$mode);
+  }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+  $rows=$genOwner::read_route_ledger();
+  if($mode==='rollback'){
+   check($readSource()==='old'&&$rows===$ledgerBefore&&$observeNamespace->invoke(null,$scopeKey)===$namespaceBefore&&$genOwner::observe_term_generation($termProbe)===$termBefore,'rollback restores source all heads and ledger');
+  }else{
+   check($readSource()==='new'&&$readLedger()===$rows,'independent commit sees source and ledger');
+   $newHeads=$observeNamespace->invoke(null,$sourceKey)['heads'];
+   foreach(['alloptions','notoptions',$sourceKey] as $k){
+    $r=$rows['object:options:'.hash('sha256',$k)];
+    check($r['generation']===$newHeads[$k]&&$r['route_keys']===array_keys($i1),'typed option row exact generation and scope '.$k);
+   }
+   check($rows[$typedTerm]['generation']===$genOwner::observe_term_generation($termProbe)['generation'],'typed term row exact generation');
+   check($routeBlocked->invoke(null,$rows,$genOwner::key($u1))&&$routeBlocked->invoke(null,$rows,$genOwner::key($u2)),'unqualified typed rows fence both routes');
+   foreach($ledgerBefore as $k=>$v)check($rows[$k]===$v,'unrelated original ledger row preserved');
+  }
+ }
+ $before=$genOwner::read_route_ledger();
+ $lease=$genGuard::begin('fixture_typed_supersede',['outbox'],true,'REPEATABLE READ');
+ try{
+  $pre=$optCapture->invoke(null,$lease,$sourceKey);
+  check($optionPersist->invoke(null,$lease,$i2,$sourceKey,$pre),'new generation supersedes typed intent');
+  check($genGuard::commit($lease)===true,'superseding option commit');
+ }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+ $after=$genOwner::read_route_ledger();
+ foreach($typedKeys as $k){
+  $expected=array_merge(array_keys($i1),array_keys($i2));sort($expected,SORT_STRING);
+  check($after[$k]['route_keys']===$expected&&$after[$k]['superseded_revision']===$before[$k]['revision']&&$after[$k]['generation']!==$before[$k]['generation'],'supersede preserves both dependency scopes '.$k);
+ }
+ // Fault injection: ledger write fails; caller rollback must remove source and heads.
+ $lease=$genGuard::begin('fixture_typed_outbox_fault',['outbox'],true,'REPEATABLE READ');
+ $priorHeads=$observeNamespace->invoke(null,$sourceKey);
+ try{
+  $pre=$optCapture->invoke(null,$lease,$sourceKey);
+  check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'fault',$sourceKey))===1,'fault source staged');
+  $failLedger=static fn($sql)=>str_starts_with($sql,'UPDATE ')&&str_contains($sql,$genOwner::OPTION)?'SELECT 1':$sql;
+  add_filter('query',$failLedger);
+  try{check(!$optionPersist->invoke(null,$lease,$i1,$sourceKey,$pre),'ledger fault rejects participant');}
+  finally{remove_filter('query',$failLedger);}
+  check($genGuard::rollback($lease)===true,'failed ledger transaction rolled back');
+ }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+ check($readSource()==='new'&&$genOwner::read_route_ledger()===$after&&$observeNamespace->invoke(null,$sourceKey)['heads']===$priorHeads['heads'],'failed ledger preserves committed source and generations');
+ // No typed provider call, no removal from the durable ledger.
+ $recovery=$genOwner::recover_object_intents(0);
+ check($recovery['deferred_typed']===4&&$genOwner::read_route_ledger()===$after,'typed candidates deferred without provider qualification');
+}finally{$externalDb->close();}
 // Isolated terminal fault: scope must never be silently unbound after loss of marker.
 $scopeLease=$genGuard::begin('fixture_option_scope_unknown',['outbox'],true,'REPEATABLE READ');
 check(is_array($scopeLease)&&$openRead->invoke(null,$scopeKey,$scopeLease),'new scope after verified close');

@@ -802,8 +802,56 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom))return false;
   $recorded=$custom;return true;
  }
- private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null):bool {
+ /** Typed candidate identity only; the current provider worker must not consume it. */
+ private static function typed_object_identity_matches(string $objectKey,array $identity):bool {
+  $group=$identity['group']??null;$key=$identity['key']??null;$gen=$identity['generation']??null;
+  if(!is_string($gen)||!preg_match('/^[a-f0-9]{64}$/D',$gen))return false;
+  if($group==='options')return is_string($key)&&self::resource_generation_option($key,'options')!==null&&
+   $objectKey==='object:options:'.hash('sha256',$key);
+  if($group==='term_meta')return is_int($key)&&$key>0&&$objectKey==='object:term_meta:'.$key;
+  return false;
+ }
+ private static function validate_typed_route_intents(array $intents,string $reason):bool {
+  if(!$intents||count($intents)>200)return false;
+  foreach($intents as $key=>$row){
+   if(!is_array($row)||array_keys($row)!==['url','revision','state','updated','reason','expect_absent','delivery_state']||
+      !self::safe_url($row['url'])||self::key($row['url'])!==$key||
+      !is_string($row['revision'])||!preg_match('/^[a-f0-9]{24}$/D',$row['revision'])||
+      $row['state']!=='PENDING_INVALIDATION'||$row['delivery_state']!=='READY'||
+      !is_int($row['updated'])||$row['reason']!==$reason||$row['expect_absent']!==false)return false;
+  }
+  return true;
+ }
+ /** Internal option participant. False requires rollback of the whole caller transaction.
+  * The existing delivery worker does not qualify these typed rows. */
+ private static function persist_owned_option_intents(array $lease,array $intents,string $option,array $expected):bool {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease))||
+     !self::validate_typed_route_intents($intents,'native_option_change'))return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  if(!self::advance_owned_option_generations($lease,$option,$expected))return false;
+  $objects=[];
+  foreach(['alloptions','notoptions',$option] as $key){
+   $head=self::generation_row($key,true,'options');
+   if(($head['state']??null)!=='HEAD_OBSERVED')return false;
+   $objects['object:options:'.hash('sha256',$key)]=['group'=>'options','key'=>$key,'generation'=>$head['generation']];
+  }
+  return self::persist_owned_ledger_rows($lease,$cid,0,$intents,null,$objects);
+ }
+ /** Private term participant; no new native writer or delivery admission. */
+ private static function persist_owned_term_intents(array $lease,array $intents,int $termId,array $expected):bool {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if($termId<1||!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease))||
+     !self::validate_typed_route_intents($intents,'native_term_meta_change'))return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  $head=null;
+  if(!self::advance_owned_generation($lease,$termId,$cid,$expected,'term_meta',$head))return false;
+  return self::persist_owned_ledger_rows($lease,$cid,0,$intents,null,[
+   'object:term_meta:'.$termId=>['group'=>'term_meta','key'=>$termId,'generation'=>$head['generation']]]);
+ }
+ private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null,array $typed=[]):bool {
   global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
   if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
   $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
@@ -811,7 +859,29 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // Independent reserved key: a later URL revision cannot discard a
   // pending resource invalidation. A newer mutation of this same resource
   // supersedes the deletion intent, never a different resource.
-  if($custom!==null){
+  if($typed){
+   if($custom!==null||$postId!==0||count($typed)>3||!$intents)return false;
+   foreach($typed as $objectKey=>$identity){
+    if(!self::typed_object_identity_matches($objectKey,$identity))return false;
+    $routeKeys=array_keys($intents);
+    if(array_key_exists($objectKey,$rows)){
+     $prior=$rows[$objectKey];
+     if(!is_array($prior)||!self::typed_object_identity_matches($objectKey,$prior)||
+        ($prior['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+        !is_string($prior['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$prior['revision']))return false;
+     $previous=self::object_route_keys($prior);
+     $routeKeys=$previous===null?null:array_values(array_unique(array_merge($previous,$routeKeys)));
+     $identity['superseded_revision']=$prior['revision'];
+     $identity['superseded_intent_sha256']=hash('sha256',serialize($prior));
+    }
+    if(is_array($routeKeys)&&count($routeKeys)>400)$routeKeys=null;
+    if(is_array($routeKeys))sort($routeKeys,SORT_STRING);
+    // Do not mix object IDs with route hashes for subsequent shared buckets.
+    $newObjects[$objectKey]=array_merge(['state'=>'OBJECT_INVALIDATION_PENDING'],$identity,[
+     'route_keys'=>$routeKeys,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()]);
+   }
+   $intents=array_replace($intents,$newObjects);
+  }elseif($custom!==null){
    $objectKey='object:jet_engine_custom_tables:'.$postId;
    if(isset($rows[$objectKey])){
     $previous=$rows[$objectKey];
@@ -904,6 +974,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
     unset($pending[$key]);++$out['deferred_operator'];
    }
   }
+  $out['deferred_typed']=0;
+  foreach($pending as $key=>$row)if(is_array($row)&&($row['state']??null)==='OBJECT_INVALIDATION_PENDING'&&self::typed_object_identity_matches($key,$row)){unset($pending[$key]);++$out['deferred_typed'];}
   uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
   foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
    $id=$row['post_id']??null;$rev=$row['revision']??null;
