@@ -89,3 +89,45 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(row['state'],'OBSERVED_COLUMN_DIFFERENCES')
         self.assertTrue(row['order_differs'])
         self.assertEqual(row['different'],[])
+
+    def test_composite_index_member_order(self):
+        a=[{'INDEX_NAME':'pair','SEQ_IN_INDEX':'1','COLUMN_NAME':'id'},
+           {'INDEX_NAME':'pair','SEQ_IN_INDEX':'2','COLUMN_NAME':'label'}]
+        b=[dict(a[0],COLUMN_NAME='label'),dict(a[1],COLUMN_NAME='id')]
+        self.a['tables']['items']['indexes']=a
+        self.b['tables']['items']['indexes']=b
+        review=c.compare(self.a,self.b)['tables'][0]['index_review']
+        self.assertEqual(review['state'],'OBSERVED_DIFFERENCES')
+        self.assertEqual(review['different'][0]['member_differences'],
+            [{'position':1,'attributes':['COLUMN_NAME']},{'position':2,'attributes':['COLUMN_NAME']}])
+    def test_index_duplicate_and_gap_unresolved(self):
+        for seq in ('1','3'):
+            self.b['tables']['items']['indexes']=[
+                {'INDEX_NAME':'pair','SEQ_IN_INDEX':'1'},
+                {'INDEX_NAME':'pair','SEQ_IN_INDEX':seq}]
+            self.assertEqual(c.compare(self.a,self.b)['tables'][0]['index_review']['state'],'IDENTITY_UNRESOLVED')
+    def test_constraint_type_and_target_only(self):
+        self.a['tables']['items']['constraints']=[{'CONSTRAINT_NAME':'rule','CONSTRAINT_TYPE':'UNIQUE'}]
+        self.b['tables']['items']['constraints']=[{'CONSTRAINT_NAME':'rule','CONSTRAINT_TYPE':'CHECK'},
+            {'CONSTRAINT_NAME':'local','CONSTRAINT_TYPE':'CHECK'}]
+        review=c.compare(self.a,self.b)['tables'][0]['constraint_review']
+        self.assertEqual(review['target_only'],['local'])
+        self.assertEqual(review['different'][0]['attributes'],['CONSTRAINT_TYPE'])
+    def test_composite_foreign_key_reference_drift(self):
+        self.a['tables']['items']['keys']=[
+            {'CONSTRAINT_NAME':'ref','ORDINAL_POSITION':'1','reference_table':'items','REFERENCED_COLUMN_NAME':'id'},
+            {'CONSTRAINT_NAME':'ref','ORDINAL_POSITION':'2','reference_table':'items','REFERENCED_COLUMN_NAME':'label'}]
+        self.b['tables']['items']['keys']=copy.deepcopy(self.a['tables']['items']['keys'])
+        self.b['tables']['items']['keys'][1]['REFERENCED_COLUMN_NAME']='other'
+        review=c.compare(self.a,self.b)['tables'][0]['key_review']
+        self.assertEqual(review['different'][0]['member_differences'],[{'position':2,'attributes':['REFERENCED_COLUMN_NAME']}])
+        self.assertFalse(review['complete_schema_verified'])
+    def test_empty_observed_indexes_and_absent_table(self):
+        self.assertEqual(c.compare(self.a,self.b)['tables'][0]['index_review']['state'],'OBSERVED_MATCH')
+        self.b['tables']={}
+        self.assertEqual(c.compare(self.a,self.b)['tables'][0]['index_review']['state'],'TABLE_PAIR_NOT_OBSERVED')
+    def test_index_membership_difference(self):
+        self.a['tables']['items']['indexes']=[{'INDEX_NAME':'pair','SEQ_IN_INDEX':'1'},{'INDEX_NAME':'pair','SEQ_IN_INDEX':'2'}]
+        self.b['tables']['items']['indexes']=[{'INDEX_NAME':'pair','SEQ_IN_INDEX':'1'}]
+        review=c.compare(self.a,self.b)['tables'][0]['index_review']
+        self.assertEqual(review['different'][0]['source_only_positions'],[2])

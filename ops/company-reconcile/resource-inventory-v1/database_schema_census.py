@@ -103,6 +103,73 @@ def column_review(left,right):
     return result
 
 
+def structural_member_review(left,right,family,name_key,position_key=None):
+    # Compare observed identities and attribute names only. This does not
+    # establish semantic index equivalence or a complete migration contract.
+    result={'state':'TABLE_PAIR_NOT_OBSERVED','source_only':[],'target_only':[],
+            'different':[],'complete_schema_verified':False}
+    if left is None or right is None:
+        return result
+    def index(table):
+        rows=table.get(family)
+        if not isinstance(rows,list):
+            return None
+        out={}
+        for row in rows:
+            if not isinstance(row,dict):
+                return None
+            name=row.get(name_key)
+            if not isinstance(name,str) or not name:
+                return None
+            if position_key is None:
+                if name in out:
+                    return None
+                out[name]=row
+            else:
+                raw=row.get(position_key)
+                if type(raw) is int and raw>0:
+                    pos=raw
+                elif isinstance(raw,str) and raw.isascii() and raw.isdigit() and len(raw)<=9 and int(raw)>0:
+                    pos=int(raw)
+                else:
+                    return None
+                members=out.setdefault(name,{})
+                if pos in members:
+                    return None
+                members[pos]=row
+        if position_key is not None and any(
+                sorted(members)!=list(range(1,len(members)+1)) for members in out.values()):
+            return None
+        return out
+    a,b=index(left),index(right)
+    if a is None or b is None:
+        result['state']='IDENTITY_UNRESOLVED'
+        return result
+    result['source_only']=sorted(a.keys()-b.keys())
+    result['target_only']=sorted(b.keys()-a.keys())
+    def attributes(x,y):
+        return sorted(k for k in x.keys()|y.keys() if k not in x or k not in y or x[k]!=y[k])
+    for name in sorted(a.keys()&b.keys()):
+        x,y=a[name],b[name]
+        if position_key is None:
+            changed=attributes(x,y)
+            if changed:
+                result['different'].append({'name':name,'attributes':changed})
+        else:
+            removed=sorted(x.keys()-y.keys())
+            added=sorted(y.keys()-x.keys())
+            changes=[]
+            for pos in sorted(x.keys()&y.keys()):
+                changed=attributes(x[pos],y[pos])
+                if changed:
+                    changes.append({'position':pos,'attributes':changed})
+            if removed or added or changes:
+                result['different'].append({'name':name,'source_only_positions':removed,
+                    'target_only_positions':added,'member_differences':changes})
+    result['state']='OBSERVED_DIFFERENCES' if any(result[k] for k in ('source_only','target_only','different')) else 'OBSERVED_MATCH'
+    return result
+
+
 def compare(source,target):
     a,b=source['tables'],target['tables']
     rows=[]
@@ -114,6 +181,9 @@ def compare(source,target):
                'METADATA_DIFFERENCE_REVIEW' if differences else 'OBSERVED_METADATA_MATCH')
         rows.append({'table':name,'state':state,'different_families':differences,
                      'column_review':column_review(l,r),
+                     'index_review':structural_member_review(l,r,'indexes','INDEX_NAME','SEQ_IN_INDEX'),
+                     'constraint_review':structural_member_review(l,r,'constraints','CONSTRAINT_NAME'),
+                     'key_review':structural_member_review(l,r,'keys','CONSTRAINT_NAME','ORDINAL_POSITION'),
                      'source_sha256':digest(l) if l is not None else None,
                      'target_sha256':digest(r) if r is not None else None,
                      'ddl_ready':False})
