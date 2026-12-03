@@ -1252,7 +1252,17 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             $state=$source['field_name']!==$target['field_name']?'name_differs':
                 ($source['field_type']!==$target['field_type']?'type_differs':'definition_candidate_aligned');
         }
-        return ['state'=>$state,'storage_verified'=>false,'value_verified'=>false,'write_qualified'=>false];
+        $modes=['options_default','options_separate_prefixed','options_separate_unprefixed'];
+        $left=$source['storage_mode_candidate']??null;
+        $right=$target['storage_mode_candidate']??null;
+        $left=in_array($left,$modes,true)?$left:null;
+        $right=in_array($right,$modes,true)?$right:null;
+        $storageState='unresolved';
+        if($state==='definition_candidate_aligned'&&$left!==null&&$right!==null)
+            $storageState=$left===$right?'configuration_candidate_aligned':'configuration_differs';
+        return ['state'=>$state,'storage_comparison'=>['state'=>$storageState,
+            'source_mode'=>$left,'target_mode'=>$right],
+            'storage_verified'=>false,'value_verified'=>false,'write_qualified'=>false];
     }
 
 	/** Join independently observed reference paths to semantic candidates. No mutation. */
@@ -1287,6 +1297,11 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
                 $fieldComparison=self::compare_option_field_reference($ref,$observed[0]);
                 $state=['unresolved'=>'option_field_identity_unresolved','name_differs'=>'option_field_name_differs',
                     'type_differs'=>'option_field_type_differs','definition_candidate_aligned'=>'semantic_candidate_aligned'][$fieldComparison['state']];
+                if($state==='semantic_candidate_aligned'){
+                    $storageState=$fieldComparison['storage_comparison']['state'];
+                    if($storageState==='configuration_differs')$state='option_storage_configuration_differs';
+                    elseif($storageState==='unresolved')$state='option_storage_configuration_unresolved';
+                }
             }
 			$rows[] = array( 'family' => $ref['family'], 'path' => $ref['path'], 'source_local_id' => $ref['local_id'], 'target_candidate_id' => $candidate, 'observed_target_ids' => array_column( $observed, 'local_id' ), 'state' => $state, 'write_qualified' => false );
             if($fieldComparison!==null)$rows[count($rows)-1]['field_comparison']=$fieldComparison;
