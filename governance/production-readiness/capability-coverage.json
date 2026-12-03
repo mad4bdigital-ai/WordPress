@@ -10427,6 +10427,8 @@
       "source_blob_sha": "07cdd20b8bde142f5cb77a6cbb98d8b9fb8d04cd",
       "control_ids": [
         "GOVERNANCE-01",
+        "MCP-01",
+        "EXECUTION-01",
         "PLATFORM-01",
         "SECURITY-01"
       ],
