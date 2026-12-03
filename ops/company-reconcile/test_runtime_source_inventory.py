@@ -214,3 +214,41 @@ subprocess.run(['php',str(ROOT/'local.php')],shell=True)
         self.assertNotEqual(original,fingerprint([rows[0],dict(rows[1],local_static_imports=[])]))
         self.assertNotEqual(original,fingerprint([dict(rows[0],dynamic_import_observations=[{'state':'unresolved_expression'}]),rows[1]]))
         self.assertFalse(original['environment_digest_supplied'])
+
+    def test_source_read_sibling_and_literal_loop(self):
+        from runtime_source_inventory import source_read_observations
+        data=b"""ROOT=Path(__file__).parent
+def test_source():
+    a=Path(__file__).with_name('a.py').read_text()
+    for name in ('b.py','c.php'):
+        b=(ROOT/name).read_bytes()
+    z=Path('/outside/a.py').read_text()
+"""
+        rows=source_read_observations(data,{'a.py','b.py','c.php'})
+        self.assertEqual([r['local_file'] for r in rows],['a.py','b.py','c.php'])
+    def test_source_read_loop_rebinding_not_resolved(self):
+        from runtime_source_inventory import source_read_observations
+        data=b"""ROOT=Path(__file__).parent
+for name in ('a.py',):
+    name=other
+    (ROOT/name).read_text()
+"""
+        self.assertEqual(source_read_observations(data,{'a.py'}),[])
+    def test_source_reads_affect_graph_and_fingerprint(self):
+        (self.runtime/'a.py').write_text('x=1')
+        (self.runtime/'test_a.py').write_text("Path(__file__).with_name('a.py').read_text()")
+        report=observe(self.runtime,self.repo,self.head)
+        g=report['dependency_graph']
+        self.assertEqual(g['impact']['a.py']['test_candidates'],['test_a.py'])
+        self.assertEqual(g['test_input_fingerprints']['test_a.py']['input_count'],2)
+        self.assertEqual(report['test_source_read_candidate_count'],1)
+    def test_suffix_php_test_role(self):
+        from runtime_source_inventory import source_role
+        self.assertEqual(source_role('native_asset_version_test.php'),'test')
+        self.assertEqual(source_role('native_asset_revision.php'),'source')
+    def test_function_local_cycle_context(self):
+        (self.runtime/'a.py').write_text('def f():\n import b')
+        (self.runtime/'b.py').write_text('def g():\n import a')
+        g=observe(self.runtime,self.repo,self.head)['dependency_graph']
+        self.assertEqual(g['component_groups']['cyclic_groups'],[['a.py','b.py']])
+        self.assertEqual([x['scope'] for x in g['cycle_import_context']],['function_local','function_local'])

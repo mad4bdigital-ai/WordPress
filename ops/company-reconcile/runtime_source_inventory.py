@@ -277,6 +277,70 @@ def selective_test_plan(previous,current):
             'full_regression_required':True,'selective_test_sufficiency_verified':False,
             'tests_executed':False,'write_admitted':False}
 
+def source_role(name):
+    return 'test' if name.startswith('test_') or name.endswith(('_test.py','_test.php')) else 'source'
+
+def source_read_observations(data,local_files):
+    """Recognize bounded read_text/read_bytes sibling paths in test syntax.
+
+    These are test input candidates, not evidence that a test executed or
+    that all branches of a loop were reached.
+    """
+    tree=ast.parse(data);context=SourceContext(tree)
+    parents={child:parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    rows=[]
+    def candidates(node,before,call):
+        if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr=='with_name':
+            base=node.func.value
+            if (isinstance(base,ast.Call) and ast.unparse(base.func) in {'Path','pathlib.Path'}
+                and len(base.args)==1 and not base.keywords and ast.unparse(base.args[0])=='__file__'
+                and len(node.args)==1 and not node.keywords):
+                value=context.value(node.args[0],before)
+                if isinstance(value,str):return [value]
+        value=context.value(node,before)
+        if isinstance(value,tuple) and len(value)==2 and value[0]=='source_directory':
+            return [value[1]]
+        if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Div) and isinstance(node.right,ast.Name):
+            if context.value(node.left,before)!=('source_directory',):return []
+            # A directly enclosing finite literal for-loop is a bounded
+            # candidate; never evaluate its body or arbitrary expressions.
+            parent=parents.get(call)
+            while parent is not None:
+                if isinstance(parent,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda,ast.ClassDef)):break
+                if isinstance(parent,ast.For) and isinstance(parent.target,ast.Name) and parent.target.id==node.right.id:
+                    if not isinstance(parent.iter,(ast.List,ast.Tuple)) or len(parent.iter.elts)>64:return []
+                    if any(not isinstance(x,ast.Constant) or not isinstance(x.value,str) for x in parent.iter.elts):return []
+                    if any(isinstance(x,ast.Name) and x.id==node.right.id and isinstance(x.ctx,(ast.Store,ast.Del))
+                           and x is not parent.target for x in ast.walk(parent)):return []
+                    return [x.value for x in parent.iter.elts]
+                parent=parents.get(parent)
+        return []
+    for node in ast.walk(tree):
+        if not isinstance(node,ast.Call) or not isinstance(node.func,ast.Attribute) or node.func.attr not in {'read_text','read_bytes'}:continue
+        for name in candidates(node.func.value,node.lineno,node):
+            if name in local_files and Path(name).name==name:
+                rows.append({'line':node.lineno,'call':node.func.attr,'state':'local_source_read_candidate','local_file':name})
+    return sorted(rows,key=lambda row:(row['line'],row['local_file'],row['call']))
+
+def import_context_observations(data,local_modules):
+    tree=ast.parse(data)
+    parents={child:parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    result=[]
+    for node in ast.walk(tree):
+        names=[]
+        if isinstance(node,ast.Import):names=[n.name.split('.')[0] for n in node.names]
+        elif isinstance(node,ast.ImportFrom) and node.level==0 and node.module:names=[node.module.split('.')[0]]
+        if not names:continue
+        scope='module_or_class_context'
+        parent=parents.get(node)
+        while parent is not None:
+            if isinstance(parent,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda)):
+                scope='function_local';break
+            parent=parents.get(parent)
+        for name in names:
+            if name in local_modules:result.append({'local_file':local_modules[name],'line':node.lineno,'scope':scope})
+    return sorted(result,key=lambda row:(row['line'],row['local_file']))
+
 def canonical_sha256(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),
                                      ensure_ascii=False).encode('utf-8')).hexdigest()
@@ -324,7 +388,9 @@ def test_input_fingerprints(nodes,forward,impact,environment_sha256=None):
                  'dependency_state':nodes[n].get('dependency_state'),
                  'dynamic_import_observations':nodes[n].get('dynamic_import_observations',[]),
                  'php_dependency_observations':nodes[n].get('php_dependency_observations',[]),
-                 'process_dependency_observations':nodes[n].get('process_dependency_observations',[])}
+                 'process_dependency_observations':nodes[n].get('process_dependency_observations',[]),
+                 'source_read_observations':nodes[n].get('source_read_observations',[]),
+                 'import_context_observations':nodes[n].get('import_context_observations',[])}
                 for n in closure]
         identity={'contract':'mad4b.observed-test-inputs.v1','test':name,
                   'environment_sha256':environment_sha256,'inputs':inputs}
@@ -347,6 +413,8 @@ def dependency_graph(rows,environment_sha256=None):
                        if x['state']=='local_directory_candidate')
         targets.update(x['local_file'] for x in row.get('process_dependency_observations',[])
                        if x['state'] in {'local_argv_candidate','local_context_argv_candidate'})
+        targets.update(x['local_file'] for x in row.get('source_read_observations',[])
+                       if x['state']=='local_source_read_candidate')
         for target in targets & nodes.keys():
             forward[name].add(target);reverse[target].add(name)
     def closure(seed,edges):
@@ -363,8 +431,19 @@ def dependency_graph(rows,environment_sha256=None):
                       'test_candidates':sorted(n for n in [name,*dependents] if nodes[n]['role']=='test')}
     groups=component_groups(nodes,forward,reverse,impact)
     fingerprints=test_input_fingerprints(nodes,forward,impact,environment_sha256)
+    cycle_import_context=[]
+    for group in groups['cyclic_groups']:
+        members=set(group)
+        for name in group:
+            for item in nodes[name].get('import_context_observations',[]):
+                if item['local_file'] in members:cycle_import_context.append({'file':name,**item})
+    ranked=sorted(nodes,key=lambda name:(-len(impact[name]['dependents']),name))
+    hubs=[{'file':name,'dependent_count':len(impact[name]['dependents']),
+           'test_candidate_count':len(impact[name]['test_candidates'])} for name in ranked[:15]]
+
     return {'node_count':len(nodes),'edge_count':sum(map(len,forward.values())),
             'component_groups':groups,'test_input_fingerprints':fingerprints,
+            'cycle_import_context':cycle_import_context,'impact_hubs':hubs,
             'coverage_complete':False,'selective_test_sufficiency_verified':False,
             'impact':impact}
 
@@ -386,7 +465,7 @@ def observe(root,repo,head,additional_sources=(),environment_sha256=None):
     rows=[]
     for name in inventory:
         path=root/name
-        row={'file':name,'role':'test' if name.startswith('test_') else 'source','ownership_verified':False}
+        row={'file':name,'role':source_role(name),'ownership_verified':False}
         if path.is_symlink():
             row.update(state='symlink_unobserved',dependency_state='unobserved');rows.append(row);continue
         try:
@@ -407,6 +486,8 @@ def observe(root,repo,head,additional_sources=(),environment_sha256=None):
         if path.suffix=='.py':
             try:
                 row['local_static_imports']=static_imports(data,modules)
+                row['import_context_observations']=import_context_observations(data,modules)
+                if row['role']=='test':row['source_read_observations']=source_read_observations(data,set(inventory))
                 row['dynamic_import_observations']=dynamic_import_observation(data,modules)
                 row['process_dependency_observations']=process_dependency_observation(data,set(inventory))
                 row['dependency_state']='python_static_imports_only'
@@ -430,6 +511,7 @@ def observe(root,repo,head,additional_sources=(),environment_sha256=None):
     return {'contract':'mad4b.reconciliation-runtime-source-observation.v1',
             'process_dependency_counts':dict(Counter(item['state'] for item in process_rows)),
             'process_interpreter_counts':dict(Counter(item['interpreter'] for item in process_rows if 'interpreter' in item)),
+            'test_source_read_candidate_count':sum(len(row.get('source_read_observations',[])) for row in rows),
             'php_dependency_counts':dict(Counter(item['state'] for item in php_rows)),
             'dependency_graph':graph,
             'git_head':head,'scope':'top_level_code_and_tests_multiple_repositories' if additional_sources else 'top_level_code_and_tests_single_repository',
