@@ -29,7 +29,7 @@ final class MAD4B_SCP_Resource_Dependencies {
     /** Expanded literal template grammar is supported only for the observed
      * native Elementor Pro callback. Registration alone is not a generic
      * parameter schema; never execute the callback. */
-    private static function native_template_shortcode_refs($raw):array {
+    public static function native_template_shortcode_refs($raw):array {
         if(!is_string($raw)||strlen($raw)>262144)return [];
         $callback=$GLOBALS['shortcode_tags']['elementor-template']??null;
         if(!is_array($callback)||count($callback)!==2||!is_object($callback[0]??null)
