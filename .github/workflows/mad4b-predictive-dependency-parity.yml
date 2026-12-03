@@ -107,6 +107,7 @@ jobs:
       - name: Verify generated reconciliation source parity
         run: |
           python3 ops/company-reconcile/resource-inventory-v1/router-integration/build_single_router.py --check
+          python3 tests/destination-demand-ranking/test_navigation_immutable_contract.py
           python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_single_router.py -v
           python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_pinned_resource_provider.py -v
       - name: Native dependency source regressions

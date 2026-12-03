@@ -6,6 +6,8 @@ on:
       - 'wp-content/plugins/mad4b-*/**'
       - '.github/workflows/mad4b-plugin-package-candidates.yml'
       - 'tests/test_mad4b_plugin_numeric_versions.py'
+      - 'tools/verify_reconcile_package_parity.py'
+      - 'tools/test_exact_plugin_package_parity.py'
       - 'tools/build_control_plane_provenance.py'
       - 'tests/test_build_control_plane_provenance.py'
   workflow_dispatch:
@@ -29,6 +31,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
       - name: Verify packaged provenance algorithm
         run: python3 -m unittest discover -s tests -p 'test_build_control_plane_provenance.py' -v
+      - name: Test exact ZIP source parity
+        run: python3 -m unittest discover -s tools -p test_exact_plugin_package_parity.py -v
       - name: Build isolated candidate ZIPs
         shell: bash
         run: |
@@ -63,6 +67,7 @@ jobs:
               (cd wp-content/plugins && zip -q -r "../../dist/$plugin.zip" "$plugin" -x '*/.git/*' '*/node_modules/*' '*/tests/*')
             fi
             unzip -t "dist/$plugin.zip" >/dev/null
+            python3 tools/verify_reconcile_package_parity.py --slug "$plugin" --archive "dist/$plugin.zip" --exact-source-head "$(cat dist/SOURCE_HEAD.txt)" --candidate
           done
           test "$count" -gt 0
           sha256sum dist/*.zip > dist/SHA256SUMS
