@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import subprocess
 
+from governance_scope_preflight import VERIFIER, plan, protected_inventory
+
 def git(repo: Path, *args: str, permitted=(0,)):
     process = subprocess.run(
         ['git', '-C', str(repo), *args],
@@ -28,12 +30,50 @@ def blob(repo: Path, sha: str, path: str):
                      permitted=(0, 128))
     return data if code == 0 and re.fullmatch('[a-f0-9]{40}', data) else None
 
-def build(repo: Path, candidate_ref: str = 'HEAD', tip_limit: int = 24):
+def governance_observation(repo: Path, baseline: str, source: str,
+                           head: str, branch: str) -> dict:
+    """Independent planning inventory; never an admission decision."""
+    unavailable = {
+        'baseline_sha': baseline, 'head_sha': head,
+        'observation_only': True, 'branch_admitted': False,
+        'authorization_granted': False, 'merge_authorized': False,
+        'live_master_verified': False,
+    }
+    try:
+        rc, _ = git(repo, 'merge-base', '--is-ancestor', baseline, head,
+                    permitted=(0, 1))
+        if rc:
+            return {**unavailable, 'status': 'unavailable',
+                    'reason': 'baseline_not_ancestor_of_branch'}
+        # Whole baseline-to-head path inventory, not the sampled tip paths.
+        raw = subprocess.check_output(
+            ['git', '-C', str(repo), 'diff', '--name-only', '-z',
+             '--no-renames', baseline + '...' + head, '--'], timeout=65)
+        paths = [p.decode('utf-8', errors='strict')
+                 for p in raw.split(b'\x00') if p]
+        if not paths:
+            return {**unavailable, 'status': 'empty_diff',
+                    'reason': 'no_changed_paths'}
+        return {**plan(source, paths, branch, baseline),
+                'status': 'observed', 'head_sha': head}
+    except (ValueError, SyntaxError, RuntimeError, subprocess.SubprocessError):
+        return {**unavailable, 'status': 'unavailable',
+                'reason': 'scope_observation_failed'}
+
+
+def build(repo: Path, candidate_ref: str = 'HEAD', tip_limit: int = 24,
+          governance_base: str | None = None):
     _, head = git(repo, 'rev-parse', '--verify', candidate_ref + '^{commit}')
     _, name = git(repo, 'branch', '--show-current')
     _, refs = git(repo, 'for-each-ref',
                   '--format=%(refname:short)%09%(objectname)%09%(committerdate:unix)',
                   'refs/heads')
+    source = None
+    if governance_base is not None:
+        if not re.fullmatch('[a-f0-9]{40}', governance_base):
+            raise ValueError('exact governance baseline SHA required')
+        _, source = git(repo, 'show', governance_base + ':' + VERIFIER)
+        protected_inventory(source)
     rows = []
     for record in refs.splitlines():
         branch, commit, changed = record.split('\t')
@@ -69,6 +109,9 @@ def build(repo: Path, candidate_ref: str = 'HEAD', tip_limit: int = 24):
             'tip_comparison_truncated': len(names) > tip_limit,
             'whole_branch_semantic_parity_unverified': True,
         })
+        if source is not None:
+            rows[-1]['governance_scope_preflight'] = governance_observation(
+                repo, governance_base, source, commit, branch)
     pending = sorted(
         (row for row in rows if row['classification'] == 'divergent_review_required'),
         key=lambda row: row['tip_utc'], reverse=True,
@@ -92,6 +135,9 @@ def build(repo: Path, candidate_ref: str = 'HEAD', tip_limit: int = 24):
             ),
         },
         'branches': pending + stable,
+        **({'governance_baseline_sha': governance_base,
+            'governance_scope_observation_only': True}
+           if governance_base is not None else {}),
         'auto_merge_authorized': False,
         'auto_delete_authorized': False,
         'signed_release_authorized': False,
@@ -105,8 +151,9 @@ def main():
     parser.add_argument('--repo', type=Path, required=True)
     parser.add_argument('--candidate', default='HEAD')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--governance-base', help='exact trusted baseline SHA; optional advisory full-path review')
     opt = parser.parse_args()
-    report = build(opt.repo, opt.candidate)
+    report = build(opt.repo, opt.candidate, governance_base=opt.governance_base)
     opt.output.parent.mkdir(parents=True, exist_ok=True)
     opt.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n')
     print(json.dumps({
