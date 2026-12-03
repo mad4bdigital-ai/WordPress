@@ -218,6 +218,29 @@ def reference_review(snapshot):
             'dependency_closure_verified':False,'authorizing':False}
 
 
+def dependency_impact(snapshot,references,seeds):
+    # One multi-source traversal per site. Distances are minimum hop counts
+    # over observed pairs, not proof of application or migration dependencies.
+    from collections import deque
+    roots=sorted(set(seeds)&snapshot['tables'].keys())
+    distances={name:0 for name in roots}
+    pending=deque(roots)
+    while pending:
+        name=pending.popleft()
+        for child in references['direct_dependents'].get(name,[]):
+            if child not in distances:
+                distances[child]=distances[name]+1
+                pending.append(child)
+    affected=[{'table':name,'distance':distance}
+              for name,distance in sorted(distances.items(),key=lambda item:(item[1],item[0]))
+              if distance>0]
+    return {'seed_tables':roots,'affected_tables':affected,'visited_count':len(distances),
+            'unresolved_reference_count':sum(r['state']!='LOCAL_COLUMN_PAIR_OBSERVED'
+                                             for r in references['references']),
+            'scope':'observed_site_local_column_pairs',
+            'dependency_closure_verified':False,'authorizing':False}
+
+
 def compare(source,target):
     a,b=source['tables'],target['tables']
     rows=[]
@@ -235,12 +258,16 @@ def compare(source,target):
                      'source_sha256':digest(l) if l is not None else None,
                      'target_sha256':digest(r) if r is not None else None,
                      'ddl_ready':False})
+    references={'source':reference_review(source),'target':reference_review(target)}
+    seeds=[r['table'] for r in rows if r['state']!='OBSERVED_METADATA_MATCH']
+    impact={'source':dependency_impact(source,references['source'],seeds),
+            'target':dependency_impact(target,references['target'],seeds)}
     return {'contract':'mad4b.database.structural-census-comparison.v1',
             'source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],
             'target_origin':target['origin'],'target_environment':target['environment'],
             'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),
             'source_count':len(a),'target_count':len(b),'tables':rows,
-            'reference_review':{'source':reference_review(source),'target':reference_review(target)},
+            'reference_review':references,'dependency_impact':impact,
             'complete_schema_verified':False,'provider_ownership_verified':False,
             'read_only':True,'authorizing':False,'mutation_performed':False}
 

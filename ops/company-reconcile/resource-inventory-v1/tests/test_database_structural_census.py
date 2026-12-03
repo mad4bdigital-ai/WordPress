@@ -178,3 +178,56 @@ class CensusTests(unittest.TestCase):
         a=self.reference_fixture()
         del a['tables']['rates']['keys'][0]['reference_scope']
         self.assertEqual(c.reference_review(a)['references'][0]['state'],'REFERENCE_SCOPE_UNOBSERVED')
+
+    def impact_fixture(self):
+        a=self.reference_fixture()
+        a['tables']['bookings']=copy.deepcopy(self.row)
+        a['tables']['bookings']['keys']=[{
+            'CONSTRAINT_NAME':'booking_rate','ORDINAL_POSITION':'1','COLUMN_NAME':'id',
+            'reference_scope':'same_site_prefix','reference_table':'rates','REFERENCED_COLUMN_NAME':'id'}]
+        b=copy.deepcopy(a);b.update(site_uuid='target',origin='https://target.test')
+        b['tables']['items']['columns'][0]['COLUMN_TYPE']='bigint'
+        return a,b
+    def test_transitive_impact_uses_changed_table_seeds(self):
+        a,b=self.impact_fixture()
+        result=c.compare(a,b)['dependency_impact']['target']
+        self.assertEqual(result['seed_tables'],['items'])
+        self.assertEqual(result['affected_tables'],[{'table':'rates','distance':1},{'table':'bookings','distance':2}])
+        self.assertFalse(result['dependency_closure_verified'])
+    def test_cycle_and_self_reference_terminate_without_duplicates(self):
+        a,b=self.impact_fixture()
+        for doc in (a,b):
+            doc['tables']['items']['keys']=[{
+                'CONSTRAINT_NAME':'cycle','COLUMN_NAME':'id','reference_scope':'same_site_prefix',
+                'reference_table':'bookings','REFERENCED_COLUMN_NAME':'id'},{
+                'CONSTRAINT_NAME':'self','COLUMN_NAME':'id','reference_scope':'same_site_prefix',
+                'reference_table':'items','REFERENCED_COLUMN_NAME':'id'}]
+        result=c.compare(a,b)['dependency_impact']['target']
+        self.assertEqual(result['visited_count'],3)
+        self.assertEqual([r['table'] for r in result['affected_tables']],['rates','bookings'])
+    def test_unresolved_edge_is_not_invented(self):
+        a,b=self.impact_fixture()
+        for doc in (a,b):
+            doc['tables']['bookings']['keys'][0]['REFERENCED_COLUMN_NAME']='missing'
+        result=c.compare(a,b)['dependency_impact']['target']
+        self.assertEqual(result['affected_tables'],[{'table':'rates','distance':1}])
+        self.assertEqual(result['unresolved_reference_count'],1)
+    def test_unchanged_graph_has_no_impact_seeds(self):
+        a,b=self.impact_fixture()
+        b['tables']=copy.deepcopy(a['tables'])
+        result=c.compare(a,b)['dependency_impact']['target']
+        self.assertEqual(result['seed_tables'],[])
+        self.assertEqual(result['affected_tables'],[])
+    def test_shortest_distance_and_multiple_seeds(self):
+        a,b=self.impact_fixture()
+        b['tables']['rates']['columns'][0]['COLUMN_TYPE']='int'
+        result=c.compare(a,b)['dependency_impact']['target']
+        self.assertEqual(result['seed_tables'],['items','rates'])
+        self.assertEqual(result['affected_tables'],[{'table':'bookings','distance':1}])
+    def test_one_sided_seed_stays_local(self):
+        a,b=self.impact_fixture()
+        del b['tables']['items']
+        result=c.compare(a,b)['dependency_impact']
+        self.assertEqual(result['source']['seed_tables'],['items'])
+        self.assertEqual(result['target']['seed_tables'],[])
+        self.assertEqual(result['target']['affected_tables'],[])
