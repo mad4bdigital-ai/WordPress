@@ -171,6 +171,63 @@ def run_matches_scope(
     return run_event == "push"
 
 
+
+def summarize_run_admission(scoped_runs: list[dict], jobs: list[dict]) -> dict:
+    """Advisory observation only: never manufacture check evidence or retry a denial."""
+    job_counts = {}
+    for job in jobs:
+        rid = job.get("workflow_run_id")
+        job_counts[rid] = job_counts.get(rid, 0) + 1
+    latest = {}
+    for run in scoped_runs:
+        path = run.get("path")
+        event = run.get("event")
+        rid = run.get("id")
+        if not isinstance(path, str) or not path or not isinstance(event, str):
+            continue
+        if type(rid) is not int or rid <= 0:
+            continue
+        key = (path, event)
+        attempt = run.get("run_attempt", 1)
+        if type(attempt) is not int or attempt < 1:
+            continue
+        order = (rid, attempt)
+        if key not in latest or order > latest[key][0]:
+            latest[key] = (order, run)
+    rows = []
+    for (path, event), ((rid, attempt), run) in sorted(latest.items()):
+        status, conclusion = run.get("status"), run.get("conclusion")
+        count = job_counts.get(rid, 0)
+        if status == "completed" and conclusion == "startup_failure":
+            state = "STARTUP_FAILURE"
+            action = ("REVIEW_ACTIONS_EVENT_POLICY" if event == "pull_request_target"
+                      else "REVIEW_STARTUP_DIAGNOSTICS")
+        elif status in {"queued", "requested", "waiting", "pending", "in_progress"}:
+            state, action = "ACTIVE", "OBSERVE_EXISTING_RUN"
+        elif status == "completed" and count == 0:
+            state, action = "NO_JOB_EVIDENCE", "REVIEW_MISSING_EVIDENCE"
+        elif status == "completed" and conclusion == "success":
+            state, action = "COMPLETED_SUCCESS", "REVIEW_EXISTING_JOB_EVIDENCE"
+        elif status == "completed" and conclusion in {"failure", "cancelled", "timed_out"}:
+            state, action = "TERMINAL_NON_SUCCESS", "REVIEW_NATIVE_RETRY_ELIGIBILITY"
+        else:
+            state, action = "UNKNOWN", "REVIEW_RUN_STATE"
+        rows.append({
+            "workflow_path": path, "event": event, "run_id": rid,
+            "run_attempt": attempt, "status": status, "conclusion": conclusion,
+            "observed_job_count": count, "state": state, "recommended_review": action,
+        })
+    return {
+        "contract": "mad4b.ci-run-admission-observation.v1",
+        "rows": rows,
+        "policy_cause_verified": False,
+        "current_base_verified": False,
+        "retry_authorized": False,
+        "release_authorized": False,
+        "execution_performed": False,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", required=True)
@@ -226,6 +283,7 @@ def main() -> int:
         raise SystemExit("workflow-run pagination exceeded safety bound")
 
     jobs = []
+    scoped_runs = []
     seen_run_ids = set()
     for run in runs:
         run_id = int(run.get("id") or 0)
@@ -240,6 +298,7 @@ def main() -> int:
         ):
             continue
         seen_run_ids.add(run_id)
+        scoped_runs.append(run)
         run_head = str(run.get("head_sha") or "").lower()
         run_branch = str(run.get("head_branch") or "").strip()
         run_event = str(run.get("event") or "").strip()
@@ -305,6 +364,7 @@ def main() -> int:
         "job_count": len(jobs),
         # Preserve the legacy key so the release-verdict parser remains unchanged.
         "check_runs": jobs,
+        "run_admission_diagnostics": summarize_run_admission(scoped_runs, jobs),
         "source": "github_actions_runs_jobs_api",
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -313,6 +373,9 @@ def main() -> int:
         "EXACT_HEAD_ACTION_JOBS: PASS "
         f"scope={scope_mode} runs={result['workflow_run_count']} jobs={result['job_count']}"
     )
+    for row in result["run_admission_diagnostics"]["rows"]:
+        if row["state"] in {"STARTUP_FAILURE", "NO_JOB_EVIDENCE"}:
+            print("CI_RUN_ADMISSION: " + json.dumps(row, sort_keys=True), file=sys.stderr)
     return 0
 
 
