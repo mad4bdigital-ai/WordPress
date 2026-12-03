@@ -10423,6 +10423,46 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit-integrity.php",
+      "source_blob_sha": "c2b1c16e3534397607315e32a5d2c4e67539ca62",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/audit-checkpoint-snapshot-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing audit evidence and chain integrity controls; no execution or site authorization.",
+      "review_rationale": "Missing, failed or incomplete committed audit snapshots now remain unready; a valid uninitialized chain retains its original behavior.",
+      "execution_note": "New isolated fixture linked for exact-head CI execution; no test execution result or live acceptance asserted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit.php",
+      "source_blob_sha": "22656314e09e55d9369a2d9092d6a8e375f6d3b2",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/audit-checkpoint-snapshot-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing audit evidence and chain integrity controls; no execution or site authorization.",
+      "review_rationale": "Execution checkpoint lookup reobserves the complete audit storage status after verifying the chain; changed heads cannot certify stale lookup evidence. Existing bounds and recovery policy are preserved.",
+      "execution_note": "New isolated fixture linked for exact-head CI execution; no test execution result or live acceptance asserted."
+    },
+    {
       "regression_tests": [
         "tests/native_runtime_diagnostics_contract.py"
       ],

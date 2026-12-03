@@ -452,12 +452,15 @@ final class MAD4B_SCP_Audit {
 			if ( ! in_array( $reason, array( 'execution_checkpoint', 'unified_execution_receipt_committed' ), true ) ) continue;
 			$events[] = $entry;
 		}
+		// A verified newer chain cannot certify a lookup from an older head.
+		$chain_valid = self::verify_chain();
+		$head_consistent = ! empty( $status['head_consistent'] ) && $status === self::storage_status();
 		return array(
 			'contract' => 'mad4b.execution-attempt-audit.v1',
 			'execution_attempt_sha256' => $attempt,
 			'chain' => self::CHAIN,
-			'chain_valid' => self::verify_chain(),
-			'head_consistent' => ! empty( $status['head_consistent'] ),
+			'chain_valid' => $chain_valid,
+			'head_consistent' => $head_consistent,
 			'count' => count( $events ),
 			'scan_bound_reached' => count( $rows ) >= $limit,
 			'events' => $events,
