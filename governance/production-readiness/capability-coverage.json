@@ -31709,8 +31709,7 @@
         "PLATFORM-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/direct-mcp-same-endpoint-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php"
       ],
       "owner_role": "Repository technical source reviewer — CI only; no site or release Owner approval",
       "status": "reviewed_for_ci_only",
@@ -31765,6 +31764,47 @@
       "coverage_reuse_rationale": "Existing exact grant, provider, shared readiness, ticket, context, and execution controls remain binding; no new runtime authority is introduced by this source record.",
       "review_rationale": "Reconstructed the immutable observation-trait extraction and compared the complete current Authorization facade. Only the exact provider argument to current readiness, comment, and bounded denial diagnostic differ. Source regression rejects other byte changes and exercises the existing scoped grant classification fixture. Exact Agent grant, managed-agent readiness, resource constraints, approval tickets and downstream execution checks remain unchanged.",
       "execution_note": "Complete source byte comparison verified against historical Git source; linked regression execution remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php",
+      "source_blob_sha": "6c326a93b7ae0d14da4dc7a24680008009846f62",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php"
+      ],
+      "owner_role": "Repository technical source reviewer — CI only; no site or release Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native ability identity, provider, execution and security controls cover descriptive observations; no grant or production admission.",
+      "review_rationale": "Exact source delta adds optional non-authorizing permission-contract observation from the existing census; no permission callback invocation or new execution path. Inspector fixture exercises canonical descriptor identity, semantic drift, native permission discovery and provider distinctions. Canonical multilane fixture also passed as supplementary evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php",
+      "source_blob_sha": "836340083e609105045dc94bec5ebde2dac37c40",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-principal-gateway-route-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php"
+      ],
+      "owner_role": "Repository technical source reviewer — CI only; no site or release Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native ability identity, provider, execution and security controls cover descriptive observations; no grant or production admission.",
+      "review_rationale": "Exact source delta reuses live inspector evidence for descriptive native principal observation, requiring matching ability identity, declared write classification, verified boundary, non-breakglass lane, explicit provider and empty blocker. Fixtures verify mounted and unmounted lanes, provider denial, unrelated ability, invalid metadata, exact site binding and unchanged schema pins; no authority or recursive describe."
     }
   ],
   "code_change_rules": {
