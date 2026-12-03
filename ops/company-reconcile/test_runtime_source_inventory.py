@@ -1,7 +1,7 @@
 import shutil,subprocess,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,php_tokenizer_prefix,dependency_graph,process_dependency_observation,selective_test_plan
+from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,php_tokenizer_prefix,dependency_graph,process_dependency_observation,selective_test_plan,advisory_test_schedule
 
 class RuntimeInventoryTests(unittest.TestCase):
     def setUp(self):
@@ -201,6 +201,56 @@ subprocess.run(argv)
         plan=selective_test_plan(old,new)
         self.assertEqual(plan['test_candidates'],['test_source.py'])
         self.assertEqual(plan['test_input_change_counts'],{'OBSERVATION_UNAVAILABLE':1})
+
+    def test_dynamic_schedule_uses_matching_timing_history(self):
+        rows=[{'file':'source.py','sha256':'a','role':'source'},
+              {'file':'test_a.py','sha256':'b','role':'test','local_static_imports':['source.py']},
+              {'file':'test_b.py','sha256':'c','role':'test'}]
+        current={'files':rows,'dependency_graph':dependency_graph(rows,'a'*64)}
+        plan={'test_candidates':['test_a.py'],'changed_files':['source.py']}
+        fp=current['dependency_graph']['test_input_fingerprints']
+        history=[{'test':name,'duration_ms':ms,'complete':True,
+                  'observed_input_sha256':fp[name]['observed_input_sha256']}
+                 for name,ms in [('test_a.py',6),('test_a.py',8),('test_b.py',3)]]
+        result=advisory_test_schedule(plan,current,history)
+        self.assertEqual(result['budget_ms'],8)
+        self.assertEqual(result['budget_source'],'longest_observed_estimate')
+        self.assertEqual([b['tests'] for b in result['batches']],[['test_a.py'],['test_b.py']])
+        self.assertTrue(result['full_regression_required'])
+        self.assertFalse(result['result_reuse_authorized'])
+        limited=advisory_test_schedule(plan,current,history,5)
+        self.assertTrue(limited['batches'][0]['over_budget'])
+
+    def test_dynamic_schedule_unknown_duration_requires_measurement(self):
+        rows=[{'file':'test_large.py','sha256':'a','role':'test'},
+              {'file':'test_unknown.py','role':'test'}]
+        current={'files':rows,'dependency_graph':dependency_graph(rows)}
+        result=advisory_test_schedule({'test_candidates':[],'changed_files':[]},current)
+        self.assertIsNone(result['budget_ms'])
+        self.assertEqual(result['budget_source'],'measurement_required')
+        self.assertEqual(result['batches'][0]['tests'],['test_large.py'])
+        self.assertTrue(result['batches'][0]['measurement_required'])
+        self.assertEqual(result['blocked_tests'][0]['test'],'test_unknown.py')
+
+    def test_dynamic_schedule_ignores_stale_or_incomplete_samples(self):
+        rows=[{'file':'test_a.py','sha256':'a','role':'test'}]
+        current={'files':rows,'dependency_graph':dependency_graph(rows,'b'*64)}
+        fp=current['dependency_graph']['test_input_fingerprints']['test_a.py']['observed_input_sha256']
+        plan={'test_candidates':[],'changed_files':[]}
+        history=[{'test':'test_a.py','duration_ms':8,'complete':True,'observed_input_sha256':'a'*64},
+                 {'test':'test_a.py','duration_ms':9,'complete':False,'observed_input_sha256':fp}]
+        result=advisory_test_schedule(plan,current,history)
+        self.assertEqual(result['ignored_timing_sample_count'],2)
+        self.assertEqual(result['measurement_required_count'],1)
+
+    def test_dynamic_schedule_rejects_invalid_timing(self):
+        current={'files':[],'dependency_graph':dependency_graph([])}
+        plan={'test_candidates':[],'changed_files':[]}
+        for value in (False,0,-1):
+            with self.assertRaisesRegex(ValueError,'INVALID_TEST_DURATION_SAMPLE'):
+                advisory_test_schedule(plan,current,[{'test':'test_a.py','duration_ms':value}])
+        with self.assertRaisesRegex(ValueError,'INVALID_TEST_SCHEDULE_BUDGET'):
+            advisory_test_schedule(plan,current,[],0)
 
     def test_plan_unknown_change_requires_review(self):
         old={'files':[],'dependency_graph':dependency_graph([])}

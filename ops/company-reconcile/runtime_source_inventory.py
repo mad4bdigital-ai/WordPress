@@ -335,6 +335,69 @@ def selective_test_plan(previous,current):
             'full_regression_required':True,'selective_test_sufficiency_verified':False,
             'tests_executed':False,'write_admitted':False}
 
+def advisory_test_schedule(plan,current,duration_history=(),budget_ms=None):
+    """Use observed timing history; never invent a duration or waive a test."""
+    if budget_ms is not None and (type(budget_ms) is not int or budget_ms<1):
+        raise ValueError('INVALID_TEST_SCHEDULE_BUDGET')
+    tests={r['file']:r for r in current['files'] if r.get('role')=='test'}
+    affected=set(plan['test_candidates'])
+    changed=set(plan['changed_files'])
+    graph=current['dependency_graph']
+    samples=defaultdict(list);ignored=0
+    for sample in duration_history:
+        if not isinstance(sample,dict):
+            raise ValueError('INVALID_TEST_DURATION_SAMPLE')
+        name=sample.get('test');value=sample.get('duration_ms')
+        if not isinstance(name,str) or type(value) is not int or value<1:
+            raise ValueError('INVALID_TEST_DURATION_SAMPLE')
+        fingerprint=graph.get('test_input_fingerprints',{}).get(name,{}).get('observed_input_sha256')
+        if (name not in tests or not fingerprint or sample.get('observed_input_sha256')!=fingerprint
+                or sample.get('complete') is not True):
+            ignored+=1;continue
+        samples[name].append(value)
+    # Upper median of matching measurements, not a constant fallback.
+    estimates={name:sorted(values)[len(values)//2] for name,values in samples.items()}
+    budget_source='explicit_time_budget' if budget_ms is not None else 'longest_observed_estimate'
+    if budget_ms is None:
+        budget_ms=max(estimates.values(),default=None)
+        if budget_ms is None:budget_source='measurement_required'
+    rows=[]
+    for name,row in sorted(tests.items()):
+        inputs={name,*graph['impact'].get(name,{}).get('dependencies',[])}
+        rows.append({'test':name,'affected_candidate':name in affected,
+                     'changed_input_count':len(inputs&changed),
+                     'estimated_duration_ms':estimates.get(name),
+                     'matching_sample_count':len(samples[name]),
+                     'source_observed':bool(row.get('sha256'))})
+    rows.sort(key=lambda r:(not r['affected_candidate'],-r['changed_input_count'],
+                            r['estimated_duration_ms'] is not None,
+                            r['estimated_duration_ms'] or 0,r['test']))
+    batches=[];blocked=[]
+    for row in rows:
+        if not row['source_observed']:
+            blocked.append(row);continue
+        cost=row['estimated_duration_ms']
+        if cost is None:
+            batches.append({'tests':[row['test']],'estimated_duration_ms':None,
+                            'over_budget':None,'measurement_required':True})
+            continue
+        if (not batches or batches[-1]['measurement_required'] or
+                batches[-1]['estimated_duration_ms']+cost>budget_ms):
+            batches.append({'tests':[],'estimated_duration_ms':0,'measurement_required':False})
+        batch=batches[-1]
+        batch['tests'].append(row['test'])
+        batch['estimated_duration_ms']+=cost
+        batch['over_budget']=batch['estimated_duration_ms']>budget_ms
+    return {'contract':'mad4b.advisory-test-schedule.v1','budget_ms':budget_ms,
+            'budget_source':budget_source,'test_count':len(rows),
+            'ordered_tests':rows,'batches':batches,'blocked_tests':blocked,
+            'ignored_timing_sample_count':ignored,
+            'measurement_required_count':sum(b['measurement_required'] for b in batches),
+            'full_regression_required':True,'resource_capacity_verified':False,
+            'duration_estimates_verified':False,'tests_executed':False,
+            'result_reuse_authorized':False,'authorizing':False}
+
+
 def source_role(name):
     return 'test' if name.startswith('test_') or name.endswith(('_test.py','_test.php')) else 'source'
 
@@ -597,6 +660,8 @@ def main():
     parser.add_argument('--additional-source',nargs=3,action='append',default=[],metavar=('LABEL','REPO','HEAD'))
     parser.add_argument('--baseline',type=Path,help='Previous full observation for advisory test planning')
     parser.add_argument('--test-environment-sha256',help='External advisory environment digest; not verified by this tool')
+    parser.add_argument('--schedule-budget-ms',type=int,help='Advisory batch time budget; requires --baseline')
+    parser.add_argument('--test-duration-history',type=Path,help='JSON list of completed fingerprint-bound timing observations')
     parser.add_argument('--summary',action='store_true')
     args=parser.parse_args()
     report=observe(args.runtime_root,args.repo,args.head,args.additional_source,args.test_environment_sha256)
@@ -605,6 +670,12 @@ def main():
         if previous.get('contract')!=report['contract']:
             raise ValueError('BASELINE_CONTRACT_MISMATCH')
         report['selective_test_plan']=selective_test_plan(previous,report)
+    if args.baseline:
+        history=json.loads(args.test_duration_history.read_text()) if args.test_duration_history else []
+        if not isinstance(history,list):raise ValueError('INVALID_TEST_DURATION_HISTORY')
+        report['advisory_test_schedule']=advisory_test_schedule(report['selective_test_plan'],report,history,args.schedule_budget_ms)
+    elif args.schedule_budget_ms is not None or args.test_duration_history:
+        parser.error('test scheduling requires --baseline')
     if args.summary:
         report.pop('files')
         report['dependency_graph'].pop('impact')
