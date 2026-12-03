@@ -126,6 +126,65 @@ def php_dependency_observation(data,local_files):
         rows.append(row)
     return rows
 
+PROCESS_CALLS={'subprocess.run','subprocess.Popen','subprocess.check_output',
+               'subprocess.check_call','subprocess.call','os.system','os.popen'}
+INTERPRETERS={'python':'python','python3':'python','php':'php','bash':'shell','sh':'shell','wp':'wpcli'}
+
+def process_dependency_observation(data,local_files):
+    """Classify direct argv syntax only; never retain or execute command text."""
+    rows=[]
+    for node in ast.walk(ast.parse(data)):
+        if not isinstance(node,ast.Call):continue
+        call=ast.unparse(node.func)
+        if call not in PROCESS_CALLS:continue
+        row={'call':call,'line':node.lineno,'state':'unresolved_process_expression'}
+        arg=node.args[0] if node.args else next((k.value for k in node.keywords if k.arg=='args'),None)
+        if call in {'os.system','os.popen'} or any(k.arg=='shell' and not
+            (isinstance(k.value,ast.Constant) and k.value.value is False) for k in node.keywords):
+            row['state']='shell_expression_unresolved'
+        elif isinstance(arg,(ast.List,ast.Tuple)) and arg.elts:
+            first=arg.elts[0]
+            executable=first.value if isinstance(first,ast.Constant) and isinstance(first.value,str) else None
+            if ast.unparse(first)=='sys.executable':executable='python3'
+            kind=INTERPRETERS.get(executable)
+            if kind:
+                row.update(interpreter=kind,state='interpreter_observed_target_unresolved')
+                # A literal relative filename is only a candidate, not proof
+                # of CWD, interpreter identity or actual execution.
+                target=arg.elts[1] if len(arg.elts)>1 else None
+                if isinstance(target,ast.Constant) and isinstance(target.value,str):
+                    name=target.value
+                    suffix={'python':'.py','php':'.php','shell':'.sh'}.get(kind)
+                    if suffix and name.endswith(suffix) and Path(name).name==name:
+                        row['state']='local_argv_candidate' if name in local_files else 'local_argv_target_unobserved'
+                        if name in local_files:row['local_file']=name
+            elif executable is not None:row['state']='other_executable_observed'
+        rows.append(row)
+    return sorted(rows,key=lambda row:(row['line'],row['call']))
+
+def selective_test_plan(previous,current):
+    """Use both graphs so deleting an edge cannot conceal old consumers."""
+    old={r['file']:r for r in previous['files']}
+    new={r['file']:r for r in current['files']}
+    changed=sorted(n for n in old.keys()|new.keys()
+                   if n not in old or n not in new or
+                   old[n].get('sha256')!=new[n].get('sha256') or
+                   not new[n].get('sha256'))
+    tests=set();uncovered=[];removed_tests=set()
+    for name in changed:
+        candidates=set()
+        for report in (previous,current):
+            candidates.update(report['dependency_graph']['impact'].get(name,{}).get('test_candidates',[]))
+        available={t for t in candidates if t in new and new[t].get('sha256') and new[t]['role']=='test'}
+        tests.update(available);removed_tests.update(candidates-new.keys())
+        if not available:uncovered.append(name)
+    return {'changed_files':changed,'test_candidates':sorted(tests),
+            'removed_test_candidates':sorted(removed_tests),'changes_without_test_candidate':uncovered,
+            'baseline_atomic_snapshot_verified':previous.get('atomic_snapshot_verified') is True,
+            'current_atomic_snapshot_verified':current.get('atomic_snapshot_verified') is True,
+            'full_regression_required':True,'selective_test_sufficiency_verified':False,
+            'tests_executed':False,'write_admitted':False}
+
 def dependency_graph(rows):
     """Observed local edges only; reverse traversal is cycle-safe."""
     nodes={r['file']:r for r in rows if 'sha256' in r}
@@ -137,6 +196,8 @@ def dependency_graph(rows):
                        if x['state']=='local_literal_candidate')
         targets.update(x['local_file'] for x in row.get('php_dependency_observations',[])
                        if x['state']=='local_directory_candidate')
+        targets.update(x['local_file'] for x in row.get('process_dependency_observations',[])
+                       if x['state']=='local_argv_candidate')
         for target in targets & nodes.keys():
             forward[name].add(target);reverse[target].add(name)
     def closure(seed,edges):
@@ -195,6 +256,7 @@ def observe(root,repo,head,additional_sources=()):
             try:
                 row['local_static_imports']=static_imports(data,modules)
                 row['dynamic_import_observations']=dynamic_import_observation(data,modules)
+                row['process_dependency_observations']=process_dependency_observation(data,set(inventory))
                 row['dependency_state']='python_static_imports_only'
             except (SyntaxError,ValueError,UnicodeError):
                 row['dependency_state']='parse_failed'
@@ -211,8 +273,11 @@ def observe(root,repo,head,additional_sources=()):
         if 'sha256' in row:duplicate_groups[row['sha256']].append(row['file'])
     dynamic=[item for row in rows for item in row.get('dynamic_import_observations',[])]
     graph=dependency_graph(rows)
+    process_rows=[item for row in rows for item in row.get('process_dependency_observations',[])]
     php_rows=[item for row in rows for item in row.get('php_dependency_observations',[])]
     return {'contract':'mad4b.reconciliation-runtime-source-observation.v1',
+            'process_dependency_counts':dict(Counter(item['state'] for item in process_rows)),
+            'process_interpreter_counts':dict(Counter(item['interpreter'] for item in process_rows if 'interpreter' in item)),
             'php_dependency_counts':dict(Counter(item['state'] for item in php_rows)),
             'dependency_graph':graph,
             'git_head':head,'scope':'top_level_code_and_tests_multiple_repositories' if additional_sources else 'top_level_code_and_tests_single_repository',
@@ -238,9 +303,15 @@ def main():
     parser.add_argument('--repo',type=Path,required=True)
     parser.add_argument('--head',required=True)
     parser.add_argument('--additional-source',nargs=3,action='append',default=[],metavar=('LABEL','REPO','HEAD'))
+    parser.add_argument('--baseline',type=Path,help='Previous full observation for advisory test planning')
     parser.add_argument('--summary',action='store_true')
     args=parser.parse_args()
     report=observe(args.runtime_root,args.repo,args.head,args.additional_source)
+    if args.baseline:
+        previous=json.loads(args.baseline.read_text())
+        if previous.get('contract')!=report['contract']:
+            raise ValueError('BASELINE_CONTRACT_MISMATCH')
+        report['selective_test_plan']=selective_test_plan(previous,report)
     if args.summary:
         report.pop('files')
         report['dependency_graph'].pop('impact')

@@ -1,6 +1,6 @@
 import shutil,subprocess,tempfile,unittest
 from pathlib import Path
-from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,dependency_graph
+from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,dependency_graph,process_dependency_observation,selective_test_plan
 
 class RuntimeInventoryTests(unittest.TestCase):
     def setUp(self):
@@ -97,3 +97,38 @@ class RuntimeInventoryTests(unittest.TestCase):
         report=observe(self.runtime,self.repo,self.head)
         self.assertEqual(report['php_dependency_counts'],{'local_directory_candidate':1})
         self.assertEqual(report['dependency_graph']['impact']['local.php']['test_candidates'],['test_local.php'])
+
+    def test_process_syntax_only(self):
+        data=b"""subprocess.run(['php','local.php'])
+subprocess.run([sys.executable,'local.py'])
+subprocess.run(['wp','eval-file','local.php'])
+subprocess.run(['php','local.php'],shell=True)
+subprocess.run(['php','/elsewhere/local.php'])
+subprocess.run(argv)
+"""
+        rows=process_dependency_observation(data,{'local.php','local.py'})
+        self.assertEqual([r['state'] for r in rows],['local_argv_candidate','local_argv_candidate','interpreter_observed_target_unresolved','shell_expression_unresolved','interpreter_observed_target_unresolved','unresolved_process_expression'])
+        self.assertNotIn('/elsewhere',str(rows))
+    def test_process_graph_edge(self):
+        (self.runtime/'local.php').write_text('<?php echo 1;')
+        (self.runtime/'test_local.py').write_text("subprocess.run(['php','local.php'])")
+        report=observe(self.runtime,self.repo,self.head)
+        self.assertEqual(report['dependency_graph']['impact']['local.php']['test_candidates'],['test_local.py'])
+    def test_plan_preserves_previous_consumers_and_deleted_tests(self):
+        def report(rows):
+            return {'files':rows,'dependency_graph':dependency_graph(rows)}
+        source={'file':'a.py','sha256':'a','role':'source'}
+        test={'file':'test_a.py','sha256':'b','role':'test','local_static_imports':['a.py']}
+        old=report([source,test,dict(test,file='test_removed.py')])
+        new=report([dict(source,sha256='c'),dict(test,sha256='d',local_static_imports=[])])
+        plan=selective_test_plan(old,new)
+        self.assertEqual(plan['test_candidates'],['test_a.py'])
+        self.assertEqual(plan['removed_test_candidates'],['test_removed.py'])
+        self.assertTrue(plan['full_regression_required'])
+        self.assertFalse(plan['tests_executed'])
+    def test_plan_unknown_change_requires_review(self):
+        old={'files':[],'dependency_graph':dependency_graph([])}
+        rows=[{'file':'unknown.py','role':'source','state':'file_unobserved'}]
+        plan=selective_test_plan(old,{'files':rows,'dependency_graph':dependency_graph(rows)})
+        self.assertEqual(plan['changes_without_test_candidate'],['unknown.py'])
+        self.assertFalse(plan['selective_test_sufficiency_verified'])
