@@ -59,6 +59,28 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         }
         return $rows;
     }
+    /** Independent compatibility owners, without changing runtime mode or
+     * invoking the ordered MU router. Leave any existing owner untouched. */
+    private static function compatibility_module(string $relative,array $symbols,string $event,bool $filter=false): string {
+        $present=count(array_filter($symbols,'function_exists'));
+        if($present===count($symbols))return 'existing_owner';
+        if($present!==0)return 'partial_existing_owner';
+        if(did_action($event)||($filter&&function_exists('did_filter')&&did_filter($event)))return 'registration_already_completed';
+        $path=dirname(__DIR__).'/'.$relative;
+        if(!is_file($path)||!is_readable($path))return 'file_missing';
+        require_once $path;
+        return count(array_filter($symbols,'function_exists'))===count($symbols)?'loaded':'symbol_missing_after_load';
+    }
+    public static function boot_compatibility_helpers(): void {
+        self::$results['admin_jquery_dependencies']=self::compatibility_module(
+            'modules/services/fix-jquery-ui-core-admin.php',
+            ['tk_fix_jquery_ui_core_admin_enqueue'],'admin_enqueue_scripts');
+        self::$results['term_tree_macros']=function_exists('jet_engine')?self::compatibility_module(
+            'modules/presentation/jetengine-term-tree-macros.php',
+            ['term_tree_get_queried_term','term_tree_get_ancestors','queried_term_parent_id_cb',
+             'queried_term_ancestors_ids_cb','queried_term_ancestors_names_cb','queried_term_root_id_cb'],
+            'jet-engine/listings/macros-list',true):'dependency_missing';
+    }
     private static function social_rail(): string {
         // A legacy MU owner may already have registered this same class.
         if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';

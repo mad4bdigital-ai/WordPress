@@ -9,7 +9,7 @@ $GLOBALS['hooks']=[]; $GLOBALS['fired']=false;
 function add_action($h,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$h][$priority][]=$cb;}
 function add_filter($h,$cb,$priority=10,$args=1){add_action($h,$cb,$priority,$args);}
 function did_action($h){return (int)$GLOBALS['fired'];}
-function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}
+if($case!=='native-compat-no-jetengine'){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
 function __($s,$d=''){return $s;}
 if($case==='navigation'){
  function service_channel_allowed($a,$b){return false;}
@@ -26,6 +26,42 @@ if($case==='navigation-query-collision'){function product_navigation_custom_quer
 
 if(in_array($case,['late','destinations_late'],true))$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
+if(str_starts_with($case,'native-compat-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ function is_admin(){return true;}
+ function wp_script_is($h,$s){return in_array($h,['jquery-ui-core','wp-pointer','wp-i18n'],true)&&$s==='registered';}
+ function wp_style_is($h,$s){return $h==='wp-pointer'&&$s==='registered';}
+ function wp_enqueue_script($h){$GLOBALS['enqueued_scripts'][]=$h;}
+ function wp_enqueue_style($h){$GLOBALS['enqueued_styles'][]=$h;}
+ function did_filter($h){return (int)($GLOBALS['filter_fired']??false);}
+ function is_wp_error($x){return false;}
+ function esc_html($x){return htmlspecialchars($x,ENT_QUOTES);}
+ class WP_Term{public function __construct(public int $term_id,public int $parent,public string $name,public string $taxonomy='destinations'){}}
+ $GLOBALS['term_fixture']=[1=>new WP_Term(1,0,'Egypt'),2=>new WP_Term(2,1,'Aswan & region'),3=>new WP_Term(3,2,'Aswan')];
+ function get_queried_object(){return $GLOBALS['term_fixture'][3];}
+ function get_term($id,$taxonomy){return $GLOBALS['term_fixture'][$id]??null;}
+ if($case==='native-compat-existing'){
+  require $root.'/modules/services/fix-jquery-ui-core-admin.php';
+  require $root.'/modules/presentation/jetengine-term-tree-macros.php';
+ }
+ if($case==='native-compat-partial'){function term_tree_get_queried_term(){return null;}}
+ if($case==='native-compat-late'){$GLOBALS['fired']=true;$GLOBALS['filter_fired']=true;}
+ require $root.'/mad4b-platform.php';
+ $cb=[MAD4B_Native_Presentation_Loader_V1::class,'boot_compatibility_helpers'];
+ if(count(array_filter($GLOBALS['hooks']['plugins_loaded'][8]??[],static fn($x)=>$x===$cb))!==1)throw new RuntimeException('bootstrap wiring');
+ $cb();$status=MAD4B_Native_Presentation_Loader_V1::status();
+ $expected=match($case){'native-compat-existing'=>'existing_owner','native-compat-late'=>'registration_already_completed',default=>'loaded'};
+ if($status['admin_jquery_dependencies']!==$expected)throw new RuntimeException('jquery owner');
+ $macroExpected=match($case){'native-compat-partial'=>'partial_existing_owner','native-compat-no-jetengine'=>'dependency_missing',default=>$expected};
+ if($status['term_tree_macros']!==$macroExpected)throw new RuntimeException('macro owner');
+ $admin=in_array($expected,['loaded','existing_owner'],true);$macros=in_array($macroExpected,['loaded','existing_owner'],true);
+ if(count($GLOBALS['hooks']['admin_enqueue_scripts'][1]??[])!==(int)$admin||count($GLOBALS['hooks']['jet-engine/listings/macros-list'][20]??[])!==(int)$macros)throw new RuntimeException('hook ownership count');
+ if($admin){tk_fix_jquery_ui_core_admin_enqueue();if($GLOBALS['enqueued_scripts']!==['jquery-ui-core','wp-i18n','wp-pointer']||$GLOBALS['enqueued_styles']!==['wp-pointer'])throw new RuntimeException('admin assets');}
+ if($macros){$f=$GLOBALS['hooks']['jet-engine/listings/macros-list'][20][0];$m=$f(['existing'=>1]);if(count($m)!==5||$m['existing']!==1||queried_term_parent_id_cb()!=='2'||queried_term_root_id_cb()!=='1'||queried_term_ancestors_ids_cb()!=='2,1'||queried_term_ancestors_names_cb()!=='Aswan &amp; region > Egypt')throw new RuntimeException('term macro parity');}
+ $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks'])throw new RuntimeException('duplicate registration');
+ if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new RuntimeException('mode changed');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
 if(str_starts_with($case,'native-brand-')){
  function is_admin(){return false;}
  define('WP_PLUGIN_DIR',dirname($root));
