@@ -165,6 +165,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_cache_lifecycle_forward_source_v22.py' -q
           php ops/cache-lifecycle-rate-404-20261116/tests/test-rate-routing.php wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php
           php tests/cache-lifecycle-forward-source-v22.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php
           # Tours.dev canonical Adaptive source; Wayfatours remains on
           # a separately reviewed 2-file release HOLD (no auto-deploy).
           python3 -m unittest discover -s tests -p 'test_adaptive_asset_canonical_source_parity.py' -q
