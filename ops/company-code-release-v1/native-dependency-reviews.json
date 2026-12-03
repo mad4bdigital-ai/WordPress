@@ -1,0 +1,16 @@
+{
+  "365d98e9c7b4e6da46e404651987f14ea7a5e5e4e54fcda00dc7ebfd11a47395": {
+    "scope": "web_only",
+    "reason": "Frontend archive-only request-local script registry replacement. Native destination taxonomy and JetSmartFilters provider are checked; no persistent database mutation or CLI authorization is introduced.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php"
+    ]
+  },
+  "9f1d50a477d38a4a8a63787fc3b72a6dc0d19906505bef13e44d588c3b9fc22f": {
+    "scope": "web_only",
+    "reason": "Closure within persist_modes is reached through existing manage_options, exact revision, source-owned CAS lease and append-only audit checks. Remote entry retains ticket, OAuth and site binding. No userless CLI path or permission change is admitted.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+    ]
+  }
+}

@@ -354,6 +354,7 @@ def main():
     parser.add_argument('--schema-evidence',action='append',default=[],metavar='KIND=FILE')
     parser.add_argument('--option-bundle',type=Path)
     parser.add_argument('--option-policy',type=Path)
+    parser.add_argument('--native-dependency-bundle',type=Path,help='Attach a scoped native-owner dependency observation; planning only')
     outputs=parser.add_mutually_exclusive_group()
     outputs.add_argument('--summary',action='store_true',help='Project metadata counts from the resulting unified review; never a live operation catalog')
     outputs.add_argument('--host-observation',action='store_true',help='Prepare host evidence event from the completed live review; no publication')
@@ -362,6 +363,12 @@ def main():
     selector.add_argument('--all-environments',action='store_true')
     parser.add_argument('--environment',choices=('staging','production'))
     args=parser.parse_args()
+    if args.native_dependency_bundle and (args.all_environments or args.host_observation or not args.company or not args.environment):
+        parser.error('native dependency bundle requires exact company/environment and no publication')
+    def with_dependencies(result):
+        if not args.native_dependency_bundle:return result
+        from dependency_plan import attach_native_dependency_plan
+        return attach_native_dependency_plan(result,args.company+':'+args.environment,json.loads(args.native_dependency_bundle.read_text()))
     if args.archive:
         if args.preflight or args.all_environments or args.host_observation or not args.company or not args.environment:
             parser.error('archive mode requires exact company/environment only')
@@ -376,6 +383,7 @@ def main():
         if not evidence:parser.error('at least one original schema evidence channel required')
         def load(path):return json.loads(path.read_text()) if path else None
         result=enrich_archive(load(args.archive),args.company+':'+args.environment,evidence,load(args.option_bundle),load(args.option_policy))
+        result=with_dependencies(result)
         print(json.dumps(evidence_summary(result) if args.summary else result,sort_keys=True))
         return
     if not args.preflight or args.schema_evidence or args.option_bundle or args.option_policy:
@@ -398,6 +406,6 @@ def main():
         if key not in registry or key==SOURCE:raise ValueError('EXACT_REGISTERED_TARGET_REQUIRED')
         reports,coverage=observe_fleet(registry,[key])
     if source_observation()!=before:raise ValueError('SOURCE_CHANGED_DURING_RESOURCE_REVIEW')
-    result=combine(before['development_head'],registry,reports,code,coverage)
+    result=with_dependencies(combine(before['development_head'],registry,reports,code,coverage))
     print(json.dumps(output_review(result,registry,args.host_observation,args.summary),sort_keys=True))
 if __name__=='__main__':main()

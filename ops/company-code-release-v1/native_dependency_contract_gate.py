@@ -200,6 +200,44 @@ def classify(base, head, reviews, tracked_tests):
                      "classes": p["classes"], "state": state, "runtime_certified": False})
     return rows
 
+
+def verify_review_tests(repo, head, rows, reviews, runner=subprocess.run):
+    """Execute declared hermetic PHP fixtures on the exact checked-out source.
+
+    The workflow has read-only token permissions and no deployment secrets.
+    This is test evidence, not proof that a declaration covers every branch.
+    Unsupported test formats fail closed; no shell or caller-supplied command.
+    """
+    if git(repo, "rev-parse", "HEAD").decode().strip() != head:
+        raise ValueError("REVIEW_TEST_HEAD_MISMATCH")
+    results = {}
+    for row in rows:
+        if row["state"] != "declared_review_evidence":
+            continue
+        for path in reviews[row["signature"]]["tests"]:
+            if path in results:
+                continue
+            fixture = repo / path
+            expected = git(repo, "show", head + ":" + path)
+            if (fixture.suffix != ".php" or fixture.is_symlink()
+                    or not fixture.is_file() or fixture.read_bytes() != expected):
+                results[path] = {"passed": False, "reason": "UNSUPPORTED_OR_CHANGED_FIXTURE"}
+                continue
+            try:
+                result = runner(["php", str(fixture)], cwd=repo, capture_output=True,
+                                timeout=120, check=False)
+                results[path] = {"passed": result.returncode == 0,
+                                 "fixture_sha256": hashlib.sha256(expected).hexdigest(),
+                                 "exit_code": result.returncode}
+            except (OSError, subprocess.SubprocessError) as exc:
+                results[path] = {"passed": False, "reason": type(exc).__name__}
+    for row in rows:
+        if row["state"] == "declared_review_evidence":
+            required = reviews[row["signature"]]["tests"]
+            row["state"] = ("review_fixture_passed" if all(results.get(x, {}).get("passed") is True for x in required)
+                            else "review_fixture_failed")
+    return results
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--repo", type=Path, required=True)
@@ -227,14 +265,15 @@ def main():
             raise ValueError("INVALID_REVIEW_REGISTRY")
     tests = {f for f in tracked if ("/tests/" in f or f.startswith("tests/")) and f.endswith((".py", ".php", ".sh", ".mjs", ".js"))}
     review = classify(base, head, reviews, tests)
+    test_results = verify_review_tests(repo, a.head, review, reviews)
     counts = dict(collections.Counter(r["state"] for r in review))
     gap_count = len(base["gaps"])+len(head["gaps"])
-    blocked = bool(gap_count or counts.get("new_dependency_review_required"))
+    blocked = bool(gap_count or counts.get("new_dependency_review_required") or counts.get("review_fixture_failed"))
     out = {"contract": SCHEMA, "base_commit": a.base, "head_commit": a.head,
            "base_files": len(base["files"]), "head_files": len(head["files"]),
            "source_extraction_complete": not gap_count, "gaps": base["gaps"]+head["gaps"],
            "dependency_classes": dict(collections.Counter(c for p in head["profiles"] for c in p["classes"])),
-           "review_counts": counts, "review": review, "head_source_files": head["files"],
+           "review_counts": counts, "review": review, "review_test_results": test_results, "head_source_files": head["files"],
            "dependency_profiles": head["profiles"], "worker_stats": workers.stats,
            "gate_pass": not blocked, "runtime_certified": False, "live_evidence_attached": False,
            "authorizing": False, "mutation_performed": False}

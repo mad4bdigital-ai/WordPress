@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from native_dependency_contract_gate import profile, classify
+from native_dependency_contract_gate import profile, classify, verify_review_tests
 
 def extract(source):
     return json.loads(subprocess.check_output(
@@ -58,6 +58,32 @@ class DependencyGateTests(unittest.TestCase):
         p = packet("<?php function f($id){ if(current_user_can('edit_post',$id)) update_post_meta($id,'x',1); }",
                    "wp-content/plugins/example/tests/fixture.php")
         self.assertFalse(classify({"profiles":[]},p,{},set()))
+
+    def test_declared_fixture_execution_is_required(self):
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.check_call(["git","init","-q",str(root)])
+            (root/"tests").mkdir()
+            f=root/"tests"/"native.php"
+            f.write_text("<?php exit(0);")
+            subprocess.check_call(["git","-C",str(root),"add","."])
+            subprocess.check_call(["git","-C",str(root),"-c","user.name=fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture"])
+            head=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"]).decode().strip()
+            reviews={"example":{"tests":["tests/native.php"]}}
+            def rows():
+                return [{"signature":"example","state":"declared_review_evidence"}]
+            r=rows()
+            verify_review_tests(root,head,r,reviews,lambda *a,**k:SimpleNamespace(returncode=1))
+            self.assertEqual(r[0]["state"],"review_fixture_failed")
+            r=rows()
+            verify_review_tests(root,head,r,reviews)
+            self.assertEqual(r[0]["state"],"review_fixture_passed")
+            f.write_text("<?php exit(1);")
+            r=rows()
+            verify_review_tests(root,head,r,reviews)
+            self.assertEqual(r[0]["state"],"review_fixture_failed")
 
 if __name__ == "__main__":
     unittest.main()
