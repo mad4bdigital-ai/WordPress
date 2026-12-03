@@ -2289,6 +2289,41 @@ try{
    check($epochOutcome->invoke(null,$claim,$beforeSample,$afterSample,$badEpoch)['state']==='EPOCH_OUTCOME_UNRESOLVED','wrong restore epoch denied '.$mode);
   }finally{$wpdb=$writerDb;}
  }
+ // Synthetic checkpoint through the original writer; no admitted execution.
+ require_once '/package/includes/class-mad4b-scp-execution-evidence-policy.php';
+ require_once '/package/includes/class-mad4b-scp-authorization.php';
+ $checkpointReview=new ReflectionMethod($genOwner,'observe_checkpoint_bound_option_outcome');
+ $fixtureAbility='mad4b/fixture-option-outcome';
+ $fixtureAttempt=['ability'=>$fixtureAbility,'provider'=>'core','request_id'=>'fixture-option-checkpoint',
+  'target_fingerprint'=>hash('sha256',$sourceKey),'policy_decision_sha256'=>hash('sha256','fixture-only')];
+ $materialHash=hash('sha256',serialize([$claim,$beforeSample,$afterSample,$epochWitness]));
+ $checkpoint=MAD4B_SCP_Authorization::execution_checkpoint($fixtureAttempt,'provider_returned',['native_outcome_material_sha256'=>$materialHash]);
+ check(is_array($checkpoint)&&!$checkpoint['authorizing'],'original checkpoint writer records synthetic witness');
+ $attemptId=$checkpoint['execution_attempt_sha256'];
+ $wpdb=$observerDb;
+ try{
+  $readCheckpoint=static fn()=>$checkpointReview->invoke(null,$attemptId,$fixtureAbility,$claim,$beforeSample,$afterSample,$epochWitness);
+  $observed=$readCheckpoint();
+  check($observed['state']==='POSTIMAGE_OBSERVED'&&$observed['local_checkpoint_matched']&&!$observed['operation_provenance_verified']&&!$observed['external_anchor_verified']&&!$observed['replay_allowed'],'local checkpoint binds exact observed outcome without grant');
+  check($readCheckpoint()===$observed,'checkpoint witness stable across reads');
+  check($checkpointReview->invoke(null,str_repeat('0',64),$fixtureAbility,$claim,$beforeSample,$afterSample,$epochWitness)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','unknown attempt denied');
+  $bad=$beforeSample;$bad['sha256']=str_repeat('a',64);
+  check($checkpointReview->invoke(null,$attemptId,$fixtureAbility,$claim,$bad,$afterSample,$epochWitness)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','substituted before witness denied');
+  check($checkpointReview->invoke(null,$attemptId,'mad4b/other',$claim,$beforeSample,$afterSample,$epochWitness)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','wrong ability denied');
+  $events=MAD4B_SCP_Audit::execution_checkpoint_events($attemptId,50);
+  check($events['count']===1&&!$events['scan_bound_reached'],'exact checkpoint lookup within scan bound');
+  check(MAD4B_SCP_Audit::execution_checkpoint_events($attemptId,1)['scan_bound_reached'],'raw query limit explicitly reported');
+  $entry=$events['events'][0];$auditTable=MAD4B_SCP_Schema::tables()['audit_events'];
+  $rawAudit=$wpdb->get_var($wpdb->prepare("SELECT summary_json FROM {$auditTable} WHERE event_id=%s",$entry['event_id']));
+  $bad=json_decode($rawAudit,true);$bad['native_outcome_material_sha256']=str_repeat('f',64);
+  check($wpdb->update($auditTable,['summary_json'=>wp_json_encode($bad,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)],['event_id'=>$entry['event_id']])===1,'isolated audit drift injected');
+  try{check($readCheckpoint()['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','altered audit chain cannot bind evidence');}
+  finally{$wpdb->update($auditTable,['summary_json'=>$rawAudit],['event_id'=>$entry['event_id']]);}
+  check($readCheckpoint()===$observed,'restored audit bytes recover exact local review');
+  $duplicate=MAD4B_SCP_Authorization::execution_checkpoint($fixtureAttempt,'provider_returned',['native_outcome_material_sha256'=>$materialHash]);
+  check(is_array($duplicate)&&$duplicate['execution_attempt_sha256']===$attemptId,'duplicate checkpoint fixture recorded');
+  check($readCheckpoint()['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','ambiguous provider returned checkpoint denied');
+ }finally{$wpdb=$writerDb;}
  $wpdb=$observerDb;
  try{
   $bad=$afterSample;$bad['route_keys']=[];

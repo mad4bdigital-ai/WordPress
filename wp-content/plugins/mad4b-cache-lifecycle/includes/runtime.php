@@ -943,6 +943,31 @@ final class MAD4B_Cache_Lifecycle_V1 {
   return array_replace($review,['epoch_material_sha256'=>hash('sha256',serialize($current)),
    'witness_sha256'=>hash('sha256',serialize([$current,$review])),'operation_provenance_verified'=>false]);
  }
+ /** Join the exact locally recorded checkpoint material to the current
+  * physical review. A local audit hash is not independent authority.
+  */
+ private static function observe_checkpoint_bound_option_outcome(string $attempt,string $ability,array $claim,array $before,array $after,array $epoch):array {
+  $out=['state'=>'CHECKPOINT_OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false,'provider_postcondition_certified'=>false,'operation_provenance_verified'=>false];
+  $audit='MAD4B_SCP_Audit';
+  if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{64}$/D',$attempt)||
+     !preg_match('~^[a-z0-9_-]+/[a-z0-9_-]+$~D',$ability)||strlen($ability)>191||
+     !is_callable([$audit,'observe_verified_chain_head'])||!is_callable([$audit,'execution_checkpoint_events']))return $out;
+  $head=$audit::observe_verified_chain_head();
+  if(($head['state']??null)!=='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED')return $out;
+  $lookup=$audit::execution_checkpoint_events($attempt,50);
+  if(is_wp_error($lookup)||empty($lookup['chain_valid'])||empty($lookup['head_consistent'])||($lookup['scan_bound_reached']??true)||$lookup['count']>=50)return $out;
+  $matches=array_values(array_filter($lookup['events'],static fn($event)=>($event['summary']['reason_code']??null)==='execution_checkpoint'&&($event['summary']['crash_point']??null)==='provider_returned'));
+  if(count($matches)!==1)return $out;
+  $entry=$matches[0];$summary=$entry['summary'];
+  $material=hash('sha256',serialize([$claim,$before,$after,$epoch]));
+  if($entry['ability']!=='mad4b/authorization:'.$ability||$entry['status']!=='execution_checkpoint'||
+     ($summary['ability']??null)!==$ability||($summary['native_outcome_material_sha256']??null)!==$material)return $out;
+  $review=self::observe_epoch_bound_option_outcome($claim,$before,$after,$epoch);
+  if($review['state']==='EPOCH_OUTCOME_UNRESOLVED'||$head!==$audit::observe_verified_chain_head()||
+     $lookup!==$audit::execution_checkpoint_events($attempt,50))return $out;
+  return array_replace($review,['local_checkpoint_matched'=>true,'execution_attempt_sha256'=>$attempt,'audit_event_sha256'=>$entry['entry_hash'],
+   'external_anchor_verified'=>false,'witness_sha256'=>hash('sha256',serialize([$review,$attempt,$entry['entry_hash']]))]);
+ }
  /** Private term participant; no new native writer or delivery admission. */
  private static function persist_owned_term_intents(array $lease,array $intents,int $termId,array $expected):bool {
   $guard='MAD4B_SCP_Database_Transaction_Guard';

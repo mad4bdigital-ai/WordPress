@@ -440,7 +440,7 @@ final class MAD4B_SCP_Audit {
 			),
 			ARRAY_A
 		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		if ( ! is_array( $rows ) ) return new WP_Error( 'mad4b_execution_attempt_audit_lookup_failed', 'Execution attempt audit lookup failed.', array( 'db_error' => $wpdb->last_error ) );
+		if ( $wpdb->last_error || ! is_array( $rows ) ) return new WP_Error( 'mad4b_execution_attempt_audit_lookup_failed', 'Execution attempt audit lookup failed.', array( 'db_error' => $wpdb->last_error ) );
 		$rows = array_reverse( $rows );
 		$events = array();
 		foreach ( $rows as $row ) {
@@ -459,6 +459,7 @@ final class MAD4B_SCP_Audit {
 			'chain_valid' => self::verify_chain(),
 			'head_consistent' => ! empty( $status['head_consistent'] ),
 			'count' => count( $events ),
+			'scan_bound_reached' => count( $rows ) >= $limit,
 			'events' => $events,
 			'read_only' => true,
 			'mutation_performed' => false,
