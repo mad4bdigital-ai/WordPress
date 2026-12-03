@@ -77,6 +77,14 @@ class MockFields {
   ['name'=>'hero_image','type'=>'media','id'=>14,'show_in_rest'=>true],
   ['name'=>'nile_gallery','type'=>'gallery','id'=>15,'repeater-fields'=>[
    ['name'=>'gallery_photo'],['name'=>'session_token']]],
+  ['name'=>'schedule','type'=>'repeater','repeater-fields'=>[
+   ['name'=>'day','type'=>'number'],
+   ['name'=>'label','type'=>'text'],
+   ['name'=>'duplicate','type'=>'text'],['name'=>'duplicate','type'=>'number'],
+   ['name'=>'section','type'=>'html','object_type'=>'html'],
+   ['name'=>'client_secret','type'=>'text'],
+   ['name'=>'nested','type'=>'repeater','repeater-fields'=>[['name'=>'label','type'=>'text']]],
+  ]],
   ['name'=>'client_secret','type'=>'text'],
  ]];}
 }
@@ -245,4 +253,23 @@ FixtureCustomMetaManager::$fixture->storages[]=['object_type'=>'post','object_sl
 $r=$c::discover(['subtype'=>'tours-and-activities']);$rows=array_column($r['fields'],null,'key');
 ff_assert($rows['hero_image']['storage_mode_candidate']==='unresolved'&&!$r['enumeration_complete'],'multiple registered stores are ambiguous');
 echo "PASS ambiguous storage registry
+";
+
+$r=$c::discover(['subtype'=>'tours-and-activities']);$rows=array_column($r['fields'],null,'key');
+$nested=$rows['schedule']['nested_field_observation']??[];
+ff_assert($nested['state']==='partial'&&$nested['ambiguous_count']===1,'ambiguous nested field identified');
+echo "PASS nested ambiguity
+";
+$children=array_column($nested['items'],null,'name');
+ff_assert($children['day']['path']===['schedule','day']&&$children['day']['field_type']==='number'&&$children['day']['independent_storage']===false,'nested field retains parent storage scope');
+echo "PASS nested parent scope
+";
+ff_assert(!isset($children['duplicate'])&&!isset($children['section'])&&!isset($children['client_secret'])&&!isset($rows['day']),'nested fields never become separate catalog keys');
+echo "PASS nested field exclusions
+";
+ff_assert($children['nested']['children'][0]['path']===['schedule','nested','label']&&$children['label']['path']===['schedule','label'],'same child name remains scoped by ancestry');
+echo "PASS nested ancestry
+";
+ff_assert($rows['nile_gallery']['nested_field_observation']['state']==='non_repeater_review','non-repeater nested declaration not treated as native repeater');
+echo "PASS non-repeater shape review
 ";

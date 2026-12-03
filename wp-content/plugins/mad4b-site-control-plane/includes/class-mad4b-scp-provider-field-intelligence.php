@@ -94,6 +94,41 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             unset($r);
         }
     }
+    /** Saved child definitions only. Paths identify fields within their parent,
+     * not separate WordPress metadata or custom-table column keys. */
+    private static function nested_fields($raw,array $path,int &$budget,int $depth=0):array {
+        $out=['state'=>'complete','items'=>[],'ambiguous_count'=>0];
+        if(!is_array($raw)||$depth>8){$out['state']='partial';return $out;}
+        $counts=[];$defs=[];
+        foreach($raw as $child){
+            if($budget<=0){$out['state']='partial';break;}
+            --$budget;
+            if(!is_array($child)||!self::valid($child['name']??null))continue;
+            $name=$child['name'];$counts[$name]=($counts[$name]??0)+1;
+            $defs[$name]=$child;
+        }
+        // An incomplete sibling scan cannot establish unique names.
+        if($out['state']==='partial')return $out;
+        foreach($defs as $name=>$child){
+            if($counts[$name]!==1){++$out['ambiguous_count'];$out['state']='partial';continue;}
+            if(($child['object_type']??'field')!=='field'||($child['type']??null)==='html')continue;
+            $type=$child['type']??null;
+            if(!is_string($type)||!preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$type)){$out['state']='partial';continue;}
+            $childPath=array_merge($path,[$name]);
+            $item=['name'=>$name,'path'=>$childPath,'field_type'=>$type,'independent_storage'=>false,'children'=>[]];
+            if(isset($child['repeater-fields'])){
+                if($type!=='repeater')$out['state']='partial';
+                else{
+                    $nested=self::nested_fields($child['repeater-fields'],$childPath,$budget,$depth+1);
+                    $item['children']=$nested['items'];
+                    $out['ambiguous_count']+=$nested['ambiguous_count'];
+                    if($nested['state']!=='complete')$out['state']='partial';
+                }
+            }
+            $out['items'][]=$item;
+        }
+        return $out;
+    }
     private static function jetengine(array &$fields,$object,$subtype):array {
         $info=['available'=>false,'context_found'=>false,'field_count'=>0,'context_basis'=>'unavailable'];
         $engine=function_exists('jet_engine')?jet_engine():null;
@@ -137,6 +172,11 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             foreach(array_slice($nested,0,60) as $child)
                 if(is_array($child)&&self::valid($child['name']??null))
                     $r['nested_field_names'][]=$child['name'];
+            $budget=60;
+            if($r['field_type']==='repeater')
+                $r['nested_field_observation']=self::nested_fields($def['repeater-fields']??[],[$key],$budget);
+            elseif(!empty($nested))
+                $r['nested_field_observation']=['state'=>'non_repeater_review','items'=>[],'ambiguous_count'=>0];
             unset($r);
         }
         return $info;
