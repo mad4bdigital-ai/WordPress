@@ -2130,11 +2130,12 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-fixture-") as temporary:
             fixture = Path(temporary)
             test = "tests/mad4b-native-tour-gallery-loader-hermetic.php"
-            for path in component["files"] + [test]:
+            bridge = "wp-content/mu-plugins/mad4b-tour-gallery-popup-layout.php"
+            for path in component["files"] + [test, bridge]:
                 target = fixture / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(read(path))
-            for case in ("native", "existing", "without_layout", "late", "missing"):
+            for case in ("native", "existing", "without_layout", "late", "bridge-mu-first", "bridge-late", "missing", "bridge-missing"):
                 if case == "missing":
                     (fixture / next(f for f in component["files"] if "mad4b-experience/" in f and f.endswith("/frames.js"))).unlink()
                 result = subprocess.run(["php", str(fixture / test), case],
