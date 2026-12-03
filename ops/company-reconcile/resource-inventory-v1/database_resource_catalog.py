@@ -81,6 +81,13 @@ def catalog(census,evidence):
         if n.get('state')=='DECLARATION_CONFLICT_REVIEW' or j.get('state')=='AMBIGUOUS_LOCAL_STORAGE_REVIEW':
             conflicts.append('DECLARATION_OR_STORAGE_AMBIGUITY')
         if j.get('state')=='LOCAL_RELATION_STORAGE_CONTRACT_DRIFT':conflicts.append('LOCAL_RELATION_STORAGE_CONTRACT_DRIFT')
+        # Context sharing is a separate advisory observation. A primary
+        # state (including target-only preservation) must not mask it.
+        shared=j.get('shared_post_context_review')
+        if isinstance(shared,dict) and any(isinstance(shared.get(side),list) and
+                all(isinstance(slug,str) and slug for slug in shared[side]) and
+                len(set(shared[side]))>1 for side in ('source','target')):
+            conflicts.append('SHARED_POST_STORAGE_CONTEXT_REVIEW')
         if j.get('state')=='LOCAL_STORAGE_OBSERVATION_DISAGREEMENT' or j.get('custom_meta_census_disagreement'):
             conflicts.append('LOCAL_STORAGE_OBSERVATION_DISAGREEMENT')
         if d.get('state')=='MULTIPLE_COMPONENT_DDL_CANDIDATES':conflicts.append('MULTIPLE_DDL_COMPONENTS')

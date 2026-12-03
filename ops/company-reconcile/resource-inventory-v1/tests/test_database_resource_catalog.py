@@ -95,3 +95,17 @@ class CatalogTests(unittest.TestCase):
         row=catalog(self.c,{'jet':self.j})['tables'][0]
         self.assertIn('LOCAL_STORAGE_OBSERVATION_DISAGREEMENT',row['review_reasons'])
         self.assertEqual(row['state'],'PRESERVE_TARGET_ONLY')
+
+    def test_shared_post_context_reason_independent_of_state(self):
+        for state in ('LOCAL_RELATION_STORAGE_CONTRACT_DRIFT','AMBIGUOUS_LOCAL_STORAGE_REVIEW'):
+            with self.subTest(state=state):
+                self.j['tables'][0].update(state=state,target_links=[],
+                    shared_post_context_review={'source':['hotel','tour'],'target':[]})
+                row=catalog(self.c,{'jet':self.j})['tables'][0]
+                self.assertIn('SHARED_POST_STORAGE_CONTEXT_REVIEW',row['review_reasons'])
+                self.assertFalse(row['owner_verified'])
+
+    def test_empty_shared_contexts_do_not_report_conflict(self):
+        self.j['tables'][0].update(target_links=[],shared_post_context_review={'source':[],'target':[]})
+        row=catalog(self.c,{'jet':self.j})['tables'][0]
+        self.assertNotIn('SHARED_POST_STORAGE_CONTEXT_REVIEW',row['review_reasons'])

@@ -259,6 +259,33 @@ class UnifiedReview(unittest.TestCase):
         self.assertEqual(result['tables_with_reported_conflicts'],0)
         self.assertEqual(result['reason_counts'],{})
         self.assertFalse(result['authorizing'])
+    def test_shared_post_storage_review_reaches_unified_summary(self):
+        from unified_resource_review import evidence_summary,attach_schema_catalog
+        from database_jet_storage import review
+        from database_schema_census import compare
+        table={'table':{'ENGINE':'InnoDB'},'columns':[{'COLUMN_NAME':'id','COLUMN_TYPE':'int'}],
+               'indexes':[],'constraints':[],'keys':[]}
+        for target_only in (False,True):
+            with self.subTest(target_only=target_only):
+                c=compare(dict(self.source,tables={} if target_only else {'items':table}),
+                          dict(self.target,tables={'items':table}))
+                def storage(identity,slugs):
+                    return dict(identity,definitions=[],reviewed_source_rules_match=True,plugin_active=True,
+                        runtime_observation={'state':'REGISTERED_OBJECTS_OBSERVED','custom_meta_storage':[
+                            {'observation_kind':'registered_metadata_callback_object','table':'items',
+                             'object_type':'post','object_slug':slug,'physical_table_observed':True}
+                            for slug in slugs]})
+                j=review(c,storage(self.source,[]),storage(self.target,['hotel','tour']))
+                row=review_target(self.target,self.source,census=c)
+                attach_schema_catalog(row,{'jet':j},'a'*40)
+                doc=combine('a'*40,self.registry,{'fixture:staging':row})
+                result=next(x for x in evidence_summary(doc)['environments'] if x['environment_key']=='fixture:staging')['schema_summary']['conflict_diagnostics']
+                self.assertEqual(result['reason_counts']['SHARED_POST_STORAGE_CONTEXT_REVIEW'],1)
+                self.assertEqual(result['preserve_target_only_with_conflicts'],int(target_only))
+                self.assertFalse(result['ownership_verified'])
+                self.assertFalse(row['database_resource_catalog']['tables'][0]['migration_eligible'])
+                if target_only:
+                    self.assertEqual(row['database_resource_catalog']['tables'][0]['state'],'PRESERVE_TARGET_ONLY')
     def test_completed_review_host_event_output(self):
         from unified_resource_review import output_review
         doc=combine('a'*40,self.registry,{})
