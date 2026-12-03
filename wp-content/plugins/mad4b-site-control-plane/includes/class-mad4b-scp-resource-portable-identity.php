@@ -19,6 +19,9 @@ final class MAD4B_SCP_Resource_Portable_Identity {
 	}
 	public static function inventory( array $input ) {
 		if ( ! current_user_can('manage_options') ) return new WP_Error('resource_access_denied','Administrator required.');
+		$start=$input['offset']??0;$limit=$input['limit']??100;
+		if(!is_int($start)||$start<0||!is_int($limit)||$limit<1||$limit>200||($start>0&&!isset($input['snapshot_sha256'])))return new WP_Error('portable_page_invalid','Exact snapshot required for pagination.');
+		if(isset($input['snapshot_sha256'])&&(!is_string($input['snapshot_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$input['snapshot_sha256'])))return new WP_Error('portable_snapshot_stale','Refresh identity inventory.');
 		$family = $input['family']??'';
 		// Reuse exact native registry snapshot and its collision checks.
 		$offset=0; $sha=null; $rows=array();
@@ -42,8 +45,6 @@ final class MAD4B_SCP_Resource_Portable_Identity {
 		$profile = class_exists('MAD4B_SCP_Site_Profile') ? array('site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),'origin'=>untrailingslashit(home_url()),'environment'=>wp_get_environment_type(),'profile_digest'=>MAD4B_SCP_Site_Profile::profile_digest(),'enrolled'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment()) : null;
 		$snapshot=hash('sha256',serialize(array($profile,$sha,$rows)));
 		if(isset($input['snapshot_sha256'])&&$input['snapshot_sha256']!==$snapshot) return new WP_Error('portable_snapshot_stale','Refresh identity inventory.');
-		$start=$input['offset']??0;$limit=$input['limit']??100;
-		if(!is_int($start)||$start<0||!is_int($limit)||$limit<1||$limit>200||($start>0&&!isset($input['snapshot_sha256'])))return new WP_Error('portable_page_invalid','Exact snapshot required for pagination.');
 		$items=array_slice($rows,$start,$limit);
 		return array('contract'=>'mad4b.resource-portable-identity.v1','profile'=>$profile,'family'=>$family,'total'=>count($rows),'states'=>array_count_values(array_column($rows,'state')),'basis_counts'=>array_count_values(array_column($rows,'basis')),'snapshot_sha256'=>$snapshot,'native_snapshot_sha256'=>$sha,'items'=>$items,'next_offset'=>$start+count($items)<count($rows)?$start+count($items):null,'authorizing'=>false,'cross_site_identity_verified'=>false);
 	}

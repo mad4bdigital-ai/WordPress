@@ -87,3 +87,28 @@ $GLOBALS['fixture_inventory_rows'][0]['name']='changed';
 $v=$r::inventory(['family'=>'fixture_inventory','offset'=>2,'snapshot_sha256'=>$page['snapshot_sha256']]);
 registry_check(is_wp_error($v)&&$v->get_error_code()==='resource_snapshot_stale','changed native inventory rejects old snapshot');
 echo "RESOURCE_REGISTRY_PAGE_PREFLIGHT: PASS\n";
+
+// Higher-level read projections reject impossible pages before scanning providers.
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-resource-portable-identity.php';
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-resource-reference-review.php';
+$portable=MAD4B_SCP_Resource_Portable_Identity::class;
+$review=MAD4B_SCP_Resource_Reference_Review::class;
+$GLOBALS['fixture_discovery_calls']=0;
+$GLOBALS['fixture_reader_calls']=0;
+foreach([['limit'=>0],['limit'=>201],['offset'=>-1],['offset'=>1],['offset'=>1,'snapshot_sha256'=>'invalid'],['snapshot_sha256'=>[]]] as $bad){
+ $v=$portable::inventory($bad+['family'=>'fixture_inventory']);
+ registry_check(is_wp_error($v),'invalid portable page rejected');
+}
+registry_check($GLOBALS['fixture_discovery_calls']===0&&$GLOBALS['fixture_reader_calls']===0,'portable preflight avoids native discovery');
+foreach([['limit'=>0],['offset'=>-1],['offset'=>1],['offset'=>1,'review_sha256'=>'invalid'],['snapshot_sha256'=>[]]] as $bad){
+ $v=$review::inspect($bad);
+ registry_check(is_wp_error($v),'invalid reference review page rejected');
+}
+registry_check($GLOBALS['fixture_discovery_calls']===0&&$GLOBALS['fixture_reader_calls']===0,'reference preflight avoids graph discovery');
+$page=$portable::inventory(['family'=>'fixture_inventory','limit'=>2,'snapshot_sha256'=>null]);
+registry_check(!is_wp_error($page)&&$page['total']===3&&count($page['items'])===2&&$page['next_offset']===2&&!$page['authorizing'],'portable initial page retains native census');
+$next=$portable::inventory(['family'=>'fixture_inventory','limit'=>2,'offset'=>2,'snapshot_sha256'=>$page['snapshot_sha256']]);
+registry_check(!is_wp_error($next)&&$next['next_offset']===null&&$next['items'][0]['local_id']==='3','portable exact snapshot continuation');
+$GLOBALS['fixture_inventory_rows'][0]['name']='changed again';
+registry_check(is_wp_error($portable::inventory(['family'=>'fixture_inventory','offset'=>2,'snapshot_sha256'=>$page['snapshot_sha256']])),'portable continuation detects native drift');
+echo "RESOURCE_PROJECTION_PAGE_PREFLIGHT: PASS\n";
