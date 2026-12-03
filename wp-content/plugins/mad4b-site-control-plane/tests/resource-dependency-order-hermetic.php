@@ -97,3 +97,16 @@ $actual=array_map(static fn($r)=>$r['target_family'].':'.$r['reference'],$refs);
 dependency_check($actual===['elementor_template:45','elementor_template:78','elementor_template:79','elementor_template:80','listing:45'],'public document graph uses only typed native template and listing controls');
 dependency_check($c::authored_document_references([])===[],'empty definition has no invented references');
 echo "RESOURCE_DEPENDENCY_ORDER_HERMETIC: PASS".PHP_EOL;
+
+$conditionalTree=[
+ $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>true,'custom_query_id'=>47,'__dynamic__'=>['custom_query'=>'native-tag']]),
+ $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>false,'custom_query_id'=>48]),
+ $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>true,'custom_query_id'=>49]),
+ $widget('jet-smart-filters-select',['filter_id'=>50,'content_provider'=>'jet-engine','__dynamic__'=>['content_provider'=>'native-tag']]),
+];
+$conditionalEdges=[];$conditionalSignals=['dynamic_bindings'=>0,'provider_references'=>[]];
+$parser->invokeArgs(null,[&$conditionalEdges,'elementor_template:101',$conditionalTree,$contracts,&$conditionalSignals]);
+$queries=array_values(array_filter($conditionalEdges,static fn($e)=>$e['target_family']==='query'));
+dependency_check(array_column($queries,'reference')===['49'],'dynamic or disabled query activation does not certify stored query ID');
+dependency_check($conditionalSignals['provider_references']===[]&&$conditionalSignals['dynamic_bindings']===2,'dynamic filter provider not counted as a literal provider');
+dependency_check(count(array_filter($conditionalEdges,static fn($e)=>$e['target_family']==='smart_filter'))===1,'independent literal filter reference retained');

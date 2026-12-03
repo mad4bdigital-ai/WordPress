@@ -2,6 +2,7 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 require_once __DIR__ . '/class-mad4b-scp-resource-registry.php';
 require_once __DIR__ . '/class-mad4b-scp-dynamic-expression-intelligence.php';
+require_once __DIR__ . '/class-mad4b-scp-elementor-control-discovery.php';
 
 /** Local definition references; not a cross-site identity or execution contract. */
 final class MAD4B_SCP_Resource_Dependencies {
@@ -32,7 +33,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			$s = $n['settings'] ?? array();
 			if ( 'jet-listing-grid' === ( $n['widgetType'] ?? '' ) && is_array( $s ) ) {
 				if ( empty( $s['__dynamic__']['lisitng_id'] ) ) self::edge( $edges, $from, 'listing', 'id', $s['lisitng_id'] ?? '', $p . '.lisitng_id', 'listing_grid_native_control' );
-				if ( filter_var( $s['custom_query'] ?? false, FILTER_VALIDATE_BOOLEAN ) && empty( $s['__dynamic__']['custom_query_id'] ) ) self::edge( $edges, $from, 'query', 'id', $s['custom_query_id'] ?? '', $p . '.custom_query_id', 'listing_grid_enabled_query' );
+				if ( filter_var( $s['custom_query'] ?? false, FILTER_VALIDATE_BOOLEAN ) && empty( $s['__dynamic__']['custom_query'] ) && empty( $s['__dynamic__']['custom_query_id'] ) ) self::edge( $edges, $from, 'query', 'id', $s['custom_query_id'] ?? '', $p . '.custom_query_id', 'listing_grid_enabled_query' );
 			}
 			if ( is_array( $s ) ) {
 				$type = $n['widgetType'] ?? '';
@@ -51,7 +52,7 @@ final class MAD4B_SCP_Resource_Dependencies {
                 }
 
 				if ( isset( $widget_contracts[$type]['filter_id'] ) && empty( $s['__dynamic__']['filter_id'] ) ) foreach ( (array) ( $s['filter_id'] ?? array() ) as $i=>$id ) self::edge( $edges, $from, 'smart_filter', 'id', $id, $p . '.filter_id.' . $i, 'registered_widget_filter_control' );
-				if ( isset( $widget_contracts[$type]['content_provider'] ) && ! empty( $s['content_provider'] ) && is_string( $s['content_provider'] ) ) {
+				if ( isset( $widget_contracts[$type]['content_provider'] ) && empty( $s['__dynamic__']['content_provider'] ) && ! empty( $s['content_provider'] ) && is_string( $s['content_provider'] ) ) {
 					$key = $s['content_provider']; $signals['provider_references'][$key] = ( $signals['provider_references'][$key] ?? 0 ) + 1;
 				}
 				$signals['dynamic_bindings'] += is_array( $s['__dynamic__'] ?? null ) ? count( $s['__dynamic__'] ) : 0;
@@ -80,7 +81,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
 			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
 				if ( ! is_a( $w, 'Elementor\\Jet_Smart_Filters_Base_Widget' ) ) continue;
-				$c = $w->get_controls();
+				$c = MAD4B_SCP_Elementor_Control_Discovery::definitions($w);
 				if ( ( $c['filter_id']['query']['post_type'] ?? null ) === jet_smart_filters()->post_type->slug() ) $widget_contracts[$name]['filter_id'] = true;
 				if ( isset( $c['content_provider'] ) ) $widget_contracts[$name]['content_provider'] = true;
 			}
