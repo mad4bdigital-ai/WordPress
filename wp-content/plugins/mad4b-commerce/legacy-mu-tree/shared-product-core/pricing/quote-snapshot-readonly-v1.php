@@ -8,7 +8,11 @@ function shared_product_quote_snapshot($rate_id, $audience, $occupancy, $display
     if (($quote['status'] ?? '') !== 'available') return new WP_Error('quote_unavailable', $quote['reason'] ?? 'unavailable');
     $currency = strtoupper($display_currency ?: pricing_display_currency());
     $settings = get_option('_wcml_settings', []);
-    if (!isset($settings['currency_options'][$currency])) return new WP_Error('unsupported_currency');
+    // A single-currency Woo site need not install WPML/WCML. Only the
+    // explicitly configured native Woo currency is admitted in that case.
+    $options=$settings['currency_options']??[];
+    if (!is_array($options)) return new WP_Error('unsupported_currency');
+    if (!isset($options[$currency]) && ($options!==[] || !function_exists('get_woocommerce_currency') || $currency!==get_woocommerce_currency() || !function_exists('get_woocommerce_currencies') || !isset(get_woocommerce_currencies()[$currency]))) return new WP_Error('unsupported_currency');
     $amount = pricing_currency_convert($quote['final'], $quote['source_currency'], $currency);
     if ($amount === null || !is_finite($amount) || $amount <= 0) return new WP_Error('fx_unavailable');
     $source_amount = (float)$quote['final'];

@@ -16,6 +16,7 @@ function pricing_audience_quote($rate_id,$audience,$occupancy){
  if($audience==='egyptians'&&(string)get_post_meta($rate_id,'has_egyptians_price',true)!=='1')return ['status'=>'unavailable','reason'=>'audience_disabled'];
  $prefix=$audience==='egyptians'?'egyptians_':'';
  $currency=strtoupper(trim((string)get_post_meta($rate_id,$prefix==='egyptians_'?'egyptians_currency':'base_currency',true)));
+ if(!function_exists('get_woocommerce_currencies'))return ['status'=>'unavailable','reason'=>'currency_provider_missing'];
  if(!preg_match('/^[A-Z]{3}$/D',$currency)||!array_key_exists($currency,get_woocommerce_currencies()))return ['status'=>'unavailable','reason'=>'source_currency_invalid'];
  $regular=get_post_meta($rate_id,$prefix.$occupancy.'_price',true);$sale=get_post_meta($rate_id,$prefix.$occupancy.'_sale_price',true);
  if(!is_numeric($regular)||!is_finite((float)$regular)||(float)$regular<=0)return ['status'=>'unavailable','reason'=>'price_missing'];

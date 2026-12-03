@@ -9,7 +9,8 @@ function pricing_display_currency(){
 function pricing_currency_convert($value,$source,$target){
  if(!is_numeric($value)||!is_finite((float)$value)||(float)$value<0)return null;
  $fx=pricing_public_fx_rate($source,$target);
- return $fx===null?null:round((float)$value*$fx,2);
+ $amount=$fx===null?null:(float)$value*$fx;
+ return $amount===null||!is_finite($amount)?null:round($amount,2);
 }
 function pricing_currency_markup($regular,$sale,$source,$target){
  $r=pricing_currency_convert($regular,$source,$target);

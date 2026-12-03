@@ -15,8 +15,8 @@ function pricing_public_fx_rate($from,$to) {
  $data=pricing_public_fx_snapshot();if(!$data)return null;
  $a=$from==='USD'?1.0:($data['rates'][$from]??null);
  $b=$to==='USD'?1.0:($data['rates'][$to]??null);
- if(!is_numeric($a)||!is_numeric($b)||(float)$a<=0||(float)$b<=0)return null;
- return (float)$b/(float)$a;
+ if(!is_numeric($a)||!is_numeric($b)||!is_finite((float)$a)||!is_finite((float)$b)||(float)$a<=0||(float)$b<=0)return null;
+ $rate=(float)$b/(float)$a;return is_finite($rate)&&$rate>0?$rate:null;
 }
 add_filter('wcml_exchange_rates',static function($rates){
  if(!is_array($rates)||get_option('woocommerce_currency')!=='USD')return $rates;
