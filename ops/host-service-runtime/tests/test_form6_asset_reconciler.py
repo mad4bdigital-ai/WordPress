@@ -29,6 +29,10 @@ class Form6AssetTest(unittest.TestCase):
             old=legacy.parent/'assets'/name
             old.parent.mkdir();old.write_bytes(data)
             self.assertEqual(m.discover_sticky_source(content),(legacy,old,data))
+            legacy.write_bytes(b'require_once $mad4b_sticky_owner; '+b'compatibility '*20)
+            self.assertEqual(m.discover_sticky_source(content),(guard,asset,data))
+            guard.unlink()
+            self.assertEqual(m.discover_sticky_source(content),(legacy,old,data))
 
 
     def test_native_only_publication_and_collision(self):

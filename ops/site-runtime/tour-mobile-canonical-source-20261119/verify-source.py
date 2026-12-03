@@ -18,7 +18,13 @@ assert m['production_mutated'] is False and m['upstream_evidence_pr'] == 895
 assert len(m['files']) == 5
 files = {}
 for name, expected in m['files'].items():
-    path = ROOT / name
+    # The reviewed PR895 MU guard is historical evidence, not the current
+    # runtime owner. Verify its exact archived bytes against the unchanged
+    # manifest; test the live source transition separately below.
+    if name == 'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php':
+        path = HERE / 'archive' / Path(name).name
+    else:
+        path = ROOT / name
     assert path.is_file() and not path.is_symlink(), name
     raw = path.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == expected, name
@@ -146,7 +152,7 @@ def php_lint(raw):
 
 for name in m['files']:
     if name.endswith('.php'):
-        php_lint((ROOT/name).read_bytes())
+        php_lint(files[Path(name).name].encode())
 check([node,'--check',str(ROOT/'wp-content/mu-plugins/assets'/js_name)])
 
 # Validate exactly the JavaScript emitted through the WordPress hooks.
@@ -200,4 +206,19 @@ for name, marker in (
     admin=subprocess.run(admin_args,capture_output=True,text=True,check=True,env=admenv)
     assert public.stdout.count(marker)>=1, name
     assert not admin.stdout, name
+# Verify the standalone compatibility body against its exact original.
+bridge_path=ROOT/'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php'
+bridge=bridge_path.read_text()
+historical=files[bridge_path.name]
+fallback_marker="if (!function_exists('mad4b_tour_sticky_guard_asset') && !function_exists('mad4b_tour_sticky_guard_register')) {"
+assert bridge.count(fallback_marker)==1
+assert bridge.split(fallback_marker,1)[1].rstrip().removesuffix('}').rstrip()==historical.split("defined('ABSPATH') || exit;",1)[1].rstrip()
+php_lint(bridge_path.read_bytes())
+# Exercise the active owner transition independently of historical source QA.
+owner_fixture=ROOT/'wp-content/plugins/mad4b-platform/tests/sticky-lifecycle-owner-hermetic.php'
+if php:
+    for mode in ('native','legacy','mu-first','native-first','admin','archive'):
+        check([php,str(owner_fixture),mode])
+else:
+    print('ACTIVE_STICKY_OWNER_FIXTURE_NOT_RUN: local PHP unavailable')
 print('CANONICAL_MOBILE_SOURCE_PASS: 5 current source SHA, archived PR895 SHA, isolated sticky conditional, 4 PHP, 3 JS, 3 public/admin hook pairs')

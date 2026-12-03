@@ -70,15 +70,18 @@ def discover_sticky_asset(directory):
  return asset,data
 
 def discover_sticky_source(content):
- # Match the actual early-owner transition: retain historical MU when
- # installed; native-only tenants use the Platform module and its own assets.
+ # Observe which source generation is installed. Historical MU owners
+ # precede Platform; the new bridge delegates to the native owner.
  legacy=content/'mu-plugins'/STICKY_GUARD
- if legacy.exists() or legacy.is_symlink():
+ platform=content/'plugins/mad4b-platform'
+ native=platform/'modules/presentation/elementor-sticky-lifecycle.php'
+ legacy_present=legacy.exists() or legacy.is_symlink()
+ bridge=legacy_present and b'require_once $mad4b_sticky_owner' in verified_regular(legacy)
+ if legacy_present and not (bridge and (native.exists() or native.is_symlink())):
   guard=legacy
   directory=content/'mu-plugins/assets'
  else:
-  platform=content/'plugins/mad4b-platform'
-  guard=platform/'modules/presentation/elementor-sticky-lifecycle.php'
+  guard=native
   directory=platform/'legacy-mu-tree/assets'
  verified_regular(guard)
  asset,data=discover_sticky_asset(directory)

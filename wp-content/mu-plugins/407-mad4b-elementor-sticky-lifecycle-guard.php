@@ -5,6 +5,16 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
+// Native Platform is authoritative when present. The standalone historical
+// implementation below exists only for installations without that owner.
+$mad4b_sticky_owner=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/elementor-sticky-lifecycle.php';
+if(file_exists($mad4b_sticky_owner)||is_link($mad4b_sticky_owner)){
+    if(is_file($mad4b_sticky_owner)&&is_readable($mad4b_sticky_owner)&&!is_link($mad4b_sticky_owner))require_once $mad4b_sticky_owner;
+    unset($mad4b_sticky_owner);
+    return;
+}
+unset($mad4b_sticky_owner);
+if (!function_exists('mad4b_tour_sticky_guard_asset') && !function_exists('mad4b_tour_sticky_guard_register')) {
 
 /**
  * Match on behavior/source bytes, never Elementor's version number.
@@ -65,3 +75,4 @@ add_filter('script_loader_src', static function($src, $handle) {
     $asset = mad4b_tour_sticky_guard_asset();
     return $asset ? add_query_arg('ver', $asset['version'], $asset['url']) : $src;
 }, 999, 2);
+}

@@ -29,8 +29,9 @@ $GLOBALS['registrations']=[];
 $plugin=WP_PLUGIN_DIR.'/mad4b-platform';
 $module=$plugin.'/modules/presentation/elementor-sticky-lifecycle.php';
 fixture_write($module,file_get_contents($root.'/modules/presentation/elementor-sticky-lifecycle.php'));
+$bridge=$repo.'/wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php';
 if($GLOBALS['mode']==='legacy'){
- require $repo.'/wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php';
+ require $repo.'/ops/site-runtime/tour-mobile-canonical-source-20261119/archive/407-mad4b-elementor-sticky-lifecycle-guard.php';
  $old=(new ReflectionFunction('mad4b_tour_sticky_guard_asset'))->getFileName();
  require $module;
  ck(count($GLOBALS['registrations'])===4,'legacy hooks registered once');
@@ -38,7 +39,9 @@ if($GLOBALS['mode']==='legacy'){
  ck(!function_exists('mad4b_native_sticky_asset_source'),'no duplicate native owner');
  exit;
 }
-require $module;
+if($GLOBALS['mode']==='mu-first'){require $bridge;require_once $module;}
+elseif($GLOBALS['mode']==='native-first'){require $module;require $bridge;}
+else require $module;
 ck(count($GLOBALS['registrations'])===4,'native hooks registered once');
 ck((new ReflectionFunction('mad4b_tour_sticky_guard_asset'))->getFileName()===$module,'native implementation owns function');
 $original=glob($root.'/legacy-mu-tree/assets/mad4b-elementor-sticky-lifecycle-*.js');
