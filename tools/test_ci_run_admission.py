@@ -217,5 +217,38 @@ class MappedStartupBlockerTests(unittest.TestCase):
             {self.path: ["Repository feature boundary"]}), [])
 
 
+class ReleaseStartupDiagnosticsTests(unittest.TestCase):
+    def report(self, runs):
+        return {"contract": collector.CONTRACT, "event_name": "pull_request",
+                "scope_mode": "exact_pr_event_provenance",
+                "run_admission_diagnostics": collector.summarize_run_admission(runs, [])}
+
+    def test_unified_diagnostic_preserves_required_scope_and_no_authority(self):
+        path = ".github/workflows/mad4b-dynamic-skills.yml"
+        normal = dict(run(11, event="pull_request"), path=path)
+        pending = ["Repository feature boundary", "Dynamic Skills contract"]
+        result = collector.release_startup_diagnostics(
+            self.report([run(), normal]), pending, {path: ["Dynamic Skills contract"]})
+        self.assertEqual(result["contract"], "mad4b.release-startup-diagnostics.v1")
+        self.assertEqual({b["required_check"] for b in result["required_startup_blockers"]}, set(pending))
+        self.assertIs(result["observation_only"], True)
+        for key in ("policy_cause_verified", "current_base_verified",
+                    "retry_authorized", "release_authorized"):
+            self.assertIs(result[key], False)
+
+    def test_recomputed_snapshot_does_not_inherit_stale_failure(self):
+        pending = ["Repository feature boundary"]
+        old = collector.release_startup_diagnostics(self.report([run()]), pending, {})
+        new = collector.release_startup_diagnostics(
+            self.report([run(), run(11, "queued", None)]), pending, {})
+        self.assertEqual(len(old["required_startup_blockers"]), 1)
+        self.assertEqual(new["required_startup_blockers"], [])
+
+    def test_no_pending_requirements_no_blockers(self):
+        result = collector.release_startup_diagnostics(self.report([run()]), [], {})
+        self.assertEqual(result["required_startup_blockers"], [])
+        self.assertIs(result["release_authorized"], False)
+
+
 if __name__ == "__main__":
     unittest.main()

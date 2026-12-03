@@ -331,6 +331,22 @@ def mapped_pr_startup_blockers(report: dict, pending_names: list[str],
     return result
 
 
+def release_startup_diagnostics(report: dict, pending_names: list[str],
+                                workflow_jobs: dict) -> dict:
+    """Record scoped startup observations; never determine release readiness."""
+    blockers = required_startup_blockers(report, pending_names)
+    blockers.extend(mapped_pr_startup_blockers(report, pending_names, workflow_jobs))
+    return {
+        "contract": "mad4b.release-startup-diagnostics.v1",
+        "required_startup_blockers": blockers,
+        "observation_only": True,
+        "policy_cause_verified": False,
+        "current_base_verified": False,
+        "retry_authorized": False,
+        "release_authorized": False,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", required=True)
