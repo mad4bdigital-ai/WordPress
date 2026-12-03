@@ -17,6 +17,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
  private static bool $membership_change=false;
  private static bool $taxonomy_change=false;
  private static array $presentation_dependencies=[];
+ private static ?array $option_read_scope=null;
  public static function boot(){
   add_action('save_post',[__CLASS__,'post'],40);
   add_action('before_delete_post',[__CLASS__,'removed'],40);
@@ -502,6 +503,122 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(($r['option_name']??null)!==$name||($r['autoload']??null)!=='no'||
      !is_string($r['option_value']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['option_value']))return null;
   return ['state'=>'HEAD_OBSERVED','generation'=>$r['option_value']];
+ }
+ /** Candidate namespace snapshot. All three heads come from a single
+  * physical SELECT on the reader's connection, including an existing
+  * repeatable-read snapshot. A caller must bind before reading data and
+  * retain the binding through cache population. No drop-in admission.
+  */
+ private static function observe_option_namespace(string $option):?array {
+  global $wpdb;
+  if(in_array($option,['alloptions','notoptions'],true)||
+     self::resource_generation_option($option,'options')===null||
+     !is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||
+     !preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+  $active=self::ledger_connection(true)!==null;
+  $cid=self::ledger_connection($active);if($cid===null)return null;
+  $names=[];
+  foreach(['alloptions','notoptions',$option] as $key)$names[self::resource_generation_option($key,'options')]=$key;
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name IN (%s,%s,%s) LIMIT 4",...array_keys($names)),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)!==3||self::ledger_connection($active)!==$cid)return null;
+  $heads=[];
+  foreach($rows as $row){
+   $key=$names[$row['option_name']??'']??null;
+   if($key===null||isset($heads[$key])||($row['autoload']??null)!=='no'||
+      !is_string($row['option_value']??null)||!preg_match('/^[a-f0-9]{64}$/D',$row['option_value']))return null;
+   $heads[$key]=$row['option_value'];
+  }
+  ksort($heads,SORT_STRING);
+  return ['connection_id'=>$cid,'transaction_active'=>$active,'heads'=>$heads,
+   'authorizing'=>false,'cache_binding_qualified'=>false];
+ }
+ /** Candidate bounded scope on an already established repeatable-read
+  * transaction. No implicit transaction, arbitrary provider dispatch or
+  * admitted caller. An active scope never silently falls back for a bound
+  * key when the reader identity or snapshot is no longer valid.
+  */
+ private static function open_option_read_scope(string $option,array $lease):bool {
+  global $wpdb;
+  self::prune_closed_option_read_scope();
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(self::$option_read_scope!==null||!is_callable([$guard,'observe_owned_transaction']))return false;
+  // A session default does not establish the actual next-transaction
+  // isolation. Require the original owner's explicit isolation request.
+  $owned=$guard::observe_owned_transaction($lease);
+  if(!is_array($owned)||($owned['requested_isolation']??null)!=='REPEATABLE READ')return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  $snapshot=self::observe_option_namespace($option);
+  if($snapshot===null||!$snapshot['transaction_active']||$snapshot['connection_id']!==$cid)return false;
+  return self::install_option_binding_scope($option,$lease,$snapshot,'read');
+ }
+ /** Private writer binding: use only the exact locked generation preimage
+  * of the original guard. Scratch identities are never persisted as heads.
+  * This is a namespace participant, not a writer or operation grant.
+  */
+ private static function open_option_write_scope(string $option,array $lease,array $expected):bool {
+  self::prune_closed_option_read_scope();
+  if(self::$option_read_scope!==null)return false;
+  $current=self::capture_owned_option_generations($lease,$option);
+  if($current===null||$current!==$expected)return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  $heads=[];
+  try{
+   foreach($current as $key=>$head){
+    $scratch=bin2hex(random_bytes(32));
+    if($scratch===($head['head']['generation']??null))return false;
+    $heads[$key]=$scratch;
+   }
+  }catch(Throwable $e){return false;}
+  return self::install_option_binding_scope($option,$lease,['connection_id'=>$cid,'transaction_active'=>true,'heads'=>$heads],'write');
+ }
+ private static function install_option_binding_scope(string $option,array $lease,array $snapshot,string $mode):bool {
+  global $wpdb;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_lease_continuity'])||!$guard::observe_lease_continuity($lease)||
+   self::ledger_connection(true)!==$snapshot['connection_id'])return false;
+  self::$option_read_scope=['option'=>$option,'table'=>$wpdb->options,'db'=>$wpdb,'snapshot'=>$snapshot,'lease'=>$lease,'invalid'=>false,'mode'=>$mode];
+  return true;
+ }
+ /** Lazy lifetime closure uses the original owner's in-process lease.
+  * No cache hooks, no external callbacks and no additional SQL queries.
+  * Lost database continuity with a still-current lease remains a hold.
+  */
+ private static function prune_closed_option_read_scope():void {
+  if(self::$option_read_scope===null)return;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  // Uncertain termination or missing history stays fenced for this
+  // process. It cannot be converted into unbound cache access.
+  if(self::$option_read_scope['termination_unknown']??false)return;
+  if(!is_callable([$guard,'lease_termination_state'])){
+   self::$option_read_scope['termination_unknown']=true;return;
+  }
+  $state=$guard::lease_termination_state(self::$option_read_scope['lease']);
+  if(in_array($state,['COMMIT_VERIFIED','ROLLBACK_VERIFIED'],true))self::close_option_read_scope();
+  elseif($state!=='ACTIVE')self::$option_read_scope['termination_unknown']=true;
+ }
+ private static function close_option_read_scope():void {
+  // The original transaction owner releases the savepoint at commit or
+  // rollback. Never issue a rollback or commit on behalf of the reader.
+  self::$option_read_scope=null;
+ }
+ /** Verify continuity using the original guard-owned transaction marker.
+  * Release/recreate does not modify source data. A commit/rebegin,
+  * reconnect or rollback past the marker loses it, even on the same
+  * connection. No per-key requery of the generation rows.
+  */
+ private static function resolve_option_read_scope_key(string $key):array {
+  global $wpdb;
+  self::prune_closed_option_read_scope();
+  $scope=self::$option_read_scope;
+  if($scope===null||!isset($scope['snapshot']['heads'][$key]))return ['state'=>'UNBOUND','key'=>null];
+  $invalid=['state'=>'SCOPE_INVALID','key'=>null];
+  if(($scope['termination_unknown']??false)||$scope['invalid']||$wpdb!==$scope['db']||$wpdb->options!==$scope['table'])return $invalid;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  $ok=is_callable([$guard,'observe_lease_continuity'])&&$guard::observe_lease_continuity($scope['lease']);
+  if(!$ok||self::ledger_connection(true)!==$scope['snapshot']['connection_id']){self::$option_read_scope['invalid']=true;return $invalid;}
+  $encoded=MAD4B_Cache_Generation_Identity_V1::key($key,'options',$scope['snapshot']['heads'][$key]);
+  return $encoded===null?$invalid:['state'=>'BOUND','key'=>$encoded];
  }
  /** Advisory observation outside a transaction, not a provider key epoch
   * certification. Absent is not a valid generation, and errors are distinct.

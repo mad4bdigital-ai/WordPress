@@ -2098,4 +2098,78 @@ foreach(['rollback','commit'] as $genMode){
  if($genMode==='rollback')check($physicalGen($termName)===null&&$values===[null,null,null],'rollback removes every generation head');
  else check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_OBSERVED'&&count(array_unique($values))===3&&!in_array(null,$values,true),'commit persists distinct typed generation heads');
 }
+// Candidate option scope: native transaction snapshot, no live drop-in binding.
+$openRead=new ReflectionMethod($genOwner,'open_option_read_scope');
+$openWrite=new ReflectionMethod($genOwner,'open_option_write_scope');
+$resolveKey=new ReflectionMethod($genOwner,'resolve_option_read_scope_key');
+$observeNamespace=new ReflectionMethod($genOwner,'observe_option_namespace');
+$closeScope=new ReflectionMethod($genOwner,'close_option_read_scope');
+$scopeKey=$optProbe;
+$beforeScope=$observeNamespace->invoke(null,$scopeKey);
+check(is_array($beforeScope)&&count($beforeScope['heads'])===3&&!$beforeScope['transaction_active']&&!$beforeScope['cache_binding_qualified'],'three physical option heads observed outside transaction');
+check($observeNamespace->invoke(null,'alloptions')===null&&$observeNamespace->invoke(null,$genOwner::OPTION)===null,'reserved option namespace rejected');
+check($observeNamespace->invoke(null,'fixture_uninitialized_scope')===null,'incomplete option namespace refused');
+check(!$openRead->invoke(null,$scopeKey,[]),'reader refuses absent lease');
+$scopeLease=$genGuard::begin('fixture_option_implicit',['outbox'],true);
+check(is_array($scopeLease)&&!$openRead->invoke(null,$scopeKey,$scopeLease),'implicit isolation cannot bind reader');
+check($genGuard::rollback($scopeLease)===true,'implicit isolation lease closed');
+$scopeLease=$genGuard::begin('fixture_option_scope_read',['outbox'],true,'REPEATABLE READ');
+check(is_array($scopeLease)&&$openRead->invoke(null,$scopeKey,$scopeLease),'explicit repeatable read scope opens');
+check(!$openRead->invoke(null,$scopeKey,$scopeLease),'nested reader cannot replace scope');
+$oldScope=$observeNamespace->invoke(null,$scopeKey);
+$oldKeys=[];
+foreach($oldScope['heads'] as $k=>$v){
+ $oldKeys[$k]=$resolveKey->invoke(null,$k);
+ check($oldKeys[$k]===['state'=>'BOUND','key'=>$genCodec::key($k,'options',$v)],'exact captured option key '.$k);
+}
+check($resolveKey->invoke(null,'fixture_unrelated_option')===['state'=>'UNBOUND','key'=>null],'unrelated option remains unbound');
+$writer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+try{
+ $reader=$wpdb;
+ try{$wpdb=$writer;check($resolveKey->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','replacement wpdb rejected');}
+ finally{$wpdb=$reader;}
+ check($resolveKey->invoke(null,$scopeKey)===$oldKeys[$scopeKey],'original reader retains binding after temporary object swap');
+ check($writer->query('START TRANSACTION')!==false,'independent generation writer starts');
+ foreach($oldScope['heads'] as $k=>$v){
+  $next=bin2hex(random_bytes(32));
+  check($writer->query($writer->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",$next,$genCodec::option_name($k,'options'),$v))===1,'independent head advances '.$k);
+ }
+ check($writer->query('COMMIT')!==false,'independent generation writer commits');
+ check($observeNamespace->invoke(null,$scopeKey)===$oldScope,'reader snapshot retains all three previous heads');
+ foreach($oldKeys as $k=>$v)check($resolveKey->invoke(null,$k)===$v,'late reader retains original key '.$k);
+ check($genGuard::rollback($scopeLease)===true,'original reader rolls back');
+ check($resolveKey->invoke(null,$scopeKey)['state']==='UNBOUND','verified rollback retires scope');
+ $fresh=$observeNamespace->invoke(null,$scopeKey);
+ check(is_array($fresh)&&$fresh['heads']!==$oldScope['heads'],'fresh reader sees new generation set');
+ foreach($fresh['heads'] as $k=>$v)check($v!==$oldScope['heads'][$k],'fresh generation distinct '.$k);
+}finally{
+ if($genGuard::lease_is_current($scopeLease))$genGuard::rollback($scopeLease);
+ $writer->close();
+}
+$scopeLease=$genGuard::begin('fixture_option_scope_write',['outbox'],true,'REPEATABLE READ');
+check(is_array($scopeLease),'writer scope fixture owns transaction');
+try{
+ $pre=$optCapture->invoke(null,$scopeLease,$scopeKey);
+ $bad=$pre;unset($bad[$scopeKey]);
+ check(!$openWrite->invoke(null,$scopeKey,$scopeLease,$bad),'incomplete writer preimage refused');
+ check($openWrite->invoke(null,$scopeKey,$scopeLease,$pre),'writer opens scratch scope from locked preimage');
+ foreach($fresh['heads'] as $k=>$v){
+  $r=$resolveKey->invoke(null,$k);
+  check($r['state']==='BOUND'&&$r['key']!==$genCodec::key($k,'options',$v),'scratch key isolated '.$k);
+ }
+ check(!$openRead->invoke(null,$scopeKey,$scopeLease),'writer scope cannot be replaced by reader');
+ check($genGuard::commit($scopeLease)===true,'writer scope commit verified');
+ check($resolveKey->invoke(null,$scopeKey)['state']==='UNBOUND','verified commit retires writer scratch');
+ check($observeNamespace->invoke(null,$scopeKey)===$fresh,'scratch heads never persisted');
+}finally{if($genGuard::lease_is_current($scopeLease))$genGuard::rollback($scopeLease);}
+// Isolated terminal fault: scope must never be silently unbound after loss of marker.
+$scopeLease=$genGuard::begin('fixture_option_scope_unknown',['outbox'],true,'REPEATABLE READ');
+check(is_array($scopeLease)&&$openRead->invoke(null,$scopeKey,$scopeLease),'new scope after verified close');
+$scopeMarker=(new ReflectionProperty($genGuard,'owned_marker'))->getValue();
+check($wpdb->query('RELEASE SAVEPOINT '.$scopeMarker)!==false,'fixture removes transaction marker');
+check($resolveKey->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','lost marker invalidates binding');
+check(is_wp_error($genGuard::rollback($scopeLease)),'lost continuity refuses automatic rollback');
+check($resolveKey->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','unknown termination remains held');
+check($wpdb->query('ROLLBACK')!==false,'fixture cleans its own isolated transaction');
+$closeScope->invoke(null); // Test-only reset, not an admitted recovery path.
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
