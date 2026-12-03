@@ -56,5 +56,14 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
+  },
+  "076bea6a79180d0c53cd27feaa53dbe640f2aa4cabbf3d0ad62dbad3e12ced42": {
+    "scope": "shared_runtime",
+    "reason": "Presentation discovery groups Elementor metadata by distinct document ID and refuses ambiguous duplicate rows, nonmonotonic pagination or database read errors before publishing a replacement observation or acknowledging dirty state. Existing site identity, planning-only semantics, compare-and-set dirty acknowledgement and refresh scheduling remain unchanged. Fixtures verify normal scan, concurrent revision, duplicate metadata and failed reads preserving prior evidence; no tenant mutation authority or runtime certification is conferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php"
+    ]
   }
 }
