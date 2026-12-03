@@ -97,10 +97,77 @@ def observe_environment(root,files):
                  'runner_identity_authenticated':False,'result_reuse_authorized':False}
     return {'environment_observation':environment,'environment_observation_sha256':canonical_sha256(environment)}
 
+def cgroup_v2_chain(membership,mountinfo):
+    """Locate visible ancestors of the process cgroup, not the host root."""
+    paths=[line.split(':',2)[2] for line in membership.splitlines() if line.startswith('0::')]
+    if len(paths)!=1:return [],False
+    unescape=lambda value:re.sub(r'\\([0-7]{3})',lambda m:chr(int(m[1],8)),value)
+    member=Path(paths[0])
+    if not member.is_absolute() or '..' in member.parts:return [],False
+    candidates=[]
+    for line in mountinfo.splitlines():
+        before,sep,after=line.partition(' - ')
+        fields=before.split()
+        if not sep or after.split()[0:1]!=['cgroup2'] or len(fields)<5:continue
+        root=Path(unescape(fields[3]));mount=Path(unescape(fields[4]))
+        if not root.is_absolute() or not mount.is_absolute() or '..' in (*root.parts,*mount.parts):continue
+        if not member.is_relative_to(root):continue
+        candidates.append((root,mount))
+    if not candidates:return [],False
+    root,mount=min(candidates,key=lambda pair:len(pair[0].parts))
+    leaf=mount/member.relative_to(root)
+    return [leaf,*[p for p in leaf.parents if p.is_relative_to(mount)]],root==Path('/')
+
+def capacity_observation(read,affinity_cpu_count):
+    """Read-only live metrics, separate from the stable environment digest."""
+    errors=[]
+    def sample(path):
+        try:return read(str(path)).strip()
+        except (OSError,ValueError):errors.append('UNOBSERVED:'+Path(path).name);return None
+    mem=sample('/proc/meminfo')
+    match=re.search(r'^MemAvailable:\s+(\d+)\s+kB$',mem or '',re.M)
+    host_available=int(match[1])*1024 if match else None
+    chain,root_visible=cgroup_v2_chain(sample('/proc/self/cgroup') or '',sample('/proc/self/mountinfo') or '')
+    quotas=[];headrooms=[];limits=[]
+    for path in chain:
+        cpu=sample(path/'cpu.max')
+        if cpu is not None:
+            parts=cpu.split()
+            if len(parts)==2 and parts[1].isdigit() and int(parts[1])>0:
+                if parts[0].isdigit() and int(parts[0])>0:quotas.append(int(parts[0])/int(parts[1]))
+                elif parts[0]!='max':errors.append('INVALID_CPU_QUOTA')
+            else:errors.append('INVALID_CPU_QUOTA')
+        maximum=sample(path/'memory.max')
+        current=sample(path/'memory.current')
+        if maximum is not None and maximum!='max':
+            if maximum.isdigit() and current is not None and current.isdigit():
+                limits.append(int(maximum))
+                headrooms.append(max(0,int(maximum)-int(current)))
+            else:errors.append('INVALID_MEMORY_LIMIT_OR_USAGE')
+    if not chain:errors.append('CGROUP_V2_SCOPE_UNOBSERVED')
+    if not root_visible:errors.append('CGROUP_ANCESTORS_UNOBSERVED')
+    cpu_values=quotas+([affinity_cpu_count] if type(affinity_cpu_count) is int and affinity_cpu_count>0 else [])
+    memory_values=headrooms+([host_available] if host_available is not None else [])
+    return {'contract':'mad4b.observed-test-resource-capacity.v1',
+            'affinity_cpu_count':affinity_cpu_count,'observed_cpu_quota_cores':min(quotas,default=None),
+            'observed_cpu_ceiling_cores':min(cpu_values,default=None),
+            'host_available_memory_bytes':host_available,
+            'observed_memory_limit_bytes':min(limits,default=None),
+            'observed_memory_headroom_bytes':min(memory_values,default=None),
+            'visible_cgroup_levels':len(chain),'observation_gaps':sorted(set(errors)),
+            'resource_capacity_verified':False,'parallelism_authorized':False,'authorizing':False}
+
+def observe_capacity():
+    try:affinity=len(os.sched_getaffinity(0))
+    except (AttributeError,OSError):affinity=None
+    return capacity_observation(lambda path:Path(path).read_text(),affinity)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runtime-root',type=Path,required=True)
     p.add_argument('--input',action='append',required=True)
     a=p.parse_args()
-    print(json.dumps(observe_environment(a.runtime_root,a.input),sort_keys=True))
+    result=observe_environment(a.runtime_root,a.input)
+    result['resource_observation']=observe_capacity()
+    print(json.dumps(result,sort_keys=True))
 if __name__=='__main__':main()
