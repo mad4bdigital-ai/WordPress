@@ -474,6 +474,38 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         ];
     }
 
+    /** Observe the original module owners without loading providers or invoking
+     * their callbacks. Symbol presence does not certify hook or business parity. */
+    public static function compatibility_owner_observations(): array {
+        $groups=[
+            'property_market_pricing'=>['367-mad4b-property-market-pricing.php','class',['MAD4B_Property_Market_Pricing']],
+            'property_amenity_offers'=>['368-shared-property-amenity-offers.php','class',['Shared_Property_Amenity_Offers']],
+            'extra_tour_price_tags'=>['extra-tour-price-tags.php','function',['tour_component_price_current_id','tour_component_price_date_scope','tour_component_price_unit','tour_component_company_price_auto_audience','tour_component_price_evidence','tour_component_price_html']],
+            'tour_origin_sync'=>['tour-origin-sync.php','function',['tk_tour_origin_sync_post_type','tk_tour_origin_sync_taxonomy','tk_tour_origin_sync_reference_lang','tk_tour_origin_sync_debug','tk_tour_origin_sync_extract_id','tk_tour_origin_sync_map_term_to_reference_lang','tk_tour_origin_sync_read_location_term_meta','tk_tour_origin_sync_parse_lat_lng','tk_tour_origin_sync_clear_post_meta','tk_tour_origin_sync_save']],
+        ];
+        $included=array_filter(array_map('realpath',get_included_files()));$rows=[];
+        foreach($groups as $key=>[$file,$kind,$symbols]){
+            $native=realpath(dirname(__DIR__).'/commerce/'.$file);
+            $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/'.$file):false;
+            $owners=[];$present=0;
+            foreach($symbols as $symbol){
+                $exists=$kind==='class'?class_exists($symbol,false):function_exists($symbol);
+                if(!$exists){$owners[$symbol]='absent';continue;}
+                ++$present;
+                $reflection=$kind==='class'?new ReflectionClass($symbol):new ReflectionFunction($symbol);
+                $source=$reflection->getFileName();$real=$source?realpath($source):false;
+                $owners[$symbol]=$real&&$native&&$real===$native?'native':($real&&$legacy&&$real===$legacy?'legacy_mu':'external');
+            }
+            $unique=array_unique(array_values($owners));
+            $state=!$present?'absent':($present!==count($symbols)?'partial':(count($unique)===1?reset($unique):'mixed'));
+            $rows[$key]=['state'=>$state,'symbols'=>$owners,
+                'native_file_present'=>$native&&is_file($native),'native_file_included'=>$native&&in_array($native,$included,true),
+                'legacy_file_included'=>$legacy&&in_array($legacy,$included,true),
+                'hook_parity_verified'=>false,'functional_parity_verified'=>false,'retirement_authorized'=>false];
+        }
+        return $rows;
+    }
+
     public static function snapshot(): array {
         $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);
@@ -497,6 +529,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return [
             'contract' => 'mad4b.company-runtime-capability.readonly.v1',
             'runtime_mode' => $mode,
+            'compatibility_owner_observations' => self::compatibility_owner_observations(),
             'booking_policy_source' => $observation !== null ? $observation['source'] : self::BOOKING_OPTION,
             'booking_policy' => $policy,
             'readiness' => [
