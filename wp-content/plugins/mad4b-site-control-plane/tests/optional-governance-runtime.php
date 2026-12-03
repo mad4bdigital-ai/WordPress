@@ -198,6 +198,10 @@ final class MAD4B_SCP_Audit {
     public static $count = 0;
     public static function record( $event, array $summary, $status = 'ok' ) {
         self::$count++;
+        if (isset($GLOBALS['fixture_audit_hook'])) {
+            $result=($GLOBALS['fixture_audit_hook'])($event);
+            if (is_wp_error($result)) return $result;
+        }
         return self::$count === 2 ? new WP_Error('mock_audit_failed', 'audit failed') : array( 'event'=>$event );
     }
 }
@@ -589,3 +593,31 @@ expect( is_wp_error($stale_apply)
     'Concurrent preference update must invalidate earlier remote plans' );
 echo "OPTIONAL_GOVERNANCE: PASS (fresh Off, single/all/selected, validation, tenancy, stale revisions, admin/MCP, OAuth/Write, CAS, audit, Production site confirmation/denial)\n";
 echo "PASS: OPTIONAL_GOVERNANCE reviewed Site Profile, Owner CAS and Production denial assertions\n";
+
+// Exact configuration dependency: distinguish requested audit failure,
+// verified compensation, and concurrent state that must not be overwritten.
+$baseline=$cls::status();
+$before=get_option($cls::OPTION,null);
+$modes=array_column($baseline['gates'],'configured_mode','id');
+$modes['developer_lane']=$modes['developer_lane']==='off'?'advisory':'off';
+$GLOBALS['fixture_audit_hook']=static function($event) {
+    return $event==='mad4b/optional-governance-requested' ? new WP_Error('fixture_requested_failed','requested audit failed') : null;
+};
+$result=$cls::persist_modes($modes,$baseline['revision'],$baseline['definitions_sha256']);
+expect(is_wp_error($result)&&get_option($cls::OPTION,null)===$before&&!isset($GLOBALS['options'][$cls::LOCK]),'Requested audit failure must preserve exact configuration');
+$GLOBALS['fixture_audit_hook']=static function($event) {
+    return $event==='mad4b/optional-governance-applied' ? new WP_Error('fixture_applied_failed','applied audit failed') : null;
+};
+$result=$cls::persist_modes($modes,$baseline['revision'],$baseline['definitions_sha256']);
+expect(is_wp_error($result)&&get_option($cls::OPTION,null)===$before&&!isset($GLOBALS['options'][$cls::LOCK]),'Applied audit failure must compensate an existing option');
+$competing=$before; $competing['revision']=$baseline['revision']+2;
+$competing['modes']['developer_lane']='enforced';
+$GLOBALS['fixture_audit_hook']=static function($event) use($competing,$cls) {
+    if ($event!=='mad4b/optional-governance-applied') return null;
+    $GLOBALS['options'][$cls::OPTION]=$competing;
+    return new WP_Error('fixture_concurrent_audit_failed','applied audit failed after competing write');
+};
+$result=$cls::persist_modes($modes,$baseline['revision'],$baseline['definitions_sha256']);
+expect(is_wp_error($result)&&strpos($result->get_error_message(),'outcome uncertain')!==false&&get_option($cls::OPTION,null)===$competing&&!isset($GLOBALS['options'][$cls::LOCK]),'Compensation must not overwrite newer configuration; report uncertainty');
+unset($GLOBALS['fixture_audit_hook']);
+echo "OPTIONAL_GOVERNANCE_CONFIGURATION_COMPENSATION: PASS (3 cases)\n";
