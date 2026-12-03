@@ -67,7 +67,12 @@ def governance_observation(repo: Path, baseline: str, source: str,
         if not paths:
             return {**unavailable, 'status': 'empty_diff',
                     'reason': 'no_changed_paths'}
-        return {**preflight_module().plan(source, paths, branch, baseline),
+        preflight = preflight_module()
+        if not re.fullmatch(r'[0-9a-f]{40}', head):
+            raise ValueError('exact candidate SHA required')
+        candidates = preflight.read_candidate_tests(
+            head, paths, reader=lambda *args: git(repo, *args)[1])
+        return {**preflight.plan(source, paths, branch, baseline, candidates),
                 'status': 'observed', 'head_sha': head}
     except (ValueError, SyntaxError, RuntimeError, ImportError, OSError, subprocess.SubprocessError):
         return {**unavailable, 'status': 'unavailable',

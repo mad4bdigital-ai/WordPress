@@ -145,7 +145,7 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True)
 
 
-def read_candidate_tests(head: str, paths: list[str]) -> dict[str, str]:
+def read_candidate_tests(head: str, paths: list[str], reader=git) -> dict[str, str]:
     sources = {}
     for path in paths:
         if not (path.startswith("tools/test_") and path.endswith(".py")):
@@ -153,11 +153,11 @@ def read_candidate_tests(head: str, paths: list[str]) -> dict[str, str]:
         # Do not check out, import, or run candidate code.
         try:
             object_name = head + ":" + path
-            size = int(git("cat-file", "-s", object_name).strip())
+            size = int(reader("cat-file", "-s", object_name).strip())
             if size > 256 * 1024:
                 continue
-            sources[path] = git("show", object_name)
-        except (subprocess.CalledProcessError, UnicodeError, ValueError):
+            sources[path] = reader("show", object_name)
+        except (subprocess.SubprocessError, UnicodeError, ValueError, RuntimeError, OSError):
             continue
     return sources
 

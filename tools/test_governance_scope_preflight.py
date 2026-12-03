@@ -113,6 +113,45 @@ class CensusIntegrationTests(unittest.TestCase):
         self.assertIn("--no-renames", diff.call_args.args[0])
         self.assertIn(BASE + "..." + "b" * 40, diff.call_args.args[0])
 
+    def test_census_reads_candidate_relationships_from_exact_head(self):
+        head = "b" * 40
+        candidate = 'from pathlib import Path\nPath(__file__).with_name("collector.py")\n'
+        def read(repo, *args, **kwargs):
+            if args[0] == "merge-base":
+                return 0, ""
+            if args == ("cat-file", "-s", head + ":tools/test_new.py"):
+                return 0, str(len(candidate.encode("utf-8")))
+            if args == ("show", head + ":tools/test_new.py"):
+                return 0, candidate
+            raise AssertionError(args)
+        with patch("unified_branch_census.git", side_effect=read), \
+             patch("unified_branch_census.subprocess.check_output",
+                   return_value=b"tools/collector.py\\x00tools/test_new.py\\x00"):
+            report = governance_observation(Path("."), BASE, SOURCE, head, "ci/example")
+        self.assertEqual(report["status"], "observed")
+        self.assertEqual(report["head_sha"], head)
+        self.assertEqual(report["candidate_test_relations"][0]["related_protected_paths"],
+                         ["tools/collector.py"])
+        self.assertTrue(report["mixed_scope_detected"])
+        self.assertFalse(report["authorization_granted"])
+
+    def test_census_unavailable_candidate_preserves_scope_review(self):
+        head = "b" * 40
+        def read(repo, *args, **kwargs):
+            if args[0] == "merge-base":
+                return 0, ""
+            if args[0] == "cat-file":
+                raise RuntimeError("candidate unavailable")
+            raise AssertionError(args)
+        with patch("unified_branch_census.git", side_effect=read), \
+             patch("unified_branch_census.subprocess.check_output",
+                   return_value=b"tools/collector.py\\x00tools/test_new.py\\x00"):
+            report = governance_observation(Path("."), BASE, SOURCE, head, "ci/example")
+        self.assertEqual(report["status"], "observed")
+        self.assertEqual(report["candidate_test_relations"][0]["status"], "source_unavailable")
+        self.assertTrue(report["mixed_scope_detected"])
+        self.assertFalse(report["merge_authorized"])
+
     def test_divergent_baseline_is_not_classified(self):
         with patch("unified_branch_census.git", return_value=(1, "")), \
              patch("unified_branch_census.subprocess.check_output") as diff:
