@@ -115,5 +115,41 @@ class PluginReleaseGateTests(unittest.TestCase):
             self.assertNotEqual(run(sys.executable,str(gate),"--base",base,"--head","HEAD","--output",str(root/"manifest.json"),check=False).returncode,0)
             self.assertTrue(any("release metadata out of sync" in x for x in json.loads((root/"manifest.json").read_text())["failures"]))
 
+    def test_staged_precommit_version_planning(self):
+        import subprocess, sys, tempfile
+        sync = pathlib.Path(__file__).with_name("plugin_auto_version.py").resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args, check=True):
+                return subprocess.run(args,cwd=root,check=check,text=True,capture_output=True)
+            run("git","init","-q")
+            run("git","config","user.name","Release fixture")
+            run("git","config","user.email","release-fixture@example.invalid")
+            plugin=root/"wp-content/plugins/demo"
+            plugin.mkdir(parents=True)
+            main=plugin/"demo.php"
+            old="<?php\n/**\n * Plugin Name: Demo\n * Version: 1.0.0\n */\ndefine('DEMO_VERSION', '1.0.0');\n"
+            main.write_text(old)
+            asset=plugin/"asset.css"
+            asset.write_text("body {color: red;}\n")
+            run("git","add",".");run("git","commit","-qm","base")
+            base=run("git","rev-parse","HEAD").stdout.strip()
+            asset.write_text("body {color: blue;}\n")
+            run("git","add",str(asset))
+            def sync_run(mode, check=True):
+                return run(sys.executable,str(sync),"--base",base,"--staged",mode,check=check)
+            self.assertNotEqual(sync_run("--check",False).returncode,0)
+            self.assertEqual(main.read_text(),old)
+            main.write_text(old+"// unstaged edit\n")
+            self.assertNotEqual(sync_run("--apply",False).returncode,0)
+            self.assertTrue(main.read_text().endswith("// unstaged edit\n"))
+            main.write_text(old)
+            sync_run("--apply")
+            self.assertIn("Version: 1.0.1",main.read_text())
+            self.assertNotEqual(sync_run("--check",False).returncode,0)
+            run("git","add",str(main))
+            sync_run("--check")
+            self.assertEqual(run("git","rev-parse","HEAD").stdout.strip(),base)
+
 if __name__ == "__main__":
     unittest.main()
