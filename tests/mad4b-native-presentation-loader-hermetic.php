@@ -375,6 +375,7 @@ if($case==='legacy_redirect'){
  function apply_filters($tag,$value,...$args){
   return match($tag){
    'wpml_default_language'=>'es',
+   'wpml_current_language'=>$GLOBALS['current_language']??'es',
    'wpml_object_id'=>$GLOBALS['canonical']??0,
    'wpml_element_language_code'=>$GLOBALS['source_language']??'es',
    default=>$value,
@@ -436,6 +437,24 @@ if($case==='legacy_redirect'){
     count($plan['verified'])!==1||count($plan['issues'])!==4||
     $plan['mutation_performed']!==false||$plan['authorizing']!==false||
     $GLOBALS['opts']!==$before)throw new RuntimeException('read-only alias plan '.json_encode($plan));
+
+ $GLOBALS['public']='1';$GLOBALS['term_public']=[];$GLOBALS['source_language']='es';
+ $GLOBALS['url']='https://fixture.invalid/es/destination/asia/saudi/';
+ $GLOBALS['opts']['mad4b_destination_archive_aliases_v1']=['/es/destination/saudi-old'=>912];
+ function expect_archive($uri,$expected){if(mad4b_destination_archive_alias_target_v1($uri)!==$expected)throw new RuntimeException('archive alias '.$uri);}
+ expect_archive('/es/destination/saudi-old/',$GLOBALS['url']);
+ foreach(['/es/destination/unknown','/es/destination/saudi-old?jsf=test','/destination/saudi-old','/es/destination/a%2Fb','/es/destination/a%5Cb','/es/destination/%2e%2e','/es/destination/a%252Fb'] as $uri)expect_archive($uri,'');
+ $GLOBALS['current_language']='en';expect_archive('/es/destination/saudi-old','');$GLOBALS['current_language']='es';
+ $GLOBALS['public']='0';expect_archive('/es/destination/saudi-old','');$GLOBALS['public']='1';
+ $GLOBALS['eligible']=false;expect_archive('/es/destination/saudi-old','');$GLOBALS['eligible']=true;
+ foreach(['https://outside.invalid/es/destination/asia/saudi/','https://fixture.invalid/destination/asia/saudi/','https://fixture.invalid/es/destination/saudi-old/'] as $url){$GLOBALS['url']=$url;expect_archive('/es/destination/saudi-old','');}
+ $GLOBALS['url']='https://fixture.invalid/es/destination/asia/saudi/';
+ $GLOBALS['opts']['mad4b_destination_archive_aliases_v1']['/es/destination/asia/saudi']=912;
+ expect_archive('/es/destination/saudi-old','');
+ unset($GLOBALS['opts']['mad4b_destination_archive_aliases_v1']['/es/destination/asia/saudi']);
+ expect_archive('/es/destination/saudi-old/',$GLOBALS['url']);
+ if(count($GLOBALS['hooks']['template_redirect'][-11999]??[])!==1||defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new RuntimeException('native archive owner');
+ echo 'DESTINATION_ARCHIVE_ALIAS_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_PLAN_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_MAP_PASS'.PHP_EOL;exit;
 }
