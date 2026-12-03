@@ -54,10 +54,11 @@ if(str_starts_with($mode,'phase-loader-')){
         $stub='<?php $GLOBALS["phase_trace"][]='.var_export($file,true).';';
         if($file==='pricing/rate-generation.php')$stub.=' class Shared_Product_Rate_Generation {}';
         if($file==='pricing/rate-source-batch.php')$stub.=' class Shared_Product_Rate_Source_Batch {}';
-        $write($portable.$file,$stub);
-        if($mode==='phase-loader-legacy')$write($legacy.$file,$stub);
+        if($mode!=='phase-loader-legacy-only')$write($portable.$file,$stub);
+        if(in_array($mode,['phase-loader-legacy','phase-loader-legacy-only','phase-loader-native-partial'],true))$write($legacy.$file,$stub);
     }
     if($mode==='phase-loader-partial')$write($legacy.'core.php','<?php // inert partial legacy');
+    if($mode==='phase-loader-native-partial')unlink($fixture.'/'.$portable.'pricing/rate-date-eligibility-readonly-v1.php');
     if($mode==='phase-loader-missing-provider')unlink($fixture.'/'.$portable.'pricing/rate-date-eligibility-readonly-v1.php');
     if($mode==='phase-loader-missing-related-reader')unlink($fixture.'/'.$portable.'adapters/tour-rate-related-options-readonly.php');
     if($mode==='phase-loader-missing-context-reader')unlink($fixture.'/'.$portable.'pricing/tour-context-readonly.php');
@@ -65,11 +66,11 @@ if(str_starts_with($mode,'phase-loader-')){
     if($mode==='phase-loader-missing-plan')unlink($fixture.'/runtime-phases/provider-plan.json');
     if($mode==='phase-loader-legacy-conflict'){
         foreach($plan['files'] as $file)$write($legacy.$file,'<?php // inert legacy fixture');
-        require $fixture.'/'.$portable.'core.php';
+        require $fixture.'/'.$legacy.'core.php';
         $GLOBALS['phase_trace']=[];
     }
     $error=match($mode){
-        'phase-loader-partial','phase-loader-missing-provider','phase-loader-missing-related-reader','phase-loader-missing-context-reader'=>'MAD4B_COMMERCE_PROVIDER_GROUP_INCOMPLETE',
+        'phase-loader-native-partial','phase-loader-missing-provider','phase-loader-missing-related-reader','phase-loader-missing-context-reader'=>'MAD4B_COMMERCE_PROVIDER_GROUP_INCOMPLETE',
         'phase-loader-missing-plan'=>'MAD4B_COMMERCE_PROVIDER_PLAN_INVALID',
         'phase-loader-missing-phase'=>'MAD4B_COMMERCE_PHASE_MISSING:40-booking-and-filters.php',
         'phase-loader-drift'=>'MAD4B_COMMERCE_PHASE_PLAN_DRIFT:40-booking-and-filters.php',
@@ -95,7 +96,7 @@ if(str_starts_with($mode,'phase-loader-')){
             ||class_exists('Shared_Product_Rate_Generation',false))throw new RuntimeException('eager phase trace');
         if(!class_exists('Shared_Product_Rate_Source_Batch')||array_slice($GLOBALS['phase_trace'],-2)!==['pricing/rate-generation.php','pricing/rate-source-batch.php'])
             throw new RuntimeException('lazy phase trace');
-        if($root!==$fixture.'/'.($mode==='phase-loader-legacy'?$legacy:$portable))throw new RuntimeException('root mismatch');
+        if($root!==$fixture.'/'.($mode==='phase-loader-legacy-only'?$legacy:$portable))throw new RuntimeException('root mismatch');
     }
     echo 'PASS '.$mode.PHP_EOL;
     exit(0);
@@ -211,9 +212,8 @@ if(str_starts_with($mode,'root-')){
         exit(0);
     }
     $expected=match($mode){
-        'root-portable'=>$portable,
-        'root-legacy'=>$legacy,
-        'root-partial','root-link','root-missing','root-invalid'=>null,
+        'root-portable','root-legacy','root-partial','root-link'=>$portable,
+        'root-missing','root-invalid'=>null,
         default=>throw new RuntimeException('unknown root case')
     };
     if($mode==='root-legacy')foreach($files as $file)$write($file);

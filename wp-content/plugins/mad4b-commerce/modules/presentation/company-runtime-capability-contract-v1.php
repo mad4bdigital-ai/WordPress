@@ -186,8 +186,8 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     /**
      * Locate a complete, explicitly selected provider group. The caller owns
      * the file plan and admission; this method neither includes files nor
-     * selects a runtime mode. An incomplete legacy group is not mixed with
-     * the relocated tree.
+     * selects a runtime mode. An incomplete native group is not mixed with
+     * the legacy tree.
      */
     public static function shared_provider_root(array $files): ?string {
         if (!$files || !defined('WPMU_PLUGIN_DIR')) return null;
@@ -339,11 +339,14 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     private static function selected_shared_root(array $files): ?string {
         $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
         $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
-        $legacyPresent = false;
+        // A complete packaged group is the native owner. Partial native
+        // installation is an error, not permission to downgrade to MU.
+        // Legacy-only groups remain available during explicit source migration.
+        $portablePresent = false;
         foreach ($files as $file) {
-            if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;
+            if (file_exists($portable . $file) || is_link($portable . $file)) $portablePresent = true;
         }
-        $root = $legacyPresent ? $legacy : $portable;
+        $root = $portablePresent ? $portable : $legacy;
         foreach ($files as $file) {
             if (!is_file($root . $file) || !is_readable($root . $file) || is_link($root . $file)) return null;
         }
