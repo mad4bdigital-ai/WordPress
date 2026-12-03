@@ -153,3 +153,23 @@ class FieldCoverageReview(DefinitionFamilies):
         later=self.result(report['inventory_baseline'])
         self.assertEqual(later['reinspection_order'],[])
         self.assertEqual(later['observations']['field_inventory_reinspection'],report['observations']['field_inventory_reinspection'])
+
+
+class OneSidedFieldCoverage(unittest.TestCase):
+    def test_invalid_source_only_definition_is_reported(self):
+        from compare import field_type_drift
+        r=field_type_drift({('tour',):[{'field_types':None}]},{})
+        self.assertEqual(r['unresolved_definitions'],[
+            {'identity':'tour','side':'source','reason':'field_inventory_unobserved'}])
+        self.assertEqual(r['matched_definitions_unresolved'],0)
+        self.assertEqual(r['differences'],[])
+    def test_ambiguous_target_only_definition_is_reported(self):
+        from compare import field_type_drift
+        r=field_type_drift({}, {('tour',):[{'field_types':{}},{'field_types':{}}]})
+        self.assertEqual(r['unresolved_definitions'],[
+            {'identity':'tour','side':'target','reason':'ambiguous_definition'}])
+    def test_valid_unmatched_definition_does_not_create_field_drift(self):
+        from compare import field_type_drift
+        r=field_type_drift({('tour',):[{'field_types':{'days':'repeater','days/title':'text'}}]}, {})
+        self.assertEqual(r['unresolved_definitions'],[])
+        self.assertEqual(r['differences'],[])

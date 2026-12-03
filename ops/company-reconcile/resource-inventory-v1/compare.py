@@ -80,10 +80,13 @@ def field_type_drift(source, target):
     unresolved = []
     compared = 0
     unavailable = 0
-    for identity in sorted(source.keys() & target.keys()):
-        left, right = source[identity], target[identity]
+    for identity in sorted(source.keys() | target.keys()):
+        left, right = source.get(identity), target.get(identity)
+        matched = left is not None and right is not None
         problems = []
         for side, rows in (('source',left),('target',right)):
+            if rows is None:
+                continue
             if len(rows) != 1:
                 reason = 'ambiguous_definition'
             else:
@@ -94,7 +97,10 @@ def field_type_drift(source, target):
                 problems.append({'identity':identity[0],'side':side,'reason':reason})
         if problems:
             unresolved.extend(problems)
-            unavailable += 1
+            if matched:
+                unavailable += 1
+            continue
+        if not matched:
             continue
         a, b = left[0]['field_types'], right[0]['field_types']
         compared += 1
