@@ -38,7 +38,7 @@ function get_post_meta($id,$key,$single=true){
 }
 function get_attached_file($id){return '/__mad4b_nonexistent_ci_media__/image.jpg';}
 function taxonomy_exists($name){return $name==='destinations';}
-function get_registered_meta_keys($type,$name){return [
+function get_registered_meta_keys($type,$name){return $GLOBALS['fixture_core_override']??[
  'rank_math_title'=>['type'=>'string','show_in_rest'=>false],
  '_elementor_data'=>['type'=>'string','show_in_rest'=>false],
  'hero_image'=>['type'=>'integer','show_in_rest'=>true],
@@ -54,7 +54,7 @@ function get_option($name,$default=[]){
 function apply_filters($hook,$value,$context=null){
  if($hook==='wpml_active_languages')return [
  'en'=>['name'=>'English'],'es'=>['name'=>'Spanish']];
- if($hook==='mad4b/provider_field_intelligence/adapters')return [
+ if($hook==='mad4b/provider_field_intelligence/adapters')return $GLOBALS['fixture_extension_override']??[
  'vendor_one'=>[
   'banner_image'=>['field_type'=>'image'],
   'client_secret'=>['field_type'=>'text'],
@@ -64,6 +64,7 @@ function apply_filters($hook,$value,$context=null){
 }
 class MockFields {
  public function get_fields_for_context($context,$object){
+  if(isset($GLOBALS['fixture_jet_override']))return $GLOBALS['fixture_jet_override'];
   if($object==='destinations')return $context==='taxonomy'
    ?[['name'=>'term_marker','type'=>'text'],['name'=>'shared_marker','type'=>'number']]
    :[['name'=>'post_marker','type'=>'text'],['name'=>'shared_marker','type'=>'text']];
@@ -272,4 +273,41 @@ echo "PASS nested ancestry
 ";
 ff_assert($rows['nile_gallery']['nested_field_observation']['state']==='non_repeater_review','non-repeater nested declaration not treated as native repeater');
 echo "PASS non-repeater shape review
+";
+
+FixtureCustomMetaManager::$fixture->storages=[];
+$r=$c::discover(['subtype'=>'tours-and-activities']);
+ff_assert(!$r['enumeration_complete']&&in_array('nested_definition_incomplete',$r['enumeration_incomplete_reasons']??[],true),'nested ambiguity included in coverage');
+echo "PASS nested coverage
+";
+$r=$c::discover(['subtype'=>'post']);
+ff_assert($r['enumeration_complete']&&$r['enumeration_incomplete_reasons']===[],'observed complete bounded default scope');
+echo "PASS complete bounded scope
+";
+$GLOBALS['fixture_jet_override']=array_fill(0,501,['name'=>'fixture_repeat','type'=>'text']);
+$r=$c::discover(['subtype'=>'post']);
+ff_assert(!$r['enumeration_complete']&&in_array('jetengine_definition_limit',$r['enumeration_incomplete_reasons'],true),'provider cap reported despite duplicate field names');
+echo "PASS JetEngine cap
+";
+unset($GLOBALS['fixture_jet_override']);
+$GLOBALS['fixture_core_override']=array_fill_keys(array_map(static fn($i)=>'fixture_'.$i,range(1,501)),['type'=>'string']);
+$r=$c::discover(['subtype'=>'post','only_media'=>true]);
+ff_assert(!$r['enumeration_complete']&&in_array('wordpress_definition_incomplete',$r['enumeration_incomplete_reasons'],true),'core cap survives output filtering');
+echo "PASS WordPress cap
+";
+unset($GLOBALS['fixture_core_override']);
+$GLOBALS['fixture_extension_override']=array_fill_keys(array_map(static fn($i)=>'fixture_vendor_'.$i,range(1,9)),['same_field'=>['field_type'=>'text']]);
+$r=$c::discover(['subtype'=>'post']);
+ff_assert(!$r['enumeration_complete']&&in_array('extension_inventory_incomplete',$r['enumeration_incomplete_reasons'],true),'extension adapter cap reported');
+echo "PASS extension adapter cap
+";
+$GLOBALS['fixture_extension_override']=['fixture_vendor'=>array_fill_keys(array_map(static fn($i)=>'fixture_'.$i,range(1,121)),['field_type'=>'text'])];
+$r=$c::discover(['subtype'=>'post']);
+ff_assert(!$r['enumeration_complete']&&in_array('extension_inventory_incomplete',$r['enumeration_incomplete_reasons'],true),'extension field cap reported');
+echo "PASS extension field cap
+";
+unset($GLOBALS['fixture_extension_override']);
+$r=$c::discover(['subtype'=>'post','limit'=>1]);
+ff_assert(!$r['enumeration_complete']&&in_array('response_limit',$r['enumeration_incomplete_reasons'],true),'response cap independently reported');
+echo "PASS response cap
 ";

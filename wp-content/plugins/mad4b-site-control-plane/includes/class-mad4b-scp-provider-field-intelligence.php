@@ -78,9 +78,9 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             'raw_field_settings_count'=>count($settings_mode),
         ];
     }
-    private static function core(array &$fields,$meta_type,$subtype):void {
+    private static function core(array &$fields,$meta_type,$subtype):bool {
         $registered=get_registered_meta_keys($meta_type,$subtype);
-        if(!is_array($registered))return;
+        if(!is_array($registered))return false;
         foreach(array_slice($registered,0,self::LIMIT,true) as $name=>$data){
             if(!self::valid($name)||!is_array($data))continue;
             if(!isset($fields[$name]))$fields[$name]=self::row($name);
@@ -93,6 +93,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             if($r['provider']==='wordpress_observed')$r['provider']='wordpress_registered';
             unset($r);
         }
+        return count($registered)<=self::LIMIT;
     }
     /** Saved child definitions only. Paths identify fields within their parent,
      * not separate WordPress metadata or custom-table column keys. */
@@ -130,7 +131,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         return $out;
     }
     private static function jetengine(array &$fields,$object,$subtype):array {
-        $info=['available'=>false,'context_found'=>false,'field_count'=>0,'context_basis'=>'unavailable'];
+        $info=['available'=>false,'context_found'=>false,'field_count'=>0,'context_basis'=>'unavailable','definition_limit_reached'=>false,'nested_definition_incomplete'=>false];
         $engine=function_exists('jet_engine')?jet_engine():null;
         $boxes=is_object($engine)?($engine->meta_boxes??null):null;
         if(!is_object($boxes))return $info;
@@ -152,6 +153,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         }else return $info;
         if(!is_array($group))return $info;
         $info['context_found']=true;
+        $info['definition_limit_reached']=count($group)>self::LIMIT;
         foreach(array_slice($group,0,self::LIMIT) as $def){
             if(!is_array($def)||!self::valid($def['name']??null))continue;
             $key=(string)$def['name'];
@@ -177,6 +179,8 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
                 $r['nested_field_observation']=self::nested_fields($def['repeater-fields']??[],[$key],$budget);
             elseif(!empty($nested))
                 $r['nested_field_observation']=['state'=>'non_repeater_review','items'=>[],'ambiguous_count'=>0];
+            if(isset($r['nested_field_observation'])&&$r['nested_field_observation']['state']!=='complete')
+                $info['nested_definition_incomplete']=true;
             unset($r);
         }
         return $info;
@@ -242,11 +246,13 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
     private static function extensions(array &$fields,$context):array {
         $extra=apply_filters('mad4b/provider_field_intelligence/adapters',[],$context);
         $count=0;
-        if(!is_array($extra))return ['accepted'=>0,'status'=>'invalid_adapter_collection'];
+        if(!is_array($extra))return ['accepted'=>0,'status'=>'invalid_adapter_collection','complete'=>false];
+        $complete=count($extra)<=8;
         foreach(array_slice($extra,0,8,true) as $provider=>$definitions){
             if(!is_string($provider)||
                 !preg_match('/^[a-z][a-z0-9_-]{1,60}$/D',$provider)
                 ||!is_array($definitions))continue;
+            if(count($definitions)>120)$complete=false;
             foreach(array_slice($definitions,0,120,true) as $key=>$info){
                 if(!self::valid($key)||!is_array($info))continue;
                 if(!isset($fields[$key]))$fields[$key]=self::row($key);
@@ -263,7 +269,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
                 unset($r);
             }
         }
-        return ['accepted'=>$count,'status'=>'discovery_only'];
+        return ['accepted'=>$count,'status'=>'discovery_only','complete'=>$complete];
     }
     public static function discover($input=[]){
         if(!is_array($input)||array_diff(array_keys($input),['object','subtype','role','only_media','limit']))
@@ -298,7 +304,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             return new WP_Error('mad4b_provider_fields_unknown_object','Exact registered object is required.');
         $limit=max(1,min(self::LIMIT,$input['limit']??self::LIMIT));
         $fields=[];
-        self::core($fields,$object,$subtype);
+        $coreComplete=self::core($fields,$object,$subtype);
         $jet=self::jetengine($fields,$object,$subtype);
         $observed=self::observed($fields,$object,$subtype);
         $custom=self::custom_storage($object,$subtype);
@@ -339,6 +345,16 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             if($field['provider']==='jetengine')$counts['jetengine_fields']++;
         }
         unset($wpml['field_preferences']);
+        $incomplete=[];
+        if(!$coreComplete)$incomplete[]='wordpress_definition_incomplete';
+        if($jet['available']&&!$jet['context_found'])$incomplete[]='jetengine_context_unresolved';
+        if($jet['definition_limit_reached'])$incomplete[]='jetengine_definition_limit';
+        if($jet['nested_definition_incomplete'])$incomplete[]='nested_definition_incomplete';
+        if(!$observed['complete'])$incomplete[]='conventional_inventory_incomplete';
+        if(!$extensions['complete'])$incomplete[]='extension_inventory_incomplete';
+        if(in_array($custom['state'],['registered','ambiguous'],true)||($jet['available']&&$custom['state']==='unavailable'))
+            $incomplete[]='custom_storage_inventory_unverified';
+        if(count($fields)!==$filtered_count)$incomplete[]='response_limit';
         return [
             'contract'=>self::CONTRACT,'site_uuid'=>$site['site_uuid'],
             'environment'=>$site['environment']??'',
@@ -355,7 +371,8 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             'observed_inventory'=>$observed,
             'custom_storage_observation'=>['state'=>$custom['state'],'physical_inventory_verified'=>false],
             'fields'=>$fields,'counts'=>$counts,
-            'enumeration_complete'=>$observed['complete'] && count($fields)===$filtered_count && !in_array($custom['state'],['registered','ambiguous'],true),
+            'enumeration_complete'=>!$incomplete,
+            'enumeration_incomplete_reasons'=>$incomplete,
             'discovery_read_only'=>true,'mutations_performed'=>false,
             'translation_changes_authorized'=>false,
             'seo_changes_authorized'=>false,
