@@ -32257,6 +32257,29 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this technical source review grants no new permission, production approval or live acceptance.",
       "execution_note": "PHP 8.5.12 network-disabled isolated VPS fixture at ffcac96850994351f263a1de1fdbe587790c1dd7, receipt(s) a9af427917084066876ce828c5eb6d39, b72d25f00d344cf58942b8d1703afbec, exit 0. Exact source and regression blobs verified unchanged at 41f8c30a1cb0def58321c4b22e3c2e6339970cb5. Live database/provider and full CI acceptance remain outstanding."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-restore-epoch.php",
+      "source_blob_sha": "dfdc86e630ad329fe26b060391f8592e254b6043",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "GOVERNANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-recovery-contract.py"
+      ],
+      "owner_role": "Repository technical source reviewer; isolated CI evidence only",
+      "review_rationale": "Reviewed read-only physical corroboration of existing restore epoch. Requires administrator context, independently sampled canonical serialized database binding and valid matching external record, consistent cached-independent observations, unchanged database writer and no external transaction. Missing, stale, ambiguous, oversized or malformed evidence, database errors and transaction or writer drift fail closed without initializing the epoch or creating authority. Expanded original recovery fixture exercises 15 observation cases and six original recovery cases with in-memory database doubles and disposable external file; the CI wrapper checks both explicit summaries.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Original update, cross-plugin recovery, rollout and security controls remain binding. This is diagnostic corroboration, not a new execution grant or proof of live database continuity.",
+      "execution_note": "Exact source dfdc86e630ad329fe26b060391f8592e254b6043, fixture d4f4ee01e7a389a5c098760a399618e16d9eaf20, wrapper 3419512e04e094467771295dfda8689f2cc2eb8e; PHP 8.5.12 isolated network-disabled VPS test at 1e35ec4e0e5781ca902b5db39cd27a965b71a86f receipt 8ebc94fecc724c6a927b3ca28c82097e exit 0 (21/21); wrapper at ba5f9be9ca2af8f86f99aaca8f803624407f2389 receipt b1426309ef2a409fbeebd9a37e0646c0 exit 0. Exact blobs unchanged at ba5f9be9ca2af8f86f99aaca8f803624407f2389. Real database integration and live acceptance remain unverified."
     }
   ],
   "code_change_rules": {
