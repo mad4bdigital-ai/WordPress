@@ -167,7 +167,7 @@ define('ABSPATH', '/');
 $GLOBALS['hooks']=[];
 function add_action($n,$cb,$p=10){$GLOBALS['hooks'][$n][]=$cb;}
 function add_filter($n,$cb,$p=10,$a=1){}
-function is_admin(){return getenv('MOBILE_QA_ADMIN')==='1';}
+function is_admin(){return ($GLOBALS['mobile_qa_admin']??false)===true;}
 function wp_doing_ajax(){return false;}
 function is_singular($type){return $type==='tours-and-activities';}
 function is_preview(){return false;}
@@ -183,17 +183,17 @@ for name, marker in (
     path=str(ROOT/'wp-content/mu-plugins'/name)
     if php:
         public_args=[php,'-r',fixture,path]
-        admin_args=[php,'-r',fixture,path]
-        pubenv={**os.environ,'MOBILE_QA_ADMIN':'0'}
-        admenv={**os.environ,'MOBILE_QA_ADMIN':'1'}
+        admin_args=[php,'-r',"$GLOBALS['mobile_qa_admin']=true;"+fixture,path]
+        pubenv=os.environ.copy()
+        admenv=os.environ.copy()
     else:
         # Feed the exact source as base64 into an isolated PHP eval. No site
         # filesystem, WordPress bootstrap, database, or container file writes.
         code=base64.b64encode((ROOT/'wp-content/mu-plugins'/name).read_bytes()).decode()
         runfixture=fixture.replace('require $argv[1];',
                         'eval("?>" . base64_decode("'+code+'"));')
-        public_args=['docker','exec','-i','-e','MOBILE_QA_ADMIN=0',container,'php','-r',runfixture]
-        admin_args=['docker','exec','-i','-e','MOBILE_QA_ADMIN=1',container,'php','-r',runfixture]
+        public_args=['docker','exec','-i',container,'php','-r',runfixture]
+        admin_args=['docker','exec','-i',container,'php','-r',"$GLOBALS['mobile_qa_admin']=true;"+runfixture]
         pubenv=os.environ.copy()
         admenv=os.environ.copy()
     public=subprocess.run(public_args,capture_output=True,text=True,check=True,env=pubenv)
