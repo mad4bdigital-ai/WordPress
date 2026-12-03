@@ -203,7 +203,7 @@ class MAD4B_SCP_Transport_Context {
     public static function bounded_write_dispatch_active_for($name){return self::$target===$name;}
 }
 MAD4B_SCP_Audit::reset();MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result,$evidence);
-$capture=new ReflectionMethod(MAD4B_SCP_Authorization::class,'capture_execution_callback_evidence');$capture->setAccessible(true);
+$capture=new ReflectionMethod(MAD4B_SCP_Authorization::class,'capture_execution_callback_evidence');if (PHP_VERSION_ID < 80100) $capture->setAccessible(true);
 $name=$claim['ability'];$put=static fn()=>$capture->invoke(null,$name,$result,$evidence);
 $take=static fn($value)=>MAD4B_SCP_Authorization::take_execution_callback_evidence($name,$value);
 $begin=static function()use($name){MAD4B_SCP_Authorization::begin_execution_callback_observation($name);MAD4B_SCP_Authorization::mark_execution_callback_started($name);};
