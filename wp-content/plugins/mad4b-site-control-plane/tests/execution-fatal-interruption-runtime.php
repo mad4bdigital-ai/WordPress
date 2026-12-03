@@ -45,8 +45,8 @@ class MAD4B_SCP_Audit {
 				&& hash_equals(strtolower((string)$attempt),strtolower((string)$summary['execution_attempt_sha256']))
 				&& in_array(sanitize_key((string)($summary['reason_code']??'')),array('execution_checkpoint','unified_execution_receipt_committed'),true);
 		}));
-		if(count($events)>$limit)$events=array_slice($events,-$limit);
-		return array('events'=>$events,'chain_valid'=>true,'head_consistent'=>true);
+		$bound=count($events)>=$limit;if(count($events)>$limit)$events=array_slice($events,-$limit);
+		return array('events'=>$events,'scan_bound_reached'=>$bound,'chain_valid'=>true,'head_consistent'=>true);
 	}
 }
 

@@ -477,7 +477,7 @@ final class MAD4B_SCP_Audit {
 		$head=self::storage_status();if(empty($head['ready'])||empty($head['head_initialized'])||$head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS)return $out;
 		$lookup=self::execution_checkpoint_events($attempt,50);
 		if(is_wp_error($lookup)||empty($lookup['chain_valid'])||empty($lookup['head_consistent']))return $out;
-		if($lookup['count']>=50){$out['state']='RECEIPT_PROJECTION_BOUND_REACHED';return $out;}
+		if(($lookup['scan_bound_reached']??true)||$lookup['count']>=50){$out['state']='RECEIPT_PROJECTION_BOUND_REACHED';return $out;}
 		$events=array_values(array_filter($lookup['events'],static fn($e)=>($e['summary']['reason_code']??null)==='unified_execution_receipt_committed'));
 		if(count($events)!==1){$out['state']=$events?'RECEIPT_PROJECTION_AMBIGUOUS':'RECEIPT_PROJECTION_NOT_FOUND';return $out;}
 		$e=$events[0];$s=$e['summary'];$r=$s['execution_receipt']??null;$sha=$s['execution_receipt_sha256']??null;

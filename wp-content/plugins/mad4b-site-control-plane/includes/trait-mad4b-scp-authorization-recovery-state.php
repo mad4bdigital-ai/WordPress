@@ -31,6 +31,20 @@ trait MAD4B_SCP_Authorization_Recovery_State_Trait {
 		$lookup = MAD4B_SCP_Audit::execution_checkpoint_events( $attempt, 50 );
 		if ( is_wp_error( $lookup ) ) return $lookup;
 		$events = isset( $lookup['events'] ) && is_array( $lookup['events'] ) ? $lookup['events'] : array();
+		if ( ( $lookup['scan_bound_reached'] ?? true ) !== false ) {
+            return array(
+                'contract' => 'mad4b.execution-attempt-recovery.v1',
+                'execution_attempt_sha256' => $attempt,
+                'state' => 'RECONCILING',
+                'terminal' => false,
+                'reconciliation_required' => true,
+                'blind_retry_allowed' => false,
+                'client_action' => 'review_bounded_audit_evidence_before_execution_recovery',
+                'evidence_count' => count( $events ),
+                'scan_bound_reached' => true,
+                'authorizing' => false,
+            );
+        }
 		if ( empty( $events ) ) {
 			return array(
 				'contract' => 'mad4b.execution-attempt-recovery.v1',
