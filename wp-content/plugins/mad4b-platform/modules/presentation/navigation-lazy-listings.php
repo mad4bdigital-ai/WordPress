@@ -7,7 +7,7 @@ if (!class_exists('MAD4B_Navigation_Lazy_Listings_V1', false)) {
 final class MAD4B_Navigation_Lazy_Listings_V1 {
  // Pinned to the immutable artifact by the source build step. A company
  // release consists only of this loader + its exact JS, no hidden MU assets.
- private const ASSET_SHA256 = 'ea09566dff9a2a5bf9dbf2449cfdafd5023548f70ce6e4d0b4b8ee0736946654';
+ private const ASSET_SHA256 = '763201a8fd58b1716cf66e2d34808cc5cd2d85f4cc2db3387214b735de199553';
  public static function signed_options($options,$settings) {
   if (!is_array($settings) || !is_array($options) || !function_exists('jet_engine')) return $options;
   $classes=preg_split('/\s+/',trim((string)($settings['_css_classes']??'')));

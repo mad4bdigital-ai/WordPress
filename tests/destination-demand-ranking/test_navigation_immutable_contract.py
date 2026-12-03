@@ -95,12 +95,16 @@ def main():
     assert hashlib.sha256((ROOT/result['asset']).read_bytes()).hexdigest()==result['code_sha256']
     filename=Path(native['asset']).name
     native_url='https://fixture.invalid/'+native['asset']
-    legacy_url='https://fixture.invalid/wp-content/mu-plugins/mad4b-navigation-lazy-listings/'+filename
+    legacy_filename=Path(result['asset']).name
+    legacy_url='https://fixture.invalid/'+result['asset']
     assert classify_asset_url(native_url,filename)=='native'
     assert accepts_asset_url(native_url,filename)
-    assert classify_asset_url(legacy_url,filename)=='legacy'
-    assert not accepts_asset_url(legacy_url,filename)
-    assert accepts_asset_url(legacy_url,filename,allow_legacy=True)
+    assert classify_asset_url(legacy_url,legacy_filename)=='legacy'
+    assert not accepts_asset_url(legacy_url,legacy_filename)
+    assert accepts_asset_url(legacy_url,legacy_filename,allow_legacy=True)
+    if filename!=legacy_filename:
+        assert not accepts_asset_url(legacy_url,filename,allow_legacy=True)
+        assert not accepts_asset_url(native_url,legacy_filename)
     for invalid in (None,'',native_url+'?v=1',native_url+'#anchor',
                     native_url.replace(filename,'navigation.old.js'),
                     'https://fixture.invalid/assets/'+filename):
