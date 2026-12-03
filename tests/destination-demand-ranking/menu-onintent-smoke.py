@@ -1,10 +1,14 @@
 import argparse,asyncio,json,hashlib
-from navigation_asset_acceptance import accepts_asset_url,classify_asset_url
+from navigation_asset_acceptance import classify_asset_url
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
 CANONICAL=ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js'
-EXPECTED_ASSET=f'navigation.{hashlib.sha256(CANONICAL.read_bytes()).hexdigest()[:12]}.js'
+NATIVE_DIGEST=hashlib.sha256(CANONICAL.read_bytes()).hexdigest()
+EXPECTED_ASSET=f'navigation.{NATIVE_DIGEST[:12]}.js'
+FROZEN=json.loads((ROOT/'ops/destination-demand-ranking/legacy-navigation-freeze.json').read_text())
+LEGACY_PATH,LEGACY_DIGEST=next((path,digest) for path,digest in FROZEN['files'].items() if path.endswith('.js'))
+LEGACY_ASSET=Path(LEGACY_PATH).name
 from playwright.async_api import async_playwright
 CASES=[
  ('source-en','https://tours.dev.mad4b.com/', ['Cairo','Luxor','Giza','Aswan'],True),
@@ -25,13 +29,15 @@ async def main(allow_legacy=False):
     response=await pg.goto(url,wait_until='domcontentloaded',timeout=53000)
     before=await pg.locator('#e-n-menu-content-1012 .navigation-editor-grid .jet-listing-grid__item').count()
     asset_url=await pg.locator('script#mad4b-navigation-lazy-listings-js').get_attribute('src')
-    asset_owner=classify_asset_url(asset_url,EXPECTED_ASSET)
-    immutable_ok=accepts_asset_url(asset_url,EXPECTED_ASSET,allow_legacy)
+    asset_owner='native' if classify_asset_url(asset_url,EXPECTED_ASSET)=='native' else (
+      'legacy' if classify_asset_url(asset_url,LEGACY_ASSET)=='legacy' else None)
+    immutable_ok=asset_owner=='native' or (allow_legacy and asset_owner=='legacy')
+    expected_digest=NATIVE_DIGEST if asset_owner=='native' else LEGACY_DIGEST
     # A stale minified/legacy source must fail acceptance, even if a browser
     # happens to have the correct code cached and menus still appear to work.
     if immutable_ok:
      res=await pg.request.get(asset_url,timeout=12000)
-     immutable_ok=res.status==200 and hashlib.sha256(await res.body()).hexdigest()==hashlib.sha256(CANONICAL.read_bytes()).hexdigest()
+     immutable_ok=res.status==200 and hashlib.sha256(await res.body()).hexdigest()==expected_digest
 
     await pg.locator('#e-n-menu-dropdown-icon-1012').first.click(timeout=9000)
     try:

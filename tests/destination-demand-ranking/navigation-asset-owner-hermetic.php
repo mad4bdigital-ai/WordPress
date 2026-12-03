@@ -34,8 +34,18 @@ $native=WP_PLUGIN_DIR.'/mad4b-platform/assets/navigation-lazy-listings/'.$filena
 $loader=$fixture.'/mu-plugins/mad4b-navigation-lazy-listings.php';
 $mode=$argv[1]??'legacy';
 if($mode!=='native-only'){
+ $freeze=json_decode(file_get_contents($root.'/ops/destination-demand-ranking/legacy-navigation-freeze.json'),true,512,JSON_THROW_ON_ERROR);
+ $frozenAssets=array_filter(array_keys($freeze['files']),static fn($p)=>str_ends_with($p,'.js'));
+ ck(count($frozenAssets)===1,'one frozen legacy asset');
+ $frozenPath=array_values($frozenAssets)[0];
+ $frozenBytes=file_get_contents($root.'/'.$frozenPath);
+ ck(hash('sha256',$frozenBytes)===$freeze['files'][$frozenPath],'frozen asset digest');
  fixture_write($loader,file_get_contents($root.'/wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'));
- fixture_write($legacy,$bytes);
+ fixture_write($fixture.'/mu-plugins/mad4b-navigation-lazy-listings/'.basename($frozenPath),$frozenBytes);
+ if($mode==='legacy'){
+  $bytes=$frozenBytes;$filename=basename($frozenPath);
+  $native=WP_PLUGIN_DIR.'/mad4b-platform/assets/navigation-lazy-listings/'.$filename;
+ }
 }
 if($mode!=='legacy'){
  $nativeOwner=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/navigation-lazy-listings.php';

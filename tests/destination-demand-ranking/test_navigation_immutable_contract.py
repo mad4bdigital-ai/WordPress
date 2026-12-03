@@ -56,17 +56,46 @@ def qualify_platform_package():
 
 
 
+def qualify_independent_generation(result):
+    # Operate on a disposable source tree. An intentional native source
+    # change must produce only native artifacts, not rewrite frozen MU files.
+    with tempfile.TemporaryDirectory(prefix='nav-build-isolation-') as tmp:
+        fixture=Path(tmp)
+        paths=[BUILD.relative_to(ROOT).as_posix(),COMPONENT.relative_to(ROOT).as_posix(),
+               'ops/destination-demand-ranking/legacy-navigation-freeze.json',
+               'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js',
+               'wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php',
+               'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/manifest.json',
+               result['native']['asset'],*result['release_paths']]
+        for rel in paths:
+            dst=fixture/rel;dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/rel,dst)
+        frozen={rel:(fixture/rel).read_bytes() for rel in [*result['release_paths'],COMPONENT.relative_to(ROOT).as_posix()]}
+        source=fixture/paths[3]
+        source.write_bytes(source.read_bytes()+b'\n// isolated native build regression\n')
+        builder=fixture/paths[0]
+        generated=json.loads(subprocess.check_output([sys.executable,str(builder),'--native-write'],text=True))
+        assert generated['code_sha256']!=result['code_sha256']
+        checked=json.loads(subprocess.check_output([sys.executable,str(builder),'--check'],text=True))
+        assert checked['native']==generated and checked['code_sha256']==result['code_sha256']
+        retired=subprocess.run([sys.executable,str(builder),'--write'],capture_output=True,text=True)
+        assert retired.returncode!=0 and 'LEGACY_NAV_GENERATION_RETIRED_USE_NATIVE_WRITE' in retired.stderr
+        assert all((fixture/rel).read_bytes()==data for rel,data in frozen.items())
+        print('NAV_NATIVE_BUILD_INDEPENDENT_OF_FROZEN_MU_PASS')
+
+
 def main():
     checked=subprocess.run([sys.executable,str(BUILD),'--check'],text=True,capture_output=True,check=True)
     result=json.loads(checked.stdout)
     native_checked=subprocess.run([sys.executable,str(BUILD),'--native-check'],text=True,capture_output=True,check=True)
     native=json.loads(native_checked.stdout)
-    assert native['code_sha256']==result['code_sha256']
+    assert result['legacy_frozen'] is True
+    assert native==result['native']
     assert native['asset'].startswith('wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/')
-    assert (ROOT/native['asset']).read_bytes()==(ROOT/result['asset']).read_bytes()
+    assert hashlib.sha256((ROOT/native['asset']).read_bytes()).hexdigest()==native['code_sha256']
+    assert hashlib.sha256((ROOT/result['asset']).read_bytes()).hexdigest()==result['code_sha256']
     filename=Path(native['asset']).name
     native_url='https://fixture.invalid/'+native['asset']
-    legacy_url='https://fixture.invalid/'+result['asset']
+    legacy_url='https://fixture.invalid/wp-content/mu-plugins/mad4b-navigation-lazy-listings/'+filename
     assert classify_asset_url(native_url,filename)=='native'
     assert accepts_asset_url(native_url,filename)
     assert classify_asset_url(legacy_url,filename)=='legacy'
@@ -93,6 +122,7 @@ def main():
     for mode in ('legacy','mu-first','native-first','native-only'):
         subprocess.run(['php',str(Path(__file__).with_name('navigation-asset-owner-hermetic.php')),mode],check=True)
     print('NAV_IMMUTABLE_RELEASE_PASS',result['asset'],'registered',len(entries),'cached_url_sha',result['code_sha256'][:12])
+    qualify_independent_generation(result)
     qualify_platform_package()
 
 

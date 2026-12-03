@@ -51,68 +51,50 @@ def native_asset(write: bool = False) -> dict:
 
 
 def validate(write: bool = False) -> dict:
-    assert SOURCE.is_file() and LOADER.is_file()
-    native_asset(write=False)
-    data = SOURCE.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
-    target = DIR / f'navigation.{digest[:12]}.js'
-    expected = 'wp-content/mu-plugins/mad4b-navigation-lazy-listings/' + target.name
-    loader_source=LOADER.read_text()
-    pattern=r"private const ASSET_SHA256 = '[a-f0-9]{64}';"
-    found=re.findall(pattern,loader_source)
-    if len(found)!=1: raise ValueError('PINNED_NAV_ASSET_SHA_MISSING_OR_DUPLICATED')
-    desired="private const ASSET_SHA256 = '"+digest+"';"
-    if write and found[0]!=desired:
-        LOADER.write_text(loader_source.replace(found[0],desired))
-    elif found[0]!=desired:
-        raise ValueError('NAV_LOADER_SHA_DOES_NOT_MATCH_CANONICAL_JS')
     if write:
-        DIR.mkdir(parents=True, exist_ok=True)
-        # Remove only recognized prior hashed artifacts, never arbitrary files.
-        for old in DIR.glob('navigation.*.js'):
-            if old.name != target.name and len(old.name) == len('navigation.' + digest[:12] + '.js'):
-                if old.is_symlink(): raise ValueError('symlink asset must not be removed blindly')
-                old.unlink()
-        if target.is_symlink(): raise ValueError('symlink asset denied')
-        if not target.exists() or target.read_bytes() != data:
-            target.write_bytes(data)
-    if not target.is_file() or target.is_symlink() or target.read_bytes() != data:
-        raise ValueError('IMMUTABLE_NAV_ASSET_ABSENT_OR_STALE:' + expected)
+        raise ValueError('LEGACY_NAV_GENERATION_RETIRED_USE_NATIVE_WRITE')
+    native = native_asset(write=False)
+    # A compatibility release is independently pinned. A native source update
+    # must not regenerate the old MU release or silently change its identity.
+    freeze = json.loads((ROOT / 'ops/destination-demand-ranking/legacy-navigation-freeze.json').read_text())
+    if (freeze.get('contract') != 'mad4b.navigation.legacy-compatibility-freeze.v1'
+        or freeze.get('component') != COMPONENT
+        or freeze.get('state') != 'frozen-compatibility-source'
+        or any(freeze.get(k) is not False for k in ('automatic_regeneration','runtime_migration_verified','deployment_authorized'))):
+        raise ValueError('LEGACY_NAV_FREEZE_INVALID')
+    files = freeze['files']
+    if len(files) != 2 or LOADER_PATH not in files:
+        raise ValueError('LEGACY_NAV_FREEZE_SCOPE_INVALID')
+    expected = next(p for p in files if p != LOADER_PATH)
+    digest = files[expected]
+    if not re.fullmatch(r'[a-f0-9]{64}', digest) or expected != 'wp-content/mu-plugins/mad4b-navigation-lazy-listings/navigation.' + digest[:12] + '.js':
+        raise ValueError('LEGACY_NAV_FREEZE_ASSET_INVALID')
+    paths = [LOADER_PATH, expected]
+    for path in paths:
+        target = ROOT / path
+        if not target.is_file() or target.is_symlink() or hashlib.sha256(target.read_bytes()).hexdigest() != files[path]:
+            raise ValueError('LEGACY_NAV_FROZEN_SOURCE_DRIFT:' + path)
+    src = LOADER.read_text()
+    pins = re.findall(r"private const ASSET_SHA256 = '([a-f0-9]{64})';", src)
+    if pins != [digest] or 'self::ASSET_SHA256' not in src or 'hash_equals($digest' not in src:
+        raise ValueError('IMMUTABLE_LOADER_HASH_GUARD_ABSENT')
     catalog = json.loads(CATALOG.read_text())
     items = [x for x in catalog['components'] if x.get('id') == COMPONENT]
-    if len(items) != 1: raise ValueError('NAV_COMPONENT_MISSING_OR_DUPLICATED')
-    paths = [LOADER_PATH, expected]
-    if write:
-        items[0]['files'] = paths
-        CATALOG.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + '\n')
-    if items[0]['files'] != paths:
-        raise ValueError('NAV_RELEASE_COMPONENT_NOT_PINNED_TO_LATEST_SHA')
-    # Legacy standalone code is a derived compatibility copy. Retain its
-    # original release membership while verifying exact native implementation.
-    native_source=NATIVE_LOADER.read_text()
-    legacy_source=LOADER.read_text()
-    if native_source.count(BOOT_MARKER)!=1 or legacy_source.count(BOOT_MARKER)!=1:
-        raise ValueError('NAV_LOADER_BOOT_MARKER_INVALID')
-    canonical= native_source[native_source.index(BOOT_MARKER):]
-    if legacy_source[legacy_source.index(BOOT_MARKER):]!=canonical:
-        if not write:raise ValueError('NAV_LEGACY_IMPLEMENTATION_DRIFT')
-        LOADER.write_text(legacy_source[:legacy_source.index(BOOT_MARKER)]+canonical)
-    src = LOADER.read_text()
-    if 'self::ASSET_SHA256' not in src or 'hash_equals($digest' not in src:
-        raise ValueError('IMMUTABLE_LOADER_HASH_GUARD_ABSENT')
+    if len(items) != 1 or items[0]['files'] != paths:
+        raise ValueError('NAV_LEGACY_RELEASE_MEMBERSHIP_DRIFT')
     minifier = ROOT / 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js'
     stale = json.loads((minifier / 'manifest.json').read_text())
     if 'mad4b-navigation-lazy-listings' in stale['assets']:
         raise ValueError('STALE_NAV_MINIFIER_SOURCE_BINDING')
     for other in minifier.glob('navigation-listings.*.min.js'):
         raise ValueError('STALE_NAV_MINIFIED_ASSET:' + other.name)
-    return {'code_sha256': digest, 'asset': expected, 'component': COMPONENT, 'release_paths': paths}
+    return {'code_sha256': digest, 'asset': expected, 'component': COMPONENT, 'release_paths': paths, 'native': native, 'legacy_frozen': True}
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true', help='read-only verification (default)')
-    parser.add_argument('--write', action='store_true', help='rebuild only owned immutable source artifacts')
+    parser.add_argument('--write', action='store_true', help='retired legacy generator; use --native-write')
     parser.add_argument('--native-check', action='store_true', help='verify the native package artifact only')
     parser.add_argument('--native-write', action='store_true', help='generate the native package artifact only')
     args = parser.parse_args()

@@ -81,10 +81,11 @@ extra initial network request, or modification of signed JetEngine lazy Ajax.
 verifies the native and compatibility assets and release catalog.
 Use `--native-check` for native-only validation and `--native-write` to
 build the Platform artifact and update its pin without generating MU files.
-While the separate legacy release is still supported, explicitly run
-`--write` after the native build to refresh its immutable file and pinned
-component paths. The legacy build removes superseded immutable files in
-its dedicated source-owned asset directory. This is a
+The separate legacy release is now frozen by
+`legacy-navigation-freeze.json`. The old `--write` mode rejects generation;
+native changes do not rewrite the historical MU artifact, loader or catalog.
+The existing compatibility component remains available pending independent
+runtime migration evidence. No new release authorization is inferred. This is a
 build-time action, never a visitor-side filesystem write. The test protects
 new company provisions, source-to-tenant sync and future live deploys. The
 historical static minifier is disabled for this JS until a properly rebuilt
