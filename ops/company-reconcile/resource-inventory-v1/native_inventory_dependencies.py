@@ -144,6 +144,92 @@ def project(inv):
         issues.append({"reason":"JETENGINE_DEFINITION_FAMILIES_NOT_OBSERVED"})
     return list(nodes.values()),sorted(set(requested)),issues
 
+def option_reference_review(source,target):
+    """Compare stable consumers and local provider references, never copy IDs.
+
+    Labels and full raw definition digests are only candidate evidence. An
+    unobserved or changed native option domain requires independent readback.
+    """
+    def collect(inv):
+        families=as_map(inv.get("jet_definition_families"))
+        catalogs=defaultdict(list)
+        labels=defaultdict(list)
+        definitions=defaultdict(list)
+        def local_id(value):
+            if type(value) not in (str,int):return None
+            value=str(value)
+            return value if re.fullmatch(r"[1-9][0-9]*",value) else None
+        for family in ("query","glossary"):
+            for row in families.get(family) or []:
+                if not isinstance(row,dict):continue
+                local=local_id(row.get("local_id"))
+                label=row.get("identity")
+                if local is not None:catalogs[(family,local)].append(row)
+                if isinstance(label,str) and label:labels[(family,label)].append(row)
+        for family in ("post_type","options_page","content_type"):
+            for row in families.get(family) or []:
+                if isinstance(row,dict) and isinstance(row.get("identity"),str) and row["identity"]:
+                    definitions[(family,row["identity"])].append(row)
+        for row in as_map(inv.get("jet_definitions")).get("jet_taxonomies") or []:
+            if isinstance(row,dict) and isinstance(row.get("slug"),str) and row["slug"]:
+                definitions[("taxonomy",row["slug"])].append(row)
+        return catalogs,labels,definitions,local_id
+    sc,sl,sd,local_id=collect(source)
+    tc,tl,td,_=collect(target)
+    rows=[]
+    for owner in sorted(sd.keys()|td.keys()):
+        left,right=sd.get(owner,[]),td.get(owner,[])
+        if len(left)!=1 or len(right)!=1:
+            rows.append({"consumer":list(owner),"state":"CONSUMER_NOT_UNIQUELY_MATCHED","mutation_eligible":False})
+            continue
+        a,b=left[0].get("option_sources"),right[0].get("option_sources")
+        if not (isinstance(a,dict) or a==[]) or not (isinstance(b,dict) or b==[]):
+            rows.append({"consumer":list(owner),"state":"OPTION_INVENTORY_UNAVAILABLE","mutation_eligible":False})
+            continue
+        a,b=as_map(a),as_map(b)
+        for path in sorted(a.keys()|b.keys()):
+            x,y=a.get(path),b.get(path)
+            for family in ("query","glossary"):
+                key=family+"_id"
+                if not any(isinstance(v,dict) and (v.get("source")==family or v.get(key) is not None) for v in (x,y)):continue
+                xs,ys=as_map(x),as_map(y)
+                sid,tid=local_id(xs.get(key)),local_id(ys.get(key))
+                source_hits=sc.get((family,sid),[])
+                target_hits=tc.get((family,tid),[])
+                row={"consumer":list(owner)+[path],"family":family,"source_local_id":sid,
+                     "target_current_local_id":tid,"target_candidate_local_id":None,
+                     "definition_fingerprint_matches":None,"effective_domain_verified":False,
+                     "mutation_eligible":False}
+                if path not in a:state="PRESERVE_TARGET_ONLY_REFERENCE"
+                elif path not in b:state="TARGET_FIELD_MISSING"
+                elif xs.get("source")!=family or ys.get("source")!=family:state="OPTION_SOURCE_KIND_DIFFERS"
+                elif len(source_hits)!=1:state="SOURCE_REFERENCE_UNRESOLVED"
+                else:
+                    label=source_hits[0].get("identity")
+                    matches=tl.get((family,label),[]) if isinstance(label,str) and label else []
+                    if not isinstance(label,str) or not label or len(sl.get((family,label),[]))!=1:
+                        state="SOURCE_PROVIDER_IDENTITY_AMBIGUOUS"
+                    elif not matches:state="TARGET_PROVIDER_NOT_FOUND"
+                    elif len(matches)!=1:state="TARGET_PROVIDER_IDENTITY_AMBIGUOUS"
+                    else:
+                        target=matches[0];candidate=local_id(target.get("local_id"))
+                        if candidate is None or len(tc.get((family,candidate),[]))!=1:
+                            state="TARGET_PROVIDER_LOCAL_ID_AMBIGUOUS"
+                        else:
+                            row["target_candidate_local_id"]=candidate
+                            xh,yh=source_hits[0].get("definition_sha256"),target.get("definition_sha256")
+                            if all(isinstance(v,str) and re.fullmatch(r"[a-f0-9]{64}",v) for v in (xh,yh)):
+                                row["definition_fingerprint_matches"]=xh==yh
+                            if family=="query" and any(xs.get(k)!=ys.get(k) for k in ("query_value_field","query_label_field")):
+                                state="QUERY_PROJECTION_DIFFERS"
+                            elif len(target_hits)>1:state="CURRENT_TARGET_REFERENCE_AMBIGUOUS"
+                            elif tid==candidate:state="CURRENT_REFERENCE_CANDIDATE_REVIEW"
+                            else:state="TARGET_REFERENCE_CANDIDATE_REVIEW"
+                row["state"]=state;rows.append(row)
+    return {"contract":"mad4b.native-option-reference-review.v1",
+            "rows":rows,"counts":dict(Counter(r["state"] for r in rows)),
+            "read_only":True,"authorizing":False,"mutation_performed":False}
+
 def review(source,target):
     left,requested,si=project(source)
     right,_,ti=project(target)
@@ -151,5 +237,6 @@ def review(source,target):
     return {"contract":"mad4b.native-inventory-dependency-projection.v1",
             "source_inventory_sha256":digest(source),"target_inventory_sha256":digest(target),
             "source_issues":si,"target_issues":ti,"plan":result,
+            "option_reference_review":option_reference_review(source,target),
             "automatic_projection_complete":False,"effective_option_domains_verified":False,
             "read_only":True,"authorizing":False,"mutation_performed":False}

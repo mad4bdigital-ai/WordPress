@@ -41,3 +41,40 @@ class InventoryDependencyTests(unittest.TestCase):
         self.assertEqual(next(x["state"] for x in r["plan"]["resources"] if x["identity"]==ident("wpml","taxonomies_sync_option","season")),"FINGERPRINT_UNRESOLVED")
     def test_no_inventory_not_complete(self):
         r=review({},{});self.assertIsNone(r["plan"]);self.assertFalse(r["automatic_projection_complete"])
+
+    def test_different_local_id_is_only_a_candidate(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        a["jet_definition_families"]["glossary"][0]["definition_sha256"]="a"*64
+        b["jet_definition_families"]["glossary"][0].update(local_id="77",definition_sha256="b"*64)
+        row=review(a,b)["option_reference_review"]["rows"][0]
+        self.assertEqual(row["target_candidate_local_id"],"77")
+        self.assertEqual(row["state"],"TARGET_REFERENCE_CANDIDATE_REVIEW")
+        self.assertFalse(row["definition_fingerprint_matches"])
+        self.assertFalse(row["mutation_eligible"])
+        self.assertFalse(row["effective_domain_verified"])
+    def test_duplicate_target_label_is_not_selected(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        b["jet_definition_families"]["glossary"].append({"identity":"Currencies","local_id":"77"})
+        row=review(a,b)["option_reference_review"]["rows"][0]
+        self.assertEqual(row["state"],"TARGET_PROVIDER_IDENTITY_AMBIGUOUS")
+        self.assertIsNone(row["target_candidate_local_id"])
+    def test_missing_provider_is_not_inferred_from_same_numeric_id(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        b["jet_definition_families"]["glossary"][0]["identity"]="Different"
+        row=review(a,b)["option_reference_review"]["rows"][0]
+        self.assertEqual(row["state"],"TARGET_PROVIDER_NOT_FOUND")
+        self.assertIsNone(row["target_candidate_local_id"])
+    def test_query_projection_conflict_is_explicit(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        for inv,local,label in ((a,"18","name"),(b,"77","slug")):
+            inv["jet_definition_families"]["query"]=[{"identity":"Seasons","local_id":local}]
+            inv["jet_definition_families"]["post_type"][0]["option_sources"]["currency"]={
+                "source":"query","query_id":local,"query_value_field":"term_id","query_label_field":label}
+        row=review(a,b)["option_reference_review"]["rows"][0]
+        self.assertEqual(row["state"],"QUERY_PROJECTION_DIFFERS")
+        self.assertFalse(row["mutation_eligible"])
+    def test_target_only_reference_preserved(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        a["jet_definition_families"]["post_type"][0]["option_sources"]={}
+        row=review(a,b)["option_reference_review"]["rows"][0]
+        self.assertEqual(row["state"],"PRESERVE_TARGET_ONLY_REFERENCE")

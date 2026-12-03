@@ -5,7 +5,7 @@ define('ABSPATH',__DIR__); define('WP_CLI',true);
 function wp_using_ext_object_cache(){return true;}
 function wp_get_environment_type(){return 'local';}
 function current_user_can($c){return $c==='manage_options';}
-class WP_Error {function __construct(public $code, public $message){}}
+class WP_Error {public $code; public $message; function __construct($code,$message){$this->code=$code;$this->message=$message;}}
 function fixture_key($k,$g){return 'mad4b_fixture:'.hash('sha256',$g.':'.$k);}
 function fixture_socket(){
     $s=@stream_socket_client('unix:///fixture/socket/memcached.sock',$errno,$errstr,1);
@@ -21,7 +21,7 @@ function wp_cache_add($k,$v,$g,$ttl){
 function wp_cache_get($k,$g,$force=false,&$found=null){
     $found=false; $s=fixture_socket(); if(!$s)return false;
     $k=fixture_key($k,$g); fwrite($s,"get $k\r\n");$r=fgets($s);
-    if(!is_string($r)||!str_starts_with($r,"VALUE $k ")){fclose($s);return false;}
+    if(!is_string($r)||strpos($r,"VALUE $k ")!==0){fclose($s);return false;}
     $v=fgets($s);$end=fgets($s);fclose($s);
     if($end!=="END\r\n"||!is_string($v))return false;
     $found=true;return (int)trim($v);
