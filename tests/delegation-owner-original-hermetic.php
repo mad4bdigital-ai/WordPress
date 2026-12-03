@@ -81,6 +81,14 @@ $oauth=[
 ];
 owner_check(is_object($c::authenticated_user($oauth)),
  'Exact independently mapped OAuth user can be observed as existing actor');
+foreach ([null, '', [], new stdClass(), str_repeat('a',63)] as $malformed_subject) {
+ $bad=$oauth;$bad['subject_fingerprint']=$malformed_subject;
+ owner_check($c::authenticated_user($bad)===null,'Malformed subject fails closed');
+}
+foreach ([null, 'mad4b:read', true, new stdClass()] as $malformed_scopes) {
+ $bad=$oauth;$bad['token_scopes']=$malformed_scopes;
+ owner_check($c::authenticated_user($bad)===null,'Malformed scope container fails closed');
+}
 owner_check(is_object($c::verified_wordpress_user($oauth)),
  'The same verified OAuth actor resolves via first-party native authority');
 foreach([new WP_Error('policy_error'),null,1,'true'] as $wrong){

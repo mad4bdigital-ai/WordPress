@@ -601,12 +601,17 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			&& ( $native['principal_mode'] ?? '' ) === 'delegated_user'
 			&& ( $execution['state'] ?? '' ) === 'governed_dispatch'
 			&& ( $execution['dispatch_tool'] ?? '' ) === 'mad4b/write-execute';
-		$blocker = $candidate ? '' : (string) ( $execution['blocker'] ?? 'native_principal_mode_not_active' );
-		if ( ! $candidate && 'observed' !== ( $native['live_contract_state'] ?? null ) && '' === ( $blocker === 'native_principal_mode_not_active' ? '' : $blocker ) )
-			$blocker = (string) ( $native['live_contract_blocker'] ?? 'native_live_contract_unavailable' );
+		$blocker = '';
+		if ( ! $candidate ) {
+			$blocker = (string) ( $execution['blocker'] ?? '' );
+			if ( '' === $blocker && 'observed' !== ( $native['live_contract_state'] ?? null ) )
+				$blocker = (string) ( $native['live_contract_blocker'] ?? '' );
+			if ( '' === $blocker ) $blocker = 'delegated_user' !== ( $native['principal_mode'] ?? null )
+				? 'native_principal_mode_not_active' : 'native_canonical_dispatch_unavailable';
+		}
 		if ( ! $candidate && is_callable( array( 'MAD4B_SCP_Servers', 'blocked_write_tools' ) ) ) {
 			foreach ( MAD4B_SCP_Servers::blocked_write_tools() as $blocked ) {
-				if ( ( $blocked['ability'] ?? null ) === $name && is_string( $blocked['reason'] ?? null ) ) {
+				if ( ( $blocked['ability'] ?? null ) === $name && is_string( $blocked['reason'] ?? null ) && '' !== $blocked['reason'] ) {
 					$blocker = $blocked['reason'];
 					break;
 				}

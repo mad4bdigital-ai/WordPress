@@ -48,6 +48,8 @@ final class MAD4B_SCP_Delegation_Mode {
     public static function authenticated_user( $identity ) {
         if ( self::DELEGATED !== self::mode_for_identity( $identity )
             || ( $identity['authenticated'] ?? null ) !== true ) return null;
+        if ( ! is_string( $identity['subject_fingerprint'] ?? null )
+            || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $identity['subject_fingerprint'] ) ) return null;
         $id = isset( $identity['wp_user_id'] ) ? absint( $identity['wp_user_id'] ) : 0;
         if ( $id < 1 || $id !== get_current_user_id()
             || ! class_exists( 'MAD4B_SCP_Policy' )
@@ -65,9 +67,11 @@ final class MAD4B_SCP_Delegation_Mode {
             if ( ! is_array( $mapped )
                 || ( $mapped['authenticated'] ?? null ) !== true
                 || $id !== (int) ( $mapped['wp_user_id'] ?? 0 )
-                || ! hash_equals( (string) ( $mapped['subject_fingerprint'] ?? '' ),
+                || ! is_string( $mapped['subject_fingerprint'] ?? null )
+                || ! hash_equals( $mapped['subject_fingerprint'],
                     (string) ( $identity['subject_fingerprint'] ?? '' ) ) ) return null;
-            if ( ! in_array( 'mad4b:read', $identity['token_scopes'] ?? array(), true ) ) return null;
+            if ( ! is_array( $identity['token_scopes'] ?? null )
+                || ! in_array( 'mad4b:read', $identity['token_scopes'], true ) ) return null;
         } elseif ( 'wp_app_password' === ( $identity['subject_type'] ?? '' )
             && 'wp_application_password' === ( $identity['auth_method'] ?? '' )
             && 'wordpress_application_password' === ( $identity['origin'] ?? '' ) ) {
@@ -79,7 +83,8 @@ final class MAD4B_SCP_Delegation_Mode {
             $verified = MAD4B_SCP_Application_Password_Agent_Bridge::verified_context();
             if ( ! is_array( $verified )
                 || $id !== (int) ( $verified['wp_user_id'] ?? 0 )
-                || ! hash_equals( (string) ( $verified['subject_fingerprint'] ?? '' ),
+                || ! is_string( $verified['subject_fingerprint'] ?? null )
+                || ! hash_equals( $verified['subject_fingerprint'],
                     (string) ( $identity['subject_fingerprint'] ?? '' ) ) ) return null;
         } else {
             return null;

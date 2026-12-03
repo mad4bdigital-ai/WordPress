@@ -63,13 +63,18 @@ final class MAD4B_SCP_Mutation_Principal {
         global $wpdb;
         if ( ! class_exists( 'MAD4B_SCP_Schema' ) ) return false;
         $tables = MAD4B_SCP_Schema::tables();
-        $table = $tables['mutations'];
+        $table = $tables['mutations'] ?? null;
+        if ( ! is_string( $table ) || '' === $table ) return false;
         $rows = $wpdb->get_results( 'SHOW COLUMNS FROM `' . esc_sql( $table ) . '`', ARRAY_A );
-        if ( ! is_array( $rows ) ) return false;
+        if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) return false;
         $fields = array();
-        foreach ( $rows as $row ) $fields[ $row['Field'] ] = $row;
+        foreach ( $rows as $row ) {
+            if ( ! is_array( $row ) || ! is_string( $row['Field'] ?? null )
+                || '' === $row['Field'] || isset( $fields[ $row['Field'] ] ) ) return false;
+            $fields[ $row['Field'] ] = $row;
+        }
         return isset( $fields['principal_type'], $fields['agent_id'], $fields['wp_user_id'] )
-            && 'YES' === (string) $fields['agent_id']['Null'];
+            && 'YES' === ( $fields['agent_id']['Null'] ?? null );
     }
 
     public static function resolve( $identity, $ability, $input = array() ) {

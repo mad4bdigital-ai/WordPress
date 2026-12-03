@@ -23,7 +23,7 @@ class MAD4B_SCP_Site_Profile{
 class MAD4B_SCP_Policy{static function can_mutate(){return $GLOBALS['gate'];} static function can_connect_user($id){return $id===7;}}
 class MAD4B_SCP_Agent_Registry{static $lookups=0; static function resolve_agent($i){self::$lookups++;return ['id'=>42,'status'=>'enabled','wp_user_id'=>7];}}
 class MAD4B_SCP_Schema{static function tables(){return ['mutations'=>'fixture_mutations'];}}
-class FakeDB{function get_results($q,$mode){return $GLOBALS['journal']?[['Field'=>'principal_type'],['Field'=>'agent_id','Null'=>'YES'],['Field'=>'wp_user_id']]:[];}}
+class FakeDB{public $last_error='';public $override=null;function get_results($q,$mode){return $this->override??($GLOBALS['journal']?[['Field'=>'principal_type'],['Field'=>'agent_id','Null'=>'YES'],['Field'=>'wp_user_id']]:[]);}}
 $GLOBALS['wpdb']=new FakeDB;
 $GLOBALS['admin']=true;$GLOBALS['edit']=true;$GLOBALS['image_read']=true;$GLOBALS['image']=true;$GLOBALS['type']='post';$GLOBALS['thumbnail']=4;$GLOBALS['cli']='7';$GLOBALS['gate']=true;$GLOBALS['journal']=true;
 require dirname(__DIR__).'/includes/class-mad4b-scp-delegation-mode.php';
@@ -40,6 +40,21 @@ foreach(['admin'=>false,'edit'=>false,'image_read'=>false,'image'=>false,'type'=
  ck(is_wp_error($c::resolve([],$a,$i)),'reject '.$k);
  $GLOBALS[$k]=$old;
 }
+$valid_fields=[['Field'=>'principal_type'],['Field'=>'agent_id','Null'=>'YES'],['Field'=>'wp_user_id']];
+$GLOBALS['wpdb']->last_error='fixture metadata error';
+ck(!$c::schema_ready(),'metadata query error denies journal readiness');
+$GLOBALS['wpdb']->last_error='';
+foreach ([
+ [['Field'=>'principal_type'],['Field'=>'agent_id'],['Field'=>'wp_user_id']],
+ array_merge($valid_fields,[['Field'=>'agent_id','Null'=>'YES']]),
+ array_merge($valid_fields,[['Field'=>[]]]),
+ array_merge($valid_fields,[null])
+] as $invalid_fields) {
+ $GLOBALS['wpdb']->override=$invalid_fields;
+ ck(!$c::schema_ready(),'incomplete or malformed journal metadata denied');
+}
+$GLOBALS['wpdb']->override=null;
+ck($c::schema_ready(),'valid journal schema retained');
 $no=$i;unset($no['expected_thumbnail_id']);
 ck(is_wp_error($c::resolve([],$a,$no)),'reject missing CAS');
 $record=['principal_type'=>'wordpress_user','ability_name'=>$a,'wp_user_id'=>7,'subject_fingerprint'=>$c::fingerprint('fixture-site',7)];

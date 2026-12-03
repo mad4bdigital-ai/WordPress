@@ -54,6 +54,16 @@ foreach ([['execution_boundary_verified'=>false],['execution_provider'=>''],['br
  $x=$gateway::describe_execution(array_replace($row,$change));
  ck(($x['native_principal_route']['dispatch_tool']??null)===null,'live contract evidence blocks native candidate '.array_key_first($change));
 }
+$x=$gateway::describe_execution(array_replace($row,['execution_boundary_verified'=>false]));
+ck($x['native_principal_route']['blocker']==='native_live_contract_ineligible','native contract denial has precise blocker');
+MAD4B_SCP_Servers::$blocked=[['ability'=>'seo/update-meta','reason'=>'']];
+$x=$gateway::describe_execution(array_replace($row,['execution_boundary_verified'=>false]));
+ck($x['native_principal_route']['blocker']==='native_live_contract_ineligible','empty provider reason cannot erase blocker');
+MAD4B_SCP_Servers::$blocked=[];
+$GLOBALS['principal_mode']='independent_nhi';
+$x=$gateway::describe_execution($row);
+ck($x['native_principal_route']['blocker']==='native_principal_mode_not_active','independent mode has precise blocker');
+$GLOBALS['principal_mode']='delegated_user';
 $metadata=MAD4B_SCP_Capability_Descriptor_Registry::native_principal_observation('seo/update-meta');
 ck($metadata['live_contract_state']==='not_observed'&&!$metadata['authorizing'],'reviewed name alone is not live evidence');
 $metadata=MAD4B_SCP_Capability_Descriptor_Registry::native_principal_observation('seo/update-meta',$row);

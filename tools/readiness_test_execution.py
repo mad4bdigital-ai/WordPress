@@ -33,6 +33,8 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Existing offline featured principal and journal schema fixture.
+    'wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php',
     # Reviewed source-owned, isolated PHP fixtures (no live WordPress bootstrap).
     'tests/firecrawl-control-plane-bridge-test.php',
     'tests/firecrawl-external-discovery-test.php',

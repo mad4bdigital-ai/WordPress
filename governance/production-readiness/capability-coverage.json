@@ -10423,6 +10423,66 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_blob_sha": "742426012c3be275f30dee406409a5d7fbb01a21",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/delegation-owner-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing identity, journal and canonical gateway controls remain binding. No new grant or live acceptance.",
+      "review_rationale": "Validate remote subject fingerprints and OAuth scope container types before comparison; existing verified provider and connection policy gates remain unchanged.",
+      "execution_note": "Existing hermetic fixture expanded and linked for exact-head execution; runtime result not yet confirmed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mutation-principal.php",
+      "source_blob_sha": "4ebbd5cf457a8cbbef8519477f36a2fde89db260",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing identity, journal and canonical gateway controls remain binding. No new grant or live acceptance.",
+      "review_rationale": "Reject missing table, SQL errors, malformed or duplicated column names and unknown agent nullability before typed journal readiness.",
+      "execution_note": "Existing hermetic fixture expanded and linked for exact-head execution; runtime result not yet confirmed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php",
+      "source_blob_sha": "e51ab85dae88a383588784805407ed09a41ee8bd",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-principal-gateway-route-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing identity, journal and canonical gateway controls remain binding. No new grant or live acceptance.",
+      "review_rationale": "Preserve canonical and native denial reasons and prevent empty provider blocker from erasing diagnostic information; candidate and execution authority unchanged.",
+      "execution_note": "Existing hermetic fixture expanded and linked for exact-head execution; runtime result not yet confirmed."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit-integrity.php",
       "source_blob_sha": "c2b1c16e3534397607315e32a5d2c4e67539ca62",
       "control_ids": [
