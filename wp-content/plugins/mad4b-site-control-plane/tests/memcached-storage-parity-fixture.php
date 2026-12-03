@@ -23,7 +23,7 @@ function mad4b_fixture_bind_meta_key($key,$group){
   if($result['state']==='BOUND')return ['generation_key'=>$result['key']];
  }
  if($group==='options'&&isset($GLOBALS['fixture_option_heads'][$key])){
-  if(($GLOBALS['argv'][2]??'')==='litespeed-option-generation'){
+  if(in_array($GLOBALS['argv'][2]??'',['litespeed-option-generation','memcached-option-writer'],true)){
    $encoded=MAD4B_Cache_Generation_Identity_V1::key((string)$key,$group,$GLOBALS['fixture_option_heads'][$key]);
    if($encoded===null)throw new RuntimeException('fixture namespace invalid');
    return ['generation_key'=>$encoded];
@@ -409,5 +409,329 @@ if(str_starts_with($phase,'option-outbox-')){
   ck($c::recover_ready_delivery()['returned']===0&&$calls===[],'unconfirmed observations cannot release dependent routes');
  }else throw new RuntimeException('Unknown option outbox phase');
  $observer->close();return;
+}
+if(str_starts_with($phase,'option-writer-')){
+ require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+ foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)
+  require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+ $c=MAD4B_Cache_Lifecycle_V1::class;$guard=MAD4B_SCP_Database_Transaction_Guard::class;
+ $capture=new ReflectionMethod($c,'capture_owned_option_generations');
+ $persist=new ReflectionMethod($c,'persist_owned_option_intents');
+ $snapshot=new ReflectionMethod($c,'observe_option_namespace');
+ $name=new ReflectionMethod($c,'resource_generation_option');
+ $openWriter=new ReflectionMethod($c,'open_option_write_scope');
+ $openReader=new ReflectionMethod($c,'open_option_read_scope');
+ $resolve=new ReflectionMethod($c,'resolve_option_read_scope_key');
+ $property=new ReflectionProperty($c,'option_read_scope');
+ $sample=new ReflectionMethod($c,'option_outcome_sample');
+ $outcome=new ReflectionMethod($c,'observe_option_outcome');
+ require_once '/package/includes/class-mad4b-scp-durable-execution.php';
+ define('MAD4B_SCP_RESTORE_EPOCH_PATH','/fixture-epoch/owned/restore.json');
+ require_once '/package/includes/class-mad4b-scp-site-profile.php';
+ require_once '/package/includes/class-mad4b-scp-restore-epoch.php';
+ $epochClass=MAD4B_SCP_Restore_Epoch::class;
+ $epochBound=new ReflectionMethod($c,'observe_epoch_bound_option_outcome');
+ if(!defined('MAD4B_SCP_DIR'))define('MAD4B_SCP_DIR','/package/');
+ require_once '/package/includes/class-mad4b-scp-audit.php';
+ require_once '/package/includes/class-mad4b-scp-authorization.php';
+ $checkpointBound=new ReflectionMethod($c,'observe_checkpoint_bound_option_outcome');
+ $ability='mad4b/fixture-native-option-delete';
+
+
+ $claimBound=new ReflectionMethod($c,'observe_claim_bound_option_outcome');
+ $durable=MAD4B_SCP_Durable_Execution::class;
+ $claim=['scope_key'=>hash('sha256','fixture:option:fixture_writer_membership'),'idempotency_key'=>'fixture-native-delete',
+  'request_sha256'=>hash('sha256','fixture:delete:fixture_writer_membership'),'claim_epoch'=>1];
+ $claimTable=MAD4B_SCP_Schema::tables()['idempotency'];
+ $readClaim=static fn()=>$durable::observe_pending_claim($claim['scope_key'],$claim['idempotency_key'],$claim['request_sha256'],$claim['claim_epoch']);
+
+
+
+ // Fault injection at the wpdb response boundary, after a real SQL
+ // COMMIT has succeeded. Do not change the original guard or DB server.
+ class Fixture_Lost_Commit_WPDB extends wpdb {
+  public bool $loseCommitResponse=false;
+  public int $commitsSent=0;
+  public function query($query){
+   if($this->loseCommitResponse&&$query==='COMMIT'){
+    $this->loseCommitResponse=false;
+    ++$this->commitsSent;
+    $result=parent::query($query);
+    if($result===false)throw new RuntimeException('fixture SQL COMMIT failed before injection');
+    $this->last_error='fixture: lost response after successful server commit';
+    return false;
+   }
+   return parent::query($query);
+  }
+ }
+ if($phase==='option-writer-delete'){
+  $owner=$wpdb;
+  $wpdb=new Fixture_Lost_Commit_WPDB(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+  $wpdb->set_prefix($owner->prefix);
+ }
+ $key='fixture_writer_membership';
+ $scopes=['alloptions','notoptions',$key];
+ $bind=static function($heads){$GLOBALS['fixture_option_heads']=$heads;};
+ $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+ $observer->set_prefix($wpdb->prefix);
+ $independent=static function($pre,$post)use($observer,$outcome){
+  global $wpdb;$owner=$wpdb;
+  try{$wpdb=$observer;return $outcome->invoke(null,$pre,$post);}
+  finally{$wpdb=$owner;}
+ };
+
+ $state=static function($db)use($wpdb,$key,$scopes,$name,$c){
+  $row=$db->get_row($db->prepare("SELECT option_id,option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s",$key),ARRAY_A);
+  $heads=[];
+  foreach($scopes as $k)$heads[$k]=$db->get_var($db->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$name->invoke(null,$k,'options')));
+  $ledger=$db->get_var($db->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$c::OPTION));
+  return ['row'=>$row,'heads'=>$heads,'ledger'=>$ledger];
+ };
+ if($phase==='option-writer-seed'){
+  ck(add_option($c::OPTION,[],'','no'),'native writer original ledger initialized');
+  populate_roles();
+  $uid=wp_insert_user(['user_login'=>'fixture_outcome_admin','user_pass'=>wp_generate_password(),'role'=>'administrator']);
+  ck(!is_wp_error($uid)&&$uid>0,'isolated claim review administrator created');
+  wp_set_current_user($uid);
+  ck($epochClass::observe_existing_material()===null&&!file_exists(MAD4B_SCP_RESTORE_EPOCH_PATH),'read-only review does not initialize missing epoch');
+  $site=MAD4B_SCP_Site_Profile::class;$environment=$site::current_environment();$origin=$site::current_origin();
+  $profile=['contract'=>$site::CONTRACT,'version'=>$site::VERSION,'site_uuid'=>wp_generate_uuid4(),'revision'=>1,
+   'environment'=>$environment,'canonical_origin'=>$origin,'display_name'=>'Isolated cache epoch fixture','chatgpt_app_id'=>'',
+   'oauth_user_ids'=>[$uid],'related_origins'=>[$environment=>$origin],
+   'features'=>['oauth'=>false,'skills'=>false,'write'=>false,'production_write_confirmed'=>false,'provider_isolation'=>false,'managed_runtime'=>false,'acceptance'=>false],
+   'legacy_agent_slug'=>'','legacy_zero_touch'=>false,'created_at'=>gmdate('c'),'updated_at'=>gmdate('c')];
+  ck(update_option($site::OPTION,$profile,false),'isolated non-write site profile stored');
+  $site::reset_cache();
+  ck($site::origin_enrolled(),'isolated origin identity matches');
+  $epoch=$epochClass::material();
+  ck(is_array($epoch)&&$epoch['epoch']===1&&$epochClass::observe_existing_material()===$epoch,'original external epoch and physical binding match');
+
+
+  ck($wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$name->invoke(null,$key,'options'),bin2hex(random_bytes(32))))===1,'native writer individual generation initialized');
+  $head=$snapshot->invoke(null,$key);ck(is_array($head),'native writer scope heads exist');
+  $bind($head['heads']);
+  ck(get_option($key,'missing')==='missing','original negative membership warmed');
+  $found=null;$negative=wp_cache_get('notoptions','options',true,$found);
+  ck($found&&($negative[$key]??false)===true,'negative bucket holds missing option');
+  unset($GLOBALS['fixture_option_heads']);
+ }elseif($phase==='option-writer-verify'){
+  $now=$state($observer);$current=$snapshot->invoke(null,$key);
+  ck($now['row']===null&&is_array($current),'independent final source absent with current heads');
+  $bind($current['heads']);
+  ck(get_option($key,'missing')==='missing','fresh native read after deletion returns missing');
+  $found=null;$bucket=wp_cache_get('notoptions','options',true,$found);
+  ck($found&&($bucket[$key]??false)===true,'current negative membership is correct');
+  $ledger=$c::read_route_ledger();
+  foreach($scopes as $k){
+   $row=$ledger['object:options:'.hash('sha256',$k)]??[];
+   ck(($row['generation']??null)===$now['heads'][$k]&&$row['state']==='OBJECT_INVALIDATION_PENDING','final typed intent matches current head '.$k);
+  }
+  unset($GLOBALS['fixture_option_heads']);
+  [$pre,$post]=get_option('fixture_writer_outcome_witness');
+  ck($readClaim()['state']==='PENDING_CLAIM_UNAVAILABLE','unauthenticated pending claim review denied');
+  $admin=get_user_by('login','fixture_outcome_admin');
+  ck($admin instanceof WP_User,'fixture claim administrator recovered');
+  wp_set_current_user($admin->ID);
+  ck(current_user_can('manage_options'),'native administrator capability verified');
+  $row=$readClaim();
+  ck($row['state']==='PENDING_CLAIM_OBSERVED'&&!$row['authorizing']&&!$row['execution_ready'],'original durable pending claim recovered');
+  $review=$claimBound->invoke(null,$claim,$pre,$post);
+  ck($review['state']==='POSTIMAGE_OBSERVED'&&$review['claim_row_sha256']===$row['claim_row_sha256']&&!$review['provider_postcondition_certified']&&!$review['replay_allowed']&&!$review['release_qualified'],'physical witness associated with stable pending claim without certification');
+  $bad=$claim;$bad['claim_epoch']=2;
+  ck($claimBound->invoke(null,$bad,$pre,$post)['state']==='CLAIM_OUTCOME_UNRESOLVED','wrong claim epoch rejected');
+  $bad=$claim;$bad['request_sha256']=str_repeat('f',64);
+  ck($claimBound->invoke(null,$bad,$pre,$post)['state']==='CLAIM_OUTCOME_UNRESOLVED','wrong request identity rejected');
+  ck($row===$readClaim(),'review leaves original durable pending claim unchanged');
+  $epoch=get_option('fixture_writer_epoch_witness');
+  ck(is_array($epoch)&&$epochClass::observe_existing_material()===$epoch,'fresh process observes captured external and physical epoch');
+  $review=$epochBound->invoke(null,$claim,$pre,$post,$epoch);
+  ck($review['state']==='POSTIMAGE_OBSERVED'&&!$review['operation_provenance_verified']&&!$review['release_qualified'],'epoch bound review retains non-authorizing state');
+  $wrongEpoch=$epoch;$wrongEpoch['epoch']++;
+  ck($epochBound->invoke(null,$claim,$pre,$post,$wrongEpoch)['state']==='EPOCH_OUTCOME_UNRESOLVED','different epoch rejected');
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$epochClass::OPTION));
+  $badBinding=unserialize($raw,['allowed_classes'=>false]);$badBinding['epoch']++;
+  ck($wpdb->update($wpdb->options,['option_value'=>serialize($badBinding)],['option_name'=>$epochClass::OPTION])===1,'fixture physical epoch drift injected without cache eviction');
+  ck($epochClass::observe_existing_material()===null&&$epochBound->invoke(null,$claim,$pre,$post,$epoch)['state']==='EPOCH_OUTCOME_UNRESOLVED','physical epoch drift rejected despite cached native binding');
+  ck($wpdb->update($wpdb->options,['option_value'=>$raw],['option_name'=>$epochClass::OPTION])===1,'exact isolated epoch bytes restored');
+  ck($epochClass::observe_existing_material()===$epoch,'restored physical epoch corroborated');
+  $attempt=get_option('fixture_writer_attempt_witness');
+  $review=$checkpointBound->invoke(null,$attempt,$ability,$claim,$pre,$post,$epoch);
+  ck($review['state']==='POSTIMAGE_OBSERVED'&&$review['local_checkpoint_matched']&&!$review['operation_provenance_verified']&&!$review['external_anchor_verified'],'original local checkpoint matches exact outcome material');
+  ck($checkpointBound->invoke(null,str_repeat('0',64),$ability,$claim,$pre,$post,$epoch)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','unknown attempt denied');
+  $wrong=$pre;$wrong['sha256']=str_repeat('a',64);
+  ck($checkpointBound->invoke(null,$attempt,$ability,$claim,$wrong,$post,$epoch)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','substituted preimage denied by checkpoint digest');
+  ck($checkpointBound->invoke(null,$attempt,'mad4b/other',$claim,$pre,$post,$epoch)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','different ability denied');
+  $events=MAD4B_SCP_Audit::execution_checkpoint_events($attempt,50);
+  $entry=$events['events'][0];$table=MAD4B_SCP_Schema::tables()['audit_events'];
+  $rawAudit=$wpdb->get_var($wpdb->prepare("SELECT summary_json FROM {$table} WHERE event_id=%s",$entry['event_id']));
+  $changedAudit=json_decode($rawAudit,true);$changedAudit['native_outcome_material_sha256']=str_repeat('f',64);
+  ck($wpdb->update($table,['summary_json'=>wp_json_encode($changedAudit,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)],['event_id'=>$entry['event_id']])===1,'isolated checkpoint material tampering injected');
+  ck($checkpointBound->invoke(null,$attempt,$ability,$claim,$pre,$post,$epoch)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','tampered local audit chain denies outcome review');
+  ck($wpdb->update($table,['summary_json'=>$rawAudit],['event_id'=>$entry['event_id']])===1,'original checkpoint restored');
+  ck($checkpointBound->invoke(null,$attempt,$ability,$claim,$pre,$post,$epoch)===$review,'local checkpoint review restored exactly');
+
+
+  $profiles=MAD4B_SCP_Provider_Postcondition_Profile::class;
+  $profile=$profiles::profile('mad4b/fixture-native-option-delete');
+  ck(!$profile['reader_certified'],'unregistered native writer profile remains uncertified');
+  foreach([$pre['sha256'],$post['sha256']] as $hash){
+   $observation=$profiles::decision_from_hashes($profile,$pre['sha256'],$post['sha256'],$hash);
+   ck($observation['postcondition_state']==='unknown'&&!$observation['retry_reclaim_eligible']&&!$observation['blind_retry_allowed'],'uncertified matching hash cannot authorize recovery');
+   ck(is_wp_error($profiles::assert_reconciliation_transition($observation,'idempotency_completion'))&&is_wp_error($profiles::assert_reconciliation_transition($observation,'idempotency_observation')),'original profile rejects completion and no-effect transition');
+  }
+
+
+  $result=$outcome->invoke(null,$pre,$post);
+  ck($result['state']==='POSTIMAGE_OBSERVED'&&!$result['replay_allowed'],'fresh process independently observes prior committed delete');
+  $other='https://fixture.invalid/outcome-unrelated/';
+  ck($c::queue_urls([$other])===[$other],'unrelated route advances original ledger');
+  $result=$outcome->invoke(null,$pre,$post);
+  ck($result['state']==='POSTIMAGE_OBSERVED'&&!$result['replay_allowed'],'unrelated route does not change scoped outcome');
+  $wrong=$post;$wrong['route_keys']=[hash('sha256','wrong')];
+  ck($outcome->invoke(null,$pre,$wrong)['state']==='OUTCOME_UNRESOLVED','mismatched route scope cannot classify outcome');
+  $route=$post['route_keys'][0];
+  ck($c::mutate_route_ledger(static function($rows)use($route){
+   $rows[$route]['revision']=str_repeat('b',24);return $rows;
+  }),'fixture changes exact relevant route revision');
+  $result=$outcome->invoke(null,$pre,$post);
+  ck($result['state']==='DIVERGED_OBSERVED'&&!$result['replay_allowed']&&!$result['release_qualified'],'relevant ledger change requires reconciliation not replay');
+ }else{
+  $action=substr($phase,strlen('option-writer-'));
+  $admin=get_user_by('login','fixture_outcome_admin');
+  ck($admin instanceof WP_User,'fixture writer administrator recovered');
+  wp_set_current_user($admin->ID);
+  ck(current_user_can('manage_options'),'native administrator capability for outcome observation');
+  if($action==='delete'){
+   $epoch=$epochClass::observe_existing_material();
+   ck(is_array($epoch)&&add_option('fixture_writer_epoch_witness',$epoch,'','no'),'existing epoch captured before uncertain mutation');
+   // Synthetic pending claim in the original durable table. This is
+   // fixture data, not a governed production admission.
+   $now=gmdate('Y-m-d H:i:s');
+   ck($wpdb->insert($claimTable,array_merge($claim,['status'=>'pending','result_json'=>null,'result_sha256'=>'','reconciliation_ref'=>'','expires_at'=>gmdate('Y-m-d H:i:s',time()+3600),'created_at'=>$now,'updated_at'=>$now]))===1,'synthetic original durable claim seeded before mutation');
+  }
+  $original=$state($observer);
+  $lease=$guard::begin('fixture_native_option_writer',['outbox'],true);
+  ck(is_array($lease),'original guard owns native writer '.$action);
+  try{
+   $locked=$wpdb->get_results($wpdb->prepare("SELECT option_id,option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$key),ARRAY_A);
+   ck(is_array($locked)&&$locked===($original['row']===null?[]:[$original['row']]),'exact source preimage locked');
+   $before=$capture->invoke(null,$lease,$key);
+   ck(is_array($before)&&count($before)===3,'three original generation heads captured');
+   $intent=$c::build_route_intents(['https://fixture.invalid/native-option-writer/'],'native_option_change');
+   $pre=$sample->invoke(null,$key,true,array_keys($intent));
+   ck($sample->invoke(null,$key,true,[])===null,'empty route scope rejected');
+   ck(is_array($pre),'exact physical transaction preimage sampled');
+
+   // A disposable writer-only namespace prevents native precommit cache
+   // writes from publishing to either committed generation. No live binding.
+   $bad=$before;array_pop($bad);
+   ck(!$openWriter->invoke(null,$key,$lease,$bad),'incomplete locked preimage cannot open writer binding');
+   ck($openWriter->invoke(null,$key,$lease,$before),'shared writer scope opens with exact owned preimage');
+   $scratch=$property->getValue()['snapshot']['heads'];
+   ck(count($scratch)===3&&count(array_unique($scratch))===3,'distinct scratch identities derived internally');
+   ck(!$openWriter->invoke(null,$key,$lease,$before)&&!$openReader->invoke(null,$key,$lease),'active writer excludes nested reader and writer');
+   $GLOBALS['fixture_scoped_resolver']=$resolve;
+   ck($resolve->invoke(null,$key)['state']==='BOUND','native writer resolves owned scratch key');
+   $ok=match($action){
+    'add'=>add_option($key,'native-one','',false),
+    'update','rollback'=>update_option($key,$action==='rollback'?'never-committed':'native-two'),
+    'autoload'=>wp_set_option_autoload($key,true),
+    'delete'=>delete_option($key),
+    default=>false,
+   };
+   ck($ok===true,'original WordPress option API succeeds '.$action);
+   $local=$state($wpdb);$expected=match($action){'add'=>'native-one','update','autoload'=>'native-two','rollback'=>'never-committed','delete'=>null};
+   ck(($local['row']['option_value']??null)===$expected,'native SQL postimage observed');
+   if($action==='autoload')ck(in_array($local['row']['autoload'],wp_autoload_values_to_autoload(),true),'native autoload-only transition changes membership');
+   if(in_array($action,['update','autoload','rollback'],true))ck($local['row']['option_id']===$original['row']['option_id'],'existing physical option identity preserved');
+   ck(get_option($key,'missing')===($expected??'missing'),'native writer reads own scratch namespace');
+   ck($persist->invoke(null,$lease,$intent,$key,$before),'original ledger persists generation rotation');
+   ck($state($observer)===$original,'independent DB sees unchanged source heads and ledger');
+   $post=$sample->invoke(null,$key,true,array_keys($intent));
+   ck(is_array($post)&&$pre['sha256']!==$post['sha256'],'exact source heads and ledger postimage sampled');
+   $observed=$independent($pre,$post);
+   ck($observed['state']==='OUTCOME_UNRESOLVED'&&!$observed['replay_allowed']&&!$observed['release_qualified'],'current guard refuses outcome review while process owns active transaction');
+
+   $prior=$original['row']['option_value']??'missing';
+   $codec=MAD4B_Cache_Generation_Identity_V1::class;
+   // Do not cause a DB fallback inside the writer snapshot: inspect only
+   // already populated persistent cache buckets using the prior binding.
+   // Explicit fixture-only selection of the old generation. A public raw
+   // key equal to its encoded identity must never address that namespace.
+   unset($GLOBALS['fixture_scoped_resolver']);
+   $bind($original['heads']);
+   try{
+    $found=null;$oldBucket=wp_cache_get('alloptions','options',true,$found);
+    ck(!$found||!isset($oldBucket[$key])||$oldBucket[$key]===$prior,'prior positive cache does not expose pending write');
+    $oldValue=wp_cache_get($key,'options',true,$found);
+    ck(!$found||$oldValue===$prior,'prior individual cache does not expose pending write');
+   }finally{
+    unset($GLOBALS['fixture_option_heads']);
+    $GLOBALS['fixture_scoped_resolver']=$resolve;
+   }
+   if($action==='rollback'){
+    ck($guard::rollback($lease)===true&&$state($observer)===$original,'rollback preserves exact original source heads and ledger');
+   }else{
+    if($action==='delete'){
+     $wpdb->loseCommitResponse=true;
+     $result=$guard::commit($lease);
+     ck(is_wp_error($result)&&$result->get_error_code()==='mad4b_database_transaction_commit_uncertain','original guard reports uncertain commit after lost wpdb response');
+     $data=$result->get_error_data();
+     ck(($data['reconciliation_required']??null)===true&&($data['persistence_state']??null)==='unknown','original uncertainty semantics retained');
+     ck(!$guard::lease_is_current($lease)&&$wpdb->commitsSent===1,'expired owner and exactly one commit attempt');
+     ck(is_wp_error($guard::commit($lease))&&$wpdb->commitsSent===1,'old lease cannot repeat commit');
+     $q=$wpdb->num_queries;
+     ck($guard::lease_termination_state($lease)==='UNKNOWN','lost commit response is not verified owner termination');
+     foreach($scopes as $scopeKey)ck($resolve->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','uncertain termination keeps scoped key fenced '.$scopeKey);
+     ck($wpdb->num_queries===$q,'uncertain scope rejects without additional SQL');
+     $blocked=false;
+     try{wp_cache_set($key,'must-not-publish','options',120);}catch(RuntimeException $e){$blocked=$e->getMessage()==='fixture read scope invalid';}
+     ck($blocked,'native cache write rejected after uncertain commit');
+     ck(!$openWriter->invoke(null,$key,$lease,$before),'uncertain scope cannot be replaced');
+     // Detach the fixture adapter for independent observation and fixture
+     // bookkeeping only. The original held scope remains latched.
+     unset($GLOBALS['fixture_scoped_resolver']);
+
+    }else ck($guard::commit($lease)===true,'native source generations and ledger commit together');
+    $now=$state($observer);ck(($now['row']['option_value']??null)===$expected,'independent committed postimage');
+    foreach($scopes as $k)ck($now['heads'][$k]!==$original['heads'][$k]&&$now['heads'][$k]!==$scratch[$k],'committed namespace excludes prior and writer scratch '.$k);
+   }
+   // The delete phase receives an actual WP_Error from the original
+   // guard after a successful SQL COMMIT. Classify independently.
+   $observed=$independent($pre,$post);
+   ck($observed['state']===($action==='rollback'?'PREIMAGE_OBSERVED':'POSTIMAGE_OBSERVED')&&!$observed['replay_allowed']&&!$observed['release_qualified'],'independent outcome matches exact physical image without replay');
+   ck($outcome->invoke(null,$pre,$post)['state']==='OUTCOME_UNRESOLVED','original connection cannot attest outcome independently');
+   if($action==='delete'){
+    ck(add_option('fixture_writer_outcome_witness',[$pre,$post],'','no'),'fixture witness retained for fresh process');
+    // Synthetic attempt only; exercise the original checkpoint writer,
+    // without claiming the authorization wrapper admitted this operation.
+    $fixtureAttempt=['ability'=>$ability,'provider'=>'core','request_id'=>'fixture-native-delete',
+      'target_fingerprint'=>hash('sha256',$key),'policy_decision_sha256'=>hash('sha256','fixture-only')];
+    $checkpoint=MAD4B_SCP_Authorization::execution_checkpoint($fixtureAttempt,'provider_returned',
+      ['native_outcome_material_sha256'=>hash('sha256',serialize([$claim,$pre,$post,$epoch]))]);
+    ck(is_array($checkpoint)&&add_option('fixture_writer_attempt_witness',$checkpoint['execution_attempt_sha256'],'','no'),'original checkpoint writer persists synthetic attempt material');
+   }
+   $q=$wpdb->num_queries;
+   if($action==='delete'){
+    ck($resolve->invoke(null,$key)['state']==='SCOPE_INVALID'&&$wpdb->num_queries===$q,'local observation cannot release uncertain scope');
+    ck(($property->getValue()['termination_unknown']??false)===true,'uncertain binding retained until process termination');
+   }else{
+    ck($guard::lease_termination_state($lease)===($action==='rollback'?'ROLLBACK_VERIFIED':'COMMIT_VERIFIED'),'original guard records verified termination');
+    ck($resolve->invoke(null,$key)['state']==='UNBOUND'&&$wpdb->num_queries===$q,'owner termination retires scratch without extra SQL');
+    ck($property->getValue()===null,'no retained scratch binding after owner closes');
+   }
+  }finally{
+   unset($GLOBALS['fixture_option_heads']);
+   if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$guard::rollback($lease);
+   unset($GLOBALS['fixture_scoped_resolver']);
+  }
+  $current=$snapshot->invoke(null,$key);$bind($current['heads']);
+  $committed=$state($observer)['row']['option_value']??'missing';
+  ck(get_option($key,'missing')===$committed,'current committed namespace read matches independent DB');
+  unset($GLOBALS['fixture_option_heads']);
+ }
+ $observer->close();
+ if(isset($owner)){$wpdb->close();$wpdb=$owner;}
+ return;
 }
 throw new RuntimeException('UNKNOWN_STORAGE_PARITY_PHASE');

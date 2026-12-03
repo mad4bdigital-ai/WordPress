@@ -12,6 +12,10 @@ class MAD4B_CI_Memcached_Object_Cache extends WP_Object_Cache {
  private function persistent_group($group){return $group==='post_meta'||(defined('MAD4B_FIXTURE_MULTI_STORAGE')&&MAD4B_FIXTURE_MULTI_STORAGE&&in_array($group,['term_meta','options'],true));}
  private function key($key,$group){
   if(function_exists('mad4b_fixture_bind_meta_key'))$key=mad4b_fixture_bind_meta_key($key,$group);
+  if(is_array($key)){
+   if(array_keys($key)!==['generation_key']||!is_string($key['generation_key'])||!preg_match('/^mad4b:g1:[a-f0-9]{64}$/D',$key['generation_key']))throw new RuntimeException('invalid fixture generation identity');
+   return 'mad4b-ci:g1:'.hash('sha256',serialize([$this->blog_id,(string)$group,$key['generation_key']]));
+  }
   return 'mad4b-ci:'.hash('sha256',serialize([$this->blog_id,(string)$group,(string)$key]));
  }
  public function get($key,$group='default',$force=false,&$found=null){
