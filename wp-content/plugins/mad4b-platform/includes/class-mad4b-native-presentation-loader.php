@@ -160,6 +160,37 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         require_once $native;
         self::$results[$key]=function_exists('tk_elementor_dtag_probe_encode_for_log')?'loaded':'symbol_missing_after_load';
     }
+    /** Native admin registration; preserve existing capability and nonce checks. */
+    public static function boot_compatibility_admin(): void {
+        $key='meta_admin_toolkit';
+        if (defined('TK_META_ADMIN_TOOLKIT_ENABLED') && !TK_META_ADMIN_TOOLKIT_ENABLED) {
+            self::$results[$key]='module_disabled'; return;
+        }
+        if (!is_admin()) {self::$results[$key]='not_admin';return;}
+        if (class_exists('TripKlik_MU_Meta_Admin_Toolkit_Safe',false)) {
+            self::$results[$key]='existing_owner';return;
+        }
+        if (class_exists('MAD4B_MU_File_Resolver_V1',false)) {
+            self::$results[$key]='legacy_router_present';return;
+        }
+        if (did_action('admin_menu') || did_action('admin_post_tk_mu_meta_admin_run')) {
+            self::$results[$key]='registration_already_completed';return;
+        }
+        if (has_action('admin_post_tk_mu_meta_admin_run') !== false) {
+            self::$results[$key]='existing_owner_hook_mismatch';return;
+        }
+        $path=dirname(__DIR__).'/modules/services/tripklik-mu-meta-admin-toolkit.php';
+        $included=array_filter(array_map('realpath',get_included_files()));
+        $native=realpath($path);
+        $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/tripklik-mu-meta-admin-toolkit.php'):false;
+        if (($native&&in_array($native,$included,true))||($legacy&&in_array($legacy,$included,true))) {
+            self::$results[$key]='included_owner_unavailable';return;
+        }
+        if (!$native||!is_readable($native)) {self::$results[$key]='file_missing';return;}
+        require_once $native;
+        self::$results[$key]=class_exists('TripKlik_MU_Meta_Admin_Toolkit_Safe',false)
+            && has_action('admin_post_tk_mu_meta_admin_run')!==false?'loaded':'registration_incomplete';
+    }
     private static function social_rail(): string {
         // A legacy MU owner may already have registered this same class.
         if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';

@@ -108,7 +108,9 @@ jobs:
             for mode in presentation commerce disabled conflict missing partial late legacy-first property-native property-legacy; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
             done
-            php tests/mad4b-meta-admin-toolkit-hermetic.php
+            for mode in native legacy disabled frontend router late hook-only class-only; do
+              php tests/mad4b-meta-admin-toolkit-hermetic.php "$mode"
+            done
             for mode in native legacy disabled missing late filter-late router partial; do
               php tests/mad4b-native-dtag-probe-hermetic.php "$mode"
             done
