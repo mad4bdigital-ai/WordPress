@@ -14,7 +14,7 @@ $GLOBALS['hooks']=[]; $GLOBALS['fired']=false;
 function add_action($h,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$h][$priority][]=$cb;}
 function add_filter($h,$cb,$priority=10,$args=1){add_action($h,$cb,$priority,$args);}
 function did_action($h){return (int)$GLOBALS['fired'];}
-if(!in_array($case,['native-compat-no-jetengine','native-tags-no-deps'],true)){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
+if(!in_array($case,['native-compat-no-jetengine','native-tags-no-deps','native-services-no-deps'],true)){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
 function __($s,$d=''){return $s;}
 if($case==='navigation'){
  function service_channel_allowed($a,$b){return false;}
@@ -65,6 +65,51 @@ if(str_starts_with($case,'native-compat-')){
  if($macros){$f=$GLOBALS['hooks']['jet-engine/listings/macros-list'][20][0];$m=$f(['existing'=>1]);if(count($m)!==5||$m['existing']!==1||queried_term_parent_id_cb()!=='2'||queried_term_root_id_cb()!=='1'||queried_term_ancestors_ids_cb()!=='2,1'||queried_term_ancestors_names_cb()!=='Aswan &amp; region > Egypt')throw new RuntimeException('term macro parity');}
  $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks'])throw new RuntimeException('duplicate registration');
  if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new RuntimeException('mode changed');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'native-services-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ function is_admin(){return true;}
+ function wp_script_is($h,$s){return $h==='jet-engine-blocks-views'&&!empty($GLOBALS['registered_script']);}
+ function plugins_url($path){return 'https://fixture.invalid/plugins/'.$path;}
+ function wp_register_script(...$args){$GLOBALS['registered_script']=$args;}
+ function has_filter($h){return $h==='wpml_object_id';}
+ function apply_filters($h,$v,...$a){return match($h){'wpml_default_language'=>'en','wpml_object_id'=>$v===101?1:$v,default=>$v};}
+ function get_term_meta($id,$key,$single){return in_array($id,[1,2,101],true)?'country':'city';}
+ function get_ancestors($id,$tax,$type){return match($id){10=>[1],11=>[101],20=>[2],default=>[]};}
+ function wp_get_post_terms($id,$tax){return array_map(static fn($n)=>(object)['term_id'=>$n],match($id){100=>[10],110=>[11],200=>[20],default=>[]});}
+ function is_wp_error($v){return false;}
+ function get_post_meta($id,$key,$single){return $GLOBALS['flight_meta'][$id][$key]??'';}
+ function get_post_type($id){return $id===99?'post':'transportations';}
+ function wp_is_post_revision($id){return $id===98;}
+ function update_post_meta($id,$key,$v){$GLOBALS['flight_writes'][]=['update',$id,$key,$v];}
+ function delete_post_meta($id,$key){$GLOBALS['flight_writes'][]=['delete',$id,$key];}
+ class Jet_Engine_Dynamic_Tags_Module{const JET_GROUP='jet';const TEXT_CATEGORY='text';}
+ $GLOBALS['flight_meta']=[1=>['trans_from_station_id'=>100,'trans_to_station_id'=>110],2=>['trans_from_station_id'=>100,'trans_to_station_id'=>200],3=>['flight_scope'=>' international '],4=>['trans_from_station_id'=>100,'trans_to_station_id'=>999]];
+ $GLOBALS['flight_writes']=[];
+ if($case==='native-services-existing')foreach(['je-fix-missing-deps','flight-scope-helper'] as $f)require $root.'/modules/services/'.$f.'.php';
+ if($case==='native-services-partial'){function tk_flight_scope_term_is_country($id){return false;}}
+ if($case==='native-services-late')$GLOBALS['fired']=true;
+ require $root.'/mad4b-platform.php';
+ $cb=[MAD4B_Native_Presentation_Loader_V1::class,'boot_compatibility_services'];
+ if(count(array_filter($GLOBALS['hooks']['plugins_loaded'][8]??[],static fn($x)=>$x===$cb))!==1)throw new RuntimeException('service bootstrap wiring');
+ $cb();$status=MAD4B_Native_Presentation_Loader_V1::status();
+ $expected=match($case){'native-services-existing'=>'existing_owner','native-services-late'=>'registration_already_completed','native-services-no-deps'=>'dependency_missing',default=>'loaded'};
+ $flight=$case==='native-services-partial'?'partial_existing_owner':$expected;
+ if($status['jetengine_missing_dependencies']!==$expected||$status['flight_scope_helper']!==$flight)throw new RuntimeException('service owner state');
+ $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks']||$GLOBALS['flight_writes']!==[])throw new RuntimeException('duplicate hooks or write during bootstrap');
+ $je=in_array($expected,['loaded','existing_owner'],true);$hasFlight=in_array($flight,['loaded','existing_owner'],true);
+ foreach(['init','admin_init','enqueue_block_editor_assets','elementor/editor/before_enqueue_scripts'] as $h)if(count($GLOBALS['hooks'][$h][0]??[])!==(int)$je)throw new RuntimeException('script hook count '.$h);
+ if($je){$GLOBALS['registered_script']=['existing'];je_register_missing_blocks_views_handle();if($GLOBALS['registered_script']!==['existing'])throw new RuntimeException('existing script overwritten');}
+ if(count($GLOBALS['hooks']['save_post'][20]??[])!==(int)$hasFlight||count($GLOBALS['hooks']['jet-engine/elementor-views/dynamic-tags/register'][20]??[])!==(int)$hasFlight)throw new RuntimeException('flight hook count');
+ if($hasFlight){
+  foreach([1=>'Domestic',2=>'International',3=>'International',4=>''] as $id=>$value)if(tk_get_flight_scope($id)!==$value)throw new RuntimeException('flight scope parity');
+  $save=$GLOBALS['hooks']['save_post'][20][0];foreach([1,2,4,98,99] as $id)$save($id);
+  if($GLOBALS['flight_writes']!==[['update',1,'trans_flight_scope_calc','Domestic'],['update',2,'trans_flight_scope_calc','International'],['delete',4,'trans_flight_scope_calc']])throw new RuntimeException('save scope parity');
+  $manager=new class{public array $names=[];function register($tag){$this->names[]=$tag->get_name();}};
+  ($GLOBALS['hooks']['jet-engine/elementor-views/dynamic-tags/register'][20][0])($manager,null);
+  if($manager->names!==['flight-scope-auto'])throw new RuntimeException('flight tag identity');
+ }
  echo 'PASS '.$case.PHP_EOL;exit(0);
 }
 if(str_starts_with($case,'native-tags-')){

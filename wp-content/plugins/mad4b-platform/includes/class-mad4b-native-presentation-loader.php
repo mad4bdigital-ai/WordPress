@@ -81,6 +81,28 @@ final class MAD4B_Native_Presentation_Loader_V1 {
              'queried_term_ancestors_ids_cb','queried_term_ancestors_names_cb','queried_term_root_id_cb'],
             'jet-engine/listings/macros-list',true):'dependency_missing';
     }
+    /** Preserve the original JetEngine service callbacks and their timing.
+     * Never replace a loaded owner or register a service after its first use. */
+    public static function boot_compatibility_services(): void {
+        if(!function_exists('jet_engine')){
+            self::$results['jetengine_missing_dependencies']='dependency_missing';
+            self::$results['flight_scope_helper']='dependency_missing';
+            return;
+        }
+        self::$results['jetengine_missing_dependencies']=self::compatibility_module(
+            'modules/services/je-fix-missing-deps.php',
+            ['je_register_missing_blocks_views_handle'],'init');
+        if(did_action('save_post')){
+            self::$results['flight_scope_helper']='registration_already_completed';
+        }else{
+            self::$results['flight_scope_helper']=self::compatibility_module(
+                'modules/services/flight-scope-helper.php',
+                ['tk_flight_scope_normalize_manual_value','tk_flight_scope_maybe_translate_term_id',
+                 'tk_flight_scope_term_is_country','tk_flight_scope_find_country_from_term',
+                 'tk_flight_scope_find_station_country','tk_get_flight_scope'],
+                'jet-engine/elementor-views/dynamic-tags/register');
+        }
+    }
     /** Tags declare classes inside their registration callbacks. A class
      * check alone cannot discover a legacy callback waiting on the event. */
     private static function compatibility_tag(string $relative,string $class,string $event): string {
