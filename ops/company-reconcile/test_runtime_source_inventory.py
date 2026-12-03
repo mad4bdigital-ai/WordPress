@@ -161,6 +161,47 @@ subprocess.run(argv)
         self.assertEqual(plan['removed_test_candidates'],['test_removed.py'])
         self.assertTrue(plan['full_regression_required'])
         self.assertFalse(plan['tests_executed'])
+    def test_plan_detects_environment_change_without_file_change(self):
+        rows=[{'file':'source.py','sha256':'a','role':'source'},
+              {'file':'test_source.py','sha256':'b','role':'test','local_static_imports':['source.py']}]
+        old={'files':rows,'dependency_graph':dependency_graph(rows,'a'*64)}
+        new={'files':rows,'dependency_graph':dependency_graph(rows,'b'*64)}
+        plan=selective_test_plan(old,new)
+        self.assertEqual(plan['changed_files'],[])
+        self.assertEqual(plan['test_candidates'],['test_source.py'])
+        self.assertEqual(plan['test_input_change_counts'],{'OBSERVED_INPUTS_CHANGED':1})
+        self.assertFalse(plan['result_reuse_authorized'])
+        self.assertTrue(plan['full_regression_required'])
+
+    def test_plan_detects_edge_change_without_file_change(self):
+        rows=[{'file':'source.py','sha256':'a','role':'source'},
+              {'file':'test_source.py','sha256':'b','role':'test','local_static_imports':['source.py']}]
+        modified=[rows[0],dict(rows[1],local_static_imports=[])]
+        plan=selective_test_plan({'files':rows,'dependency_graph':dependency_graph(rows)},
+                                {'files':modified,'dependency_graph':dependency_graph(modified)})
+        self.assertEqual(plan['changed_files'],[])
+        self.assertEqual(plan['test_candidates'],['test_source.py'])
+        self.assertEqual(plan['test_input_change_counts'],{'OBSERVED_INPUTS_CHANGED':1})
+
+    def test_plan_matching_observation_does_not_authorize_reuse(self):
+        rows=[{'file':'test_source.py','sha256':'a','role':'test'}]
+        report={'files':rows,'dependency_graph':dependency_graph(rows)}
+        plan=selective_test_plan(report,report)
+        self.assertEqual(plan['test_candidates'],[])
+        self.assertEqual(plan['test_input_change_counts'],{'MATCHING_OBSERVATION_ONLY':1})
+        self.assertFalse(plan['test_input_changes'][0]['result_reuse_authorized'])
+        self.assertTrue(plan['full_regression_required'])
+        self.assertFalse(plan['selective_test_sufficiency_verified'])
+
+    def test_plan_historical_missing_fingerprint_requires_review(self):
+        rows=[{'file':'test_source.py','sha256':'a','role':'test'}]
+        old={'files':rows,'dependency_graph':dependency_graph(rows)}
+        old['dependency_graph'].pop('test_input_fingerprints')
+        new={'files':rows,'dependency_graph':dependency_graph(rows)}
+        plan=selective_test_plan(old,new)
+        self.assertEqual(plan['test_candidates'],['test_source.py'])
+        self.assertEqual(plan['test_input_change_counts'],{'OBSERVATION_UNAVAILABLE':1})
+
     def test_plan_unknown_change_requires_review(self):
         old={'files':[],'dependency_graph':dependency_graph([])}
         rows=[{'file':'unknown.py','role':'source','state':'file_unobserved'}]

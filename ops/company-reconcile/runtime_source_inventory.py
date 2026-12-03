@@ -293,7 +293,42 @@ def selective_test_plan(previous,current):
         available={t for t in candidates if t in new and new[t].get('sha256') and new[t]['role']=='test'}
         tests.update(available);removed_tests.update(candidates-new.keys())
         if not available:uncovered.append(name)
+    # File equality alone misses changes in observed edges, tokenizer results
+    # and the externally supplied environment identity. Compare both graphs'
+    # existing test fingerprints without treating a matching digest as PASS.
+    old_fingerprints=previous['dependency_graph'].get('test_input_fingerprints',{})
+    new_fingerprints=current['dependency_graph'].get('test_input_fingerprints',{})
+    def observed_digest(index,name):
+        row=index.get(name)
+        value=row.get('observed_input_sha256') if isinstance(row,dict) else None
+        return value if isinstance(value,str) and re.fullmatch(r'[a-f0-9]{64}',value) else None
+    old_tests={n for n,r in old.items() if r.get('role')=='test'}
+    new_tests={n for n,r in new.items() if r.get('role')=='test'}
+    input_changes=[]
+    for name in sorted(old_tests|new_tests):
+        before=observed_digest(old_fingerprints,name)
+        after=observed_digest(new_fingerprints,name)
+        if name not in new_tests:
+            state='REMOVED'
+            removed_tests.add(name)
+        elif name not in old_tests:
+            state='NEW'
+        elif not before or not after:
+            state='OBSERVATION_UNAVAILABLE'
+        elif before!=after:
+            state='OBSERVED_INPUTS_CHANGED'
+        else:
+            state='MATCHING_OBSERVATION_ONLY'
+        if state not in {'REMOVED','MATCHING_OBSERVATION_ONLY'} and new[name].get('sha256'):
+            tests.add(name)
+        input_changes.append({'test':name,'state':state,
+                              'previous_observed_input_sha256':before,
+                              'current_observed_input_sha256':after,
+                              'result_reuse_authorized':False})
     return {'changed_files':changed,'test_candidates':sorted(tests),
+            'test_input_changes':input_changes,
+            'test_input_change_counts':dict(Counter(row['state'] for row in input_changes)),
+            'result_reuse_authorized':False,
             'removed_test_candidates':sorted(removed_tests),'changes_without_test_candidate':uncovered,
             'baseline_atomic_snapshot_verified':previous.get('atomic_snapshot_verified') is True,
             'current_atomic_snapshot_verified':current.get('atomic_snapshot_verified') is True,
