@@ -98,7 +98,12 @@ def load_json_at(ref: str, path: str) -> dict:
 
 
 def changed_paths(base: str, head: str) -> list[str]:
-    return [p for p in run("git", "diff", "--name-only", f"{base}...{head}").splitlines() if p]
+    raw = subprocess.check_output(
+        ["git", "diff", "--name-only", "-z", "--no-renames", f"{base}...{head}", "--"])
+    try:
+        return [p.decode("utf-8", errors="strict") for p in raw.split(b"\0") if p]
+    except UnicodeDecodeError:
+        fail("FEATURE_BOUNDARY_PATH_ENCODING_INVALID")
 
 
 def starts_with_any(value: str, prefixes) -> bool:
@@ -171,6 +176,50 @@ def find_feature_json(head: str, feature_id: str) -> str:
     return matches[0]
 
 
+class GovernanceScopeError(RuntimeError):
+    def __init__(self, message: str, scope: dict):
+        super().__init__(message)
+        self.scope = scope
+
+
+def reviewed_mixed_scope(catalog: dict, branch: str, pr_number: int,
+                         changed: list[str]) -> tuple[bool, str]:
+    """Read existing baseline-owned mixed grants; optional exact paths narrow a grant."""
+    bindings = catalog.get("reviewed_mixed_integration_prs", [])
+    if not isinstance(bindings, list):
+        fail("REPOSITORY_MIXED_INTEGRATION_GRANTS_INVALID")
+    matching = [
+        row for row in bindings
+        if isinstance(row, dict)
+        and row.get("branch") == branch
+        and type(row.get("pull_request")) is int
+        and row["pull_request"] == int(pr_number or 0)
+    ]
+    if not matching:
+        return False, "no_baseline_binding"
+    if len(matching) != 1:
+        fail("REPOSITORY_MIXED_INTEGRATION_GRANT_AMBIGUOUS")
+    row = matching[0]
+    if set(row) == {"branch", "pull_request"}:
+        return True, "legacy_pr_branch_binding"
+    if set(row) != {"branch", "pull_request", "exact_paths"}:
+        fail("REPOSITORY_MIXED_INTEGRATION_GRANT_FIELDS_INVALID")
+    if (catalog.get("contract") != GRANT_CATALOG_CONTRACT
+            or catalog.get("default_policy") != "deny"):
+        fail("REPOSITORY_MIXED_INTEGRATION_CATALOG_INVALID")
+    paths = row["exact_paths"]
+    if (not isinstance(paths, list) or not paths
+            or any(type(p) is not str or not p
+                   or any(part in ("", ".", "..") for part in p.split("/"))
+                   or any(ord(c) < 32 or ord(c) == 127 for c in p)
+                   or chr(92) in p for p in paths)
+            or len(set(paths)) != len(paths)):
+        fail("REPOSITORY_MIXED_INTEGRATION_EXACT_PATHS_INVALID")
+    if set(paths) != set(changed):
+        fail("REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
+    return True, "exact_path_binding"
+
+
 def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
     ancestry = subprocess.run(
         ["git", "merge-base", "--is-ancestor", base, head],
@@ -194,29 +243,34 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
             # Only an exact baseline-owned PR binding can admit mixed scope.
             # PR-supplied changes to this catalog cannot self-authorize.
             catalog = load_json_at(base, GRANT_CATALOG_PATH)
-            bindings = catalog.get("reviewed_mixed_integration_prs", [])
-            if not isinstance(bindings, list):
-                fail("REPOSITORY_MIXED_INTEGRATION_GRANTS_INVALID")
-            matching = [
-                row for row in bindings
-                if isinstance(row, dict)
-                and set(row) == {"branch", "pull_request"}
-                and row.get("branch") == head_branch
-                and type(row.get("pull_request")) is int
-                and row["pull_request"] == int(pr_number or 0)
-            ]
-            reviewed_mixed = len(matching) == 1
-            if not (bootstrap or head_branch.startswith("chore/governance-")
-                    or head_branch.startswith("gov/") or reviewed_mixed):
-                fail("REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN:" + head_branch)
-            mixed_scope = sorted(
-                p for p in changed
-                if p not in SENSITIVE_REPOSITORY_ROOT_PATHS
-            )
-            if mixed_scope and not reviewed_mixed:
-                fail("REPOSITORY_GOVERNANCE_SCOPE_MIXED:" + ",".join(mixed_scope))
-            if reviewed_mixed and (not mixed_scope or not root_changes):
-                fail("REPOSITORY_MIXED_INTEGRATION_SCOPE_INCOMPLETE")
+            mixed_scope = sorted(p for p in changed if p not in SENSITIVE_REPOSITORY_ROOT_PATHS)
+            scope = {
+                "protected_root_paths": root_changes,
+                "outside_root_inventory": mixed_scope,
+                "mixed_scope_detected": bool(mixed_scope),
+                "scope_inventory_source": "base",
+                "owner_attestation_required": True,
+                "owner_attestation_scope": "exact_head",
+                "relationship_discovery_grants_authority": False,
+                "required_reviews": ["GOVERNANCE_SCOPE_AND_BRANCH_REVIEW",
+                                     "EXACT_HEAD_OWNER_ATTESTATION_REQUIRED",
+                                     "INDEPENDENT_FEATURE_BOUNDARY_REQUIRED"],
+            }
+            if mixed_scope:
+                scope["required_reviews"].append("MIXED_SCOPE_REVIEW_REQUIRED")
+            try:
+                reviewed_mixed, binding_kind = reviewed_mixed_scope(
+                    catalog, head_branch, pr_number, changed)
+                scope["mixed_review_binding"] = binding_kind
+                if not (bootstrap or head_branch.startswith("chore/governance-")
+                        or head_branch.startswith("gov/") or reviewed_mixed):
+                    fail("REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN:" + head_branch)
+                if mixed_scope and not reviewed_mixed:
+                    fail("REPOSITORY_GOVERNANCE_SCOPE_MIXED:" + ",".join(mixed_scope))
+                if reviewed_mixed and (not mixed_scope or not root_changes):
+                    fail("REPOSITORY_MIXED_INTEGRATION_SCOPE_INCOMPLETE")
+            except RuntimeError as exc:
+                raise GovernanceScopeError(str(exc), scope) from exc
             return {
                 "contract": CONTRACT,
                 "ready": True,
@@ -231,6 +285,7 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
                 "forbidden": [],
                 "immutable_changed": root_changes,
                 "repository_root_changes": root_changes,
+                "governance_scope": scope,
                 "owner_attestation_required": True,
                 "owner_attestation_scope": "exact_head",
                 "bootstrap_exception": bootstrap,
@@ -448,6 +503,8 @@ def main() -> int:
             "trusted_verifier_source": "base",
             "pull_request_code_executed": False,
         }
+        if isinstance(exc, GovernanceScopeError):
+            result["governance_scope"] = exc.scope
         if args.output:
             args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("FEATURE_BOUNDARY: FAIL:", exc)

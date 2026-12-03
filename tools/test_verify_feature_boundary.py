@@ -486,4 +486,49 @@ for wrong_branch, wrong_pr in [
         else:
             raise AssertionError("Unbound mixed integration must be denied")
 
+# An independently reviewed exact-path binding narrows the existing grant.
+scoped_catalog = dict(GRANT_CATALOG)
+scoped_catalog["reviewed_mixed_integration_prs"] = [
+    {"branch": "ci/scoped-example", "pull_request": 1234, "exact_paths": mixed_paths}
+]
+scoped = run_case(mixed_paths, branch="ci/scoped-example", pr_number=1234,
+                  grant_catalog=scoped_catalog)
+assert scoped["owner_attestation_required"] is True
+assert scoped["governance_scope"]["mixed_review_binding"] == "exact_path_binding"
+assert scoped["governance_scope"]["relationship_discovery_grants_authority"] is False
+
+for changed in (mixed_paths + ["tools/unreviewed.py"], mixed_paths[:1]):
+    run_case(changed, branch="ci/scoped-example", pr_number=1234,
+             grant_catalog=scoped_catalog,
+             expect_error="REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
+
+run_case(mixed_paths, branch="ci/scoped-example", pr_number=1235,
+         grant_catalog=scoped_catalog,
+         expect_error="REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN")
+
+duplicate_catalog = dict(scoped_catalog)
+duplicate_catalog["reviewed_mixed_integration_prs"] = (
+    scoped_catalog["reviewed_mixed_integration_prs"] * 2)
+run_case(mixed_paths, branch="ci/scoped-example", pr_number=1234,
+         grant_catalog=duplicate_catalog,
+         expect_error="REPOSITORY_MIXED_INTEGRATION_GRANT_AMBIGUOUS")
+
+with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+     patch.object(mod, "changed_paths", return_value=mixed_paths), \
+     patch.object(mod, "load_json_at", side_effect=fake_load):
+    try:
+        mod.verify(BASE, HEAD, "ci/unreviewed", 1234)
+    except mod.GovernanceScopeError as error:
+        assert error.scope["mixed_scope_detected"] is True
+        assert error.scope["outside_root_inventory"] == mixed_paths[1:]
+        assert error.scope["mixed_review_binding"] == "no_baseline_binding"
+    else:
+        raise AssertionError("Unreviewed scope must fail")
+
+with patch.object(mod.subprocess, "check_output",
+                  return_value=b"tools/old.py\0tools/new path.py\0") as command:
+    assert mod.changed_paths(BASE, HEAD) == ["tools/old.py", "tools/new path.py"]
+    assert "--no-renames" in command.call_args.args[0]
+    assert "-z" in command.call_args.args[0]
+
 print("mad4b.repository-feature-boundary.v1: PASS")
