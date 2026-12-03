@@ -229,6 +229,9 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				? 'review_exact_installed_candidate_before_binding'
 				: ( empty( $plan['current_ready'] ) ? 'review_exact_live_write_grants' : 'none' ),
 			'grant_rows_fingerprint' => isset( $plan['grant_rows_fingerprint'] ) ? (string) $plan['grant_rows_fingerprint'] : '',
+			'ability_grant_observation' => '' !== $ability_name && class_exists( 'MAD4B_SCP_Truth_Projection' )
+				&& method_exists( 'MAD4B_SCP_Truth_Projection', 'write_ability_grant_observation' )
+				? MAD4B_SCP_Truth_Projection::write_ability_grant_observation( $plan, $ability_name ) : null,
 			'blockers' => $blockers,
 			'read_only' => true,
 			'mutation_performed' => false,

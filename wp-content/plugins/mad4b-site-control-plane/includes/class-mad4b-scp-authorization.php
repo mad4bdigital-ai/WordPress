@@ -205,6 +205,8 @@ final class MAD4B_SCP_Authorization {
 							&& ( $current_write['candidate_binding_match'] ?? null ) === true,
 						'current_grant_snapshot_ready' => is_array( $current_write )
 							&& ( $current_write['current_grant_snapshot_ready'] ?? null ) === true,
+						'ability_grant_observation' => is_array( $current_write ) && is_array( $current_write['ability_grant_observation'] ?? null )
+							? $current_write['ability_grant_observation'] : null,
 					)
 				);
 			}
