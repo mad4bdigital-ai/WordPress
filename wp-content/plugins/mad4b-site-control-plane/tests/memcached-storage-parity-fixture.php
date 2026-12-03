@@ -830,15 +830,17 @@ if(str_starts_with($phase,'option-writer-')){
    ck(!$openWriter->invoke(null,$key,$lease,$before)&&!$openReader->invoke(null,$key,$lease),'active writer excludes nested reader and writer');
    $GLOBALS['fixture_scoped_resolver']=$resolve;
    ck($resolve->invoke(null,$key)['state']==='BOUND','native writer resolves owned scratch key');
-   $ok=match($action){
-    'add'=>add_option($key,'native-one','',false),
-    'update','rollback'=>update_option($key,$action==='rollback'?'never-committed':'native-two'),
-    'autoload'=>wp_set_option_autoload($key,true),
-    'delete'=>delete_option($key),
-    default=>false,
-   };
+   // Keep this fixture parseable by the PHP 7.4 syntax matrix.
+   $ok=false;
+   if($action==='add')$ok=add_option($key,'native-one','',false);
+   elseif($action==='update'||$action==='rollback')$ok=update_option($key,$action==='rollback'?'never-committed':'native-two');
+   elseif($action==='autoload')$ok=wp_set_option_autoload($key,true);
+   elseif($action==='delete')$ok=delete_option($key);
    ck($ok===true,'original WordPress option API succeeds '.$action);
-   $local=$state($wpdb);$expected=match($action){'add'=>'native-one','update','autoload'=>'native-two','rollback'=>'never-committed','delete'=>null};
+   $local=$state($wpdb);
+   $expectedValues=['add'=>'native-one','update'=>'native-two','autoload'=>'native-two','rollback'=>'never-committed','delete'=>null];
+   if(!array_key_exists($action,$expectedValues))throw new RuntimeException('unknown fixture action');
+   $expected=$expectedValues[$action];
    ck(($local['row']['option_value']??null)===$expected,'native SQL postimage observed');
    if($action==='autoload')ck(in_array($local['row']['autoload'],wp_autoload_values_to_autoload(),true),'native autoload-only transition changes membership');
    if(in_array($action,['update','autoload','rollback'],true))ck($local['row']['option_id']===$original['row']['option_id'],'existing physical option identity preserved');
