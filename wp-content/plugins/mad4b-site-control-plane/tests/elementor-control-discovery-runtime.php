@@ -32,3 +32,28 @@ function jet_engine(){return (object)['listings'=>(object)['post_type'=>new stdC
 require dirname(__DIR__).'/includes/adapters/class-mad4b-scp-listing-intelligence.php';
 $schema=MAD4B_SCP_Listing_Intelligence::widget_schema(['widget_type'=>'fixture']);
 ck(isset($schema['controls']['color'],$schema['controls']['align'])&&$schema['controls']['align']['responsive']&&!$schema['write_qualified'],'listing schema discovers split style and modern responsive controls without authority');
+
+class WP_Error {
+ public $code;
+ public function __construct($code,$message){$this->code=$code;}
+}
+$listing=MAD4B_SCP_Listing_Intelligence::class;
+$original=Fixture_Elementor_Plugin::$instance;
+Fixture_Elementor_Plugin::$instance=null;
+ck($listing::widget_schema(['widget_type'=>'fixture']) instanceof WP_Error,'uninitialized Elementor instance returns explicit error');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class {function get_widget_types(){return false;}}];
+ck($listing::widget_schema(['widget_type'=>'fixture']) instanceof WP_Error,'invalid widget registry returns explicit error');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class {function get_widget_types(){throw new RuntimeException('fixture unavailable');}}];
+ck($listing::widget_schema(['widget_type'=>'fixture']) instanceof WP_Error,'provider exception returns explicit error');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>$original->widgets_manager];
+ck($listing::widget_schema(['widget_type'=>'unknown']) instanceof WP_Error,'missing element manager returns explicit error');
+ck($listing::widget_schema(['widget_type'=>'fixture'])===$schema,'known widget remains available without element manager');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class {function get_widget_types(){return [];}},'elements_manager'=>new class($provider){
+ private $provider;function __construct($p){$this->provider=$p;}
+ function get_element_types(){return ['container'=>$this->provider];}
+}];
+$structural=$listing::widget_schema(['widget_type'=>'container']);
+ck($structural['kind']==='structural_element'&&isset($structural['controls']['align'])&&!$structural['write_qualified'],'structural element still uses native controls');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class {function get_widget_types(){return ['broken'=>new class {function get_controls(){throw new RuntimeException('fixture unavailable');}}];}}];
+ck($listing::widget_schema(['widget_type'=>'broken']) instanceof WP_Error,'control definition exception returns explicit error');
+Fixture_Elementor_Plugin::$instance=$original;
