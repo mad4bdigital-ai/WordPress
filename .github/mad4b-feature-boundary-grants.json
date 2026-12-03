@@ -111,6 +111,16 @@
     {
       "branch": "fix/local-source-mcp-prepare-reconcile-20261124",
       "pull_request": 1097
+    },
+    {
+      "branch": "ci/run-admission-diagnostics-20261203",
+      "pull_request": 1115,
+      "exact_paths": [
+        ".github/workflows/mad4b-release-verdict.yml",
+        ".github/workflows/mad4b-repository-governance.yml",
+        "tools/capture_exact_head_action_jobs.py",
+        "tools/test_ci_run_admission.py"
+      ]
     }
   ]
 }
