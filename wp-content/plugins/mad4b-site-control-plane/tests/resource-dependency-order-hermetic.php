@@ -131,3 +131,22 @@ $GLOBALS['shortcode_tags']['elementor-template']=static function(){throw new Run
 dependency_check($c::authored_document_references($shortcodeTree)===[],'replaced callback does not qualify extended shortcode contract');
 unset($GLOBALS['shortcode_tags']['elementor-template']);
 dependency_check($c::authored_document_references($shortcodeTree)===[],'absent callback does not qualify extended shortcode contract');
+
+$GLOBALS['shortcode_tags']['elementor-template']=[new Fixture_Template_Shortcode_Owner,'shortcode'];
+$nestedTree=[
+ $widget('accordion',['items'=>[
+  ['content'=>'[elementor-template id=201]'],
+  ['content'=>'[elementor-template id=202]','__dynamic__'=>['content'=>'dynamic']],
+  ['nested'=>['editor'=>'[elementor-template id=203]']],
+  ['css_class'=>'[elementor-template id=204]'],
+ ],'hidden_items'=>[['content'=>'[elementor-template id=205]']],'__dynamic__'=>['hidden_items'=>'dynamic']]),
+ $widget('text-editor',['editor'=>'[elementor-template id=206]']),
+ $widget('shortcode',['shortcode'=>'[elementor-template id=207]']),
+ $widget('html',['html'=>'<p>[elementor-template id=208]</p>']),
+];
+$found=$c::authored_document_references($nestedTree);
+dependency_check(array_column($found,'reference')===['201','203','206','207','208'],'nested content and repeater references discovered without dynamic or unrelated values');
+dependency_check(count(array_unique(array_column($found,'path')))===5,'nested references have unique paths without duplicate direct controls');
+dependency_check(str_contains($found[0]['path'],'items.0.content'),'repeater reference retains authored path');
+unset($GLOBALS['shortcode_tags']['elementor-template']);
+dependency_check(array_column($c::authored_document_references($nestedTree),'reference')===['207'],'unavailable native contract preserves only prior exact shortcode behavior');

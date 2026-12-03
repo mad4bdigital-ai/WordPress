@@ -49,6 +49,22 @@ final class MAD4B_SCP_Resource_Dependencies {
         }
         return $refs;
     }
+    /** Walk saved nested content, without treating arbitrary attributes,
+     * dynamic binding payloads or presentation classes as shortcode controls. */
+    private static function nested_shortcode_edges(array &$edges,$from,array $settings,string $path,array $skip=[],int $depth=0):void {
+        if($depth>40)return;
+        $dynamic=is_array($settings['__dynamic__']??null)?$settings['__dynamic__']:[];
+        foreach($settings as $key=>$value){
+            if($key==='__dynamic__'||in_array($key,$skip,true)||!empty($dynamic[$key]))continue;
+            $next=$path.'.'.$key;
+            if(is_array($value)){
+                self::nested_shortcode_edges($edges,$from,$value,$next,[],$depth+1);
+            }elseif(is_string($key)&&preg_match('/(?:^|_)(?:shortcode|html|editor|text|content|description)(?:$|_)/D',$key)){
+                foreach(self::native_template_shortcode_refs($value) as $index=>$ref)
+                    self::edge($edges,$from,'elementor_template','id',$ref,$next.'.'.$index,'literal_elementor_template_shortcode');
+            }
+        }
+    }
 	private static function widgets( array &$edges, $from, array $nodes, array $widget_contracts, array &$signals, $path = 'elements' ) {
 		foreach ( $nodes as $i => $n ) {
 			if ( ! is_array( $n ) ) continue;
@@ -79,6 +95,9 @@ final class MAD4B_SCP_Resource_Dependencies {
                         foreach(self::native_template_shortcode_refs($s[$control]??null) as $index=>$ref)
                             self::edge($edges,$from,'elementor_template','id',$ref,$p.'.'.$control.'.'.$index,'literal_elementor_template_shortcode');
                 }
+
+                $skip=$type==='shortcode'?['shortcode']:($type==='text-editor'?['editor']:[]);
+                self::nested_shortcode_edges($edges,$from,$s,$p,$skip);
 
 				if ( isset( $widget_contracts[$type]['filter_id'] ) && empty( $s['__dynamic__']['filter_id'] ) ) foreach ( (array) ( $s['filter_id'] ?? array() ) as $i=>$id ) self::edge( $edges, $from, 'smart_filter', 'id', $id, $p . '.filter_id.' . $i, 'registered_widget_filter_control' );
 				if ( isset( $widget_contracts[$type]['content_provider'] ) && empty( $s['__dynamic__']['content_provider'] ) && ! empty( $s['content_provider'] ) && is_string( $s['content_provider'] ) ) {
@@ -1012,6 +1031,9 @@ final class MAD4B_SCP_Resource_Dependencies {
 						if ( in_array( $source, array('custom_content_type','custom_content_type_repeater'), true ) ) self::edge( $edges, $key, 'content_type', 'slug', $page['cct_type'] ?? $page['listing_post_type'] ?? '', 'cct_type', 'listing_cct_source' );
 					}
 				}
+                // The content is already covered by the verified post fingerprint.
+                foreach(self::native_template_shortcode_refs($post->post_content) as $index=>$ref)
+                    self::edge($edges,$key,'elementor_template','id',$ref,'post_content.'.$index,'literal_elementor_template_shortcode');
 				$tree = json_decode( (string) ( $meta['_elementor_data'][0] ?? '' ), true );
 				if ( is_array( $tree ) ) {
 					self::widgets( $edges, $key, $tree, $widget_contracts, $signals );
