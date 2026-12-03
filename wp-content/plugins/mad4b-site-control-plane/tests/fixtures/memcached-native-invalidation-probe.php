@@ -5,7 +5,11 @@ define('ABSPATH',__DIR__); define('WP_CLI',true);
 function wp_using_ext_object_cache(){return true;}
 function wp_get_environment_type(){return 'local';}
 function current_user_can($c){return $c==='manage_options';}
-class WP_Error {function __construct(public $code, public $message){}}
+class WP_Error {
+    public $code;
+    public $message;
+    function __construct($code, $message){$this->code=$code;$this->message=$message;}
+}
 function fixture_key($k,$g){return 'mad4b_fixture:'.hash('sha256',$g.':'.$k);}
 function fixture_client(){
     if(!extension_loaded('memcached'))throw new RuntimeException('native extension required');
