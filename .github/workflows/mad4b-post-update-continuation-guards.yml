@@ -13,9 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep immutable verification evidence for each head, even when the
-  # integration branch advances. Duplicate attempts for the SAME head still coalesce.
-  group: mad4b-post-update-continuation-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event_name }}
+  # Latest-head verification: supersede obsolete runs to conserve CI resources.
+  group: mad4b-post-update-continuation-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
