@@ -124,6 +124,48 @@ class UnifiedReview(unittest.TestCase):
         bad=combine('a'*40,self.registry,{'fixture:staging':row})
         with self.assertRaises(ValueError):evidence_summary(bad)
 
+    def structural_summary(self,tables):
+        from unified_resource_review import evidence_summary,attach_schema_catalog
+        c=dict(self.schema,tables=tables)
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{},'a'*40)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        return next(x for x in evidence_summary(doc)['environments'] if x['environment_key']=='fixture:staging')['schema_summary']['structural_diagnostics']
+    def test_structural_summary_preserves_observation_families(self):
+        from database_schema_census import compare
+        import copy
+        table={'table':{'ENGINE':'InnoDB'},'columns':[{'COLUMN_NAME':'id','COLUMN_TYPE':'int'}],
+               'indexes':[],'constraints':[],'keys':[]}
+        a={**self.source,'tables':{'items':table}}
+        b={**self.target,'tables':copy.deepcopy(a['tables'])}
+        b['tables']['items']['columns'][0]['COLUMN_TYPE']='bigint'
+        b['tables']['local']=copy.deepcopy(table)
+        result=self.structural_summary(compare(a,b)['tables'])
+        self.assertEqual(result['columns'],{'OBSERVED_COLUMN_DIFFERENCES':1,'TABLE_PAIR_NOT_OBSERVED':1})
+        self.assertEqual(result['indexes'],{'OBSERVED_MATCH':1,'TABLE_PAIR_NOT_OBSERVED':1})
+        self.assertEqual(result['constraints'],result['indexes'])
+        self.assertEqual(result['keys'],result['indexes'])
+        self.assertFalse(result['complete_schema_verified'])
+    def test_structural_summary_legacy_rows_are_not_verified(self):
+        result=self.structural_summary([{'table':'items','state':'OBSERVED_METADATA_MATCH',
+            'source_sha256':'a'*64,'target_sha256':'a'*64}])
+        for family in ('columns','indexes','constraints','keys'):
+            self.assertEqual(result[family],{'NOT_OBSERVED':1})
+    def test_structural_summary_invalid_states_and_claims(self):
+        row={'table':'items','state':'OBSERVED_METADATA_MATCH','source_sha256':'a'*64,'target_sha256':'a'*64,
+             'column_review':{'state':'OBSERVED_COLUMN_MATCH','complete_schema_verified':True},
+             'index_review':{'state':'MADE_UP','complete_schema_verified':False},
+             'constraint_review':None,
+             'key_review':{'state':'IDENTITY_UNRESOLVED','complete_schema_verified':False}}
+        result=self.structural_summary([row])
+        for family in ('columns','indexes','constraints'):
+            self.assertEqual(result[family],{'INVALID_OBSERVATION':1})
+        self.assertEqual(result['keys'],{'IDENTITY_UNRESOLVED':1})
+    def test_structural_summary_empty_table_set(self):
+        result=self.structural_summary([])
+        for family in ('columns','indexes','constraints','keys'):
+            self.assertEqual(result[family],{})
+        self.assertFalse(result['complete_schema_verified'])
     def test_completed_review_host_event_output(self):
         from unified_resource_review import output_review
         doc=combine('a'*40,self.registry,{})

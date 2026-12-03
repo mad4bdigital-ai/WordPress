@@ -92,6 +92,30 @@ def enrich_archive(document,key,evidence,option_bundle=None,policy=None):
     out['historical_observation_reused']=True
     return {**out,'review_sha256':digest(out)}
 
+def structural_diagnostic_summary(tables):
+    # Count existing advisory observations, not live column data or ownership.
+    common=('OBSERVED_MATCH','OBSERVED_DIFFERENCES','IDENTITY_UNRESOLVED','TABLE_PAIR_NOT_OBSERVED')
+    specs={'columns':('column_review',('OBSERVED_COLUMN_MATCH','OBSERVED_COLUMN_DIFFERENCES',
+                                    'COLUMN_IDENTITY_UNRESOLVED','TABLE_PAIR_NOT_OBSERVED')),
+           'indexes':('index_review',common),'constraints':('constraint_review',common),
+           'keys':('key_review',common)}
+    result={}
+    for family,(key,states) in specs.items():
+        counts=collections.Counter()
+        for row in tables:
+            if key not in row:
+                state='NOT_OBSERVED'
+            else:
+                observed=row[key]
+                state=(observed['state'] if isinstance(observed,dict)
+                       and observed.get('state') in states
+                       and observed.get('complete_schema_verified') is False else 'INVALID_OBSERVATION')
+            counts[state]+=1
+        result[family]=dict(counts)
+    result['complete_schema_verified']=False
+    return result
+
+
 def evidence_summary(document):
     """Bounded metadata projection of an existing report; no live read or dispatch."""
     if (document.get('contract')!=CONTRACT or document.get('read_only') is not True
@@ -210,6 +234,7 @@ def evidence_summary(document):
                 if counts!=catalog['state_counts']:raise ValueError('SCHEMA_CATALOG_COUNT_MISMATCH')
                 item['schema_summary']={'table_count':len(tables),'state_counts':counts,
                     'schema_state_counts':dict(collections.Counter(actual.values())),
+                    'structural_diagnostics':structural_diagnostic_summary(c['tables']),
                     'evidence_channels':sorted(catalog['evidence_sha256']),
                     'missing_evidence_channels':catalog['missing_evidence_channels'],
                     'census_sha256':digest(c),'catalog_sha256':digest(catalog),'ownership_verified':False}
