@@ -232,12 +232,29 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
 
     def test_jetengine_original_discovery_and_central_workspace(self):
         modules=sorted(JET.glob('modules/*/module.php'))
-        self.assertEqual([m.parent.name for m in modules],['functional-modes','hub'])
+        historical_modules=sorted(Path(p).parent.name for p in historic_tree()
+            if re.fullmatch(r'wp-content/plugins/mad4b-jetengine/modules/[^/]+/module.php',p))
+        self.assertEqual(historical_modules,['functional-modes','hub'])
+        self.assertEqual([m.parent.name for m in modules],
+                         ['functional-modes','hub','term-image-css-bridge'])
         self.assertTrue((JET/'core/class-mad4b-jetengine-core.php').is_file())
         self.assertTrue((JET/'modules/functional-modes/class-pricing-workspace.php').is_file())
         self.assertIn("glob($root . '/*/module.php')",
                       (JET/'core/class-mad4b-jetengine-core.php').read_text())
         self.assertTrue((PLATFORM/'modules/operations/mad4b-central-homepage-sections.php').is_file())
+
+    def test_recovered_jetengine_module_behavior(self):
+        for name,expected in (
+            ('term-image-css-bridge-hermetic.php','PASS native term background'),
+            ('rate-season-language-context.php','PASS localized default-language calendar'),
+        ):
+            with self.subTest(fixture=name):
+                fixture=JET/'tests'/name
+                self.assertTrue(fixture.is_file())
+                result=subprocess.run(['php',str(fixture)],cwd=ROOT,
+                                      capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertIn(expected,result.stdout)
 
     def test_no_release_authority_inferred_from_git_source(self):
         r=self.report

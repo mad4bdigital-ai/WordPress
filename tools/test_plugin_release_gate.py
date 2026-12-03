@@ -1,5 +1,7 @@
 import importlib.util
 import json
+import os
+import subprocess
 import pathlib
 import unittest
 from unittest.mock import patch
@@ -7,6 +9,16 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("plugin_release_gate", pathlib.Path(__file__).with_name("plugin_release_gate.py"))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
+def fixture_run(root, *args, check=True):
+    # Disposable repositories must never inherit the caller's repository,
+    # index, worktree, object directory or injected Git configuration.
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    return subprocess.run(args, cwd=root, check=check, text=True,
+                          capture_output=True, env=env)
+
 
 class PluginReleaseGateTests(unittest.TestCase):
     def test_numeric_versions_only(self):
@@ -77,7 +89,7 @@ class PluginReleaseGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             def run(*args, check=True):
-                return subprocess.run(args,cwd=root,check=check,text=True,capture_output=True)
+                return fixture_run(root,*args,check=check)
             run("git","init","-q")
             run("git","config","user.name","Release fixture")
             run("git","config","user.email","release-fixture@example.invalid")
@@ -121,7 +133,7 @@ class PluginReleaseGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             def run(*args, check=True):
-                return subprocess.run(args,cwd=root,check=check,text=True,capture_output=True)
+                return fixture_run(root,*args,check=check)
             run("git","init","-q")
             run("git","config","user.name","Release fixture")
             run("git","config","user.email","release-fixture@example.invalid")
@@ -157,7 +169,7 @@ class PluginReleaseGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             def run(*args, check=True):
-                return subprocess.run(args,cwd=root,check=check,text=True,capture_output=True)
+                return fixture_run(root,*args,check=check)
             run("git","init","-q")
             run("git","config","user.name","Release fixture")
             run("git","config","user.email","release-fixture@example.invalid")
@@ -191,6 +203,30 @@ class PluginReleaseGateTests(unittest.TestCase):
             run("git","commit","-qm","asset and release metadata")
             self.assertNotEqual(run("git","rev-parse","HEAD").stdout.strip(),base)
             self.assertIn("Version: 1.0.1",main.read_text())
+
+    def test_disposable_git_fixtures_ignore_outer_repository_environment(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            outer=pathlib.Path(directory)
+            fixture_run(outer,"git","init","-q")
+            fixture_run(outer,"git","config","user.name","Outer sentinel")
+            fixture_run(outer,"git","config","user.email","sentinel@example.invalid")
+            (outer/"sentinel.txt").write_text("preserve")
+            fixture_run(outer,"git","add","sentinel.txt")
+            fixture_run(outer,"git","commit","-qm","sentinel")
+            metadata=outer/".git"
+            before={name:(metadata/name).read_bytes() for name in ("HEAD","config","index")}
+            ref=fixture_run(outer,"git","rev-parse","HEAD").stdout
+            with patch.dict(os.environ,{"GIT_DIR":str(metadata),
+                      "GIT_WORK_TREE":str(outer),"GIT_INDEX_FILE":str(metadata/"index"),
+                      "GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"core.hooksPath",
+                      "GIT_CONFIG_VALUE_0":str(outer/"unexpected-hooks")}):
+                self.test_real_git_asset_only_change_and_idempotent_sync()
+                self.test_staged_precommit_version_planning()
+                self.test_tracked_precommit_hook_rejects_and_accepts_staged_candidate()
+            self.assertEqual(before,{name:(metadata/name).read_bytes() for name in before})
+            self.assertEqual(ref,fixture_run(outer,"git","rev-parse","HEAD").stdout)
+            self.assertEqual((outer/"sentinel.txt").read_text(),"preserve")
 
 if __name__ == "__main__":
     unittest.main()
