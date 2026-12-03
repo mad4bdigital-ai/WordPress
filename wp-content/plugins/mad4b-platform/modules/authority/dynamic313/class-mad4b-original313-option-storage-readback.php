@@ -30,6 +30,35 @@ final class MAD4B_Original313_Option_Storage_Readback_V1 {
         if(self::observe($names)!==$first)return $result('OPTION_VIEW_STORAGE_CHANGED_HOLD');
         return $changed?$result('OPTION_VIEW_MISMATCH_HOLD',$changed):$result('OPTION_VIEW_MATCHED_OBSERVED');
     }
+    public static function value_sha256($value):?string {
+        $budget=100000;
+        if(!self::plain_value($value,$budget,0))return null;
+        $bytes=maybe_serialize($value);
+        return is_scalar($bytes)&&strlen((string)$bytes)<=1048576?hash('sha256',(string)$bytes):null;
+    }
+    /** Exact local Original312 direct read set; indirect provider calls remain unbound. */
+    public static function compare_original312_reads(array $names,array $storage,array $reads):array {
+        $required=['job','claim','original_request','original_grant','original_transport','original_consumed_claim'];
+        $seen=[];$changed=[];$unknown=0;
+        if(count($reads)>32||($storage['scope_sha256']??null)!==hash('sha256',json_encode($names,JSON_THROW_ON_ERROR))
+            ||($storage['cache_used']??null)!==false||($storage['writer_topology_verified']??null)!==true
+            ||!is_array($storage['rows']??null)||array_keys($storage['rows'])!==array_keys($names))
+            throw new RuntimeException('ORIGINAL312_OPTION_TRACE_SCOPE_INVALID');
+        foreach($reads as $read){
+            $role=is_string($read['name']??null)?array_search($read['name'],$names,true):false;
+            if($role===false||!in_array($role,$required,true)){$unknown++;continue;}
+            $seen[$role]=true;
+            $hash=$read['value_sha256']??null;
+            if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)
+                ||$hash!==($storage['rows'][$role]['value_sha256']??null))$changed[$role]=true;
+        }
+        $missing=array_values(array_diff($required,array_keys($seen)));
+        $matched=!$unknown&&!$missing&&!$changed;
+        return ['state'=>$matched?'ORIGINAL312_DIRECT_READS_MATCHED_OBSERVED':'ORIGINAL312_DIRECT_READS_MISMATCH_HOLD',
+            'observed_roles'=>array_keys($seen),'changed_roles'=>array_keys($changed),'missing_roles'=>$missing,
+            'unknown_reads'=>$unknown,'direct_reads_matched'=>$matched,
+            'indirect_dependencies_bound'=>false,'transaction_bound'=>false,'authorizing'=>false];
+    }
     private static function plain_value($value,int &$budget,int $depth):bool {
         if(--$budget<0||$depth>32)return false;
         if(!is_array($value))return $value===null||is_scalar($value);

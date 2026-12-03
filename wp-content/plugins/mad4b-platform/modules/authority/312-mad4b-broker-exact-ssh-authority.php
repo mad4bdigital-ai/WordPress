@@ -20,6 +20,27 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
   return preg_match('/^vault:registry\\/(hosting-1|hosting-2|hosting-3)$/D',$credential)===1;
  }
  private static function deny(string $code):array {return ['contract'=>self::CONTRACT,'verified'=>false,'eligible'=>false,'reason'=>$code,'shell_executed'=>false];}
+ // Observation only: record the actual return values used by the original evaluator.
+ // No caller-supplied reader, value substitution, authorization or execution.
+ private static ?array $option_trace=null;
+ private static function read_option(string $name,$default=false) {
+  $value=get_option($name,$default);
+  if(self::$option_trace!==null){
+   if(count(self::$option_trace)>=32)throw new RuntimeException('ORIGINAL312_OPTION_TRACE_LIMIT');
+   $hash=$value===$default?null:MAD4B_Original313_Option_Storage_Readback_V1::value_sha256($value);
+   self::$option_trace[]=['name'=>$name,'value_sha256'=>$hash];
+  }
+  return $value;
+ }
+ public static function evaluate_observed(string $job_id,string $target,string $digest):array {
+  require_once __DIR__.'/dynamic313/class-mad4b-original313-option-storage-readback.php';
+  if(self::$option_trace!==null)throw new RuntimeException('ORIGINAL312_OPTION_TRACE_REENTRANT');
+  self::$option_trace=[];
+  try{
+   $result=self::evaluate($job_id,$target,$digest);
+   return ['result'=>$result,'direct_option_reads'=>self::$option_trace,'indirect_dependencies_bound'=>false];
+  }finally{self::$option_trace=null;}
+ }
  public static function evaluate(string $job_id,string $target,string $digest):array {
   if (!class_exists('MAD4B_Central_Dual_Lane_Registry_V1',false)
     || !MAD4B_Central_Dual_Lane_Registry_V1::central())return self::deny('NOT_CENTRAL');
@@ -30,11 +51,11 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
     || !class_exists('MAD4B_Manager_Auto_Write_V1',false)
     || !class_exists('MAD4B_Company_Operation_Admission_V1',false)
     || !class_exists('MAD4B_Company_Portfolio_Manager_V1',false))return self::deny('GOVERNANCE_MISSING');
-  $job=get_option(MAD4B_Central_VPS_Broker_V1::JOB.$job_id,false);
+  $job=self::read_option(MAD4B_Central_VPS_Broker_V1::JOB.$job_id,false);
   if(is_array($job)&&($job['job_type']??null)==='signed_remote_hostinger_wpcli')
     return self::evaluate_remote_wordpress($job_id,$target,$digest,$job);
-  $claim=get_option(MAD4B_Central_VPS_Broker_V1::CLAIM.$job_id,false);
-  $req=get_option(MAD4B_Central_SSH_Command_Intake_V1::REQUEST_PREFIX.$job_id,false);
+  $claim=self::read_option(MAD4B_Central_VPS_Broker_V1::CLAIM.$job_id,false);
+  $req=self::read_option(MAD4B_Central_SSH_Command_Intake_V1::REQUEST_PREFIX.$job_id,false);
   if (!is_array($job)||!is_array($claim)||!is_array($req))return self::deny('JOB_OR_CLAIM_MISSING');
   if (($job['job_id']??null)!==$job_id || ($job['state']??null)!=='BROKER_CLAIMED_PENDING_INDEPENDENT_HOST_AUTHORITY'
    || ($job['executed']??null)!==false || ($claim['job_id']??null)!==$job_id
@@ -50,7 +71,7 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
    || ($req['grant_id']??null)!==($job['grant_id']??null)
    || (int)($job['expires_epoch']??0)<=time()
    || (int)($req['expires_epoch']??0)<=time())return self::deny('EXACT_CLAIM_NOT_ELIGIBLE');
-  $grant=get_option(MAD4B_Central_SSH_Command_Intake_V1::PREFIX.(string)$job['grant_id'],false);
+  $grant=self::read_option(MAD4B_Central_SSH_Command_Intake_V1::PREFIX.(string)$job['grant_id'],false);
   if (!is_array($grant)||($grant['state']??null)!=='CENTRAL_OPERATION_SCOPE_GRANTED'
    || !array_key_exists('expires_epoch',$grant)
    || ($grant['expires_epoch']!==null
@@ -73,7 +94,7 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
    || (int)($grant['central_principal_id']??0)!==(int)($job['central_principal_id']??-1))
      return self::deny('ACTIVE_PERSISTENT_GRANT_REQUIRED');
   $transport_id=(string)($grant['transport_id']??'');
-  $transport=get_option(MAD4B_Central_SSH_Command_Intake_V1::TRANSPORT_PREFIX.$transport_id,false);
+  $transport=self::read_option(MAD4B_Central_SSH_Command_Intake_V1::TRANSPORT_PREFIX.$transport_id,false);
   if (!is_array($transport)||!class_exists('MAD4B_Original_Verified_WPCLI_Transport_V1',false)
    || !MAD4B_Original_Verified_WPCLI_Transport_V1::permitted($transport,$grant)
    || ($transport['host_id']??null)!==$target
@@ -128,7 +149,7 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
   // consumes its own original 305 claim. No cross-company replays.
   $original_claim_key=MAD4B_Central_SSH_Command_Intake_V1::CLAIM_PREFIX
     .(string)$job['grant_id'].'_'.hash('sha256',(string)($job['correlation_id']??''));
-  if (get_option($original_claim_key,false)!==$job_id)
+  if (self::read_option($original_claim_key,false)!==$job_id)
     return self::deny('ORIGINAL_PER_JOB_CLAIM_MISSING');
   if (($job['company']??'')==='tours-central') {
    // Native client identity must be proved in the ORIGINAL standing
@@ -153,14 +174,14 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
    $claim_key=MAD4B_Central_SSH_Command_Intake_V1::CLAIM_PREFIX.(string)$job['grant_id'];
    if (($grant['grant_mode']??'')==='persistent')
      $claim_key.='_'.hash('sha256',(string)($job['correlation_id']??''));
-   if (get_option($claim_key,false)!==$job_id)
+   if (self::read_option($claim_key,false)!==$job_id)
      return self::deny('ORIGINAL_LOCAL_GRANT_CLAIM_MISSING');
    }
    // Both the native and original owner lane must consume the original
    // per-correlation 305 claim. A persistent grant is not a wildcard job.
    $native_claim_key=MAD4B_Central_SSH_Command_Intake_V1::CLAIM_PREFIX.(string)$job['grant_id']
      .'_'.hash('sha256',(string)($job['correlation_id']??''));
-   if (get_option($native_claim_key,false)!==$job_id)
+   if (self::read_option($native_claim_key,false)!==$job_id)
      return self::deny('ORIGINAL_LOCAL_GRANT_CLAIM_MISSING');
   } else {
   $target_scope=MAD4B_Manager_Auto_Write_V1::company_target((string)$job['company']);
@@ -213,9 +234,9 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
    || !class_exists('MAD4B_Company_Portfolio_Manager_V1',false))
     return self::deny('REMOTE_WORDPRESS_CORE_NOT_READY');
   $b='MAD4B_Central_VPS_Broker_V1';$i='MAD4B_Central_SSH_Command_Intake_V1';
-  $claim=get_option($b::CLAIM.$id,false);
-  $req=get_option($i::REQUEST_PREFIX.$id,false);
-  $route=get_option($b::ROUTE_GATE.$id,false);
+  $claim=self::read_option($b::CLAIM.$id,false);
+  $req=self::read_option($i::REQUEST_PREFIX.$id,false);
+  $route=self::read_option($b::ROUTE_GATE.$id,false);
   $now=time();$company=(string)($job['company']??'');
   $env=(string)($job['environment']??'');
   $site=MAD4B_Company_Environment_Registry_V2::target($company,$env);
@@ -259,8 +280,8 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
    'operation','target_scope','command_format','central_principal_id'] as $key)
    if(($req[$key]??null)!==($job[$key]??null))
      return self::deny('REMOTE_305_306_JOB_DRIFT');
-  $grant=get_option($i::PREFIX.(string)($job['grant_id']??''),false);
-  $transport=get_option($i::TRANSPORT_PREFIX.(string)($job['transport_id']??''),false);
+  $grant=self::read_option($i::PREFIX.(string)($job['grant_id']??''),false);
+  $transport=self::read_option($i::TRANSPORT_PREFIX.(string)($job['transport_id']??''),false);
   if(!is_array($grant)||!is_array($transport)
    ||!array_key_exists('expires_epoch',$grant)
    ||($grant['expires_epoch']!==null && (!is_int($grant['expires_epoch']) || $grant['expires_epoch']<=$now))
@@ -283,7 +304,7 @@ final class MAD4B_Broker_Exact_SSH_Authority_V1 {
     ||($transport[$key]??null)!==($job[$key]??null))
       return self::deny('REMOTE_TENANT_BINDING_CHANGED');
   $claimKey=$i::CLAIM_PREFIX.(string)$job['grant_id'].'_'.hash('sha256',(string)$job['correlation_id']);
-  if(get_option($claimKey,false)!==$id)
+  if(self::read_option($claimKey,false)!==$id)
     return self::deny('REMOTE_305_CORRELATION_CLAIM_MISSING');
   if(!MAD4B_Original_Remote_Hostinger_328_V1::active($transport,$grant))
     return self::deny('ORIGINAL_328_REMOTE_HOST_NOT_ACTIVE');

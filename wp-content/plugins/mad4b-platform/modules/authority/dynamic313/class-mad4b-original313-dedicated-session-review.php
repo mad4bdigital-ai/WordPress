@@ -156,6 +156,44 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
             'linked_observation_state'=>$observed['state'],'snapshot_consistency_verified'=>true,
             'complete_dependency_graph'=>false,'authority_verified'=>false,'write_transaction_bound'=>false];
     }
+    /** Observe the normal WP object/metadata path. No capability is granted,
+     * no role is changed and no filter is installed or removed.
+     */
+    private static function compare_user_view(array $snapshot,array $ids):array {
+        global $wpdb;
+        $role_row=$snapshot['rows']['user_roles']??null;
+        $roles=wp_roles()->roles;
+        $role_match=is_array($roles)&&is_array($role_row)
+            &&hash('sha256',serialize($roles))===$role_row['value_sha256'];
+        $changed=0;$sample=[];
+        foreach($ids as $id){
+            $stored=$snapshot['user_rows'][$id];
+            $user=get_user_by('id',$id);
+            $exists=$user instanceof WP_User&&$user->exists()&&(int)$user->ID===$id;
+            $match=$exists===$stored['exists'];
+            foreach(['capabilities','user_level'] as $kind){
+                $values=get_user_meta($id,$wpdb->prefix.$kind,false);
+                $expected=$stored[$kind.'_sha256'];
+                if(!is_array($values)||count($values)>1){$match=false;continue;}
+                if(!$values){if($expected!==null)$match=false;continue;}
+                $v=$values[0];
+                if(!is_array($v)&&!is_scalar($v)){$match=false;continue;}
+                $bytes=maybe_serialize($v);
+                if(!is_scalar($bytes)||hash('sha256',(string)$bytes)!==$expected)$match=false;
+            }
+            if($exists){
+                if(!is_array($user->caps)||hash('sha256',serialize($user->caps))!==$stored['capabilities_sha256'])$match=false;
+                // These are observations of the normal runtime, not admission results.
+                $sample[]=['exists'=>true,'manage_options'=>user_can($user,'manage_options'),
+                    'activate_plugins'=>user_can($user,'activate_plugins')];
+            }else $sample[]=['exists'=>false];
+            if(!$match)$changed++;
+        }
+        return ['state'=>($changed||!$role_match)?'USER_RUNTIME_VIEW_MISMATCH_HOLD':'USER_RUNTIME_VIEW_MATCHED_OBSERVED',
+            'changed_user_count'=>$changed,'role_view_matched'=>$role_match,
+            'runtime_sample_sha256'=>hash('sha256',json_encode($sample,JSON_THROW_ON_ERROR)),
+            'effective_capabilities_verified'=>false,'evaluator_reads_bound'=>false,'authorizing'=>false];
+    }
     /** Typed recovery user scope follows the original enrolled-owner enumeration.
      * Storage observations cannot establish effective WordPress capabilities.
      */
@@ -179,6 +217,11 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         foreach($ids as $id)if(!is_int($id)||$id<1)throw new RuntimeException('USER_AUTHORITY_ID_INVALID');
         $ids=array_values(array_unique($ids));sort($ids,SORT_NUMERIC);
         $snapshot=self::observe_scope($names,$ids);
+        $runtime_view=self::compare_user_view($snapshot,$ids);
+        $after=self::observe_scope($names,$ids);
+        if($after['rows']!==$snapshot['rows']||$after['user_rows']!==$snapshot['user_rows']
+            ||$after['writer_server_sha256']!==$snapshot['writer_server_sha256'])
+            throw new RuntimeException('USER_AUTHORITY_STORAGE_CHANGED');
         $again=MAD4B_SCP_Site_Profile::oauth_user_ids();
         if(!is_array($again))throw new RuntimeException('USER_AUTHORITY_SCOPE_CHANGED');
         $again[]=$job['central_principal_id'];$again=array_values(array_unique($again));sort($again,SORT_NUMERIC);
@@ -194,7 +237,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         return ['contract'=>'mad4b.original313.user-authority-storage-observation.v1',
             'state'=>($missing||$without_caps||$snapshot['rows']['user_roles']===null)?'USER_AUTHORITY_STORAGE_INCOMPLETE':'USER_AUTHORITY_STORAGE_OBSERVED',
             'user_count'=>count($ids),'missing_users'=>$missing,'missing_capability_rows'=>$without_caps,
-            'role_definition_present'=>$snapshot['rows']['user_roles']!==null,
+            'role_definition_present'=>$snapshot['rows']['user_roles']!==null,'runtime_view'=>$runtime_view,
             'storage_scope_sha256'=>hash('sha256',json_encode([$first['scope_sha256'],$ids],JSON_THROW_ON_ERROR)),
             'storage_snapshot_sha256'=>hash('sha256',json_encode([$snapshot['rows'],$snapshot['user_rows']],JSON_THROW_ON_ERROR)),
             'writer_server_sha256'=>$snapshot['writer_server_sha256'],'read_only_snapshot_verified'=>true,
