@@ -17,8 +17,15 @@ function shared_product_strategy_policy($mode){
     $types=shared_product_strategy_types();
     $strategy=$policy['strategy']??'';
     if(!isset($types[$strategy]))return new WP_Error('strategy_not_supported');
-    if(empty($policy['enabled']))return new WP_Error('mode_policy_disabled');
-    return ['strategy'=>$strategy,'enabled'=>true,'minimum_travelers'=>(int)($policy['minimum_travelers']??1),'maximum_travelers'=>(int)($policy['maximum_travelers']??999),'tax_percent_override'=>$policy['tax_percent_override']??null,'service_fee_percent_override'=>$policy['service_fee_percent_override']??null];
+    if(!in_array($policy['enabled']??false,[true,1,'1','true','on'],true))return new WP_Error('mode_policy_disabled');
+    $bounds=[];
+    foreach(['minimum_travelers'=>1,'maximum_travelers'=>999] as $key=>$default){
+        $v=$policy[$key]??$default;
+        if((!is_int($v)&&!is_string($v))||($n=filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999]]))===false)return new WP_Error('invalid_mode_policy_bounds');
+        $bounds[$key]=$n;
+    }
+    if($bounds['minimum_travelers']>$bounds['maximum_travelers'])return new WP_Error('invalid_mode_policy_bounds');
+    return ['strategy'=>$strategy,'enabled'=>true,'minimum_travelers'=>$bounds['minimum_travelers'],'maximum_travelers'=>$bounds['maximum_travelers'],'tax_percent_override'=>$policy['tax_percent_override']??null,'service_fee_percent_override'=>$policy['service_fee_percent_override']??null];
 }
 function shared_product_resolve_strategy($rate_id){
     $context=shared_product_tour_context($rate_id);

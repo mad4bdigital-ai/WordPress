@@ -45,6 +45,17 @@ def verified_regular(path:Path):
   raise RuntimeError('UNEXPECTED_SOURCE_FILE_TYPE_OR_SIZE:'+path.name)
  return path.read_bytes()
 
+def discover_form6_source(content):
+ # Native quote and policy are one cohort. Do not publish into MU even
+ # when historical files remain; legacy-only tenants need migration first.
+ commerce=content/'plugins/mad4b-commerce'
+ root=commerce/'legacy-mu-tree/shared-product-core'
+ source=root/'assets'/BASENAME
+ policy=root/'adapters'/POLICY
+ if not all(p.exists() or p.is_symlink() for p in (source,policy)):
+  raise RuntimeError('NATIVE_FORM6_SOURCE_INCOMPLETE')
+ return source,policy,commerce/'modules/compat'/LOADER,commerce/'modules/presentation/company-runtime-capability-contract-v1.php'
+
 def discover_sticky_asset(directory):
  candidates=sorted(directory.glob(STICKY_ASSET_PATTERN))
  if len(candidates)!=1:
@@ -58,6 +69,25 @@ def discover_sticky_asset(directory):
   raise RuntimeError('STICKY_ASSET_DIGEST_MISMATCH')
  return asset,data
 
+def discover_sticky_source(content):
+ # Observe which source generation is installed. Historical MU owners
+ # precede Platform; the new bridge delegates to the native owner.
+ legacy=content/'mu-plugins'/STICKY_GUARD
+ platform=content/'plugins/mad4b-platform'
+ native=platform/'modules/presentation/elementor-sticky-lifecycle.php'
+ legacy_present=legacy.exists() or legacy.is_symlink()
+ bridge=legacy_present and b'require_once $mad4b_sticky_owner' in verified_regular(legacy)
+ if legacy_present and not (bridge and (native.exists() or native.is_symlink())):
+  guard=legacy
+  directory=content/'mu-plugins/assets'
+ else:
+  guard=native
+  directory=platform/'legacy-mu-tree/assets'
+ verified_regular(guard)
+ asset,data=discover_sticky_asset(directory)
+ return guard,asset,data
+
+
 def process(cmd,content=None,limit=25):
  p=subprocess.run(cmd,input=content,stdout=subprocess.PIPE,
                   stderr=subprocess.PIPE,timeout=limit,check=False)
@@ -67,7 +97,9 @@ def process(cmd,content=None,limit=25):
 
 def publish_asset(asset,source_bytes,digest):
  target=asset.with_name('presentation-fluent-quote-v1-'+digest[:16]+'.js')
- if target.exists():
+ if hashlib.sha256(source_bytes).hexdigest()!=digest:
+  raise RuntimeError('SOURCE_DIGEST_MISMATCH')
+ if target.exists() or target.is_symlink():
   if hashlib.sha256(verified_regular(target)).hexdigest()!=digest:
    raise RuntimeError('EXISTING_CONTENT_ADDRESS_COLLISION')
   return target
@@ -76,7 +108,9 @@ def publish_asset(asset,source_bytes,digest):
   os.fchmod(fd,0o644)
   with os.fdopen(fd,'wb') as out:
    out.write(source_bytes);out.flush();os.fsync(out.fileno())
-  os.replace(tmp,target)
+  # A concurrent publisher must not replace a different artifact.
+  try:os.link(tmp,target)
+  except FileExistsError:pass
  finally:
   if os.path.exists(tmp):os.unlink(tmp)
  if hashlib.sha256(verified_regular(target)).hexdigest()!=digest:
@@ -104,25 +138,22 @@ def save_receipt(path,data):
 
 def run(site):
  content,php=SITE_ROOTS[site]
- assets=content/'mu-plugins/shared-product-core/assets'
- source=assets/BASENAME
- policy=content/'mu-plugins/shared-product-core/adapters'/POLICY
- loader=content/'plugins/mad4b-commerce/modules/compat'/LOADER
+ source,policy,loader,resolver=discover_form6_source(content)
  rate_footprint=content/'mu-plugins'/RATE_FOOTPRINT
- sticky_guard=content/'mu-plugins'/STICKY_GUARD
- sticky_asset,sticky_bytes=discover_sticky_asset(content/'mu-plugins/assets')
+ sticky_guard,sticky_asset,sticky_bytes=discover_sticky_source(content)
  direct_menu=content/'mu-plugins'/DIRECT_MENU
  bottom_nav=content/'mu-plugins'/BOTTOM_NAV
  code=[verified_regular(f) for f in (
-  source,policy,loader,rate_footprint,sticky_guard,sticky_asset,direct_menu,bottom_nav)]
- js,pl,ph,rate_php,sticky_php,sticky_js,menu_php,bottom_nav_php=code
+  source,policy,loader,resolver,rate_footprint,sticky_guard,sticky_asset,direct_menu,bottom_nav)]
+ js,pl,ph,resolver_php,rate_php,sticky_php,sticky_js,menu_php,bottom_nav_php=code
  if sticky_js!=sticky_bytes:
   raise RuntimeError('STICKY_ASSET_CHANGED_DURING_READ')
  digest=hashlib.sha256(js).hexdigest()
  composite=hashlib.sha256(b'\0'.join(code)).hexdigest()
  if b"shared.form6.stay-ui.v1" not in pl or b"shared.form6.stay-ui.v1" not in js:
   raise RuntimeError('SERVER_CLIENT_POLICY_CONTRACT_MISSING')
- if b"presentation-fluent-quote-v1-" not in ph or b"hash_file('sha256'" not in ph:
+ if b"::shared_asset('presentation-fluent-quote-v1.js')" not in ph or not all(
+   marker in resolver_php for marker in (b'presentation-fluent-quote-v1-',b"hash_file('sha256'",b'hash_equals($contentVersion',b'packaged_commerce')):
   raise RuntimeError('IMMUTABLE_ASSET_LOADER_CONTRACT_MISSING')
  if b'mad4b-rate-lazy-footprint-v1' not in rate_php or b'jet-engine-query-count' not in rate_php:
   raise RuntimeError('RATE_LAZY_PRESENTATION_CONTRACT_MISSING')
@@ -134,15 +165,19 @@ def run(site):
   raise RuntimeError('MOBILE_BOTTOM_NAV_POLICY_CONTRACT_MISSING')
  process(['/usr/local/bin/node','--check',str(source)])
  process(['/usr/local/bin/node','--check',str(sticky_asset)])
- for php_source in (pl,ph,rate_php,sticky_php,menu_php,bottom_nav_php):
+ for php_source in (pl,ph,resolver_php,rate_php,sticky_php,menu_php,bottom_nav_php):
   process(['docker','exec','-i',php,'php','-l'],php_source)
+ if verified_regular(source)!=js or verified_regular(policy)!=pl or verified_regular(resolver)!=resolver_php or verified_regular(loader)!=ph:
+  raise RuntimeError('FORM6_SOURCE_CHANGED_DURING_VALIDATION')
  published=publish_asset(source,js,digest)
+ if verified_regular(source)!=js:
+  raise RuntimeError('FORM6_SOURCE_CHANGED_DURING_PUBLICATION')
  state=ROOT/'reports/form6-permanent-assets'/f'{site}.json'
  before={}
  if state.exists():
   before=json.loads(state.read_text())
  if before.get('source_composite_sha256')==composite and before.get('status')=='PASS':
-  if before.get('asset_sha256')==digest:
+  if before.get('asset_sha256')==digest and before.get('asset_source')=='packaged_commerce' and before.get('asset_path')==str(published.relative_to(content)):
    print(json.dumps({'site':site,'status':'UNCHANGED','asset':published.name}))
    return
  old_revision=before.get('source_composite_sha256')
@@ -154,6 +189,8 @@ def run(site):
  record={
   'contract':'mad4b.form6.content-addressed-assets-and-public-route-invalidation.v1',
   'site':site,'status':'PASS','asset':published.name,'asset_sha256':digest,
+  'asset_source':'packaged_commerce','asset_path':str(published.relative_to(content)),
+  'browser_verified':False,
   'source_composite_sha256':composite,'previous_source_composite_sha256':old_revision,
   'paths_versioned':total,'batch_count':batches,
   'observed_utc':dt.datetime.now(dt.timezone.utc).isoformat(),

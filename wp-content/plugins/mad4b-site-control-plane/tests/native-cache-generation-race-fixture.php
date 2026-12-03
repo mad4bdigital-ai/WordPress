@@ -28,7 +28,8 @@ register_post_type('fixture_transport',['public'=>true]);
 if($phase==='seed'){
  make_db_current_silent('all');update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
  wp_installing(false);
- ck(wp_using_ext_object_cache()&&class_exists('LiteSpeed\Object_Cache',false),'native LiteSpeed fixture active');
+ $providerClass=($argv[2]??'')==='memcached-generation-race'?'MAD4B_CI_Memcached_Object_Cache':'LiteSpeed\Object_Cache';
+ ck(wp_using_ext_object_cache()&&class_exists($providerClass,false),'selected cache fixture active');
  $id=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'publish','post_title'=>'Fixture']);
  $other=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'publish','post_title'=>'Neighbor']);
  ck(is_int($id)&&is_int($other)&&$id!==$other,'synthetic posts');
@@ -197,6 +198,23 @@ if(in_array($phase,['writer-closure','writer-observe'],true)){
   $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$e['generation'];
   ck($raw($wpdb)==='native-final'&&get_post_meta($id,'rate_title',true)==='native-final','fresh native request sees latest normal writer');
   ck(get_post_meta($other,'rate_title',true)==='neighbor'&&$head($wpdb,$other)===null,'unmanaged resource unchanged');
+  $move=get_option('fixture_move_evidence');
+  ck(is_array($move)&&count($move)===3,'independent row move evidence available');
+  [$peer,$oldLeft,$oldRight]=$move;
+  $currentLeft=$c::observe_resource_generation($id);
+  $currentRight=$c::observe_resource_generation($peer);
+  ck($currentLeft['state']==='HEAD_OBSERVED'&&$currentRight['state']==='HEAD_OBSERVED'&&$currentLeft['generation']!==$oldLeft&&$currentRight['generation']!==$oldRight,'fresh process observes both new generations');
+  $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$currentLeft['generation'];
+  ck(get_post_meta($id,'fixture_move',false)===[],'fresh source generation excludes moved row');
+  $GLOBALS['fixture_generation_target']=$peer;$GLOBALS['fixture_generation_binding']=$currentRight['generation'];
+  ck(get_post_meta($peer,'fixture_move',false)===['x'],'fresh destination generation includes moved row');
+  $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$oldLeft;
+  $found=null;$oldSource=wp_cache_get($id,'post_meta',true,$found);
+  ck($found&&($oldSource['fixture_move']??[])===['x'],'old source namespace retains isolated row');
+  $GLOBALS['fixture_generation_target']=$peer;$GLOBALS['fixture_generation_binding']=$oldRight;
+  $found=null;$oldDest=wp_cache_get($peer,'post_meta',true,$found);
+  ck($found&&!isset($oldDest['fixture_move']),'old destination namespace remains isolated');
+  $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$currentLeft['generation'];
   ck((int)$wpdb->get_var("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE='fixture_postmeta'")===0,'fixture triggers retired');
   return;
  }
@@ -259,6 +277,35 @@ if(in_array($phase,['writer-closure','writer-observe'],true)){
   ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE post_id=%d AND meta_key=%s",'native-final',$id,'rate_title'))===1,'autocommit direct SQL changes row');
   $g=$changed($g,'direct SQL advances committed head');
   ck($raw($observer)==='native-final'&&$head($observer,$id)===$g,'independent source and head visible together');
+  // A separate synthetic resource proves both ends of a physical row move.
+  $third=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'publish','post_title'=>'Move peer']);
+  ck(is_int($third)&&$third!==$id&&$third!==$other,'separate synthetic move peer');
+  $thirdName='mad4b_cache_resource_generation_v1_post_meta_'.$third;
+  $thirdStart=bin2hex(random_bytes(32));
+  // Match the original physical generation contract (autoload='no').
+  ck($wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$thirdName,$thirdStart))===1,'move peer head enrolled in fixture');
+  $mid=add_post_meta($id,'fixture_move','x');
+  ck(is_int($mid)&&$mid>0,'movable physical row exists');
+  $left=$head($wpdb,$id);$right=$head($wpdb,$third);
+  $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$left;
+  ck(get_post_meta($id,'fixture_move',false)===['x'],'warm source pre-move generation');
+  $GLOBALS['fixture_generation_target']=$third;$GLOBALS['fixture_generation_binding']=$right;
+  ck(get_post_meta($third,'fixture_move',false)===[],'warm destination pre-move generation');
+  $found=null;$peerCache=wp_cache_get($third,'post_meta',true,$found);
+  ck($found&&is_array($peerCache)&&!isset($peerCache['fixture_move']),'destination empty metadata cache physically present');
+  ck(add_option('fixture_move_evidence',[$third,$left,$right],'','no'),'persist fixture-only move evidence for independent reader');
+
+  ck($wpdb->query('START TRANSACTION')!==false,'row move rollback transaction begins');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET post_id=%d WHERE meta_id=%d AND post_id=%d",$third,$mid,$id))===1,'row moves between enrolled resources');
+  ck($head($wpdb,$id)!==$left&&$head($wpdb,$third)!==$right,'row move advances both heads');
+  ck($head($observer,$id)===$left&&$head($observer,$third)===$right,'independent reader sees neither uncommitted head');
+  ck($wpdb->query('ROLLBACK')!==false,'row move rolled back');
+  ck($head($wpdb,$id)===$left&&$head($wpdb,$third)===$right,'rollback restores both generation heads');
+  ck((int)$wpdb->get_var($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_id=%d",$mid))===$id,'rollback restores exact row owner');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET post_id=%d WHERE meta_id=%d AND post_id=%d",$third,$mid,$id))===1,'committed row move');
+  ck($head($observer,$id)!==$left&&$head($observer,$third)!==$right,'committed move advances both heads independently');
+  ck((int)$observer->get_var($observer->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_id=%d",$mid))===$third,'independent reader confirms same row and new owner');
+  ck($head($observer,$other)===null,'move leaves unrelated resource unmanaged');
   $observer->close();
  }finally{
   foreach(array_keys($ddl) as $name)ck($wpdb->query("DROP TRIGGER $name")!==false,'fixture trigger removed '.$name);

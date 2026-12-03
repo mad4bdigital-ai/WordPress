@@ -54,7 +54,7 @@ function shared_presentation_form6_price_quote($raw) {
     return new WP_Error('form6_quote_rate_source_policy_mismatch');
   }
  }
- if($p->post_password!==''||get_post_meta($tour,'_booking_experience_qa_pricing_fixture',true)!=='')
+ if(!$p||$p->post_password!==''||get_post_meta($tour,'_booking_experience_qa_pricing_fixture',true)!==''||in_array(strtolower((string)get_post_meta($tour,'stop_sale',true)),['1','yes','true'],true)||(string)get_post_meta($tour,'tour_public_status',true)==='0')
   return new WP_Error('form6_quote_protected_tour');
  if(!in_array($source,['direct','rate'],true))return new WP_Error('form6_quote_source_invalid');
  if($source==='rate'){
@@ -67,7 +67,7 @@ function shared_presentation_form6_price_quote($raw) {
  }elseif($rate!==0)return new WP_Error('form6_quote_direct_rate_forbidden');
  foreach(['adults','children','infants'] as $key){
   $v=$raw[$key]??null;
-  if(!is_scalar($v)||!preg_match('/^(?:0|[1-9][0-9]{0,2})$/D',(string)$v))
+  if((!is_int($v)&&!is_string($v))||!preg_match('/^(?:0|[1-9][0-9]{0,2})$/D',(string)$v))
    return new WP_Error('form6_quote_traveler_invalid');
  }
  $adults=(int)$raw['adults'];$children=(int)$raw['children'];$infants=(int)$raw['infants'];
@@ -76,7 +76,7 @@ function shared_presentation_form6_price_quote($raw) {
  // Quote the adults only; unknown minor charges must not be treated as zero.
  $hasMinors=$children>0||$infants>0;
  $date=$raw['travel_date']??null;
- if(!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date))
+ if(!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!($parsed=DateTimeImmutable::createFromFormat('!Y-m-d',$date))||$parsed->format('Y-m-d')!==$date)
   return new WP_Error('form6_quote_date_invalid');
  $occupancy=$raw['occupancy']??'double';
  if(!in_array($occupancy,['single','double','triple'],true))return new WP_Error('form6_quote_occupancy_invalid');
@@ -157,7 +157,7 @@ function shared_presentation_form6_price_quote($raw) {
    $preview['extras_pending_count']=count($unpricedRequests);
    $preview['pricing_scope']='base_and_verified_options_only_excludes_pending_requests';
  }
- if($hasMinors) {
+ if($hasMinors && !$unpricedRequests) {
    // Native age registry and separately configured unit-specific rules are
    // the only authority for an age-adjusted NONFINANCIAL retail preview.
    // A missing rule returns the exact preexisting adults-only response.
@@ -370,50 +370,75 @@ function shared_presentation_form6_validate_stay_choices($tour,$rate,$rows){
  return $out;
 }
 
-// Governed runtime: retain a server-verified quote snapshot within the existing
-// Fluent Form #6 submission. This is NOT a WooCommerce order or price approval.
-add_filter('fluentform/filter_insert_data',static function($insert){
- if(!shared_product_form6_price_runtime_enabled()||!is_array($insert)||
-    (int)($insert['form_id']??0)!==6)return $insert;
- $raw=$_POST['shared_tour_selection_v2']??null;
- // Fluent Forms AJAX sends the serialized form as POST[data], not as flat POST fields.
- if($raw===null&&is_string($_POST['data']??null)){
-  parse_str(wp_unslash($_POST['data']),$submissionFields);
-  $raw=$submissionFields['shared_tour_selection_v2']??null;
- }
- if(!is_string($raw)||strlen($raw)>4096||$raw==='')return $insert;
- $input=json_decode(wp_unslash($raw),true);
- $response=json_decode((string)($insert['response']??''),true);
- if(!is_array($input)||!is_array($response))return $insert;
- // AJAX has no trustworthy is_singular() main query. The original form's
- // embedded post ID is the required server-side context proof. A copied
- // Form #6 on a Property/Transport/Page must keep its ordinary submission
- // semantics even if custom Tour hidden fields are accidentally present.
- $embedded=$_POST['__fluent_form_embded_post_id']??
-   ($submissionFields['__fluent_form_embded_post_id']??null);
- $tourScope=filter_var($embedded,FILTER_VALIDATE_INT,
-   ['options'=>['min_range'=>1]])?:0;
- if(!$tourScope||$tourScope!==absint($input['tour_id']??0)||
-    get_post_type($tourScope)!=='tours-and-activities'||
-    get_post_status($tourScope)!=='publish')return $insert;
- $record=['version'=>2,'state'=>'requires_review','checkout_ready'=>false,
-   'availability'=>'not_checked','order_created'=>false];
+/** Verify source and mapped fields before invoking the existing price preview. */
+function shared_form6_submission_projection_context_v1(int $fid,array $input,array $response,array $fields): ?array {
+ $owner='Commerce\\Composition\\RequestAdvancePayments';$router='Commerce\\Composition\\FormRouter';$mappingProvider='Commerce_Operations_Intake_Source_Bridge';
+ if($fid<1||!is_callable([$owner,'verifyNativeMount'])||!is_callable([$router,'templateIdentity'])||!is_callable([$mappingProvider,'verified_mapping']))return null;
  $params=['tour_id','source','rate_id','travel_date','adults','children','infants','occupancy','extras','stay_stages'];
- if(array_diff(array_keys($input),$params))return $insert;
- foreach(['adults'=>'no_of_adults','children'=>'no_of_children','infants'=>'no_of_infants'] as $key=>$formField){
-  if(!isset($response[$formField])||
-     (string)$response[$formField]!== (string)($input[$key]??''))return $insert;
+ if(array_diff(array_keys($input),$params))return null;
+ $positive=static fn($v)=>(is_int($v)||is_string($v))?(int)filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):0;
+ $tour=$positive($input['tour_id']??null);$source=$input['source']??null;$rate=$positive($input['rate_id']??null);
+ if(!$tour||!in_array($source,['direct','rate'],true)||($source==='rate'&&!$rate)||($source==='direct'&&!in_array($input['rate_id']??null,[null,0,'0'],true)))return null;
+ if($positive($fields['__fluent_form_embded_post_id']??null)!==$tour||$owner::verifyNativeMount($fields['commerce_request_mount']??null,$fid,$rate)!==$tour)return null;
+ $post=get_post($tour);if(!$post||$post->post_type!=='tours-and-activities'||$post->post_status!=='publish'||$post->post_password!=='')return null;
+ $route=$router::templateIdentity($tour,$rate?:null);
+ if(is_wp_error($route)||($route['booking_form_id']??null)!==$fid||($route['inquiry_form_id']??null)===$fid||($route['checkout_authority']??null)!==false)return null;
+ // Do not intercept an original payment-owned form, including configured but not yet ready routes.
+ $payment='Commerce\\Composition\\SingleFluentPaymentRouter';
+ if(is_callable([$payment,'config'])){$cfg=$payment::config();if(($cfg['enabled']??'no')==='yes'&&(int)($cfg['form_id']??0)===$fid)return null;}
+ $policy=$owner::policy($tour,$rate);
+ if(($policy['enabled']??null)!=='no'&&($policy['mode']??null)!=='request_only')return null;
+ $m=$mappingProvider::verified_mapping($fid);if(is_wp_error($m)||($m['date_meaning']??null)!=='requested_arrival')return null;
+ $counts=[];foreach(['adults','children','infants'] as $key){
+  $field=$m[$key]??null;$v=is_string($field)?($response[$field]??null):null;$wanted=$input[$key]??null;
+  if((!is_int($v)&&!is_string($v))||(!is_int($wanted)&&!is_string($wanted)))return null;
+  $n=filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>$key==='adults'?1:0,'max_range'=>100]]);
+  if($n===false||(string)$v!==(string)$wanted)return null;$counts[$key]=$n;
  }
- $rawDate=$response['datetime']??'';
- $formDate=$input['travel_date']??null;
- if(!shared_form6_dates_equal_v1($rawDate,$formDate,6,'datetime'))return $insert;
+ if(array_sum($counts)>100||!empty($response[$m['flex_to']??'']??null)||($response['tour_date_flexibility']??'false')==='true'||!empty($response['checkbox_Services']))return null;
+ if(!shared_form6_dates_equal_v1($response[$m['date']]??null,$input['travel_date']??null,$fid,$m['date']))return null;
+ return ['tour'=>$tour,'rate'=>$rate,'form_id'=>$fid,'date_field'=>$m['date'],'mapping'=>$m,'counts'=>$counts];
+}
+// Existing native quote owner, nonfinancial submissions only.
+add_filter('fluentform/filter_insert_data',static function($insert){
+ if(!shared_product_form6_price_runtime_enabled()||!is_array($insert))return $insert;
+ $id=$insert['form_id']??null;if((!is_int($id)&&!is_string($id))||!($fid=filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])))return $insert;
+ $submissionFields=[];if(is_string($_POST['data']??null)&&strlen($_POST['data'])<=90000)parse_str(wp_unslash($_POST['data']),$submissionFields);
+ foreach(['shared_tour_selection_v2','__fluent_form_embded_post_id','commerce_request_mount'] as $key){if(!isset($submissionFields[$key])&&is_scalar($_POST[$key]??null))$submissionFields[$key]=wp_unslash($_POST[$key]);}
+ $raw=$submissionFields['shared_tour_selection_v2']??null;
+ if(!is_string($raw)||strlen($raw)>4096||$raw==='')return $insert;
+ $input=json_decode($raw,true);$response=json_decode((string)($insert['response']??''),true);
+ if(!is_array($input)||!is_array($response))return $insert;
+ $context=shared_form6_submission_projection_context_v1($fid,$input,$response,$submissionFields);if(!$context)return $insert;
+ $formDate=$input['travel_date'];
+ $record=['version'=>2,'state'=>'requires_review','checkout_ready'=>false,'availability'=>'not_checked','order_created'=>false,
+  'source_adapter'=>'mad4b_dynamic_nonfinancial_projection_v1','source_form_id'=>$fid,'source_date_field'=>$context['date_field']];
  // Never persist a browser-supplied total. Always re-quote on the server.
  $priceInput=$input;
  unset($priceInput['stay_stages']);
+ // Recompute the native Fluent age receipt against the verified mount, mapped
+ // counts and actual form fields. Hidden selection never supplies age evidence.
+ $ageContext=['domain'=>'tour','product_id'=>$context['tour'],'rate_id'=>$context['rate']];
+ if($context['counts']['children']+$context['counts']['infants']>0){
+  $record['age_evidence_state']='requires_review';
+  if(is_callable(['MAD4B_Age_Fluent_Forms','validated_receipt'])&&is_callable(['MAD4B_Age_Occupancy_Registry','booking_evidence'])){
+   $cfg=MAD4B_Age_Fluent_Forms::config($fid);
+   if(is_array($cfg)&&($cfg['children']??null)===$context['mapping']['children']&&($cfg['infants']??null)===$context['mapping']['infants']&&in_array($cfg['context_mode']??null,['adaptive','tour_only'],true)){
+    $age=MAD4B_Age_Fluent_Forms::validated_receipt($fid,$response,$ageContext,$submissionFields);
+    if(is_array($age)&&($age['context_mode']??null)==='tour'&&$age['children']===$context['counts']['children']&&$age['infants']===$context['counts']['infants']){
+     $evidence=MAD4B_Age_Occupancy_Registry::booking_evidence($age,$ageContext,array_sum($context['counts']));
+     if(is_array($evidence)){
+      $record['age_evidence']=$evidence;$record['age_evidence_state']='native_policy_verified';
+      $priceInput['child_ages']=array_slice($evidence['child_ages'],0,$evidence['children']);$priceInput['infant_ages']=$evidence['infant_ages'];
+     }
+    }
+   }
+  }
+ }
  $quote=shared_presentation_form6_price_quote($priceInput);
- $record['tour_id']=absint($input['tour_id']??0);
+ $record['tour_id']=$context['tour'];
  $record['source']=in_array($input['source']??'', ['direct','rate'],true)?$input['source']:'unknown';
- $record['rate_id']=absint($input['rate_id']??0);
+ $record['rate_id']=$context['rate'];
  $record['travel_date']=$formDate;
  // Pricing basis (single/double/triple Rate tier) is not proof that a
  // hotel or room is part of the booking. Ingest room occupancy only when
@@ -490,17 +515,24 @@ add_filter('fluentform/filter_insert_data',static function($insert){
   $record['reason']=$quote->get_error_code();
  }else{
   // Persist a server-priced adult reference, never a fabricated child-inclusive total.
-  $partial=($quote['status']??'')==='partial_price_preview_only';
+  $ageEstimate=($quote['status']??'')==='age_adjusted_price_preview_only';
+  $partial=($quote['status']??'')==='partial_price_preview_only'||$ageEstimate;
   $record['state']=$partial?'partial_price_preview':'server_price_preview';
   $record['currency']=$quote['currency'];
   if($partial){
-   $record['base_preview_amount']=$quote['base_preview_amount'];
-   $record['base_preview_adults']=$quote['base_preview_adults'];
-   $record['minor_price_state']='requires_separate_pricing';
+   $record['base_preview_amount']=$ageEstimate?($quote['adult_reference']??null):$quote['base_preview_amount'];
+   $record['base_preview_adults']=$ageEstimate?$context['counts']['adults']:$quote['base_preview_adults'];
+   if($ageEstimate){$record['age_adjusted_preview_amount']=$quote['total'];$record['age_pricing_receipt']=$quote['age_pricing_receipt'];}
+   if((int)($input['children']??0)+(int)($input['infants']??0)>0)$record['minor_price_state']=$ageEstimate?'configured_preview_requires_review':'requires_separate_pricing';
+   if(!empty($quote['extra_requests_unpriced'])){
+    $record['extras_review_required']=true;
+    $record['extra_requests_unpriced']=$quote['extra_requests_unpriced'];
+   }
    $record['checkout_ready']=false;
   }else $record['total']=$quote['total'];
   $record['price_scope']=$quote['pricing_scope'];
-  $record['rate_id']=$quote['rate_id'];
+  // Keep the verified context identity; direct preview's null is a quote representation, not a new identity.
+  $record['rate_id']=$context['rate'];
  }
  // Separate, bounded preference-only input: never a price or booking authority.
  // Verify links against the parent CPT and the selected Tour Rate before
@@ -590,66 +622,67 @@ add_filter('fluentform/filter_insert_data',static function($insert){
     $record['transport_validation']='source_or_rate_mismatch';
    }
  }
- if(class_exists('Commerce\Composition\RequestAdvancePayments'))
-  $record=\Commerce\Composition\RequestAdvancePayments::sealIntent($record,(int)$insert['form_id']);
+ $record=\Commerce\Composition\RequestAdvancePayments::sealIntent($record,$fid);
  $response['_shared_tour_booking_intent_v2']=$record;
  $insert['response']=wp_json_encode($response,JSON_UNESCAPED_UNICODE);
  return $insert;
 },25,1);
 
-/**
- * Keep the old Fluent post-feed from creating a tour_orders CPT for the
- * new nonfinancial Form #6 request. Fluent Forms remains the original record.
- * Does not suppress real user notifications, CRM plugins, other forms or
- * legacy submissions without a verified modern booking intent.
- */
-add_action('fluentform/before_form_actions_processing',
-    static function($submissionId,$formData,$form) {
-        if(!shared_product_form6_price_runtime_enabled()||
-            (int)($form->id??0)!==6||!is_numeric($submissionId))return;
-        global $wpdb,$wp_filter;
-        $saved=$wpdb->get_var($wpdb->prepare(
-            "SELECT response FROM {$wpdb->prefix}fluentform_submissions
-             WHERE id=%d AND form_id=6 LIMIT 1",(int)$submissionId));
-        if(!is_string($saved))return;
-        $data=json_decode($saved,true);
-        $intent=$data['_shared_tour_booking_intent_v2']??null;
-        if(!is_array($intent)||(int)($intent['version']??0)!==2||
-           ($intent['checkout_ready']??true)!==false||
-           ($intent['order_created']??true)!==false)return;
-        $tour=(int)($intent['tour_id']??0);$rate=(int)($intent['rate_id']??0);
-        $source=(string)($intent['source']??'');
-        if(get_post_type($tour)!=='tours-and-activities'||
-           get_post_status($tour)!=='publish'||
-           !in_array($source,['direct','rate'],true)||
-           ($intent['availability']??'')!=='not_checked')return;
-        // Direct retail-price Tours intentionally do not own a Tour Rate.
-        // Both valid commercial entry paths remain nonfinancial enquiries.
-        if($source==='direct'){
-            if($rate!==0)return;
-        }else{
-            $siblings=(class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))
-                ?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour):[$tour];
-            if(get_post_type($rate)!=='tour-rates'||
-               get_post_status($rate)!=='publish'||
-               !in_array((int)get_post_meta($rate,'related_tour_id',true),
-                   array_map('intval',$siblings),true))return;
+/** Original saved row plus native seal, not a browser-supplied intent. */
+function shared_form6_verified_submission_projection_v1($fid,$sid): ?array {
+ if((!is_int($fid)&&!is_string($fid))||(!is_int($sid)&&!is_string($sid)))return null;
+ $fid=filter_var($fid,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$sid=filter_var($sid,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ $owner='Commerce\\Composition\\RequestAdvancePayments';$router='Commerce\\Composition\\FormRouter';
+ if(!$fid||!$sid||!is_callable([$owner,'verifySavedIntent'])||!is_callable([$router,'templateIdentity']))return null;
+ global $wpdb;$saved=$wpdb->get_row($wpdb->prepare("SELECT form_id,status,response FROM {$wpdb->prefix}fluentform_submissions WHERE id=%d AND form_id=%d LIMIT 1",$sid,$fid),ARRAY_A);
+ if(!is_array($saved)||(int)($saved['form_id']??0)!==$fid||in_array($saved['status']??'', ['spam','trashed','deleted'],true))return null;
+ $data=json_decode((string)($saved['response']??''),true);if(!is_array($data))return null;
+ $intent=$owner::verifySavedIntent($data,$fid);
+ if(!is_array($intent)||($intent['version']??null)!==2||($intent['checkout_ready']??null)!==false||($intent['order_created']??null)!==false||($intent['availability']??null)!=='not_checked')return null;
+ if(!in_array($intent['source_adapter']??'', ['', 'mad4b_single_fluent_router_v1','mad4b_dynamic_nonfinancial_projection_v1'],true))return null;
+ if(isset($intent['source_form_id'])&&$intent['source_form_id']!==$fid)return null;
+ $tour=$intent['tour_id']??null;$rate=$intent['rate_id']??0;
+ if(!is_int($tour)||$tour<1||!is_int($rate)||$rate<0||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return null;
+ if(!in_array($intent['source']??null,['direct','rate'],true)||(($intent['source']==='direct')!==($rate===0)))return null;
+ $route=$router::templateIdentity($tour,$rate?:null);
+ if(is_wp_error($route)||($route['booking_form_id']??null)!==$fid||($route['inquiry_form_id']??null)===$fid||($route['checkout_authority']??null)!==false)return null;
+ return $intent;
+}
+/** Both native Pro scheduling modes share the same saved-receipt guard. */
+function shared_form6_guard_legacy_post_feed_v1(string $hookName,$submissionId,$formData,$form):void {
+    if(!shared_product_form6_price_runtime_enabled()||!is_object($form))return;
+    $intent=shared_form6_verified_submission_projection_v1($form->id??null,$submissionId);if(!$intent)return;
+    global $wp_filter;
+    $hook=$wp_filter[$hookName]??null;
+    if(!is_object($hook)||!isset($hook->callbacks))return;
+    foreach((array)$hook->callbacks as $priority=>$callbacks) {
+        foreach($callbacks as $candidate) {
+            $fn=$candidate['function']??null;
+            if(!is_array($fn)||!($fn[0]??null) instanceof \FluentFormPro\Components\Post\PostFormHandler||
+                ($fn[1]??null)!=='onFormSubmissionInserted'||!is_callable([$fn[0],'getFormFeeds'])||!is_callable([$fn[0],'getPostType']))continue;
+            // Pro registers a global handler even for ordinary forms without Post Feeds.
+            // Do not invoke getPostType() for those: its post_settings row may not exist.
+            $feeds=$fn[0]->getFormFeeds($form);
+            if(!is_countable($feeds)||count($feeds)===0||$fn[0]->getPostType($form)!=='tour_orders')continue;
+            remove_action($hookName,$fn,$priority);
+            $restore=null;$restore=static function()use($hookName,$fn,$priority,$candidate,&$restore){
+                add_action($hookName,$fn,$priority,(int)($candidate['accepted_args']??3));
+                remove_action($hookName,$restore,PHP_INT_MAX);
+            };
+            add_action($hookName,$restore,PHP_INT_MAX,0);
         }
-        $hook=$wp_filter['fluentform/before_form_actions_processing']??null;
-        if(!is_object($hook)||!isset($hook->callbacks))return;
-        foreach((array)$hook->callbacks as $priority=>$callbacks) {
-            foreach($callbacks as $candidate) {
-                $fn=$candidate['function']??null;
-                if(is_array($fn)&&
-                   $fn[0] instanceof \FluentFormPro\Components\Post\PostFormHandler &&
-                   ($fn[1]??null)==='onFormSubmissionInserted')
-                    remove_action('fluentform/before_form_actions_processing',
-                        $fn,$priority);
-            }
-        }
-        do_action('commerce_nonfinancial_source_submission_persisted',
-            (int)$submissionId,$intent);
+    }
+    // Keep the original early persistence notification, not a duplicate event
+    // if Pro elects to execute its Post Feed on the later typed hook.
+    if($hookName==='fluentform/before_form_actions_processing')
+        do_action('commerce_nonfinancial_source_submission_persisted',(int)$submissionId,$intent);
+}
+foreach(['fluentform/before_form_actions_processing','fluentform/submission_inserted_post_form'] as $sharedFeedHook){
+    add_action($sharedFeedHook,static function($sid,$data,$form)use($sharedFeedHook){
+        shared_form6_guard_legacy_post_feed_v1($sharedFeedHook,$sid,$data,$form);
     },0,3);
+}
+unset($sharedFeedHook);
 
 /**
  * A saved nonfinancial inquiry must not be described as a confirmed booking
@@ -660,16 +693,8 @@ add_filter('fluentform/submission_confirmation',
         if(!shared_product_form6_price_runtime_enabled()||!is_array($response)||
            !is_object($form)||!is_numeric($form->id??null)||
            !is_numeric($submissionId))return $response;
-        global $wpdb;
-        $json=$wpdb->get_var($wpdb->prepare(
-            "SELECT response FROM {$wpdb->prefix}fluentform_submissions
-             WHERE id=%d AND form_id=%d LIMIT 1",
-            (int)$submissionId,(int)$form->id));
-        if(!is_string($json))return $response;
-        $data=json_decode($json,true);
-        $request=$data['_shared_tour_booking_intent_v2']??null;
-        if(!is_array($request)||($request['checkout_ready']??true)!==false||
-           ($request['order_created']??true)!==false)return $response;
+        $request=shared_form6_verified_submission_projection_v1($form->id??null,$submissionId);
+        if(!$request||($request['source_adapter']??'')!=='mad4b_dynamic_nonfinancial_projection_v1')return $response;
         $response['message']=__(
             'Request received. We will confirm your final price and availability.',
             'woocommerce');

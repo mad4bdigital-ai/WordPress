@@ -11,7 +11,7 @@
   endpoint=safe.href;
  }catch(error){return;}
  var sequence=0, timer=null, controller=null, loading=false, subscribed=false;
- var lastSignature='';
+ var lastSignature='', lastSlot=null;
  function group(){
   return window.JetSmartFilters&&window.JetSmartFilters.filterGroups?
     window.JetSmartFilters.filterGroups[key]:null;
@@ -64,12 +64,19 @@
    path+='?jsf='+encodeURIComponent(params.get('jsf'))+
      '&tax='+encodeURIComponent(params.get('tax'));
   var sig=path+'|'+query;
-  if(sig===lastSignature)return;
-  lastSignature=sig;
-  cancelPending();
-  if(!query||query.length>2600)return;
   var dom=priceWidget();
+  var existingSlot=dom&&dom.querySelector('.mad4b-archive-price-value');
+  if(sig===lastSignature&&existingSlot&&existingSlot===lastSlot)return;
+  cancelPending();
+  lastSignature='';
+  lastSlot=null;
+  if(!query||query.length>2600)return;
+  dom=priceWidget();
   if(!dom)return;
+  var requestSlot=dom.querySelector('.mad4b-archive-price-value');
+  if(!requestSlot)return;
+  lastSignature=sig;
+  lastSlot=requestSlot;
   var request=sequence;
   var url=endpoint+(endpoint.includes('?')?'&':'?')+'path='+encodeURIComponent(path)
     +'&query='+encodeURIComponent(query);
@@ -81,7 +88,7 @@
    return response.json();
   })
   .then(function(data){
-   if(request!==sequence||loading)return;
+   if(request!==sequence||loading||currentQuery()!==query)return;
    if(!data||data.status!=='available'||!data.amount||!data.currency)return;
    if(!Number.isFinite(Number(String(data.amount).replace(/,/g,'')))||
      Number(String(data.amount).replace(/,/g,''))<=0||
@@ -90,7 +97,7 @@
    if(!widget)return;
    var target=widget.querySelector('.elementor-widget-container')||widget;
    var slot=target.querySelector('.mad4b-archive-price-value');
-   if(!slot)return;
+   if(!slot||slot!==requestSlot)return;
    var line=[data.label||'Start from',data.currency,data.amount].join(' ');
    if(data.unit)line+=' / '+String(data.unit);
    slot.textContent=line;
@@ -100,6 +107,7 @@
    widget.style.visibility='visible';
   })
   .catch(function(error){
+   if(request===sequence)lastSignature='';
    // Aborted request, unknown filter, unavailable FX or empty results:
    // leave the conversion CTA active but NEVER advertise stale/global pricing.
   });

@@ -1,0 +1,18 @@
+{
+  "contract": "mad4b.site-runtime.form6-native-rate-stay-candidate.v2",
+  "predecessor_manifest_sha256": "d827f328298d32ea3a7a6f7168fcae1c2a530560b396d290d1d9bd7894adb65e",
+  "historical_manifest_sha256": "1c906f9bfd8481c2c399af9c4b7400957cb7690c9470cb57597b4f2850863f89",
+  "source_base_commit": "6684b010b0ecd10e524206bcfdfcb954fe3f5750",
+  "files": {
+    "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/options.js": "afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7",
+    "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js": "a7e363d5a9009df788bfe043903b99acf4b547c2f4d67634a085ce11dd8bbcd6",
+    "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-pricing-basis-v1.css": "de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804"
+  },
+  "compatibility_quote_sha256_before": "c6d8129268014b37c07b74d26fea7edd112f52a2d14bd19abbe42fdc9f23e883",
+  "state": "source-only-candidate",
+  "runtime_acceptance": "pending",
+  "runtime_installed": false,
+  "live_parity_verified": false,
+  "github_merge_is_release": false,
+  "deployment_allowed_by_this_manifest": false
+}

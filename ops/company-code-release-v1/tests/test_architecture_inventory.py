@@ -12,6 +12,41 @@ module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class InventoryTest(unittest.TestCase):
+
+    def test_legacy_asset_inventory_uses_exact_git_blobs_not_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            files={'mu-plugins/a.js':'same','mu-plugins/b.css':'old','mu-plugins/c.js':'unique',
+                   'plugins/example/assets/renamed.js':'same','plugins/example/assets/b.css':'new',
+                   'plugins/example/tests/c.js':'unique',
+                   'plugins/example/loader.php':'<?php // references a.js and renamed.js'}
+            for rel,value in files.items():
+                path=root/'wp-content'/rel;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(value)
+            catalog=root/'ops/company-code-release-v1/catalog/mad4b-release-components.json'
+            catalog.parent.mkdir(parents=True)
+            catalog.write_text('{"components":[{"id":"native","files":["wp-content/plugins/example/assets/renamed.js"]}]}')
+            git('add','.');git('commit','-qm','fixture');sha=git('rev-parse','HEAD')
+            (root/'wp-content/mu-plugins/a.js').write_text('dirty')
+            (root/'wp-content/plugins/example/loader.php').write_text('changed working tree')
+            result=module.legacy_asset_inventory(root,sha)
+            rows={pathlib.Path(r['path']).name:r for r in result['rows']}
+            self.assertEqual(rows['a.js']['classification'],'IDENTICAL_PLUGIN_ASSET_CANDIDATE')
+            self.assertEqual(rows['a.js']['identical_peers'],['wp-content/plugins/example/assets/renamed.js'])
+            self.assertEqual(rows['b.css']['classification'],'DIVERGENT_NAME_CANDIDATE')
+            self.assertEqual(rows['c.js']['classification'],'NO_PLUGIN_PEER_FOUND')
+            self.assertEqual(rows['a.js']['reference_discovery'],'LEXICAL_BASENAME_CANDIDATES')
+            self.assertEqual(rows['a.js']['references_by_basename']['a.js']['runtime_source_candidate'],['wp-content/plugins/example/loader.php'])
+            self.assertEqual(rows['a.js']['release_catalog_membership']['wp-content/plugins/example/assets/renamed.js'],['native'])
+            self.assertEqual(rows['a.js']['release_catalog_membership']['wp-content/mu-plugins/a.js'],[])
+            self.assertEqual(rows['a.js']['release_catalog_state'],'OBSERVED')
+            self.assertEqual(rows['c.js']['reference_discovery'],'NOT_SCANNED_NO_PEER')
+            self.assertFalse(result['removal_authorized'])
+            self.assertTrue(all(not r['removal_authorized'] for r in rows.values()))
+            with self.assertRaises(ValueError):module.legacy_asset_inventory(root,'HEAD')
+
+
     def test_exact_commit_and_blob_reuse(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=pathlib.Path(tmp)

@@ -6,6 +6,9 @@ on:
       - 'wp-content/mu-plugins/listing-option-selection-assets/options.js'
       - 'wp-content/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js'
       - 'wp-content/mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css'
+      - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/options.js'
+      - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js'
+      - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-pricing-basis-v1.css'
       - 'ops/site-runtime/form6-native-rate-stay-20261118/**'
       - '.github/workflows/mad4b-form6-native-stay-source.yml'
   workflow_dispatch:
@@ -36,7 +39,7 @@ jobs:
           node-version: '24'
       - name: Verify source SHA and behavior guardrails
         run: python3 ops/site-runtime/form6-native-rate-stay-20261118/verify-source-contract.py --candidate
-      - name: Lint actual MU-plugin JavaScript
+      - name: Lint canonical Commerce JavaScript
         run: |
-          node --check wp-content/mu-plugins/listing-option-selection-assets/options.js
-          node --check wp-content/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js
+          node --check wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/options.js
+          node --check wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js

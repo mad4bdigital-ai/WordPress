@@ -18,7 +18,19 @@ assert m['production_mutated'] is False and m['upstream_evidence_pr'] == 895
 assert len(m['files']) == 5
 files = {}
 for name, expected in m['files'].items():
-    path = ROOT / name
+    # The reviewed PR895 MU guard is historical evidence, not the current
+    # runtime owner. Verify its exact archived bytes against the unchanged
+    # manifest; test the live source transition separately below.
+    if name == 'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php':
+        path = HERE / 'archive' / Path(name).name
+    elif name == m['upstream_original_sticky_asset']['current_successor_path']:
+        # The successor is now owned by the Platform package. Preserve its
+        # original pin without allowing a second shared MU copy.
+        retired = ROOT / name
+        assert not retired.exists() and not retired.is_symlink(), 'retired sticky asset reintroduced'
+        path = ROOT / name.replace('wp-content/mu-plugins/', 'wp-content/plugins/mad4b-platform/legacy-mu-tree/', 1)
+    else:
+        path = ROOT / name
     assert path.is_file() and not path.is_symlink(), name
     raw = path.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == expected, name
@@ -46,7 +58,7 @@ assert hashlib.sha256(original_data).hexdigest() == archive.get('sha256')
 assert archive.get('sha256') == 'c77a2b2fbdc39daac0c7a76b873433a192a500e5bd86638874f711e3fb071c61'
 assert archive.get('current_successor_sha256') == m['files'][successor_path]
 original_js = original_data.decode('utf-8')
-successor_js = (ROOT / successor_path).read_text(encoding='utf-8')
+successor_js = files[Path(successor_path).name]
 start_marker = 'var addSpacer = function() {'
 end_marker = 'var removeSpacer = function()'
 assert original_js.count(start_marker) == successor_js.count(start_marker) == 1
@@ -146,8 +158,11 @@ def php_lint(raw):
 
 for name in m['files']:
     if name.endswith('.php'):
-        php_lint((ROOT/name).read_bytes())
-check([node,'--check',str(ROOT/'wp-content/mu-plugins/assets'/js_name)])
+        php_lint(files[Path(name).name].encode())
+native_js=ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets'/js_name
+check([node,'--check',str(native_js)])
+check([node,str(ROOT/'tests/performance/test_elementor_sticky_scroll_frame_coalesce.js'),str(native_js)])
+check([node,str(ROOT/'tests/performance/test_elementor_sticky_hidden_spacer.js')])
 
 # Validate exactly the JavaScript emitted through the WordPress hooks.
 with tempfile.TemporaryDirectory(prefix='mad4b-mobile-source-') as temp:
@@ -167,7 +182,7 @@ define('ABSPATH', '/');
 $GLOBALS['hooks']=[];
 function add_action($n,$cb,$p=10){$GLOBALS['hooks'][$n][]=$cb;}
 function add_filter($n,$cb,$p=10,$a=1){}
-function is_admin(){return getenv('MOBILE_QA_ADMIN')==='1';}
+function is_admin(){return ($GLOBALS['mobile_qa_admin']??false)===true;}
 function wp_doing_ajax(){return false;}
 function is_singular($type){return $type==='tours-and-activities';}
 function is_preview(){return false;}
@@ -183,21 +198,36 @@ for name, marker in (
     path=str(ROOT/'wp-content/mu-plugins'/name)
     if php:
         public_args=[php,'-r',fixture,path]
-        admin_args=[php,'-r',fixture,path]
-        pubenv={**os.environ,'MOBILE_QA_ADMIN':'0'}
-        admenv={**os.environ,'MOBILE_QA_ADMIN':'1'}
+        admin_args=[php,'-r',"$GLOBALS['mobile_qa_admin']=true;"+fixture,path]
+        pubenv=os.environ.copy()
+        admenv=os.environ.copy()
     else:
         # Feed the exact source as base64 into an isolated PHP eval. No site
         # filesystem, WordPress bootstrap, database, or container file writes.
         code=base64.b64encode((ROOT/'wp-content/mu-plugins'/name).read_bytes()).decode()
         runfixture=fixture.replace('require $argv[1];',
                         'eval("?>" . base64_decode("'+code+'"));')
-        public_args=['docker','exec','-i','-e','MOBILE_QA_ADMIN=0',container,'php','-r',runfixture]
-        admin_args=['docker','exec','-i','-e','MOBILE_QA_ADMIN=1',container,'php','-r',runfixture]
+        public_args=['docker','exec','-i',container,'php','-r',runfixture]
+        admin_args=['docker','exec','-i',container,'php','-r',"$GLOBALS['mobile_qa_admin']=true;"+runfixture]
         pubenv=os.environ.copy()
         admenv=os.environ.copy()
     public=subprocess.run(public_args,capture_output=True,text=True,check=True,env=pubenv)
     admin=subprocess.run(admin_args,capture_output=True,text=True,check=True,env=admenv)
     assert public.stdout.count(marker)>=1, name
     assert not admin.stdout, name
-print('CANONICAL_MOBILE_SOURCE_PASS: 5 current source SHA, archived PR895 SHA, isolated sticky conditional, 4 PHP, 3 JS, 3 public/admin hook pairs')
+# Verify the standalone compatibility body against its exact original.
+bridge_path=ROOT/'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php'
+bridge=bridge_path.read_text()
+historical=files[bridge_path.name]
+fallback_marker="if (!function_exists('mad4b_tour_sticky_guard_asset') && !function_exists('mad4b_tour_sticky_guard_register')) {"
+assert bridge.count(fallback_marker)==1
+assert bridge.split(fallback_marker,1)[1].rstrip().removesuffix('}').rstrip()==historical.split("defined('ABSPATH') || exit;",1)[1].rstrip()
+php_lint(bridge_path.read_bytes())
+# Exercise the active owner transition independently of historical source QA.
+owner_fixture=ROOT/'wp-content/plugins/mad4b-platform/tests/sticky-lifecycle-owner-hermetic.php'
+if php:
+    for mode in ('native','legacy','mu-first','native-first','admin','archive'):
+        check([php,str(owner_fixture),mode])
+else:
+    print('ACTIVE_STICKY_OWNER_FIXTURE_NOT_RUN: local PHP unavailable')
+print('CANONICAL_MOBILE_SOURCE_PASS: 5 manifest-pinned source SHA (including archived guard and native successor), archived PR895 SHA, isolated sticky conditional, 4 PHP, 3 JS, 3 public/admin hook pairs')

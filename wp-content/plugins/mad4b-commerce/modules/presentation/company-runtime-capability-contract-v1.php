@@ -186,8 +186,8 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     /**
      * Locate a complete, explicitly selected provider group. The caller owns
      * the file plan and admission; this method neither includes files nor
-     * selects a runtime mode. An incomplete legacy group is not mixed with
-     * the relocated tree.
+     * selects a runtime mode. An incomplete native group is not mixed with
+     * the legacy tree.
      */
     public static function shared_provider_root(array $files): ?string {
         if (!$files || !defined('WPMU_PLUGIN_DIR')) return null;
@@ -296,9 +296,30 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
         if (!defined('WPMU_PLUGIN_DIR')) return null;
         $relative = 'assets/' . $file;
-        $root = self::selected_shared_root([$relative]);
-        if ($root === null) return null;
+        // Commerce owns its shipped presentation assets. A stale MU copy
+        // must not shadow a packaged asset. Keep legacy-only compatibility
+        // separate from PHP provider ownership and never follow a symlink.
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
+        $nativePath = $portable . $relative;
+        $root = (file_exists($nativePath) || is_link($nativePath)) ? $portable : $legacy;
         $path = $root . $relative;
+        if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
+        // Form6 immutable assets are derived from the selected source only.
+        // Never resolve an obsolete MU artifact when Commerce owns the source.
+        $contentVersion = null;
+        if ($file === 'presentation-fluent-quote-v1.js') {
+            $contentVersion = hash_file('sha256', $path);
+            if ($contentVersion === false) return null;
+            $immutable = 'assets/presentation-fluent-quote-v1-' . substr($contentVersion, 0, 16) . '.js';
+            $candidate = $root . $immutable;
+            if (file_exists($candidate) || is_link($candidate)) {
+                if (!is_file($candidate) || !is_readable($candidate) || is_link($candidate)
+                    || !hash_equals($contentVersion, (string)hash_file('sha256', $candidate))) return null;
+                $relative = $immutable;
+                $path = $candidate;
+            }
+        }
         if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
             $url = defined('WPMU_PLUGIN_URL')
                 ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative
@@ -309,7 +330,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
                 dirname(__DIR__, 2) . '/mad4b-commerce.php');
             $source = 'packaged_commerce';
         }
-        $version = filemtime($path);
+        $version = $contentVersion ?? filemtime($path);
         if ($version === false) return null;
         return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
     }
@@ -333,11 +354,14 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     private static function selected_shared_root(array $files): ?string {
         $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
         $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
-        $legacyPresent = false;
+        // A complete packaged group is the native owner. Partial native
+        // installation is an error, not permission to downgrade to MU.
+        // Legacy-only groups remain available during explicit source migration.
+        $portablePresent = false;
         foreach ($files as $file) {
-            if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;
+            if (file_exists($portable . $file) || is_link($portable . $file)) $portablePresent = true;
         }
-        $root = $legacyPresent ? $legacy : $portable;
+        $root = $portablePresent ? $portable : $legacy;
         foreach ($files as $file) {
             if (!is_file($root . $file) || !is_readable($root . $file) || is_link($root . $file)) return null;
         }

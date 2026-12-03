@@ -2122,6 +2122,9 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
                          if c["id"] == "mad4b-platform-native-tour-gallery-owner")
         experience = next(c for c in catalog["components"]
                           if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
+        # Only Experience owns the published gallery asset.
+        self.assertFalse(any(f.endswith("/frames.js") for f in component["files"]))
+        self.assertEqual(sum(f.endswith("/frames.js") for f in experience["files"]), 1)
         component = {**component, "files": component["files"] + experience["files"]}
         def read(path):
             local = root / path
@@ -2130,11 +2133,12 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-fixture-") as temporary:
             fixture = Path(temporary)
             test = "tests/mad4b-native-tour-gallery-loader-hermetic.php"
-            for path in component["files"] + [test]:
+            bridge = "wp-content/mu-plugins/mad4b-tour-gallery-popup-layout.php"
+            for path in component["files"] + [test, bridge]:
                 target = fixture / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(read(path))
-            for case in ("native", "existing", "without_layout", "late", "missing"):
+            for case in ("native", "existing", "without_layout", "late", "bridge-mu-first", "bridge-late", "missing", "bridge-missing"):
                 if case == "missing":
                     (fixture / next(f for f in component["files"] if "mad4b-experience/" in f and f.endswith("/frames.js"))).unlink()
                 result = subprocess.run(["php", str(fixture / test), case],
@@ -2154,6 +2158,29 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
             if "/mad4b-platform/modules/presentation/tour-gallery/" in path:
                 rel = path.split("/tour-gallery/", 1)[1]
                 self.assertEqual(read(path), read("wp-content/mu-plugins/" + rel))
+
+    def test_gallery_historical_overlay_is_exact_owner_source_not_release_input(self):
+        root = MODULE.parents[2]
+        overlay = root / "ops/site-company-overlays/wayfatours/media-runtime"
+        manifest = json.loads((overlay / "manifest.json").read_text())
+        self.assertTrue(manifest["not_an_installable_mu_plugins_directory"])
+        self.assertTrue(manifest["automatic_release_blocked_until_ownership_and_signed_original_gate"])
+        rows = {row["relative_path"]: row for row in manifest["source_files"]}
+        owner = root / "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery"
+        for rel in ("mad4b-tour-gallery-popup-layout.php",
+                    "mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
+                    "mad4b-tour-gallery-popup-layout/frames.js"):
+            key = "mu-plugins/" + rel
+            historical = (overlay / "wp-content" / key).read_bytes()
+            self.assertEqual(hashlib.sha256(historical).hexdigest(), rows[key]["sha256"])
+            self.assertTrue((owner / rel).is_file())
+            self.assertTrue(rows[key]["no_implicit_activation"])
+        asset = "mad4b-tour-gallery-popup-layout/frames.js"
+        # Historical bytes remain independently pinned; the native owner
+        # may evolve without republishing compatibility assets.
+        for retired in (root / "wp-content/mu-plugins" / asset,
+                        root / "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery" / asset):
+            self.assertFalse(retired.exists() or retired.is_symlink(), str(retired))
 
     def test_native_tour_navigation_boots_from_exact_component_files(self):
         root = MODULE.parents[2]

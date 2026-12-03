@@ -16,8 +16,6 @@ final class Shared_Product_Presentation_Form6_Candidate_v1 {
   return (int)$value>0?(int)$value:0;
  }
  public static function validate(array $form,array $selection) {
-  $f=shared_product_form_booking_intent(6,$form);
-  if(is_wp_error($f))return $f;
   $allowed=['tour_id','rate_id','occupancy','audience','stay_stages','extras','transportations','booking_intent'];
   if(array_diff(array_keys($selection),$allowed))return self::fail('presentation_candidate_unexpected_keys');
   $tour=self::integer($selection['tour_id']??0);
@@ -26,6 +24,14 @@ final class Shared_Product_Presentation_Form6_Candidate_v1 {
     ||!$rate||get_post_type($rate)!=='tour-rates'||get_post_status($rate)!=='publish'
     ||(int)get_post_meta($rate,'related_tour_id',true)!==$tour)
     return self::fail('presentation_candidate_rate_tour_mismatch');
+  $router='Commerce\\Composition\\FormRouter';
+  if(!is_callable([$router,'templateIdentity']))return self::fail('presentation_candidate_form_policy_unavailable');
+  $identity=$router::templateIdentity($tour,$rate);if(is_wp_error($identity))return $identity;
+  $formId=$identity['booking_form_id']??null;
+  if(!is_int($formId)||$formId<1||($identity['checkout_authority']??null)!==false)return self::fail('presentation_candidate_booking_form_unavailable');
+  $f=shared_product_form_booking_intent($formId,$form,['product_id'=>$tour,'rate_id'=>$rate]);
+  if(is_wp_error($f))return $f;
+
   $occ=$selection['occupancy']??'double';
   if(!is_string($occ)||!in_array($occ,['single','double','triple'],true))
     return self::fail('presentation_candidate_occupancy_invalid');
@@ -41,7 +47,7 @@ final class Shared_Product_Presentation_Form6_Candidate_v1 {
     return self::fail('presentation_candidate_request_mode_needs_review');
   if(!class_exists('MAD4B_Age_Fluent_Forms')||!is_callable(['MAD4B_Age_Fluent_Forms','validated_receipt']))
     return self::fail('presentation_candidate_age_provider_unavailable');
-  $age=MAD4B_Age_Fluent_Forms::validated_receipt(6,$form,
+  $age=MAD4B_Age_Fluent_Forms::validated_receipt($formId,$form,
     ['domain'=>'tour','product_id'=>$tour,'rate_id'=>$rate],$form);
   if(is_wp_error($age))return $age;
   if(!function_exists('shared_presentation_validate_stay_selection'))return self::fail('presentation_candidate_stay_provider_unavailable');
@@ -97,7 +103,7 @@ final class Shared_Product_Presentation_Form6_Candidate_v1 {
   return [
    'schema_version'=>'presentation-form6-candidate.v1',
    'status'=>$complete?'validated_nonfinancial_candidate':'incomplete_stay_selection',
-   'source_form_id'=>6,'source_arrival_field'=>'datetime',
+   'source_form_id'=>$formId,'source_arrival_field'=>$f['source_date_field'],
    'tour_id'=>$tour,'rate_id'=>$rate,'travel_date'=>$v2['travel_date'],
    'travelers'=>$f['counts'],'total_travelers'=>$f['total_travelers'],
    'occupancy'=>$occ,'audience'=>$aud,
