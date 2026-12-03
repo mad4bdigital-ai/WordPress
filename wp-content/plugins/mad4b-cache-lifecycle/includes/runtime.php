@@ -838,6 +838,111 @@ final class MAD4B_Cache_Lifecycle_V1 {
   }
   return self::persist_owned_ledger_rows($lease,$cid,0,$intents,null,$objects);
  }
+ /** Exact physical observation in one SELECT. A digest is only a
+  * reconciliation witness; it is not a durable operation receipt.
+  * No cached values, provider calls or source replay.
+  */
+ private static function option_outcome_sample(string $option,bool $active,array $routeKeys):?array {
+  global $wpdb;
+  if(in_array($option,['alloptions','notoptions'],true)||self::resource_generation_option($option,'options')===null||
+     !is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||!preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+  $cid=self::ledger_connection($active);if($cid===null)return null;
+  if(!$routeKeys||count($routeKeys)>200)return null;
+  foreach($routeKeys as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return null;
+  $routeKeys=array_values(array_unique($routeKeys));sort($routeKeys,SORT_STRING);
+  $names=[$option,self::OPTION];
+  foreach(['alloptions','notoptions',$option] as $key)$names[]=self::resource_generation_option($key,'options');
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT option_id,option_name,CASE WHEN OCTET_LENGTH(option_value)<=4194304 THEN option_value ELSE NULL END AS option_value,autoload FROM {$wpdb->options} WHERE option_name IN (%s,%s,%s,%s,%s) LIMIT 6",...$names),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)>5||self::ledger_connection($active)!==$cid)return null;
+  $actual=[];$bytes=0;
+  foreach($rows as $r){
+   $key=$r['option_name']??null;
+   if(!is_string($key)||!in_array($key,$names,true)||isset($actual[$key])||!is_string($r['option_value']??null))return null;
+   $bytes+=strlen($r['option_value']);if($bytes>5242880)return null;
+   $actual[$key]=$r;
+  }
+  if(!isset($actual[self::OPTION])||!in_array($actual[self::OPTION]['autoload']??null,['no','off'],true))return null;
+  foreach(array_slice($names,2) as $key)
+   if(!isset($actual[$key])||$actual[$key]['autoload']!=='no'||!preg_match('/^[a-f0-9]{64}$/D',$actual[$key]['option_value']))return null;
+  $raw=$actual[self::OPTION]['option_value'];
+  if(strlen($raw)>4194304)return null;
+  $ledger=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
+  if(!is_array($ledger)||serialize($ledger)!==$raw)return null;
+  $keys=$routeKeys;
+  foreach(['alloptions','notoptions',$option] as $key)$keys[]='object:options:'.hash('sha256',$key);
+  $projection=[];
+  foreach($keys as $key){
+   if(array_key_exists($key,$ledger)&&!is_array($ledger[$key]))return null;
+   $projection[$key]=array_key_exists($key,$ledger)?['present'=>true,'row'=>$ledger[$key]]:['present'=>false];
+  }
+  ksort($projection,SORT_STRING);
+  $actual[self::OPTION]['option_value']=$projection;
+  ksort($actual,SORT_STRING);
+  return ['option'=>$option,'table'=>$wpdb->options,'connection'=>$cid,'active'=>$active,'route_keys'=>$routeKeys,
+   'sha256'=>hash('sha256',serialize($actual))];
+ }
+ /** Compare only a distinct connection's stable observation with the
+  * exact pre/post images. An old image is NOT proof of rollback, since
+  * the original writer could still be active or a later inverse applied.
+  */
+ private static function observe_option_outcome(array $before,array $after):array {
+  $out=['state'=>'OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false];
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  $topology='MAD4B_SCP_Database_Topology';
+  if(!current_user_can('manage_options')||!is_callable([$guard,'assert_no_external_transaction'])||
+     $guard::assert_no_external_transaction()!==true)return $out;
+  $writer=$topology::assert_write_ready(true);if(is_wp_error($writer))return $out;
+  if(($before['active']??null)!==true||($after['active']??null)!==true||
+     ($before['option']??null)!==($after['option']??null)||($before['table']??null)!==($after['table']??null)||
+     ($before['connection']??null)!==($after['connection']??null)||
+     !is_array($before['route_keys']??null)||$before['route_keys']!==($after['route_keys']??null)||
+     !is_string($before['option']??null)||!is_string($before['connection']??null)||!ctype_digit($before['connection'])||
+     !is_string($before['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$before['sha256'])||
+     !is_string($after['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$after['sha256'])||
+     $before['sha256']===$after['sha256'])return $out;
+  $first=self::option_outcome_sample($before['option'],false,$before['route_keys']);
+  $second=self::option_outcome_sample($before['option'],false,$before['route_keys']);
+  if($first===null||$first!==$second||$first['table']!==$before['table']||$first['connection']===$before['connection']||is_wp_error($topology::assert_same_writer($writer))||$guard::assert_no_external_transaction()!==true)return $out;
+  $state=match($first['sha256']){
+   $after['sha256']=>'POSTIMAGE_OBSERVED',
+   $before['sha256']=>'PREIMAGE_OBSERVED',
+   default=>'DIVERGED_OBSERVED',
+  };
+  return array_replace($out,['state'=>$state]);
+ }
+ /** Advisory review binds physical evidence to an exact existing pending
+  * claim. No claim creation, completion, reclaim or profile certification.
+  * The supplied witness still requires independent operation provenance.
+  */
+ private static function observe_claim_bound_option_outcome(array $claim,array $before,array $after):array {
+  $out=['state'=>'CLAIM_OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false,'provider_postcondition_certified'=>false];
+  $class='MAD4B_SCP_Durable_Execution';
+  if(!is_callable([$class,'observe_pending_claim'])||
+     !is_string($claim['scope_key']??null)||!is_string($claim['idempotency_key']??null)||
+     !is_string($claim['request_sha256']??null)||!is_int($claim['claim_epoch']??null))return $out;
+  $read=static fn()=>$class::observe_pending_claim($claim['scope_key'],$claim['idempotency_key'],$claim['request_sha256'],$claim['claim_epoch']);
+  $first=$read();
+  if(($first['state']??null)!=='PENDING_CLAIM_OBSERVED')return $out;
+  $physical=self::observe_option_outcome($before,$after);
+  if($physical['state']==='OUTCOME_UNRESOLVED'||$first!==$read())return $out;
+  return array_replace($out,['state'=>$physical['state'],'claim_row_sha256'=>$first['claim_row_sha256'],
+   'witness_sha256'=>hash('sha256',serialize([$first,$before,$after,$physical]))]);
+ }
+ /** Epoch-bound candidate review: strict equality to an existing
+  * captured epoch. Not proof of an authorized operation or lineage
+  * across legitimate later epoch advances. No initialization. */
+ private static function observe_epoch_bound_option_outcome(array $claim,array $before,array $after,array $epoch):array {
+  $out=['state'=>'EPOCH_OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false,'provider_postcondition_certified'=>false];
+  $class='MAD4B_SCP_Restore_Epoch';
+  if(!is_callable([$class,'observe_existing_material']))return $out;
+  $current=$class::observe_existing_material();
+  if($current===null||$current!==$epoch)return $out;
+  $review=self::observe_claim_bound_option_outcome($claim,$before,$after);
+  if($review['state']==='CLAIM_OUTCOME_UNRESOLVED'||$current!==$class::observe_existing_material())return $out;
+  return array_replace($review,['epoch_material_sha256'=>hash('sha256',serialize($current)),
+   'witness_sha256'=>hash('sha256',serialize([$current,$review])),'operation_provenance_verified'=>false]);
+ }
  /** Private term participant; no new native writer or delivery admission. */
  private static function persist_owned_term_intents(array $lease,array $intents,int $termId,array $expected):bool {
   $guard='MAD4B_SCP_Database_Transaction_Guard';

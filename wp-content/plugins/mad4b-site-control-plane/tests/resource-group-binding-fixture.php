@@ -2240,6 +2240,76 @@ try{
  $recovery=$genOwner::recover_object_intents(0);
  check($recovery['deferred_typed']===4&&$genOwner::read_route_ledger()===$after,'typed candidates deferred without provider qualification');
 }finally{$externalDb->close();}
+// Compare stable physical observations from a separate DB connection.
+$sample=new ReflectionMethod($genOwner,'option_outcome_sample');
+$outcome=new ReflectionMethod($genOwner,'observe_option_outcome');
+$claimOutcome=new ReflectionMethod($genOwner,'observe_claim_bound_option_outcome');
+$epochOutcome=new ReflectionMethod($genOwner,'observe_epoch_bound_option_outcome');
+$outcomeRoutes=array_keys($i1+$i2);
+check($sample->invoke(null,$sourceKey,false,[])===null,'empty outcome route scope refused');
+check($sample->invoke(null,'alloptions',false,$outcomeRoutes)===null,'reserved outcome key refused');
+$claimTable=MAD4B_SCP_Schema::tables()['idempotency'];
+$claim=['scope_key'=>hash('sha256','fixture-option-outcome'),'idempotency_key'=>'fixture-option-outcome','request_sha256'=>hash('sha256','fixture-outcome-request'),'claim_epoch'=>1];
+$stamp=gmdate('Y-m-d H:i:s');
+check($wpdb->insert($claimTable,$claim+['status'=>'pending','result_json'=>null,'result_sha256'=>'','reconciliation_ref'=>'','expires_at'=>gmdate('Y-m-d H:i:s',time()+3600),'created_at'=>$stamp,'updated_at'=>$stamp])===1,'isolated pending outcome claim recorded');
+$claimBefore=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$claimTable} WHERE scope_key=%s",$claim['scope_key']),ARRAY_A);
+$epochWitness=$epochClass::observe_existing_material();
+check(is_array($epochWitness),'existing physical epoch for outcome review');
+$observerDb=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+$observerDb->set_prefix($wpdb->prefix);
+$writerDb=$wpdb;
+try{
+ foreach(['rollback','commit'] as $mode){
+  $lease=$genGuard::begin('fixture_option_outcome',['outbox'],true,'REPEATABLE READ');
+  check(is_array($lease),'outcome writer lease '.$mode);
+  try{
+   $beforeSample=$sample->invoke(null,$sourceKey,true,$outcomeRoutes);
+   $pre=$optCapture->invoke(null,$lease,$sourceKey);
+   check(is_array($beforeSample)&&strlen($beforeSample['sha256'])===64,'exact before digest '.$mode);
+   check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'outcome-'.$mode,$sourceKey))===1,'source postimage staged '.$mode);
+   check($optionPersist->invoke(null,$lease,$i1,$sourceKey,$pre),'outcome outbox staged '.$mode);
+   $afterSample=$sample->invoke(null,$sourceKey,true,$outcomeRoutes);
+   check(is_array($afterSample)&&$afterSample['sha256']!==$beforeSample['sha256'],'exact after digest differs '.$mode);
+   check($outcome->invoke(null,$beforeSample,$afterSample)['state']==='OUTCOME_UNRESOLVED','caller transaction not consumed');
+   check($genGuard::$mode($lease)===true,'writer ends '.$mode);
+  }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+  check($outcome->invoke(null,$beforeSample,$afterSample)['state']==='OUTCOME_UNRESOLVED','original connection cannot certify independent observation');
+  $wpdb=$observerDb;
+  try{
+   $want=$mode==='commit'?'POSTIMAGE_OBSERVED':'PREIMAGE_OBSERVED';
+   $physical=$outcome->invoke(null,$beforeSample,$afterSample);
+   check($physical['state']===$want&&!$physical['authorizing']&&!$physical['replay_allowed']&&!$physical['release_qualified'],'independent physical outcome '.$mode);
+   $review=$claimOutcome->invoke(null,$claim,$beforeSample,$afterSample);
+   check($review['state']===$want&&!$review['provider_postcondition_certified'],'exact pending claim binds physical outcome '.$mode);
+   $badClaim=$claim;$badClaim['claim_epoch']=2;
+   check($claimOutcome->invoke(null,$badClaim,$beforeSample,$afterSample)['state']==='CLAIM_OUTCOME_UNRESOLVED','wrong claim epoch denied '.$mode);
+   $review=$epochOutcome->invoke(null,$claim,$beforeSample,$afterSample,$epochWitness);
+   check($review['state']===$want&&!$review['operation_provenance_verified'],'existing epoch binds physical outcome '.$mode);
+   $badEpoch=$epochWitness;$badEpoch['epoch']++;
+   check($epochOutcome->invoke(null,$claim,$beforeSample,$afterSample,$badEpoch)['state']==='EPOCH_OUTCOME_UNRESOLVED','wrong restore epoch denied '.$mode);
+  }finally{$wpdb=$writerDb;}
+ }
+ $wpdb=$observerDb;
+ try{
+  $bad=$afterSample;$bad['route_keys']=[];
+  check($outcome->invoke(null,$beforeSample,$bad)['state']==='OUTCOME_UNRESOLVED','mismatched route witness refused');
+  $bad=$afterSample;$bad['sha256']='not-a-digest';
+  check($outcome->invoke(null,$beforeSample,$bad)['state']==='OUTCOME_UNRESOLVED','invalid witness digest refused');
+  // Unrelated ledger rows are outside the exact operation projection.
+  $baselineOutcome=$outcome->invoke(null,$beforeSample,$afterSample);
+  $outsideKey=hash('sha256','fixture-unrelated-outcome-route');
+  check($genOwner::mutate_route_ledger(static function($rows)use($outsideKey){$rows[$outsideKey]=['state'=>'VERIFIED'];return $rows;}),'unrelated ledger row inserted');
+  check($outcome->invoke(null,$beforeSample,$afterSample)===$baselineOutcome,'unrelated ledger row does not change relevant witness');
+  check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'third-image',$sourceKey))===1,'third physical image injected');
+  $diverged=$outcome->invoke(null,$beforeSample,$afterSample);
+  check($diverged['state']==='DIVERGED_OBSERVED'&&!$diverged['replay_allowed'],'third image remains non-replayable');
+  $admin=get_current_user_id();wp_set_current_user(0);
+  try{check($outcome->invoke(null,$beforeSample,$afterSample)['state']==='OUTCOME_UNRESOLVED','unprivileged outcome reader refused');}
+  finally{wp_set_current_user($admin);}
+ }finally{$wpdb=$writerDb;}
+ check($wpdb->get_row($wpdb->prepare("SELECT * FROM {$claimTable} WHERE scope_key=%s",$claim['scope_key']),ARRAY_A)===$claimBefore,'all review paths leave pending claim unchanged');
+ check($epochClass::observe_existing_material()===$epochWitness,'outcome review leaves epoch unchanged');
+}finally{$wpdb=$writerDb;$observerDb->close();}
 // Isolated terminal fault: scope must never be silently unbound after loss of marker.
 $scopeLease=$genGuard::begin('fixture_option_scope_unknown',['outbox'],true,'REPEATABLE READ');
 check(is_array($scopeLease)&&$openRead->invoke(null,$scopeKey,$scopeLease),'new scope after verified close');
