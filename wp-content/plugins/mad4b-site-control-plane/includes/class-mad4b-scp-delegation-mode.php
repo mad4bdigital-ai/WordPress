@@ -157,8 +157,14 @@ final class MAD4B_SCP_Delegation_Mode {
      * excludes raw SQL, host commands, filesystem editing, secrets, release
      * control and breakglass operations.
      */
-    public static function native_write_abilities() {
-        return array(
+    /**
+     * One reviewed authority declaration, with independent execution lanes.
+     * Membership is structural, never an authorization result. Provider
+     * registration alone cannot expand the native principal execution set.
+     */
+    public static function native_principal_contracts() {
+        $contracts = array();
+        foreach ( array(
             'mad4b/content-job-create',
             'mad4b/content-job-transition',
             'mad4b/content-job-cancel',
@@ -172,14 +178,31 @@ final class MAD4B_SCP_Delegation_Mode {
             'mad4b/hub-executor-submit-keywords',
             'mad4b/hub-jetengine-consumer-configure',
             'mad4b/hub-jetengine-consumer-activate',
-            // Reviewed native WordPress reversible adapters. Their exact
-            // object permission, provider certification, schema and Journal
-            // gates remain enforced by Authorization and Mutation_Principal.
+        ) as $name ) $contracts[$name] = array( 'execution_boundary' => true, 'reversible_journal' => false );
+        foreach ( array(
+            'mad4b/content-create-post',
+            'mad4b/taxonomy-create-term',
+            'mad4b/taxonomy-set-object-terms',
+        ) as $name ) $contracts[$name] = array( 'execution_boundary' => false, 'reversible_journal' => true );
+        foreach ( array(
             'seo/update-meta',
             'media/update-metadata',
-            // Same exact reversible and WP-user-authorized media capability.
             'media/set-featured',
-        );
+        ) as $name ) $contracts[$name] = array( 'execution_boundary' => true, 'reversible_journal' => true );
+        return $contracts;
+    }
+
+    public static function native_write_abilities() {
+        return self::native_principal_abilities_for_lane( 'execution_boundary' );
+    }
+
+    public static function native_principal_abilities_for_lane( $lane ) {
+        if ( ! in_array( $lane, array( 'execution_boundary', 'reversible_journal' ), true ) ) return array();
+        $names = array();
+        foreach ( self::native_principal_contracts() as $name => $contract ) {
+            if ( true === ( $contract[$lane] ?? null ) ) $names[] = $name;
+        }
+        return $names;
     }
 
     /**

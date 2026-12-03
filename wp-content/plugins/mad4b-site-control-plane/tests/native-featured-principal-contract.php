@@ -66,3 +66,15 @@ ck(is_array($r)&&$r['principal_type']==='independent_nhi'&&$r['agent_id']===42,'
 $GLOBALS['principal_mode']='delegated_user';
 $r=$c::resolve(array_replace($remote,['subject_type'=>'service']),$a,$i);
 ck(is_array($r)&&$r['principal_type']==='independent_nhi','autonomous non-delegated subject retains original lane');
+
+$declared=$d::native_principal_contracts();
+$boundary=$d::native_write_abilities();
+$journal=$c::allowed_native_abilities();
+ck(count($boundary)===16 && count($journal)===6,'existing reviewed lane coverage preserved');
+foreach (['seo/update-meta','media/update-metadata','media/set-featured'] as $name)
+ ck(in_array($name,$boundary,true)&&in_array($name,$journal,true),'shared native contract '.$name);
+foreach (['mad4b/content-create-post','mad4b/taxonomy-create-term','mad4b/taxonomy-set-object-terms'] as $name)
+ ck(!in_array($name,$boundary,true)&&in_array($name,$journal,true),'journal-only route not expanded '.$name);
+ck(!in_array('mad4b/content-job-create',$journal,true)&&in_array('mad4b/content-job-create',$boundary,true),'boundary-only route not expanded');
+ck(!isset($declared['mad4b/database-raw-query'])&&!isset($declared['mad4b/plugin-activate']),'exceptional abilities not promoted');
+ck($d::native_principal_abilities_for_lane('unknown')===[],'unknown lane fails closed');

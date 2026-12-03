@@ -50,17 +50,9 @@ final class MAD4B_SCP_Mutation_Principal {
     }
 
     public static function allowed_native_abilities() {
-        return array(
-            'mad4b/content-create-post',
-            'mad4b/taxonomy-create-term',
-            'mad4b/taxonomy-set-object-terms',
-            // The original WP principal may perform only these exact reversible
-            // SEO/media mutations, with its own per-object capabilities and undo.
-            'seo/update-meta',
-            'media/update-metadata',
-            // Exact CAS featured-media operation, via native reversible journal.
-            'media/set-featured',
-        );
+        if ( ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
+            || ! method_exists( 'MAD4B_SCP_Delegation_Mode', 'native_principal_abilities_for_lane' ) ) return array();
+        return MAD4B_SCP_Delegation_Mode::native_principal_abilities_for_lane( 'reversible_journal' );
     }
 
     public static function fingerprint( $site_uuid, $user_id ) {
