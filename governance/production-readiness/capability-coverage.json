@@ -31741,6 +31741,30 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "execution_note": "Source delta reviewed; linked regression execution remains to be verified on exact head."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "source_blob_sha": "1583206804f6d1cf6972c29252566788a32a5df6",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "MCP-01",
+        "EXECUTION-01",
+        "SECURITY-01",
+        "OAUTH-01",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "tests/test_authorization_recovery_trait_nonregression.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing exact grant, provider, shared readiness, ticket, context, and execution controls remain binding; no new runtime authority is introduced by this source record.",
+      "review_rationale": "Reconstructed the immutable observation-trait extraction and compared the complete current Authorization facade. Only the exact provider argument to current readiness, comment, and bounded denial diagnostic differ. Source regression rejects other byte changes and exercises the existing scoped grant classification fixture. Exact Agent grant, managed-agent readiness, resource constraints, approval tickets and downstream execution checks remain unchanged.",
+      "execution_note": "Complete source byte comparison verified against historical Git source; linked regression execution remains pending."
     }
   ],
   "code_change_rules": {

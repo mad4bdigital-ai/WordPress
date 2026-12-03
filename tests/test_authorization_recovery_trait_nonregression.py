@@ -84,6 +84,22 @@ def fixed_git_source(commit: str, blob: str) -> str:
     return data.decode("utf-8")
 
 
+# Exact reviewed successor, not a wildcard exception or a replacement historical pin.
+CAPABILITY_SCOPE_EDITS = (
+    ("\t\t// admission, fail closed unless the current bulk grant snapshot is still\n\t\t// zero-drift. The one bounded candidate-bootstrap exception is evaluated by\n",
+     "\t\t// admission, preserve shared security checks and isolate only fully observed\n\t\t// unrelated missing grants after the exact grant above. The bounded bootstrap is evaluated by\n"),
+    ("\t\t\t$current_write = MAD4B_SCP_Staging_Write_Authority::current_execution_readiness( $ability_name, $input );",
+     "\t\t\t$current_write = MAD4B_SCP_Staging_Write_Authority::current_execution_readiness( $ability_name, $input, $provider );"),
+    ("\t\t\t\t\t\t\t&& ( $current_write['current_grant_snapshot_ready'] ?? null ) === true,\n",
+     "\t\t\t\t\t\t\t&& ( $current_write['current_grant_snapshot_ready'] ?? null ) === true,\n\t\t\t\t\t\t'ability_grant_observation' => is_array( $current_write ) && is_array( $current_write['ability_grant_observation'] ?? null )\n\t\t\t\t\t\t\t? $current_write['ability_grant_observation'] : null,\n"),
+)
+
+def capability_scope_successor(expected: str) -> str:
+    for before, after in CAPABILITY_SCOPE_EDITS:
+        assert expected.count(before) == 1, "Ambiguous capability-scope predecessor"
+        expected = expected.replace(before, after, 1)
+    return expected
+
 def check_observation(predecessor: str, facade: str, observation: str) -> None:
     # Reconstruct from the immutable pre-extraction source, not the current HEAD.
     for anchor in (OBS_PROPERTIES, OBS_START, OBS_END, TRUSTED, REQUIRE_NEW, USE):
@@ -94,7 +110,8 @@ def check_observation(predecessor: str, facade: str, observation: str) -> None:
     assert observation == OBS_HEADER + OBS_PROPERTIES + extracted + "}\n", "Observation trait is not an exact extraction"
     expected = predecessor.replace(OBS_PROPERTIES, "", 1).replace(extracted, "", 1)
     expected = expected.replace(REQUIRE_NEW, REQUIRE_NEW + OBS_REQUIRE, 1).replace(USE, USE + OBS_USE, 1)
-    assert facade == expected, "Authorization facade changed beyond exact observation extraction"
+    expected = capability_scope_successor(expected)
+    assert facade == expected, "Authorization facade changed beyond exact observation extraction and reviewed capability scope"
     assert len(facade.splitlines()) <= 950, "Authorization size budget exceeded"
     for name in OBS_NAMES:
         assert observation.count("function " + name + "(") == 1
@@ -138,6 +155,7 @@ def main() -> None:
         raise AssertionError("Unauthorized Recovery Trait successor accepted")
     subprocess.run(["php", str(REPO / "tests/authorization-recovery-bounded-audit-hermetic.php")], cwd=REPO, check=True, timeout=30)
     check_observation(predecessor, facade, observation)
+    subprocess.run(["php", str(REPO / "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php")], cwd=REPO, check=True, timeout=30)
     # Regression: missing source loader/use, or any altered method byte fails.
     for damaged_facade, damaged_trait in (
         (guarded.replace(REQUIRE_NEW, ""), historical_trait),
@@ -155,6 +173,9 @@ def main() -> None:
     # missing scope guard, duplicate methods and any unrelated facade drift.
     for damaged_facade, damaged_observation in (
         (facade.replace(OBS_REQUIRE, ""), observation),
+        (facade.replace("current_execution_readiness( $ability_name, $input, $provider )", "current_execution_readiness( $ability_name, $input )", 1), observation),
+        (facade.replace("if ( is_wp_error( $grant ) ) return $grant;", "", 1), observation),
+        (facade.replace("( $current_write['ready'] ?? null ) !== true", "false", 1), observation),
         (facade.replace(OBS_USE, ""), observation),
         (facade.replace(SCOPED_GUARD, ""), observation),
         (facade + "\n", observation),
