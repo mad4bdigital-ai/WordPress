@@ -65,3 +65,29 @@ $GLOBALS['shortcode_tags']['jet_engine_condition']=static function(){throw new R
 check(!$c::scan($yes,$r)['references'],'foreign shortcode owner not interpreted');
 unset($GLOBALS['shortcode_tags']['jet_engine_condition']);
 check(!$c::scan($yes,$r)['references'],'absent shortcode owner not interpreted');
+
+class Jet_Engine_Shortcodes {
+ public function base_shortcode($a=[]){throw new RuntimeException('shortcode execution forbidden');}
+ public function data_shortcode($a=[]){throw new RuntimeException('shortcode execution forbidden');}
+}
+function jet_engine(){return $GLOBALS['fixture_engine'];}
+$GLOBALS['fixture_engine']=(object)['options_pages'=>(object)['data'=>new class {
+ public function get_raw(){return [
+ ['id'=>7,'slug'=>'company-options'],['id'=>8,'slug'=>'ambiguous'],['id'=>9,'slug'=>'ambiguous'],
+ ['id'=>10,'slug'=>'other-options'],['id'=>10,'slug'=>'conflict-options'],
+ ];}
+}]];
+$owner=new Jet_Engine_Shortcodes;
+$GLOBALS['shortcode_tags']['jet_engine']=[$owner,'base_shortcode'];
+$GLOBALS['shortcode_tags']['jet_engine_data']=[$owner,'data_shortcode'];
+$r=$c::registry();
+check($r['option_page_ids']===['company-options'=>'7'],'native option page registry excludes duplicate slug or ID');
+$base='[jet_engine component=option page=company-options field=phone]';
+$data='[jet_engine_data dynamic_field_source=options_page dynamic_field_option="company-options::phone"]';
+$v=$c::scan([$base,$data],$r);
+check(array_column($v['references'],'family')===['options_page','options_page']&&array_column($v['references'],'local_id')===['7','7'],'both native shortcode contracts bind exact option page definition');
+check($v['opaque_count']===2,'field and runtime effect remain unverified');
+foreach(['[jet_engine component=meta_field page=company-options field=phone]','[jet_engine component=option page=ambiguous field=phone]','[jet_engine component=option page=missing field=phone]','[jet_engine component=option page=company-options page=ambiguous field=phone]','[jet_engine_data dynamic_field_source=options_page dynamic_field_option=company-options::phone::extra]','[jet_engine_data dynamic_field_source=meta dynamic_field_option=company-options::phone]'] as $invalid)
+ check(!$c::scan($invalid,$r)['references'],'unqualified option selector remains unresolved');
+$GLOBALS['shortcode_tags']['jet_engine']=[$owner,'data_shortcode'];
+check(!$c::scan($base,$r)['references'],'incorrect native method not qualified');
