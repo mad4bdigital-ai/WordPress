@@ -126,7 +126,7 @@ class CensusIntegrationTests(unittest.TestCase):
             raise AssertionError(args)
         with patch("unified_branch_census.git", side_effect=read), \
              patch("unified_branch_census.subprocess.check_output",
-                   return_value=b"tools/collector.py\\x00tools/test_new.py\\x00"):
+                   return_value=b"tools/collector.py\x00tools/test_new.py\x00"):
             report = governance_observation(Path("."), BASE, SOURCE, head, "ci/example")
         self.assertEqual(report["status"], "observed")
         self.assertEqual(report["head_sha"], head)
@@ -145,7 +145,7 @@ class CensusIntegrationTests(unittest.TestCase):
             raise AssertionError(args)
         with patch("unified_branch_census.git", side_effect=read), \
              patch("unified_branch_census.subprocess.check_output",
-                   return_value=b"tools/collector.py\\x00tools/test_new.py\\x00"):
+                   return_value=b"tools/collector.py\x00tools/test_new.py\x00"):
             report = governance_observation(Path("."), BASE, SOURCE, head, "ci/example")
         self.assertEqual(report["status"], "observed")
         self.assertEqual(report["candidate_test_relations"][0]["status"], "source_unavailable")
