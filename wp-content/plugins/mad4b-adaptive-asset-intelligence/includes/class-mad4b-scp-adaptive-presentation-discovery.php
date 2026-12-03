@@ -71,15 +71,22 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
         $invalid_documents = 0;
         do {
             $rows = $wpdb->get_results( $wpdb->prepare(
-                "SELECT p.ID, p.post_type, p.post_status, pm.meta_value FROM {$wpdb->posts} p
+                "SELECT p.ID, p.post_type, p.post_status, COUNT(*) AS meta_rows, MIN(pm.meta_value) AS meta_value FROM {$wpdb->posts} p
                  INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
                  WHERE pm.meta_key='_elementor_data'
                    AND p.post_status IN ('publish','draft','private')
                    AND p.ID > %d
+                 GROUP BY p.ID, p.post_type, p.post_status
                  ORDER BY p.ID ASC LIMIT 80", $last_id ), ARRAY_A );
-            if ( ! is_array( $rows ) ) return [ 'state' => 'database_read_failed' ];
+            if ( ! is_array( $rows ) || !empty($wpdb->last_error) ) return [ 'state' => 'database_read_failed' ];
             foreach ( $rows as $row ) {
-                $last_id = (int) $row['ID'];
+                $id=(int)($row['ID']??0);
+                // Page on distinct documents, never on duplicate meta rows.
+                // A duplicate may represent conflicting authored content.
+                if ($id<=$last_id || !isset($row['meta_rows']) || (int)$row['meta_rows']!==1) {
+                    return ['state'=>'ambiguous_document_metadata','document_id'=>$id,'planning_only'=>true];
+                }
+                $last_id = $id;
                 $tree = json_decode( (string) $row['meta_value'], true );
                 if ( ! is_array( $tree ) ) { ++$invalid_documents; $truncated=true; continue; }
                 if (($row['post_status'] ?? '') === 'publish') {

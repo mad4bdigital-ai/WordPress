@@ -84,7 +84,16 @@ class AdaptiveSourceOwnership(unittest.TestCase):
    candidate=blob(expanded['reviewed_source_commit'],p)
    self.assertEqual(git_blob_sha1(historical),r['historical_blob_sha1'])
    self.assertEqual(git_blob_sha1(candidate),r['reviewed_blob_sha1'])
-   self.assertEqual((ROOT/p).read_bytes(),candidate)
+   if p==discovery:
+    pagination=json.loads((META.parent/'source-scan-pagination-review-20261203.json').read_text())
+    self.assertEqual(pagination['contract'],'mad4b.adaptive-document-pagination-review.v1')
+    self.assertEqual(pagination['path'],p)
+    self.assertEqual(pagination['previous_blob_sha1'],git_blob_sha1(candidate))
+    self.assertFalse(pagination['live_source_reverified'])
+    self.assertFalse(pagination['production_authorized'])
+    self.assertEqual(git_blob_sha1((ROOT/p).read_bytes()),pagination['candidate_blob_sha1'])
+   else:
+    self.assertEqual((ROOT/p).read_bytes(),candidate)
   for row in m['files']:
    path=ROOT/row['relative_path']
    self.assertTrue(path.is_file())
@@ -125,6 +134,8 @@ class AdaptiveSourceOwnership(unittest.TestCase):
     result=subprocess.run(['php',str(directory/name)],cwd=ROOT,capture_output=True,text=True,timeout=45)
     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
     self.assertIn(marker,result.stdout)
+    if name=='presentation-scan-integration.php':
+     self.assertIn('PASS document identity pagination and incomplete read preserve prior evidence',result.stdout)
 
  def test_adaptive_regression_retains_home_dependency_and_source_gates(self):
   src=(ROOT/'wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-asset-intelligence.php').read_text()
