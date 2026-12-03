@@ -478,19 +478,22 @@ final class MAD4B_SCP_Post_Update_Continuation {
 	private static function write_contract_fingerprint() {
 		if ( ! function_exists( 'wp_get_ability' ) || ! method_exists( 'MAD4B_SCP_Staging_Write_Authority', 'write_tools' ) ) return '';
 		$contracts = array();
-		foreach ( MAD4B_SCP_Staging_Write_Authority::write_tools() as $name ) {
-			$ability = wp_get_ability( $name );
-			foreach ( array( 'get_meta', 'get_input_schema', 'get_output_schema' ) as $method ) if ( ! is_object( $ability ) || ! is_callable( array( $ability, $method ) ) ) return '';
-			try {
+		try {
+			$names = MAD4B_SCP_Staging_Write_Authority::write_tools();
+			if ( ! is_array( $names ) ) return '';
+			foreach ( $names as $name ) {
+				if ( ! is_string( $name ) || '' === $name || isset( $contracts[ $name ] ) ) return '';
+				$ability = wp_get_ability( $name );
+				foreach ( array( 'get_meta', 'get_input_schema', 'get_output_schema' ) as $method ) if ( ! is_object( $ability ) || ! is_callable( array( $ability, $method ) ) ) return '';
 				$meta = $ability->get_meta();
 				if ( ! is_array( $meta ) ) return '';
 				$mcp = is_array( $meta['mcp'] ?? null ) ? $meta['mcp'] : array();
 				// Custom MAD4B metadata also carries authority and execution contracts.
 				unset( $mcp['label'], $mcp['description'] );
 				$contracts[ $name ] = array( 'input' => $ability->get_input_schema(), 'output' => $ability->get_output_schema(), 'annotations' => $meta['annotations'] ?? array(), 'governance' => $mcp );
-			} catch ( Throwable $error ) { return ''; }
-		}
-		return empty( $contracts ) ? '' : self::digest( $contracts );
+			}
+			return empty( $contracts ) ? '' : self::digest( $contracts );
+		} catch ( Throwable $error ) { return ''; }
 	}
 
 	public static function evaluate_and_rebind( $lease_token = '' ) {

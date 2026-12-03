@@ -82,7 +82,7 @@ final class MAD4B_SCP_Staging_Write_Candidate_Binding { public static function a
 final class MAD4B_SCP_Staging_Write_Authority {
 	public static $plan; public static $binding; public static $calls = 0; public static $injected_drift = '';
 	public static function reconciliation_plan() { return self::$plan; }
-	public static function write_tools() { return array( 'mad4b/test-write', 'mad4b/test-second-write' ); }
+	public static function write_tools() { if ( ! empty( $GLOBALS['catalog_throws'] ) ) throw new RuntimeException( 'Private catalog path' ); if ( ! empty( $GLOBALS['catalog_duplicate'] ) ) return array( 'mad4b/test-write', 'mad4b/test-write' ); if ( ! empty( $GLOBALS['catalog_invalid'] ) ) return null; return array( 'mad4b/test-write', 'mad4b/test-second-write' ); }
 	public static function candidate_binding_status() { return self::$binding; }
 	public static function effective() { return self::$binding['match']; }
 	public static function bind_candidate_identity( $sha, $build, $context ) {
@@ -158,7 +158,7 @@ class FixtureWriteAbility {
  function get_input_schema() { return array( 'type' => 'object', 'additionalProperties' => ! empty( $GLOBALS['schema_changed'] ) ); }
  function get_output_schema() { return array( 'type' => 'object' ); }
 }
-function wp_get_ability( $name ) { return new FixtureWriteAbility(); }
+function wp_get_ability( $name ) { if ( ! empty( $GLOBALS['lookup_throws'] ) ) throw new RuntimeException( 'Private registry path' ); return new FixtureWriteAbility(); }
 foreach ( array( 'healthy', 'schema', 'risk', 'descriptor', 'expired', 'tampered', 'missing', 'integrity', 'production', 'grant', 'actor' ) as $case ) {
  $target = setup_fixture();
  $baseline = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
@@ -207,6 +207,23 @@ $GLOBALS['risk_changed'] = true;
 $preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
 check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_changed', $preview['reasons'], true ), 'Changed security classification requires review' );
 
+
+// Registry and catalog exceptions must not escape the continuation classifier.
+foreach ( array( 'lookup_throws', 'catalog_throws', 'catalog_duplicate', 'catalog_invalid' ) as $failure ) {
+ $target = setup_fixture();
+ check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Registry exception baseline' );
+ MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+ MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+ $before = $GLOBALS['baseline_option'];
+ $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+ $GLOBALS[$failure] = true;
+ try {
+  $preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+  check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_evidence_unavailable', $preview['reasons'], true ), 'Registry failure should report unavailable evidence: ' . $failure );
+  check( $before === $GLOBALS['baseline_option'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls && ! $preview['mutation_performed'], 'Registry failure must not mutate authority' );
+ } finally { $GLOBALS[$failure] = false; }
+}
+echo "Authority discovery failure isolation: PASS\n";
 
 // Read-only auto-reconciliation preflight is centrally classified and cannot
 // create authority.  Scenario discovery may grow independently, but only an
