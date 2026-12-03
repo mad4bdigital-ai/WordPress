@@ -67,7 +67,7 @@ if ( ! function_exists( 'tk_tour_origin_sync_extract_id' ) ) {
         }
 
         if ( is_object( $value ) ) {
-            foreach ( [ 'term_id', 'id', 'ID' ] as $prop ) {
+            foreach ( [ 'term_id', 'id', 'ID', 'value' ] as $prop ) {
                 if ( isset( $value->{$prop} ) && is_numeric( $value->{$prop} ) ) {
                     return absint( $value->{$prop} );
                 }
@@ -216,6 +216,10 @@ if ( ! function_exists( 'tk_tour_origin_sync_save' ) ) {
                 $ref = tk_tour_origin_sync_map_term_to_reference_lang( $term, $taxonomy );
                 if ( get_term( $ref, $taxonomy ) instanceof WP_Term ) $sources[$ref] = true;
             }
+            if ( count( $sources ) > 1 ) {
+                tk_tour_origin_sync_debug( 'conflicting origin sources require review', [ 'post_id' => $post_id ] );
+                return;
+            }
             if ( count( $sources ) === 1 ) {
                 $ref = (int) array_key_first( $sources );
                 $source = tk_tour_origin_sync_read_location_term_meta( $ref, $taxonomy );
@@ -229,7 +233,11 @@ if ( ! function_exists( 'tk_tour_origin_sync_save' ) ) {
                 $lang = is_array( $details ) ? (string) ( $details['language_code'] ?? '' ) : '';
                 $mapped = $lang ? apply_filters( 'wpml_object_id', $ref, $taxonomy, false, $lang ) : 0;
                 $selected_term_id = $valid && $mapped ? (int) $mapped : 0;
-                if ( $selected_term_id ) update_post_meta( $post_id, 'tour_origin_location_term', $selected_term_id );
+                if ( ! $selected_term_id || ! ( get_term( $selected_term_id, $taxonomy ) instanceof WP_Term ) ) {
+                    tk_tour_origin_sync_debug( 'unresolved origin translation requires review', [ 'post_id' => $post_id ] );
+                    return;
+                }
+                update_post_meta( $post_id, 'tour_origin_location_term', $selected_term_id );
             }
         }
 
