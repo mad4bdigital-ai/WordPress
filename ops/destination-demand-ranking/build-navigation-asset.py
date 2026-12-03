@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js'
 DIR = ROOT / 'wp-content/mu-plugins/mad4b-navigation-lazy-listings'
 NATIVE_DIR = ROOT / 'wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings'
+NATIVE_LOADER = ROOT / 'wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'
+BOOT_MARKER = "if (defined('MAD4B_NAVIGATION_LAZY_BOOTSTRAPPED')"
 LOADER = ROOT / 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
 CATALOG = ROOT / 'ops/company-code-release-v1/catalog/mad4b-release-components.json'
 COMPONENT = 'mad4b-navigation-lazy-immutable-v1'
@@ -37,11 +39,20 @@ def native_asset(write: bool = False) -> dict:
             raise ValueError('NATIVE_NAV_CONTENT_ADDRESS_COLLISION')
     if not target.is_file() or target.is_symlink() or target.read_bytes() != data:
         raise ValueError('NATIVE_NAV_ASSET_ABSENT_OR_STALE')
+    loader=NATIVE_LOADER.read_text()
+    pattern=r"private const ASSET_SHA256 = '[a-f0-9]{64}';"
+    pins=re.findall(pattern,loader)
+    if len(pins)!=1:raise ValueError('NATIVE_NAV_LOADER_PIN_INVALID')
+    desired="private const ASSET_SHA256 = '"+digest+"';"
+    if pins[0]!=desired:
+        if not write:raise ValueError('NATIVE_NAV_LOADER_SHA_MISMATCH')
+        NATIVE_LOADER.write_text(loader.replace(pins[0],desired))
     return {'code_sha256':digest,'asset':target.relative_to(ROOT).as_posix()}
 
 
 def validate(write: bool = False) -> dict:
     assert SOURCE.is_file() and LOADER.is_file()
+    native_asset(write=False)
     data = SOURCE.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     target = DIR / f'navigation.{digest[:12]}.js'
@@ -76,6 +87,16 @@ def validate(write: bool = False) -> dict:
         CATALOG.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + '\n')
     if items[0]['files'] != paths:
         raise ValueError('NAV_RELEASE_COMPONENT_NOT_PINNED_TO_LATEST_SHA')
+    # Legacy standalone code is a derived compatibility copy. Retain its
+    # original release membership while verifying exact native implementation.
+    native_source=NATIVE_LOADER.read_text()
+    legacy_source=LOADER.read_text()
+    if native_source.count(BOOT_MARKER)!=1 or legacy_source.count(BOOT_MARKER)!=1:
+        raise ValueError('NAV_LOADER_BOOT_MARKER_INVALID')
+    canonical= native_source[native_source.index(BOOT_MARKER):]
+    if legacy_source[legacy_source.index(BOOT_MARKER):]!=canonical:
+        if not write:raise ValueError('NAV_LEGACY_IMPLEMENTATION_DRIFT')
+        LOADER.write_text(legacy_source[:legacy_source.index(BOOT_MARKER)]+canonical)
     src = LOADER.read_text()
     if 'self::ASSET_SHA256' not in src or 'hash_equals($digest' not in src:
         raise ValueError('IMMUTABLE_LOADER_HASH_GUARD_ABSENT')

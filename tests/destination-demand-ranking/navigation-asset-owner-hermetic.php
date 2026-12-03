@@ -19,8 +19,8 @@ function fixture_write($path,$bytes){
 define('WP_PLUGIN_DIR',$fixture.'/plugins');
 function is_admin(){return false;}
 function jet_engine(){return null;}
-function add_action(...$args){}
-function add_filter(...$args){}
+function add_action(...$args){$GLOBALS['registrations'][]=$args;}
+function add_filter(...$args){$GLOBALS['registrations'][]=$args;}
 function do_action(...$args){$GLOBALS['events'][]=$args;}
 function content_url($path){return 'https://fixture.invalid/wp-content/'.ltrim($path,'/');}
 function plugins_url($path,$owner){return 'https://fixture.invalid/wp-content/plugins/'.basename(dirname($owner)).'/'.$path;}
@@ -34,6 +34,26 @@ $native=WP_PLUGIN_DIR.'/mad4b-platform/assets/navigation-lazy-listings/'.$filena
 $loader=$fixture.'/mu-plugins/mad4b-navigation-lazy-listings.php';
 fixture_write($loader,file_get_contents($root.'/wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'));
 fixture_write($legacy,$bytes);
+$mode=$argv[1]??'legacy';
+if($mode!=='legacy'){
+ $nativeOwner=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/navigation-lazy-listings.php';
+ fixture_write($nativeOwner,file_get_contents($root.'/wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'));
+ fixture_write($native,$bytes);
+ $GLOBALS['registrations']=[];$GLOBALS['enqueued']=[];$GLOBALS['events']=[];
+ if($mode==='mu-first'){require $loader;require_once $nativeOwner;}
+ elseif($mode==='native-first'){require $nativeOwner;require $loader;}
+ elseif($mode==='native-only'){require $nativeOwner;}
+ else throw new RuntimeException('unknown fixture mode');
+ ck((new ReflectionClass('MAD4B_Navigation_Lazy_Listings_V1'))->getFileName()===$nativeOwner,'native implementation owns class '.$mode);
+ ck(count($GLOBALS['registrations'])===3,'hooks registered exactly once '.$mode);
+ MAD4B_Navigation_Lazy_Listings_V1::enqueue();
+ ck(count($GLOBALS['enqueued'])===1&&str_contains($GLOBALS['enqueued'][0][1],'/plugins/mad4b-platform/'),'native URL '.$mode);
+ unlink($native);
+ $GLOBALS['enqueued']=[];
+ MAD4B_Navigation_Lazy_Listings_V1::enqueue();
+ ck($GLOBALS['enqueued']===[],'missing native asset cannot downgrade '.$mode);
+ exit(0);
+}
 require $loader;
 $GLOBALS['enqueued']=[];$GLOBALS['events']=[];
 MAD4B_Navigation_Lazy_Listings_V1::enqueue();

@@ -32,6 +32,7 @@ add_action('plugins_loaded', static function (): void {
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
 require_once __DIR__.'/modules/presentation/destination-continent-expansion.php';
 require_once __DIR__.'/modules/presentation/secondary-listing-delivery-guard.php';
+require_once __DIR__.'/modules/presentation/navigation-lazy-listings.php';
 // Preserve the existing early MU owner, but cover ordinary plugin deployments.
 add_action('plugins_loaded', static function (): void {
     if (!function_exists('jet_engine') || function_exists('mad4b_secondary_grid_lazy_eligible')) return;

@@ -5,8 +5,18 @@
  * Version: 1.2.1
  */
 defined('ABSPATH') || exit;
-if (defined('MAD4B_NAVIGATION_LAZY_BOOTSTRAPPED')) return;
+// Transitional standalone MU release: delegate to the shipped Platform owner
+// before declaring any compatibility implementation.
+$mad4b_navigation_owner=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/navigation-lazy-listings.php';
+if(file_exists($mad4b_navigation_owner)||is_link($mad4b_navigation_owner)){
+ if(is_file($mad4b_navigation_owner)&&is_readable($mad4b_navigation_owner)&&!is_link($mad4b_navigation_owner))require_once $mad4b_navigation_owner;
+ unset($mad4b_navigation_owner);
+ return;
+}
+unset($mad4b_navigation_owner);
+if (defined('MAD4B_NAVIGATION_LAZY_BOOTSTRAPPED') || class_exists('MAD4B_Navigation_Lazy_Listings_V1', false)) return;
 define('MAD4B_NAVIGATION_LAZY_BOOTSTRAPPED',true);
+if (!class_exists('MAD4B_Navigation_Lazy_Listings_V1', false)) {
 final class MAD4B_Navigation_Lazy_Listings_V1 {
  // Pinned to the immutable artifact by the source build step. A company
  // release consists only of this loader + its exact JS, no hidden MU assets.
@@ -49,7 +59,7 @@ final class MAD4B_Navigation_Lazy_Listings_V1 {
   $relative='assets/navigation-lazy-listings/'.$filename;
   $native=dirname($owner).'/'.$relative;
   $immutable=__DIR__.'/mad4b-navigation-lazy-listings/'.$filename;
-  if(file_exists($native)||is_link($native)) {
+  if(__DIR__===dirname($owner).'/modules/presentation'||file_exists($native)||is_link($native)) {
    if(!is_file($native)||!is_readable($native)||is_link($native)||
        !hash_equals($digest,(string)hash_file('sha256',$native))) {
     do_action('mad4b/navigation/immutable_asset_missing',$short);
@@ -76,3 +86,4 @@ final class MAD4B_Navigation_Lazy_Listings_V1 {
 add_filter('jet-engine/listing/grid/lazy-load/options',[MAD4B_Navigation_Lazy_Listings_V1::class,'signed_options'],20,2);
 add_action('wp_enqueue_scripts',[MAD4B_Navigation_Lazy_Listings_V1::class,'enqueue'],15);
 add_filter('script_loader_tag',[MAD4B_Navigation_Lazy_Listings_V1::class,'script_tag'],50,2);
+}

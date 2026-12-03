@@ -36,6 +36,8 @@ def main():
     assert 'jet-engine/listing/grid/lazy-load/options' in loader
     assert 'wp_enqueue_scripts' in loader
     assert not any((ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js').glob('navigation-listings.*.min.js'))
+    for mode in ('legacy','mu-first','native-first','native-only'):
+        subprocess.run(['php',str(Path(__file__).with_name('navigation-asset-owner-hermetic.php')),mode],check=True)
     print('NAV_IMMUTABLE_RELEASE_PASS',result['asset'],'registered',len(entries),'cached_url_sha',result['code_sha256'][:12])
 
 
