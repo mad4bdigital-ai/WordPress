@@ -265,4 +265,95 @@ if(str_starts_with($phase,'option-gen-')){
  }else throw new RuntimeException('Unknown option phase');
  $observer->close();return;
 }
+if(str_starts_with($phase,'option-outbox-')){
+ require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+ foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)
+  require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+ $c=MAD4B_Cache_Lifecycle_V1::class;$guard=MAD4B_SCP_Database_Transaction_Guard::class;
+ $capture=new ReflectionMethod($c,'capture_owned_option_generations');
+ $persist=new ReflectionMethod($c,'persist_owned_option_intents');
+ $name=new ReflectionMethod($c,'resource_generation_option');
+ $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+ $url='https://fixture.invalid/option-dependent/';$route=$c::key($url);
+ $url2='https://fixture.invalid/option-dependent-two/';$route2=$c::key($url2);
+ $scopes=['alloptions','notoptions',$single];
+ $state=static function()use($observer,$wpdb,$name,$scopes,$single,$c){
+  $out=['value'=>$observer->get_var($observer->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$single)),'heads'=>[]];
+  foreach($scopes as $key)$out['heads'][$key]=$observer->get_var($observer->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$name->invoke(null,$key,'options')));
+  $out['ledger']=$observer->get_var($observer->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$c::OPTION));
+  return $out;
+ };
+ if($phase==='option-outbox-seed'){
+  ck(add_option($c::OPTION,[],'','no'),'original ledger initialized');
+  foreach($scopes as $key)wp_cache_delete($key,'options');
+  ck(get_option($single)==='next-single'&&get_option($auto)==='old-auto'&&get_option($missing,'absent')==='absent','native unbound option scopes warmed before outbox writes');
+  $found=null;
+  foreach($scopes as $key){wp_cache_get($key,'options',true,$found);ck($found,'persistent scope warm '.$key);}
+  ck(wp_cache_set('fixture_outbox_control','unrelated','options',120),'unrelated cache control warmed');
+ }
+ if(in_array($phase,['option-outbox-seed','option-outbox-rollback','option-outbox-commit','option-outbox-supersede'],true)){
+  $original=$state();
+  $intent=$c::build_route_intents([in_array($phase,['option-outbox-commit','option-outbox-supersede'],true)?$url2:$url],'native_option_change');
+  $lease=$guard::begin('fixture_option_outbox',['outbox'],true);
+  ck(is_array($lease),'original guard owns option outbox fixture');
+  try{
+   $locked=$wpdb->get_row($wpdb->prepare("SELECT option_id,option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$single),ARRAY_A);
+   ck((int)$locked['option_id']>0&&$locked['option_value']===$original['value'],'exact option source locked');
+   $before=$capture->invoke(null,$lease,$single);
+   ck(is_array($before)&&count($before)===3,'complete generation preimage captured');
+   $bad=$intent; $bad[array_key_first($bad)]['reason']='unqualified';
+   ck(!$persist->invoke(null,$lease,$bad,$single,$before)&&$capture->invoke(null,$lease,$single)===$before,'invalid route plan refused before generation changes');
+   $next=$phase==='option-outbox-seed'?'outbox-one':($phase==='option-outbox-supersede'?'outbox-three':'outbox-two');
+   ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_id=%d AND BINARY option_value=BINARY %s",$next,$locked['option_id'],$original['value']))===1,'exact fixture option updated');
+   ck($persist->invoke(null,$lease,$intent,$single,$before),'shared ledger participant persists all three object intents');
+   ck($state()===$original,'independent connection sees neither source heads nor ledger before commit');
+   if($phase==='option-outbox-rollback'){
+    ck($guard::rollback($lease)===true&&$state()===$original,'rollback restores source all heads and ledger bytes');
+   }else{
+    ck($guard::commit($lease)===true,'source heads and ledger committed together');
+    $now=$state();$ledger=unserialize($now['ledger'],['allowed_classes'=>false]);
+    ck($now['value']===$next,'independent committed source value');
+    foreach($scopes as $key){
+     $object='object:options:'.hash('sha256',$key);$r=$ledger[$object]??[];
+     ck($now['heads'][$key]!==$original['heads'][$key]&&($r['group']??null)==='options'&&($r['key']??null)===$key&&$r['state']==='OBJECT_INVALIDATION_PENDING'&&$r['generation']===$now['heads'][$key],'committed typed object intent and head '.$key);
+     if(in_array($phase,['option-outbox-commit','option-outbox-supersede'],true)){
+      $routes=[$route,$route2];sort($routes,SORT_STRING);
+      $old=unserialize($original['ledger'],['allowed_classes'=>false])[$object];
+      ck($r['route_keys']===$routes&&$r['revision']!==$old['revision'],'superseded object retains both route fences '.$key);
+      if($phase==='option-outbox-supersede')ck($old['state']==='OBJECT_INVALIDATION_PENDING'&&$old['generation']!==$r['generation']&&$r['superseded_revision']===$old['revision']&&$r['superseded_intent_sha256']===hash('sha256',serialize($old)),'new generation binds superseded pending revision '.$key);
+
+     }
+    }
+   }
+  }catch(Throwable $e){if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$guard::rollback($lease);throw $e;}
+ }elseif($phase==='option-outbox-observe'){
+  $now=$state();$ledger=$c::read_route_ledger();
+  ck($now['value']==='outbox-two'&&count($ledger)===5,'fresh process recovers three object and two route intents');
+  $calls=[];add_action('litespeed_purge_url',static function($u)use(&$calls){$calls[]=$u;});
+  $out=$c::recover_ready_delivery();
+  ck($out['object_cache_observation']['deferred_typed']===3&&$out['object_cache_observation']['pending']===3,'legacy worker holds unqualified option objects');
+  ck($out['returned']===0&&$calls===[]&&$c::read_route_ledger()===$ledger,'both dependent routes remain fenced without cache dispatch');
+  $other='https://fixture.invalid/option-unrelated/';
+  ck($c::queue_urls([$other])===[$other]&&$calls===[$other],'unrelated route remains deliverable');
+ }elseif(in_array($phase,['option-outbox-outage','option-outbox-recover','option-outbox-verify','option-outbox-reject'],true)){
+  // Current runtime intentionally defers typed object delivery. Do not
+  // revive the historical unqualified deletion/readback implementation.
+  $prior=$c::read_route_ledger();$physical=$state();
+  $expected=$phase==='option-outbox-reject'?'outbox-three':'outbox-two';
+  ck($physical['value']===$expected,'committed option value preserved');
+  if($phase==='option-outbox-outage')ck(!file_exists('/fixture-socket/memcached.sock'),'disposable backend unavailable');
+  else ck(file_exists('/fixture-socket/memcached.sock'),'disposable backend restored');
+  $calls=[];add_action('litespeed_purge_url',static function($u)use(&$calls){$calls[]=$u;});
+  $result=$c::recover_ready_delivery();
+  $obs=$result['object_cache_observation'];
+  ck($obs['deferred_typed']===3&&$obs['pending']===3&&$obs['observed_absent']===0&&!$obs['provider_receipt_verified'],'unqualified typed recovery retains all revisions');
+  ck($result['returned']===0&&$calls===[]&&$c::read_route_ledger()===$prior,'dependent routes remain fenced without dispatch');
+  ck($state()===$physical,'recovery does not replay or alter committed source heads or ledger');
+  if($phase!=='option-outbox-outage'){
+   $found=null;ck(wp_cache_get($single,'options',true,$found)==='next-single'&&$found,'unqualified recovery does not evict stale preimage');
+   ck(wp_cache_get('fixture_outbox_control','options',true,$found)==='unrelated'&&$found,'unrelated cache entry preserved');
+  }
+ }else throw new RuntimeException('Unknown option outbox phase');
+ $observer->close();return;
+}
 throw new RuntimeException('UNKNOWN_STORAGE_PARITY_PHASE');

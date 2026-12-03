@@ -140,7 +140,7 @@ for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-sock
 test -S "$t/socket/redis.sock"
 fi
 phases="seed warm change verify"
-if [ "$provider" = memcached-storage-parity ]; then phases="seed warm native-write native-verify sql-write stale-verify evict verify restore final term-gen-seed term-gen-rollback term-gen-commit term-gen-observe option-gen-seed option-gen-rollback option-gen-commit option-gen-observe"; fi
+if [ "$provider" = memcached-storage-parity ]; then phases="seed warm native-write native-verify sql-write stale-verify evict verify restore final term-gen-seed term-gen-rollback term-gen-commit term-gen-observe option-gen-seed option-gen-rollback option-gen-commit option-gen-observe option-outbox-seed option-outbox-rollback option-outbox-commit option-outbox-observe option-outbox-outage option-outbox-recover option-outbox-verify option-outbox-supersede option-outbox-reject"; fi
 if [ "$provider" = core-cas ]; then phases="seed reject commit observe"; fi
 if [ "$provider" = redis-cas-hold ]; then phases="seed shared-hold shared-observe"; fi
 if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
@@ -151,7 +151,11 @@ if [ "$provider" = native-generation-race ] || [ "$provider" = memcached-generat
 if [ "$provider" = native-absence ] || [ "$provider" = native-absence-unqualified ]; then phases="seed warm absent outage recover"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
-  if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then
+  if [ "$phase" = option-outbox-outage ]; then
+    mv "$t/socket/memcached.sock" "$t/socket/memcached.offline.sock"
+  elif [ "$phase" = option-outbox-recover ]; then
+    mv "$t/socket/memcached.offline.sock" "$t/socket/memcached.sock"
+  elif [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then
     # Hide only the disposable socket; keep Redis and old cached entries alive.
     mv "$t/socket/redis.sock" "$t/socket/redis.offline.sock"
   elif [ "$phase" = recover ] || [ "$phase" = delivery-apply ]; then
