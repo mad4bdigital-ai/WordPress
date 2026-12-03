@@ -199,27 +199,45 @@ if(str_starts_with($mode,'pickup-')){
  exit($pass?0:2);
 }
 
-if(!in_array($mode,['commerce','presentation','presentation_unadmitted','disabled','presentation_portable','presentation_unadmitted_portable','presentation_partial_legacy','presentation_partial'],true))exit(3);
+if(!in_array($mode,['commerce','presentation','presentation_unadmitted','disabled','presentation_portable','presentation_unadmitted_portable','presentation_partial_legacy','presentation_partial','presentation_native_with_unused_legacy'],true))exit(3);
 define('ABSPATH','/');
 $plugin=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';
 $portable=str_ends_with($mode,'_portable');
-$partial=in_array($mode,['presentation_partial_legacy','presentation_partial'],true);
+$legacyPartial=in_array($mode,['presentation_partial_legacy','presentation_native_with_unused_legacy'],true);
+$nativePartial=$mode==='presentation_partial';
 $fixture=null;
-if($portable||$partial){
+if($portable||$legacyPartial||$nativePartial){
  $fixture=sys_get_temp_dir().'/mad4b-form6-loader-'.bin2hex(random_bytes(8));
  if(!mkdir($fixture,0700))throw new RuntimeException('fixture directory');
- register_shutdown_function(static function()use($fixture,$partial){
-  if($partial){
-   unlink($fixture.'/shared-product-core/pricing/taxonomy-pricing-context.php');
-   rmdir($fixture.'/shared-product-core/pricing');rmdir($fixture.'/shared-product-core');
-  }
-  rmdir($fixture);
- });
- if($partial){
+ $cleanup=static function(string $dir):void{
+  $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+  foreach($iterator as $entry){if($entry->isDir()&&!$entry->isLink())rmdir($entry->getPathname());else unlink($entry->getPathname());}
+  rmdir($dir);
+ };
+ register_shutdown_function(static function()use($fixture,$cleanup){$cleanup($fixture);});
+ if($legacyPartial){
   mkdir($fixture.'/shared-product-core/pricing',0700,true);
-  file_put_contents($fixture.'/shared-product-core/pricing/taxonomy-pricing-context.php','<?php throw new RuntimeException("partial tree loaded");');
+  $legacyFile=$fixture.'/shared-product-core/pricing/taxonomy-pricing-context.php';
+  if($mode==='presentation_partial_legacy'){
+   // Actual loaded alternate owner, not merely an unused file on disk.
+   if(!copy($plugin.'/legacy-mu-tree/shared-product-core/pricing/taxonomy-pricing-context.php',$legacyFile))throw new RuntimeException('copy fixture');
+   require_once $legacyFile;
+  }else{
+   file_put_contents($legacyFile,'<?php throw new RuntimeException("unused legacy source loaded");');
+  }
  }
- define('WPMU_PLUGIN_DIR',$fixture);
+ if($nativePartial){
+  // Keep a complete legacy tree available, but place the unmodified bootstrap
+  // and resolver in a disposable incomplete native installation.
+  define('WPMU_PLUGIN_DIR',$plugin.'/legacy-mu-tree');
+  $original=$plugin;$plugin=$fixture.'/native';
+  mkdir($plugin.'/modules/presentation',0700,true);
+  mkdir($plugin.'/legacy-mu-tree/shared-product-core/pricing',0700,true);
+  foreach(['company-booking-v2-readonly-bootstrap-v1.php','company-runtime-capability-contract-v1.php'] as $file){
+   if(!copy($original.'/modules/presentation/'.$file,$plugin.'/modules/presentation/'.$file))throw new RuntimeException('copy fixture');
+  }
+  file_put_contents($plugin.'/legacy-mu-tree/shared-product-core/pricing/taxonomy-pricing-context.php','<?php throw new RuntimeException("incomplete native source loaded");');
+ }else define('WPMU_PLUGIN_DIR',$fixture);
 }else define('WPMU_PLUGIN_DIR',$plugin.'/legacy-mu-tree');
 if($mode==='commerce')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 if(str_starts_with($mode,'presentation'))define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
@@ -239,15 +257,15 @@ if($mode==='commerce'){
  require_once WPMU_PLUGIN_DIR.'/shared-product-core/pricing/booking-configuration-v2.php';
  require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/woocommerce-booking-configuration.php';
 }
-$expected=in_array($mode,['commerce','presentation','presentation_portable'],true);
-$previewExpected=in_array($mode,['presentation','presentation_portable'],true);
+$expected=in_array($mode,['commerce','presentation','presentation_portable','presentation_native_with_unused_legacy'],true);
+$previewExpected=in_array($mode,['presentation','presentation_portable','presentation_native_with_unused_legacy'],true);
 $declared=function_exists('shared_product_booking_v2_preview')
  &&function_exists('shared_product_booking_configuration_quote')
  &&(!$previewExpected||function_exists('shared_presentation_form6_price_quote'));
 $wooHooks=array_values(array_filter($GLOBALS['hook_names'],static fn($name)=>str_starts_with($name,'woocommerce_')));
 $readOnly=defined('MAD4B_BOOKING_V2_READONLY_ENABLED')&&MAD4B_BOOKING_V2_READONLY_ENABLED===true;
 $pass=$declared===$expected && $readOnly===$previewExpected && ($mode==='commerce'?count($wooHooks)>=4:count($wooHooks)===0);
-if($mode==='presentation_portable'){
+if(in_array($mode,['presentation_portable','presentation_native_with_unused_legacy'],true)){
  $pass=$pass && realpath((new ReflectionFunction('shared_form6_dates_equal_v1'))->getFileName())===
  realpath($plugin.'/legacy-mu-tree/shared-product-core/adapters/presentation-form6-date-normalization-v1.php');
 }
