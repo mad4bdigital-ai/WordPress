@@ -1,12 +1,13 @@
 <?php
 /** Add reversible, client-side selection to authored Elementor listing items. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/listing-selection-assets.php';
 add_action('wp_enqueue_scripts',static function(){
  if(!is_singular())return;
- $base=content_url('mu-plugins/listing-option-selection-assets/');
- $dir=WPMU_PLUGIN_DIR.'/listing-option-selection-assets/';
- wp_enqueue_style('listing-option-selection',$base.'options.css',[],(string)filemtime($dir.'options.css'));
- wp_enqueue_script('listing-option-selection',$base.'options.js',[],(string)filemtime($dir.'options.js'),true);
+ $assets=mad4b_listing_selection_assets('listing');
+ if(!$assets)return;
+ wp_enqueue_style('listing-option-selection',$assets['css']['url'],[],$assets['css']['version']);
+ wp_enqueue_script('listing-option-selection',$assets['js']['url'],[],$assets['js']['version'],true);
 });
 
 /** Project the canonical accommodation plan onto an authored native hotel grid. */
