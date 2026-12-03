@@ -102,7 +102,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			);
 		}
 		$write_snapshot = self::write_snapshot( $plan );
-		$write_contracts = self::write_contract_fingerprint();
+		$write_contracts = self::write_contract_fingerprint( $contract_members );
 		if ( '' === $write_contracts ) return new WP_Error( 'mad4b_post_update_continuation_contract_unavailable', 'Exact write contracts must be observed before preparing update continuation.' );
 		$update_plan_sha256 = strtolower( trim( (string) $update_plan_sha256 ) );
 		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/', $update_plan_sha256 ) ) {
@@ -157,6 +157,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'actor' => $actor,
 			'write_snapshot' => $write_snapshot,
 			'write_contract_fingerprint' => $write_contracts,
+			'write_contract_members' => $contract_members,
 			'transport_snapshot' => $transport,
 			'previous_binding' => $previous_binding,
 			'authority_delta' => 'zero_required',
@@ -258,7 +259,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			|| ! MAD4B_SCP_Staging_Write_Authority::effective() ) return new WP_Error( 'mad4b_authority_baseline_current_authority_required', 'A healthy exact candidate and unchanged grant inventory are required.' );
 		$actor = self::capture_actor();
 		$transport = self::transport_snapshot();
-		$contracts = self::write_contract_fingerprint();
+		$contracts = self::write_contract_fingerprint( $contract_members );
 		if ( empty( $transport['inventory_ready'] ) || '' === $contracts ) return new WP_Error( 'mad4b_authority_baseline_contract_unavailable', 'Exact transport and write contracts must be available.' );
 		if ( empty( $actor['oauth_attribution_complete'] ) ) {
 			$completed = self::read_permit();
@@ -296,7 +297,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$baseline = array( 'contract' => self::BASELINE_CONTRACT, 'approved_grants' => $approved_grants,
 			'site' => array( 'site_uuid' => strtolower( MAD4B_SCP_Site_Profile::site_uuid() ), 'origin' => untrailingslashit( MAD4B_SCP_Site_Profile::current_origin() ), 'environment' => 'staging', 'profile_revision' => MAD4B_SCP_Site_Profile::revision(), 'profile_digest' => MAD4B_SCP_Site_Profile::profile_digest() ),
 			'actor' => $actor, 'previous_binding' => self::bounded_binding( $binding ), 'write_snapshot' => $snapshot, 'transport_snapshot' => $transport,
-			'write_contract_fingerprint' => $contracts, 'captured_at' => time(), 'expires_at' => time() + self::BASELINE_TTL, 'authorizing' => false );
+			'write_contract_fingerprint' => $contracts, 'write_contract_members' => $contract_members, 'captured_at' => time(), 'expires_at' => time() + self::BASELINE_TTL, 'authorizing' => false );
 		$baseline['seal'] = self::baseline_seal( $baseline );
 		$audit = self::audit( 'baseline-observed', array(), array( 'baseline_digest' => self::digest( $baseline ), 'previous_binding' => $baseline['previous_binding'], 'authorizing' => false ) );
 		if ( is_wp_error( $audit ) ) return $audit;
@@ -325,7 +326,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'state' => 'pending_convergence', 'classification' => self::CLASS_ZERO, 'classification_reasons' => array(), 'channel' => 'observed_manual_replacement',
 			'target_identity' => $target, 'release' => $release, 'site' => $baseline['site'], 'actor' => $baseline['actor'],
 			'previous_binding' => $baseline['previous_binding'], 'write_snapshot' => $baseline['write_snapshot'], 'transport_snapshot' => $baseline['transport_snapshot'],
-			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'baseline_digest' => self::digest( $baseline ),
+			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'write_contract_members' => $baseline['write_contract_members'] ?? null, 'baseline_digest' => self::digest( $baseline ),
 			'authority_delta' => 'zero_required', 'mutation_class' => 'candidate_binding_only', 'production_allowed' => false, 'breakglass_allowed' => false,
 			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL );
 		$permit['update_plan_sha256'] = self::digest( array( 'target' => $target, 'baseline_digest' => $permit['baseline_digest'] ) );
@@ -435,8 +436,10 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'write_snapshot' => $baseline['write_snapshot'],
 			'transport_snapshot' => $baseline['transport_snapshot'],
 			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
+			'write_contract_members' => $baseline['write_contract_members'] ?? null,
 		);
 		$delta = self::classify_current_delta( $preview );
+		$result['write_contract_delta'] = $delta['write_contract_delta'];
 		$result['classification'] = isset( $delta['classification'] ) ? (string) $delta['classification'] : self::CLASS_HARD;
 		$result['reasons'] = isset( $delta['reasons'] ) && is_array( $delta['reasons'] )
 			? array_values( array_unique( array_map( 'sanitize_key', $delta['reasons'] ) ) )
@@ -475,7 +478,8 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			&& $baseline['expires_at'] - $baseline['captured_at'] <= self::BASELINE_TTL && hash_equals( self::baseline_seal( $baseline ), (string) $baseline['seal'] );
 	}
 
-	private static function write_contract_fingerprint() {
+	private static function write_contract_fingerprint( &$members = null ) {
+		$members = null;
 		if ( ! function_exists( 'wp_get_ability' ) || ! method_exists( 'MAD4B_SCP_Staging_Write_Authority', 'write_tools' ) ) return '';
 		$contracts = array();
 		try {
@@ -492,8 +496,40 @@ final class MAD4B_SCP_Post_Update_Continuation {
 				unset( $mcp['label'], $mcp['description'] );
 				$contracts[ $name ] = array( 'input' => $ability->get_input_schema(), 'output' => $ability->get_output_schema(), 'annotations' => $meta['annotations'] ?? array(), 'governance' => $mcp );
 			}
-			return empty( $contracts ) ? '' : self::digest( $contracts );
+			if ( empty( $contracts ) ) return '';
+			$aggregate = self::digest( $contracts );
+			if ( '' === $aggregate ) return '';
+			$observed = array();
+			foreach ( $contracts as $name => $contract ) {
+				$hash = self::digest( $contract );
+				if ( '' === $hash ) return '';
+				$observed[$name] = $hash;
+			}
+			ksort( $observed, SORT_STRING );
+			$members = $observed;
+			return $aggregate;
 		} catch ( Throwable $error ) { return ''; }
+	}
+
+	/** Per-ability evidence is diagnostic only; legacy aggregate-only records remain valid. */
+	private static function write_contract_delta( $before, $after ) {
+		$result = array( 'state' => 'not_observed', 'added' => array(), 'removed' => array(), 'changed' => array(), 'unchanged_count' => null, 'authorizing' => false );
+		foreach ( array( $before, $after ) as $members ) {
+			if ( ! is_array( $members ) || empty( $members ) ) return $result;
+			foreach ( $members as $name => $hash ) {
+				if ( ! is_string( $name ) || '' === $name || ! is_string( $hash ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $hash ) ) return $result;
+			}
+		}
+		$result['state'] = 'observed';
+		$result['unchanged_count'] = 0;
+		foreach ( $before as $name => $hash ) {
+			if ( ! isset( $after[$name] ) ) $result['removed'][] = $name;
+			elseif ( ! hash_equals( $hash, $after[$name] ) ) $result['changed'][] = $name;
+			else ++$result['unchanged_count'];
+		}
+		foreach ( $after as $name => $hash ) if ( ! isset( $before[$name] ) ) $result['added'][] = $name;
+		foreach ( array( 'added', 'removed', 'changed' ) as $key ) sort( $result[$key], SORT_STRING );
+		return $result;
 	}
 
 	public static function evaluate_and_rebind( $lease_token = '' ) {
@@ -632,7 +668,8 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		// Read the registered contracts once per classification. Distinguish
 		// missing evidence from a proven change; neither admits continuation.
 		$previous_contracts = $permit['write_contract_fingerprint'] ?? '';
-		$current_contracts = self::write_contract_fingerprint();
+		$current_contracts = self::write_contract_fingerprint( $current_members );
+		$contract_delta = self::write_contract_delta( $permit['write_contract_members'] ?? null, $current_members );
 		if ( ! is_string( $previous_contracts ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $previous_contracts )
 			|| ! is_string( $current_contracts ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $current_contracts ) ) {
 			$review[] = 'write_contract_evidence_unavailable';
@@ -708,6 +745,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'classification' => $classification,
 			'reasons' => array_values( array_unique( $reasons ) ),
 			'current_identity' => $current_identity,
+			'write_contract_delta' => $contract_delta,
 			'transport_snapshot' => $transport,
 			'write_snapshot' => isset( $post ) ? $post : array(),
 		);
