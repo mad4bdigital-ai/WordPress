@@ -37,6 +37,10 @@ namespace {
     $a->fields=['field_a','field_c'];[, $rows]=inspect($fn);ck($rows[0]['selector']['binding_observation']['fields_sha256']!==$o['fields_sha256'],'Field-set drift detected');
     $a->fields=['field_a','field_a'];[, $rows]=inspect($fn);ck($rows[0]['selector']['binding_observation']['state']==='FIELD_DECLARATION_UNCONFIRMED','Duplicate fields not accepted');
     $a->fields=['object_ID'];[, $rows]=inspect($fn);ck($rows[0]['selector']['binding_observation']['state']==='FIELD_DECLARATION_UNCONFIRMED','Reserved column excluded');
+    foreach([[], ['field_a', 7], ['field-a'], [str_repeat('a',65)], array_map(static function($n){return 'field_'.$n;},range(1,199))] as $invalid){
+        $a->fields=$invalid;[, $rows]=inspect($fn);$ob=$rows[0]['selector']['binding_observation'];
+        ck($ob['state']==='FIELD_DECLARATION_UNCONFIRMED'&&$ob['field_count']===null&&$ob['fields_sha256']===null&&!$ob['authorizing'],'Malformed or over-budget field declaration remains unconfirmed');
+    }
     $a->fields=['field_a'];hooks(null,[$a]);[, $rows]=inspect($fn);ck($rows[0]['selector']['binding_observation']['state']==='READ_WRITE_OWNER_UNCONFIRMED','Update-only candidate preserved but not matched');
     hooks([$b],[$a]);[, $rows]=inspect($fn);ck($rows[0]['selector']['binding_observation']['state']==='READ_WRITE_OWNER_UNCONFIRMED','Different read/write owners not matched');
     hooks([$a,$b],[$a]);[, $rows]=inspect($fn);ck($rows[0]['selector']['binding_observation']['state']==='READ_WRITE_OWNER_UNCONFIRMED','Ambiguous read owner not matched');

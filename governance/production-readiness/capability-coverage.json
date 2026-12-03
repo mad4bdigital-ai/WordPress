@@ -31930,6 +31930,24 @@
       ],
       "review_rationale": "Reviewed source delta: exact continuation digest preflight before provider discovery, independent complete inventory re-observation for large families, native registry and post-backed membership comparison, and advisory custom table cache-key candidates bound to reviewed provider source and field parity. Cache key observation does not certify eviction coverage or commit evidence. Existing custom metadata write requirements retain core shadow and post identity locks and repeatable-read minimum; WooCommerce source matching remains pinned.",
       "execution_note": "CI artifact 15680477761 records resource-registry-projection-hermetic.php PASS on b399f8b943b5043dad72a0392429a8123c2d5ef6; its source and fixture blobs match the current candidate. Additional custom metadata owner fixture is linked for execution, but its result and full live storage behavior are not asserted here."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-source-resolution.php",
+      "source_blob_sha": "413dde58f2ccfa26f9d6641cd685ea5a53384379",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; no site or release Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing native storage and cache dependency controls; no invalidation authority.",
+      "review_rationale": "Exact source delta preserves unreadable owner definitions in the native owner index, rejects missing or malformed IDs, distinguishes absent from unobserved definitions, and excludes structural non-field repeaters. Cache-query fixture passed duplicate owner ambiguity, unreadable versus empty definition, invalid ID and field object type cases. Observation remains advisory."
     }
   ],
   "code_change_rules": {
