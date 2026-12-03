@@ -50,5 +50,70 @@ class PluginReleaseGateTests(unittest.TestCase):
         with patch.object(module,"changed_plugins",return_value=["old"]), patch.object(module,"version",side_effect=[("1.0.0","a.php"),("1.0.1","a.php")]), patch.object(module,"legacy_compatibility",return_value={"state":"legacy_compatibility_only"}):
             self.assertFalse(module.assess("base","head")["passed"])
 
+    def test_sync_owned_versions_not_dependencies(self):
+        before = "define('DFSB_VERSION', '1.0.0');\ndefine('DFSB_ASSET_VERSION', '1.0.0');\ndefine('OTHER_VERSION', '9.1.0');\n"
+        after = before.replace("DFSB_VERSION', '1.0.0","DFSB_VERSION', '1.0.1")
+        result = module.synchronize_release_text(before,after,"1.0.0","1.0.1","1.0.1",module.ENTRY_RELEASE)
+        self.assertIn("DFSB_ASSET_VERSION', '1.0.1",result)
+        self.assertIn("OTHER_VERSION', '9.1.0",result)
+        self.assertEqual(module.synchronize_release_text(before,result,"1.0.0","1.0.1","1.0.1",module.ENTRY_RELEASE),result)
+
+    def test_sync_class_version_and_explicit_labels(self):
+        for pattern,text,expected in (
+            (module.ENTRY_RELEASE," public const VERSION='1.0.0';"," public const VERSION='1.0.1';"),
+            (module.BUILD_RELEASE,"release=1.0.0\ncontract=fixture","release=1.0.1\ncontract=fixture"),
+            (module.README_RELEASE,"Current plugin version: **1.0.0**.\nHistorical 1.0.0","Current plugin version: **1.0.1**.\nHistorical 1.0.0"),
+            (module.README_RELEASE,"The current numeric source candidate `1.0.0` is reviewed.","The current numeric source candidate `1.0.1` is reviewed.")):
+            self.assertEqual(module.synchronize_release_text(text,text,"1.0.0","1.0.0","1.0.1",pattern),expected)
+
+    def test_duplicate_release_metadata_rejected(self):
+        with self.assertRaisesRegex(ValueError,"ambiguous release declaration"):
+            module.synchronize_release_text("","release=1.0.0\nrelease=1.0.1","1.0.0","1.0.1","1.0.1",module.BUILD_RELEASE)
+
+    def test_real_git_asset_only_change_and_idempotent_sync(self):
+        import subprocess, sys, tempfile
+        gate = pathlib.Path(__file__).with_name("plugin_release_gate.py").resolve()
+        sync = gate.with_name("plugin_auto_version.py")
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args, check=True):
+                return subprocess.run(args,cwd=root,check=check,text=True,capture_output=True)
+            run("git","init","-q")
+            run("git","config","user.name","Release fixture")
+            run("git","config","user.email","release-fixture@example.invalid")
+            plugin=root/"wp-content/plugins/demo"
+            plugin.mkdir(parents=True)
+            main=plugin/"demo.php"
+            main.write_text("<?php\n/**\n * Plugin Name: Demo\n * Version: 1.0.0\n */\ndefine('DEMO_VERSION', '1.0.0');\ndefine('DEMO_ASSET_VERSION', '1.0.0');\ndefine('DEPENDENCY_VERSION', '9.0.0');\n")
+            readme=plugin/"README.md"
+            readme.write_text("Current plugin version: **1.0.0**.\nHistorical 1.0.0\n")
+            build=plugin/"MAD4B-RUNTIME-BUILD.txt"
+            build.write_text("release=1.0.0\ncontract=fixture\n")
+            asset=plugin/"asset.js"
+            asset.write_text("const value = 1;\n")
+            run("git","add",".");run("git","commit","-qm","base")
+            base=run("git","rev-parse","HEAD").stdout.strip()
+            asset.write_text("const value = 2;\n")
+            run("git","add",".");run("git","commit","-qm","asset")
+            original=main.read_text()
+            self.assertNotEqual(run(sys.executable,str(sync),"--base",base,"--check",check=False).returncode,0)
+            self.assertEqual(main.read_text(),original)
+            run(sys.executable,str(sync),"--base",base,"--apply")
+            self.assertIn("Version: 1.0.1",main.read_text())
+            self.assertIn("DEMO_ASSET_VERSION', '1.0.1",main.read_text())
+            self.assertIn("DEMO_VERSION', '1.0.1",main.read_text())
+            self.assertIn("DEPENDENCY_VERSION', '9.0.0",main.read_text())
+            self.assertIn("Historical 1.0.0",readme.read_text())
+            self.assertIn("Current plugin version: **1.0.1**.",readme.read_text())
+            self.assertEqual(build.read_text(),"release=1.0.1\ncontract=fixture\n")
+            run(sys.executable,str(sync),"--base",base,"--check")
+            run("git","add",".");run("git","commit","-qm","sync")
+            run(sys.executable,str(gate),"--base",base,"--head","HEAD","--output",str(root/"manifest.json"))
+            self.assertTrue(json.loads((root/"manifest.json").read_text())["passed"])
+            main.write_text(main.read_text().replace("DEMO_ASSET_VERSION', '1.0.1","DEMO_ASSET_VERSION', '1.0.0"))
+            run("git","add",str(main));run("git","commit","-qm","drift")
+            self.assertNotEqual(run(sys.executable,str(gate),"--base",base,"--head","HEAD","--output",str(root/"manifest.json"),check=False).returncode,0)
+            self.assertTrue(any("release metadata out of sync" in x for x in json.loads((root/"manifest.json").read_text())["failures"]))
+
 if __name__ == "__main__":
     unittest.main()
