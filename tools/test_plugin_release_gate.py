@@ -151,5 +151,46 @@ class PluginReleaseGateTests(unittest.TestCase):
             sync_run("--check")
             self.assertEqual(run("git","rev-parse","HEAD").stdout.strip(),base)
 
+    def test_tracked_precommit_hook_rejects_and_accepts_staged_candidate(self):
+        import shutil, subprocess, sys, tempfile
+        source = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args, check=True):
+                return subprocess.run(args,cwd=root,check=check,text=True,capture_output=True)
+            run("git","init","-q")
+            run("git","config","user.name","Release fixture")
+            run("git","config","user.email","release-fixture@example.invalid")
+            plugin=root/"wp-content/plugins/demo"
+            plugin.mkdir(parents=True)
+            main=plugin/"demo.php"
+            main.write_text("<?php\n/**\n * Plugin Name: Demo\n * Version: 1.0.0\n */\ndefine('DEMO_VERSION', '1.0.0');\n")
+            asset=plugin/"asset.js"
+            asset.write_text("const value = 1;\n")
+            (root/"tools").mkdir()
+            for name in ("plugin_auto_version.py","plugin_release_gate.py"):
+                shutil.copy2(source/"tools"/name,root/"tools"/name)
+            (root/".githooks").mkdir()
+            shutil.copy2(source/".githooks/pre-commit",root/".githooks/pre-commit")
+            run("git","add",".");run("git","commit","-qm","base")
+            base=run("git","rev-parse","HEAD").stdout.strip()
+            run("git","config","core.hooksPath",".githooks")
+            asset.write_text("const value = 2;\n")
+            run("git","add",str(asset))
+            missing=run("git","commit","-qm","asset",check=False)
+            self.assertNotEqual(missing.returncode,0)
+            self.assertIn("origin/master",missing.stderr)
+            run("git","update-ref","refs/remotes/origin/master",base)
+            rejected=run("git","commit","-qm","asset",check=False)
+            self.assertNotEqual(rejected.returncode,0)
+            self.assertIn("synchronization required",rejected.stderr)
+            self.assertEqual(run("git","rev-parse","HEAD").stdout.strip(),base)
+            self.assertIn("Version: 1.0.0",main.read_text())
+            run(sys.executable,"tools/plugin_auto_version.py","--base","refs/remotes/origin/master","--staged","--apply")
+            run("git","add",str(main))
+            run("git","commit","-qm","asset and release metadata")
+            self.assertNotEqual(run("git","rev-parse","HEAD").stdout.strip(),base)
+            self.assertIn("Version: 1.0.1",main.read_text())
+
 if __name__ == "__main__":
     unittest.main()
