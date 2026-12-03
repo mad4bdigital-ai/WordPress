@@ -121,17 +121,18 @@
    var seq=0;
    var onChange=function(){
     var value=field.value;
+    var token=++seq;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(value)){field.dataset.programEligibility='unknown';return;}
-    var token=++seq;field.dataset.programEligibility='checking';
+    field.dataset.programEligibility='checking';
     decision(value,{source:'direct',intent:'quote'}).then(function(result){
-     if(token!==seq||!field.isConnected)return;
+     if(token!==seq||!field.isConnected||field.value!==value)return;
      var status=result?.booking_eligibility?.status||'unknown';
      field.dataset.programEligibility=status;
      field.dispatchEvent(new CustomEvent('shared-product-jetform-date-decision',{bubbles:true,detail:{
       tourId:config.tourId,status:status,decision:result
      }}));
     }).catch(function(){
-     if(token===seq&&field.isConnected)field.dataset.programEligibility='unknown';
+     if(token===seq&&field.isConnected&&field.value===value)field.dataset.programEligibility='unknown';
     });
    };
    field.addEventListener('change',onChange);
