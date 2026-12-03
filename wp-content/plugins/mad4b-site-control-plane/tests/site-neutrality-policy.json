@@ -337,12 +337,6 @@
       ],
       "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
     },
-    "includes/class-mad4b-scp-provider-field-intelligence.php": {
-      "models": [
-        "tours-and-activities"
-      ],
-      "rationale": "Reviewed tourism-domain module or optional provider adapter, not a global site-type default. A user still needs the enrolled Site Profile and the exact WordPress/Ability operation permissions."
-    },
     "includes/class-mad4b-scp-research-task-bridge.php": {
       "models": [
         "tours-and-activities"
