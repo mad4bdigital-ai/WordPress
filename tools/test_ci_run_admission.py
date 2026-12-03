@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Pure fixture tests: no GitHub calls, no mutation or release authority."""
 import importlib.util
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+from unittest.mock import patch
 from pathlib import Path
 import unittest
 
@@ -62,6 +69,60 @@ class AdmissionTests(unittest.TestCase):
         row, = self.report([run(), run(status="queued", conclusion=None, attempt=2)])
         self.assertEqual(row["run_attempt"], 2)
         self.assertEqual(row["state"], "ACTIVE")
+
+class CollectorIntegrationTests(unittest.TestCase):
+    def test_only_scoped_runs_and_real_jobs_are_reported(self):
+        sha = "a" * 40
+        def scoped(rid, **changes):
+            row = run(rid)
+            row.update({"head_sha": sha, "head_branch": "feature",
+                        "pull_requests": [{"number": 12}]})
+            row.update(changes)
+            return row
+
+        rows = [
+            scoped(10),
+            scoped(11, path=".github/workflows/other.yml"),
+            scoped(12, pull_requests=[{"number": 13}]),
+            scoped(13, head_sha="b" * 40),
+            scoped(14, head_branch="other"),
+            scoped(15, event="pull_request",
+                   path=".github/workflows/test.yml", conclusion="success"),
+        ]
+        requests = []
+        def fake_get(path):
+            requests.append(path)
+            if "/actions/runs?" in path:
+                return {"workflow_runs": rows}
+            if "/actions/runs/10/jobs?" in path:
+                return {"jobs": []}
+            if "/actions/runs/15/jobs?" in path:
+                return {"jobs": [{"id": 100, "name": "Real fixture job",
+                                  "status": "completed", "conclusion": "success"}]}
+            self.fail("Unexpected endpoint: " + path)
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence.json"
+            argv = ["collector", "--repository", "example/repository",
+                    "--head-sha", sha, "--event", "pull_request",
+                    "--output", str(output)]
+            with patch.object(sys, "argv", argv), patch.dict(
+                os.environ, {"HEAD_BRANCH": "feature", "PR_NUMBER": "12"}
+            ), patch.object(collector, "gh_json", fake_get), contextlib.redirect_stdout(
+                io.StringIO()
+            ), contextlib.redirect_stderr(io.StringIO()) as diagnostics:
+                self.assertEqual(collector.main(), 0)
+            result = json.loads(output.read_text())
+        self.assertEqual(result["workflow_run_count"], 2)
+        self.assertEqual(result["job_count"], 1)
+        self.assertEqual([j["id"] for j in result["check_runs"]], [100])
+        observed = result["run_admission_diagnostics"]
+        self.assertEqual({r["run_id"] for r in observed["rows"]}, {10, 15})
+        self.assertIn("STARTUP_FAILURE", diagnostics.getvalue())
+        self.assertIs(observed["release_authorized"], False)
+        self.assertIs(observed["retry_authorized"], False)
+        self.assertEqual(len(requests), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
