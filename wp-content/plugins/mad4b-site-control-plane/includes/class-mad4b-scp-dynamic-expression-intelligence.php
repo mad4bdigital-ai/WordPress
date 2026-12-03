@@ -18,6 +18,27 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 		if((is_int($id)||is_string($id))&&preg_match('/^[1-9][0-9]*$/D',(string)$id))$out['references'][]=array('family'=>$family,'local_id'=>(string)$id,'path'=>$path,'state'=>'literal_reference_candidate');
 		else $out['unresolved_reference_count']++;
 	}
+    /** Observe only the native saved query visibility grammar.
+     * No shortcode callback, condition checker or query is invoked. */
+    private static function condition_shortcode_reference(string $literal,array $registry):?string {
+        $callback=$GLOBALS['shortcode_tags']['jet_engine_condition']??null;
+        if(!is_array($callback)||count($callback)!==2||!is_object($callback[0]??null)
+            ||!is_a($callback[0],'Jet_Engine\Modules\Dynamic_Visibility\Shortcode')
+            ||($callback[1]??null)!=='do_shortcode')return null;
+        if(!preg_match('/^\[jet_engine_condition\s+([^\]\r\n]+)\]$/D',$literal,$m))return null;
+        $raw=trim($m[1]);$attrs=[];
+        while($raw!==''){
+            if(!preg_match('/^(jedv_condition|query_id|jedv_type)\s*=\s*(?:"([A-Za-z0-9_-]+)"|\'([A-Za-z0-9_-]+)\'|([A-Za-z0-9_-]+))(?=\s|$)/D',$raw,$part))return null;
+            if(isset($attrs[$part[1]]))return null;
+            $attrs[$part[1]]=($part[2]??'')!==''?$part[2]:(($part[3]??'')!==''?$part[3]:($part[4]??''));
+            $raw=ltrim(substr($raw,strlen($part[0])));
+        }
+        $name=$attrs['jedv_condition']??null;$id=$attrs['query_id']??'';
+        if(!in_array($name,['query-has-items','query-has-not-items'],true)||!in_array($name,$registry['conditions']??[],true)
+            ||!in_array($attrs['jedv_type']??'show',['show','hide'],true)
+            ||!preg_match('/^[1-9][0-9]*$/D',$id)||(string)(int)$id!==$id)return null;
+        return $id;
+    }
 	public static function scan($value,array $registry,$manager=null){
 		$out=array('percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'shortcodes'=>array(),'references'=>array(),'unresolved_reference_count'=>0,'opaque_count'=>0);
 		$record=static function($kind,$name)use(&$out,$registry){
@@ -77,9 +98,13 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
             // provider exposes a typed parameter contract, retain it as opaque.
             if (str_contains($v,'[')) {
                 preg_match_all('/(?<!\[)\[([A-Za-z][A-Za-z0-9_-]*)(?=[\s\/\]])[^\]\r\n]*\]/u',$v,$shortcode_matches,PREG_SET_ORDER);
-                foreach($shortcode_matches as $match) {
+                foreach($shortcode_matches as $index=>$match) {
                     if($match[1]==='elementor-tag') continue;
-                    $record('shortcodes',$match[1]);
+                    $registered=$record('shortcodes',$match[1]);
+                    if($registered&&$match[1]==='jet_engine_condition'){
+                        $id=self::condition_shortcode_reference($match[0],$registry);
+                        if($id!==null)self::reference($out,'query',$id,array_merge($path,['shortcode_occurrence',$index,'query_id']));
+                    }
                     ++$out['opaque_count'];
                 }
             }

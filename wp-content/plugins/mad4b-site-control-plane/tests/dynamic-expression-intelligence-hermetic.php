@@ -46,3 +46,22 @@ $v=$c::scan('Before '.$tag.' after [elementor-tag invalid]',$r,$compositeManager
 check(array_column($v['references'],'local_id')===['42']&&$v['opaque_count']===1,'malformed sibling stays opaque without hiding valid tag');
 $v=$c::scan('Before '.$tag.' %query_results|44|ids%',$r);
 check(array_column($v['references'],'local_id')===['44']&&$v['opaque_count']===1,'missing tag parser does not hide adjacent macro');
+
+class Fixture_Visibility_Shortcode {
+ public function do_shortcode($attrs=[],$content=null){throw new RuntimeException('condition must not execute');}
+}
+class_alias('Fixture_Visibility_Shortcode','Jet_Engine\Modules\Dynamic_Visibility\Shortcode');
+$GLOBALS['shortcode_tags']['jet_engine_condition']=[new Fixture_Visibility_Shortcode,'do_shortcode'];
+$r['shortcodes'][]='jet_engine_condition';
+$r['conditions'][]='query-has-not-items';
+$yes='[jet_engine_condition jedv_condition="query-has-items" query_id="51"]';
+$no='[jet_engine_condition query_id=52 jedv_type=hide jedv_condition=query-has-not-items]';
+$v=$c::scan(['content'=>$yes.' '.$no],$r);
+check(array_column($v['references'],'local_id')===['51','52'],'native condition shortcodes expose literal query candidates');
+check($v['references'][0]['path']!==$v['references'][1]['path']&&$v['opaque_count']===2,'condition references retain occurrence and runtime uncertainty');
+foreach(['['.$yes.']','[jet_engine_condition jedv_condition=query-has-items query_id=51 query_id=52]','[jet_engine_condition jedv_condition=query-has-items query_id=51 _parse_attrs=query_id]','[jet_engine_condition jedv_condition=custom-condition query_id=51]','[jet_engine_condition jedv_condition=query-has-items query_id=051]','[jet_engine_condition jedv_condition=query-has-items query_id=999999999999999999999999999]'] as $invalid)
+ check(!$c::scan($invalid,$r)['references'],'unsupported condition shortcode remains unqualified');
+$GLOBALS['shortcode_tags']['jet_engine_condition']=static function(){throw new RuntimeException('foreign callback');};
+check(!$c::scan($yes,$r)['references'],'foreign shortcode owner not interpreted');
+unset($GLOBALS['shortcode_tags']['jet_engine_condition']);
+check(!$c::scan($yes,$r)['references'],'absent shortcode owner not interpreted');
