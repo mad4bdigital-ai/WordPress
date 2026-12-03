@@ -31851,6 +31851,43 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "execution_note": "31 assertions on isolated locally transcribed source methods passed under PHP 8.4.24. Full linked repository regression and exact-head live verification remain pending; the isolated result is not a deployment receipt."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-dependencies.php",
+      "source_blob_sha": "9a79a46bc3de54c4f937e567f83ce52fbad79d35",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Repository technical source reviewer — CI only; no site or release Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live acceptance and authorization remain independent.",
+      "review_rationale": "Exact delta recognizes native simple SQL tables as candidates requiring physical binding, keeps advanced SQL opaque, validates CCT and repeater selectors, and excludes stale literal fields when dynamic overrides exist. Isolated cache query fixture passed malformed, dynamic, owner-scope, physical-binding and no-authorization cases. No cache invalidation or row impact certified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-reference-review.php",
+      "source_blob_sha": "67454a7e8d149b9c86142d8fc6c7bb6576046365",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "owner_role": "Repository technical source reviewer — CI only; no site or release Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live acceptance and authorization remain independent.",
+      "review_rationale": "Exact delta validates typed pagination and snapshot digests before native discovery, retains manage_options, uses same graph observation for known IDs, rejects unavailable families and reobserves graph before emitting nonauthorizing review. Isolated projection fixture passed invalid reference preflight without discovery, native drift, duplicate IDs and shared observation cases; no automatic repair authority."
     }
   ],
   "code_change_rules": {
