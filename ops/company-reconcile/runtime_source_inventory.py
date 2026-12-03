@@ -277,7 +277,64 @@ def selective_test_plan(previous,current):
             'full_regression_required':True,'selective_test_sufficiency_verified':False,
             'tests_executed':False,'write_admitted':False}
 
-def dependency_graph(rows):
+def canonical_sha256(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),
+                                     ensure_ascii=False).encode('utf-8')).hexdigest()
+
+def component_groups(nodes,forward,reverse,impact):
+    """Weak components and mutual reachability are topology, not ownership."""
+    remaining=set(nodes);groups=[]
+    while remaining:
+        seed=min(remaining);seen={seed};pending=[seed]
+        while pending:
+            name=pending.pop()
+            for target in (forward[name]|reverse[name])-seen:
+                seen.add(target);pending.append(target)
+        remaining-=seen
+        members=sorted(seen)
+        groups.append({'group_id':canonical_sha256(members),'members':members,
+                       'source_count':sum(nodes[n]['role']=='source' for n in members),
+                       'test_count':sum(nodes[n]['role']=='test' for n in members),
+                       'internal_edges':sum(len(forward[n]) for n in members),
+                       'ownership_verified':False})
+    groups.sort(key=lambda row:(-len(row['members']),row['members'][0]))
+    remaining=set(nodes);cycles=[]
+    while remaining:
+        seed=min(remaining)
+        mutual={seed}|(set(impact[seed]['dependencies'])&set(impact[seed]['dependents']))
+        remaining-=mutual
+        if len(mutual)>1 or seed in forward[seed]:
+            cycles.append(sorted(mutual))
+    return {'connected_groups':groups,'cyclic_groups':cycles,
+            'component_count':len(groups),'isolated_node_count':sum(len(g['members'])==1 and not g['internal_edges'] for g in groups),
+            'largest_group_size':len(groups[0]['members']) if groups else 0,
+            'cyclic_group_count':len(cycles),'cyclic_node_count':sum(map(len,cycles)),
+            'source_without_test_candidate_count':sum(nodes[n]['role']=='source' and not impact[n]['test_candidates'] for n in nodes)}
+
+def test_input_fingerprints(nodes,forward,impact,environment_sha256=None):
+    """Advisory identity of observed test inputs, never a cached PASS receipt."""
+    if environment_sha256 is not None and not re.fullmatch(r'[a-f0-9]{64}',environment_sha256):
+        raise ValueError('INVALID_TEST_ENVIRONMENT_DIGEST')
+    result={}
+    for name,row in sorted(nodes.items()):
+        if row['role']!='test':continue
+        closure=sorted({name,*impact[name]['dependencies']})
+        inputs=[{'file':n,'sha256':nodes[n]['sha256'],
+                 'dependencies':sorted(forward[n]),
+                 'dependency_state':nodes[n].get('dependency_state'),
+                 'dynamic_import_observations':nodes[n].get('dynamic_import_observations',[]),
+                 'php_dependency_observations':nodes[n].get('php_dependency_observations',[]),
+                 'process_dependency_observations':nodes[n].get('process_dependency_observations',[])}
+                for n in closure]
+        identity={'contract':'mad4b.observed-test-inputs.v1','test':name,
+                  'environment_sha256':environment_sha256,'inputs':inputs}
+        result[name]={'observed_input_sha256':canonical_sha256(identity),'input_count':len(inputs),
+                      'environment_digest_supplied':environment_sha256 is not None,
+                      'environment_verified':False,'coverage_complete':False,
+                      'result_reuse_authorized':False}
+    return result
+
+def dependency_graph(rows,environment_sha256=None):
     """Observed local edges only; reverse traversal is cycle-safe."""
     nodes={r['file']:r for r in rows if 'sha256' in r}
     forward={name:set() for name in nodes}
@@ -304,11 +361,14 @@ def dependency_graph(rows):
         dependents=closure(name,reverse)
         impact[name]={'dependencies':dependencies,'dependents':dependents,
                       'test_candidates':sorted(n for n in [name,*dependents] if nodes[n]['role']=='test')}
+    groups=component_groups(nodes,forward,reverse,impact)
+    fingerprints=test_input_fingerprints(nodes,forward,impact,environment_sha256)
     return {'node_count':len(nodes),'edge_count':sum(map(len,forward.values())),
+            'component_groups':groups,'test_input_fingerprints':fingerprints,
             'coverage_complete':False,'selective_test_sufficiency_verified':False,
             'impact':impact}
 
-def observe(root,repo,head,additional_sources=()):
+def observe(root,repo,head,additional_sources=(),environment_sha256=None):
     root=Path(root).absolute()
     if any(p.is_symlink() for p in [root,*root.parents]) or not root.is_dir():
         raise ValueError('UNSAFE_RUNTIME_ROOT')
@@ -364,7 +424,7 @@ def observe(root,repo,head,additional_sources=()):
     for row in rows:
         if 'sha256' in row:duplicate_groups[row['sha256']].append(row['file'])
     dynamic=[item for row in rows for item in row.get('dynamic_import_observations',[])]
-    graph=dependency_graph(rows)
+    graph=dependency_graph(rows,environment_sha256)
     process_rows=[item for row in rows for item in row.get('process_dependency_observations',[])]
     php_rows=[item for row in rows for item in row.get('php_dependency_observations',[])]
     return {'contract':'mad4b.reconciliation-runtime-source-observation.v1',
@@ -396,9 +456,10 @@ def main():
     parser.add_argument('--head',required=True)
     parser.add_argument('--additional-source',nargs=3,action='append',default=[],metavar=('LABEL','REPO','HEAD'))
     parser.add_argument('--baseline',type=Path,help='Previous full observation for advisory test planning')
+    parser.add_argument('--test-environment-sha256',help='External advisory environment digest; not verified by this tool')
     parser.add_argument('--summary',action='store_true')
     args=parser.parse_args()
-    report=observe(args.runtime_root,args.repo,args.head,args.additional_source)
+    report=observe(args.runtime_root,args.repo,args.head,args.additional_source,args.test_environment_sha256)
     if args.baseline:
         previous=json.loads(args.baseline.read_text())
         if previous.get('contract')!=report['contract']:
@@ -407,5 +468,9 @@ def main():
     if args.summary:
         report.pop('files')
         report['dependency_graph'].pop('impact')
+        graph=report['dependency_graph']
+        graph['fingerprinted_test_count']=len(graph.pop('test_input_fingerprints'))
+        graph['component_groups'].pop('connected_groups')
+        graph['component_groups'].pop('cyclic_groups')
     print(json.dumps(report,sort_keys=True))
 if __name__=='__main__':main()

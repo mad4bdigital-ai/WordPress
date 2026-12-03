@@ -167,3 +167,50 @@ subprocess.run(['php',str(ROOT/'local.php')],shell=True)
         self.assertEqual(rows[0]['state'],'absolute_context_unbound')
         self.assertNotIn('local_file',rows[0])
         self.assertNotIn('/outside',str(rows))
+
+    def test_component_groups_and_cycles(self):
+        rows=[
+            {'file':'a.py','sha256':'a','role':'source','local_static_imports':['b.py']},
+            {'file':'b.py','sha256':'b','role':'source','local_static_imports':['a.py']},
+            {'file':'test_a.py','sha256':'c','role':'test','local_static_imports':['a.py']},
+            {'file':'isolated.py','sha256':'d','role':'source'},
+            {'file':'self.py','sha256':'e','role':'source','local_static_imports':['self.py']},
+        ]
+        g=dependency_graph(rows)['component_groups']
+        self.assertEqual(g['component_count'],3)
+        self.assertEqual(g['largest_group_size'],3)
+        self.assertEqual(g['isolated_node_count'],1)
+        self.assertEqual(g['cyclic_groups'],[['a.py','b.py'],['self.py']])
+        self.assertEqual(g['source_without_test_candidate_count'],2)
+        self.assertFalse(g['connected_groups'][0]['ownership_verified'])
+
+    def test_input_fingerprint_changes_for_transitive_source_and_environment(self):
+        rows=[
+            {'file':'leaf.py','sha256':'a','role':'source'},
+            {'file':'parent.py','sha256':'b','role':'source','local_static_imports':['leaf.py']},
+            {'file':'test_parent.py','sha256':'c','role':'test','local_static_imports':['parent.py']},
+            {'file':'unrelated.py','sha256':'d','role':'source'},
+        ]
+        def fingerprint(rows,env='a'*64):
+            return dependency_graph(rows,env)['test_input_fingerprints']['test_parent.py']
+        original=fingerprint(rows)
+        self.assertEqual(original['input_count'],3)
+        self.assertEqual(original,fingerprint(list(reversed(rows))))
+        self.assertEqual(original,fingerprint([*rows[:3],dict(rows[3],sha256='e')]))
+        self.assertNotEqual(original,fingerprint([dict(rows[0],sha256='f'),*rows[1:]]))
+        self.assertNotEqual(original,fingerprint(rows,'b'*64))
+        self.assertFalse(original['result_reuse_authorized'])
+        self.assertFalse(original['environment_verified'])
+
+    def test_fingerprint_rejects_invalid_environment_identity(self):
+        with self.assertRaisesRegex(ValueError,'INVALID_TEST_ENVIRONMENT_DIGEST'):
+            dependency_graph([], 'not-a-digest')
+
+    def test_dependency_fingerprint_tracks_edge_and_observation_changes(self):
+        rows=[{'file':'a.py','sha256':'a','role':'source'},
+              {'file':'test_a.py','sha256':'b','role':'test','local_static_imports':['a.py']}]
+        def fingerprint(rows):return dependency_graph(rows)['test_input_fingerprints']['test_a.py']
+        original=fingerprint(rows)
+        self.assertNotEqual(original,fingerprint([rows[0],dict(rows[1],local_static_imports=[])]))
+        self.assertNotEqual(original,fingerprint([dict(rows[0],dynamic_import_observations=[{'state':'unresolved_expression'}]),rows[1]]))
+        self.assertFalse(original['environment_digest_supplied'])
