@@ -9510,7 +9510,8 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-registry-inventory.php"
       ]
     },
     {
