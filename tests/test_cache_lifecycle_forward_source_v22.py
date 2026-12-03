@@ -32,8 +32,29 @@ class CacheForwardParity(unittest.TestCase):
         raw=(ROOT/REL).read_bytes()
         reviewed_ref='31050e9f10c4a6ecdcc2c9d554d8cac01a3d2ed3'
         actual_blob=subprocess.check_output(['git','hash-object',str(ROOT/REL)],cwd=ROOT,text=True).strip()
-        self.assertEqual(actual_blob,'064334d9ccc4d2c401e17760004d79cad39a3e90')
-        self.assertEqual(raw,subprocess.check_output(['git','show',reviewed_ref+':'+str(REL)],cwd=ROOT))
+        # Keep the previously reviewed candidate immutable. Its successor is
+        # separate exact source evidence, not a live/provider certification.
+        historical_ref=reviewed_ref+':'+str(REL)
+        historical=subprocess.check_output(['git','show',historical_ref],cwd=ROOT)
+        self.assertEqual(subprocess.check_output(['git','rev-parse',historical_ref],cwd=ROOT,text=True).strip(),
+                         '064334d9ccc4d2c401e17760004d79cad39a3e90')
+        self.assertNotIn(b'private static function observe_option_intent_readback',historical)
+        successor_ref='e4652d350323d16b00bb028a33a7cc2f7a2ef03e:'+str(REL)
+        self.assertEqual(actual_blob,'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
+        self.assertEqual(raw,subprocess.check_output(['git','show',successor_ref],cwd=ROOT))
+        # Observations stay private, bounded, revision-bound and non-authorizing.
+        # The separate real WordPress/MariaDB/Memcached fixture exercised the
+        # option-outbox phases in isolated execution receipt
+        # 5a04573fb58948dab58094666f39e237; no live provider acceptance claimed.
+        for method in (b'recover_supported_object_intents',b'observe_option_intent_readback'):
+            self.assertEqual(raw.count(method+b'('),1)
+            self.assertIn(b'private static function '+method+b'(',raw)
+        for marker in (b'OBJECT_READBACK_PENDING',b'READBACK_DRIFT_OBSERVED',
+                       b"'independent_provider_receipt_verified'=>false",
+                       b"'delayed_fill_excluded'=>false",b"'release_qualified'=>false",
+                       b"$deletion['connection']===$cid",
+                       b'self::generation_row($key,false,\'options\')!==$expected'):
+            self.assertIn(marker,raw)
         codec=REL.parent/'generation-identity.php'
         self.assertEqual(subprocess.check_output(['git','hash-object',str(ROOT/codec)],cwd=ROOT,text=True).strip(),
                          'fa9db13f88b0baacff69676e3c1b4c0f76c3b3dd')
