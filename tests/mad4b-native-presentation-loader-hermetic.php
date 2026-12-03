@@ -3,13 +3,18 @@ namespace Elementor\Core\DynamicTags { class Tag {} class Data_Tag extends Tag {
 namespace Elementor\Modules\DynamicTags { class Module {} }
 namespace {
 define('ABSPATH',__DIR__.'/');
-define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 $case=$argv[1]??'independent';
+if($case==='native-tags-legacy'){
+ $mu=sys_get_temp_dir().'/mad4b-tag-fixture-'.bin2hex(random_bytes(8));
+ if(!mkdir($mu,0700))throw new RuntimeException('fixture directory');
+ register_shutdown_function(static function()use($mu){foreach(glob($mu.'/*.php')?:[] as $file)unlink($file);rmdir($mu);});
+ define('WPMU_PLUGIN_DIR',$mu);
+}else define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 $GLOBALS['hooks']=[]; $GLOBALS['fired']=false;
 function add_action($h,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$h][$priority][]=$cb;}
 function add_filter($h,$cb,$priority=10,$args=1){add_action($h,$cb,$priority,$args);}
 function did_action($h){return (int)$GLOBALS['fired'];}
-if($case!=='native-compat-no-jetengine'){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
+if(!in_array($case,['native-compat-no-jetengine','native-tags-no-deps'],true)){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
 function __($s,$d=''){return $s;}
 if($case==='navigation'){
  function service_channel_allowed($a,$b){return false;}
@@ -60,6 +65,41 @@ if(str_starts_with($case,'native-compat-')){
  if($macros){$f=$GLOBALS['hooks']['jet-engine/listings/macros-list'][20][0];$m=$f(['existing'=>1]);if(count($m)!==5||$m['existing']!==1||queried_term_parent_id_cb()!=='2'||queried_term_root_id_cb()!=='1'||queried_term_ancestors_ids_cb()!=='2,1'||queried_term_ancestors_names_cb()!=='Aswan &amp; region > Egypt')throw new RuntimeException('term macro parity');}
  $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks'])throw new RuntimeException('duplicate registration');
  if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new RuntimeException('mode changed');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'native-tags-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if($case!=='native-tags-no-deps')define('ICL_SITEPRESS_VERSION','fixture');
+ function is_admin(){return false;}
+ function did_filter($h){return (int)($GLOBALS['filter_fired']??false);}
+ function absint($v){return abs((int)$v);}
+ $files=['diagnostics/je-meta-id-label-tag.php','diagnostics/je-query-id-label-tag.php','diagnostics/je-term-select-label-dtag.php','presentation/wpml-object-id-sanitize.php'];
+ if($case==='native-tags-legacy')foreach($files as $file){$copy=WPMU_PLUGIN_DIR.'/'.basename($file);if(!copy($root.'/modules/'.$file,$copy))throw new RuntimeException('fixture copy');require $copy;}
+ if($case==='native-tags-partial'){function tk_wpml_object_id_pick_first_id($v){return 77;}class JE_Meta_Id_Label_Tag {}}
+ if($case==='native-tags-late'){$GLOBALS['fired']=true;$GLOBALS['filter_fired']=true;}
+ require $root.'/mad4b-platform.php';
+ $cb=[MAD4B_Native_Presentation_Loader_V1::class,'boot_compatibility_tags'];
+ if(count(array_filter($GLOBALS['hooks']['plugins_loaded'][8]??[],static fn($x)=>$x===$cb))!==1)throw new RuntimeException('bootstrap wiring');
+ $cb();$status=MAD4B_Native_Presentation_Loader_V1::status();
+ $expected=match($case){'native-tags-legacy'=>'existing_owner','native-tags-late'=>'registration_already_completed','native-tags-no-deps'=>'dependency_missing',default=>'loaded'};
+ foreach(['meta_id_label_tag','query_id_label_tag','term_select_label_tag','wpml_object_id_sanitizer'] as $key){
+  $want=$case==='native-tags-partial'?match($key){'meta_id_label_tag'=>'existing_owner','wpml_object_id_sanitizer'=>'partial_existing_owner',default=>$expected}:$expected;
+  if($status[$key]!==$want)throw new RuntimeException('wrong status '.$key.':'.$status[$key]);
+ }
+ $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks'])throw new RuntimeException('duplicate compatibility hook');
+ $active=in_array($expected,['loaded','existing_owner'],true);
+ $expectedJet=$active?($case==='native-tags-partial'?1:2):0;
+ if(count($GLOBALS['hooks']['jet-engine/elementor-views/dynamic-tags/register'][20]??[])!==$expectedJet)throw new RuntimeException('JetEngine registration count');
+ if(count($GLOBALS['hooks']['elementor/dynamic_tags/register'][20]??[])!==(int)$active)throw new RuntimeException('Elementor registration count');
+ $sanitize=$active&&$case!=='native-tags-partial';
+ if(count($GLOBALS['hooks']['wpml_object_id'][0]??[])!==(int)$sanitize)throw new RuntimeException('WPML filter count');
+ if($active){
+  $manager=new class {public array $names=[];function register($tag){$name=$tag->get_name();if(in_array($name,$this->names,true))throw new RuntimeException('duplicate tag');$this->names[]=$name;}};
+  foreach(['jet-engine/elementor-views/dynamic-tags/register','elementor/dynamic_tags/register'] as $h)foreach($GLOBALS['hooks'][$h][20]??[] as $fn)$fn($manager);
+  $names=$case==='native-tags-partial'?['je-query-field-id-to-label','je_term_select_label']:['je-meta-id-to-label','je-query-field-id-to-label','je_term_select_label'];
+  if($manager->names!==$names)throw new RuntimeException('tag identity mismatch');
+ }
+ if($sanitize){$fn=$GLOBALS['hooks']['wpml_object_id'][0][0];foreach([[9,9],['9','9'],[null,null],[['value'=>['ID'=>7]],7],[(object)['term_id'=>6],6],[['bad'],0]] as [$input,$output])if($fn($input)!==$output)throw new RuntimeException('sanitizer parity');}
  echo 'PASS '.$case.PHP_EOL;exit(0);
 }
 if(str_starts_with($case,'native-brand-')){

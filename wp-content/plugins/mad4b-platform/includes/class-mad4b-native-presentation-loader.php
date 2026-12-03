@@ -81,6 +81,32 @@ final class MAD4B_Native_Presentation_Loader_V1 {
              'queried_term_ancestors_ids_cb','queried_term_ancestors_names_cb','queried_term_root_id_cb'],
             'jet-engine/listings/macros-list',true):'dependency_missing';
     }
+    /** Tags declare classes inside their registration callbacks. A class
+     * check alone cannot discover a legacy callback waiting on the event. */
+    private static function compatibility_tag(string $relative,string $class,string $event): string {
+        $path=dirname(__DIR__).'/'.$relative;
+        $included=array_filter(array_map('realpath',get_included_files()));
+        $native=realpath($path);
+        $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/'.basename($relative)):false;
+        if(($native&&in_array($native,$included,true))||($legacy&&in_array($legacy,$included,true))||class_exists($class,false))return 'existing_owner';
+        if(did_action($event))return 'registration_already_completed';
+        if(!$native||!is_file($native)||!is_readable($native))return 'file_missing';
+        require_once $native;
+        return 'loaded';
+    }
+    public static function boot_compatibility_tags(): void {
+        $ready=function_exists('jet_engine')&&(defined('ELEMENTOR_VERSION')||class_exists('Elementor\\Core\\DynamicTags\\Tag',false));
+        foreach([
+            'meta_id_label_tag'=>['je-meta-id-label-tag.php','JE_Meta_Id_Label_Tag','jet-engine/elementor-views/dynamic-tags/register'],
+            'query_id_label_tag'=>['je-query-id-label-tag.php','JE_Query_Field_Id_Label_Tag','jet-engine/elementor-views/dynamic-tags/register'],
+            'term_select_label_tag'=>['je-term-select-label-dtag.php','JE_Term_Select_Label_Tag','elementor/dynamic_tags/register'],
+        ] as $key=>[$file,$class,$event]) {
+            self::$results[$key]=$ready?self::compatibility_tag('modules/diagnostics/'.$file,$class,$event):'dependency_missing';
+        }
+        self::$results['wpml_object_id_sanitizer']=defined('ICL_SITEPRESS_VERSION')?self::compatibility_module(
+            'modules/presentation/wpml-object-id-sanitize.php',
+            ['tk_wpml_object_id_pick_first_id','tk_wpml_object_id_sanitize_log'],'wpml_object_id',true):'dependency_missing';
+    }
     private static function social_rail(): string {
         // A legacy MU owner may already have registered this same class.
         if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';
