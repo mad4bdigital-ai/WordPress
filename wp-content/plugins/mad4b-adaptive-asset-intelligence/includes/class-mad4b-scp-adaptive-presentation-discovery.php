@@ -89,7 +89,7 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
                     $type=(string)$row['post_type'];
                     $published_types[$type]=($published_types[$type]??0)+1;
                     self::listing_inventory($tree,$listing_coverage);
-                    $document_assets[(int)$row['ID']]=self::document_asset_inputs($tree);
+                    $document_assets[(int)$row['ID']]=self::document_asset_inputs($tree)+['post_type'=>$type];
 
 
                 }
@@ -139,6 +139,9 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
         if ( isset( $priority['templates'] ) && is_array( $priority['templates'] ) ) {
             update_option( 'mad4b_adaptive_theme_builder_priority_v1', $priority, false );
         }
+        $direct_assets=self::asset_dependency_inventory($document_assets,$assets,$unknown_widgets,$truncated);
+        $registry=self::registered_asset_graph($GLOBALS['wp_scripts']??null,$GLOBALS['wp_styles']??null);
+        $transitive_assets=self::transitive_asset_inventory($direct_assets,$registry);
         $snapshot = [
             'theme_builder_priority' => $priority_summary,
             'contract' => self::CONTRACT,
@@ -165,7 +168,9 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             'widget_types' => array_slice( $widget_types, 0, 35, true ),
             'queried_builder_references' => count( $query_refs ),
             'asset_dependencies_by_widget' => array_slice( $assets, 0, 50, true ),
-            'document_asset_dependencies' => self::asset_dependency_inventory($document_assets,$assets,$unknown_widgets,$truncated),
+            'document_asset_dependencies' => $direct_assets,
+            'registered_asset_graph' => $registry,
+            'transitive_asset_dependencies' => $transitive_assets,
 
             'available_systems' => [
                 'elementor' => class_exists( '\Elementor\Plugin' ),
@@ -324,11 +329,77 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             }
             if($missing||$refs)++$unresolved;
             $c=array_keys($css);$j=array_keys($js);sort($c);sort($j);
-            $out[$id]=['widgets'=>$doc['widgets'],'references'=>$doc['references'],'direct_css'=>$c,'direct_js'=>$j,'unresolved_widgets'=>$missing,'unresolved_references'=>$refs];
+            $out[$id]=['post_type'=>$doc['post_type']??null,'widgets'=>$doc['widgets'],'references'=>$doc['references'],'direct_css'=>$c,'direct_js'=>$j,'unresolved_widgets'=>$missing,'unresolved_references'=>$refs];
         }
         return ['scope'=>'stored_direct_positive_dependencies','documents'=>$out,'document_count'=>count($out),
             'documents_with_unresolved_inputs'=>$unresolved,'source_scan_partial'=>$partial,
             'runtime_enqueue_verified'=>false,'automatic_asset_removal'=>false];
+    }
+
+    /** Read existing registries only. Never dispatch frontend enqueue hooks in CLI/admin. */
+    public static function registered_asset_graph($scripts,$styles): array {
+        $out=['scope'=>'current_management_request_registry_not_frontend','runtime_enqueue_verified'=>false];
+        foreach(['js'=>$scripts,'css'=>$styles] as $kind=>$registry){
+            $nodes=[];
+            $available=is_object($registry)&&isset($registry->registered)&&is_array($registry->registered);
+            if($available)foreach($registry->registered as $handle=>$node){
+                if(!is_object($node)||!is_array($node->deps??null))continue;
+                $deps=array_values(array_unique(array_filter($node->deps,'is_string')));sort($deps);
+                $nodes[(string)$handle]=['deps'=>$deps,'alias'=>empty($node->src)];
+            }
+            ksort($nodes);
+            $out[$kind]=['available'=>$available,'nodes'=>$nodes,'digest'=>hash('sha256',json_encode($nodes))];
+        }
+        return $out;
+    }
+    /** Iterative depth-first closure with explicit unresolved edges and cycles. */
+    public static function dependency_closure(array $roots,array $edges): array {
+        $seen=[];$active=[];$missing=[];$cycles=[];
+        foreach($roots as $root){
+            $stack=[[(string)$root,false]];
+            while($stack){
+                [$id,$exit]=array_pop($stack);
+                if($exit){unset($active[$id]);continue;}
+                if(isset($active[$id])){$cycles[$id]=true;continue;}
+                if(isset($seen[$id]))continue;
+                if(!array_key_exists($id,$edges)){$missing[$id]=true;continue;}
+                $seen[$id]=true;$active[$id]=true;$stack[]=[$id,true];
+                foreach(array_reverse($edges[$id]) as $dep)$stack[]=[(string)$dep,false];
+            }
+        }
+        $nodes=array_map('strval',array_keys($seen));$unresolved=array_map('strval',array_keys($missing));$cycle_nodes=array_map('strval',array_keys($cycles));
+        sort($nodes,SORT_STRING);sort($unresolved,SORT_STRING);sort($cycle_nodes,SORT_STRING);
+        return ['nodes'=>$nodes,'missing'=>$unresolved,'cycle_nodes'=>$cycle_nodes];
+    }
+    public static function transitive_asset_inventory(array $direct,array $registry): array {
+        $docs=$direct['documents'];$edges=[];$invalid=[];
+        foreach($docs as $id=>$doc){
+            $edges[$id]=[];
+            foreach($doc['references'] as $ref){
+                [$kind,$target]=explode(':',$ref,2);
+                $type=$docs[(int)$target]['post_type']??null;
+                $expected=$kind==='listing'?'jet-engine':'elementor_library';
+                if($type!==$expected){$invalid[$id][]=$ref;continue;}
+                $edges[$id][]=(string)$target;
+            }
+        }
+        $registries=[];
+        foreach(['js','css'] as $kind)foreach($registry[$kind]['nodes'] as $handle=>$node)$registries[$kind][$handle]=$node['deps'];
+        $out=[];
+        foreach($docs as $id=>$doc){
+            $closure=self::dependency_closure([(string)$id],$edges);
+            $roots=['js'=>[],'css'=>[]];$unknown=[];$bad=[];
+            foreach($closure['nodes'] as $member){
+                $d=$docs[(int)$member];
+                foreach(['js','css'] as $kind)foreach($d['direct_'.$kind] as $handle)$roots[$kind][$handle]=true;
+                foreach($d['unresolved_widgets'] as $w)$unknown[$w]=true;
+                foreach($invalid[(int)$member]??[] as $r)$bad[$r]=true;
+            }
+            $row=['document_ids'=>$closure['nodes'],'document_cycle_nodes'=>$closure['cycle_nodes'],'unresolved_references'=>array_keys($bad),'unresolved_widgets'=>array_keys($unknown)];
+            foreach(['js','css'] as $kind)$row[$kind]=self::dependency_closure(array_keys($roots[$kind]),$registries[$kind]??[]);
+            $out[$id]=$row;
+        }
+        return ['scope'=>'stored_typed_document_and_current_registry_closure','documents'=>$out,'source_scan_partial'=>$direct['source_scan_partial'],'runtime_enqueue_verified'=>false,'automatic_asset_removal'=>false];
     }
 
     private static function traverse( array $nodes, array &$counts, array &$widgets,
