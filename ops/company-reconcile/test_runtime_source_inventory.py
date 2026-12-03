@@ -1,6 +1,6 @@
-import subprocess,tempfile,unittest
+import shutil,subprocess,tempfile,unittest
 from pathlib import Path
-from runtime_source_inventory import observe,dynamic_import_observation
+from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,dependency_graph
 
 class RuntimeInventoryTests(unittest.TestCase):
     def setUp(self):
@@ -65,3 +65,35 @@ class RuntimeInventoryTests(unittest.TestCase):
         report=observe(self.runtime,self.repo,self.head)
         self.assertEqual(report['local_duplicate_byte_groups'],[['one.py','two.py']])
         self.assertFalse(report['ownership_verified'])
+
+    @unittest.skipUnless(shutil.which('php'),'PHP tokenizer unavailable')
+    def test_php_directory_binding_and_unknown(self):
+        data=b"""<?php
+        // require __DIR__.'/comment.php';
+        require __DIR__.'/local.php';
+        require_once ABSPATH.'wp-load.php';
+        include '/fixture/local.php';
+        require __DIR__.'/missing.php';
+        """
+        rows=php_dependency_observation(data,{'local.php'})
+        self.assertEqual([r['state'] for r in rows],['local_directory_candidate','unresolved_expression','literal_outside_directory_binding','local_target_unobserved'])
+        self.assertEqual(rows[0]['local_file'],'local.php')
+    def test_transitive_graph_with_cycles_and_tests(self):
+        rows=[
+            {'file':'a.py','sha256':'a','role':'source','local_static_imports':['b.py']},
+            {'file':'b.py','sha256':'b','role':'source','local_static_imports':['a.py','missing.py']},
+            {'file':'test_a.py','sha256':'c','role':'test','local_static_imports':['a.py']},
+            {'file':'test_b.py','sha256':'d','role':'test','local_static_imports':['test_a.py']},
+        ]
+        g=dependency_graph(rows)
+        self.assertEqual(g['edge_count'],4)
+        self.assertEqual(g['impact']['b.py']['dependencies'],['a.py'])
+        self.assertEqual(g['impact']['b.py']['test_candidates'],['test_a.py','test_b.py'])
+        self.assertFalse(g['selective_test_sufficiency_verified'])
+    @unittest.skipUnless(shutil.which('php'),'PHP tokenizer unavailable')
+    def test_php_observation_integrated(self):
+        (self.runtime/'local.php').write_text('<?php echo 1;')
+        (self.runtime/'test_local.php').write_text("<?php require __DIR__.'/local.php';")
+        report=observe(self.runtime,self.repo,self.head)
+        self.assertEqual(report['php_dependency_counts'],{'local_directory_candidate':1})
+        self.assertEqual(report['dependency_graph']['impact']['local.php']['test_candidates'],['test_local.php'])

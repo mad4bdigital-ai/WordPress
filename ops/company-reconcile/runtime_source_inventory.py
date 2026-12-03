@@ -86,6 +86,75 @@ def dynamic_import_observation(data,local_modules):
         rows.append(row)
     return sorted(rows,key=lambda row:(row['line'],row['call']))
 
+# Tokenize input as data; never evaluate PHP source or include its files.
+PHP_TOKENIZER = r"""
+$tokens=token_get_all(stream_get_contents(STDIN));
+$out=[];
+foreach($tokens as $i=>$token){
+ if(!is_array($token)||!in_array($token[0],[T_INCLUDE,T_INCLUDE_ONCE,T_REQUIRE,T_REQUIRE_ONCE],true))continue;
+ $parts=[];
+ for($j=$i+1;$j<count($tokens)&&count($parts)<8;$j++){
+  $t=$tokens[$j];
+  if($t===';'){$parts[]=['end',';'];break;}
+  if(is_array($t)&&in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true))continue;
+  $parts[]=is_array($t)?[token_name($t[0]),$t[1]]:['symbol',$t];
+ }
+ $out[]=['call'=>token_name($token[0]),'line'=>$token[2],'parts'=>$parts];
+}
+echo json_encode($out,JSON_THROW_ON_ERROR);
+"""
+
+def php_dependency_observation(data,local_files):
+    proc=subprocess.run(['php','-n','-r',PHP_TOKENIZER],input=data,
+                        capture_output=True,timeout=10,check=True)
+    rows=[]
+    for token in json.loads(proc.stdout):
+        parts=token['parts']
+        row={'call':token['call'],'line':token['line'],'state':'unresolved_expression'}
+        # Only the exact __DIR__ . '/basename.php'; grammar establishes a
+        # same-directory candidate. CWD, WP constants and dynamic expressions
+        # are not equivalent to the observed source directory.
+        if (len(parts)==4 and parts[0][0]=='T_DIR' and parts[1]==['symbol','.']
+                and parts[2][0]=='T_CONSTANT_ENCAPSED_STRING' and parts[3]==['end',';']):
+            match=re.fullmatch(r"/([a-zA-Z0-9_.-]+[.]php)",parts[2][1][1:-1])
+            if match:
+                name=match.group(1)
+                row['state']='local_directory_candidate' if name in local_files else 'local_target_unobserved'
+                if name in local_files:row['local_file']=name
+        elif len(parts)==2 and parts[0][0]=='T_CONSTANT_ENCAPSED_STRING' and parts[1]==['end',';']:
+            row['state']='literal_outside_directory_binding'
+        rows.append(row)
+    return rows
+
+def dependency_graph(rows):
+    """Observed local edges only; reverse traversal is cycle-safe."""
+    nodes={r['file']:r for r in rows if 'sha256' in r}
+    forward={name:set() for name in nodes}
+    reverse={name:set() for name in nodes}
+    for name,row in nodes.items():
+        targets=set(row.get('local_static_imports',[]))
+        targets.update(x['local_file'] for x in row.get('dynamic_import_observations',[])
+                       if x['state']=='local_literal_candidate')
+        targets.update(x['local_file'] for x in row.get('php_dependency_observations',[])
+                       if x['state']=='local_directory_candidate')
+        for target in targets & nodes.keys():
+            forward[name].add(target);reverse[target].add(name)
+    def closure(seed,edges):
+        seen={seed};pending=[seed]
+        while pending:
+            for target in edges[pending.pop()]-seen:
+                seen.add(target);pending.append(target)
+        return sorted(seen-{seed})
+    impact={}
+    for name in sorted(nodes):
+        dependencies=closure(name,forward)
+        dependents=closure(name,reverse)
+        impact[name]={'dependencies':dependencies,'dependents':dependents,
+                      'test_candidates':sorted(n for n in [name,*dependents] if nodes[n]['role']=='test')}
+    return {'node_count':len(nodes),'edge_count':sum(map(len,forward.values())),
+            'coverage_complete':False,'selective_test_sufficiency_verified':False,
+            'impact':impact}
+
 def observe(root,repo,head,additional_sources=()):
     root=Path(root).absolute()
     if any(p.is_symlink() for p in [root,*root.parents]) or not root.is_dir():
@@ -129,13 +198,23 @@ def observe(root,repo,head,additional_sources=()):
                 row['dependency_state']='python_static_imports_only'
             except (SyntaxError,ValueError,UnicodeError):
                 row['dependency_state']='parse_failed'
+        elif path.suffix=='.php':
+            try:
+                row['php_dependency_observations']=php_dependency_observation(data,set(inventory))
+                row['dependency_state']='php_tokenized_includes_only'
+            except (OSError,ValueError,subprocess.SubprocessError):
+                row['dependency_state']='php_tokenizer_unavailable_or_failed'
         rows.append(row)
     stable_membership=entries()==inventory
     duplicate_groups=defaultdict(list)
     for row in rows:
         if 'sha256' in row:duplicate_groups[row['sha256']].append(row['file'])
     dynamic=[item for row in rows for item in row.get('dynamic_import_observations',[])]
+    graph=dependency_graph(rows)
+    php_rows=[item for row in rows for item in row.get('php_dependency_observations',[])]
     return {'contract':'mad4b.reconciliation-runtime-source-observation.v1',
+            'php_dependency_counts':dict(Counter(item['state'] for item in php_rows)),
+            'dependency_graph':graph,
             'git_head':head,'scope':'top_level_code_and_tests_multiple_repositories' if additional_sources else 'top_level_code_and_tests_single_repository',
             'source_revisions':{label:entry[0] for label,entry in indexes.items()},
             'any_repository_byte_match_count':sum(any(c['byte_candidates'] for c in row.get('repository_candidates',[])) for row in rows),
@@ -162,6 +241,8 @@ def main():
     parser.add_argument('--summary',action='store_true')
     args=parser.parse_args()
     report=observe(args.runtime_root,args.repo,args.head,args.additional_source)
-    if args.summary:report.pop('files')
+    if args.summary:
+        report.pop('files')
+        report['dependency_graph'].pop('impact')
     print(json.dumps(report,sort_keys=True))
 if __name__=='__main__':main()
