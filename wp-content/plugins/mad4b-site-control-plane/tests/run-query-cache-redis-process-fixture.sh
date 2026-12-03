@@ -1,9 +1,15 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|core-cas|redis-cas-hold]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|memcached-generation-race|core-cas|redis-cas-hold]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|core-cas|redis-cas-hold) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-absence-unqualified|native-generation-race|memcached-generation-race|core-cas|redis-cas-hold) ;; *) exit 2;; esac
+php_image=sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8
+if [ "$provider" = memcached-generation-race ]; then
+  php_image=${MAD4B_FIXTURE_MEMCACHED_PHP_IMAGE_ID:?Immutable Memcached PHP fixture image ID required}
+  [[ "$php_image" =~ ^sha256:[a-f0-9]{64}$ ]]
+  test "$(docker image inspect "$php_image" --format '{{.Id}}')" = "$php_image"
+fi
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -30,7 +36,7 @@ if [ "$provider" = core-cas ] || [ "$provider" = redis-cas-hold ]; then
   cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-policy-v1.json" "$t/wp/"
 elif [ "$provider" = typed-meta ]; then
   cp "$p/tests/typed-meta-redis-process-fixture.php" "$t/wp/test.php"
-elif [ "$provider" = native-generation-race ]; then
+elif [ "$provider" = native-generation-race ] || [ "$provider" = memcached-generation-race ]; then
   cp "$p/tests/native-cache-generation-race-fixture.php" "$t/wp/test.php"
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
 elif [ "$provider" = native-absence ] || [ "$provider" = native-absence-unqualified ]; then
@@ -54,6 +60,8 @@ else
 fi
 if [ "$provider" = core-cas ]; then
   : # Core-only object cache; no shared-cache qualification claim.
+elif [ "$provider" = memcached-generation-race ]; then
+  cp "$p/tests/fixtures/memcached-generation-object-cache.php" "$t/wp/wp-content/object-cache.php"
 elif [ "$provider" != litespeed ] && [ "$provider" != native-absence ] && [ "$provider" != native-absence-unqualified ] && [ "$provider" != native-generation-race ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
 python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" "$provider" <<'PYDROP'
@@ -117,7 +125,12 @@ ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
-if [ "$provider" != core-cas ]; then
+if [ "$provider" = memcached-generation-race ]; then
+  docker run -d --name "$redis_name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=32 --memory=96m --cpus=.25 --tmpfs /tmp:rw,nosuid,nodev,size=16m --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint memcached sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d -m 16 -s /fixture-socket/memcached.sock -a 777 -U 0 >/dev/null
+  redis_started=1
+  for i in $(seq 1 30); do if [ -S "$t/socket/memcached.sock" ]; then break; fi; sleep .2; done
+  test -S "$t/socket/memcached.sock"
+elif [ "$provider" != core-cas ]; then
 docker run -d --name "$redis_name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=32 --memory=96m --cpus=.25 --tmpfs /tmp:rw,nosuid,nodev,size=16m --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint redis-server sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --port 0 --unixsocket /fixture-socket/redis.sock --unixsocketperm 777 --save "" --appendonly no --dir /tmp >/dev/null
 redis_started=1
 for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
@@ -130,7 +143,7 @@ if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver ver
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger fault-head commit observe supersede deliver confirm fault-existing-head fault-owner inverse inverse-confirm"; fi
 if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit reconcile-postimage"; fi
-if [ "$provider" = native-generation-race ]; then phases="seed legacy-race legacy-observe fenced-race fenced-observe actual-seed actual-advance actual-api actual-old-write actual-observe actual-repair actual-final writer-closure writer-observe"; fi
+if [ "$provider" = native-generation-race ] || [ "$provider" = memcached-generation-race ]; then phases="seed legacy-race legacy-observe fenced-race fenced-observe actual-seed actual-advance actual-api actual-old-write actual-observe actual-repair actual-final writer-closure writer-observe"; fi
 if [ "$provider" = native-absence ] || [ "$provider" = native-absence-unqualified ]; then phases="seed warm absent outage recover"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
@@ -141,5 +154,5 @@ for phase in $phases; do
     mv "$t/socket/redis.offline.sock" "$t/socket/redis.sock"
     docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG
   fi
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" "$provider"
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --entrypoint php "$php_image" /fixture-wp/test.php "$phase" "$provider"
 done

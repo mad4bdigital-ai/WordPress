@@ -28,7 +28,8 @@ register_post_type('fixture_transport',['public'=>true]);
 if($phase==='seed'){
  make_db_current_silent('all');update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
  wp_installing(false);
- ck(wp_using_ext_object_cache()&&class_exists('LiteSpeed\Object_Cache',false),'native LiteSpeed fixture active');
+ $providerClass=($argv[2]??'')==='memcached-generation-race'?'MAD4B_CI_Memcached_Object_Cache':'LiteSpeed\Object_Cache';
+ ck(wp_using_ext_object_cache()&&class_exists($providerClass,false),'selected cache fixture active');
  $id=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'publish','post_title'=>'Fixture']);
  $other=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'publish','post_title'=>'Neighbor']);
  ck(is_int($id)&&is_int($other)&&$id!==$other,'synthetic posts');
