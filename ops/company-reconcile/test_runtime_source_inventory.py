@@ -1,6 +1,7 @@
 import shutil,subprocess,tempfile,unittest
 from pathlib import Path
-from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,dependency_graph,process_dependency_observation,selective_test_plan
+from unittest.mock import patch
+from runtime_source_inventory import observe,dynamic_import_observation,php_dependency_observation,php_tokenizer_prefix,dependency_graph,process_dependency_observation,selective_test_plan
 
 class RuntimeInventoryTests(unittest.TestCase):
     def setUp(self):
@@ -78,6 +79,40 @@ class RuntimeInventoryTests(unittest.TestCase):
         rows=php_dependency_observation(data,{'local.php'})
         self.assertEqual([r['state'] for r in rows],['local_directory_candidate','unresolved_expression','literal_outside_directory_binding','local_target_unobserved'])
         self.assertEqual(rows[0]['local_file'],'local.php')
+    def test_builtin_php_tokenizer_keeps_no_ini(self):
+        php_tokenizer_prefix.cache_clear()
+        self.addCleanup(php_tokenizer_prefix.cache_clear)
+        with patch('runtime_source_inventory.subprocess.run',return_value=subprocess.CompletedProcess([],0,b'TOKENIZER_READY',b'')) as run:
+            self.assertEqual(php_tokenizer_prefix('fixture-php'),('fixture-php','-n'))
+            self.assertEqual(php_tokenizer_prefix('fixture-php'),('fixture-php','-n'))
+            self.assertEqual(run.call_count,1)
+
+    def test_shared_php_tokenizer_loads_only_required_module(self):
+        php_tokenizer_prefix.cache_clear()
+        self.addCleanup(php_tokenizer_prefix.cache_clear)
+        with patch('runtime_source_inventory.subprocess.run',side_effect=[
+            subprocess.CompletedProcess([],0,b'TOKENIZER_MISSING',b''),
+            subprocess.CompletedProcess([],0,b'TOKENIZER_READY',b'')]) as run:
+            expected=('fixture-php','-n','-d','extension=tokenizer')
+            self.assertEqual(php_tokenizer_prefix('fixture-php'),expected)
+            self.assertEqual(tuple(run.call_args.args[0][:-2]),expected)
+
+    def test_missing_php_tokenizer_remains_unavailable(self):
+        php_tokenizer_prefix.cache_clear()
+        self.addCleanup(php_tokenizer_prefix.cache_clear)
+        with patch('runtime_source_inventory.subprocess.run',return_value=subprocess.CompletedProcess([],0,b'TOKENIZER_MISSING',b'')) as run:
+            with self.assertRaisesRegex(ValueError,'PHP_TOKENIZER_UNAVAILABLE'):
+                php_tokenizer_prefix('fixture-php')
+            self.assertEqual(run.call_count,2)
+
+    def test_unexpected_php_probe_does_not_select_another_configuration(self):
+        php_tokenizer_prefix.cache_clear()
+        self.addCleanup(php_tokenizer_prefix.cache_clear)
+        with patch('runtime_source_inventory.subprocess.run',return_value=subprocess.CompletedProcess([],0,b'other',b'')) as run:
+            with self.assertRaisesRegex(ValueError,'PHP_TOKENIZER_PROBE_INVALID'):
+                php_tokenizer_prefix('fixture-php')
+            self.assertEqual(run.call_count,1)
+
     def test_transitive_graph_with_cycles_and_tests(self):
         rows=[
             {'file':'a.py','sha256':'a','role':'source','local_static_imports':['b.py']},

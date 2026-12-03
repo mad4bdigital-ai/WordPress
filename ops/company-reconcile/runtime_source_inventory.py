@@ -3,11 +3,13 @@
 import argparse
 import ast
 from collections import Counter, defaultdict
+from functools import lru_cache
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 
@@ -189,8 +191,29 @@ foreach($tokens as $i=>$token){
 echo json_encode($out,JSON_THROW_ON_ERROR);
 """
 
+@lru_cache(maxsize=4)
+def php_tokenizer_prefix(executable):
+    # Keep the no-ini boundary. Some builds supply Tokenizer as a shared
+    # extension rather than a built-in module. Discover that capability
+    # once per executable, without running any observed source.
+    prefix=(executable,'-n')
+    probe='echo function_exists("token_get_all") ? "TOKENIZER_READY" : "TOKENIZER_MISSING";'
+    result=subprocess.run([*prefix,'-r',probe],capture_output=True,timeout=10,check=True)
+    if result.stdout==b'TOKENIZER_READY':
+        return prefix
+    if result.stdout!=b'TOKENIZER_MISSING':
+        raise ValueError('PHP_TOKENIZER_PROBE_INVALID')
+    prefix=(*prefix,'-d','extension=tokenizer')
+    result=subprocess.run([*prefix,'-r',probe],capture_output=True,timeout=10,check=True)
+    if result.stdout!=b'TOKENIZER_READY':
+        raise ValueError('PHP_TOKENIZER_UNAVAILABLE')
+    return prefix
+
 def php_dependency_observation(data,local_files):
-    proc=subprocess.run(['php','-n','-r',PHP_TOKENIZER],input=data,
+    executable=shutil.which('php')
+    if not executable:
+        raise FileNotFoundError('PHP_TOKENIZER_EXECUTABLE_MISSING')
+    proc=subprocess.run([*php_tokenizer_prefix(executable),'-r',PHP_TOKENIZER],input=data,
                         capture_output=True,timeout=10,check=True)
     rows=[]
     for token in json.loads(proc.stdout):
