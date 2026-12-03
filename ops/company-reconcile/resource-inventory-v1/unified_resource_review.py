@@ -116,6 +116,34 @@ def structural_diagnostic_summary(tables):
     return result
 
 
+def field_inventory_summary(report):
+    # Use the same scoped evidence interpretation as provider review. A
+    # gap linked to two checks is counted in each check, not as two fields.
+    from provider_review import field_review_by_check
+    checks=[row['check'] for row in report['checks']
+            if isinstance(row.get('check'),str)]
+    grouped=field_review_by_check(report,checks)
+    return {'checks':{name:{'state':entry['state'],'gap_count':len(entry['items']),
+                'reason_counts':dict(collections.Counter(x['reason'] for x in entry['items'])),
+                'side_counts':dict(collections.Counter(x['side'] for x in entry['items']))}
+            for name,entry in grouped.items()},
+            'field_mapping_verified':False,'authorizing':False}
+
+
+def dependency_diagnostic_summary(census):
+    from database_resource_catalog import dependency_review_index
+    result={}
+    for side in ('source','target'):
+        state,distances=dependency_review_index(census,side)
+        result[side]={'state':state,
+            'seed_count':sum(d==0 for d in distances.values()) if state=='OBSERVED' else None,
+            'direct_dependent_count':sum(d==1 for d in distances.values()) if state=='OBSERVED' else None,
+            'indirect_dependent_count':sum(d>1 for d in distances.values()) if state=='OBSERVED' else None}
+    result['dependency_closure_verified']=False
+    result['authorizing']=False
+    return result
+
+
 def evidence_summary(document):
     """Bounded metadata projection of an existing report; no live read or dispatch."""
     if (document.get('contract')!=CONTRACT or document.get('read_only') is not True
@@ -202,6 +230,7 @@ def evidence_summary(document):
                     item['native_option_reference_summary']={'reference_count':len(rows_ref),
                         'state_counts':counts,'reference_review_sha256':digest(references),
                         'effective_option_domains_verified':False,'authorizing':False}
+                item['field_inventory_summary']=field_inventory_summary(r)
                 item['resource_review_sha256']=digest(r)
                 item['check_states']=dict(collections.Counter(x['state'] for x in r['checks']))
             metadata=entry.get('database_metadata')
@@ -235,6 +264,7 @@ def evidence_summary(document):
                 item['schema_summary']={'table_count':len(tables),'state_counts':counts,
                     'schema_state_counts':dict(collections.Counter(actual.values())),
                     'structural_diagnostics':structural_diagnostic_summary(c['tables']),
+                    'dependency_diagnostics':dependency_diagnostic_summary(c),
                     'evidence_channels':sorted(catalog['evidence_sha256']),
                     'missing_evidence_channels':catalog['missing_evidence_channels'],
                     'census_sha256':digest(c),'catalog_sha256':digest(catalog),'ownership_verified':False}

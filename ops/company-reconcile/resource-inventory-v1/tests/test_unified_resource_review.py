@@ -166,6 +166,58 @@ class UnifiedReview(unittest.TestCase):
         for family in ('columns','indexes','constraints','keys'):
             self.assertEqual(result[family],{})
         self.assertFalse(result['complete_schema_verified'])
+    def field_summary(self,observation):
+        from unified_resource_review import evidence_summary
+        checks=[{'check':'tenant_field_mapping','state':'PARTIAL_INVENTORY_ONLY'},
+                {'check':'post_taxonomy_schema','state':'PARTIAL_INVENTORY_ONLY'}]
+        r=dict(self.resource,checks=checks,observations=observation)
+        doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,resources=r)})
+        return next(x for x in evidence_summary(doc)['environments'] if x['environment_key']=='fixture:staging')['field_inventory_summary']
+    def test_field_summary_scoped_counts(self):
+        raw={'scope':'matched_native_definition_field_maps','authorizing':False,'automatic_dispatch':False,
+             'items':[{'family':'post_type','identity':'tour','side':'source','reason':'field_inventory_unobserved',
+                       'policy_checks':['tenant_field_mapping','post_taxonomy_schema'],'mutation_eligible':False}]}
+        result=self.field_summary({'field_inventory_reinspection':raw})
+        self.assertEqual(result['checks']['tenant_field_mapping']['reason_counts'],{'field_inventory_unobserved':1})
+        self.assertEqual(result['checks']['post_taxonomy_schema']['side_counts'],{'source':1})
+        self.assertNotIn('items',result['checks']['tenant_field_mapping'])
+        self.assertFalse(result['field_mapping_verified'])
+    def test_field_summary_unknown_and_invalid(self):
+        result=self.field_summary({})
+        self.assertEqual(result['checks']['tenant_field_mapping']['state'],'NOT_OBSERVED')
+        result=self.field_summary({'field_inventory_reinspection':{'scope':'invalid'}})
+        self.assertEqual(result['checks']['tenant_field_mapping']['state'],'INVALID_OBSERVATION')
+    def test_field_summary_empty_is_not_verified(self):
+        raw={'scope':'matched_native_definition_field_maps','authorizing':False,'automatic_dispatch':False,'items':[]}
+        result=self.field_summary({'field_inventory_reinspection':raw})
+        self.assertEqual(result['checks']['tenant_field_mapping']['state'],'NO_SCOPED_GAPS_REPORTED')
+        self.assertFalse(result['field_mapping_verified'])
+    def test_dependency_summary_reuses_census_projection(self):
+        from unified_resource_review import evidence_summary,attach_schema_catalog
+        from database_schema_census import compare
+        import copy
+        table={'table':{'ENGINE':'InnoDB'},'columns':[{'COLUMN_NAME':'id','COLUMN_TYPE':'int'}],
+               'indexes':[],'constraints':[],'keys':[]}
+        a={**self.source,'tables':{'items':table,'rates':copy.deepcopy(table)}}
+        a['tables']['rates']['keys']=[{'CONSTRAINT_NAME':'ref','COLUMN_NAME':'id',
+          'reference_scope':'same_site_prefix','reference_table':'items','REFERENCED_COLUMN_NAME':'id'}]
+        b={**self.target,'tables':copy.deepcopy(a['tables'])}
+        b['tables']['items']['columns'][0]['COLUMN_TYPE']='bigint'
+        c=compare(a,b)
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{},'a'*40)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        result=next(x for x in evidence_summary(doc)['environments'] if x['environment_key']=='fixture:staging')['schema_summary']['dependency_diagnostics']
+        self.assertEqual(result['source']['seed_count'],1)
+        self.assertEqual(result['target']['direct_dependent_count'],1)
+        self.assertEqual(result['target']['indirect_dependent_count'],0)
+        self.assertFalse(result['dependency_closure_verified'])
+    def test_dependency_summary_missing_and_invalid(self):
+        from unified_resource_review import dependency_diagnostic_summary
+        c={'tables':[]}
+        self.assertEqual(dependency_diagnostic_summary(c)['source']['state'],'NOT_OBSERVED')
+        c['dependency_impact']={'source':None}
+        self.assertEqual(dependency_diagnostic_summary(c)['source']['state'],'INVALID_OBSERVATION')
     def test_completed_review_host_event_output(self):
         from unified_resource_review import output_review
         doc=combine('a'*40,self.registry,{})
