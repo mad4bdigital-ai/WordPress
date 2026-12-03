@@ -33,6 +33,13 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed hermetic fixtures: exact paths, no WordPress bootstrap or sudo.
+    'tests/authorization-recovery-bounded-audit-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php',
     # Existing offline featured principal and journal schema fixture.
     'wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php',
     # Reviewed source-owned, isolated PHP fixtures (no live WordPress bootstrap).
@@ -735,6 +742,12 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php': ('PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection', 'Native permission contract discovery: PASS'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php': ('PASS known widget remains available without element manager', 'PASS structural element still uses native controls', 'PASS control definition exception returns explicit error'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php': ('PASS Memcached/LSMCD passive diagnostics and staging-only ephemeral acceptance',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php': ('SOURCE_CONVERGENCE_CONTENT_TYPE_ROLE: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php': ('write ability grant observation: PASS', 'unrelated grant coverage classification: PASS'),
     'tests/firecrawl-external-discovery-test.php': (
         'available PASS',
         'enrollment_available PASS',
