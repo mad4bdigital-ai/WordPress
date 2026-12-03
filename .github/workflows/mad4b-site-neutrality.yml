@@ -1,13 +1,8 @@
 name: Site-neutral plugin contracts
 on:
   pull_request:
-    paths:
-      - 'wp-content/plugins/mad4b-site-control-plane/**'
-      - 'tools/check_plugin_site_neutrality.py'
-      - 'tools/mad4b_mcp_bottleneck_inventory.py'
-      - 'tools/staging-public-http-smoke.py'
-      - 'tests/staging-public-http-contract.py'
-      - '.github/workflows/**'
+  push:
+    branches: [master]
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,3 +35,27 @@ jobs:
 
       - name: Profile reference inventory regression
         run: python3 tools/mad4b_mcp_bottleneck_inventory.py --self-test
+
+  brand-portability:
+    name: Shared runtime brand portability
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Regression fixtures
+        run: python3 -m unittest discover -s tools -p test_brand_portability.py
+      - name: Reject new site-bound runtime literals
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('origin/{0}', github.event.repository.default_branch) }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 tools/check_brand_portability.py --base "$BASE" --head "$HEAD" --report brand-portability.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brand-portability-evidence
+          path: brand-portability.json
+          if-no-files-found: warn
