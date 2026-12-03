@@ -77,7 +77,7 @@ if args.candidate:
         assert part in quote, f"FORM_RATE_VERIFIED_CATALOG_REGRESSION: {part}"
     # The v1 candidate remains immutable evidence. The current native source
     # has a separate versioned contract and still must pass all applicable
-    # historical guardrails, the strict native rules, and compatibility parity.
+    # historical guardrails, the strict native rules, and the absence of retired shared MU copies.
     current = json.loads((base / "native-integration-candidate-v2.json").read_bytes())
     assert current["contract"] == "mad4b.site-runtime.form6-native-rate-stay-candidate.v2"
     assert current["predecessor_manifest_sha256"] == hashlib.sha256((base / "integration-candidate.json").read_bytes()).hexdigest()
@@ -94,7 +94,8 @@ if args.candidate:
         assert path.is_file() and not path.is_symlink()
         data = path.read_bytes()
         assert hashlib.sha256(data).hexdigest() == current["files"][native], f"NATIVE_SOURCE_SHA_MISMATCH: {native}"
-        assert (root / legacy).read_bytes() == data, f"COMPATIBILITY_SOURCE_DRIFT: {legacy}"
+        retired = root / legacy
+        assert not retired.exists() and not retired.is_symlink(), f"RETIRED_MU_ASSET_REINTRODUCED: {legacy}"
         active[Path(native).name] = data.decode()
     # Exact preserved CSS/selection bytes, and the improved quote retains the
     # predecessor's behavioral markers while adding stricter native ownership.

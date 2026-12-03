@@ -25,8 +25,10 @@ The historical manifest remains unchanged. The new integration-candidate.json pi
 The original two manifests are unchanged. Their exact blobs are retained under
 archive/<sha256>/<filename>. The default verifier checks the historical archive,
 not current live parity. The --candidate verifier additionally checks the
-archived v1 candidate, the separate native v2 manifest, and current MU-to-Commerce
-byte parity. v2 keeps the stricter native card eligibility, complete visible
+archived v1 candidate and the separate native v2 manifest. The three shared MU
+source copies were retired only after exact byte comparison with the v2 owner;
+the checker now rejects their reintroduction. Historical and native v2 hashes
+are unchanged. v2 keeps the stricter native card eligibility, complete visible
 tier/rate coverage, unique form and broker acceptance rules. No live install
 or deployment authorization is asserted. The old Local Lab package is not
 changed by this reconciliation.
