@@ -10,6 +10,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: mad4b-ci-comment-status-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.comment.id || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   status:
     if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type == 'User' && github.event.comment.body == '/ci status'
