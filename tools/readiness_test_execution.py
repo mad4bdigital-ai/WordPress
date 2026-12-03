@@ -53,6 +53,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     'wp-content/plugins/mad4b-site-control-plane/tests/capability-first-mcp-adapter-gate-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/content-job-transaction-fault-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/mcp-runtime-recovery-runtime.php',

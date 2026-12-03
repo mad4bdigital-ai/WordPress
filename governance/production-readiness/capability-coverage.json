@@ -31948,6 +31948,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing native storage and cache dependency controls; no invalidation authority.",
       "review_rationale": "Exact source delta preserves unreadable owner definitions in the native owner index, rejects missing or malformed IDs, distinguishes absent from unobserved definitions, and excludes structural non-field repeaters. Cache-query fixture passed duplicate owner ambiguity, unreadable versus empty definition, invalid ID and field object type cases. Observation remains advisory."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-execution.php",
+      "source_blob_sha": "32c1521661535aa478eb9180d129bfd2a274bd35",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php"
+      ],
+      "owner_role": "Technical source review — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing durable claim identity, database topology, transaction boundary and evidence controls remain binding.",
+      "review_rationale": "The source adds a read-only pending claim observation without changing existing durable claim or retry paths. It requires admin context, exact scope/request/key/epoch, standalone transaction and verified writer, consistent bounded result and two equal row observations. No execution readiness or authority is inferred. The new fixture exercises 19 positive and denial cases.",
+      "execution_note": "19 assertions passed locally on the extracted method (2137 bytes, matching FNV-1a c1990c37) under PHP 8.4.24; the full-class fixture and real database integration remain to be executed on exact head."
     }
   ],
   "code_change_rules": {
