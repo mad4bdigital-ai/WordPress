@@ -25,7 +25,7 @@ function rest_ensure_response($r){return $r;}
 function wp_json_encode($data,$flags=0){return json_encode($data,$flags);}
 function absint($v){return abs((int)$v);}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$v));}
-function post_type_exists($type){return in_array($type,['post','tours-and-activities'],true);}
+function post_type_exists($type){return in_array($type,['post','tours-and-activities','destinations'],true);}
 function get_post($id){
  return (int)$id===77?(object)['ID'=>77,'post_type'=>'tours-and-activities']:null;
 }
@@ -63,7 +63,16 @@ function apply_filters($hook,$value,$context=null){
  return $value;
 }
 class MockFields {
+ public function get_fields_for_context($context,$object){
+  if($object==='destinations')return $context==='taxonomy'
+   ?[['name'=>'term_marker','type'=>'text'],['name'=>'shared_marker','type'=>'number']]
+   :[['name'=>'post_marker','type'=>'text'],['name'=>'shared_marker','type'=>'text']];
+  if($object==='post')return [];
+  return $context==='post_type'?($this->get_registered_fields()[$object]??[]):[];
+ }
+
  public function get_registered_fields(){return [
+ 'destinations'=>[['name'=>'post_marker','type'=>'text'],['name'=>'term_marker','type'=>'text'],['name'=>'shared_marker','type'=>'number']],
  'tours-and-activities'=>[
   ['name'=>'hero_image','type'=>'media','id'=>14,'show_in_rest'=>true],
   ['name'=>'nile_gallery','type'=>'gallery','id'=>15,'repeater-fields'=>[
@@ -189,3 +198,19 @@ ff_assert($GLOBALS['field_values_read']===0,
  'No private meta values were enumerated during locale field discovery');
 echo "PROVIDER_FIELDS_SITE_PHP74: PASS original REST, field rights, locale audit and no write\n";// Audited positive exit marker; all denial checks must complete first.
 echo "PROVIDER_FIELDS_SITE_PHP74: PASS\n";
+
+$post=$c::discover(['object'=>'post','subtype'=>'destinations']);
+$term=$c::discover(['object'=>'term','subtype'=>'destinations']);
+$pr=array_column($post['fields'],null,'key');$tr=array_column($term['fields'],null,'key');
+ff_assert(isset($pr['post_marker'])&&!isset($pr['term_marker'])&&$pr['shared_marker']['field_type']==='text','post fields isolated from same-slug taxonomy');
+echo "PASS typed post context
+";
+ff_assert(isset($tr['term_marker'])&&!isset($tr['post_marker'])&&$tr['shared_marker']['field_type']==='number','taxonomy fields isolated from same-slug post type');
+echo "PASS typed taxonomy context
+";
+ff_assert($pr['shared_marker']['storage']==='post_meta'&&$tr['shared_marker']['storage']==='term_meta','native object kind retains distinct storage families');
+echo "PASS separate storage families
+";
+ff_assert($post['providers']['jetengine']['context_basis']==='native_typed_context'&&$term['providers']['jetengine']['context_basis']==='native_typed_context','typed declaration provenance exposed');
+echo "PASS native context provenance
+";

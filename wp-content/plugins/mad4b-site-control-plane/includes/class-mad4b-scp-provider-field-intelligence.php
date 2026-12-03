@@ -94,15 +94,27 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             unset($r);
         }
     }
-    private static function jetengine(array &$fields,$subtype):array {
-        $info=['available'=>false,'context_found'=>false,'field_count'=>0];
+    private static function jetengine(array &$fields,$object,$subtype):array {
+        $info=['available'=>false,'context_found'=>false,'field_count'=>0,'context_basis'=>'unavailable'];
         $engine=function_exists('jet_engine')?jet_engine():null;
         $boxes=is_object($engine)?($engine->meta_boxes??null):null;
-        if(!is_object($boxes)||!method_exists($boxes,'get_registered_fields'))return $info;
+        if(!is_object($boxes))return $info;
         $info['available']=true;
-        $registered=$boxes->get_registered_fields();
-        if(!is_array($registered))return $info;
-        $group=$registered[$subtype]??null;
+        if(is_callable([$boxes,'get_fields_for_context'])){
+            $context=$object==='term'?'taxonomy':'post_type';
+            $group=$boxes->get_fields_for_context($context,$subtype);
+            $info['context_basis']='native_typed_context';
+        }elseif(is_callable([$boxes,'get_registered_fields'])){
+            // Legacy registry combines contexts by slug. Do not use it when
+            // the same slug names both a post type and a taxonomy.
+            $info['context_basis']='legacy_untyped_context';
+            if(post_type_exists($subtype)&&taxonomy_exists($subtype)){
+                $info['context_basis']='ambiguous_legacy_context';return $info;
+            }
+            $registered=$boxes->get_registered_fields();
+            if(!is_array($registered))return $info;
+            $group=$registered[$subtype]??null;
+        }else return $info;
         if(!is_array($group))return $info;
         $info['context_found']=true;
         foreach(array_slice($group,0,self::LIMIT) as $def){
@@ -220,7 +232,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         $limit=max(1,min(self::LIMIT,$input['limit']??self::LIMIT));
         $fields=[];
         self::core($fields,$object,$subtype);
-        $jet=self::jetengine($fields,$subtype);
+        $jet=self::jetengine($fields,$object,$subtype);
         $observed=self::observed($fields,$object,$subtype);
         $extensions=self::extensions($fields,['object'=>$object,'subtype'=>$subtype,
             'site_uuid'=>$site['site_uuid']]);
