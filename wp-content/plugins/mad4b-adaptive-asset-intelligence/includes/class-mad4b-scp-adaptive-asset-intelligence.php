@@ -48,6 +48,13 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
   add_action('rest_api_init',[__CLASS__,'rest']);
   // Only authoring or source changes invalidate. No front-end polling or scanning.
   add_action('elementor/document/after_save',[__CLASS__,'elementor_saved'],10,2);
+  add_action('mad4b/reconciliation/presentation_changed',static function($ids){
+   if(!is_array($ids)||!array_filter(array_map('absint',$ids)))return;
+   // A shared template/listing may affect more than one public route.
+   // Existing queue and CSS epoch rules own the refresh; no visitor scan.
+   self::mark_dirty('reconciled_presentation','/',true);
+  },10,1);
+
   // WP Core fires this after the post, its meta and taxonomy assignments
   // have been persisted; graph impact is more accurate than early save_post.
   // Also covers a directly-published new post, not only subsequent updates.

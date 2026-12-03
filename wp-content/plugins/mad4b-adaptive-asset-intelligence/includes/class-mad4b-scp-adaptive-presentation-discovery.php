@@ -65,6 +65,9 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
         // every *published* Elementor document including exact rule values.
         $graph_digest = hash_init('sha256');
         $published_digest_documents = 0;
+        $listing_coverage = [];
+        $published_types = [];
+        $invalid_documents = 0;
         do {
             $rows = $wpdb->get_results( $wpdb->prepare(
                 "SELECT p.ID, p.post_type, p.post_status, pm.meta_value FROM {$wpdb->posts} p
@@ -77,11 +80,15 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             foreach ( $rows as $row ) {
                 $last_id = (int) $row['ID'];
                 $tree = json_decode( (string) $row['meta_value'], true );
-                if ( ! is_array( $tree ) ) continue;
+                if ( ! is_array( $tree ) ) { ++$invalid_documents; $truncated=true; continue; }
                 if (($row['post_status'] ?? '') === 'publish') {
                     hash_update($graph_digest,(string)$row['ID'].'|'.(string)$row['post_type'].'|'.
                         hash('sha256',(string)$row['meta_value']).';');
                     ++$published_digest_documents;
+                    $type=(string)$row['post_type'];
+                    $published_types[$type]=($published_types[$type]??0)+1;
+                    self::listing_inventory($tree,$listing_coverage);
+
                 }
                 ++$counts['documents'];
                 self::traverse( $tree, $counts, $widget_types, $rule_types,
@@ -137,6 +144,15 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             'truncated' => $truncated, 'counts' => $counts,
             'published_graph_digest' => hash_final($graph_digest),
             'published_digest_documents' => $published_digest_documents,
+            'published_document_types' => $published_types,
+            'invalid_document_trees' => $invalid_documents,
+            'listing_coverage' => [
+                'scope'=>'published_document_inventory_not_runtime_admission',
+                'counts'=>$listing_coverage,
+                'runtime_owner_available'=>function_exists('mad4b_secondary_grid_lazy_eligible'),
+                'automatic_admission'=>false,
+            ],
+
             'registered_condition_types' => count( $conditions ),
             'condition_types_seen' => $rule_types,
             'unknown_condition_types' => array_values( array_keys( $unknown_rules ) ),
@@ -188,6 +204,36 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             }
         }
         return $snapshot;
+    }
+
+    // Discover every stored Listing Grid, including ordinary and explicit-lazy
+    // widgets that must not enter the certified conditional terms queue.
+    public static function listing_inventory(array $nodes,array &$counts): void {
+        $pending=[$nodes];
+        while($pending){
+            foreach(array_pop($pending) as $node){
+                if(!is_array($node))continue;
+                $type=(string)($node['widgetType']??'');
+                $settings=is_array($node['settings']??null)?$node['settings']:[];
+                $inc=static function($key)use(&$counts){$counts[$key]=($counts[$key]??0)+1;};
+                if($type==='jet-listing-grid'){
+                    $inc('jet_listing_grid');
+                    $listing=absint($settings['lisitng_id']??0);
+                    $query=absint($settings['custom_query_id']??0);
+                    $active=filter_var($settings['custom_query']??false,FILTER_VALIDATE_BOOLEAN);
+                    $lazy=filter_var($settings['lazy_load']??false,FILTER_VALIDATE_BOOLEAN);
+                    $inc($active?($query?'custom_query':'custom_query_missing_id'):'ordinary_query');
+                    if($lazy)$inc('explicit_lazy');
+                    if(!$listing)$inc('missing_listing_id');
+                    elseif(function_exists('get_post_status')&&get_post_status($listing)!=='publish')$inc('listing_not_published_or_missing');
+                    if(!empty($settings['pagination'])||!empty($settings['use_load_more'])||!empty($settings['is_archive_template']))$inc('interactive_or_archive_grid');
+                }elseif($type==='posts'||strpos($type,'loop-')===0||strpos($type,'jet-blog-smart-')===0){
+                    $inc('other_listing_provider');
+                }
+                if($type==='template'&&absint($settings['template_id']??0))$inc('template_reference');
+                if(is_array($node['elements']??null)&&$node['elements'])$pending[]=$node['elements'];
+            }
+        }
     }
 
     private static function traverse( array $nodes, array &$counts, array &$widgets,
