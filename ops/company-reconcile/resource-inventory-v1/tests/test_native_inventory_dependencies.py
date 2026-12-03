@@ -110,3 +110,35 @@ class InventoryDependencyTests(unittest.TestCase):
         row=review(a,b)["option_reference_review"]["rows"][0]
         self.assertEqual(row["state"],"CURRENT_REFERENCE_CANDIDATE_REVIEW")
         self.assertFalse(row["mutation_eligible"])
+
+    def test_meta_box_reference_review_uses_declared_scope(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        box={"identity":"Rate options","coverage":{"object_type":"post",
+             "declared_selectors":{"allowed_post_type":["tour-rates"]},"field_scan_complete":True},
+             "field_types":{"currency":"select"},"option_sources":{"currency":{"source":"glossary","glossary_id":"18"}},
+             "definition_sha256":"a"*64}
+        a["jet_meta_boxes"]=[box];b["jet_meta_boxes"]=[copy.deepcopy(box)]
+        b["jet_definition_families"]["glossary"][0]["local_id"]="77"
+        def box_row():
+            return next(x for x in review(a,b)["option_reference_review"]["rows"] if x["consumer"][0]=="meta_box")
+        r=box_row()
+        self.assertEqual(r["target_candidate_local_id"],"77")
+        self.assertFalse(r["mutation_eligible"])
+        nodes,requested,_=project(a)
+        key=ident("jet_definition","meta_box","Rate options")
+        self.assertIn(key,requested)
+        self.assertIn(ident("meta_box_scope","Rate options"),next(x for x in nodes if x["identity"]==key)["dependencies"])
+        b["jet_meta_boxes"][0]["coverage"]["declared_selectors"]["allowed_post_type"]=["properties"]
+        self.assertEqual(box_row()["state"],"META_BOX_SCOPE_DIFFERS")
+        b["jet_meta_boxes"][0]["coverage"]["field_scan_complete"]=False
+        self.assertEqual(box_row()["state"],"META_BOX_SCOPE_UNOBSERVED")
+        b["jet_meta_boxes"]*=2
+        self.assertEqual(box_row()["state"],"CONSUMER_NOT_UNIQUELY_MATCHED")
+
+    def test_provider_id_matches_inventory_length_bound(self):
+        a=self.fixture()
+        oversized="9"*19
+        a["jet_definition_families"]["glossary"][0]["local_id"]=oversized
+        a["jet_definition_families"]["post_type"][0]["option_sources"]["currency"]["glossary_id"]=oversized
+        row=review(a,copy.deepcopy(a))["option_reference_review"]["rows"][0]
+        self.assertEqual(row["state"],"SOURCE_REFERENCE_UNRESOLVED")

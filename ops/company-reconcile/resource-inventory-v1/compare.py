@@ -389,7 +389,11 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
                                 for k in ('post_type','options_page','content_type')}
                     if isinstance(families,dict) else None,
                     'taxonomies':consumers(definitions.get('jet_taxonomies'),'slug')
-                    if isinstance(definitions,dict) else None}
+                    if isinstance(definitions,dict) else None,
+                    'meta_boxes':sorted([{'identity':r.get('identity'),'option_sources':r.get('option_sources'),
+                                           'coverage':r.get('coverage')} if isinstance(r,dict) else None
+                                          for r in inventory['jet_meta_boxes']],key=digest)
+                    if isinstance(inventory.get('jet_meta_boxes'),list) else None}
         if field == 'jet_definition_families':
             value=inventory.get(field)
             if not isinstance(value,dict):return None

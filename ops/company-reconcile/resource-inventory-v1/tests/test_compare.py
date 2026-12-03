@@ -35,12 +35,13 @@ class ReadonlyInventory(unittest.TestCase):
    return c.plan(a,target,p,'target',b['origin'],previous)
   baseline=plan(b)['inventory_baseline']
   self.assertEqual(plan(b,baseline)['reinspection_order'],[])
-  for change in ('glossary','field','taxonomy','unrelated'):
+  for change in ('glossary','field','taxonomy','meta_box','unrelated'):
    with self.subTest(change=change):
     target=copy.deepcopy(b)
     if change=='glossary':target['jet_definition_families']['glossary'][0]['definition_sha256']='c'*64
     elif change=='field':target['jet_definition_families']['post_type'][0]['option_sources']['currency']['glossary_id']='99'
     elif change=='taxonomy':target['jet_definitions']['jet_taxonomies']=[{'slug':'season','definition_sha256':'d'*64,'option_sources':{'field':{'source':'query','query_id':'4'}}}]
+    elif change=='meta_box':target['jet_meta_boxes']=[{'identity':'Rate fields','definition_sha256':'e'*64,'field_types':{'currency':'select'},'option_sources':{'currency':{'source':'glossary','glossary_id':'18'}}}]
     else:target['jet_definition_families']['post_type'][0]['field_types']['unrelated']='text'
     expected=[] if change=='unrelated' else ['jetengine_queries_options']
     self.assertEqual(plan(target,baseline)['reinspection_order'],expected)

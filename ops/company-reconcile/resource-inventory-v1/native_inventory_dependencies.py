@@ -23,10 +23,22 @@ def local_id(value):
     """Canonical positive provider ID shared by graph and reference review."""
     if type(value) not in (str,int):return None
     value=str(value)
-    return value if re.fullmatch(r"[1-9][0-9]*",value) else None
+    return value if re.fullmatch(r"[1-9][0-9]{0,17}",value) else None
 
 def valid_label(value):
     return isinstance(value,str) and bool(value.strip())
+
+def meta_box_scope(row):
+    """Declared consumer scope is candidate evidence, not semantic identity."""
+    coverage=as_map(row.get("coverage"))
+    kind=coverage.get("object_type")
+    selectors=coverage.get("declared_selectors")
+    if not valid_label(kind) or not isinstance(selectors,dict) or coverage.get("field_scan_complete") is not True:
+        return None
+    if any(not isinstance(k,str) or not isinstance(v,list) or
+           any(not valid_label(x) for x in v) for k,v in selectors.items()):
+        return None
+    return [kind,{k:sorted(set(v)) for k,v in selectors.items()}]
 
 def project(inv):
     nodes = {}
@@ -98,6 +110,8 @@ def project(inv):
         deps=[]
         if kind in ("post_type","taxonomy"):
             deps.append(schemas.get((kind,name)) or unknown(ident("registered_schema",kind,name),"REGISTERED_SCHEMA_MISSING","wordpress"))
+        if kind=="meta_box":
+            deps.append(unknown(ident("meta_box_scope",name),"META_BOX_OWNER_SCOPE_REQUIRES_NATIVE_PROOF","jetengine"))
         types=row.get("field_types")
         sources=row.get("option_sources")
         if isinstance(types,dict):
@@ -143,6 +157,15 @@ def project(inv):
     for row in as_map(inv.get("jet_definitions")).get("jet_taxonomies") or []:
         if isinstance(row,dict) and isinstance(row.get("slug"),str) and row["slug"]:
             definition("taxonomy",row["slug"],row)
+    boxes=inv.get("jet_meta_boxes")
+    if not isinstance(boxes,list):
+        issues.append({"family":"meta_box","reason":"META_BOX_INVENTORY_NOT_OBSERVED"})
+    else:
+        for row in boxes:
+            if isinstance(row,dict) and valid_label(row.get("identity")):
+                definition("meta_box",row["identity"],row)
+            else:
+                issues.append({"family":"meta_box","reason":"UNRESOLVED_DEFINITION_IDENTITY"})
     # A definition with an unobserved identity must never disappear from coverage.
     for family,rows in families.items():
         if not isinstance(rows,list):continue
@@ -179,6 +202,9 @@ def option_reference_review(source,target):
         for row in as_map(inv.get("jet_definitions")).get("jet_taxonomies") or []:
             if isinstance(row,dict) and isinstance(row.get("slug"),str) and row["slug"]:
                 definitions[("taxonomy",row["slug"])].append(row)
+        for row in inv.get("jet_meta_boxes") or []:
+            if isinstance(row,dict) and valid_label(row.get("identity")):
+                definitions[("meta_box",row["identity"])].append(row)
         return catalogs,labels,definitions
     sc,sl,sd=collect(source)
     tc,tl,td=collect(target)
@@ -188,6 +214,13 @@ def option_reference_review(source,target):
         if len(left)!=1 or len(right)!=1:
             rows.append({"consumer":list(owner),"state":"CONSUMER_NOT_UNIQUELY_MATCHED","mutation_eligible":False})
             continue
+        if owner[0]=="meta_box":
+            left_scope,right_scope=meta_box_scope(left[0]),meta_box_scope(right[0])
+            if left_scope is None or right_scope is None or left_scope!=right_scope:
+                rows.append({"consumer":list(owner),"state":"META_BOX_SCOPE_UNOBSERVED" if
+                    left_scope is None or right_scope is None else "META_BOX_SCOPE_DIFFERS",
+                    "mutation_eligible":False})
+                continue
         a,b=left[0].get("option_sources"),right[0].get("option_sources")
         if not (isinstance(a,dict) or a==[]) or not (isinstance(b,dict) or b==[]):
             rows.append({"consumer":list(owner),"state":"OPTION_INVENTORY_UNAVAILABLE","mutation_eligible":False})
