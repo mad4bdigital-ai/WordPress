@@ -10,6 +10,27 @@ m=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 class Form6AssetTest(unittest.TestCase):
+
+    def test_sticky_owner_cohort(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            content=Path(tmp)
+            platform=content/'plugins/mad4b-platform'
+            guard=platform/'modules/presentation/elementor-sticky-lifecycle.php'
+            guard.parent.mkdir(parents=True);guard.write_bytes(b'native guard '*20)
+            data=b'sticky source '*20
+            name='mad4b-elementor-sticky-lifecycle-'+hashlib.sha256(data).hexdigest()[:16]+'.js'
+            asset=platform/'legacy-mu-tree/assets'/name
+            asset.parent.mkdir(parents=True);asset.write_bytes(data)
+            self.assertEqual(m.discover_sticky_source(content),(guard,asset,data))
+            legacy=content/'mu-plugins'/m.STICKY_GUARD
+            legacy.parent.mkdir(parents=True);legacy.write_bytes(b'legacy guard '*20)
+            with self.assertRaisesRegex(RuntimeError,'STICKY_ASSET_NOT_UNIQUE'):
+                m.discover_sticky_source(content)
+            old=legacy.parent/'assets'/name
+            old.parent.mkdir();old.write_bytes(data)
+            self.assertEqual(m.discover_sticky_source(content),(legacy,old,data))
+
+
     def test_native_only_publication_and_collision(self):
         with tempfile.TemporaryDirectory() as tmp:
             content=Path(tmp)

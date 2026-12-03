@@ -69,6 +69,22 @@ def discover_sticky_asset(directory):
   raise RuntimeError('STICKY_ASSET_DIGEST_MISMATCH')
  return asset,data
 
+def discover_sticky_source(content):
+ # Match the actual early-owner transition: retain historical MU when
+ # installed; native-only tenants use the Platform module and its own assets.
+ legacy=content/'mu-plugins'/STICKY_GUARD
+ if legacy.exists() or legacy.is_symlink():
+  guard=legacy
+  directory=content/'mu-plugins/assets'
+ else:
+  platform=content/'plugins/mad4b-platform'
+  guard=platform/'modules/presentation/elementor-sticky-lifecycle.php'
+  directory=platform/'legacy-mu-tree/assets'
+ verified_regular(guard)
+ asset,data=discover_sticky_asset(directory)
+ return guard,asset,data
+
+
 def process(cmd,content=None,limit=25):
  p=subprocess.run(cmd,input=content,stdout=subprocess.PIPE,
                   stderr=subprocess.PIPE,timeout=limit,check=False)
@@ -121,8 +137,7 @@ def run(site):
  content,php=SITE_ROOTS[site]
  source,policy,loader,resolver=discover_form6_source(content)
  rate_footprint=content/'mu-plugins'/RATE_FOOTPRINT
- sticky_guard=content/'mu-plugins'/STICKY_GUARD
- sticky_asset,sticky_bytes=discover_sticky_asset(content/'mu-plugins/assets')
+ sticky_guard,sticky_asset,sticky_bytes=discover_sticky_source(content)
  direct_menu=content/'mu-plugins'/DIRECT_MENU
  bottom_nav=content/'mu-plugins'/BOTTOM_NAV
  code=[verified_regular(f) for f in (
