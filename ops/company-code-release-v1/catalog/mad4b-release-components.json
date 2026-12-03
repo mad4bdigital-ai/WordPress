@@ -241,7 +241,6 @@
         "wp-content/plugins/mad4b-platform/modules/services/media-integrity/mad4b-media-visual-lineage-v1.php",
         "wp-content/plugins/mad4b-platform/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
-        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php"
       ],
       "capabilities": [
