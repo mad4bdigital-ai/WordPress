@@ -15,7 +15,21 @@ p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
 name="mad4b-je-fixture-$(basename "$t" | cut -d. -f2)"
 started=0
-cleanup() { if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi; rm -rf -- "$t"; }
+uploads_used=0
+cleanup() {
+  local original_rc=$? cleanup_rc=0
+  trap - EXIT
+  if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi
+  # Elementor creates nested CSS directories as UID 33. A non-root CI
+  # runner cannot unlink their contents; clean only this disposable mount
+  # as its original writer, without adding privileges or hiding failures.
+  if [ "$uploads_used" = 1 ]; then
+    docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=128m --cpus=.5 --mount type=bind,source="$t/uploads",target=/fixture-uploads --entrypoint /bin/sh "$php_image" -ec 'find /fixture-uploads -mindepth 1 -delete' || cleanup_rc=1
+  fi
+  rm -rf -- "$t" || cleanup_rc=1
+  if [ "$original_rc" -ne 0 ]; then exit "$original_rc"; fi
+  exit "$cleanup_rc"
+}
 trap cleanup EXIT
 chmod 755 "$t"
 mkdir "$t/socket" "$t/wp" "$t/package"
@@ -41,6 +55,7 @@ ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
+uploads_used=1
 for phase in install activate verify generate readback mutate regenerate final; do
   docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --mount type=bind,source="$t/uploads",target=/fixture-wp/wp-content/uploads --entrypoint php "$php_image" -d memory_limit=384M /fixture-wp/test.php "$phase"
 done
