@@ -170,6 +170,54 @@ def structural_member_review(left,right,family,name_key,position_key=None):
     return result
 
 
+def reference_review(snapshot):
+    # Independent, site-local metadata observations; not an execution graph.
+    tables=snapshot['tables']
+    columns={}
+    for name,row in tables.items():
+        counts={}
+        for col in row.get('columns',[]):
+            key=col.get('COLUMN_NAME') if isinstance(col,dict) else None
+            if isinstance(key,str) and key:
+                counts[key]=counts.get(key,0)+1
+        columns[name]=counts
+    refs=[];dependents={}
+    for name,row in sorted(tables.items()):
+        for key in row.get('keys',[]):
+            if not isinstance(key,dict):
+                refs.append({'table':name,'state':'REFERENCE_METADATA_UNOBSERVED'})
+                continue
+            scope=key.get('reference_scope')
+            target=key.get('reference_table')
+            local_col=key.get('COLUMN_NAME')
+            target_col=key.get('REFERENCED_COLUMN_NAME')
+            if scope=='none' and target is None and target_col is None:
+                continue
+            if scope=='external_or_unresolved':
+                state='EXTERNAL_OR_UNRESOLVED'
+            elif scope!='same_site_prefix':
+                state='REFERENCE_SCOPE_UNOBSERVED'
+            elif not isinstance(local_col,str) or not local_col or not columns[name].get(local_col):
+                state='LOCAL_COLUMN_UNOBSERVED'
+            elif columns[name][local_col]!=1:
+                state='LOCAL_COLUMN_AMBIGUOUS'
+            elif not isinstance(target,str) or target not in tables:
+                state='REFERENCED_TABLE_UNOBSERVED'
+            elif not isinstance(target_col,str) or not target_col or not columns[target].get(target_col):
+                state='REFERENCED_COLUMN_UNOBSERVED'
+            elif columns[target][target_col]!=1:
+                state='REFERENCED_COLUMN_AMBIGUOUS'
+            else:
+                state='LOCAL_COLUMN_PAIR_OBSERVED'
+                dependents.setdefault(target,set()).add(name)
+            refs.append({'table':name,'constraint':key.get('CONSTRAINT_NAME'),
+                         'column':local_col,'reference_table':target if scope=='same_site_prefix' else None,
+                         'reference_column':target_col if scope=='same_site_prefix' else None,
+                         'state':state})
+    return {'references':refs,'direct_dependents':{k:sorted(v) for k,v in sorted(dependents.items())},
+            'dependency_closure_verified':False,'authorizing':False}
+
+
 def compare(source,target):
     a,b=source['tables'],target['tables']
     rows=[]
@@ -192,6 +240,7 @@ def compare(source,target):
             'target_origin':target['origin'],'target_environment':target['environment'],
             'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),
             'source_count':len(a),'target_count':len(b),'tables':rows,
+            'reference_review':{'source':reference_review(source),'target':reference_review(target)},
             'complete_schema_verified':False,'provider_ownership_verified':False,
             'read_only':True,'authorizing':False,'mutation_performed':False}
 

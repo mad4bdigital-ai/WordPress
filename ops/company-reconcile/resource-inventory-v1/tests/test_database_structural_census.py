@@ -131,3 +131,50 @@ class CensusTests(unittest.TestCase):
         self.b['tables']['items']['indexes']=[{'INDEX_NAME':'pair','SEQ_IN_INDEX':'1'}]
         review=c.compare(self.a,self.b)['tables'][0]['index_review']
         self.assertEqual(review['different'][0]['source_only_positions'],[2])
+
+    def reference_fixture(self):
+        a=copy.deepcopy(self.a)
+        a['tables']['rates']=copy.deepcopy(self.row)
+        a['tables']['rates']['keys']=[{
+            'CONSTRAINT_NAME':'rate_item','ORDINAL_POSITION':'1','COLUMN_NAME':'id',
+            'reference_scope':'same_site_prefix','reference_table':'items','REFERENCED_COLUMN_NAME':'id'}]
+        return a
+    def test_exact_local_reference_and_direct_dependents(self):
+        a=self.reference_fixture()
+        r=c.reference_review(a)
+        self.assertEqual(r['references'][0]['state'],'LOCAL_COLUMN_PAIR_OBSERVED')
+        self.assertEqual(r['direct_dependents'],{'items':['rates']})
+        self.assertFalse(r['dependency_closure_verified'])
+    def test_target_column_missing_and_ambiguous(self):
+        a=self.reference_fixture()
+        for columns,state in [([{'COLUMN_NAME':'other'}],'REFERENCED_COLUMN_UNOBSERVED'),
+                              ([{'COLUMN_NAME':'id'},{'COLUMN_NAME':'id'}],'REFERENCED_COLUMN_AMBIGUOUS')]:
+            a['tables']['items']['columns']=columns
+            r=c.reference_review(a)
+            self.assertEqual(r['references'][0]['state'],state)
+            self.assertEqual(r['direct_dependents'],{})
+    def test_source_column_missing(self):
+        a=self.reference_fixture()
+        a['tables']['rates']['columns']=[{'COLUMN_NAME':'other'}]
+        self.assertEqual(c.reference_review(a)['references'][0]['state'],'LOCAL_COLUMN_UNOBSERVED')
+    def test_reference_not_resolved_by_other_site(self):
+        a=self.reference_fixture()
+        b=copy.deepcopy(a);b.update(site_uuid='target',origin='https://target.test')
+        del b['tables']['items']
+        r=c.compare(a,b)['reference_review']
+        self.assertEqual(r['source']['references'][0]['state'],'LOCAL_COLUMN_PAIR_OBSERVED')
+        self.assertEqual(r['target']['references'][0]['state'],'REFERENCED_TABLE_UNOBSERVED')
+    def test_external_and_non_reference_distinct(self):
+        a=self.reference_fixture()
+        row=a['tables']['rates']['keys'][0]
+        row['reference_scope']='external_or_unresolved'
+        r=c.reference_review(a)
+        self.assertEqual(r['references'][0]['state'],'EXTERNAL_OR_UNRESOLVED')
+        self.assertEqual(r['direct_dependents'],{})
+        row['reference_scope']='none'
+        row['reference_table']=None;row['REFERENCED_COLUMN_NAME']=None
+        self.assertEqual(c.reference_review(a)['references'],[])
+    def test_missing_reference_scope_remains_visible(self):
+        a=self.reference_fixture()
+        del a['tables']['rates']['keys'][0]['reference_scope']
+        self.assertEqual(c.reference_review(a)['references'][0]['state'],'REFERENCE_SCOPE_UNOBSERVED')
