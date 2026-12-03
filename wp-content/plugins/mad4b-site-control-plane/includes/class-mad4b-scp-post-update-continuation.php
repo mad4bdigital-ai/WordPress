@@ -626,8 +626,16 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$review = array();
 		if ( 'staging' !== ( class_exists( 'MAD4B_SCP_Site_Profile' ) ? sanitize_key( (string) MAD4B_SCP_Site_Profile::current_environment() ) : '' ) ) $hard[] = 'production_or_environment_changed';
 		if ( self::breakglass_enabled() ) $hard[] = 'breakglass_excluded';
-		if ( isset( $permit['write_contract_fingerprint'] ) && ( '' === self::write_contract_fingerprint()
-			|| ! hash_equals( (string) $permit['write_contract_fingerprint'], self::write_contract_fingerprint() ) ) ) $review[] = 'write_contract_changed';
+		// Read the registered contracts once per classification. Distinguish
+		// missing evidence from a proven change; neither admits continuation.
+		$previous_contracts = $permit['write_contract_fingerprint'] ?? '';
+		$current_contracts = self::write_contract_fingerprint();
+		if ( ! is_string( $previous_contracts ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $previous_contracts )
+			|| ! is_string( $current_contracts ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $current_contracts ) ) {
+			$review[] = 'write_contract_evidence_unavailable';
+		} elseif ( ! hash_equals( $previous_contracts, $current_contracts ) ) {
+			$review[] = 'write_contract_changed';
+		}
 
 		$current_identity_result = self::current_identity();
 		$current_identity = is_wp_error( $current_identity_result ) ? array( 'available' => false ) : $current_identity_result;

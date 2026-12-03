@@ -103,7 +103,7 @@ require dirname( __DIR__ ) . '/includes/class-mad4b-scp-post-update-continuation
 function check( $condition, $message ) { if ( ! $condition ) throw new RuntimeException( $message ); }
 function setup_fixture() {
 	$GLOBALS['wpdb']->value = null; unset( $GLOBALS['baseline_option'] ); $GLOBALS['schema_changed'] = false; $GLOBALS['integrity_failed'] = false; $GLOBALS['wpdb']->reject_cas = false; $GLOBALS['actor_revoked'] = false;
-	MAD4B_SCP_Identity_Context::$cron = false; $GLOBALS['risk_changed'] = false; $GLOBALS['descriptor_throws'] = false;
+	MAD4B_SCP_Identity_Context::$cron = false; $GLOBALS['risk_changed'] = false; $GLOBALS['descriptor_throws'] = false; $GLOBALS['presentation_changed'] = false;
 	$GLOBALS['self_claim'] = false; $GLOBALS['self_owner'] = true; $GLOBALS['self_oauth'] = true; $GLOBALS['self_scope'] = true; $GLOBALS['self_client'] = true;
 	MAD4B_SCP_Runtime_Maintenance_Lease::$lost = false; MAD4B_SCP_MCP_Peer_Governance::$tools = 'stable'; MAD4B_SCP_Site_Profile::$environment = 'staging'; MAD4B_SCP_Site_Profile::$revision = 2; MAD4B_SCP_Site_Profile::$uuid = 'site'; MAD4B_SCP_Site_Profile::$environment_authoritative = true; MAD4B_SCP_Site_Profile::$environment_mismatch = false; MAD4B_SCP_Site_Profile::$origin_ok = true; MAD4B_SCP_Site_Profile::$deployment_bound = true; MAD4B_SCP_Audit::$fail_consumption = false; MAD4B_SCP_Skill_Runtime_Certification::$current = true; MAD4B_SCP_Staging_Write_Authority::$injected_drift = '';
 	$plan = array( 'eligible' => true, 'current_ready' => true, 'agent_present' => true, 'read_only' => true, 'agent_public_id' => 'agent', 'write_tool_count' => 2, 'exact_grants_existing' => 2, 'write_inventory_fingerprint' => str_repeat( 'e', 64 ), 'grant_rows_fingerprint' => str_repeat( 'f', 64 ), 'persisted_grant_records_fingerprint' => str_repeat( 'b', 64 ) );
@@ -154,7 +154,7 @@ echo "post-update continuation guards runtime: PASS\n";
 
 // Manual package replacement converges from a previous exact healthy observation.
 class FixtureWriteAbility {
- function get_meta() { if ( ! empty( $GLOBALS['descriptor_throws'] ) ) throw new RuntimeException( 'Private adapter path' ); return array( 'annotations' => array( 'readonly' => false ), 'mcp' => array( 'surface' => 'write', 'mad4b_operation_risk' => ! empty( $GLOBALS['risk_changed'] ) ? 'high_risk_write' : 'bounded_write' ) ); }
+ function get_meta() { if ( ! empty( $GLOBALS['descriptor_throws'] ) ) throw new RuntimeException( 'Private adapter path' ); return array( 'annotations' => array( 'readonly' => false ), 'mcp' => array( 'surface' => 'write', 'label' => ! empty( $GLOBALS['presentation_changed'] ) ? 'New label' : 'Old label', 'description' => ! empty( $GLOBALS['presentation_changed'] ) ? 'New description' : 'Old description', 'mad4b_operation_risk' => ! empty( $GLOBALS['risk_changed'] ) ? 'high_risk_write' : 'bounded_write' ) ); }
  function get_input_schema() { return array( 'type' => 'object', 'additionalProperties' => ! empty( $GLOBALS['schema_changed'] ) ); }
  function get_output_schema() { return array( 'type' => 'object' ); }
 }
@@ -186,6 +186,27 @@ foreach ( array( 'healthy', 'schema', 'risk', 'descriptor', 'expired', 'tampered
  check( is_wp_error( MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( 'lease' ) ), 'Observed update permit replayed' );
 }
 echo "Observed manual update convergence guards: PASS\n";
+
+// Presentation-only edits must preserve the exact existing contract digest;
+// unavailable or changed security evidence must still require review.
+$target = setup_fixture();
+$baseline = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
+check( is_array( $baseline ), 'Presentation baseline captured' );
+MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+$GLOBALS['presentation_changed'] = true;
+$before = $GLOBALS['baseline_option'];
+$preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+check( 'AUTO_REBIND' === $preview['disposition'], 'Labels/descriptions alone do not change delegated contract' );
+check( $before === $GLOBALS['baseline_option'] && ! $preview['mutation_performed'], 'Presentation preflight stays read-only' );
+$GLOBALS['descriptor_throws'] = true;
+$preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_evidence_unavailable', $preview['reasons'], true ), 'Unavailable descriptor is distinct from known contract change' );
+$GLOBALS['descriptor_throws'] = false;
+$GLOBALS['risk_changed'] = true;
+$preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_changed', $preview['reasons'], true ), 'Changed security classification requires review' );
+
 
 // Read-only auto-reconciliation preflight is centrally classified and cannot
 // create authority.  Scenario discovery may grow independently, but only an
