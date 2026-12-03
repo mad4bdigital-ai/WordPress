@@ -51,7 +51,7 @@ if (($cap['legacy_missing_protocol_header_accepted'] ?? false) === true) {
     $class = new ReflectionClass(\WP\MCP\Transport\Infrastructure\HttpRequestHandler::class);
     $handler = $class->newInstanceWithoutConstructor();
     $method = $class->getMethod('validate_session_protocol_version');
-    $method->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) { $method->setAccessible(true); }
     foreach (['2024-11-05', '2025-06-18', '2025-11-25'] as $revision) {
         $params = ['protocolVersion' => $revision];
         require_case($method->invoke($handler, null, $params, 1) === null, "missing header $revision");

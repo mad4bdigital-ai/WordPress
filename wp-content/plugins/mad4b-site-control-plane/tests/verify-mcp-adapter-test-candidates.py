@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
+from test_fixture_manager import FixtureManager, php_visibility
 import urllib.request
 import zipfile
 
@@ -22,7 +22,8 @@ for version, row in document["candidates"].items():
             or type(row.get("archive_bytes")) is not int
             or not 0 < row["archive_bytes"] <= 20 * 1024 * 1024):
         raise SystemExit("invalid exact candidate identity")
-    with tempfile.TemporaryDirectory() as tmp:
+    with FixtureManager(ROOT.parent, probe=lambda p: php_visibility(p, relative=True)) as fixtures:
+        tmp = str(fixtures.root)
         archive = Path(tmp) / "mcp-adapter.zip"
         with urllib.request.urlopen(expected_url, timeout=30) as response:
             raw = response.read(row["archive_bytes"] + 1)

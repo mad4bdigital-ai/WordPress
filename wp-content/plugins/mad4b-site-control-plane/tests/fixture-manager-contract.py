@@ -3,7 +3,7 @@ import tempfile
 import shutil
 import unittest
 from pathlib import Path
-from test_fixture_manager import FixtureManager, runtime_visibility
+from test_fixture_manager import FixtureManager, runtime_visibility, php_visibility
 
 class FixtureContract(unittest.TestCase):
     def setUp(self):
@@ -38,6 +38,9 @@ class FixtureContract(unittest.TestCase):
     def test_all_runtimes_auto(self):
         with FixtureManager(self.source,probe=runtime_visibility('php','node','shell')) as m:
             self.assertTrue(runtime_visibility('php','node','shell')(m.root))
+    def test_relative_php_invocation(self):
+        with FixtureManager(self.source, probe=lambda p: php_visibility(p, relative=True)) as m:
+            self.assertTrue(php_visibility(m.root, relative=True))
     def test_dynamic_nested_files(self):
         with self.manager(probe=lambda p:True) as m:
             with m.case() as p:

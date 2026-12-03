@@ -6,11 +6,15 @@ import shutil
 import subprocess
 import tempfile
 
-def php_visibility(directory):
+def php_visibility(directory, *, relative=False):
     p = directory / 'visibility.php'
     p.write_text('<?php echo "MAD4B_FIXTURE_VISIBLE";')
     try:
-        result = subprocess.run(['php', str(p)], capture_output=True, text=True, timeout=10)
+        # Match the actual consumer's invocation context; a container-backed
+        # interpreter may mount the working directory rather than the host path.
+        result = subprocess.run(['php', p.name if relative else str(p)],
+                                cwd=directory if relative else None,
+                                capture_output=True, text=True, timeout=10)
         if result.returncode == 0 and result.stdout == 'MAD4B_FIXTURE_VISIBLE':
             return True
         if result.returncode == 1 and p.is_file() and 'Could not open input file:' in result.stderr:
