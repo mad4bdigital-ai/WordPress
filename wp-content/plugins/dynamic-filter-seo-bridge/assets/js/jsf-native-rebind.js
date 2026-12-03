@@ -2,7 +2,7 @@
     'use strict';
     // Repair native JSF controls following a Listing/Elementor
     // DOM replacement. Do not implement a parallel filter, URL or AJAX path.
-    var SELECTOR = '.jet-filter[jsf-filter]';
+    var SELECTOR = '.jet-filter';
     var running = false;
     var scheduled = false;
     var bound = false;
@@ -30,14 +30,28 @@
         var additional = !!((el.matches && el.matches('[data-additional-providers]')) || el.querySelector('[data-additional-providers]'));
         return hierarchy || additional ? { hierarchy: hierarchy, additional: additional } : null;
     }
+    // JetSmartFilters stores this exact DOM path on native filter instances.
+    function nativePath(el) {
+        var path = '';
+        try {
+            for (var node = el; node && node.parentElement; node = node.parentElement) {
+                var siblings = Array.prototype.filter.call(node.parentElement.children, function (item) { return item.tagName === node.tagName; });
+                var index = siblings.indexOf(node);
+                var segment = index ? node.tagName.toLowerCase() + ':nth-of-type(' + (index + 1) + ')' : node.tagName.toLowerCase();
+                path = segment + (path ? '>' : '') + path;
+            }
+            return path ? 'html > ' + path : '';
+        } catch (_) { return ''; }
+    }
     function observedIdentity(el) {
-        var data = el.querySelector('[data-filter-id][data-content-provider][data-query-id]');
+        var selector = '[data-filter-id][data-content-provider][data-query-id]';
+        var data = el.matches && el.matches(selector) ? el : el.querySelector(selector);
         if (!data) return null;
         var id = Number(data.getAttribute('data-filter-id'));
         var provider = String(data.getAttribute('data-content-provider') || '');
         var queryId = String(data.getAttribute('data-query-id') || '');
         if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-z0-9_-]+$/i.test(queryId) || !/^[a-z0-9_-]+$/i.test(provider)) return null;
-        return { id: id, key: provider + '/' + queryId, queryId: queryId };
+        return { id: id, key: provider + '/' + queryId, queryId: queryId, path: nativePath(el) };
     }
     function identity(el) {
         // Composite filters are observed separately, never partially reinitialized.
@@ -57,6 +71,8 @@
         var live = matching.filter(function (f) { return f.$container[0] === el; });
         var stale = matching.filter(function (f) { return !f.$container[0].isConnected; });
         var refs = live.length ? live : stale;
+        var oldElement = refs.length ? refs[0].$container[0] : null;
+        if (oldElement && refs.some(function (f) { return f.$container[0] !== oldElement; })) { row.reason = 'composite_container_ambiguous'; return row; }
         row.groups.push(ident.key);
         row.primary_live = live.length; row.primary_detached = stale.length;
         if (primary.isAjaxLoading) { row.reason = 'native_group_loading'; return row; }
@@ -95,8 +111,10 @@
                 })) { row.reason = 'additional_proxy_membership_unverified'; return row; }
             }
         }
+        var listenerOwnershipCaptured = !!oldElement && ownedListeners.has(oldElement);
+        row.listener_ownership = listenerOwnershipCaptured ? 'captured' : 'unknown';
         row.status = live.length ? 'observed_live' : 'deferred';
-        row.reason = live.length ? 'native_membership_observed' : 'native_disposal_not_qualified';
+        row.reason = live.length ? 'native_membership_observed' : (listenerOwnershipCaptured ? 'native_disposal_qualified' : 'native_disposal_not_qualified');
         return row;
     }
     function observeComposites(jsf, elements) {
@@ -115,6 +133,9 @@
     function sameFilter(filter, id) {
         return filter && !filter.isHierarchy && !filter.isAdditional && Number(filter.filterId) === id && filter.$container &&
             filter.$container[0] && filter.$container[0].nodeType === 1;
+    }
+    function sameFilterAtPath(filter, ident) {
+        return sameFilter(filter, ident.id) && (!ident.path || filter.path === ident.path);
     }
 
     function snapshotListeners(jsf) {
@@ -141,17 +162,48 @@
         });
         return additions;
     }
-    function unbindOwned(jsf, element) {
-        var owned = ownedListeners.get(element);
-        if (!owned) { return; }
-        var channels = jsf.events.channels;
-        owned.forEach(function (entry) {
+    function removeListeners(jsf, owned) {
+        var channels = jsf.events && jsf.events.channels;
+        (owned || []).forEach(function (entry) {
             var handlers = channels && channels[entry.channel];
             if (!Array.isArray(handlers)) { return; }
             var index = handlers.indexOf(entry.fn);
             if (index >= 0) { handlers.splice(index, 1); }
         });
+    }
+    function unbindOwned(jsf, element) {
+        if (!ownedListeners.has(element)) { return; }
+        removeListeners(jsf, ownedListeners.get(element));
         ownedListeners.delete(element);
+    }
+    var trackerInstalled = false;
+    var initialCaptureReady = false;
+    function installInitFilterTracker(jsf) {
+        if (trackerInstalled || !jsf || typeof jsf.initFilter !== 'function') { return; }
+        var original = jsf.initFilter;
+        jsf.initFilter = function () {
+            var element = arguments[0];
+            var node = element && element.jquery ? element[0] : (element && element[0] && element[0].nodeType === 1 ? element[0] : element);
+            var before = snapshotListeners(jsf);
+            var result;
+            try { result = original.apply(this, arguments); }
+            catch (error) {
+                if (before) { removeListeners(jsf, appendedListeners(jsf, before)); }
+                throw error;
+            }
+            if (node && node.nodeType === 1 && before) {
+                var added = appendedListeners(jsf, before);
+                // An empty list is meaningful: this exact initFilter call was observed.
+                ownedListeners.set(node, added);
+                var ident = observedIdentity(node);
+                if (ident) { ownedIdentities.set(node, ident); }
+                // Composite instances need coordinated proxy disposal; keep
+                // their ownership in WeakMaps until that lifecycle is invoked.
+                if (!compositeKind(node) && ownedNodes.indexOf(node) === -1) { ownedNodes.push(node); }
+            }
+            return result;
+        };
+        trackerInstalled = true;
     }
 
     function sweepDetachedSubscriptions(jsf) {
@@ -173,24 +225,16 @@
             }
             // Permit short Elementor detach/reattach windows.
             if (now - detachedSince.get(element) < 250) { continue; }
-            var ident = ownedIdentities.get(element) || identity(element);
-            if (!ident) { continue; }
-            var group = jsf.filterGroups[ident.key];
-            if (!group || !Array.isArray(group.filters) || group.isAjaxLoading) { continue; }
-            // Remove callbacks created by our own prior initFilter call, even
-            // if JSF removed the corresponding group entry already.
+            var ident = ownedIdentities.get(element) || identity(element) || observedIdentity(element);
+            var group = ident ? jsf.filterGroups[ident.key] : null;
+            if (group && group.isAjaxLoading) { continue; }
+            // Listener ownership is independent of whether JSF retained the
+            // corresponding filter-group object. Never leak our old callbacks.
             unbindOwned(jsf, element);
-            var replacementFound = group.filters.some(function (other) {
-                return sameFilter(other, ident.id) && other.$container[0].isConnected;
-            });
-            // Retain unmatched group references so the next newly rendered
-            // control can still be identified and initialized correctly.
-            if (replacementFound) {
+            if (ident && group && Array.isArray(group.filters)) {
                 for (var k = group.filters.length - 1; k >= 0; k -= 1) {
                     var f = group.filters[k];
-                    if (sameFilter(f, ident.id) && f.$container[0] === element) {
-                        group.filters.splice(k, 1);
-                    }
+                    if (sameFilter(f, ident.id) && f.$container[0] === element) { group.filters.splice(k, 1); }
                 }
             }
             detachedSince.delete(element);
@@ -204,7 +248,7 @@
         if (running) { return; }
         var j = runtime();
         if (!j) { return; }
-        // Only existing native group/filter identities may be repaired.
+        // Only registered native provider groups and validated identities may be repaired.
         running = true;
         var rebound = 0, removed = 0;
         var changedGroups = Object.create(null);
@@ -222,46 +266,35 @@
                 var group = j.filterGroups[ident.key];
                 if (!group || !Array.isArray(group.filters) || group.isAjaxLoading) { continue; }
                 var matches = group.filters.filter(function (f) { return sameFilter(f, ident.id); });
-                if (!matches.length) { continue; }
+                var exact = matches.filter(function (f) { return !ident.path || f.path === ident.path; });
                 var ctxKey = ident.key + '#' + ident.id;
                 var ctx = contexts[ctxKey];
                 if (!ctx) {
                     ctx = contexts[ctxKey] = { group: group, key: ident.key, id: ident.id, nodes: [], failed: false };
                 }
                 ctx.nodes.push(el);
-                var exists = matches.some(function (f) { return f.$container[0] === el; });
-                var stale = matches.some(function (f) { return !f.$container[0].isConnected; });
-                if (!exists && stale) {
-                    var before = snapshotListeners(j);
-                    if (!before) { ctx.failed = true; continue; }
-                    el.removeAttribute('jsf-filter');
+                var exists = exact.some(function (f) { return f.$container[0] === el; });
+                var conflictingLive = exact.some(function (f) { return f.$container[0] !== el && f.$container[0].isConnected; });
+                if (!exists && !conflictingLive) {
+                    // Fresh server-rendered .jet-filter nodes have no jsf-filter marker.
+                    if (el.getAttribute('jsf-filter') !== null || !trackerInstalled || !initialCaptureReady) { ctx.failed = true; continue; }
                     try {
                         j.initFilter(window.jQuery(el));
-                        var added = appendedListeners(j, before);
-                        var nowLive = group.filters.some(function (f) {
-                            return sameFilter(f, ident.id) && f.$container[0] === el;
-                        });
-                        if (!nowLive) {
-                            added.forEach(function (entry) {
-                                var channel = j.events.channels[entry.channel] || [];
-                                var i = channel.indexOf(entry.fn);
-                                if (i >= 0) { channel.splice(i, 1); }
-                            });
+                        var nowLive = group.filters.some(function (f) { return sameFilterAtPath(f, ident) && f.$container[0] === el; });
+                        if (!nowLive || !ownedListeners.has(el)) {
+                            unbindOwned(j, el);
+                            for (var cleanup = group.filters.length - 1; cleanup >= 0; cleanup -= 1) {
+                                var failedFilter = group.filters[cleanup];
+                                if (sameFilter(failedFilter, ident.id) && failedFilter.$container[0] === el) { group.filters.splice(cleanup, 1); }
+                            }
                             el.setAttribute('jsf-filter', '');
                             ctx.failed = true;
                             continue;
                         }
-                        ownedListeners.set(el, added);
-                        ownedIdentities.set(el, ident);
-                        if (ownedNodes.indexOf(el) === -1) { ownedNodes.push(el); }
                         rebound += 1;
                         changedGroups[ident.key] = true;
                     } catch (_) {
-                        appendedListeners(j, before).forEach(function (entry) {
-                            var channel = j.events.channels[entry.channel] || [];
-                            var i = channel.indexOf(entry.fn);
-                            if (i >= 0) { channel.splice(i, 1); }
-                        });
+                        unbindOwned(j, el);
                         el.setAttribute('jsf-filter', '');
                         ctx.failed = true;
                     }
@@ -339,6 +372,7 @@
         if (bound || !runtime()) { return; }
         bound = true;
         var j = runtime();
+        installInitFilterTracker(j);
         j.events.subscribe('ajaxFilters/updated', settle);
         j.events.subscribe('ajaxFilters/end-loading', settle);
         document.addEventListener('dfsb/ajax-presentation-updated', settle);
@@ -351,6 +385,13 @@
         }
         settle();
     }
+    // JSF dispatches before-init immediately before its first initFilter pass.
+    // Capture native subscriptions before the original controls are initialized.
+    document.addEventListener('jet-smart-filters/before-init', function () {
+        installInitFilterTracker(runtime());
+        initialCaptureReady = trackerInstalled;
+    }, { once: true });
+    installInitFilterTracker(runtime());
     document.addEventListener('jet-smart-filters/inited', bind);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bind, { once: true });
