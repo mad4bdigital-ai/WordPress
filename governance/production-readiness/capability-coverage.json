@@ -10423,6 +10423,46 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+      "source_blob_sha": "cfc0fb3bd947f784550c50b936b7589f2da9b63e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing exact identity, checkpoint and execution controls remain binding.",
+      "review_rationale": "Require typed exact build digests and boolean certification/resume evidence; retain original lease and fresh authorization requirements.",
+      "execution_note": "Expanded existing regression fixture linked for exact-head CI. Execution and live acceptance not yet confirmed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-convergence.php",
+      "source_blob_sha": "c1c92dbef90f6d6c51447f9d90293f967288b0de",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-convergence-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing exact identity, checkpoint and execution controls remain binding.",
+      "review_rationale": "Explicit automatic retry flag must be boolean true; legacy absent field and independent SLO ticket requirement unchanged.",
+      "execution_note": "Expanded existing regression fixture linked for exact-head CI. Execution and live acceptance not yet confirmed."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
       "source_blob_sha": "742426012c3be275f30dee406409a5d7fbb01a21",
       "control_ids": [

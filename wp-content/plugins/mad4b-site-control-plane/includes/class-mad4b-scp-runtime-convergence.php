@@ -1799,7 +1799,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 		elseif ( ! in_array( $checkpoint['state'] ?? '', array( 'pending_restart', 'pending_safe_phases' ), true ) )
 			$reason = 'checkpoint_state_not_scheduled';
 		elseif ( array_key_exists( 'automatic_retry_allowed', $checkpoint )
-			&& false === $checkpoint['automatic_retry_allowed'] )
+			&& true !== $checkpoint['automatic_retry_allowed'] )
 			$reason = 'checkpoint_automatic_retry_paused';
 		else
 			$reason = 'awaiting_independent_slo_ticket';

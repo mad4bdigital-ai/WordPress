@@ -164,6 +164,9 @@ assert "if ( 'blocked' === $state ) return;" not in runtime
 assert "$checkpoint['retry_policy'] = 'explicit_resume_required';" in runtime
 
 assert "$checkpoint['automatic_retry_allowed'] = false;" in runtime
+gate = runtime.split("public static function automatic_checkpoint_gate", 1)[1].split("private static function automatic_checkpoint_cas", 1)[0]
+assert "true !== $checkpoint['automatic_retry_allowed']" in gate
+assert "'awaiting_independent_slo_ticket'" in gate
 
 assert "'mad4b-approval-decisions' === $page" in runtime
 

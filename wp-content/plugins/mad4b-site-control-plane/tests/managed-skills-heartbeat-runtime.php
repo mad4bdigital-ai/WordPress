@@ -203,3 +203,27 @@ if(array_keys($plain)!==['state','active','expires_at_epoch','read_only'])
     throw new RuntimeException('default lease status contract changed');
 unset($GLOBALS['mad4b_test_options'][$lock_option]);
 echo "PASS single-read lease projection and original status contract\n";
+
+unset($GLOBALS['mad4b_test_options'][$lock_option]);
+$option=MAD4B_SCP_Remote_Operation_Parity::SKILLS_STATE_OPTION;
+$exact=MAD4B_SCP_Live_Acceptance_Observer::build_provenance_identity_status();
+$base=['status'=>'completed','certification_ready'=>true,'expected_identity'=>$exact];
+foreach ([1,'false',[],null] as $invalid) {
+ $GLOBALS['mad4b_test_options'][$option]=array_replace($base,['certification_ready'=>$invalid]);
+ if(MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status()['ready'])
+  throw new RuntimeException('Nonboolean certification promoted');
+}
+foreach ([[],str_repeat('a',39),new stdClass()] as $invalid) {
+ $bad=$exact;$bad['source_commit_sha']=$invalid;
+ $GLOBALS['mad4b_test_options'][$option]=array_replace($base,['expected_identity'=>$bad]);
+ if(MAD4B_SCP_Remote_Operation_Parity::managed_skills_reconciliation_status()['ready'])
+  throw new RuntimeException('Malformed build identity promoted');
+}
+$running=['status'=>'running','stage'=>'preflight','operation_id'=>$owner];
+foreach ([[1,false],[true,null],[true,0]] as $signals) {
+ if(MAD4B_SCP_Remote_Operation_Parity::skills_checkpoint_resume_policy($running,$signals[0],$signals[1])['resume_eligible_after_fresh_permission'])
+  throw new RuntimeException('Unverified resume signal promoted');
+}
+if(!MAD4B_SCP_Remote_Operation_Parity::skills_checkpoint_resume_policy($running,true,false)['resume_eligible_after_fresh_permission'])
+ throw new RuntimeException('Exact idle checkpoint resume lost');
+echo "PASS typed checkpoint identity, certification and resume signals\n";

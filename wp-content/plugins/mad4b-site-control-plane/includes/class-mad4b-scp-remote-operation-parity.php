@@ -679,10 +679,11 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 	}
 
 	private static function skills_identity_matches( array $left, array $right ) {
-		foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest' ) as $key ) {
+		foreach ( array( 'source_commit_sha' => 40, 'build_fingerprint' => 64, 'package_manifest_digest' => 64 ) as $key => $length ) {
+			if ( ! is_string( $left[ $key ] ?? null ) || ! is_string( $right[ $key ] ?? null ) ) return false;
 			$a = strtolower( trim( (string) ( isset( $left[ $key ] ) ? $left[ $key ] : '' ) ) );
 			$b = strtolower( trim( (string) ( isset( $right[ $key ] ) ? $right[ $key ] : '' ) ) );
-			if ( '' === $a || '' === $b || ! hash_equals( $a, $b ) ) return false;
+			if ( strlen( $a ) !== $length || ! ctype_xdigit( $a ) || ! hash_equals( $a, $b ) ) return false;
 		}
 		return true;
 	}
@@ -721,8 +722,8 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			'preflight', 'seed_reconciliation', 'seed_ready',
 			'provider_reconciliation', 'provider_ready', 'runtime_certification',
 		), true );
-		$resumable = 'running' === $status && ! $lock_active
-			&& $identity_current && $valid_id && $valid_stage;
+		$resumable = 'running' === $status && false === $lock_active
+			&& true === $identity_current && $valid_id && $valid_stage;
 		$state = 'running' === $status && ! $lock_active
 			? ( $resumable ? 'awaiting_exact_resume' : 'checkpoint_resume_unverified' )
 			: $status;
@@ -768,7 +769,7 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 		$policy = self::skills_checkpoint_resume_policy( $checkpoint, $checkpoint_identity_current, $lock_active );
 		$state = $lock_invalid ? 'invalid_lease_review_required' : $policy['state'];
 		$ready = ! $lock_invalid && 'completed' === $checkpoint_state
-			&& ! empty( $checkpoint['certification_ready'] )
+			&& true === ( $checkpoint['certification_ready'] ?? null )
 			&& $checkpoint_identity_current;
 		return array(
 			'contract' => 'mad4b.remote-managed-skills-reconciliation-status.v1',
