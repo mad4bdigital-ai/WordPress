@@ -24,6 +24,7 @@ for args in (["php", "-l", str(FIXTURE)], ["php", str(FIXTURE)]):
     if result.returncode:
         raise SystemExit("RESTORE_EPOCH_RUNTIME_FAIL: " + result.stdout + result.stderr)
     if len(args) == 2:
-        assert "SUMMARY=6/6" in result.stdout, result.stdout
+        assert "SUMMARY=6/6" in result.stdout.splitlines(), result.stdout
+        assert "OBSERVATION_SUMMARY=15/15" in result.stdout.splitlines(), result.stdout
 
 print("RESTORE_EPOCH_RECOVERY_CONTRACT: PASS")
