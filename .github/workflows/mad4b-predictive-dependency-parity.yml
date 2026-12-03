@@ -117,6 +117,7 @@ jobs:
           python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_receipt_catalog.py -v
           python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_environment.py -v
           python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_module_observation.py -v
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_execution_bundle.py -v
           python3 -m unittest discover -s ops/company-code-release-v1/tests -p test_native_dependency_contract_gate.py -v
           python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_dependency_plan.py -v
           python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_native_inventory_dependencies.py -v
