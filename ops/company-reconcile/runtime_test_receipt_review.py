@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from runtime_source_inventory import canonical_sha256
+from runtime_source_inventory import canonical_sha256,dependency_graph
 
 RECEIPT_CONTRACT='mad4b.observed-isolated-test-execution.v1'
 INVENTORY_CONTRACT='mad4b.reconciliation-runtime-source-observation.v1'
@@ -54,7 +54,12 @@ def review(receipt,observation,environment,output_bytes):
     current={r['file']:r for r in rows}
     if len(current)!=len(rows):raise ValueError('DUPLICATE_CURRENT_INPUT')
     graph=observation['dependency_graph']
-    impact=graph['impact'];current_fingerprints=graph['test_input_fingerprints']
+    # Derive the observation from the file rows and supplied environment.
+    # A digest copied from a report cannot establish that binding by itself.
+    derived=dependency_graph(rows,new_env)
+    impact=derived['impact'];current_fingerprints=derived['test_input_fingerprints']
+    reported_impact=graph['impact']
+    reported_fingerprints=graph['test_input_fingerprints']
     union=set()
     results=[]
     for test in tests:
@@ -70,9 +75,14 @@ def review(receipt,observation,environment,output_bytes):
         if added:reasons.append('INPUT_SET_EXPANDED')
         if changed:reasons.append('INPUT_BYTES_CHANGED')
         fp=current_fingerprints.get(test,{})
+        reported_fp=reported_fingerprints.get(test,{})
+        if reported_impact.get(test)!=impact.get(test):
+            reasons.append('CURRENT_DEPENDENCY_GRAPH_MISMATCH')
+        if reported_fp!=fp:
+            reasons.append('CURRENT_FINGERPRINT_ENVIRONMENT_BINDING_MISMATCH')
         if fp.get('observed_input_sha256')!=fingerprints[test]['observed_input_sha256']:
             reasons.append('OBSERVED_TEST_FINGERPRINT_CHANGED')
-        if fp.get('environment_digest_supplied') is not True:
+        if reported_fp.get('environment_digest_supplied') is not True:
             reasons.append('CURRENT_ENVIRONMENT_DIGEST_NOT_SUPPLIED')
         results.append({'test':test,'reasons':reasons,'added_inputs':added,'changed_inputs':changed,
                         'unobserved_inputs':missing,'state':'RETEST_INDICATED' if reasons else 'OBSERVED_INPUTS_MATCH',

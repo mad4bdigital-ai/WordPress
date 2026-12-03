@@ -51,6 +51,38 @@ class ReceiptReviewTests(unittest.TestCase):
     def test_duplicate_names_rejected(self):
         with self.assertRaisesRegex(ValueError,'DUPLICATE_TEST_NAMES'):
             self.check(receipt=dict(self.receipt,tests=['test_source.py','test_source.py']))
+    def test_fingerprint_must_bind_supplied_environment(self):
+        current=self.observation(self.rows,{'python_version':'other'})
+        receipt=copy.deepcopy(self.receipt)
+        receipt['observed_test_fingerprints']=current['dependency_graph']['test_input_fingerprints']
+        result=self.check(receipt=receipt,current=current)
+        self.assertIn('CURRENT_FINGERPRINT_ENVIRONMENT_BINDING_MISMATCH',result['tests'][0]['reasons'])
+        self.assertIn('OBSERVED_TEST_FINGERPRINT_CHANGED',result['tests'][0]['reasons'])
+        self.assertEqual(result['retest_indicated_count'],1)
+
+    def test_reported_graph_cannot_hide_dependency(self):
+        current=copy.deepcopy(self.current)
+        current['dependency_graph']['impact']['test_source.py']['dependencies']=[]
+        result=self.check(current=current)
+        self.assertIn('CURRENT_DEPENDENCY_GRAPH_MISMATCH',result['tests'][0]['reasons'])
+        self.assertEqual(result['current_observed_input_count'],2)
+        self.assertEqual(result['removed_historical_inputs'],[])
+
+    def test_forged_matching_fingerprint_does_not_hide_changed_edge(self):
+        current=self.observation([self.rows[0],dict(self.rows[1],local_static_imports=[])])
+        current['dependency_graph']['test_input_fingerprints']=self.current['dependency_graph']['test_input_fingerprints']
+        result=self.check(current=current)
+        self.assertIn('CURRENT_FINGERPRINT_ENVIRONMENT_BINDING_MISMATCH',result['tests'][0]['reasons'])
+        self.assertIn('OBSERVED_TEST_FINGERPRINT_CHANGED',result['tests'][0]['reasons'])
+        self.assertEqual(result['removed_historical_inputs'],['source.py'])
+
+    def test_missing_environment_digest_remains_retest_indicated(self):
+        current=copy.deepcopy(self.current)
+        current['dependency_graph']=dependency_graph(self.rows)
+        result=self.check(current=current)
+        self.assertIn('CURRENT_ENVIRONMENT_DIGEST_NOT_SUPPLIED',result['tests'][0]['reasons'])
+        self.assertFalse(result['result_reuse_authorized'])
+
     def test_authority_claim_not_accepted(self):
         r=self.check(receipt=dict(self.receipt,result_reuse_authorized=True))
         self.assertIn('RECEIPT_AUTHORITY_FIELDS_INVALID',r['tests'][0]['reasons'])
