@@ -186,7 +186,8 @@ if(str_starts_with($mode,'root-')){
             // Packaged Commerce wins even when stale or linked MU copies exist.
             $path=$portable.'assets/'.$name;
             $url='https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/'.$name;
-            if($actual!==['path'=>$path,'url'=>$url,'version'=>(string)filemtime($path),'source'=>'packaged_commerce'])
+            $version=$name==='presentation-fluent-quote-v1.js'?hash_file('sha256',$path):(string)filemtime($path);
+            if($actual!==['path'=>$path,'url'=>$url,'version'=>$version,'source'=>'packaged_commerce'])
                 throw new RuntimeException('asset mismatch '.$name);
         }
         if($mode==='root-asset-portable'){

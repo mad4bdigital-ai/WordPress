@@ -305,6 +305,21 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         $root = (file_exists($nativePath) || is_link($nativePath)) ? $portable : $legacy;
         $path = $root . $relative;
         if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
+        // Form6 immutable assets are derived from the selected source only.
+        // Never resolve an obsolete MU artifact when Commerce owns the source.
+        $contentVersion = null;
+        if ($file === 'presentation-fluent-quote-v1.js') {
+            $contentVersion = hash_file('sha256', $path);
+            if ($contentVersion === false) return null;
+            $immutable = 'assets/presentation-fluent-quote-v1-' . substr($contentVersion, 0, 16) . '.js';
+            $candidate = $root . $immutable;
+            if (file_exists($candidate) || is_link($candidate)) {
+                if (!is_file($candidate) || !is_readable($candidate) || is_link($candidate)
+                    || !hash_equals($contentVersion, (string)hash_file('sha256', $candidate))) return null;
+                $relative = $immutable;
+                $path = $candidate;
+            }
+        }
         if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
             $url = defined('WPMU_PLUGIN_URL')
                 ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative
@@ -315,7 +330,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
                 dirname(__DIR__, 2) . '/mad4b-commerce.php');
             $source = 'packaged_commerce';
         }
-        $version = filemtime($path);
+        $version = $contentVersion ?? filemtime($path);
         if ($version === false) return null;
         return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
     }
