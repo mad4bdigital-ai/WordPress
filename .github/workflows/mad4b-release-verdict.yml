@@ -992,6 +992,8 @@ jobs:
               required = list(required) + ['Content Hub exact-head package']
               if mode == 'repository_non_runtime':
                   mode = 'content_hub_runtime_release'
+          # Every exact-head release must have shared runtime portability evidence.
+          required = list(required) + ['Shared runtime brand portability']
           required = list(dict.fromkeys(required))
 
           Path('/tmp/mad4b-critical-checks.txt').write_text('\n'.join(required) + '\n', encoding='utf-8')

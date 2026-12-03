@@ -18,6 +18,9 @@ RULES = {
     'ELEMENTOR_LOCAL_DOCUMENT_SELECTOR': re.compile(r'\.elementor-(?:post-)?[1-9]\d{2,}\b', re.I),
     'ELEMENTOR_LOCAL_WIDGET_SELECTOR': re.compile(r'\.elementor-element-[0-9a-f]{6,12}\b', re.I),
     'LOCAL_BRAND_OR_TEMPLATE_ID': re.compile(r"""(?:\b(?:brand[\s_-]*kit|elementor[\s_-]*(?:kit|template|document)|active[\s_-]*kit|(?:header|footer)[\s_-]*template)(?:[\s_-]*id)?\s*['"]?\s*(?:=>|[:=]|\s)\s*['"]?[1-9]\d{2,}\b|\b(?:get_builder_content_for_display|get_builder_content)\(\s*[1-9]\d{2,}\b|\[elementor-template\s+id\s*=\s*['"]?[1-9]\d{2,}\b)""", re.I),
+    'LOCAL_OBJECT_ID_ARGUMENT': re.compile(r"\b(?:get_post|get_permalink|get_term|get_term_link|wp_get_attachment_url|wp_get_attachment_image|wp_get_nav_menu_object|wp_get_nav_menu_items|elementor_theme_do_location)\(\s*[1-9]\d*\b", re.I),
+    'LOCAL_ENTITY_ID_SETTING': re.compile(r"""(?:\b(?:post|page|term|attachment|menu|listing|query|template|document|kit|category|product|destination|filter|form|gallery|image|logo)[_-]id\s*['"]?\s*(?:=>|[:=])\s*['"]?[1-9]\d*\b)""", re.I),
+    'LOCAL_ELEMENTOR_SHORTCODE_ID': re.compile(r"""\[elementor-template\s+id\s*=\s*['"]?[1-9]\d*\b""", re.I),
     'TENANT_DOMAIN': re.compile(r'\b(?:[a-z0-9-]+\.)*(?:wayfatours\.com|allroyalegypt\.com|egypttourgates\.com|wovacation\.com|tours\.dev\.mad4b\.com)\b', re.I),
     'TENANT_DISPLAY_NAME': re.compile(r'\b(?:Wayfa\s*Tours|All\s+Royal\s+Egypt|Egypt\s+Tour\s+Gates|Wo\s+Vacation)\b', re.I),
     'TENANT_ORIGIN_LITERAL': re.compile(r"""(?:\b(?:tenant|company|brand|site)[_-](?:url|origin|domain|homepage)\s*['"]?\s*(?:=>|[:=])\s*['"]https?://[a-z0-9.-]+)""", re.I),
@@ -37,11 +40,15 @@ def scan(text):
     return sorted(hits, key=lambda x: x[2])
 
 def regression(before, after):
-    old = Counter((r, v) for r, v, _ in scan(before))
+    before_lines, after_lines = before.splitlines(), after.splitlines()
+    def fingerprint(rule, value, line, lines):
+        return rule, value, re.sub(r'\s+', ' ', lines[line-1].strip())
+    old = Counter(fingerprint(r, v, n, before_lines) for r, v, n in scan(before))
     out = []
     for rule, value, line in scan(after):
-        if old[rule, value]:
-            old[rule, value] -= 1
+        key = fingerprint(rule, value, line, after_lines)
+        if old[key]:
+            old[key] -= 1
         else:
             out.append({'rule': rule, 'literal': value, 'line': line})
     return out
@@ -60,6 +67,8 @@ def evaluate(base, head):
         git('rev-parse', '--verify', ref+'^{commit}')
     # No rename exemption: moving a site-specific literal to another runtime owner
     # is a new exposure. Existing debt is not silently approved.
+    requested_base = git('rev-parse', base).decode().strip()
+    base = git('merge-base', base, head).decode().strip()
     raw = git('diff', '--name-status', '-z', '--no-renames', base, head, '--', *ROOTS).decode('utf-8')
     tokens = raw.split('\0')
     if tokens[-1] != '': raise RuntimeError('INCOMPLETE_GIT_DIFF')
@@ -76,7 +85,7 @@ def evaluate(base, head):
         violations.extend({'path':path, **x} for x in delta)
         if scan(new):
             debt.append({'path':path,'total':len(scan(new)),'new':len(delta)})
-    return {'contract':'mad4b.brand-portability-regression.v1','base':git('rev-parse',base).decode().strip(),'head':git('rev-parse',head).decode().strip(),'scanned_changed_runtime_files':scanned,'violations':violations,'existing_debt_in_changed_files':debt,'full_repository_certified':False}
+    return {'contract':'mad4b.brand-portability-regression.v1','requested_base':requested_base,'base':base,'head':git('rev-parse',head).decode().strip(),'scanned_changed_runtime_files':scanned,'violations':violations,'existing_debt_in_changed_files':debt,'full_repository_certified':False}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

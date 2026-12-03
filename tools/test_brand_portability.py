@@ -27,6 +27,17 @@ class Tests(unittest.TestCase):
         self.assertFalse(regression(x,''))
     def test_changed_value(self):
         self.assertEqual(len(regression('Brand Kit 60050','Brand Kit 60051')),1)
+    def test_local_object_id(self):
+        self.assertTrue(scan("get_post(12);"))
+        self.assertTrue(scan("wp_get_attachment_url(45149);"))
+        self.assertFalse(scan("get_post($resolved_id);"))
+    def test_local_entity_setting(self):
+        for key in ("query_id", "listing_id", "menu_id", "term_id", "attachment_id"):
+            self.assertTrue(scan('{"'+key+'": 42}'))
+        self.assertFalse(scan('{"query_id": "tours_query_archive"}'))
+        self.assertFalse(scan('{"post_id": 0}'))
+    def test_comment_to_runtime(self):
+        self.assertEqual(len(regression("/* Brand Kit 60050 */","var brand_kit_id = 60050;")),1)
     def test_scope(self):
         for p in ('wp-content/plugins/new-addon/main.php','wp-content/mu-plugins/foo.css','wp-content/themes/theme/config.json'):
             self.assertTrue(runtime_path(p))
