@@ -8,6 +8,10 @@ on:
       - 'wp-content/mu-plugins/411-mad4b-direct-menu-link-contract.php'
       - 'wp-content/mu-plugins/428-mad4b-mobile-bottom-action-nav-visibility.php'
       - 'wp-content/mu-plugins/assets/mad4b-elementor-sticky-lifecycle-*.js'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-elementor-sticky-lifecycle-*.js'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/elementor-sticky-lifecycle.php'
+      - 'wp-content/plugins/mad4b-platform/tests/sticky-lifecycle-owner-hermetic.php'
+      - 'tests/performance/test_elementor_sticky_*.js'
       - 'ops/site-runtime/tour-mobile-canonical-source-20261119/**'
       - '.github/workflows/mad4b-tour-mobile-mu-source.yml'
   push:
@@ -19,6 +23,10 @@ on:
       - 'wp-content/mu-plugins/411-mad4b-direct-menu-link-contract.php'
       - 'wp-content/mu-plugins/428-mad4b-mobile-bottom-action-nav-visibility.php'
       - 'wp-content/mu-plugins/assets/mad4b-elementor-sticky-lifecycle-*.js'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-elementor-sticky-lifecycle-*.js'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/elementor-sticky-lifecycle.php'
+      - 'wp-content/plugins/mad4b-platform/tests/sticky-lifecycle-owner-hermetic.php'
+      - 'tests/performance/test_elementor_sticky_*.js'
       - 'ops/site-runtime/tour-mobile-canonical-source-20261119/**'
       - '.github/workflows/mad4b-tour-mobile-mu-source.yml'
   workflow_dispatch:

@@ -56,3 +56,14 @@ newer live updates. Review the new exact branch head with its own
 authorized owner attestation. Independently certify browser interaction,
 performance and bounded rollback. PR #895 approval is not transferable.
 Manifest explicitly sets source_only=true and auto_deploy=false.
+
+
+## Native Sticky successor ownership — December 4, 2026
+
+The manifest remains unchanged. The exact successor asset is now verified
+at the Platform legacy-mu-tree asset path, with the shared MU copy retired
+after byte-for-byte comparison. The original guard remains archived; the
+current MU PHP bridge delegates to Platform when present. The checker rejects
+reintroduction of the duplicate asset and runs the existing scroll and
+spacer tests on the packaged source. This does not establish live migration;
+sites lacking Platform retain their existing installed compatibility files.
