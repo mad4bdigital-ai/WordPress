@@ -90,3 +90,35 @@ class ExactDefinitionReview(DefinitionFamilies):
         row,=self.review()['families']['taxonomy']['candidates']
         self.assertEqual((row['identity'],row['field_path']),('good-for','excerpt'))
         self.assertFalse(row['descriptor_complete'])
+
+
+class NestedFieldObservation(unittest.TestCase):
+    def compare(self,left,right):
+        from compare import field_type_drift
+        return field_type_drift({('tour',):[{'field_types':left}]},{('tour',):[{'field_types':right}]})
+    def test_orphan_child_not_comparable(self):
+        result=self.compare({'days':'repeater','days/title':'text'},{'days/title':'number'})
+        self.assertEqual(result['matched_definitions_unresolved'],1)
+        self.assertEqual(result['differences'],[])
+    def test_non_repeater_parent_not_comparable(self):
+        result=self.compare({'days':'text','days/title':'text'},{'days':'repeater','days/title':'number'})
+        self.assertEqual(result['matched_definitions_unresolved'],1)
+        self.assertEqual(result['differences'],[])
+    def test_nested_path_and_escaped_name(self):
+        result=self.compare({'days':'repeater','days/parts':'repeater','days/parts/a~1b':'text'},
+                            {'days':'repeater','days/parts':'repeater','days/parts/a~1b':'number'})
+        self.assertEqual(result['matched_definitions_compared'],1)
+        self.assertEqual(result['differences'][0]['field'],'days/parts/a~1b')
+    def test_invalid_path_encoding(self):
+        for key in ('days/','/days','days//title','days~2','days~'):
+            with self.subTest(key=key):
+                result=self.compare({key:'text'}, {})
+                self.assertEqual(result['matched_definitions_unresolved'],1)
+    def test_malformed_type(self):
+        for value in (None,[],{},''):
+            with self.subTest(value=value):
+                self.assertEqual(self.compare({'days':value},{})['matched_definitions_unresolved'],1)
+    def test_absent_parent_with_no_children_is_valid(self):
+        result=self.compare({'days':'repeater','days/title':'text'}, {})
+        self.assertEqual(result['matched_definitions_compared'],1)
+        self.assertEqual(len(result['differences']),2)

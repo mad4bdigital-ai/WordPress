@@ -60,6 +60,21 @@ def resources(a,b,keys):
             'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
             'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if 'kind' in keys else None,
             'semantic_equivalence_verified':False,'mutation_eligible':False}
+def field_path_inventory_valid(fields):
+    # The native reader uses JSON Pointer escaping for each path segment.
+    # A nested descriptor requires every ancestor to be a repeater.
+    if not isinstance(fields, dict):
+        return False
+    for path, field_type in fields.items():
+        if not isinstance(path, str) or not isinstance(field_type, str) or not field_type:
+            return False
+        parts = path.split('/')
+        if any(not part or re.search(r'~(?![01])', part) for part in parts):
+            return False
+        if any(fields.get('/'.join(parts[:i])) != 'repeater' for i in range(1, len(parts))):
+            return False
+    return True
+
 def field_type_drift(source, target):
     changes = []
     compared = 0
@@ -70,7 +85,7 @@ def field_type_drift(source, target):
             unavailable += 1
             continue
         a, b = left[0].get('field_types'), right[0].get('field_types')
-        if not isinstance(a, dict) or not isinstance(b, dict):
+        if not field_path_inventory_valid(a) or not field_path_inventory_valid(b):
             unavailable += 1
             continue
         compared += 1
