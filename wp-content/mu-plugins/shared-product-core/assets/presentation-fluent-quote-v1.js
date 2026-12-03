@@ -1327,10 +1327,17 @@
    const state=states.get(form);
    if(!state)continue;
    ++state.sourceRequestId;state.sourceController?.abort();
-   state.sourceDate='';state.sourceContext=null;state.sourcePending=false;
+   state.sourceController=null;
+   state.sourceDate='';state.sourceContext=null;state.sourcePending=Boolean(cfg.sourceContextEndpoint);
+   state.sourceNeedsApply=false;
+   ++state.seq;
    state.lastSettledPriceSignature=null;
    state.activePriceSignature=null;
-   state.controller?.abort();
+   state.inFlightPriceSignature=null;
+   state.controller?.abort();state.controller=null;
+   state.intent.value='';state.paymentRate.value='';state.paymentOccupancy.value='';
+   delete state.panel.dataset.priceScope;
+   state.output.textContent=t('calculating');
    schedule(form);
   }
  };

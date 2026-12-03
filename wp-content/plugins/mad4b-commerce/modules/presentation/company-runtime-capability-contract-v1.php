@@ -296,9 +296,15 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
         if (!defined('WPMU_PLUGIN_DIR')) return null;
         $relative = 'assets/' . $file;
-        $root = self::selected_shared_root([$relative]);
-        if ($root === null) return null;
+        // Commerce owns its shipped presentation assets. A stale MU copy
+        // must not shadow a packaged asset. Keep legacy-only compatibility
+        // separate from PHP provider ownership and never follow a symlink.
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
+        $nativePath = $portable . $relative;
+        $root = (file_exists($nativePath) || is_link($nativePath)) ? $portable : $legacy;
         $path = $root . $relative;
+        if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
         if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
             $url = defined('WPMU_PLUGIN_URL')
                 ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative

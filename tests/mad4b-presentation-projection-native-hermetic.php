@@ -182,12 +182,10 @@ if(str_starts_with($mode,'root-')){
         if($mode==='root-asset-link')$write('assets/'.$names[0],true);
         foreach($names as $i=>$name){
             $actual=$c::shared_asset($name);
-            if($mode==='root-asset-link'&&$i===0){if($actual!==null)throw new RuntimeException('link');continue;}
-            $isLegacy=$mode==='root-asset-legacy';
-            $path=($isLegacy?$legacy:$portable).'assets/'.$name;
-            $url=$isLegacy?WPMU_PLUGIN_URL.'/shared-product-core/assets/'.$name:
-                'https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/'.$name;
-            if($actual!==['path'=>$path,'url'=>$url,'version'=>(string)filemtime($path),'source'=>$isLegacy?'legacy_mu':'packaged_commerce'])
+            // Packaged Commerce wins even when stale or linked MU copies exist.
+            $path=$portable.'assets/'.$name;
+            $url='https://fixture.invalid/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/'.$name;
+            if($actual!==['path'=>$path,'url'=>$url,'version'=>(string)filemtime($path),'source'=>'packaged_commerce'])
                 throw new RuntimeException('asset mismatch '.$name);
         }
         if($mode==='root-asset-portable'){
@@ -203,6 +201,10 @@ if(str_starts_with($mode,'root-')){
             if($observation['present']!==true||$observation['registered']!==null||$observation['enqueued']!==null)
                 throw new RuntimeException('unknown handle conflated with inactive');
         }
+        $write('assets/legacy-only-fixture.js');
+        $legacyAsset=$c::shared_asset('legacy-only-fixture.js');
+        if(($legacyAsset['source']??null)!=='legacy_mu'||($legacyAsset['path']??null)!==$legacy.'assets/legacy-only-fixture.js')
+            throw new RuntimeException('legacy-only compatibility missing');
         foreach(['missing-fixture.js','../x.js','a.php','https://fixture.invalid/x.js','a.js?x=1'] as $invalid)
             if($c::shared_asset($invalid)!==null)throw new RuntimeException('invalid asset '.$invalid);
         echo 'PASS '.$mode.PHP_EOL;
