@@ -69,7 +69,7 @@ ok( is_wp_error( $wrong ) && 'mad4b_runtime_maintenance_lease_lost' === $wrong->
 $release = MAD4B_SCP_Runtime_Maintenance_Lease::release( $token, 'runtime_convergence' );
 ok( 'LEASE_RELEASE_REPORTED' === $release['state'] && count($release['sources']) === 3, 'release reports all three CAS readbacks' );
 ok( !$release['worker_termination_verified'] && !$release['operation_effect_verified'] && !$release['authorizing'] && !$release['automatic_retry_allowed'], 'release is not proof of worker termination or effects' );
-ok( !str_contains(serialize($release), $token), 'release receipt does not expose token' );
+ok( false === strpos( serialize( $release ), $token ), 'release receipt does not expose token' );
 ok( false === get_option( MAD4B_SCP_Runtime_Maintenance_Lease::OPTION, false ), 'shared lease must be released' );
 foreach ( MAD4B_SCP_Runtime_Maintenance_Lease::legacy_options() as $option ) ok( false === get_option( $option, false ), 'legacy fence must be released' );
 
