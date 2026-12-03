@@ -65,5 +65,12 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php"
     ]
+  },
+  "4e243b2e1825f48f736d0cf5ce3c25cea09005599784a4dd894fa72aa71e607f": {
+    "scope": "web_only",
+    "reason": "Exact optional governance configuration dependency in persist_modes: administrator capability, complete validated modes, revision and catalog fingerprint, source-owned lease and requested audit precede option persistence. Exact persisted readback and applied audit are required. Compensation is fenced by owned lease and exact post-write state; concurrent newer state is preserved and outcome uncertainty reported. Expanded hermetic fixture tests requested audit failure, existing-option compensation and competing writer preservation; VPS PHP 8.5 isolated fixture exit 0 at 8b93c9bf7e5c2e8609e3ca6dc1f5a01d29fa76dd, receipt 051b31813f7e4776b677382696a98fc7. Remote admission remains separate. No execution authority or live certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+    ]
   }
 }
