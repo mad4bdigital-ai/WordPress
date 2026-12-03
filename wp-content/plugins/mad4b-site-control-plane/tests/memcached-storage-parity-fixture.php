@@ -283,6 +283,8 @@ if(str_starts_with($phase,'option-outbox-')){
   $out['ledger']=$observer->get_var($observer->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$c::OPTION));
   return $out;
  };
+ $recover=new ReflectionMethod($c,'recover_supported_object_intents');
+ $readback=new ReflectionMethod($c,'observe_option_intent_readback');
  if($phase==='option-outbox-seed'){
   ck(add_option($c::OPTION,[],'','no'),'original ledger initialized');
   foreach($scopes as $key)wp_cache_delete($key,'options');
@@ -320,7 +322,7 @@ if(str_starts_with($phase,'option-outbox-')){
       $routes=[$route,$route2];sort($routes,SORT_STRING);
       $old=unserialize($original['ledger'],['allowed_classes'=>false])[$object];
       ck($r['route_keys']===$routes&&$r['revision']!==$old['revision'],'superseded object retains both route fences '.$key);
-      if($phase==='option-outbox-supersede')ck($old['state']==='OBJECT_INVALIDATION_PENDING'&&$old['generation']!==$r['generation']&&$r['superseded_revision']===$old['revision']&&$r['superseded_intent_sha256']===hash('sha256',serialize($old)),'new generation binds superseded pending revision '.$key);
+      if($phase==='option-outbox-supersede')ck($old['state']==='OBJECT_READBACK_PENDING'&&!isset($r['deletion_observation'],$r['readback_observation'])&&$old['generation']!==$r['generation'],'new generation discards old deletion evidence '.$key);
 
      }
     }
@@ -335,24 +337,76 @@ if(str_starts_with($phase,'option-outbox-')){
   ck($out['returned']===0&&$calls===[]&&$c::read_route_ledger()===$ledger,'both dependent routes remain fenced without cache dispatch');
   $other='https://fixture.invalid/option-unrelated/';
   ck($c::queue_urls([$other])===[$other]&&$calls===[$other],'unrelated route remains deliverable');
- }elseif(in_array($phase,['option-outbox-outage','option-outbox-recover','option-outbox-verify','option-outbox-reject'],true)){
-  // Current runtime intentionally defers typed object delivery. Do not
-  // revive the historical unqualified deletion/readback implementation.
-  $prior=$c::read_route_ledger();$physical=$state();
-  $expected=$phase==='option-outbox-reject'?'outbox-three':'outbox-two';
-  ck($physical['value']===$expected,'committed option value preserved');
-  if($phase==='option-outbox-outage')ck(!file_exists('/fixture-socket/memcached.sock'),'disposable backend unavailable');
-  else ck(file_exists('/fixture-socket/memcached.sock'),'disposable backend restored');
+ }elseif($phase==='option-outbox-outage'){
+  $prior=$c::read_route_ledger();
+  ck(!file_exists('/fixture-socket/memcached.sock'),'option recovery backend socket unavailable');
+  $result=$recover->invoke(null,3,true);
+  ck($result['unconfirmed_absence']===3&&$result['pending']===3&&$c::read_route_ledger()===$prior,'outage retains all exact typed object revisions');
+  ck($state()['value']==='outbox-two','outage does not replay committed option mutation');
+ }elseif($phase==='option-outbox-recover'){
   $calls=[];add_action('litespeed_purge_url',static function($u)use(&$calls){$calls[]=$u;});
-  $result=$c::recover_ready_delivery();
-  $obs=$result['object_cache_observation'];
-  ck($obs['deferred_typed']===3&&$obs['pending']===3&&$obs['observed_absent']===0&&!$obs['provider_receipt_verified'],'unqualified typed recovery retains all revisions');
-  ck($result['returned']===0&&$calls===[]&&$c::read_route_ledger()===$prior,'dependent routes remain fenced without dispatch');
-  ck($state()===$physical,'recovery does not replay or alter committed source heads or ledger');
-  if($phase!=='option-outbox-outage'){
-   $found=null;ck(wp_cache_get($single,'options',true,$found)==='next-single'&&$found,'unqualified recovery does not evict stale preimage');
-   ck(wp_cache_get('fixture_outbox_control','options',true,$found)==='unrelated'&&$found,'unrelated cache entry preserved');
+  ck(get_option($single)==='next-single','restored backend retains stale preimage');
+  $result=$recover->invoke(null,1,true);
+  ck($result['observed_absent']===1&&$result['pending']===3&&!$result['provider_receipt_verified'],'bounded candidate deletion confirms one observation');
+  $out=$c::recover_ready_delivery();
+  ck($out['returned']===0&&$calls===[],'remaining object intents fence dependent routes');
+  $result=$recover->invoke(null,3,true);
+  ck($result['observed_absent']===2&&$result['pending']===3&&!$result['provider_receipt_verified'],'remaining typed cache keys removed but verification fences retained');
+  ck($calls===[],'candidate object recovery does not dispatch route hooks');
+  $ledger=$c::read_route_ledger();$now=$state();
+  foreach($scopes as $key){
+   $row=$ledger['object:options:'.hash('sha256',$key)];
+   $observation=$row['deletion_observation'];
+   ck($row['state']==='OBJECT_READBACK_PENDING'&&$observation['generation']===$now['heads'][$key]&&$observation['revision']===$row['revision']&&!$observation['independent_readback_verified']&&!$observation['provider_receipt_verified'],'durable exact deletion evidence '.$key);
   }
+  ck($recover->invoke(null,3,true)['observed_absent']===0&&$c::read_route_ledger()===$ledger,'observed deletion is not repeated');
+  ck($readback->invoke(null,'object:options:'.hash('sha256',$single))['state']==='READBACK_UNQUALIFIED'&&$c::read_route_ledger()===$ledger,'same request cannot attest independent observation');
+
+
+  $found=null;ck(wp_cache_get('fixture_outbox_control','options',true,$found)==='unrelated'&&$found,'unrelated option cache key preserved');
+ }elseif($phase==='option-outbox-verify'){
+  $now=$state();
+  $object='object:options:'.hash('sha256',$single);
+  ck(wp_cache_set($single,'delayed-stale-fill','options',120),'delayed stale cache fill injected');
+  $result=$readback->invoke(null,$object);
+  ck($result['state']==='READBACK_DRIFT_OBSERVED'&&$result['mutation_performed']&&!$result['release_qualified'],'independent stale fill detected and held');
+  ck($c::read_route_ledger()[$object]['readback_observation']['state']==='READBACK_DRIFT_OBSERVED','drift evidence durable');
+  ck(wp_cache_delete($single,'options'),'fixture removes stale fill for parity observation');
+  ck($now['value']==='outbox-two'&&get_option($single)===$now['value'],'independent native readback matches physical option');
+  ck(get_option($auto)==='old-auto'&&get_option($missing,'absent')==='absent','positive and negative option buckets read correctly');
+  foreach($scopes as $key){
+   $objectKey='object:options:'.hash('sha256',$key);
+   $result=$readback->invoke(null,$objectKey);
+   $r=$c::read_route_ledger()[$objectKey];
+   $obs=$r['readback_observation']??[];
+   ck($result['state']==='READBACK_MATCH_OBSERVED'&&$result['mutation_performed']&&!$result['release_qualified'],'independent physical cache parity '.$key);
+   ck(($obs['generation']??null)===$r['generation']&&($obs['revision']??null)===$r['revision']&&$obs['request']!==$r['deletion_observation']['request']&&$obs['connection']!==$r['deletion_observation']['connection']&&!$obs['delayed_fill_excluded'],'readback evidence bound to distinct request and revision '.$key);
+  }
+
+  $calls=[];add_action('litespeed_purge_url',static function($u)use(&$calls){$calls[]=$u;});
+  $out=$c::recover_ready_delivery();sort($calls);
+  $expected=[$url,$url2];sort($expected);
+  ck($out['returned']===0&&$calls===[],'independent fixture readback does not silently release unverified durable barrier');
+  $ledger=$c::read_route_ledger();
+  foreach($scopes as $key)ck($ledger['object:options:'.hash('sha256',$key)]['state']==='OBJECT_READBACK_PENDING','fresh process retains verification fence '.$key);
+  $other='https://fixture.invalid/option-unrelated-after-observation/';
+  ck($c::queue_urls([$other])===[$other]&&$calls===[$other],'verification barrier remains scoped to dependent routes');
+ }elseif($phase==='option-outbox-reject'){
+  $prior=$c::read_route_ledger();
+  $object='object:options:'.hash('sha256',$single);
+  $bucket='object:options:'.hash('sha256','notoptions');
+  // Disposable fault injection: head changed without the normal ledger participant.
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",str_repeat('f',64),$name->invoke(null,$single,'options')))===1,'fixture head drift injected');
+  ck(wp_cache_set($single,'fixture-stale-control','options',120),'stale generation control warmed');
+  wp_cache_delete('notoptions','options');
+  $found=null;wp_cache_get('notoptions','options',true,$found);
+  ck($found===false,'negative bucket already absent before recovery');
+  $result=$recover->invoke(null,3,true);
+  $current=$c::read_route_ledger();
+  ck($result['failed']>=2&&$result['unconfirmed_absence']>=1&&$current[$object]===$prior[$object]&&$current[$bucket]===$prior[$bucket],'head drift and prior absence retain exact pending revisions');
+  ck(wp_cache_get($single,'options',true,$found)==='fixture-stale-control'&&$found,'drifted generation is not deleted');
+  $calls=[];add_action('litespeed_purge_url',static function($u)use(&$calls){$calls[]=$u;});
+  ck($c::recover_ready_delivery()['returned']===0&&$calls===[],'unconfirmed observations cannot release dependent routes');
  }else throw new RuntimeException('Unknown option outbox phase');
  $observer->close();return;
 }

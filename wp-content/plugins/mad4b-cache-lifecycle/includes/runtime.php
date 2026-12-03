@@ -16,6 +16,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
  private static $archive_types=[];
  private static bool $membership_change=false;
  private static bool $taxonomy_change=false;
+ private static ?string $observation_request=null;
  private static array $presentation_dependencies=[];
  private static array $presentation_documents=[];
  private static ?array $option_read_scope=null;
@@ -1031,7 +1032,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
     if(array_key_exists($objectKey,$rows)){
      $prior=$rows[$objectKey];
      if(!is_array($prior)||!self::typed_object_identity_matches($objectKey,$prior)||
-        ($prior['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+        (($prior['state']??null)!=='OBJECT_INVALIDATION_PENDING'&&!(($prior['state']??null)==='OBJECT_READBACK_PENDING'&&($prior['group']??null)==='options'))||
         !is_string($prior['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$prior['revision']))return false;
      $previous=self::object_route_keys($prior);
      $routeKeys=$previous===null?null:array_values(array_unique(array_merge($previous,$routeKeys)));
@@ -1100,7 +1101,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
  }
  /** A missing or malformed scope is unknown, never an empty dependency set. */
  private static function object_route_keys($row):?array {
-  if(!is_array($row)||($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+  if(!is_array($row)||(($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'&&
+     !(($row['state']??null)==='OBJECT_READBACK_PENDING'&&($row['group']??null)==='options'&&is_string($row['key']??null)&&self::typed_object_identity_matches('object:options:'.hash('sha256',$row['key']),$row)))||
      !is_array($keys=$row['route_keys']??null)||!$keys||count($keys)>400)return null;
   foreach($keys as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return null;
   return array_values(array_unique($keys));
@@ -1117,6 +1119,115 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * A missing cache entry is an observation, not a backend health receipt.
   * Exact revision removal protects newer pending resource changes.
   */
+ /** Request distinction is observational, not a signed worker identity. */
+ private static function observation_request():string {
+  return self::$observation_request??=bin2hex(random_bytes(32));
+ }
+ /** Bounded native option cache parity. No value or value digest leaves
+  * this process. Unknown/missing cache entries and oversized buckets hold.
+  */
+ private static function option_cache_matches_physical(string $key):?bool {
+  global $wpdb;
+  if(self::resource_generation_option($key,'options')===null||self::ledger_connection(false)===null)return null;
+  $found=null;$cached=wp_cache_get($key,'options',true,$found);
+  if($found!==true)return null;
+  if($key==='alloptions'){
+   $autoload=wp_autoload_values_to_autoload();
+   if(!is_array($autoload)||!$autoload||count($autoload)>10||array_filter($autoload,static fn($v)=>!is_string($v)||!preg_match('/^[a-z-]{1,16}$/D',$v)))return null;
+   $marks=implode(',',array_fill(0,count($autoload),'%s'));
+   $rows=$wpdb->get_results($wpdb->prepare("SELECT option_name,option_value FROM {$wpdb->options} WHERE autoload IN ($marks) LIMIT 501",...$autoload),ARRAY_A);
+   if($wpdb->last_error||!is_array($rows)||!$rows||count($rows)>500||!is_array($cached)||count($cached)>500)return null;
+   $actual=[];$bytes=0;
+   foreach($rows as $r){$bytes+=strlen($r['option_value']);if($bytes>1048576)return null;$actual[$r['option_name']]=$r['option_value'];}
+   ksort($actual);ksort($cached);return $actual===$cached;
+  }
+  if($key==='notoptions'){
+   if(!is_array($cached)||count($cached)>500)return null;
+   foreach($cached as $name=>$value){
+    if(!is_string($name)||$name===''||strlen($name)>191||$value!==true)return null;
+    $present=$wpdb->get_var($wpdb->prepare("SELECT option_id FROM {$wpdb->options} WHERE option_name=%s LIMIT 1",$name));
+    if($wpdb->last_error)return null;
+    if($present!==null)return false;
+   }
+   return true;
+  }
+  $rows=$wpdb->get_results($wpdb->prepare("SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",$key),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)!==1||$rows[0]['option_name']!==$key||
+     in_array($rows[0]['autoload'],wp_autoload_values_to_autoload(),true)||strlen($rows[0]['option_value'])>1048576)return null;
+  return $cached===$rows[0]['option_value'];
+ }
+ /** Observe readback in a different request and writer connection. This
+  * is not provider attestation or delayed-fill exclusion, so it cannot
+  * remove a fence. Only the exact observed ledger revision is updated.
+  */
+ private static function observe_option_intent_readback(string $objectKey):array {
+  $out=['state'=>'READBACK_UNQUALIFIED','mutation_performed'=>false,'authorizing'=>false,'release_qualified'=>false];
+  $cid=self::ledger_connection(false);
+  $ledger=self::read_route_ledger();$row=$ledger[$objectKey]??null;
+  if($cid===null||!is_array($row)||($row['state']??null)!=='OBJECT_READBACK_PENDING'||($row['group']??null)!=='options')return $out;
+  $key=$row['key']??null;$generation=$row['generation']??null;$revision=$row['revision']??null;$deletion=$row['deletion_observation']??[];
+  if(!is_string($key)||self::resource_generation_option($key,'options')===null||$objectKey!=='object:options:'.hash('sha256',$key)||
+     !is_string($generation)||!preg_match('/^[a-f0-9]{64}$/D',$generation)||!is_string($revision)||!preg_match('/^[a-f0-9]{24}$/D',$revision)||
+     ($deletion['generation']??null)!==$generation||($deletion['revision']??null)!==$revision||
+     ($deletion['positive_delete_and_miss']??null)!==true||!is_string($deletion['request']??null)||!is_string($deletion['connection']??null)||
+     $deletion['request']===self::observation_request()||$deletion['connection']===$cid)return $out;
+  $expected=['state'=>'HEAD_OBSERVED','generation'=>$generation];
+  if(self::generation_row($key,false,'options')!==$expected)return $out;
+  $first=self::option_cache_matches_physical($key);
+  $second=self::option_cache_matches_physical($key);
+  if($first===null||$first!==$second||self::ledger_connection(false)!==$cid||
+     self::generation_row($key,false,'options')!==$expected||(self::read_route_ledger()[$objectKey]??null)!==$row)return $out;
+  $state=$first?'READBACK_MATCH_OBSERVED':'READBACK_DRIFT_OBSERVED';
+  $saved=self::mutate_route_ledger(static function(array $current)use($objectKey,$row,$state,$generation,$revision,$cid){
+   if(($current[$objectKey]??null)!==$row)return null;
+   $current[$objectKey]['readback_observation']=['state'=>$state,'generation'=>$generation,'revision'=>$revision,
+    'request'=>self::observation_request(),'connection'=>$cid,'observed_at'=>time(),
+    'independent_provider_receipt_verified'=>false,'delayed_fill_excluded'=>false,'release_qualified'=>false];
+   return strlen(serialize($current))<=4194304?$current:null;
+  });
+  return $saved?array_replace($out,['state'=>$state,'mutation_performed'=>true]):$out;
+ }
+ /** Recovered private option candidate. No public or scheduled caller.
+  * Retains the exact revision and route fences after a positive deletion.
+  * A forced miss alone is not a receipt, and cannot release a route.
+  */
+ private static function recover_supported_object_intents(int $limit,bool $optionCandidate):array {
+  if(!$optionCandidate)return self::recover_object_intents($limit);
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'provider_receipt_verified'=>false,'authorizing'=>false];
+  $rows=self::read_route_ledger();$cid=self::ledger_connection(false);
+  if($rows===null||$cid===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
+  $options=array_filter($pending,static fn($r)=>is_array($r)&&($r['group']??null)==='options'&&($r['state']??null)==='OBJECT_INVALIDATION_PENDING');
+  uasort($options,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
+  foreach(array_slice($options,0,max(0,min(3,$limit)),true) as $objectKey=>$row){
+   if(!self::typed_object_identity_matches($objectKey,$row)||!is_string($row['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$row['revision'])||
+      !is_int($row['updated']??null)||self::object_route_keys($row)===null||class_exists('LiteSpeed\Object_Cache',false)){
+    ++$out['failed'];continue;
+   }
+   $key=$row['key'];$generation=$row['generation'];$revision=$row['revision'];
+   $expected=['state'=>'HEAD_OBSERVED','generation'=>$generation];
+   if(self::ledger_connection(false)!==$cid||self::generation_row($key,false,'options')!==$expected||
+      (self::read_route_ledger()[$objectKey]??null)!==$row){++$out['failed'];continue;}
+   try{
+    $deleted=wp_cache_delete($key,'options');
+    $found=null;wp_cache_get($key,'options',true,$found);
+    if($deleted!==true||$found!==false){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+   }catch(Throwable $e){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+   if(self::ledger_connection(false)!==$cid||self::generation_row($key,false,'options')!==$expected){++$out['failed'];continue;}
+   $saved=self::mutate_route_ledger(static function(array $current)use($objectKey,$row,$generation,$revision,$cid){
+    if(($current[$objectKey]??null)!==$row)return null;
+    $current[$objectKey]['state']='OBJECT_READBACK_PENDING';
+    $current[$objectKey]['deletion_observation']=['generation'=>$generation,'revision'=>$revision,'positive_delete_and_miss'=>true,'observed_at'=>time(),
+      'request'=>self::observation_request(),'connection'=>$cid,'independent_readback_verified'=>false,'provider_receipt_verified'=>false];
+    return strlen(serialize($current))<=4194304?$current:null;
+   });
+   if($saved)++$out['observed_absent'];else ++$out['failed'];
+  }
+  $remaining=self::read_route_ledger();
+  if($remaining===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $out['pending']=count(array_filter(array_keys($remaining),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')));
+  return $out+['state'=>'OBJECT_CACHE_OBSERVATION'];
+ }
  public static function recover_object_intents(int $limit=3,?array $exactCustom=null):array {
   $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0,'deferred_operator'=>0];
   $rows=self::read_route_ledger();
@@ -1139,7 +1250,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    }
   }
   $out['deferred_typed']=0;
-  foreach($pending as $key=>$row)if(is_array($row)&&($row['state']??null)==='OBJECT_INVALIDATION_PENDING'&&self::typed_object_identity_matches($key,$row)){unset($pending[$key]);++$out['deferred_typed'];}
+  foreach($pending as $key=>$row)if(is_array($row)&&in_array($row['state']??null,['OBJECT_INVALIDATION_PENDING','OBJECT_READBACK_PENDING'],true)&&self::typed_object_identity_matches($key,$row)){unset($pending[$key]);++$out['deferred_typed'];}
   uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
   foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
    $id=$row['post_id']??null;$rev=$row['revision']??null;
