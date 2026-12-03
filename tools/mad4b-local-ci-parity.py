@@ -195,6 +195,36 @@ def docker_ready():
     return code == 0
 
 
+def observe_gate_command(cmd, source, timeout):
+    """Full-stream digests for completed gates; bounded diagnostic text only."""
+    started = time.monotonic()
+    try:
+        result = subprocess.run(cmd, cwd=str(source), capture_output=True,
+                                timeout=timeout, check=False)
+        stdout, stderr = result.stdout, result.stderr
+        combined = (stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+                    + "\n" + stderr.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n"))
+        # Preserve the legacy bounded output digest for existing report readers.
+        legacy = combined[-2500:]
+        return {"state": "PASS" if result.returncode == 0 else "FAIL",
+                "exit_code": result.returncode, "output_sha256": sha256(legacy.encode()),
+                "output_tail": legacy[-1000:], "output_digest_scope": "legacy_tail_2500_chars",
+                "execution_evidence": {"contract": "mad4b.local-ci-gate-observation.v1",
+                    "complete": True, "authorizing": False,
+                    "duration_ms": round((time.monotonic() - started) * 1000),
+                    "stdout": {"sha256": sha256(stdout), "bytes": len(stdout)},
+                    "stderr": {"sha256": sha256(stderr), "bytes": len(stderr)}}}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        message = type(exc).__name__ + ": " + str(exc)[:400]
+        return {"state": "FAIL", "exit_code": 125,
+                "output_sha256": sha256(message.encode()), "output_tail": message[-1000:],
+                "output_digest_scope": "legacy_diagnostic",
+                "execution_evidence": {"contract": "mad4b.local-ci-gate-observation.v1",
+                    "complete": False, "authorizing": False,
+                    "duration_ms": round((time.monotonic() - started) * 1000),
+                    "reason": type(exc).__name__}}
+
+
 def execute_test(runtime, source, kind, args, timeout):
     if runtime == "docker":
         image = DOCKER_IMAGES[kind]
@@ -214,9 +244,7 @@ def execute_test(runtime, source, kind, args, timeout):
         if executable is None:
             return {"state": "NOT_RUN", "reason": "native_runtime_missing:" + kind}
         cmd = [executable, *args]
-    code, output = run(cmd, cwd=source, timeout=timeout)
-    return {"state": "PASS" if code == 0 else "FAIL", "exit_code": code,
-            "output_sha256": sha256(output.encode()), "output_tail": output[-1000:]}
+    return observe_gate_command(cmd, source, timeout)
 
 
 def inspect_site_evidence(path, expected_host, expected_sha):
