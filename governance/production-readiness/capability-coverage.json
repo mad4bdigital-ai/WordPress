@@ -32169,6 +32169,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing automation, performance and recovery controls cover the original lease lifecycle and non-authorizing release evidence; no new authority is created.",
       "execution_note": "PHP 8.5.12 isolated network-disabled container, clean detached HEAD 5596b305fb985dbb251b46d13493d98b4f097d52; source 36971df09c2cfad38662b27cf655248968b20e7c, regression 57ee84d947de0b245384c3913068916f3b2e7a9c, request aa3bd06c03b34aa38dd3222dd88d2ff4, exit 0. Both source and regression remain unchanged at 81f02369a87b3e305fe1e62fb73b0aca0ed2997d; real database and live acceptance remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-field-intelligence.php",
+      "source_blob_sha": "ee0f616fa558c4bb7803700d12a18cbac8c3a725",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/provider-field-intelligence-site-readonly-php74-hermetic.php"
+      ],
+      "owner_role": "Repository technical source reviewer; CI-only assessment",
+      "review_rationale": "Reviewed bounded native typed post/taxonomy discovery, legacy slug ambiguity rejection, nested repeater ancestry and duplicate handling, and custom storage configuration candidates separated from physical verification. Incomplete inventory and response bounds are explicitly reported. Existing site binding and role resolution remain in place. Direct hermetic regression covers typed contexts, custom storage ambiguity, nested ancestry and exclusion, and WordPress, JetEngine, extension and response bounds. No write or production readiness is inferred.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider, execution and security controls cover read-only field discovery and diagnostic completeness; no new execution grant.",
+      "execution_note": "Exact clean detached HEAD 3358221209f2d4a9c2fe5b3186ff3a3145004b87, PHP 8.5.12 network-disabled isolated VPS fixture, request da94afbf0a2844db9227c1582fbaf1c3 exit 0; source ee0f616fa558c4bb7803700d12a18cbac8c3a725, regression 153b35d0ab213154ffec889a3450d90703bfc028. Source and regression verified unchanged at 174998d54a7c01548b764c681f29dad2ac136767. Additional content-role fixture passed, request 45d2b11fa5224731ad3bc07a9f4c345e. Real provider/physical storage and live acceptance remain unverified."
     }
   ],
   "code_change_rules": {
