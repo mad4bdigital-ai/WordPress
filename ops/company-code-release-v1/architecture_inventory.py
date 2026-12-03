@@ -203,6 +203,41 @@ def inventory(repo, commit, extract=None, cache_dir=None, progress=None, paths=N
         result['source_role']='TEST_CANDIDATE'
     return result
 
+def legacy_asset_inventory(repo, commit):
+    """Immutable MU asset peer discovery, not runtime or retirement approval."""
+    from collections import defaultdict
+    def git(*args):
+        return subprocess.check_output(['git','-C',str(repo),*args],timeout=120)
+    if not re.fullmatch(r'[0-9a-f]{40}',commit) or git('rev-parse',commit+'^{commit}').decode().strip()!=commit:
+        raise ValueError('EXACT_COMMIT_REQUIRED')
+    entries=git('ls-tree','-rz',commit,'--','wp-content/mu-plugins','wp-content/plugins')
+    by_blob=defaultdict(list); by_name=defaultdict(list); legacy=[]; gaps=[]
+    for entry in entries.split(b'\0'):
+        if not entry:continue
+        meta,path=entry.decode().split('\t',1)
+        if not path.lower().endswith(('.js','.css')):continue
+        parts=path.split('/')
+        if any(x.lower() in ('test','tests','fixtures','__tests__') for x in parts[2:-1]):continue
+        mode,kind,oid=meta.split()
+        if mode not in ('100644','100755') or kind!='blob':
+            gaps.append({'path':path,'reason':'NON_REGULAR_SOURCE'});continue
+        row={'path':path,'blob':oid}
+        if parts[1]=='mu-plugins':legacy.append(row)
+        else:
+            by_blob[oid].append(path)
+            by_name[parts[-1]].append(row)
+    rows=[]
+    for row in legacy:
+        exact=sorted(by_blob[row['blob']])
+        variants=sorted(p['path'] for p in by_name[Path(row['path']).name] if p['blob']!=row['blob'])
+        state='IDENTICAL_PLUGIN_ASSET_CANDIDATE' if exact else ('DIVERGENT_NAME_CANDIDATE' if variants else 'NO_PLUGIN_PEER_FOUND')
+        rows.append({**row,'classification':state,'identical_peers':exact,'name_variants':variants,
+                     'runtime_verified':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.legacy-asset-inventory.v1','source_commit':commit,
+            'rows':sorted(rows,key=lambda r:r['path']),'gaps':gaps,
+            'runtime_verified':False,'removal_authorized':False}
+
+
 def callable_delta(before, after):
     """Compare exact focused inventories; lexical evidence is not coverage."""
     for packet in (before, after):

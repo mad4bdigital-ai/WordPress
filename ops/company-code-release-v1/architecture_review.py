@@ -4,7 +4,7 @@ import json
 import sys
 import subprocess
 from pathlib import Path
-from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
+from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory, legacy_asset_inventory
 from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths, review_declared_transition_observations, review_transition_package_evidence
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
@@ -60,7 +60,7 @@ def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
         claims=bind_claims(read(claims_path),commit,claims_path)
     ownership=resolve(graph,claims)
     impact=analyze(graph)
-    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'resource_ownership':review_resource_ownership(graph,ownership),'legacy_file_retirement':review_legacy_file_retirement(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
+    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'resource_ownership':review_resource_ownership(graph,ownership),'legacy_file_retirement':review_legacy_file_retirement(graph,ownership),'legacy_asset_inventory':legacy_asset_inventory(repo,commit),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
 
 def _dependency_patterns(graph, effect_review):
     """Use only structured unresolved symbols and emitted hooks as search hints."""
