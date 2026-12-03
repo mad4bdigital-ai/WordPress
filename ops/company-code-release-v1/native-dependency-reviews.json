@@ -79,5 +79,19 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
     ]
+  },
+  "d60b76968cf3108f753dede13c692eb1baa1ee4c649643270b286c48d50efe74": {
+    "scope": "shared_runtime",
+    "reason": "Hotel discovery uses validated accommodation entity map for relation, unit type and table suffix; SQL identifiers bounded and values prepared; draft editor link requires edit_post; no cost or write qualification. Exact synthetic hotel caller regression required.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-supplier.php"
+    ]
+  },
+  "8254a15344faa1451f1416135d4ce89114d8f2ca85d59976ae8f54e0c5582e9c": {
+    "scope": "shared_runtime",
+    "reason": "Native matrix preview validates exact source identity, published status, scheduling, selected property, currency, unit and traveler context; rejects guessed or overlapping tiers, unconfigured currency and invalid property/date. Output remains base-only nonfinancial preview. Exact synthetic native provider fixture required.",
+    "tests": [
+      "tests/group-plugins/integration/native-price-provider.php"
+    ]
   }
 }
