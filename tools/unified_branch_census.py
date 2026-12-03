@@ -12,7 +12,20 @@ from pathlib import Path
 import re
 import subprocess
 
-from governance_scope_preflight import VERIFIER, plan, protected_inventory
+from functools import lru_cache
+import importlib.util
+
+
+@lru_cache(maxsize=1)
+def preflight_module():
+    """Load the colocated optional dependency without changing sys.path."""
+    path = Path(__file__).resolve().with_name('governance_scope_preflight.py')
+    spec = importlib.util.spec_from_file_location('mad4b_census_preflight', path)
+    if spec is None or spec.loader is None:
+        raise ImportError('governance preflight module unavailable')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 def git(repo: Path, *args: str, permitted=(0,)):
     process = subprocess.run(
@@ -54,9 +67,9 @@ def governance_observation(repo: Path, baseline: str, source: str,
         if not paths:
             return {**unavailable, 'status': 'empty_diff',
                     'reason': 'no_changed_paths'}
-        return {**plan(source, paths, branch, baseline),
+        return {**preflight_module().plan(source, paths, branch, baseline),
                 'status': 'observed', 'head_sha': head}
-    except (ValueError, SyntaxError, RuntimeError, subprocess.SubprocessError):
+    except (ValueError, SyntaxError, RuntimeError, ImportError, OSError, subprocess.SubprocessError):
         return {**unavailable, 'status': 'unavailable',
                 'reason': 'scope_observation_failed'}
 
@@ -72,8 +85,9 @@ def build(repo: Path, candidate_ref: str = 'HEAD', tip_limit: int = 24,
     if governance_base is not None:
         if not re.fullmatch('[a-f0-9]{40}', governance_base):
             raise ValueError('exact governance baseline SHA required')
-        _, source = git(repo, 'show', governance_base + ':' + VERIFIER)
-        protected_inventory(source)
+        preflight = preflight_module()
+        _, source = git(repo, 'show', governance_base + ':' + preflight.VERIFIER)
+        preflight.protected_inventory(source)
     rows = []
     for record in refs.splitlines():
         branch, commit, changed = record.split('\t')

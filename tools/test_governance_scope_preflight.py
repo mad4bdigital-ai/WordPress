@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import subprocess
+import importlib.util
 from unified_branch_census import governance_observation
 from governance_scope_preflight import plan, protected_inventory
 
@@ -63,10 +64,16 @@ class PreflightTests(unittest.TestCase):
 
 
 class CensusIntegrationTests(unittest.TestCase):
+    def test_census_imported_by_file_path(self):
+        spec = importlib.util.spec_from_file_location('isolated_census', Path(__file__).with_name('unified_branch_census.py'))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.preflight_module().plan(SOURCE, ['tools/collector.py'], 'ci/example', BASE)['protected_root_paths'], ['tools/collector.py'])
+
     def test_complete_diff_not_tip_sample(self):
         with patch("unified_branch_census.git", return_value=(0, "")), \
              patch("unified_branch_census.subprocess.check_output",
-                   return_value=b"tools/collector.py\\x00tools/test_new.py\\x00") as diff:
+                   return_value=bytes([0]).join((b"tools/collector.py", b"tools/test_new.py", b""))) as diff:
             report = governance_observation(Path("."), BASE, SOURCE, "b" * 40, "ci/example")
         self.assertEqual(report["status"], "observed")
         self.assertTrue(report["mixed_scope_detected"])
