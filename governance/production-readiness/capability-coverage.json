@@ -31697,6 +31697,28 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live provider and deployment acceptance remain independent.",
       "execution_note": "Exact source and standalone PHP fixture verified on 954504eaab41a0ced3100e04ddaf00544e69f313. Transaction fixture extended with exact termination receipts. No live verification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-governed-ability-census.php",
+      "source_blob_sha": "3940df7d6fbcf59319447e9e10d4afc3953997e0",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/direct-mcp-same-endpoint-contract.py"
+      ],
+      "owner_role": "Repository technical source reviewer — CI only; no site or release Owner approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing exact WordPress Ability identity, MCP provenance, PHP runtime and execution controls apply; structural observation is not a grant.",
+      "review_rationale": "Compared exact source blob against reviewed predecessor d768e328e7bc4995422f83c6889f5c846e898fd2. Additive permission callback observation inspects real WP_Ability without invoking callback, distinguishes invalid, external and first-party provenance, hashes identity only, and explicitly requires exact input and actor. Reflection remains PHP 8.5 compatible. Standalone inspector and direct MCP regression passed on VPS; original callback pairs and final execution fences remain intact. No authority, deployment or live certification inferred."
     }
   ],
   "code_change_rules": {
