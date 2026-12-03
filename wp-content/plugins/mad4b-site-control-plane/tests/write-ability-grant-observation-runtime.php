@@ -24,3 +24,36 @@ check_observation( 'ambiguous_ability' === $observe( $ambiguous )['state'], 'amb
 $incomplete = $plan; unset( $incomplete['broad_environment_grants'] );
 check_observation( null === $observe( $incomplete )['exact_grant_observed'], 'incomplete evidence remains unknown' );
 echo "write ability grant observation: PASS\n";
+
+ // Scoped coverage classification is not authorization; all shared blockers remain binding.
+$coverage = $plan + array(
+ 'eligible' => true, 'persisted_ready' => true, 'agent_present' => true, 'subject_preflight_ready' => true,
+ 'subject_preflight_blockers' => array(), 'breakglass_included' => false,
+ 'current_readiness_blockers' => array( 'exact_write_grants_missing', 'exact_write_grants_incomplete' ),
+ 'write_tool_count' => 2, 'exact_grants_existing' => 1, 'exact_grants_missing_count' => 1,
+ 'exact_grants_missing' => array( array( 'ability' => 'fixture/upload', 'provider' => 'core', 'reason' => 'missing_exact_grant' ) ),
+ 'stale_allow_grants_count' => 0, 'unreviewed_stale_allow_grants_count' => 0, 'broad_environment_grants_count' => 0,
+ 'duplicate_exact_allow_grants_count' => 0, 'current_agent_wildcard_grants' => 0, 'global_registry_wildcard_grants' => 0,
+);
+$scoped = static function ( $fact, $ability = 'fixture/edit', $provider = 'core' ) {
+ return MAD4B_SCP_Truth_Projection::unrelated_missing_write_grants_only( $fact, $ability, $provider );
+};
+check_observation( $scoped( $coverage ), 'unrelated missing grant is separable' );
+check_observation( ! $scoped( $coverage, 'fixture/upload' ), 'requested missing grant is not separable' );
+check_observation( ! $scoped( $coverage, 'fixture/edit', 'other' ) && ! $scoped( $coverage, 'fixture/edit', '' ), 'exact provider required' );
+foreach ( array( 'current_agent_wildcard_grants', 'global_registry_wildcard_grants', 'stale_allow_grants_count', 'unreviewed_stale_allow_grants_count', 'broad_environment_grants_count', 'duplicate_exact_allow_grants_count' ) as $field ) {
+ $bad = $coverage; $bad[$field] = 1;
+ check_observation( ! $scoped( $bad ), 'shared security blocker: ' . $field );
+ unset( $bad[$field] );
+ check_observation( ! $scoped( $bad ), 'unknown security evidence: ' . $field );
+}
+foreach ( array( 'eligible', 'persisted_ready', 'agent_present', 'subject_preflight_ready' ) as $field ) {
+ $bad = $coverage; $bad[$field] = false; check_observation( ! $scoped( $bad ), $field );
+}
+$bad = $coverage; $bad['current_readiness_blockers'][] = 'unknown_blocker'; check_observation( ! $scoped( $bad ), 'unknown blocker cannot be ignored' );
+$bad = $coverage; $bad['rows'][1]['grant_state'] = 'explicit_deny'; check_observation( ! $scoped( $bad ), 'explicit deny retains global protection' );
+$bad = $coverage; $bad['rows'][0]['grant_state'] = 'explicit_deny'; check_observation( ! $scoped( $bad ), 'requested deny remains blocked' );
+$bad = $coverage; $bad['exact_grants_missing'][0]['provider'] = 'other'; check_observation( ! $scoped( $bad ), 'inconsistent missing evidence' );
+$bad = $coverage; $bad['subject_preflight_blockers'][] = 'identity_changed'; check_observation( ! $scoped( $bad ), 'subject blocker' );
+$bad = $coverage; $bad['breakglass_included'] = true; check_observation( ! $scoped( $bad ), 'breakglass remains isolated' );
+echo "unrelated grant coverage classification: PASS\n";
