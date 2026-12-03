@@ -31888,6 +31888,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover exact source behavior; live acceptance and authorization remain independent.",
       "review_rationale": "Exact delta validates typed pagination and snapshot digests before native discovery, retains manage_options, uses same graph observation for known IDs, rejects unavailable families and reobserves graph before emitting nonauthorizing review. Isolated projection fixture passed invalid reference preflight without discovery, native drift, duplicate IDs and shared observation cases; no automatic repair authority."
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse native resource identity, provider-scoped observation and security controls. Source graph and cache-key candidates do not confer mutation authority or live acceptance.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+      "source_blob_sha": "7b40636e10a37e5ea513ab51c7ac4fbeb1cb4436",
+      "regression_tests": [
+        "tests/presentation-native-index-filter-consumers-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php"
+      ],
+      "review_rationale": "Reviewed source delta: native Elementor control discovery, literal shortcode grammar restricted to registered native provider, dynamic query/filter exclusions, typed reverse graph and observed physical storage owners. Native definition membership and hashes are rechecked against the inventory; unresolved graph evidence remains nonauthorizing. The existing independent fixtures cover native index/filter consumers, nested literal references, conditional bindings and typed cycles.",
+      "execution_note": "CI artifact 15680477761 records both linked PHP fixtures PASS on b399f8b943b5043dad72a0392429a8123c2d5ef6. Current source blob and both fixture blobs were verified identical. This is historical isolated source regression evidence, not a fresh full-head run or certification of every physical storage branch."
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse native resource identity, provider-scoped observation and security controls. Source graph and cache-key candidates do not confer mutation authority or live acceptance.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php",
+      "source_blob_sha": "5e1a902689c7b275e4569f5273034799c05bee99",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-custom-meta-owner-binding-runtime.php"
+      ],
+      "review_rationale": "Reviewed source delta: exact continuation digest preflight before provider discovery, independent complete inventory re-observation for large families, native registry and post-backed membership comparison, and advisory custom table cache-key candidates bound to reviewed provider source and field parity. Cache key observation does not certify eviction coverage or commit evidence. Existing custom metadata write requirements retain core shadow and post identity locks and repeatable-read minimum; WooCommerce source matching remains pinned.",
+      "execution_note": "CI artifact 15680477761 records resource-registry-projection-hermetic.php PASS on b399f8b943b5043dad72a0392429a8123c2d5ef6; its source and fixture blobs match the current candidate. Additional custom metadata owner fixture is linked for execution, but its result and full live storage behavior are not asserted here."
     }
   ],
   "code_change_rules": {
