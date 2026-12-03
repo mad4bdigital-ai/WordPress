@@ -1,0 +1,77 @@
+name: MAD4B Governance Scope Preflight
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/mad4b-governance-scope-preflight.yml'
+      - 'tools/governance_scope_preflight.py'
+      - 'tools/test_governance_scope_preflight.py'
+      - 'tools/unified_branch_census.py'
+      - 'tools/verify_feature_boundary.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mad4b-governance-scope-preflight-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  preflight-contract:
+    name: Read-only scope planning contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact source
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Run preflight fixtures
+        run: python3 -B tools/test_governance_scope_preflight.py
+
+      - name: Observe existing PR scope from selected baseline
+        run: |
+          python3 -B tools/governance_scope_preflight.py \
+            --base "$BASE_SHA" \
+            --branch "$HEAD_BRANCH" \
+            --head "$SOURCE_SHA" > /tmp/mad4b-governance-preflight.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('/tmp/mad4b-governance-preflight.json').read_text())
+          assert report['contract'] == 'mad4b.governance-scope-preflight.v1'
+          assert report['observation_only'] is True
+          for key in ('authorization_granted', 'branch_admitted', 'merge_authorized', 'live_master_verified'):
+              assert report[key] is False
+          print(json.dumps(report, indent=2, sort_keys=True))
+          PY
+
+      - name: Verify planned mixed-scope classification against baseline
+        run: |
+          python3 -B tools/governance_scope_preflight.py \
+            --base "$BASE_SHA" \
+            --branch "$HEAD_BRANCH" \
+            --path tools/verify_feature_boundary.py \
+            --path docs/preflight-fixture.md > /tmp/mad4b-planned-scope.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('/tmp/mad4b-planned-scope.json').read_text())
+          assert report['mixed_scope_detected'] is True
+          assert report['protected_root_paths'] == ['tools/verify_feature_boundary.py']
+          assert report['outside_root_inventory'] == ['docs/preflight-fixture.md']
+          assert report['authorization_granted'] is False
+          assert report['merge_authorized'] is False
+          print('BASELINE_PLANNING_FIXTURE: PASS (advisory only)')
+          PY
