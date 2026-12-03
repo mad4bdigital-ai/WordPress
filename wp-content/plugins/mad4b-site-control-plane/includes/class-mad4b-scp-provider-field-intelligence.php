@@ -141,6 +141,33 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         }
         return $info;
     }
+    /** Native registered column membership is a configuration candidate,
+     * not evidence that a table or a particular record exists. */
+    private static function custom_storage($object,$subtype):array {
+        $out=['state'=>'unavailable','columns'=>[]];
+        if($object!=='post')return ['state'=>'not_applicable','columns'=>[]];
+        $class='Jet_Engine\CPT\Custom_Tables\Manager';
+        if(!class_exists($class,false)||!is_callable([$class,'instance']))return $out;
+        try{
+            $stores=$class::instance()->storages??null;
+            if(!is_array($stores))return $out;
+            $matched=[];
+            foreach($stores as $store){
+                if(!is_array($store))return $out;
+                if(($store['object_type']??null)==='post'&&($store['object_slug']??null)===$subtype)$matched[]=$store;
+            }
+            if(!$matched)return ['state'=>'no_registered_store','columns'=>[]];
+            if(count($matched)!==1||!is_array($matched[0]['fields']??null))
+                return ['state'=>'ambiguous','columns'=>[]];
+            $columns=[];
+            foreach($matched[0]['fields'] as $column){
+                if(!is_string($column))return ['state'=>'ambiguous','columns'=>[]];
+                // Only exact keys can be correlated; no normalization guesses.
+                if(self::valid($column))$columns[$column]=true;
+            }
+            return ['state'=>'registered','columns'=>$columns];
+        }catch(Throwable $e){return $out;}
+    }
     private static function observed(array &$fields,$object,$subtype):array {
         global $wpdb;
         $stats=['complete'=>false,'observed_keys'=>0,'limit'=>self::OBSERVED_LIMIT];
@@ -234,6 +261,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         self::core($fields,$object,$subtype);
         $jet=self::jetengine($fields,$object,$subtype);
         $observed=self::observed($fields,$object,$subtype);
+        $custom=self::custom_storage($object,$subtype);
         $extensions=self::extensions($fields,['object'=>$object,'subtype'=>$subtype,
             'site_uuid'=>$site['site_uuid']]);
         $wpml=self::wpml();
@@ -244,6 +272,13 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
                 $row['wpml_translation_source']=$pref['source'];
             }
             $row['storage']=$object==='term'?'term_meta':'post_meta';
+            $row['observed_storage']=$row['storage'];
+            $row['storage_mode_candidate']=$row['storage'];
+            $row['storage_verified']=false;
+            if($object==='post'&&$custom['state']==='registered'&&isset($custom['columns'][$key]))
+                $row['storage_mode_candidate']='custom_meta_columns';
+            elseif($object==='post'&&$custom['state']==='ambiguous')
+                $row['storage_mode_candidate']='unresolved';
             self::classify($row);
             $row['sources']=array_keys($row['sources']);
         }
@@ -278,8 +313,9 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
                 'provider_extensions'=>$extensions,
             ],
             'observed_inventory'=>$observed,
+            'custom_storage_observation'=>['state'=>$custom['state'],'physical_inventory_verified'=>false],
             'fields'=>$fields,'counts'=>$counts,
-            'enumeration_complete'=>$observed['complete'] && count($fields)===$filtered_count,
+            'enumeration_complete'=>$observed['complete'] && count($fields)===$filtered_count && !in_array($custom['state'],['registered','ambiguous'],true),
             'discovery_read_only'=>true,'mutations_performed'=>false,
             'translation_changes_authorized'=>false,
             'seo_changes_authorized'=>false,

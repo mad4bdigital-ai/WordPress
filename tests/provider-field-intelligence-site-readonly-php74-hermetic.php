@@ -214,3 +214,35 @@ echo "PASS separate storage families
 ff_assert($post['providers']['jetengine']['context_basis']==='native_typed_context'&&$term['providers']['jetengine']['context_basis']==='native_typed_context','typed declaration provenance exposed');
 echo "PASS native context provenance
 ";
+
+class FixtureCustomMetaManager {
+ public static $fixture;
+ public $storages=[];
+ public static function instance(){return self::$fixture;}
+}
+class_alias('FixtureCustomMetaManager','Jet_Engine\CPT\Custom_Tables\Manager');
+FixtureCustomMetaManager::$fixture=new FixtureCustomMetaManager;
+FixtureCustomMetaManager::$fixture->storages=[
+ ['object_type'=>'post','object_slug'=>'tours-and-activities','fields'=>['hero_image','nile_gallery']],
+ ['object_type'=>'post','object_slug'=>'destinations','fields'=>['post_marker']],
+];
+$r=$c::discover(['subtype'=>'tours-and-activities']);
+$rows=array_column($r['fields'],null,'key');
+ff_assert($rows['hero_image']['storage_mode_candidate']==='custom_meta_columns'&&$rows['hero_image']['storage_verified']===false,'custom storage registry overrides conventional storage candidate only');
+echo "PASS custom storage candidate
+";
+ff_assert($rows['hero_image']['observed_records']===7&&$rows['hero_image']['observed_storage']==='post_meta','legacy row counts retain exact source');
+echo "PASS conventional observation provenance
+";
+ff_assert($rows['rank_math_title']['storage_mode_candidate']==='post_meta'&&!$r['enumeration_complete'],'other fields remain conventional and custom inventory is incomplete');
+echo "PASS partial physical coverage
+";
+$r=$c::discover(['object'=>'term','subtype'=>'destinations']);$rows=array_column($r['fields'],null,'key');
+ff_assert($rows['term_marker']['storage_mode_candidate']==='term_meta','post storage does not bleed into taxonomy');
+echo "PASS typed storage isolation
+";
+FixtureCustomMetaManager::$fixture->storages[]=['object_type'=>'post','object_slug'=>'tours-and-activities','fields'=>['hero_image']];
+$r=$c::discover(['subtype'=>'tours-and-activities']);$rows=array_column($r['fields'],null,'key');
+ff_assert($rows['hero_image']['storage_mode_candidate']==='unresolved'&&!$r['enumeration_complete'],'multiple registered stores are ambiguous');
+echo "PASS ambiguous storage registry
+";
