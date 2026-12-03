@@ -45,6 +45,8 @@ on:
       - 'tests/mad4b-global-offer-owner-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/modules/commerce/100-global-offers-lab.php'
       - 'tests/mad4b-native-component-price-loader-hermetic.php'
+      - 'tests/mad4b-tour-origin-sync-hermetic.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/tour-origin-sync.php'
       - 'tests/mad4b-native-service-policy-hermetic.php'
       - 'tests/mad4b-presentation-projection-native-hermetic.php'
       - 'tests/mad4b-booking-v2-form6-readonly-hermetic.php'
@@ -101,6 +103,9 @@ jobs:
             done
             for mode in presentation commerce disabled conflict missing partial late legacy-first property-native property-legacy; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
+            done
+            for mode in native legacy disabled; do
+              php tests/mad4b-tour-origin-sync-hermetic.php "$mode"
             done
             for mode in appearance presentation existing partial disabled commerce conflict root-portable root-legacy root-partial root-link root-missing root-invalid root-asset-portable root-asset-legacy root-asset-link diagnostic-unloaded diagnostic-loaded phase-plan-source phase-loader-portable phase-loader-legacy phase-loader-admin phase-loader-cli phase-loader-cron phase-loader-disabled phase-loader-conflict phase-loader-partial phase-loader-missing-provider phase-loader-missing-related-reader phase-loader-missing-context-reader phase-loader-missing-plan phase-loader-missing-phase phase-loader-drift phase-loader-legacy-conflict; do
               php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
