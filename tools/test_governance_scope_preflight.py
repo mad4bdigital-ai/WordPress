@@ -32,6 +32,37 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(result["outside_root_inventory"], ["tools/test_new.py"])
         self.assertIn("MIXED_SCOPE_REVIEW_REQUIRED", result["required_reviews"])
 
+    def test_candidate_relation_does_not_change_protected_inventory(self):
+        paths = ["tools/collector.py", "tools/test_new.py"]
+        candidate = 'from pathlib import Path\nPath(__file__).with_name("collector.py")\nraise RuntimeError("never execute")\n'
+        result = plan(SOURCE, paths, "ci/example", BASE,
+                      {"tools/test_new.py": candidate})
+        self.assertEqual(result["protected_root_paths"], ["tools/collector.py"])
+        self.assertEqual(result["outside_root_inventory"], ["tools/test_new.py"])
+        self.assertEqual(result["candidate_test_relations"][0]["related_protected_paths"],
+                         ["tools/collector.py"])
+        self.assertTrue(result["mixed_scope_detected"])
+        self.assertIn("MIXED_SCOPE_REVIEW_REQUIRED", result["required_reviews"])
+        for key in ("branch_admitted", "authorization_granted", "merge_authorized",
+                    "relationship_discovery_grants_authority"):
+            self.assertIs(result[key], False)
+
+    def test_candidate_import_and_unrelated_names(self):
+        result = plan(SOURCE, ["tools/collector.py", "tools/test_new.py"],
+                      "ci/example", BASE,
+                      {"tools/test_new.py": "import collector\nimport arbitrary\n"})
+        self.assertEqual(result["candidate_test_relations"][0]["related_protected_paths"],
+                         ["tools/collector.py"])
+
+    def test_candidate_missing_or_invalid_is_not_evidence(self):
+        for sources in ({}, {"tools/test_new.py": "def invalid("}):
+            result = plan(SOURCE, ["tools/collector.py", "tools/test_new.py"],
+                          "ci/example", BASE, sources)
+            self.assertEqual(result["candidate_test_relations"][0]["status"],
+                             "source_unavailable")
+            self.assertTrue(result["mixed_scope_detected"])
+            self.assertFalse(result["authorization_granted"])
+
     def test_protected_only(self):
         result = self.report([".github/policy.json", "tools/test_existing.py"])
         self.assertFalse(result["mixed_scope_detected"])

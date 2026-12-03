@@ -55,7 +55,35 @@ def protected_inventory(source: str) -> dict[str, set[str]]:
     return groups
 
 
-def plan(source: str, paths: list[str], branch: str, baseline_sha: str) -> dict:
+def discover_test_links(path: str, source: str, protected: set[str]) -> list[str]:
+    """Observe literal same-directory Python references; never execute candidate code."""
+    if len(source.encode("utf-8")) > 256 * 1024:
+        raise ValueError("candidate source too large")
+    tree = ast.parse(source)
+    parent = PurePosixPath(path).parent
+    candidates = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if (node.func.attr == "with_name" and len(node.args) == 1
+                    and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[0].value, str)):
+                name = node.args[0].value
+                if name.endswith(".py") and "/" not in name and "\\" not in name:
+                    candidates.add(str(parent / name))
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level <= 1 and node.module:
+            names = [node.module]
+        else:
+            names = []
+        for name in names:
+            if name.isidentifier():
+                candidates.add(str(parent / (name + ".py")))
+    return sorted(candidates & protected)
+
+
+def plan(source: str, paths: list[str], branch: str, baseline_sha: str,
+         candidate_sources: dict[str, str] | None = None) -> dict:
     if not re.fullmatch(r"[0-9a-f]{40}", baseline_sha):
         raise ValueError("exact baseline SHA required")
     if not branch or not paths:
@@ -73,6 +101,24 @@ def plan(source: str, paths: list[str], branch: str, baseline_sha: str) -> dict:
                      "baseline_groups": matches})
     protected = [row["path"] for row in rows if row["protected_root"]]
     other = [row["path"] for row in rows if not row["protected_root"]]
+    # Relations are evidence for a reviewer, not membership in the trusted inventory.
+    candidate_sources = candidate_sources or {}
+    relations = []
+    for path in other:
+        if not (path.startswith("tools/test_") and path.endswith(".py")):
+            continue
+        row = {"path": path, "related_protected_paths": [],
+               "source_trust": "untrusted_candidate", "observation_only": True}
+        if path not in candidate_sources:
+            row["status"] = "source_unavailable"
+        else:
+            try:
+                row["related_protected_paths"] = discover_test_links(
+                    path, candidate_sources[path], set(protected))
+                row["status"] = "related" if row["related_protected_paths"] else "no_literal_relation"
+            except (SyntaxError, ValueError, RecursionError):
+                row["status"] = "source_unavailable"
+        relations.append(row)
     reviews = []
     if protected:
         reviews.append("GOVERNANCE_SCOPE_AND_BRANCH_REVIEW")
@@ -85,6 +131,9 @@ def plan(source: str, paths: list[str], branch: str, baseline_sha: str) -> dict:
         "planned_branch": branch, "files": rows,
         "protected_root_paths": protected, "outside_root_inventory": other,
         "mixed_scope_detected": bool(protected and other),
+        "candidate_test_relations": relations,
+        "scope_inventory_source": "trusted_baseline",
+        "relationship_discovery_grants_authority": False,
         "required_reviews": reviews,
         "observation_only": True, "live_master_verified": False,
         "branch_admitted": False, "authorization_granted": False,
@@ -94,6 +143,23 @@ def plan(source: str, paths: list[str], branch: str, baseline_sha: str) -> dict:
 
 def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True)
+
+
+def read_candidate_tests(head: str, paths: list[str]) -> dict[str, str]:
+    sources = {}
+    for path in paths:
+        if not (path.startswith("tools/test_") and path.endswith(".py")):
+            continue
+        # Do not check out, import, or run candidate code.
+        try:
+            object_name = head + ":" + path
+            size = int(git("cat-file", "-s", object_name).strip())
+            if size > 256 * 1024:
+                continue
+            sources[path] = git("show", object_name)
+        except (subprocess.CalledProcessError, UnicodeError, ValueError):
+            continue
+    return sources
 
 
 def main() -> int:
@@ -119,7 +185,8 @@ def main() -> int:
             paths = [path for path in git("diff", "--name-only", "-z", "--no-renames",
                                          args.base + "..." + args.head, "--").split("\0") if path]
         source = git("show", args.base + ":" + VERIFIER)
-        result = plan(source, paths, args.branch, args.base)
+        candidates = read_candidate_tests(args.head, paths) if args.head else {}
+        result = plan(source, paths, args.branch, args.base, candidates)
     except (ValueError, SyntaxError, subprocess.CalledProcessError) as exc:
         parser.exit(2, "PREFLIGHT_UNAVAILABLE: " + str(exc) + "\n")
     print(json.dumps(result, indent=2, sort_keys=True))
