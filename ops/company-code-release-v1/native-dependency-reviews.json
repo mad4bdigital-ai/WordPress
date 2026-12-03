@@ -12,5 +12,21 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
     ]
+  },
+  "72bad36048725f1a8fd592fa9480166ea6eb4d8b06bcac061ffe14e89b7dc2d0": {
+    "scope": "shared_runtime",
+    "reason": "Read-only published authored LiteSpeed flag inventory; failure is distinguished from empty results; no flag mutation or cache authorization.",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php"
+    ]
+  },
+  "aa234eededc6f234707f6c3638530497d97705cf8ec0ffd8a57569d4e7a1171d": {
+    "scope": "shared_runtime",
+    "reason": "Site-scoped planning scan persists observation only; typed document closure, dirty compare-and-set, concurrent refresh and failed read preserving prior evidence are tested. No runtime asset rewrite or production authorization.",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
+    ]
   }
 }
