@@ -28,5 +28,33 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
     ]
+  },
+  "e52b733bcc528f05b78d1afd295d89760a0d4c8aac626c238114686799de0f6a": {
+    "scope": "shared_runtime",
+    "reason": "Native save callback uses edit_post capability, skips autosaves and revisions, reads mapped reference-language term metadata, preserves conflicting or unresolved translated families. Fixture covers explicit and inherited origin, missing translation, invalid broad origin, and capability rejection.",
+    "tests": [
+      "tests/mad4b-tour-origin-sync-hermetic.php"
+    ]
+  },
+  "c829d3dd27390190e0511ad04c0dc2ce5a32ecb233351bde0ad0caf20723b626": {
+    "scope": "web_only",
+    "reason": "Admin toolkit lookup distinguishes WPML term taxonomy IDs from term IDs and filters wrong-taxonomy results; fixture verifies duplicate removal and admin capability and nonce rejection.",
+    "tests": [
+      "tests/mad4b-meta-admin-toolkit-hermetic.php"
+    ]
+  },
+  "4f9ce230db533646cc592ad3e33519797a75f6fb498eb9e8185b20c612878607": {
+    "scope": "web_only",
+    "reason": "Admin metadata persistence verifies exact readback and preserves existing values in missing-only mode. Fixture tests unchanged, failed and empty-value cases and rejects unauthorized or nonce-invalid requests.",
+    "tests": [
+      "tests/mad4b-meta-admin-toolkit-hermetic.php"
+    ]
+  },
+  "fb1b6bfd4747b6aab123cdedce81247dacc5f25820d66d2501133c8d97acd626": {
+    "scope": "shared_runtime",
+    "reason": "Existing observation requires lifecycle lease or verified OAuth attribution, eligible enrolled profile and current authority, exact transport and contract evidence, audit and sealed readback. Existing guard fixture exercises stale, missing, changed and revoked evidence; review is source-test evidence only, not authority or production approval.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
   }
 }
