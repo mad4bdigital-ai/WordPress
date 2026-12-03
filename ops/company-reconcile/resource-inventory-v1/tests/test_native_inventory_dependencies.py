@@ -78,3 +78,35 @@ class InventoryDependencyTests(unittest.TestCase):
         a["jet_definition_families"]["post_type"][0]["option_sources"]={}
         row=review(a,b)["option_reference_review"]["rows"][0]
         self.assertEqual(row["state"],"PRESERVE_TARGET_ONLY_REFERENCE")
+
+    def test_invalid_local_ids_never_form_provider_candidates(self):
+        for local in (True, False, 0, -1, "01", "0", " 18", 18.0, None):
+            with self.subTest(local=local):
+                a=self.fixture()
+                a["jet_definition_families"]["glossary"][0]["local_id"]=local
+                a["jet_definition_families"]["post_type"][0]["option_sources"]["currency"]["glossary_id"]=local
+                nodes,_,issues=project(a)
+                self.assertFalse(any(x["identity"]==ident("native_candidate","glossary","Currencies") for x in nodes))
+                self.assertTrue(any(x["reason"]=="LOCAL_REFERENCE_NOT_UNIQUE" for x in issues))
+                row=review(a,self.fixture())["option_reference_review"]["rows"][0]
+                self.assertEqual(row["state"],"SOURCE_REFERENCE_UNRESOLVED")
+                self.assertIsNone(row["target_candidate_local_id"])
+
+    def test_blank_provider_labels_never_form_candidates(self):
+        for label in ("", " ", "\t"):
+            with self.subTest(label=label):
+                a=self.fixture()
+                a["jet_definition_families"]["glossary"][0]["identity"]=label
+                nodes,_,_=project(a)
+                self.assertFalse(any(x["identity"]==ident("native_candidate","glossary",label) for x in nodes))
+                row=review(a,copy.deepcopy(a))["option_reference_review"]["rows"][0]
+                self.assertEqual(row["state"],"SOURCE_PROVIDER_IDENTITY_AMBIGUOUS")
+
+    def test_integer_and_string_provider_ids_share_identity(self):
+        a=self.fixture();b=copy.deepcopy(a)
+        a["jet_definition_families"]["glossary"][0]["local_id"]=18
+        nodes,_,_=project(a)
+        self.assertTrue(any(x["identity"]==ident("native_candidate","glossary","Currencies") for x in nodes))
+        row=review(a,b)["option_reference_review"]["rows"][0]
+        self.assertEqual(row["state"],"CURRENT_REFERENCE_CANDIDATE_REVIEW")
+        self.assertFalse(row["mutation_eligible"])

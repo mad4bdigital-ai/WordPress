@@ -19,6 +19,15 @@ def ident(*parts):
 def as_map(value):
     return value if isinstance(value,dict) else {}
 
+def local_id(value):
+    """Canonical positive provider ID shared by graph and reference review."""
+    if type(value) not in (str,int):return None
+    value=str(value)
+    return value if re.fullmatch(r"[1-9][0-9]*",value) else None
+
+def valid_label(value):
+    return isinstance(value,str) and bool(value.strip())
+
 def project(inv):
     nodes = {}
     issues = []
@@ -66,13 +75,14 @@ def project(inv):
     for family in ("query","glossary","relation"):
         for row in families.get(family) or []:
             if not isinstance(row,dict):continue
-            local=row.get("local_id")
-            if local is not None:catalogs[(family,str(local))].append(row)
+            local=local_id(row.get("local_id"))
+            if local is not None:catalogs[(family,local)].append(row)
     label_counts=Counter((family,r.get("identity")) for family in ("query","glossary","relation")
                          for r in families.get(family) or [] if isinstance(r,dict) and isinstance(r.get("identity"),str))
     def candidate(family,local,consumer):
-        hits=catalogs.get((family,str(local)),[])
-        if len(hits)==1 and isinstance(hits[0].get("identity"),str) and label_counts[(family,hits[0]["identity"])]==1:
+        normalized=local_id(local)
+        hits=catalogs.get((family,normalized),[]) if normalized is not None else []
+        if len(hits)==1 and valid_label(hits[0].get("identity")) and label_counts[(family,hits[0]["identity"])]==1:
             key=ident("native_candidate",family,hits[0]["identity"])
             return unknown(key,"LABEL_ONLY_REQUIRES_SEMANTIC_PROVIDER_PROOF","jetengine")
         # No cross-site numeric-ID matching. This unresolved key belongs to
@@ -155,17 +165,13 @@ def option_reference_review(source,target):
         catalogs=defaultdict(list)
         labels=defaultdict(list)
         definitions=defaultdict(list)
-        def local_id(value):
-            if type(value) not in (str,int):return None
-            value=str(value)
-            return value if re.fullmatch(r"[1-9][0-9]*",value) else None
         for family in ("query","glossary"):
             for row in families.get(family) or []:
                 if not isinstance(row,dict):continue
                 local=local_id(row.get("local_id"))
                 label=row.get("identity")
                 if local is not None:catalogs[(family,local)].append(row)
-                if isinstance(label,str) and label:labels[(family,label)].append(row)
+                if valid_label(label):labels[(family,label)].append(row)
         for family in ("post_type","options_page","content_type"):
             for row in families.get(family) or []:
                 if isinstance(row,dict) and isinstance(row.get("identity"),str) and row["identity"]:
@@ -173,9 +179,9 @@ def option_reference_review(source,target):
         for row in as_map(inv.get("jet_definitions")).get("jet_taxonomies") or []:
             if isinstance(row,dict) and isinstance(row.get("slug"),str) and row["slug"]:
                 definitions[("taxonomy",row["slug"])].append(row)
-        return catalogs,labels,definitions,local_id
-    sc,sl,sd,local_id=collect(source)
-    tc,tl,td,_=collect(target)
+        return catalogs,labels,definitions
+    sc,sl,sd=collect(source)
+    tc,tl,td=collect(target)
     rows=[]
     for owner in sorted(sd.keys()|td.keys()):
         left,right=sd.get(owner,[]),td.get(owner,[])
@@ -206,8 +212,8 @@ def option_reference_review(source,target):
                 elif len(source_hits)!=1:state="SOURCE_REFERENCE_UNRESOLVED"
                 else:
                     label=source_hits[0].get("identity")
-                    matches=tl.get((family,label),[]) if isinstance(label,str) and label else []
-                    if not isinstance(label,str) or not label or len(sl.get((family,label),[]))!=1:
+                    matches=tl.get((family,label),[]) if valid_label(label) else []
+                    if not valid_label(label) or len(sl.get((family,label),[]))!=1:
                         state="SOURCE_PROVIDER_IDENTITY_AMBIGUOUS"
                     elif not matches:state="TARGET_PROVIDER_NOT_FOUND"
                     elif len(matches)!=1:state="TARGET_PROVIDER_IDENTITY_AMBIGUOUS"
