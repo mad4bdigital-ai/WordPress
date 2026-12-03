@@ -18,6 +18,12 @@ import company_code_release as release
 def main():
     checked=subprocess.run([sys.executable,str(BUILD),'--check'],text=True,capture_output=True,check=True)
     result=json.loads(checked.stdout)
+    native_checked=subprocess.run([sys.executable,str(BUILD),'--native-check'],text=True,capture_output=True,check=True)
+    native=json.loads(native_checked.stdout)
+    assert native['code_sha256']==result['code_sha256']
+    assert native['asset'].startswith('wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/')
+    assert (ROOT/native['asset']).read_bytes()==(ROOT/result['asset']).read_bytes()
+
     manifest=json.loads(COMPONENT.read_text())
     entries=[x for x in manifest['components'] if x.get('id')==result['component']]
     assert len(entries)==1

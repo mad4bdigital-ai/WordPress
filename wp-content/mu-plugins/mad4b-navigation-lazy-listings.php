@@ -43,8 +43,20 @@ final class MAD4B_Navigation_Lazy_Listings_V1 {
   $digest=self::ASSET_SHA256;
   $short=substr($digest,0,12);
   $filename='navigation.'.$short.'.js';
+  // Native package asset wins; preserve the reviewed legacy release lane
+  // for companies where Platform has not yet shipped the immutable artifact.
+  $owner=WP_PLUGIN_DIR.'/mad4b-platform/mad4b-platform.php';
+  $relative='assets/navigation-lazy-listings/'.$filename;
+  $native=dirname($owner).'/'.$relative;
   $immutable=__DIR__.'/mad4b-navigation-lazy-listings/'.$filename;
-  if(is_readable($immutable) && hash_equals($digest,(string)hash_file('sha256',$immutable))) {
+  if(file_exists($native)||is_link($native)) {
+   if(!is_file($native)||!is_readable($native)||is_link($native)||
+       !hash_equals($digest,(string)hash_file('sha256',$native))) {
+    do_action('mad4b/navigation/immutable_asset_missing',$short);
+    return;
+   }
+   $src=plugins_url($relative,$owner);
+  } elseif(is_readable($immutable) && hash_equals($digest,(string)hash_file('sha256',$immutable))) {
    $src=content_url('/mu-plugins/mad4b-navigation-lazy-listings/'.$filename);
   } else {
    // Explicit compatibility fallback on older tenants. Release certification

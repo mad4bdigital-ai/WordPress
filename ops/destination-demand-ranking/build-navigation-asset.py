@@ -15,10 +15,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js'
 DIR = ROOT / 'wp-content/mu-plugins/mad4b-navigation-lazy-listings'
+NATIVE_DIR = ROOT / 'wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings'
 LOADER = ROOT / 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
 CATALOG = ROOT / 'ops/company-code-release-v1/catalog/mad4b-release-components.json'
 COMPONENT = 'mad4b-navigation-lazy-immutable-v1'
 LOADER_PATH = 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
+
+
+def native_asset(write: bool = False) -> dict:
+    """Generate the native package artifact without changing legacy release membership."""
+    data = SOURCE.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    target = NATIVE_DIR / f'navigation.{digest[:12]}.js'
+    if write:
+        NATIVE_DIR.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink():
+            raise ValueError('NATIVE_NAV_ASSET_SYMLINK')
+        if not target.exists():
+            target.write_bytes(data)
+        elif target.read_bytes() != data:
+            raise ValueError('NATIVE_NAV_CONTENT_ADDRESS_COLLISION')
+    if not target.is_file() or target.is_symlink() or target.read_bytes() != data:
+        raise ValueError('NATIVE_NAV_ASSET_ABSENT_OR_STALE')
+    return {'code_sha256':digest,'asset':target.relative_to(ROOT).as_posix()}
 
 
 def validate(write: bool = False) -> dict:
@@ -73,6 +92,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true', help='read-only verification (default)')
     parser.add_argument('--write', action='store_true', help='rebuild only owned immutable source artifacts')
+    parser.add_argument('--native-check', action='store_true', help='verify the native package artifact only')
+    parser.add_argument('--native-write', action='store_true', help='generate the native package artifact only')
     args = parser.parse_args()
-    if args.check and args.write: parser.error('--check and --write are mutually exclusive')
-    print(json.dumps(validate(write=args.write), ensure_ascii=False))
+    if sum((args.check,args.write,args.native_check,args.native_write))>1:
+        parser.error('choose one build or verification mode')
+    result = native_asset(write=args.native_write) if args.native_check or args.native_write else validate(write=args.write)
+    print(json.dumps(result, ensure_ascii=False))
