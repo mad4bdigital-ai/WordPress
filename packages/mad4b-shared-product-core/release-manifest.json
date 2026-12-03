@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "d10b23dfeaed5b8433456bee0b7cd5af3c3f9af1eebcda3283da8d49afea7eeb",
+  "source_manifest_sha256": "c0cc0d2d978917c975c14a02df25ae074d277a3788446dfad6d037f95cab5a01",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -37,7 +37,7 @@
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
     "native_commerce_asset_parity_verified": true,
-    "native_commerce_asset_sha256": "e23108728854f9787cb27140b79cd5e9fc34e18cd0e9542e5bb80c9fdd2ecc9f",
-    "review_note": "Exact asset byte parity and isolated native surface tests; no live browser or release certification."
+    "native_commerce_asset_sha256": "a7e363d5a9009df788bfe043903b99acf4b547c2f4d67634a085ce11dd8bbcd6",
+    "review_note": "Exact current native commerce asset byte parity; successor resets stale date and market request state. Behavioral and exact-head CI review required; no live parity or release certification."
   }
 }
