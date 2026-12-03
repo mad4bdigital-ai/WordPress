@@ -31478,6 +31478,146 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing database and performance controls cover bounded transaction ownership proof, not new authority.",
       "execution_note": "Receipt d035aa14db504e0f902a88fc0c525976 exit 0, 686 PASS markers across standalone and native fixture. Durable and restore epoch contracts and restore runtime passed in receipt 7e606d08697f4decbe280b2c640aa478; final evaluator initially required exact source review. No independent owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "7f6877145419e23e34f56347014317e49116dfa5",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Observed responsive storage and native control definitions remain advisory; option field identity and storage-mode comparison explicitly leave values and storage unverified, and unregistered patch controls remain rejected.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-intelligence.php",
+      "source_blob_sha": "902ebbd3fc4a948c167042fae9bf41fb65a2191a",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Native widget and structural registry reads distinguish missing providers and exceptions; responsive control discovery retains exact registered controls and write_qualified false. Existing permission entry remains unchanged.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php",
+      "source_blob_sha": "eb87bcb0f8e01a6796a810071ee356cb2733f54a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-expression-intelligence-hermetic.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Saved expressions are parsed without executing shortcode callbacks, queries or option values. Duplicate identities, unknown fields and malformed storage modes remain unresolved; composite tag paths retain occurrence identity.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-experience-profiles.php",
+      "source_blob_sha": "e0428f1ad35a86aabf62018bc75238fb04f25e97",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Explicit enabled content profile resolves only an enrolled site and registered public custom post type; unknown and disabled roles remain unresolved and the observation grants no authority.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-field-intelligence.php",
+      "source_blob_sha": "40b08fbcd9fb5ed1099d32de9a32a748b55cb322",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/provider-field-intelligence-site-readonly-php74-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Provider fields use typed post or taxonomy context, avoid ambiguous legacy slug fallback, preserve exact site binding and GET-only discovery, and distinguish configured content role from explicit subtype. Typed context provenance and separate storage families tested. Native custom column registry membership remains a storage candidate, not physical verification; ambiguity and post/taxonomy isolation are covered.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cache-event-contract.php",
+      "source_blob_sha": "76b4b753081e52fe618e370464d59cbcd2ccbe11",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Option add/update/delete observations contain only key identity and native cache bucket candidates; CCT and relation observations do not infer native keys, no commit or invalidation authority is granted.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-dependencies.php",
+      "source_blob_sha": "ab4f8e0244da6ec5079e137c869e01f2042176bf",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Technical source review and isolated regression; CI-only, no owner approval",
+      "review_rationale": "Simple SQL table and CCT selectors are advisory; advanced and dynamic SQL, malformed CCT selectors and unknown physical binding require review. Repeater owner context is retained; coverage and activation remain false.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this observation contract; no production acceptance or permission grant.",
+      "execution_note": "Exact source and isolated standalone regressions checked on d65979aac3b03685b50e794008c408870db12367 with added query/cache fixture assertions; all seven fixture files exited zero. No live verification or owner approval."
     }
   ],
   "code_change_rules": {
