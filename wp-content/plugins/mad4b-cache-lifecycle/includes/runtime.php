@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.19';
+ const VERSION='1.0.20';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -17,6 +17,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
  private static bool $membership_change=false;
  private static bool $taxonomy_change=false;
  private static array $presentation_dependencies=[];
+ private static array $presentation_documents=[];
  private static ?array $option_read_scope=null;
  public static function boot(){
   add_action('save_post',[__CLASS__,'post'],40);
@@ -24,6 +25,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('transition_post_status',static function($new,$old,$p){if($new!==$old&&($new==='publish'||$old==='publish')){self::$membership_change=true;if($old==='publish'&&$new!=='publish')self::removed($p->ID);else self::post($p->ID,true);}},40,3);
   foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key){
    if(self::metadata_changes_public_html($key))self::post($id);
+   self::observe_presentation_document_change($id,$key);
   },40,3);
   add_action('set_object_terms',[__CLASS__,'post_terms_changed'],40,6);
   foreach(['update_post_metadata','delete_post_metadata'] as $hook)add_filter($hook,[__CLASS__,'observe_previous_related_tour'],10,3);
@@ -32,6 +34,12 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('shutdown',[__CLASS__,'flush'],15);
   foreach(['added_option','updated_option','deleted_option'] as $hook)add_action($hook,[__CLASS__,'observe_presentation_option_change'],40,1);
   add_action('shutdown',[__CLASS__,'flush_presentation_dependencies'],16);
+  // Native metadata writes and verified reconciliation receipts share the graph lifecycle.
+  add_action('mad4b/reconciliation/presentation_changed',static function($ids){
+   foreach((array)$ids as $id){self::post($id);self::observe_presentation_document_change($id,'_elementor_data');}
+  },10,1);
+  add_action('shutdown',[__CLASS__,'flush_presentation_documents'],17);
+
   add_action('init',[__CLASS__,'register_cct'],99);
   foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after'] as $hook)add_action($hook,static function($parent,$child,$unused,$relation){if(!is_object($relation)||!method_exists($relation,'get_args'))return;$a=$relation->get_args();if(str_starts_with((string)($a['parent_object']??''),'posts::'))self::post((int)$parent);if(str_starts_with((string)($a['child_object']??''),'posts::'))self::post((int)$child);},40,4);
   add_action('template_redirect',[__CLASS__,'headers'],0);
@@ -64,6 +72,32 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(!is_array($pages))return;
    foreach(self::presentation_option_dependencies($option,$pages) as $dep)self::$presentation_dependencies[$dep]=true;
   }catch(Throwable $e){return;}
+ }
+ public static function observe_presentation_document_change($id,$key):void {
+  if(!in_array($key,['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data'],true))return;
+  $id=absint($id);
+  if(!$id||wp_is_post_revision($id)||get_post_status($id)!=='publish')return;
+  $type=get_post_type($id);
+  if(!$type)return;
+  if(in_array($type,['elementor_library','jet-engine'],true)){
+   self::$presentation_documents['template:'.$id]=true;
+   self::$presentation_documents['listing:'.$id]=true;
+  }else{
+   $object=get_post_type_object($type);
+   if($object&&!empty($object->public))self::$presentation_documents['post:'.$id]=true;
+  }
+ }
+ public static function flush_presentation_documents():void {
+  if(!self::$presentation_documents)return;
+  $deps=array_keys(self::$presentation_documents);
+  self::$presentation_documents=[];
+  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false]);return;
+  }
+  foreach(array_chunk($deps,120) as $batch){
+   $receipt=MAD4B_Page_Dependency_Cache::invalidate($batch,'presentation_document_change');
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$batch,'coverage_complete'=>false,'receipt'=>$receipt]);
+  }
  }
  public static function flush_presentation_dependencies():void {
   if(!self::$presentation_dependencies)return;
