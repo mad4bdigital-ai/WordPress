@@ -157,3 +157,35 @@ class StorageTests(unittest.TestCase):
         row,=j.review(self.c,self.s,self.t)['tables']
         self.assertEqual(row['state'],'PRESERVE_TARGET_ONLY')
         self.assertEqual(row['custom_meta_census_disagreement'],['target'])
+
+    def test_multiple_post_contexts_same_local_table_reported(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default',slug='tour'),
+                                     self.custom_meta('jet_rel_default',slug='hotel')])
+        result=j.review(self.c,self.s,self.t)
+        row,=result['tables']
+        self.assertEqual(row['shared_post_context_review']['source'],['hotel','tour'])
+        self.assertEqual(row['shared_post_context_review']['target'],[])
+        self.assertEqual(row['state'],'AMBIGUOUS_LOCAL_STORAGE_REVIEW')
+        self.assertFalse(row['migration_eligible'])
+
+    def test_shared_post_contexts_do_not_merge_sites(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default',slug='tour')])
+        self.custom_snapshot(self.t,[self.custom_meta('jet_rel_default',slug='hotel')])
+        row,=j.review(self.c,self.s,self.t)['tables']
+        self.assertEqual(row['shared_post_context_review'],{'source':[],'target':[]})
+        self.assertEqual(row['state'],'LOCAL_STORAGE_LINK_OBSERVED')
+
+    def test_shared_post_contexts_preserve_target_only(self):
+        self.c['tables'][0]['state']='PRESERVE_TARGET_ONLY'
+        self.custom_snapshot(self.t,[self.custom_meta('jet_rel_default',slug='tour'),
+                                     self.custom_meta('jet_rel_default',slug='hotel',present=False)])
+        row,=j.review(self.c,self.s,self.t)['tables']
+        self.assertEqual(row['shared_post_context_review']['target'],['hotel','tour'])
+        self.assertEqual(row['state'],'PRESERVE_TARGET_ONLY')
+        self.assertFalse(row['migration_eligible'])
+
+    def test_shared_post_contexts_exclude_other_object_types(self):
+        self.custom_snapshot(self.s,[self.custom_meta('jet_rel_default',slug='tour'),
+                                     self.custom_meta('jet_rel_default',slug='city',object_type='term')])
+        row,=j.review(self.c,self.s,self.t)['tables']
+        self.assertEqual(row['shared_post_context_review']['source'],[])
