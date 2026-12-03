@@ -263,6 +263,41 @@ foreach ( array( 'added', 'removed', 'changed', 'reordered', 'legacy', 'unavaila
 }
 echo "Dynamic write contract member evidence: PASS\n";
 
+// Worklist is complete-inventory only, and cannot restore or create authority.
+foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'provider', 'incomplete', 'revoked_actor' ) as $case ) {
+ $target = setup_fixture();
+ check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Selective baseline: ' . $case );
+ MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+ MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+ $names = array( 'mad4b/test-write', 'mad4b/test-second-write' );
+ if ( 'added' === $case ) $names[] = 'mad4b/new-write';
+ if ( 'removed' === $case ) array_pop( $names );
+ $GLOBALS['fixture_catalog'] = $names;
+ if ( 'changed' === $case ) $GLOBALS['schema_changed'] = true;
+ if ( 'revoked_actor' === $case ) $GLOBALS['actor_revoked'] = true;
+ $rows = array();
+ foreach ( $names as $name ) $rows[] = array( 'ability' => $name, 'provider' => 'core', 'mounted' => true, 'grant_state' => 'exact_current_environment', 'exact_grant_present' => true );
+ if ( 'added' === $case ) { $rows[2]['grant_state'] = 'missing_exact_grant'; $rows[2]['exact_grant_present'] = false; }
+ if ( 'missing' === $case ) { $rows[0]['grant_state'] = 'missing_exact_grant'; $rows[0]['exact_grant_present'] = false; }
+ if ( 'deny' === $case ) { $rows[0]['grant_state'] = 'explicit_deny'; $rows[0]['exact_grant_present'] = false; }
+ if ( 'provider' === $case ) $rows[0]['provider'] = 'other';
+ if ( 'incomplete' === $case ) array_pop( $rows );
+ MAD4B_SCP_Staging_Write_Authority::$plan['rows'] = $rows;
+ MAD4B_SCP_Staging_Write_Authority::$plan['write_tool_count'] = count( $names );
+ $before = $GLOBALS['baseline_option']; $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+ $preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+ $work = $preview['selective_reconciliation_plan'];
+ check( false === $work['authorizing'] && false === $work['automatic_execution_allowed'] && false === $work['mutation_performed'], 'Selective plan never authorizes' );
+ check( $before === $GLOBALS['baseline_option'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Selective plan never mutates' );
+ if ( 'incomplete' === $case ) { check( 'not_observed' === $work['state'] && empty( $work['rows'] ), 'Incomplete discovery must not infer removal' ); continue; }
+ check( 'observed' === $work['state'], 'Selective evidence unavailable: ' . $case );
+ $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'revoked_actor' => 'retain_existing_grant' );
+ check( ! empty( $work['counts'][$expected[$case]] ), 'Selective action: ' . $case );
+ if ( 'revoked_actor' === $case ) check( 'HARD_BLOCK' === $preview['disposition'], 'Shared actor revocation remains blocking' );
+}
+echo "Selective grant reconciliation worklist: PASS\n";
+
+
 // Read-only auto-reconciliation preflight is centrally classified and cannot
 // create authority.  Scenario discovery may grow independently, but only an
 // exact ZERO_DELTA observation is eligible for AUTO_REBIND.

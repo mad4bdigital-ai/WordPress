@@ -437,9 +437,11 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'transport_snapshot' => $baseline['transport_snapshot'],
 			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
 			'write_contract_members' => $baseline['write_contract_members'] ?? null,
+			'approved_grants' => $baseline['approved_grants'] ?? null,
 		);
 		$delta = self::classify_current_delta( $preview );
 		$result['write_contract_delta'] = $delta['write_contract_delta'];
+		$result['selective_reconciliation_plan'] = $delta['selective_reconciliation_plan'];
 		$result['classification'] = isset( $delta['classification'] ) ? (string) $delta['classification'] : self::CLASS_HARD;
 		$result['reasons'] = isset( $delta['reasons'] ) && is_array( $delta['reasons'] )
 			? array_values( array_unique( array_map( 'sanitize_key', $delta['reasons'] ) ) )
@@ -529,6 +531,50 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		}
 		foreach ( $after as $name => $hash ) if ( ! isset( $before[$name] ) ) $result['added'][] = $name;
 		foreach ( array( 'added', 'removed', 'changed' ) as $key ) sort( $result[$key], SORT_STRING );
+		return $result;
+	}
+
+	/** Read-only worklist; historical grants do not authorize restoration. */
+	private static function selective_reconciliation_plan( array $delta, $before, $after, $approved, $plan, $classification ) {
+		$result = array( 'state' => 'not_observed', 'rows' => array(), 'counts' => array(), 'authorizing' => false, 'mutation_performed' => false, 'automatic_execution_allowed' => false, 'shared_classification' => $classification );
+		if ( 'observed' !== ( $delta['state'] ?? null ) || ! is_array( $approved ) || ! is_array( $plan )
+			|| ! is_array( $plan['rows'] ?? null ) || count( $plan['rows'] ) !== count( $after )
+			|| count( $after ) !== ( $plan['write_tool_count'] ?? null ) ) return $result;
+		$prior = array();
+		foreach ( $approved as $pair ) {
+			if ( ! is_array( $pair ) || ! is_string( $pair['server_id'] ?? null ) ) return $result;
+			if ( 'mad4b-write' !== $pair['server_id'] ) continue;
+			$name = $pair['ability'] ?? null; $provider = $pair['provider'] ?? null;
+			if ( ! is_string( $name ) || ! isset( $before[$name] ) || isset( $prior[$name] )
+				|| ! is_string( $provider ) || '' === $provider ) return $result;
+			$prior[$name] = $provider;
+		}
+		if ( count( $prior ) !== count( $before ) ) return $result;
+		$live = array();
+		foreach ( $plan['rows'] as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || ! isset( $after[$row['ability']] )
+				|| isset( $live[$row['ability']] ) || true !== ( $row['mounted'] ?? null )
+				|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
+				|| ! is_string( $row['grant_state'] ?? null ) ) return $result;
+			$live[$row['ability']] = $row;
+		}
+		$names = array_unique( array_merge( array_keys( $prior ), array_keys( $live ) ) );
+		sort( $names, SORT_STRING );
+		foreach ( $names as $name ) {
+			$old = $prior[$name] ?? null; $row = $live[$name] ?? null;
+			$provider = $row['provider'] ?? null; $grant = $row['grant_state'] ?? null;
+			if ( null === $row ) $action = 'review_retirement';
+			elseif ( 'explicit_deny' === $grant ) $action = 'preserve_deny';
+			elseif ( null === $old ) $action = 'evaluate_new_capability';
+			elseif ( $old !== $provider || ! hash_equals( $before[$name], $after[$name] ) ) $action = 'review_changed_contract';
+			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = 'retain_existing_grant';
+			elseif ( 'missing_exact_grant' === $grant && false === ( $row['exact_grant_present'] ?? null ) ) $action = 'review_missing_prior_grant';
+			else $action = 'review_grant_conflict';
+			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action );
+			$result['counts'][$action] = ( $result['counts'][$action] ?? 0 ) + 1;
+		}
+		ksort( $result['counts'], SORT_STRING );
+		$result['state'] = 'observed';
 		return $result;
 	}
 
@@ -746,6 +792,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'reasons' => array_values( array_unique( $reasons ) ),
 			'current_identity' => $current_identity,
 			'write_contract_delta' => $contract_delta,
+			'selective_reconciliation_plan' => self::selective_reconciliation_plan( $contract_delta, $permit['write_contract_members'] ?? null, $current_members, $permit['approved_grants'] ?? null, $plan, $classification ),
 			'transport_snapshot' => $transport,
 			'write_snapshot' => isset( $post ) ? $post : array(),
 		);
