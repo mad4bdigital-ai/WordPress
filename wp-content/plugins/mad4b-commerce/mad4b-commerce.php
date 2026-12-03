@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.15
+ * Version: 0.1.16
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -115,7 +115,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.15';
+ public const VERSION='0.1.16';
  public static function installed():bool {return true;}
 }
 
@@ -131,3 +131,7 @@ add_action('plugins_loaded',static function():void{
     require_once $loader;
     MAD4B_Native_Tour_Layout_Loader_V1::boot();
 },27);
+
+// Preserve the original tour-origin callback and its edit_post guard.
+require_once __DIR__.'/modules/presentation/native-tour-origin-loader.php';
+add_action('plugins_loaded',[MAD4B_Native_Tour_Origin_Loader_V1::class,'boot'],28);
