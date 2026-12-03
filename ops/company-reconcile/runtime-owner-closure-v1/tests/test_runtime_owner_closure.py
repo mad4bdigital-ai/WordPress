@@ -185,6 +185,9 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php',
+            # Native Tour Origin loader delegates to the original save callback.
+            # The existing isolated fixture below checks owner selection and hook parity.
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-tour-origin-loader.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/compat/shared-product-core-loader.php',
             # Reviewed native Commerce owner; the original Platform bridge remains compatible.
@@ -213,6 +216,19 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')
+
+    def test_native_tour_origin_owner_behavior(self):
+        # Preserve historical tree verification and independently exercise the
+        # new additive owner in every supported selection/failure mode.
+        fixture=ROOT/'tests/mad4b-tour-origin-sync-hermetic.php'
+        self.assertTrue(fixture.is_file())
+        for mode in ('native','legacy','disabled','inactive','conflict','partial',
+                     'late','router','hook-only','commerce'):
+            with self.subTest(mode=mode):
+                result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,
+                                      capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertIn('PASS '+mode+' ',result.stdout)
 
     def test_jetengine_original_discovery_and_central_workspace(self):
         modules=sorted(JET.glob('modules/*/module.php'))

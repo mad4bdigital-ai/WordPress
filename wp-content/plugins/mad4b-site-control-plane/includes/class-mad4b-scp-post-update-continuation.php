@@ -244,6 +244,20 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( empty( $actor['oauth_attribution_complete'] ) || $actor !== ( $permit['actor'] ?? null )
 			|| ! $user || ! user_can( $user, 'manage_options' ) || ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id )
 			|| self::breakglass_enabled() || ! MAD4B_SCP_Site_Profile::write_enabled() ) return array();
+		// A historical allow is not proof that a missing grant was accidentally
+		// lost. A changed persisted grant set may be an intentional revocation.
+		// Keep the exact stored-record fence until an authenticated repair
+		// receipt distinguishes accidental loss from a deliberate change.
+		try {
+			$live_plan = MAD4B_SCP_Staging_Write_Authority::reconciliation_plan();
+		} catch ( Throwable $error ) {
+			return array();
+		}
+		$previous_records = $baseline['write_snapshot']['persisted_grant_records_fingerprint'] ?? null;
+		$current_records = is_array( $live_plan ) ? ( $live_plan['persisted_grant_records_fingerprint'] ?? null ) : null;
+		if ( ! is_string( $previous_records ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $previous_records )
+			|| ! is_string( $current_records ) || ! hash_equals( $previous_records, $current_records )
+			|| ( $baseline['write_snapshot']['agent_public_id'] ?? null ) !== ( $live_plan['agent_public_id'] ?? null ) ) return array();
 		$old_members = $baseline['write_contract_members'] ?? null;
 		$reuse = $baseline['unconstrained_grant_members'] ?? null;
 		if ( ! is_array( $old_members ) || ! is_array( $reuse ) || '' === self::write_contract_fingerprint( $live_members ) ) return array();

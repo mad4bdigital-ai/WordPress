@@ -299,7 +299,7 @@ echo "Selective grant reconciliation worklist: PASS\n";
 
 // Executor-facing approval evidence must be live, unconsumed, contract-exact
 // and no broader than the constraints the native grant creator can preserve.
-foreach ( array( 'healthy', 'constrained', 'changed', 'revoked_actor', 'cancelled', 'consumed', 'transport' ) as $case ) {
+foreach ( array( 'healthy', 'constrained', 'changed', 'revoked_actor', 'cancelled', 'consumed', 'transport', 'grant_removed', 'grant_changed', 'grant_unknown', 'agent_changed' ) as $case ) {
  $target = setup_fixture();
  if ( 'constrained' === $case ) $GLOBALS['fixture_constrained'] = true;
  check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Reuse baseline: ' . $case );
@@ -310,6 +310,13 @@ foreach ( array( 'healthy', 'constrained', 'changed', 'revoked_actor', 'cancelle
  if ( 'cancelled' === $case ) MAD4B_SCP_Post_Update_Continuation::cancel( 'rollback', $target );
  if ( 'consumed' === $case ) check( is_array( MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( 'lease' ) ), 'Consume reuse permit' );
  if ( 'transport' === $case ) MAD4B_SCP_MCP_Peer_Governance::$tools = 'changed';
+ if ( 'grant_removed' === $case ) {
+  MAD4B_SCP_Staging_Write_Authority::$plan['exact_grants_missing_count'] = 1;
+  MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = str_repeat( 'd', 64 );
+ }
+ if ( 'grant_changed' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = str_repeat( 'c', 64 );
+ if ( 'grant_unknown' === $case ) unset( MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] );
+ if ( 'agent_changed' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['agent_public_id'] = 'other';
  $evidence = MAD4B_SCP_Post_Update_Continuation::approved_grant_baseline();
  if ( 'healthy' === $case ) check( 2 === count( $evidence['approved_grants'] ?? array() ), 'Unchanged exact reusable evidence' );
  elseif ( 'constrained' === $case ) check( 1 === count( $evidence['approved_grants'] ?? array() ) && 'mad4b/test-second-write' === $evidence['approved_grants'][0]['ability'], 'Constrained grant cannot be widened' );
