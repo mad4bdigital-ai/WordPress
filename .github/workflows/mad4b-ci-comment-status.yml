@@ -63,32 +63,48 @@ jobs:
               if not re.fullmatch(r'[0-9a-f]{40}', head): raise ValueError('Invalid head')
               if not pr['head'].get('repo') or pr['head']['repo']['id'] != event['repository']['id']:
                   return
-              runs = api('/actions/runs?' + urlencode({'event':'pull_request','head_sha':head,'per_page':100}))
+              # Match the trusted target evidence scope in capture_exact_head_action_jobs.py.
+              trusted_target_paths = {'.github/workflows/mad4b-feature-boundary-root.yml'}
+              events = ('pull_request', 'pull_request_target')
               latest = {}
               unbound = 0
-              for run in runs['workflow_runs']:
-                  if (run.get('head_sha') != head or run.get('event') != 'pull_request'
-                          or (run.get('head_repository') or {}).get('id') != event['repository']['id']
-                          or run.get('head_branch') != pr['head']['ref']): continue
-                  links = run.get('pull_requests') or []
-                  if not links:
-                      unbound += 1
-                      continue
-                  if not any(p.get('number') == number for p in links): continue
-                  wid, rid = run['workflow_id'], run['id']
-                  if type(wid) is not int or type(rid) is not int or wid < 1 or rid < 1: continue
-                  if wid not in latest or rid > latest[wid]['id']: latest[wid] = run
+              partial = []
+              for event_name in events:
+                  runs = api('/actions/runs?' + urlencode({'event':event_name,'head_sha':head,'per_page':100}))
+                  if runs.get('total_count', 0) > 100:
+                      partial.append(event_name)
+                  for run in runs['workflow_runs']:
+                      if (run.get('head_sha') != head or run.get('event') != event_name
+                              or (run.get('head_repository') or {}).get('id') != event['repository']['id']
+                              or run.get('head_branch') != pr['head']['ref']): continue
+                      if event_name == 'pull_request_target' and run.get('path') not in trusted_target_paths:
+                          continue
+                      links = run.get('pull_requests') or []
+                      if not links:
+                          unbound += 1
+                          continue
+                      if not any(p.get('number') == number for p in links): continue
+                      wid, rid = run['workflow_id'], run['id']
+                      if type(wid) is not int or type(rid) is not int or wid < 1 or rid < 1: continue
+                      key = (event_name, wid)
+                      if key not in latest or rid > latest[key]['id']: latest[key] = run
               counts = {}
-              for run in latest.values():
+              event_counts = dict.fromkeys(events, 0)
+              for (event_name, _), run in latest.items():
+                  event_counts[event_name] += 1
                   state = run.get('conclusion') or run.get('status') or 'unknown'
                   if not re.fullmatch(r'[a-z_]+', state): state = 'unknown'
                   counts[state] = counts.get(state, 0) + 1
               lines = ['### CI status (observed, not a release verdict)', 'Head: `' + head + '`',
                        'Workflow count: ' + str(len(latest))]
               lines += ['- ' + state + ': ' + str(n) for state, n in sorted(counts.items())]
+              lines += ['- Observed ' + name + ': ' + str(n) for name, n in event_counts.items()]
+              if not event_counts['pull_request_target']:
+                  lines.append('Trusted target evidence: not observed; no readiness inference.')
               if unbound: lines.append('Excluded runs without explicit PR association: ' + str(unbound))
-              if runs.get('total_count', 0) > 100: lines.append('Partial results: only the first 100 runs were read.')
-              failed = sorted(r['id'] for r in latest.values() if r.get('conclusion') == 'failure')
+              for name in partial:
+                  lines.append('Partial results: only the first 100 runs were read for ' + name + '.')
+              failed = sorted(r['id'] for r in latest.values() if r.get('conclusion') in {'failure', 'startup_failure', 'timed_out', 'action_required'})
               lines += ['- Failed run: https://github.com/' + repo + '/actions/runs/' + str(rid) for rid in failed]
               lines.append('Use the native Actions controls for permitted retries. No jobs were started by this command.')
               if api('/pulls/' + str(number))['head']['sha'] != head:

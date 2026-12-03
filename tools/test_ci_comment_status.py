@@ -8,7 +8,7 @@ import tempfile
 import textwrap
 import unittest
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/mad4b-ci-comment-status.yml'
 SCRIPT = textwrap.dedent(WORKFLOW.read_text().split("python3 - <<'PY'\n", 1)[1].split('\n          PY\n', 1)[0])
@@ -31,6 +31,8 @@ class ListenerTests(unittest.TestCase):
         self.runs = [self.run_row(1, 10, 'failure'), self.run_row(1, 11, 'success'),
                      self.run_row(2, 12, 'failure')]
         self.total_count = None
+        self.target_runs = []
+        self.target_total_count = None
 
     def run_row(self, workflow_id, run_id, state):
         return {'head_sha': HEAD, 'head_branch': 'feature', 'event': 'pull_request',
@@ -51,8 +53,14 @@ class ListenerTests(unittest.TestCase):
             if self.change_head and self.head_reads > 1:
                 response['head']['sha'] = 'b' * 40
         elif path == '/actions/runs':
-            response = {'workflow_runs': self.runs,
-                        'total_count': len(self.runs) if self.total_count is None else self.total_count}
+            query = parse_qs(urlsplit(request.full_url).query)
+            self.assertEqual(query.get('head_sha'), [HEAD])
+            self.assertEqual(query.get('per_page'), ['100'])
+            event_name = query['event'][0]
+            self.assertIn(event_name, ('pull_request', 'pull_request_target'))
+            rows, total = (self.runs, self.total_count) if event_name == 'pull_request' else (self.target_runs, self.target_total_count)
+            response = {'workflow_runs': rows,
+                        'total_count': len(rows) if total is None else total}
         elif path == '/issues/12/comments' and request.get_method() == 'POST':
             self.posts.append(json.loads(request.data)['body'])
             response = {'id': 99}
@@ -114,6 +122,53 @@ class ListenerTests(unittest.TestCase):
         self.total_count = 101
         self.invoke()
         self.assertIn('Partial results:', self.posts[0])
+
+
+    def target_row(self, workflow_id, run_id, state, **overrides):
+        row = dict(self.run_row(workflow_id, run_id, state),
+                   event='pull_request_target',
+                   path='.github/workflows/mad4b-feature-boundary-root.yml')
+        row.update(overrides)
+        return row
+
+    def test_trusted_target_latest_and_event_isolation(self):
+        self.target_runs = [self.target_row(1, 20, 'success'),
+                            self.target_row(1, 21, 'failure')]
+        self.invoke()
+        self.assertIn('Workflow count: 3', self.posts[0])
+        self.assertIn('failure: 2', self.posts[0])
+        self.assertIn('Observed pull_request_target: 1', self.posts[0])
+        self.assertIn('/actions/runs/21', self.posts[0])
+        self.assertNotIn('/actions/runs/20', self.posts[0])
+
+    def test_untrusted_target_and_mismatched_scope_excluded(self):
+        self.target_runs = [
+            self.target_row(3, 30, 'failure', path='.github/workflows/other.yml'),
+            self.target_row(4, 31, 'failure', head_sha='b' * 40),
+            self.target_row(5, 32, 'failure', head_branch='other'),
+            self.target_row(6, 33, 'failure', pull_requests=[{'number': 13}]),
+            self.target_row(7, 34, 'failure', head_repository={'id': 2}),
+            self.target_row(8, 35, 'failure', pull_requests=[]),
+            self.target_row(9, 36, 'failure', event='pull_request'),
+        ]
+        self.invoke()
+        self.assertIn('Workflow count: 2', self.posts[0])
+        self.assertIn('Trusted target evidence: not observed', self.posts[0])
+        self.assertIn('Excluded runs without explicit PR association: 1', self.posts[0])
+        for rid in range(30, 37):
+            self.assertNotIn('/actions/runs/' + str(rid), self.posts[0])
+
+    def test_target_startup_failure_and_partial_results(self):
+        self.target_runs = [self.target_row(3, 40, 'startup_failure')]
+        self.target_total_count = 101
+        self.invoke()
+        self.assertIn('startup_failure: 1', self.posts[0])
+        self.assertIn('/actions/runs/40', self.posts[0])
+        self.assertIn('Partial results: only the first 100 runs were read for pull_request_target.', self.posts[0])
+
+    def test_missing_target_evidence_reported(self):
+        self.invoke()
+        self.assertIn('Trusted target evidence: not observed; no readiness inference.', self.posts[0])
 
 
 if __name__ == '__main__':
