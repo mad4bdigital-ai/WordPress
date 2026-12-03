@@ -17,6 +17,12 @@ $checks['no_currency_claim']=$s['source_currency_confirmed']===false;
 $checks['no_cost_or_sale_claim']=$s['commercial_role_confirmed']===false;
 $checks['no_commerce_authority']=!$s['ready_to_import']&&!$s['ready_to_publish']&&!$s['checkout_authorized'];
 $checks['no_source_write']=$s['mutation_performed']===false;
+$consistency=$s['localized_consistency'];
+$checks['localized_same_original_pdf']=$consistency['same_pdf_sha256']===true;
+$checks['localized_complete_cell_coverage']=$consistency['compared_cells']===5*$s['rows_count'];
+$checks['localized_transcriptions_match']=$consistency['status']==='transcriptions_match'&&$consistency['mismatches']===[];
+$checks['localized_match_not_commercial_approval']=$consistency['commercial_approval']===false;
+
 $checks['proposal_coverage']=count(array_filter($rows,static fn($r)=>
     !empty($r['classification_proposal'])))===51;
 $checks['proposed_only']=count(array_filter($rows,static fn($r)=>
