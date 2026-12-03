@@ -56,4 +56,8 @@ $bad = $coverage; $bad['rows'][0]['grant_state'] = 'explicit_deny'; check_observ
 $bad = $coverage; $bad['exact_grants_missing'][0]['provider'] = 'other'; check_observation( ! $scoped( $bad ), 'inconsistent missing evidence' );
 $bad = $coverage; $bad['subject_preflight_blockers'][] = 'identity_changed'; check_observation( ! $scoped( $bad ), 'subject blocker' );
 $bad = $coverage; $bad['breakglass_included'] = true; check_observation( ! $scoped( $bad ), 'breakglass remains isolated' );
+$bad = $coverage; $bad['rows'][1]['mounted'] = false; check_observation( ! $scoped( $bad ), 'unmounted provider remains blocked' );
+$bad = $coverage; $bad['rows'][] = $good; $bad['write_tool_count'] = 3; $bad['exact_grants_existing'] = 2; check_observation( ! $scoped( $bad ), 'duplicate ability rows remain blocked even when counts agree' );
+$bad = $coverage; $bad['exact_grants_existing'] = 99; check_observation( ! $scoped( $bad ), 'inconsistent grant totals' );
+$bad = $coverage; $bad['exact_grants_missing'][0]['ability'] = 'fixture/edit'; check_observation( ! $scoped( $bad ), 'requested ability cannot appear in missing inventory' );
 echo "unrelated grant coverage classification: PASS\n";

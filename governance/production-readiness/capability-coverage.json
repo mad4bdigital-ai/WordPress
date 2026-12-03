@@ -31805,6 +31805,52 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing native ability identity, provider, execution and security controls cover descriptive observations; no grant or production admission.",
       "review_rationale": "Exact source delta reuses live inspector evidence for descriptive native principal observation, requiring matching ability identity, declared write classification, verified boundary, non-breakglass lane, explicit provider and empty blocker. Fixtures verify mounted and unmounted lanes, provider denial, unrelated ability, invalid metadata, exact site binding and unchanged schema pins; no authority or recursive describe."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-truth-projection.php",
+      "source_blob_sha": "f07a74dab0bb83ee7f94f211808d5e3cf1a2110e",
+      "control_ids": [
+        "MCP-01",
+        "EXECUTION-01",
+        "SECURITY-01",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/truth-projection-invariants.py"
+      ],
+      "review_rationale": "Exact comparison against the PR baseline proves only the two additive diagnostic and scoped coverage classification methods were inserted. The classifier requires complete consistent grant counts, exact mounted provider, no explicit deny, no conflicting or unknown shared-security evidence, and rejects missing requested ability. It creates no authority.",
+      "coverage_reuse_rationale": "Existing registered capability, exact-grant, reconciliation and shared security controls remain binding.",
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "31 assertions on isolated locally transcribed source methods passed under PHP 8.4.24. Full linked repository regression and exact-head live verification remain pending; the isolated result is not a deployment receipt."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority.php",
+      "source_blob_sha": "10aa331f01f5fd24e6ecfb8464ad896d7895649b",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "OAUTH-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php",
+        "tests/test_authorization_recovery_trait_nonregression.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/truth-projection-invariants.py"
+      ],
+      "review_rationale": "Compared with the previously reviewed exact source, changes are confined to current_execution_readiness and its documentation. Global status retains strict readiness. The exact-provider mutation path delegates classification to Truth Projection and preserves candidate binding, cheap effective predicate and all noncoverage blockers. The facade retains its independent exact grant and downstream guards.",
+      "coverage_reuse_rationale": "Existing current authority, candidate identity, exact grant, execution and OAuth controls remain in force.",
+      "owner_role": "Technical source reviewer — CI only; not Owner or Production authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "execution_note": "31 assertions on isolated locally transcribed source methods passed under PHP 8.4.24. Full linked repository regression and exact-head live verification remain pending; the isolated result is not a deployment receipt."
     }
   ],
   "code_change_rules": {
