@@ -144,7 +144,7 @@ importlib.util.spec_from_file_location('fixture',TARGET)
         for extra in (b"ROOT=other",b"def f(ROOT): pass",b"def f(): ROOT=other"):
             self.assertEqual(dynamic_import_observation(data+b'\n'+extra,{'local':'local.py'})[0]['state'],'unresolved_expression')
     def test_context_outside_scope_is_not_local(self):
-        for expr in ("Path('/tmp')/'local.py'","ROOT/'../local.py'","ROOT/'/tmp/local.py'","ROOT/'sub/local.py'"):
+        for expr in ("ROOT/'../local.py'","ROOT/'/tmp/local.py'","ROOT/'sub/local.py'"):
             data=("ROOT=Path(__file__).parent\nimportlib.util.spec_from_file_location('x',"+expr+")").encode()
             self.assertEqual(dynamic_import_observation(data,{'local':'local.py'})[0]['state'],'unresolved_expression')
     def test_context_process_and_prefix(self):
@@ -160,3 +160,10 @@ subprocess.run(['php',str(ROOT/'local.php')],shell=True)
         (self.runtime/'test_local.py').write_text("ROOT=Path(__file__).parent\nimportlib.util.spec_from_file_location('x',ROOT/'local.py')")
         report=observe(self.runtime,self.repo,self.head)
         self.assertEqual(report['dependency_graph']['impact']['local.py']['test_candidates'],['test_local.py'])
+
+    def test_absolute_context_never_claims_local_identity(self):
+        data=b"ROOT=Path('/outside')\nimportlib.util.spec_from_file_location('x',ROOT/'local.py')"
+        rows=dynamic_import_observation(data,{'local':'local.py'})
+        self.assertEqual(rows[0]['state'],'absolute_context_unbound')
+        self.assertNotIn('local_file',rows[0])
+        self.assertNotIn('/outside',str(rows))

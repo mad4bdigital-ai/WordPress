@@ -102,8 +102,15 @@ class SourceContext:
                 and len(base.args)==1 and not base.keywords and isinstance(base.args[0],ast.Name)
                 and base.args[0].id=='__file__'):
                 return ('source_directory',)
+        if (isinstance(node,ast.Call) and ast.unparse(node.func) in {'Path','pathlib.Path'}
+            and len(node.args)==1 and not node.keywords):
+            value=sub(node.args[0])
+            if isinstance(value,str) and value.startswith('/'):
+                return ('absolute_base_unbound',)
         if isinstance(node,ast.BinOp) and isinstance(node.op,ast.Div):
             left,right=sub(node.left),sub(node.right)
+            if left==('absolute_base_unbound',) and isinstance(right,str):
+                return ('absolute_base_unbound',)
             if left==('source_directory',) and isinstance(right,str) and re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*',right):
                 return ('source_directory',right)
         if isinstance(node,ast.Call) and ast.unparse(node.func)=='str' and len(node.args)==1 and not node.keywords:
@@ -156,6 +163,8 @@ def dynamic_import_observation(data,local_modules):
             if call in {'runpy.run_path','importlib.util.spec_from_file_location'} and isinstance(value,tuple) and len(value)==2 and value[0]=='source_directory':
                 row['state']='local_context_candidate' if value[1] in local_modules.values() else 'local_context_target_unobserved'
                 if value[1] in local_modules.values():row['local_file']=value[1]
+            elif call in {'runpy.run_path','importlib.util.spec_from_file_location'} and value==('absolute_base_unbound',):
+                row['state']='absolute_context_unbound'
             elif call not in {'runpy.run_path','importlib.util.spec_from_file_location'} and isinstance(value,str):
                 row['state']='local_context_candidate' if value in local_modules else 'literal_outside_scope'
                 if value in local_modules:row['local_file']=local_modules[value]
