@@ -23,7 +23,7 @@ function mad4b_fixture_bind_meta_key($key,$group){
   if($result['state']==='BOUND')return ['generation_key'=>$result['key']];
  }
  if($group==='options'&&isset($GLOBALS['fixture_option_heads'][$key])){
-  if(in_array($GLOBALS['argv'][2]??'',['litespeed-option-generation','memcached-option-writer'],true)){
+  if(in_array($GLOBALS['argv'][2]??'',['litespeed-option-generation','memcached-option-writer','memcached-option-reader'],true)){
    $encoded=MAD4B_Cache_Generation_Identity_V1::key((string)$key,$group,$GLOBALS['fixture_option_heads'][$key]);
    if($encoded===null)throw new RuntimeException('fixture namespace invalid');
    return ['generation_key'=>$encoded];
@@ -409,6 +409,204 @@ if(str_starts_with($phase,'option-outbox-')){
   ck($c::recover_ready_delivery()['returned']===0&&$calls===[],'unconfirmed observations cannot release dependent routes');
  }else throw new RuntimeException('Unknown option outbox phase');
  $observer->close();return;
+}
+if(str_starts_with($phase,'option-race-')){
+ require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+ $c=MAD4B_Cache_Lifecycle_V1::class;
+ $snapshot=new ReflectionMethod($c,'observe_option_namespace');
+ $nativeScope=($argv[2]??'')==='memcached-option-reader';
+ if($nativeScope)foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)
+  require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+ $guard=MAD4B_SCP_Database_Transaction_Guard::class;
+ $openScope=new ReflectionMethod($c,'open_option_read_scope');
+ $closeScope=new ReflectionMethod($c,'close_option_read_scope');
+ $resolveScope=new ReflectionMethod($c,'resolve_option_read_scope_key');
+
+ $name=new ReflectionMethod($c,'resource_generation_option');
+ $bind=static function($heads){$GLOBALS['fixture_option_heads']=$heads;};
+ if($phase==='option-race-native-seed'){
+  ck($earlyCodecLoaded,'shared identity codec loaded before WordPress cache bootstrap');
+  ck(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction guard schema installed in fixture');
+  $codec=MAD4B_Cache_Generation_Identity_V1::class;$g=str_repeat('a',64);
+  ck($codec::key(101,'post_meta',$g)!==$codec::key(101,'term_meta',$g),'typed metadata key separation');
+  ck($codec::key($single,'options',$g)!==$codec::key($single,'options',str_repeat('b',64)),'generation keys distinct');
+  ck($codec::key($c::OPTION,'options',$g)===null&&$codec::key($single,'options','invalid')===null,'reserved and malformed namespaces rejected');
+  ck(strlen($codec::key($single,'options',$g))<100,'bounded provider key input');
+  $custom='fixture_jet_meta_101';
+  $customName=$codec::option_name($custom,'jet_engine_custom_tables');
+  ck(is_string($customName)&&$customName!==$codec::option_name($custom,'options'),'custom native key has separate physical head namespace');
+  ck($codec::key($custom,'jet_engine_custom_tables',$g)!==$codec::key($custom,'options',$g)&&$codec::key($custom,'jet_engine_custom_tables',$g)!==$codec::key('fixture_other_101','jet_engine_custom_tables',$g),'custom typed cache identity separates group and table');
+  ck($codec::key($custom,'jet_engine_custom_tables',$g)!==$codec::key($custom,'jet_engine_custom_tables',str_repeat('b',64)),'custom cache epochs are distinct');
+  ck($codec::option_name('fixture_jet_meta_0101','jet_engine_custom_tables')===null&&$codec::option_name('fixture.bad_101','jet_engine_custom_tables')===null&&$codec::option_name(101,'jet_engine_custom_tables')===null,'malformed native custom identity rejected');
+  $captureCustom=new ReflectionMethod($c,'capture_owned_metadata_generation');
+  $advanceCustom=new ReflectionMethod($c,'advance_owned_generation');
+  $independent=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+  $readHead=static fn()=>$independent->get_var($independent->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$customName));
+  try {
+   $lease=$guard::begin('fixture_custom_generation_rollback',['outbox'],true,'REPEATABLE READ');
+   ck(is_array($lease),'original guard owns custom generation fixture');
+   $prior=$captureCustom->invoke(null,$lease,$custom,'jet_engine_custom_tables');
+   ck(is_array($prior)&&$prior['custom_key']===$custom&&$prior['head']['state']==='HEAD_ABSENT','typed custom generation preimage captured');
+   ck(!$advanceCustom->invoke(null,$lease,$custom,$prior['connection_id'],$prior,'options'),'custom generation preimage rejected in option scope');
+   ck($advanceCustom->invoke(null,$lease,$custom,$prior['connection_id'],$prior,'jet_engine_custom_tables')&&$readHead()===null,'uncommitted custom generation invisible independently');
+   ck($guard::rollback($lease)===true&&$readHead()===null,'custom generation rollback restores absent head');
+   $lease=$guard::begin('fixture_custom_generation_commit',['outbox'],true,'REPEATABLE READ');
+   ck(is_array($lease),'fresh custom generation lease');
+   $prior=$captureCustom->invoke(null,$lease,$custom,'jet_engine_custom_tables');
+   ck($advanceCustom->invoke(null,$lease,$custom,$prior['connection_id'],$prior,'jet_engine_custom_tables'),'shared original head participant advances custom scope');
+   $next=$captureCustom->invoke(null,$lease,$custom,'jet_engine_custom_tables');
+   ck($guard::commit($lease)===true&&$readHead()===$next['head']['generation'],'custom generation commit independently observed');
+  } finally {$independent->close();}
+
+  ck(($argv[2]??'')==='memcached-option-reader'&&extension_loaded('memcached')&&class_exists('MAD4B_CI_Memcached_Object_Cache',false)&&wp_using_ext_object_cache(),'isolated Memcached fixture driver usable');
+  ck(update_option($single,'outbox-three',false),'synthetic race source prepared');
+  foreach(['alloptions','notoptions',$single] as $key)
+   ck($wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$name->invoke(null,$key,'options'),bin2hex(random_bytes(32))))===1,'native race head seeded '.$key);
+  ck(is_array($snapshot->invoke(null,$single)),'complete physical namespace observed');
+ }elseif($phase==='option-race-overlap'){
+  ck($snapshot->invoke(null,'alloptions')===null&&$snapshot->invoke(null,$c::OPTION)===null,'invalid source namespace rejected');
+  ck($wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ')!==false,'reader isolation configured');
+  $readerLease=$nativeScope?$guard::begin('fixture_option_reader',['outbox'],true,'REPEATABLE READ'):null;
+  ck($nativeScope?is_array($readerLease):$wpdb->query('START TRANSACTION')!==false,'old option reader begins repeatable read');
+  $writer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+  try{
+   $old=$snapshot->invoke(null,$single);
+   ck(is_array($old)&&$old['transaction_active']&&count($old['heads'])===3&&!$old['cache_binding_qualified'],'old reader observes three heads in one snapshot');
+   if(($argv[2]??'')==='memcached-option-reader'){
+    ck($openScope->invoke(null,$single,$readerLease),'actual reader transaction opens bounded generation scope');
+    ck(!$openScope->invoke(null,$single,$readerLease),'nested scope cannot replace captured heads');
+    $GLOBALS['fixture_scoped_resolver']=$resolveScope;
+    ck($resolveScope->invoke(null,$single)['state']==='BOUND'&&$resolveScope->invoke(null,'fixture_unrelated')['state']==='UNBOUND','bound and unrelated keys distinguished');
+    $reader=$wpdb;
+    try{
+     $wpdb=$writer;
+     ck($resolveScope->invoke(null,$single)['state']==='SCOPE_INVALID','replacement database connection invalidates scope');
+    }finally{$wpdb=$reader;}
+    ck($resolveScope->invoke(null,$single)['state']==='BOUND','original reader remains bound');
+    $queries=[];
+    $trace=static function($sql)use(&$queries){$queries[]=$sql;return $sql;};
+    $q=$wpdb->num_queries;
+    add_filter('query',$trace);
+    try{$result=$resolveScope->invoke(null,$single);}
+    finally{remove_filter('query',$trace);}
+    $count=$wpdb->num_queries-$q;
+    ck($result['state']==='BOUND'&&$count>0&&$count<=32,'bound resolution uses bounded continuity checks: '.$count);
+    foreach($queries as $sql){
+     ck(!preg_match('/\b(?:INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE)\b/i',$sql)&&stripos($sql,$wpdb->options)===false,'continuity check neither rereads option heads nor mutates source');
+    }
+
+   }else $bind($old['heads']);
+   ck($raw($single)==='outbox-three','old snapshot source preimage');
+   foreach(array_keys($old['heads']) as $key)wp_cache_delete($key,'options');
+   ck($writer->query('START TRANSACTION')!==false,'independent option writer begins');
+   ck($writer->query($writer->prepare("UPDATE {$wpdb->options} SET option_value=%s,autoload='yes' WHERE option_name=%s AND BINARY option_value=BINARY %s",'race-current',$single,'outbox-three'))===1,'fixture writer changes option and autoload membership');
+   foreach($old['heads'] as $key=>$head){
+    $new=bin2hex(random_bytes(32));
+    ck($writer->query($writer->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",$new,$name->invoke(null,$key,'options'),$head))===1,'fixture writer rotates exact head '.$key);
+   }
+   ck($writer->query('COMMIT')!==false,'fixture source and three heads commit together');
+   ck($snapshot->invoke(null,$single)===$old,'old reader snapshot retains all three prior heads');
+   ck(get_option($single)==='outbox-three','late old native option read after writer commit');
+   ck(get_option($missing,'absent')==='absent','late negative bucket read in old namespace');
+   $found=null;$cached=wp_cache_get($single,'options',true,$found);
+   ck($found&&$cached==='outbox-three','old individual key populated after commit');
+   $bucket=wp_cache_get('alloptions','options',true,$found);
+   ck($found&&!isset($bucket[$single]),'old autoload membership populated after commit');
+   ck($nativeScope?$guard::rollback($readerLease)===true:$wpdb->query('ROLLBACK')!==false,'old reader snapshot ends');
+   if(($argv[2]??'')==='memcached-option-reader'){
+    // Keep the provider seam active through the next native preflight.
+    $newLease=$guard::begin('fixture_option_reader_next',['outbox'],true);
+    ck(is_array($newLease),'next owner preflight succeeds without manual scope closure');
+    ck($resolveScope->invoke(null,$single)['state']==='UNBOUND','closed owner automatically retires old namespace');
+    ck($guard::rollback($newLease)===true,'new reader transaction closed');
+    ck(!$openScope->invoke(null,$single,$readerLease),'autocommit cannot open bounded reader scope');
+    ck($wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED')!==false,'fixture configures read committed');
+    $newLease=$guard::begin('fixture_option_reader_rc',['outbox'],true);
+    ck(is_array($newLease),'fixture opens read committed transaction');
+    ck(!$openScope->invoke(null,$single,$newLease),'read committed cannot establish repeatable snapshot binding');
+    ck($guard::rollback($newLease)===true,'unqualified read transaction closed');
+    ck($wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ')!==false,'restore repeatable read for identical-head test');
+    // A next-transaction READ COMMITTED override can coexist with an
+    // apparently repeatable-read session default. No default-based grant.
+    ck($wpdb->query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')!==false,'fixture sets one-shot read committed override');
+    $implicit=$guard::begin('fixture_implicit_isolation',['outbox'],true);
+    ck(is_array($implicit)&&!$openScope->invoke(null,$single,$implicit),'implicit transaction rejected despite repeatable-read session default');
+    ck($guard::rollback($implicit)===true,'implicit transaction ends');
+    ck($wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED')!==false,'fixture session default read committed');
+    $leaseA=$guard::begin('fixture_scope_a',['outbox'],true,'REPEATABLE READ');
+    ck(is_array($leaseA)&&$openScope->invoke(null,$single,$leaseA),'new owner opens scope on current heads');
+    $wrongIsolation=$leaseA;$wrongIsolation['requested_isolation']=null;
+    ck(!$guard::lease_is_current($wrongIsolation),'changed isolation identity rejected by guard');
+
+    $same=$snapshot->invoke(null,$single);
+    $badLease=$leaseA;$badLease['token']=str_repeat('0',32);
+    ck(is_wp_error($guard::rollback($badLease))&&$resolveScope->invoke(null,$single)['state']==='BOUND','invalid owner cannot close active binding');
+    ck($guard::commit($leaseA)===true,'first owner commits');
+    ck($guard::lease_termination_state($leaseA)==='COMMIT_VERIFIED'&&$guard::lease_termination_state($wrongIsolation)==='UNKNOWN','retired lease identity includes explicit isolation');
+
+    $q=$wpdb->num_queries;
+    ck($resolveScope->invoke(null,$single)['state']==='UNBOUND'&&$wpdb->num_queries===$q,'commit retires scope without extra SQL');
+    $leaseB=$guard::begin('fixture_scope_b',['outbox'],true,'REPEATABLE READ');
+    ck(is_array($leaseB)&&$snapshot->invoke(null,$single)===$same,'second owner has identical connection and heads');
+    ck($openScope->invoke(null,$single,$leaseB),'second owner opens new scope without explicit close');
+    // Isolated fault: remove the continuity marker while lease is still current.
+    $marker=(new ReflectionProperty($guard,'owned_marker'))->getValue();
+    ck($wpdb->query('RELEASE SAVEPOINT '.$marker)!==false,'fixture continuity marker removed');
+    ck($resolveScope->invoke(null,$single)['state']==='SCOPE_INVALID'&&$resolveScope->invoke(null,$single)['state']==='SCOPE_INVALID','lost marker stays held under current owner');
+    ck(is_wp_error($guard::rollback($leaseB)),'lost owner marker prevents rollback of unknown transaction');
+    ck($resolveScope->invoke(null,$single)['state']==='SCOPE_INVALID','unknown termination retains invalidated scope');
+    ck($wpdb->query('ROLLBACK')!==false,'fixture explicitly ends its own test transaction');
+    // Fixture cleanup only; no production path to release an uncertain scope.
+    $closeScope->invoke(null);
+
+   }
+   unset($GLOBALS['fixture_option_heads']);
+   ck(add_option('fixture_option_race_old_heads',$old['heads'],'','no'),'fixture prior namespace retained for independent inspection');
+  }finally{
+   if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$wpdb->query('ROLLBACK');
+   if((string)$writer->get_var('SELECT @@in_transaction')==='1')$writer->query('ROLLBACK');
+   $closeScope->invoke(null);
+   unset($GLOBALS['fixture_scoped_resolver']);
+   $writer->close();
+  }
+ }elseif($phase==='option-race-observe'){
+  $old=get_option('fixture_option_race_old_heads');
+  $new=$snapshot->invoke(null,$single);
+  ck(is_array($new)&&!$new['transaction_active']&&$new['heads']!==$old,'fresh request observes current namespace');
+  foreach($old as $key=>$head)ck($new['heads'][$key]!==$head,'fresh namespace distinct '.$key);
+  $bind($new['heads']);
+  ck(get_option($single)==='race-current'&&$raw($single)==='race-current','fresh native reader matches committed autoload option');
+  $found=null;$bucket=wp_cache_get('alloptions','options',true,$found);
+  ck($found&&$bucket[$single]==='race-current','fresh positive bucket contains current membership');
+  $bind($old);
+  ck(wp_cache_get($single,'options',true,$found)==='outbox-three'&&$found,'late old fill remains in obsolete individual namespace');
+  $bucket=wp_cache_get('alloptions','options',true,$found);
+  ck($found&&!isset($bucket[$single]),'obsolete positive bucket remains isolated');
+  $bind($new['heads']);
+  ck(get_option($single)==='race-current','obsolete namespace does not contaminate current native read');
+ }elseif($phase==='option-race-native-api'){
+  $current=$snapshot->invoke(null,$single);$bind($current['heads']);
+  $key=$single;$found=null;
+  ck(wp_cache_set($key,'v1','options',120)&&wp_cache_get($key,'options',true,$found)==='v1'&&$found,'native set and get share namespace');
+  ck(wp_cache_replace($key,'v2','options',120)&&wp_cache_get($key,'options',true,$found)==='v2','native replace shares namespace');
+  ck(wp_cache_delete($key,'options')&&wp_cache_add($key,'v3','options',120),'native delete and add share namespace');
+  ck((wp_cache_get_multiple([$key],'options',true)[$key]??null)==='v3','native multi-get shares namespace');
+  ck((wp_cache_set_multiple([$key=>'v4'],'options',120)[$key]??false)===true,'native multi-set shares namespace');
+  ck((wp_cache_delete_multiple([$key],'options')[$key]??false)===true,'native multi-delete shares namespace');
+  ck((wp_cache_add_multiple([$key=>'v5'],'options',120)[$key]??false)===true,'native multi-add shares namespace');
+  $bind(get_option('fixture_option_race_old_heads'));
+  ck(wp_cache_get($key,'options',true,$found)==='outbox-three'&&$found,'native API operations leave obsolete namespace intact');
+  $bind($current['heads']);
+  ck(wp_cache_get($key,'options',true,$found)==='v5'&&$found,'native API operations address only current namespace');
+  $encoded=MAD4B_Cache_Generation_Identity_V1::key($key,'options',$current['heads'][$key]);
+  ck(wp_cache_get($encoded,'options',true,$found)===false&&!$found,'unbound encoded-looking key cannot read bound data');
+  ck(wp_cache_set($encoded,'unbound-sentinel','options',120),'unbound encoded-looking key writes independent value');
+  ck(wp_cache_get($key,'options',true,$found)==='v5'&&$found,'unbound write cannot overwrite bound data');
+  ck(wp_cache_delete($encoded,'options'),'unbound encoded-looking key deleted');
+  ck(wp_cache_get($key,'options',true,$found)==='v5'&&$found,'unbound delete cannot remove bound data');
+
+ }else throw new RuntimeException('Unknown option race phase');
+ return;
 }
 if(str_starts_with($phase,'option-writer-')){
  require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
