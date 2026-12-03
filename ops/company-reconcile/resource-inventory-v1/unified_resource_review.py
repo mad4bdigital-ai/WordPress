@@ -144,6 +144,34 @@ def dependency_diagnostic_summary(census):
     return result
 
 
+def catalog_conflict_summary(tables):
+    # Preserve reported diagnostics even on target-only tables. Absence
+    # of a reported conflict is not evidence of complete storage coverage.
+    result={'tables_with_reported_conflicts':0,'tables_without_reported_conflicts':0,
+            'tables_not_observed':0,'tables_with_invalid_observations':0,
+            'preserve_target_only_with_conflicts':0,
+            'conflict_coverage_verified':False,'ownership_verified':False,'authorizing':False}
+    reasons=collections.Counter()
+    for row in tables:
+        if 'review_reasons' not in row:
+            result['tables_not_observed']+=1
+            continue
+        values=row['review_reasons']
+        if (not isinstance(values,list) or any(not isinstance(x,str) or not re.fullmatch('[A-Z][A-Z_0-9]{0,95}',x) for x in values)
+                or len(set(values))!=len(values)):
+            result['tables_with_invalid_observations']+=1
+            continue
+        if not values:
+            result['tables_without_reported_conflicts']+=1
+            continue
+        result['tables_with_reported_conflicts']+=1
+        if row.get('schema_state')=='PRESERVE_TARGET_ONLY':
+            result['preserve_target_only_with_conflicts']+=1
+        reasons.update(values)
+    result['reason_counts']=dict(sorted(reasons.items()))
+    return result
+
+
 def evidence_summary(document):
     """Bounded metadata projection of an existing report; no live read or dispatch."""
     if (document.get('contract')!=CONTRACT or document.get('read_only') is not True
@@ -265,6 +293,7 @@ def evidence_summary(document):
                     'schema_state_counts':dict(collections.Counter(actual.values())),
                     'structural_diagnostics':structural_diagnostic_summary(c['tables']),
                     'dependency_diagnostics':dependency_diagnostic_summary(c),
+                    'conflict_diagnostics':catalog_conflict_summary(tables),
                     'evidence_channels':sorted(catalog['evidence_sha256']),
                     'missing_evidence_channels':catalog['missing_evidence_channels'],
                     'census_sha256':digest(c),'catalog_sha256':digest(catalog),'ownership_verified':False}

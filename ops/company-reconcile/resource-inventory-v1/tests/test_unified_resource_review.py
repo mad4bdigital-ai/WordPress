@@ -218,6 +218,47 @@ class UnifiedReview(unittest.TestCase):
         self.assertEqual(dependency_diagnostic_summary(c)['source']['state'],'NOT_OBSERVED')
         c['dependency_impact']={'source':None}
         self.assertEqual(dependency_diagnostic_summary(c)['source']['state'],'INVALID_OBSERVATION')
+    def test_storage_summary_preserves_target_only_conflicts(self):
+        from unified_resource_review import evidence_summary,attach_schema_catalog
+        from compare import digest
+        c=dict(self.schema,tables=[
+            {'table':'local','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'b'*64},
+            {'table':'shared','state':'OBSERVED_METADATA_MATCH','source_sha256':'a'*64,'target_sha256':'a'*64},
+            {'table':'clean','state':'OBSERVED_METADATA_MATCH','source_sha256':'c'*64,'target_sha256':'c'*64}])
+        j={'contract':'mad4b.database.jet-storage-review.v1','census_sha256':digest(c),
+           'authorizing':False,'mutation_performed':False,'tables':[
+             {'table':'local','custom_meta_census_disagreement':['target'],'state':'PRESERVE_TARGET_ONLY'},
+             {'table':'shared','state':'AMBIGUOUS_LOCAL_STORAGE_REVIEW','custom_meta_census_disagreement':['source']}]}
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{'jet':j},'a'*40)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        result=next(x for x in evidence_summary(doc)['environments'] if x['environment_key']=='fixture:staging')['schema_summary']['conflict_diagnostics']
+        self.assertEqual(result['tables_with_reported_conflicts'],2)
+        self.assertEqual(result['preserve_target_only_with_conflicts'],1)
+        self.assertEqual(result['reason_counts'],{'LOCAL_STORAGE_OBSERVATION_DISAGREEMENT':2,'DECLARATION_OR_STORAGE_AMBIGUITY':1})
+        self.assertEqual(result['tables_without_reported_conflicts'],1)
+        self.assertFalse(result['ownership_verified'])
+    def test_storage_summary_missing_distinct_from_empty(self):
+        from unified_resource_review import catalog_conflict_summary
+        result=catalog_conflict_summary([{}, {'review_reasons':[]}])
+        self.assertEqual(result['tables_without_reported_conflicts'],1)
+        self.assertEqual(result['tables_not_observed'],1)
+        self.assertFalse(result['conflict_coverage_verified'])
+    def test_storage_summary_invalid_reasons_not_counted(self):
+        from unified_resource_review import catalog_conflict_summary
+        result=catalog_conflict_summary([
+            {'review_reasons':None},{'review_reasons':['BAD REASON']},
+            {'review_reasons':['DUPLICATE','DUPLICATE']},
+            {'review_reasons':['NEW_PROVIDER_REVIEW']}])
+        self.assertEqual(result['tables_with_invalid_observations'],3)
+        self.assertEqual(result['reason_counts'],{'NEW_PROVIDER_REVIEW':1})
+        self.assertEqual(result['tables_with_reported_conflicts'],1)
+    def test_storage_summary_empty_catalog(self):
+        from unified_resource_review import catalog_conflict_summary
+        result=catalog_conflict_summary([])
+        self.assertEqual(result['tables_with_reported_conflicts'],0)
+        self.assertEqual(result['reason_counts'],{})
+        self.assertFalse(result['authorizing'])
     def test_completed_review_host_event_output(self):
         from unified_resource_review import output_review
         doc=combine('a'*40,self.registry,{})
