@@ -226,12 +226,55 @@ def legacy_asset_inventory(repo, commit):
         else:
             by_blob[oid].append(path)
             by_name[parts[-1]].append(row)
+    # Attach exact-commit lexical dependency evidence to matching candidates.
+    # A basename reference may denote a different placement; an absent
+    # reference cannot rule out dynamic URLs, manifests or external consumers.
+    catalog_path='ops/company-code-release-v1/catalog/mad4b-release-components.json'
+    membership=defaultdict(list)
+    catalog_state='NOT_PRESENT'
+    if git('ls-tree',commit,'--',catalog_path).strip():
+        catalog=json.loads(git('show',commit+':'+catalog_path))
+        for component in catalog['components']:
+            for file in component['files']:
+                membership[file].append(component['id'])
+        catalog_state='OBSERVED'
+    reference_cache={}
+    def references(name):
+        if name in reference_cache:return reference_cache[name]
+        result=subprocess.run(['git','-C',str(repo),'grep','-z','-l','-I','-F','-e',name,commit,'--',
+                               'wp-content','ops','tools','packages','.github','docs','tests','specs'],
+                              capture_output=True,timeout=120)
+        if result.returncode not in (0,1):
+            raise RuntimeError('ASSET_REFERENCE_DISCOVERY_FAILED')
+        buckets=defaultdict(list)
+        prefix=commit+':'
+        for raw in result.stdout.split(b'\0'):
+            if not raw:continue
+            path=raw.decode('utf-8')
+            if not path.startswith(prefix):raise ValueError('UNEXPECTED_ASSET_REFERENCE_PATH')
+            path=path[len(prefix):]
+            parts=path.split('/')
+            if path.startswith('ops/site-company-overlays/'):role='historical_overlay'
+            elif any(x.lower() in ('test','tests','fixtures','__tests__') for x in parts[:-1]):role='test'
+            elif path.startswith(('docs/','specs/')):role='documentation'
+            elif path.startswith(('ops/','tools/','packages/','.github/')):role='build_or_operations'
+            else:role='runtime_source_candidate'
+            buckets[role].append(path)
+        reference_cache[name]={k:sorted(set(v)) for k,v in sorted(buckets.items())}
+        return reference_cache[name]
     rows=[]
     for row in legacy:
         exact=sorted(by_blob[row['blob']])
         variants=sorted(p['path'] for p in by_name[Path(row['path']).name] if p['blob']!=row['blob'])
         state='IDENTICAL_PLUGIN_ASSET_CANDIDATE' if exact else ('DIVERGENT_NAME_CANDIDATE' if variants else 'NO_PLUGIN_PEER_FOUND')
+        peers=[row['path'],*exact,*variants]
+        candidate=bool(exact or variants)
+        names=sorted({Path(path).name for path in peers})
         rows.append({**row,'classification':state,'identical_peers':exact,'name_variants':variants,
+                     'reference_discovery':'LEXICAL_BASENAME_CANDIDATES' if candidate else 'NOT_SCANNED_NO_PEER',
+                     'references_by_basename':{name:references(name) for name in names} if candidate else {},
+                     'release_catalog_membership':{path:sorted(set(membership[path])) for path in peers},
+                     'release_catalog_state':catalog_state,
                      'runtime_verified':False,'removal_authorized':False})
     return {'contract':'mad4b.architecture.legacy-asset-inventory.v1','source_commit':commit,
             'rows':sorted(rows,key=lambda r:r['path']),'gaps':gaps,
