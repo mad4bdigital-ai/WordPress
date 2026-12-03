@@ -1241,6 +1241,20 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $result;
 	}
 
+    /** Field definition comparison is advisory and cannot prove storage or values. */
+    private static function compare_option_field_reference(array $source,array $target):array {
+        $state='unresolved';
+        if(($source['field_state']??null)==='definition_matched'&&($target['field_state']??null)==='definition_matched'
+            &&is_string($source['field_name']??null)&&$source['field_name']!==''
+            &&is_string($target['field_name']??null)&&$target['field_name']!==''
+            &&is_string($source['field_type']??null)&&$source['field_type']!==''
+            &&is_string($target['field_type']??null)&&$target['field_type']!==''){
+            $state=$source['field_name']!==$target['field_name']?'name_differs':
+                ($source['field_type']!==$target['field_type']?'type_differs':'definition_candidate_aligned');
+        }
+        return ['state'=>$state,'storage_verified'=>false,'value_verified'=>false,'write_qualified'=>false];
+    }
+
 	/** Join independently observed reference paths to semantic candidates. No mutation. */
 	public static function correlate_reference_candidates( array $evidence, array $matches ) {
 		$targets = array();
@@ -1268,7 +1282,14 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				elseif ( (string) $candidate === (string) $observed[0]['local_id'] ) $state = 'semantic_candidate_aligned';
 				else $state = 'semantic_candidate_differs';
 			}
+            $fieldComparison=null;
+            if($ref['family']==='options_page'&&$state==='semantic_candidate_aligned'){
+                $fieldComparison=self::compare_option_field_reference($ref,$observed[0]);
+                $state=['unresolved'=>'option_field_identity_unresolved','name_differs'=>'option_field_name_differs',
+                    'type_differs'=>'option_field_type_differs','definition_candidate_aligned'=>'semantic_candidate_aligned'][$fieldComparison['state']];
+            }
 			$rows[] = array( 'family' => $ref['family'], 'path' => $ref['path'], 'source_local_id' => $ref['local_id'], 'target_candidate_id' => $candidate, 'observed_target_ids' => array_column( $observed, 'local_id' ), 'state' => $state, 'write_qualified' => false );
+            if($fieldComparison!==null)$rows[count($rows)-1]['field_comparison']=$fieldComparison;
 		}
         foreach($targets as $path=>$refs) if(!isset($source_paths[$path])) {
             $ref=$refs[0];
