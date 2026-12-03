@@ -18,7 +18,7 @@ class ReadonlyInventory(unittest.TestCase):
   a=self.fixture();b=dict(a,origin='https://staging.example.test',site_uuid='target',plugins={})
   p={'contract':'mad4b.company-start-reconcile-completeness.v1','stages':{'functional':['plugin_activation','unknown_new_provider','fluent_form_definitions']}}
   r=c.plan(a,b,p,'target',b['origin'])
-  self.assertEqual(len(r['checks']),3);self.assertEqual(r['checks'][1]['state'],'NOT_OBSERVED');self.assertEqual(r['checks'][2]['state'],'NOT_OBSERVED')
+  self.assertIn('native_dependency_projection',r['observations']);self.assertFalse(r['observations']['native_dependency_projection']['authorizing']);self.assertEqual(len(r['checks']),3);self.assertEqual(r['checks'][1]['state'],'NOT_OBSERVED');self.assertEqual(r['checks'][2]['state'],'NOT_OBSERVED')
   self.assertFalse(r['authorizing']);self.assertFalse(r['reconcile_closure_accepted']);self.assertTrue(all(not x['write_ready'] for x in r['checks']))
   with self.assertRaises(ValueError):c.plan(a,b,p,'other',b['origin'])
   with self.assertRaises(ValueError):c.plan(a,dict(b,environment='production'),p,'target',b['origin'])

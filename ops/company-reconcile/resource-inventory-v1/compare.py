@@ -252,6 +252,8 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
     if source.get('origin')!='https://tours.dev.mad4b.com' or source.get('enrolled') is not True or target.get('enrolled') is not True or target.get('site_uuid')!=expected_uuid or target.get('origin')!=expected_origin or target.get('environment')!=expected_environment or not isinstance(expected_environment,str) or not expected_environment or expected_uuid==source.get('site_uuid'):raise ValueError('TARGET_OR_SOURCE_IDENTITY_MISMATCH')
     observations={}
+    from native_inventory_dependencies import review as dependency_review
+    observations['native_dependency_projection']=dependency_review(source,target)
     for k in ('plugins','post_types','taxonomies','definition_tables','wpml_translation_policy','selected_definition_options'):
         observations[k]=compare_map(source[k],target[k])
     for k in ('languages','registered_widgets','definition_option_names'):

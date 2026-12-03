@@ -108,6 +108,8 @@ jobs:
         run: |
           python3 -m unittest discover -s ops/company-code-release-v1/tests -p test_native_dependency_contract_gate.py -v
           python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_dependency_plan.py -v
+          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_native_inventory_dependencies.py -v
+          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p test_compare.py -v
       - name: Inventory and enforce new dependency review
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
