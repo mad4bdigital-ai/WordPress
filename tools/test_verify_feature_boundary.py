@@ -531,4 +531,68 @@ with patch.object(mod.subprocess, "check_output",
     assert "--no-renames" in command.call_args.args[0]
     assert "-z" in command.call_args.args[0]
 
+# Exercise the publisher's actual inline verification function with synthetic
+# archives. No network, release mutation or candidate profile trust is needed.
+import hashlib
+import tempfile
+import textwrap
+
+publisher = release_verdict_text.split(
+    "      - name: Verify package and build immutable update assets\n", 1)[1]
+publisher_python = textwrap.dedent(publisher.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+publisher_tree = ast.parse(publisher_python)
+adapter_function = next(node for node in publisher_tree.body
+                        if isinstance(node, ast.FunctionDef)
+                        and node.name == "verify_certified_adapter")
+namespace = {"hashlib": hashlib, "re": re}
+exec(compile(ast.Module(body=[adapter_function], type_ignores=[]),
+             "<publisher adapter verifier>", "exec"), namespace)
+verify_adapter = namespace["verify_certified_adapter"]
+assert "certified-provider-profiles.json?ref=$SOURCE_SHA" in release_verdict_text
+assert "Path('/tmp/mad4b-certified-adapter-profiles.json')" in publisher_python
+
+def expect_adapter_denied(meta, catalog, root, reason):
+    try:
+        verify_adapter(meta, catalog, root)
+    except SystemExit as exc:
+        assert reason in str(exc), str(exc)
+    else:
+        raise AssertionError("invalid adapter identity accepted: " + reason)
+
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    data = b"synthetic certified adapter archive"
+    sha = hashlib.sha256(data).hexdigest()
+    profiles = {}
+    for version, url in (
+        ("0.7.0", "https://github.com/WordPress/mcp-adapter/releases/download/v0.7.0/mcp-adapter.zip"),
+        ("0.7.1", "https://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip"),
+    ):
+        profiles[version] = {"version": version, "archive_sha256": sha,
+                             "archive_bytes": len(data), "package_url": url}
+        (root / f"mcp-adapter-{version}.zip").write_bytes(data)
+    catalog = {"contract": "mad4b.site-control-plane.certified-provider-profiles.v1",
+               "providers": {"mcp_adapter": profiles}}
+    for version, profile in profiles.items():
+        meta = {"version": version, "sha256": sha, "archive_bytes": len(data),
+                "package_url": profile["package_url"]}
+        assert verify_adapter(meta, catalog, root) == (version, sha, len(data), profile["package_url"])
+        for field, value in (
+            ("package_url", "https://example.invalid/uncertified.zip"),
+            ("sha256", "f" * 64),
+            ("archive_bytes", len(data) + 1),
+            ("version", "9.9.9"),
+        ):
+            expect_adapter_denied(dict(meta, **{field: value}), catalog, root,
+                                  "exact certified profile mismatch")
+        expect_adapter_denied(dict(meta, package_url="http://example.invalid/archive.zip"),
+                              catalog, root, "URL invalid")
+        expect_adapter_denied(meta, dict(catalog, contract="untrusted"), root,
+                              "certified profile contract mismatch")
+        archive = root / f"mcp-adapter-{version}.zip"
+        archive.write_bytes(b"x" * len(data))
+        expect_adapter_denied(meta, catalog, root, "packaged archive identity mismatch")
+        archive.unlink()
+        expect_adapter_denied(meta, catalog, root, "packaged archive identity mismatch")
+
 print("mad4b.repository-feature-boundary.v1: PASS")

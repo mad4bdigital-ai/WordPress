@@ -1672,6 +1672,12 @@ jobs:
           test -n "$control_zip"
           echo "CONTROL_ZIP=$control_zip" >> "$GITHUB_ENV"
 
+          # The reviewed provider profile comes from exact trusted master,
+          # never from the downloaded kit or a floating branch reference.
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/wp-content/plugins/mad4b-site-control-plane/config/certified-provider-profiles.json?ref=$SOURCE_SHA" \
+            > /tmp/mad4b-certified-adapter-profiles.json
+
       - name: Verify package and build immutable update assets
         shell: bash
         run: |
@@ -1733,18 +1739,48 @@ jobs:
           asset_path = Path('/tmp') / asset_name
           shutil.copyfile(control, asset_path)
 
-          adapter_meta = install.get('mcp_adapter') or {}
-          adapter_version = str(adapter_meta.get('version') or '')
-          adapter_sha = str(adapter_meta.get('sha256') or '').lower()
-          adapter_bytes = int(adapter_meta.get('archive_bytes') or 0)
-          adapter_url = str(adapter_meta.get('package_url') or '')
-          if not re.fullmatch(r'[0-9A-Za-z._+\-]{1,64}', adapter_version):
-              raise SystemExit('MCP Adapter runtime release-set version invalid')
-          if not re.fullmatch(r'[0-9a-f]{64}', adapter_sha) or adapter_bytes < 1:
-              raise SystemExit('MCP Adapter runtime release-set identity invalid')
-          expected_adapter_url = f'https://github.com/WordPress/mcp-adapter/releases/download/v{adapter_version}/mcp-adapter.zip'
-          if adapter_url != expected_adapter_url:
-              raise SystemExit('MCP Adapter runtime release-set URL mismatch')
+          def verify_certified_adapter(adapter_meta, catalog, root):
+              from urllib.parse import urlsplit
+
+              if not isinstance(adapter_meta, dict) or not isinstance(catalog, dict):
+                  raise SystemExit('MCP Adapter runtime release-set metadata invalid')
+              if catalog.get('contract') != 'mad4b.site-control-plane.certified-provider-profiles.v1':
+                  raise SystemExit('MCP Adapter certified profile contract mismatch')
+              version = adapter_meta.get('version')
+              sha = adapter_meta.get('sha256')
+              size = adapter_meta.get('archive_bytes')
+              url = adapter_meta.get('package_url')
+              if not isinstance(version, str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+                  raise SystemExit('MCP Adapter runtime release-set version invalid')
+              if (not isinstance(sha, str) or not re.fullmatch(r'[0-9a-f]{64}', sha)
+                      or type(size) is not int or size < 1 or not isinstance(url, str)):
+                  raise SystemExit('MCP Adapter runtime release-set identity invalid')
+              parsed = urlsplit(url)
+              if (parsed.scheme != 'https' or not parsed.hostname or parsed.username
+                      or parsed.password or parsed.query or parsed.fragment):
+                  raise SystemExit('MCP Adapter runtime release-set URL invalid')
+              profile = (catalog.get('providers') or {}).get('mcp_adapter', {}).get(version)
+              if (not isinstance(profile, dict)
+                      or profile.get('version') != version
+                      or profile.get('archive_sha256') != sha
+                      or type(profile.get('archive_bytes')) is not int
+                      or profile['archive_bytes'] != size
+                      or profile.get('package_url') != url):
+                  raise SystemExit('MCP Adapter exact certified profile mismatch')
+              # The packaging job stages the exact adapter with this canonical
+              # filename, independent of the upstream provider's asset name.
+              archive = root / f'mcp-adapter-{version}.zip'
+              if (not archive.is_file() or archive.stat().st_size != size
+                      or hashlib.sha256(archive.read_bytes()).hexdigest() != sha):
+                  raise SystemExit('MCP Adapter packaged archive identity mismatch')
+              return version, sha, size, url
+
+          certified_profiles = json.loads(
+              Path('/tmp/mad4b-certified-adapter-profiles.json').read_text(encoding='utf-8')
+          )
+          adapter_version, adapter_sha, adapter_bytes, adapter_url = verify_certified_adapter(
+              install.get('mcp_adapter'), certified_profiles, root
+          )
 
           runtime_release_set = {
               'contract': 'mad4b.runtime-release-set.v1',
