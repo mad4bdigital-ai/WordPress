@@ -60,11 +60,43 @@ def static_imports(data,local_modules):
             names.add(node.module.split('.')[0])
     return sorted(local_modules[n] for n in names if n in local_modules)
 
-def observe(root,repo,head):
+DYNAMIC_CALLS={'importlib.import_module','__import__','importlib.util.spec_from_file_location',
+               'runpy.run_path','runpy.run_module'}
+
+def dynamic_import_observation(data,local_modules):
+    """Recognize literal import targets and direct syntax; never run imports."""
+    rows=[]
+    for node in ast.walk(ast.parse(data)):
+        if not isinstance(node,ast.Call):continue
+        call=ast.unparse(node.func)
+        if call not in DYNAMIC_CALLS:continue
+        index=1 if call=='importlib.util.spec_from_file_location' else 0
+        arg=node.args[index] if len(node.args)>index else None
+        row={'call':call,'line':node.lineno,'state':'unresolved_expression'}
+        if isinstance(arg,ast.Constant) and isinstance(arg.value,str):
+            if call in {'runpy.run_path','importlib.util.spec_from_file_location'}:
+                # An arbitrary absolute path or sibling path is not a local binding.
+                name=arg.value
+                if name in local_modules.values() and Path(name).name==name:
+                    row.update(state='local_literal_candidate',local_file=name)
+                else:row['state']='literal_outside_scope'
+            elif arg.value in local_modules:
+                row.update(state='local_literal_candidate',local_file=local_modules[arg.value])
+            else:row['state']='literal_outside_scope'
+        rows.append(row)
+    return sorted(rows,key=lambda row:(row['line'],row['call']))
+
+def observe(root,repo,head,additional_sources=()):
     root=Path(root).absolute()
     if any(p.is_symlink() for p in [root,*root.parents]) or not root.is_dir():
         raise ValueError('UNSAFE_RUNTIME_ROOT')
     names,blobs=git_inventory(repo,head)
+    indexes={'primary':(head,names,blobs)}
+    for label,other_repo,other_head in additional_sources:
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',label) or label in indexes:
+            raise ValueError('DUPLICATE_OR_INVALID_SOURCE_LABEL')
+        other_names,other_blobs=git_inventory(other_repo,other_head)
+        indexes[label]=(other_head,other_names,other_blobs)
     def entries():
         return sorted(p.name for p in root.iterdir() if p.suffix in SUFFIXES)
     inventory=entries()
@@ -83,16 +115,35 @@ def observe(root,repo,head):
         state='exact_bytes_candidate' if same_bytes else 'same_name_different_bytes' if same_name else 'no_named_or_byte_candidate'
         row.update(state=state,sha256=hashlib.sha256(data).hexdigest(),git_blob_candidate=oid,
                    byte_candidates=same_bytes,name_candidates=same_name,dependency_state='unsupported_language')
+        row['repository_candidates']=[]
+        for label,(revision,source_names,source_blobs) in indexes.items():
+            byte_paths=sorted(source_blobs.get(oid,[]))
+            name_paths=sorted(source_names.get(name,[]))
+            if byte_paths or name_paths:
+                row['repository_candidates'].append({'source':label,'git_head':revision,
+                    'byte_candidates':byte_paths,'name_candidates':name_paths})
         if path.suffix=='.py':
             try:
                 row['local_static_imports']=static_imports(data,modules)
+                row['dynamic_import_observations']=dynamic_import_observation(data,modules)
                 row['dependency_state']='python_static_imports_only'
             except (SyntaxError,ValueError,UnicodeError):
                 row['dependency_state']='parse_failed'
         rows.append(row)
     stable_membership=entries()==inventory
+    duplicate_groups=defaultdict(list)
+    for row in rows:
+        if 'sha256' in row:duplicate_groups[row['sha256']].append(row['file'])
+    dynamic=[item for row in rows for item in row.get('dynamic_import_observations',[])]
     return {'contract':'mad4b.reconciliation-runtime-source-observation.v1',
-            'git_head':head,'scope':'top_level_code_and_tests_single_repository',
+            'git_head':head,'scope':'top_level_code_and_tests_multiple_repositories' if additional_sources else 'top_level_code_and_tests_single_repository',
+            'source_revisions':{label:entry[0] for label,entry in indexes.items()},
+            'any_repository_byte_match_count':sum(any(c['byte_candidates'] for c in row.get('repository_candidates',[])) for row in rows),
+            'any_repository_named_match_count':sum(any(c['name_candidates'] for c in row.get('repository_candidates',[])) for row in rows),
+            'dynamic_import_counts':dict(Counter(item['state'] for item in dynamic)),
+            'dynamic_import_syntax_counts':dict(Counter(item['call'] for item in dynamic)),
+            'local_duplicate_byte_groups':[group for group in duplicate_groups.values() if len(group)>1],
+            'dynamic_dependency_coverage_complete':False,
             'counts':dict(Counter(row['state'] for row in rows)),
             'role_counts':dict(Counter(row['role'] for row in rows)),
             'dependency_counts':dict(Counter(row['dependency_state'] for row in rows)),
@@ -107,9 +158,10 @@ def main():
     parser.add_argument('--runtime-root',type=Path,required=True)
     parser.add_argument('--repo',type=Path,required=True)
     parser.add_argument('--head',required=True)
+    parser.add_argument('--additional-source',nargs=3,action='append',default=[],metavar=('LABEL','REPO','HEAD'))
     parser.add_argument('--summary',action='store_true')
     args=parser.parse_args()
-    report=observe(args.runtime_root,args.repo,args.head)
+    report=observe(args.runtime_root,args.repo,args.head,args.additional_source)
     if args.summary:report.pop('files')
     print(json.dumps(report,sort_keys=True))
 if __name__=='__main__':main()

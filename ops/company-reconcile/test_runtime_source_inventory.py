@@ -1,6 +1,6 @@
 import subprocess,tempfile,unittest
 from pathlib import Path
-from runtime_source_inventory import observe
+from runtime_source_inventory import observe,dynamic_import_observation
 
 class RuntimeInventoryTests(unittest.TestCase):
     def setUp(self):
@@ -41,3 +41,27 @@ class RuntimeInventoryTests(unittest.TestCase):
     def test_ref_not_exact_commit(self):
         with self.assertRaises(ValueError):
             observe(self.runtime,self.repo,'HEAD')
+
+    def test_additional_source_candidate_not_primary_owner(self):
+        (self.runtime/'extra.py').write_text('x=3\n')
+        (self.repo/'extra.py').write_text('x=3\n')
+        self.git('add','extra.py')
+        self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','second')
+        second=self.git('rev-parse','HEAD').strip()
+        report=observe(self.runtime,self.repo,self.head,[('secondary',self.repo,second)])
+        row=report['files'][0]
+        self.assertEqual(row['state'],'no_named_or_byte_candidate')
+        self.assertEqual(row['repository_candidates'][0]['source'],'secondary')
+        self.assertEqual(report['any_repository_byte_match_count'],1)
+        self.assertFalse(row['ownership_verified'])
+    def test_duplicate_source_label_rejected(self):
+        with self.assertRaisesRegex(ValueError,'DUPLICATE'):
+            observe(self.runtime,self.repo,self.head,[('primary',self.repo,self.head)])
+    def test_dynamic_literal_and_expression(self):
+        rows=dynamic_import_observation(b"importlib.import_module('local')\n__import__(variable)\nrunpy.run_path('local.py')\nrunpy.run_path('/tmp/local.py')",{'local':'local.py'})
+        self.assertEqual([x['state'] for x in rows],['local_literal_candidate','unresolved_expression','local_literal_candidate','literal_outside_scope'])
+    def test_duplicate_bytes_not_ownership(self):
+        for name in ('one.py','two.py'):(self.runtime/name).write_text('x=2\n')
+        report=observe(self.runtime,self.repo,self.head)
+        self.assertEqual(report['local_duplicate_byte_groups'],[['one.py','two.py']])
+        self.assertFalse(report['ownership_verified'])
