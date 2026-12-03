@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root=new URL('../../',import.meta.url);
 const source=fs.readFileSync(new URL('packages/mad4b-shared-product-core/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js',root),'utf8');
 const native=fs.readFileSync(new URL('wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js',root),'utf8');
-assert.equal(source,native,'The shared source and native owner must use the same code');
-// Exercise the actual production functions with isolated DOM and broker doubles.
+// The source-only snapshot is historical. Verify its recorded bytes separately
+// and run the same behavioral assertions on both independent owners.
+const manifest=JSON.parse(fs.readFileSync(new URL('packages/mad4b-shared-product-core/release-manifest.json',root),'utf8'));
+assert.equal(manifest.status,'source-only-candidate');
+assert.equal(manifest.deploy_automatically,false);
+const hash=value=>createHash('sha256').update(value).digest('hex');
+assert.equal(hash(source),manifest.integration_candidate.native_commerce_asset_sha256,'Frozen 0.1.5 historical asset identity');
+function verifySurface(source,owner){
+console.log('FORM6_OWNER='+owner);
+// Exercise the actual source functions with isolated DOM and broker doubles.
 const start=source.indexOf(' const tierNames=');
 const end=source.indexOf(' document.addEventListener(\'click\',e=>{',start);
 assert.ok(start>0&&end>start);
@@ -63,3 +72,6 @@ forms.delete(second);
 state.sourceContext.eligible_rate_ids=[12];
 check('ineligible Rate cannot be selected',()=>{api.chooseOriginalPriceTier(single);assert.equal(events,1);});
 console.log('FORM6_NATIVE_TIER_SURFACE_PASS='+n);
+}
+verifySurface(source,'frozen-local-lab');
+verifySurface(native,'native-commerce');
