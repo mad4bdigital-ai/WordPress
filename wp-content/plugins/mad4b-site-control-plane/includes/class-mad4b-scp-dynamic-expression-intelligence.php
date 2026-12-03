@@ -39,6 +39,24 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 			if(!is_string($v)||''===$v)return;
 			if(strlen($v)>262144){++$out['opaque_count'];return;}
 			if(str_contains($v,'[elementor-tag')){
+                // Split only the native saved tag grammar, never execute the
+                // surrounding markup or a shortcode callback. Keep standalone
+                // paths stable and give composite occurrences distinct paths.
+                if(!preg_match('/^\[elementor-tag id="[A-Za-z0-9_-]+" name="[A-Za-z0-9_-]+" settings="[^"]*"\]$/D',$v)){
+                    $pattern='/(?<!\[)\[elementor-tag id="[A-Za-z0-9_-]+" name="[A-Za-z0-9_-]+" settings="[^"]*"\](?!\])/D';
+                    $count=preg_match_all($pattern,$v,$matches,PREG_OFFSET_CAPTURE);
+                    if(!$count){++$out['opaque_count'];return;}
+                    $rest='';$cursor=0;
+                    foreach($matches[0] as $index=>$match){
+                        [$literal,$offset]=$match;
+                        $rest.=substr($v,$cursor,$offset-$cursor).' ';
+                        $cursor=$offset+strlen($literal);
+                        $walk($literal,array_merge($path,['tag_occurrence',$index]),$depth+1);
+                    }
+                    $rest.=substr($v,$cursor);
+                    $walk($rest,array_merge($path,['expression_remainder']),$depth+1);
+                    return;
+                }
 				if(!preg_match('/^\[elementor-tag id="[A-Za-z0-9_-]+" name="[A-Za-z0-9_-]+" settings="[^"]*"\]$/D',$v)||!is_object($manager)||!is_callable(array($manager,'tag_text_to_tag_data'))){++$out['opaque_count'];return;}
 				try {$t=$manager->tag_text_to_tag_data($v);} catch(Throwable $e){++$out['opaque_count'];return;}
 				if(!is_array($t)||!is_string($t['name']??null)||!is_array($t['settings']??null)){++$out['opaque_count'];return;}
