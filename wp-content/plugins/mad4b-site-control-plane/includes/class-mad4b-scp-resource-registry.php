@@ -894,6 +894,10 @@ final class MAD4B_SCP_Resource_Registry {
 	}
 	public static function inventory( array $input ) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
+		$offset = $input['offset'] ?? 0; $limit = $input['limit'] ?? 50;
+		if ( ! is_int( $offset ) || $offset < 0 || ! is_int( $limit ) || $limit < 1 || $limit > 200 ) return new WP_Error( 'resource_page_invalid', 'Invalid inventory page.' );
+		// Reject impossible continuation requests before invoking native providers.
+		if ( $offset > 0 && ( ! is_string( $input['snapshot_sha256'] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $input['snapshot_sha256'] ) ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
 		$o = self::observe(); $id = $input['family'] ?? '';
 		if ( ! is_string( $id ) || ! isset( $o['families'][$id] ) ) return new WP_Error( 'resource_family_unavailable', 'Native resource family unavailable or ambiguous.' );
 		try {
@@ -914,8 +918,6 @@ final class MAD4B_SCP_Resource_Registry {
 		}
 		ksort( $unique, SORT_STRING ); $rows = array_values( $unique );
 		$sha = self::digest( $rows );
-		$offset = $input['offset'] ?? 0; $limit = $input['limit'] ?? 50;
-		if ( ! is_int( $offset ) || $offset < 0 || ! is_int( $limit ) || $limit < 1 || $limit > 200 ) return new WP_Error( 'resource_page_invalid', 'Invalid inventory page.' );
 		if ( $offset > 0 && ( ! is_string( $input['snapshot_sha256'] ?? null ) || ! hash_equals( $sha, $input['snapshot_sha256'] ) ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
 		$page = array_slice( $rows, $offset, $limit );
 		return array( 'family' => $id, 'total' => count( $rows ), 'items' => $page, 'snapshot_sha256' => $sha, 'next_offset' => $offset + count( $page ) < count( $rows ) ? $offset + count( $page ) : null, 'write_qualified' => false );

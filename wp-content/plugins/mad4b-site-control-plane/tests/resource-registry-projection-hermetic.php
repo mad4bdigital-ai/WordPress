@@ -52,3 +52,38 @@ registry_check($observed['physical_storage_verified']===false&&$observed['transa
 foreach($observed['symbols'] as $symbol){registry_check(!isset($symbol['file'],$symbol['absolute_path'])&&preg_match('/^[a-f0-9]{64}$/D',$symbol['source_sha256']),'mutation observation exposes hashes/shape only, not file paths');}
 
 echo "RESOURCE_REGISTRY_PROJECTION_HERMETIC: PASS".PHP_EOL;
+
+// Inventory request validation must precede native provider discovery and reads.
+$GLOBALS['fixture_discovery_calls']=0;
+$GLOBALS['fixture_reader_calls']=0;
+$GLOBALS['fixture_inventory_rows']=[
+ ['id'=>'2','name'=>'second'],
+ ['id'=>'1','name'=>'first'],
+ ['id'=>'3','name'=>'third'],
+];
+function apply_filters($hook,$value,...$args){
+ if($hook!=='mad4b_scp_resource_family_declarations')return $value;
+ ++$GLOBALS['fixture_discovery_calls'];
+ $value[]=['family'=>'fixture_inventory','provider'=>'fixture','storage'=>'native_definition_table','reader'=>static function(){
+  ++$GLOBALS['fixture_reader_calls'];
+  return $GLOBALS['fixture_inventory_rows'];
+ }];
+ return $value;
+}
+foreach([['limit'=>0],['limit'=>201],['limit'=>'2'],['offset'=>-1],['offset'=>[]]] as $bad){
+ $v=$r::inventory($bad+['family'=>'fixture_inventory']);
+ registry_check(is_wp_error($v)&&$v->get_error_code()==='resource_page_invalid','invalid page rejected before provider discovery');
+}
+registry_check($GLOBALS['fixture_discovery_calls']===0&&$GLOBALS['fixture_reader_calls']===0,'malformed page never invokes native inventory');
+$v=$r::inventory(['family'=>'fixture_inventory','offset'=>1]);
+registry_check(is_wp_error($v)&&$v->get_error_code()==='resource_snapshot_stale'&&$GLOBALS['fixture_discovery_calls']===0,'missing continuation snapshot refused before discovery');
+$v=$r::inventory(['family'=>'fixture_inventory','offset'=>1,'snapshot_sha256'=>'invalid']);
+registry_check(is_wp_error($v)&&$v->get_error_code()==='resource_snapshot_stale'&&$GLOBALS['fixture_reader_calls']===0,'malformed continuation snapshot refused before read');
+$page=$r::inventory(['family'=>'fixture_inventory','limit'=>2,'snapshot_sha256'=>null]);
+registry_check(array_column($page['items'],'id')===['1','2']&&$page['next_offset']===2&&$page['total']===3&&!$page['write_qualified'],'initial inventory stable and sorted');
+$next=$r::inventory(['family'=>'fixture_inventory','limit'=>2,'offset'=>2,'snapshot_sha256'=>$page['snapshot_sha256']]);
+registry_check(array_column($next['items'],'id')===['3']&&$next['next_offset']===null&&$next['snapshot_sha256']===$page['snapshot_sha256'],'valid continuation retains snapshot');
+$GLOBALS['fixture_inventory_rows'][0]['name']='changed';
+$v=$r::inventory(['family'=>'fixture_inventory','offset'=>2,'snapshot_sha256'=>$page['snapshot_sha256']]);
+registry_check(is_wp_error($v)&&$v->get_error_code()==='resource_snapshot_stale','changed native inventory rejects old snapshot');
+echo "RESOURCE_REGISTRY_PAGE_PREFLIGHT: PASS\n";
