@@ -137,4 +137,27 @@ foreach(['fixture::','::rows','fixture::rows::','fixture::rows::user::extra'] as
 }
 $v=$project('repeater',['source'=>'jet_engine','jet_engine_field'=>['fixture','rows']]);
 cache_check(!$v['dependencies']&&in_array('repeater_source_unresolved',$v['review'],true),'non-string native repeater selector rejected');
+$resolveRepeater=static function($providers,$selector='tour::rows'){
+ $index=MAD4B_SCP_Query_Cache_Source_Resolution::index($providers,[]);
+ return MAD4B_SCP_Query_Cache_Source_Resolution::resolve(['kind'=>'repeater_source_candidate','key'=>$selector],$index);
+};
+$valid=['id'=>'10','slug'=>'tour','meta_fields'=>serialize([['name'=>'rows','type'=>'repeater']])];
+$invalid=['id'=>'20','slug'=>'tour','meta_fields'=>'not-a-definition'];
+$r=$resolveRepeater(['post_type'=>[$valid],'taxonomy'=>[$invalid]]);
+cache_check($r['state']==='ambiguous_owner'&&$r['event_candidate']===null,'unreadable second owner retains identity ambiguity');
+$r=$resolveRepeater(['taxonomy'=>[$invalid]]);
+cache_check($r['state']==='owner_definition_unobserved'&&$r['event_candidate']===null,'unreadable owner distinct from absent owner');
+$empty=$valid;$empty['meta_fields']=serialize([]);
+$r=$resolveRepeater(['post_type'=>[$empty]]);
+cache_check($r['state']==='missing_field'&&$r['event_candidate']===null,'observed empty definition distinct from unreadable');
+$invalidId=$valid;unset($invalidId['id']);
+$r=$resolveRepeater(['post_type'=>[$invalidId]]);
+cache_check($r['state']==='owner_identity_unresolved'&&$r['event_candidate']===null,'owner without native identifier cannot resolve');
+$layout=$valid;$layout['meta_fields']=serialize([['name'=>'rows','type'=>'repeater','object_type'=>'section']]);
+$r=$resolveRepeater(['post_type'=>[$layout]]);
+cache_check($r['state']==='field_type_mismatch'&&$r['event_candidate']===null,'structural field not accepted as repeater');
+$r=$resolveRepeater(['post_type'=>[$valid]],'tour::rows::user');
+cache_check($r['state']==='owner_selector_review'&&$r['event_candidate']===null,'user selector remains separately scoped');
+$r=$resolveRepeater(['taxonomy'=>[$valid]]);
+cache_check($r['state']==='repeater_definition_matched'&&$r['event_candidate']['kind']==='term_meta'&&!$r['activation_qualified'],'taxonomy definition remains advisory');
 echo "CACHE_QUERY_CONTRACTS_HERMETIC: PASS" . PHP_EOL;
