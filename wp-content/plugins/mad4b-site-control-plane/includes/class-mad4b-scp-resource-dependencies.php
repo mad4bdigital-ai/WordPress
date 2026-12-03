@@ -1007,6 +1007,8 @@ final class MAD4B_SCP_Resource_Dependencies {
 			}
 			if ( ! $matches && 'slug' === $e['selector'] && ( ( 'post_type' === $e['target_family'] && post_type_exists( $e['reference'] ) ) || ( 'taxonomy' === $e['target_family'] && taxonomy_exists( $e['reference'] ) ) ) ) $e['state'] = 'registered_wordpress_object_outside_inventory';
 		} unset( $e );
+		$confirmed=MAD4B_SCP_Resource_Registry::confirm_graph_inventory($registry['families'],$snapshots);
+		if(is_wp_error($confirmed))return $confirmed;
 		usort( $edges, static fn($a,$b) => strcmp( serialize($a), serialize($b) ) );
 		$graph = array( 'signals' => $signals, 'widget_contracts' => $widget_contracts, 'expression_registry'=>$expression_registry, 'nodes' => $nodes, 'edges' => $edges, 'coverage' => $coverage, 'family_snapshots' => $snapshots );
 		$sha = hash( 'sha256', serialize( $graph ) );

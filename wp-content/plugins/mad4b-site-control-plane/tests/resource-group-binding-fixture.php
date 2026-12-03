@@ -175,6 +175,42 @@ $consumers=array_column($derived['consumers'],null,'node');
 check(isset($consumers['query:'.$queries['tours_a']],$consumers['query:'.$queries['tours_b']]),'native source queries selected by reverse reference');
 check(($consumers['query:'.$queries['merged']]['distance']??null)===2,'native merged query reached transitively');
 check(($consumers['listing:'.$listing]['distance']??null)===3,'native listing query consumer reached transitively');
+// Simulate drift in the observed native registry, without modifying posts.
+$driftMode='appear';$readCount=0;
+$driftFilter=static function($declarations)use(&$driftMode,&$readCount){
+ foreach($declarations as &$d){
+  if(($d['family']??null)!=='listing')continue;
+  $reader=$d['reader'];
+  $d['reader']=static function()use($reader,&$readCount,&$driftMode){
+   $rows=$reader();++$readCount;
+   if($readCount>=2){
+    if($driftMode==='appear'){$extra=$rows[0];$extra['id']='999999999';$rows[]=$extra;}
+    elseif($driftMode==='disappear')array_pop($rows);
+    elseif($driftMode==='change')$rows[0]['definition_sha256']=str_repeat('a',64);
+   }
+   return $rows;
+  };
+ }
+ unset($d);
+ return $declarations;
+};
+add_filter('mad4b_scp_resource_family_declarations',$driftFilter);
+try{
+ foreach(['appear','disappear','change'] as $mode){
+  $driftMode=$mode;$readCount=0;
+  $drift=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours']);
+  check(is_wp_error($drift)&&$drift->get_error_code()==='dependency_snapshot_changed'&&$readCount>=2,'post-backed census rejects '.$mode.' during graph build');
+ }
+}finally{remove_filter('mad4b_scp_resource_family_declarations',$driftFilter);}
+// Independently verify a disappeared declaration against the actual baseline.
+$registryBaseline=MAD4B_SCP_Resource_Registry::discover();
+$dropListing=static function($declarations){return array_values(array_filter($declarations,static fn($d)=>($d['family']??null)!=='listing'));};
+add_filter('mad4b_scp_resource_family_declarations',$dropListing);
+try{
+ $drift=MAD4B_SCP_Resource_Registry::confirm_graph_inventory($registryBaseline['families'],[]);
+ check(is_wp_error($drift)&&$drift->get_error_code()==='dependency_snapshot_changed','disappearing provider declaration rejected');
+}finally{remove_filter('mad4b_scp_resource_family_declarations',$dropListing);}
+
 check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_verified']&&!$derived['execution_ready'],'unrelated query excluded without runtime claim');
 check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
 foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';

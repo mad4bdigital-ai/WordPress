@@ -918,8 +918,27 @@ final class MAD4B_SCP_Resource_Registry {
 		if ( ! hash_equals( $full['snapshot_sha256'], $confirm['snapshot_sha256'] ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
 		return $confirm;
 	}
-	private static function inventory_observation( $id ) {
-		$o = self::observe();
+	/** Compare current provider declarations and post-backed family inventories.
+	 * Read-only, request-local; no callback or cached rows supplied by callers. */
+	public static function confirm_graph_inventory(array $families,array $snapshots) {
+		if(!current_user_can('manage_options'))return new WP_Error('resource_access_denied','Administrator permission required.');
+		try{$o=self::observe();}catch(Throwable $e){return new WP_Error('dependency_snapshot_changed','Native registry observation unavailable.');}
+		$fields=array_flip(array('family','provider','storage','registered_types','registered_providers','coverage'));
+		$expected=[];$actual=[];
+		foreach($families as $family)$expected[$family['family']]=array_intersect_key($family,$fields);
+		foreach($o['families'] as $id=>$d)$actual[$id]=array_intersect_key($d,$fields);
+		if($expected!==$actual)return new WP_Error('dependency_snapshot_changed','Native resource declarations changed during observation.');
+		foreach($actual as $id=>$d){
+			if($d['storage']!=='wordpress_post_and_meta')continue;
+			$observed=self::inventory_observation($id,$o);
+			if(is_wp_error($observed))return $observed;
+			if(!isset($snapshots[$id])||!hash_equals($snapshots[$id],$observed['snapshot_sha256']))
+				return new WP_Error('dependency_snapshot_changed','Post-backed resource membership or definition changed during observation.');
+		}
+		return true;
+	}
+	private static function inventory_observation( $id, ?array $observation=null ) {
+		$o = $observation??self::observe();
 		if ( ! is_string( $id ) || ! isset( $o['families'][$id] ) ) return new WP_Error( 'resource_family_unavailable', 'Native resource family unavailable or ambiguous.' );
 		try {
 			$d = $o['families'][$id];
