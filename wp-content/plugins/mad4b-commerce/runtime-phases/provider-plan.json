@@ -178,7 +178,7 @@
     "adapters/package-tier-index.php": "a20f80c4d45fe7bfc6436416821e787fa51c8005b7f794b83f5891bd630bfece",
     "adapters/presentation-adapter-registry-v1.php": "2282b4b77f707eb5a74a98cc9f1f2f9a9c381d8d7d99a029ec220fe0f857b0ca",
     "adapters/presentation-blog-native-facets-v1.php": "57a7d5d8989846a5cd4da21ae638fb36619e77b9b2fadcc9088481d5ebb0c7ce",
-    "adapters/presentation-catalog-context-v1.php": "93cebc2377eccc1c496967173075f12d1cd8782979041803428d4ff52ee2148b",
+    "adapters/presentation-catalog-context-v1.php": "6b01b8cc9f3e192898226e7dff1168793ad8bac54c0a72fb68555d9a0fe5612d",
     "adapters/presentation-catalog-price-facet-v1.php": "8ad1d09c26c62f7e49fd9bfdb5b98a5cbd5264b6179c9bf645de1714b87b1b20",
     "adapters/presentation-company-destination-facet-v1.php": "8df1582242ba63603796c2398bd10fe31ef67ba099c39d7701ffe2dad67a0fee",
     "adapters/presentation-compatibility-manifest-v1.php": "b9cd1178e687425ad3ac7918d6cdae99979deddb2e63a8d2b23d0212dd9970ca",
