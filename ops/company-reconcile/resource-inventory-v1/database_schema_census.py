@@ -66,6 +66,43 @@ def local_snapshot(identity,policy,binding):
     return validate(snapshot,identity)
 
 
+def column_review(left,right):
+    # Structural diagnostics only: use observed column identities and
+    # attribute names, never return default values or infer provider ownership.
+    result={'state':'TABLE_PAIR_NOT_OBSERVED','source_only':[],'target_only':[],
+            'different':[],'order_differs':None,'complete_schema_verified':False}
+    if left is None or right is None:
+        return result
+    def index(row):
+        columns=row.get('columns')
+        if not isinstance(columns,list) or not columns:
+            return None
+        out={}
+        for column in columns:
+            if not isinstance(column,dict):
+                return None
+            name=column.get('COLUMN_NAME')
+            if not isinstance(name,str) or not name or name in out:
+                return None
+            out[name]=column
+        return out
+    a,b=index(left),index(right)
+    if a is None or b is None:
+        result['state']='COLUMN_IDENTITY_UNRESOLVED'
+        return result
+    result['source_only']=sorted(a.keys()-b.keys())
+    result['target_only']=sorted(b.keys()-a.keys())
+    for name in sorted(a.keys()&b.keys()):
+        x,y=a[name],b[name]
+        attrs=sorted(k for k in x.keys()|y.keys() if k not in x or k not in y or x[k]!=y[k])
+        if attrs:
+            result['different'].append({'column':name,'attributes':attrs})
+    common=a.keys()&b.keys()
+    result['order_differs']=[k for k in a if k in common]!=[k for k in b if k in common]
+    result['state']='OBSERVED_COLUMN_DIFFERENCES' if any(result[k] for k in ('source_only','target_only','different','order_differs')) else 'OBSERVED_COLUMN_MATCH'
+    return result
+
+
 def compare(source,target):
     a,b=source['tables'],target['tables']
     rows=[]
@@ -76,6 +113,7 @@ def compare(source,target):
                'PRESERVE_TARGET_ONLY' if l is None else
                'METADATA_DIFFERENCE_REVIEW' if differences else 'OBSERVED_METADATA_MATCH')
         rows.append({'table':name,'state':state,'different_families':differences,
+                     'column_review':column_review(l,r),
                      'source_sha256':digest(l) if l is not None else None,
                      'target_sha256':digest(r) if r is not None else None,
                      'ddl_ready':False})

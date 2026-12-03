@@ -52,3 +52,40 @@ class CensusTests(unittest.TestCase):
             with self.assertRaises(c.CensusDeferred):
                 c.local_snapshot(self.identity,{'scopes':{key:{'allow_operator':True}}},binding)
         self.assertEqual(m.wp.call_count,1)
+
+    def test_column_identity_and_attribute_drift(self):
+        self.a['tables']['items']['columns']=[
+            {'COLUMN_NAME':'id','COLUMN_TYPE':'bigint','ORDINAL_POSITION':'1'},
+            {'COLUMN_NAME':'label','COLUMN_TYPE':'text','ORDINAL_POSITION':'2'}]
+        self.b['tables']['items']['columns']=[
+            {'COLUMN_NAME':'id','COLUMN_TYPE':'int','ORDINAL_POSITION':'1'},
+            {'COLUMN_NAME':'local','COLUMN_TYPE':'text','ORDINAL_POSITION':'2'}]
+        row=c.compare(self.a,self.b)['tables'][0]['column_review']
+        self.assertEqual(row['state'],'OBSERVED_COLUMN_DIFFERENCES')
+        self.assertEqual(row['source_only'],['label'])
+        self.assertEqual(row['target_only'],['local'])
+        self.assertEqual(row['different'],[{'column':'id','attributes':['COLUMN_TYPE']}])
+        self.assertFalse(row['complete_schema_verified'])
+    def test_duplicate_column_identity_is_unresolved(self):
+        self.b['tables']['items']['columns']=[{'COLUMN_NAME':'id'},{'COLUMN_NAME':'id'}]
+        row=c.compare(self.a,self.b)['tables'][0]['column_review']
+        self.assertEqual(row['state'],'COLUMN_IDENTITY_UNRESOLVED')
+        self.assertEqual(row['different'],[])
+    def test_one_sided_table_is_not_missing_columns(self):
+        self.b['tables']={}
+        row=c.compare(self.a,self.b)['tables'][0]['column_review']
+        self.assertEqual(row['state'],'TABLE_PAIR_NOT_OBSERVED')
+        self.assertEqual(row['source_only'],[])
+    def test_equal_column_names_do_not_hide_attribute_changes(self):
+        self.a['tables']['items']['columns']=[{'COLUMN_NAME':'id','default_sha256':'a'*64}]
+        self.b['tables']['items']['columns']=[{'COLUMN_NAME':'id','default_sha256':'b'*64}]
+        row=c.compare(self.a,self.b)['tables'][0]['column_review']
+        self.assertEqual(row['different'],[{'column':'id','attributes':['default_sha256']}])
+        self.assertNotIn('a'*64,str(row))
+    def test_column_order_observed(self):
+        self.a['tables']['items']['columns']=[{'COLUMN_NAME':'id'},{'COLUMN_NAME':'label'}]
+        self.b['tables']['items']['columns']=list(reversed(self.a['tables']['items']['columns']))
+        row=c.compare(self.a,self.b)['tables'][0]['column_review']
+        self.assertEqual(row['state'],'OBSERVED_COLUMN_DIFFERENCES')
+        self.assertTrue(row['order_differs'])
+        self.assertEqual(row['different'],[])
