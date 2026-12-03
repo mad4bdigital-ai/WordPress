@@ -154,6 +154,30 @@ def evidence_summary(document):
                         if v is not None and (type(v) is not int or v<0):raise ValueError('INVALID_DEFINITION_COUNT')
                         row[k]=v
                     item['definition_families'].append(row)
+                projection=obs.get('native_dependency_projection')
+                if projection is not None:
+                    references=projection.get('option_reference_review')
+                    if (projection.get('contract')!='mad4b.native-inventory-dependency-projection.v1'
+                        or projection.get('read_only') is not True
+                        or any(projection.get(k) is not False for k in
+                               ('authorizing','mutation_performed','automatic_projection_complete','effective_option_domains_verified'))
+                        or not isinstance(references,dict)
+                        or references.get('contract')!='mad4b.native-option-reference-review.v1'
+                        or references.get('read_only') is not True
+                        or any(references.get(k) is not False for k in ('authorizing','mutation_performed'))):
+                        raise ValueError('NATIVE_OPTION_REFERENCE_EVIDENCE_INVALID')
+                    rows_ref=references.get('rows')
+                    if not isinstance(rows_ref,list) or any(not isinstance(x,dict)
+                        or not isinstance(x.get('state'),str) or not re.fullmatch('[A-Z_]{1,96}',x['state'])
+                        or x.get('mutation_eligible') is not False
+                        or x.get('effective_domain_verified',False) is not False for x in rows_ref):
+                        raise ValueError('NATIVE_OPTION_REFERENCE_ROW_INVALID')
+                    counts=dict(collections.Counter(x['state'] for x in rows_ref))
+                    if counts!=references.get('counts'):
+                        raise ValueError('NATIVE_OPTION_REFERENCE_COUNT_MISMATCH')
+                    item['native_option_reference_summary']={'reference_count':len(rows_ref),
+                        'state_counts':counts,'reference_review_sha256':digest(references),
+                        'effective_option_domains_verified':False,'authorizing':False}
                 item['resource_review_sha256']=digest(r)
                 item['check_states']=dict(collections.Counter(x['state'] for x in r['checks']))
             metadata=entry.get('database_metadata')

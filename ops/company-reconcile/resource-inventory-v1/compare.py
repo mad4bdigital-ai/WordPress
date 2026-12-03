@@ -367,13 +367,29 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
     definition_kinds={
         'post_taxonomy_schema':('post_type','content_type'),
         'tenant_field_mapping':('post_type','options_page','relation','content_type'),
-        'jetengine_queries_options':('query','options_page','relation'),
+        'jetengine_queries_options':('query','glossary','options_page','relation'),
     }
+    mapping['jetengine_queries_options'].append('jet_option_reference_inputs')
     for check in definition_kinds:
         mapping[check].append('jet_definition_families')
     for row in checks:
         row['observation_keys']=mapping.get(row['check'],[])
     def observation(inventory, field, check):
+        if field == 'jet_option_reference_inputs':
+            # Consumer option references change independently of provider rows.
+            # Preserve missing versus observed empty inventories and duplicate
+            # definitions; do not include unrelated field or presentation data.
+            families=inventory.get('jet_definition_families')
+            definitions=inventory.get('jet_definitions')
+            def consumers(rows,key):
+                if not isinstance(rows,list):return None
+                return sorted([{'identity':r.get(key),'option_sources':r.get('option_sources')}
+                               if isinstance(r,dict) else None for r in rows],key=digest)
+            return {'families':{k:consumers(families.get(k),'identity')
+                                for k in ('post_type','options_page','content_type')}
+                    if isinstance(families,dict) else None,
+                    'taxonomies':consumers(definitions.get('jet_taxonomies'),'slug')
+                    if isinstance(definitions,dict) else None}
         if field == 'jet_definition_families':
             value=inventory.get(field)
             if not isinstance(value,dict):return None

@@ -89,6 +89,28 @@ class UnifiedReview(unittest.TestCase):
         family=next(x for x in out['environments'] if x['environment_key']=='fixture:staging')['definition_families'][0]
         self.assertEqual(family['observed_family'],'unclassified:glossary')
         self.assertFalse(family['catalog_family_binding_verified'])
+    def test_native_option_reference_summary_is_bounded_and_non_authorizing(self):
+        from unified_resource_review import evidence_summary
+        import copy
+        refs={'contract':'mad4b.native-option-reference-review.v1','read_only':True,'authorizing':False,
+              'mutation_performed':False,'rows':[{'state':'TARGET_REFERENCE_CANDIDATE_REVIEW',
+              'mutation_eligible':False,'effective_domain_verified':False,'target_candidate_local_id':'77'}],
+              'counts':{'TARGET_REFERENCE_CANDIDATE_REVIEW':1}}
+        projection={'contract':'mad4b.native-inventory-dependency-projection.v1','read_only':True,
+                    'authorizing':False,'mutation_performed':False,'automatic_projection_complete':False,
+                    'effective_option_domains_verified':False,'option_reference_review':refs}
+        def summary(value):
+            r=dict(self.resource,checks=[],observations={'native_dependency_projection':value})
+            doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,resources=r)})
+            return next(x for x in evidence_summary(doc)['environments'] if x['environment_key']=='fixture:staging')['native_option_reference_summary']
+        out=summary(projection)
+        self.assertEqual(out['reference_count'],1)
+        self.assertEqual(out['state_counts'],refs['counts'])
+        self.assertNotIn('rows',out)
+        self.assertFalse(out['effective_option_domains_verified'])
+        for key,value in [('counts',{}),('authorizing',True),('rows',[dict(refs['rows'][0],mutation_eligible=True)])]:
+            bad=copy.deepcopy(projection);bad['option_reference_review'][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):summary(bad)
     def test_summary_catalog_counts_bound_to_census(self):
         from unified_resource_review import evidence_summary,attach_schema_catalog
         from compare import digest
