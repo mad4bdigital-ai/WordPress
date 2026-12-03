@@ -122,3 +122,34 @@ class NestedFieldObservation(unittest.TestCase):
         result=self.compare({'days':'repeater','days/title':'text'}, {})
         self.assertEqual(result['matched_definitions_compared'],1)
         self.assertEqual(len(result['differences']),2)
+
+
+class FieldCoverageReview(DefinitionFamilies):
+    def test_unobserved_field_inventory_reports_exact_scope(self):
+        baseline=self.result()['inventory_baseline']
+        self.b['jet_definition_families']['post_type'][0]['field_types']=None
+        report=self.result(baseline)
+        item,=report['observations']['field_inventory_reinspection']['items']
+        self.assertEqual((item['family'],item['identity'],item['side'],item['reason']),
+                         ('post_type','tour','target','field_inventory_unobserved'))
+        self.assertEqual(item['policy_checks'],['post_taxonomy_schema','tenant_field_mapping'])
+        self.assertFalse(item['mutation_eligible'])
+        self.assertEqual(report['observations']['jet_definition_families']['post_type']['meta_field_types']['differences'],[])
+        self.assertNotIn('jetengine_queries_options',item['policy_checks'])
+    def test_invalid_nested_paths_and_duplicate_owner(self):
+        self.a['jet_definition_families']['post_type'][0]['field_types']={'days/title':'text'}
+        self.b['jet_definition_families']['options_page'].append(copy.deepcopy(self.b['jet_definition_families']['options_page'][0]))
+        items=self.result()['observations']['field_inventory_reinspection']['items']
+        self.assertEqual([(r['family'],r['side'],r['reason']) for r in items],
+                         [('options_page','target','ambiguous_definition'),('post_type','source','field_inventory_invalid')])
+    def test_empty_observed_map_is_not_unobserved(self):
+        self.b['jet_definition_families']['post_type'][0]['field_types']={}
+        report=self.result()
+        self.assertEqual(report['observations']['field_inventory_reinspection']['items'],[])
+        self.assertEqual(len(report['observations']['jet_definition_families']['post_type']['meta_field_types']['differences']),2)
+    def test_unchanged_incomplete_scope_remains_visible_without_rescheduling(self):
+        self.b['jet_definition_families']['post_type'][0]['field_types']=None
+        report=self.result()
+        later=self.result(report['inventory_baseline'])
+        self.assertEqual(later['reinspection_order'],[])
+        self.assertEqual(later['observations']['field_inventory_reinspection'],report['observations']['field_inventory_reinspection'])
