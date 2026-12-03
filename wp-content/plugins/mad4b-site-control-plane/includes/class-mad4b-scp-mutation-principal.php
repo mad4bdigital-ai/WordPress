@@ -26,6 +26,15 @@ final class MAD4B_SCP_Mutation_Principal {
             || !class_exists('MAD4B_SCP_Agent_Registry',false))
             return new WP_Error('mad4b_principal_nhi_unverified',
                 'Original registered non-human identity proof is required.');
+        // A failed delegated-user check is not an independent principal.
+        // This applies equally to mutation creation and NHI-owned undo.
+        if ( in_array( $identity['subject_type'], array( 'oauth', 'wp_app_password' ), true ) ) {
+            if ( ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
+                || ! method_exists( 'MAD4B_SCP_Delegation_Mode', 'mode_for_identity' )
+                || MAD4B_SCP_Delegation_Mode::INDEPENDENT !== MAD4B_SCP_Delegation_Mode::mode_for_identity( $identity ) )
+                return new WP_Error( 'mad4b_principal_delegated_identity_required',
+                    'Delegated WordPress credentials cannot fall back to independent Agent authority.' );
+        }
         try {
             $agent = MAD4B_SCP_Agent_Registry::resolve_agent($identity);
         } catch (Throwable $error) {

@@ -3,7 +3,7 @@
 define('ABSPATH',__DIR__);
 define('WP_CLI',true);
 define('ARRAY_A','ARRAY_A');
-function get_option($k,$v=null){return $v;}
+function get_option($k,$v=null){return $k==='mad4b_mcp_principal_mode'?($GLOBALS['principal_mode']??$v):$v;}
 function get_current_user_id(){return 7;}
 function get_userdata($id){return $id===7?(object)['ID'=>7]:null;}
 function absint($v){return abs((int)$v);}
@@ -20,7 +20,8 @@ class MAD4B_SCP_Site_Profile{
  static function origin_enrolled(){return true;}
  static function site_uuid(){return 'fixture-site';}
 }
-class MAD4B_SCP_Policy{static function can_mutate(){return $GLOBALS['gate'];}}
+class MAD4B_SCP_Policy{static function can_mutate(){return $GLOBALS['gate'];} static function can_connect_user($id){return $id===7;}}
+class MAD4B_SCP_Agent_Registry{static $lookups=0; static function resolve_agent($i){self::$lookups++;return ['id'=>42,'status'=>'enabled','wp_user_id'=>7];}}
 class MAD4B_SCP_Schema{static function tables(){return ['mutations'=>'fixture_mutations'];}}
 class FakeDB{function get_results($q,$mode){return $GLOBALS['journal']?[['Field'=>'principal_type'],['Field'=>'agent_id','Null'=>'YES'],['Field'=>'wp_user_id']]:[];}}
 $GLOBALS['wpdb']=new FakeDB;
@@ -46,3 +47,22 @@ ck(is_array($c::owner_for_undo([],$record,null,['post_id'=>11])),'original owner
 ck(is_wp_error($c::owner_for_undo([],array_replace($record,['wp_user_id'=>8]),null,['post_id'=>11])),'foreign undo rejected');
 $GLOBALS['edit']=false;
 ck(is_wp_error($c::owner_for_undo([],$record,null,['post_id'=>11])),'undo retains object capability');
+
+$GLOBALS['edit']=true;
+$remote=['authenticated'=>true,'wp_user_id'=>7,'subject_type'=>'oauth','subject_fingerprint'=>str_repeat('a',64),'auth_method'=>'oauth2_bearer','origin'=>'mcp','token_scopes'=>['mad4b:read']];
+$nhi_record=['principal_type'=>'independent_nhi','agent_id'=>42];
+foreach (['oauth','wp_app_password'] as $type) {
+ $identity=array_replace($remote,['subject_type'=>$type]);
+ $before=MAD4B_SCP_Agent_Registry::$lookups;
+ $result=$c::resolve($identity,$a,$i);
+ ck(is_wp_error($result)&&$result->code==='mad4b_principal_delegated_identity_required','unverified delegated '.$type.' cannot become independent agent');
+ $result=$c::owner_for_undo($identity,$nhi_record,null,[]);
+ ck(is_wp_error($result)&&$result->code==='mad4b_principal_delegated_identity_required','delegated '.$type.' cannot undo as independent agent');
+ ck(MAD4B_SCP_Agent_Registry::$lookups===$before,'delegated failure never looks up NHI');
+}
+$GLOBALS['principal_mode']='independent_nhi';
+$r=$c::resolve($remote,$a,$i);
+ck(is_array($r)&&$r['principal_type']==='independent_nhi'&&$r['agent_id']===42,'explicit independent mode retains registered principal');
+$GLOBALS['principal_mode']='delegated_user';
+$r=$c::resolve(array_replace($remote,['subject_type'=>'service']),$a,$i);
+ck(is_array($r)&&$r['principal_type']==='independent_nhi','autonomous non-delegated subject retains original lane');
