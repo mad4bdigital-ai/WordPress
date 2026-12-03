@@ -83,6 +83,25 @@ class PinnedProvider(unittest.TestCase):
     def test_empty_php_map_normalized(self):
         self.router.command.return_value.stdout=json.dumps(dict(self.data,definition_tables=[]))
         self.assertEqual(self.read()['definition_tables'],{})
+    def test_reflected_provider_evidence_contract(self):
+        data=dict(self.data,registered_widget_providers={'grid':{'state':'REFLECTED_SOURCE'}},
+                  registered_dynamic_tag_providers=[],option_source_providers=[{'state':'UNRESOLVED_CALLBACK'}])
+        actual=provider.validate_payload(json.dumps(data),self.scope)
+        self.assertEqual(actual['registered_widget_providers'],data['registered_widget_providers'])
+        self.assertEqual(actual['registered_dynamic_tag_providers'],{})
+        self.assertEqual(actual['option_source_providers'],data['option_source_providers'])
+        actual=provider.validate_payload(json.dumps(self.data),self.scope)
+        self.assertIsNone(actual['registered_dynamic_tag_providers'])
+        self.assertIsNone(actual['option_source_providers'])
+    def test_malformed_provider_evidence_rejected(self):
+        for key,value in [('registered_widget_providers',['bad']),('registered_dynamic_tag_providers',{'tag':{'state':1}}),
+                          ('option_source_providers',{}),('option_source_providers',[{'state':None}])]:
+            with self.subTest(key=key,value=value),self.assertRaisesRegex(ValueError,'RESOURCE_(PROVIDER_MAP|CALLBACK_ROWS)_INVALID'):
+                provider.validate_payload(json.dumps(dict(self.data,**{key:value})),self.scope)
+    def test_missing_reflected_field_rejected(self):
+        data=dict(self.data);del data['option_source_providers']
+        with self.assertRaisesRegex(ValueError,'RESOURCE_SCHEMA_INVALID'):
+            provider.validate_payload(json.dumps(data),self.scope)
     def test_nonfinite_json_rejected(self):
         self.router.command.return_value.stdout=json.dumps(dict(self.data,theme=float('nan')))
         with self.assertRaisesRegex(ValueError,'NONFINITE_JSON'):self.read()

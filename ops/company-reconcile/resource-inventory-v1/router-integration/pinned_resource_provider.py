@@ -9,7 +9,7 @@ CONTRACT='mad4b.company.resource.inventory.readonly.v1'
 MAX_BYTES=4*1024*1024
 MAX_PROBE_BYTES=96*1024
 MAX_STDERR_BYTES=128*1024
-KEYS=set('contract site_uuid profile_digest enrolled origin environment plugins theme post_types taxonomies definition_tables resources languages default_language definition_option_names jet_definitions jet_definition_families jet_meta_boxes fluent_form_definitions registered_widgets registered_dynamic_tags wpml_translation_policy selected_definition_options resource_meta_keys'.split())
+KEYS=set('contract site_uuid profile_digest enrolled origin environment plugins theme post_types taxonomies definition_tables resources languages default_language definition_option_names jet_definitions jet_definition_families jet_meta_boxes fluent_form_definitions registered_widgets registered_dynamic_tags registered_widget_providers registered_dynamic_tag_providers option_source_providers wpml_translation_policy selected_definition_options resource_meta_keys'.split())
 MAPS=('plugins','post_types','taxonomies','definition_tables','jet_definitions','wpml_translation_policy','selected_definition_options','resource_meta_keys')
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 
@@ -70,6 +70,19 @@ def validate_payload(raw,scope):
         if obj[k]==[]:obj[k]={}
     if any(not isinstance(obj[k],dict) for k in MAPS):
         raise ValueError('RESOURCE_MAP_INVALID')
+    # The fixed probe now reports reflected provider evidence. Missing
+    # registries (null) and observed empty registries remain distinct.
+    for k in ('registered_widget_providers','registered_dynamic_tag_providers'):
+        if obj[k]==[]:obj[k]={}
+        if obj[k] is not None and (not isinstance(obj[k],dict) or any(
+            not isinstance(row,dict) or not isinstance(row.get('state'),str)
+            for row in obj[k].values())):
+            raise ValueError('RESOURCE_PROVIDER_MAP_INVALID')
+    callbacks=obj['option_source_providers']
+    if callbacks is not None and (not isinstance(callbacks,list) or any(
+        not isinstance(row,dict) or not isinstance(row.get('state'),str)
+        for row in callbacks)):
+        raise ValueError('RESOURCE_CALLBACK_ROWS_INVALID')
     if not isinstance(obj['resources'],list) or len(obj['resources'])>1500 or any(not isinstance(x,dict) for x in obj['resources']):
         raise ValueError('RESOURCE_ROWS_INVALID')
     for row in obj['resources']:
