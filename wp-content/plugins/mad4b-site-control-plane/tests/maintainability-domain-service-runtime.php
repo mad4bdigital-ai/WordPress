@@ -31,7 +31,7 @@ check(is_wp_error($fenced)&&'mad4b_remote_skill_lock_fenced'===$fenced->get_erro
 $release=MAD4B_SCP_Managed_Skills_Lease::release($option,$owner);
 check($release['state']==='LEASE_RELEASE_REPORTED'&&$release['cas_delete_reported']&&$release['option_absence_observed'],'release result not verified');
 check(!$release['worker_termination_verified']&&!$release['operation_effect_verified']&&!$release['authorizing']&&!$release['automatic_retry_allowed'],'release must not authorize retry or certify worker exit');
-check(!str_contains(serialize($release),$owner),'owner token exposed');
+check(false===strpos(serialize($release),$owner),'owner token exposed');
 $primary=new WP_Error('primary_failure','original',['checkpoint'=>'original']);
 $attached=MAD4B_SCP_Managed_Skills_Lease::attach_release_evidence($primary,$release);
 check($attached===$primary&&$attached->get_error_code()==='primary_failure'&&$attached->get_error_data()['checkpoint']==='original'&&$attached->get_error_data()['lease_release']===$release,'failure context preserved');
