@@ -32190,6 +32190,68 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing MCP, provider, execution and security controls cover read-only field discovery and diagnostic completeness; no new execution grant.",
       "execution_note": "Exact clean detached HEAD 3358221209f2d4a9c2fe5b3186ff3a3145004b87, PHP 8.5.12 network-disabled isolated VPS fixture, request da94afbf0a2844db9227c1582fbaf1c3 exit 0; source ee0f616fa558c4bb7803700d12a18cbac8c3a725, regression 153b35d0ab213154ffec889a3450d90703bfc028. Source and regression verified unchanged at 174998d54a7c01548b764c681f29dad2ac136767. Additional content-role fixture passed, request 45d2b11fa5224731ad3bc07a9f4c345e. Real provider/physical storage and live acceptance remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-optional-governance-remote.php",
+      "source_blob_sha": "f5fac38d9d7e76294f724651f5db6b19fdd8d947",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+      ],
+      "owner_role": "Repository technical source reviewer; CI-only assessment",
+      "review_rationale": "Remote apply carries the existing lease release evidence through successful readback and uncertain outcomes. The uncertain result explicitly forbids automatic retry and does not convert a lease release into an operation effect receipt. Existing advisory policy revision, site binding, administrator and OAuth checks remain intact. The in-memory fixture exercises remote apply, CAS, stale revision, audit, site profile and denied production cases.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this technical source review grants no new permission, production approval or live acceptance.",
+      "execution_note": "PHP 8.5.12 network-disabled isolated VPS fixture at ffcac96850994351f263a1de1fdbe587790c1dd7, receipt(s) f6fc75ac5fe94944b76f7c2f2bea2c4e, exit 0. Exact source and regression blobs verified unchanged at 41f8c30a1cb0def58321c4b22e3c2e6339970cb5. Live database/provider and full CI acceptance remain outstanding."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
+      "source_blob_sha": "eb23c1f988313cfb924a7a8896d79b3fe28d360f",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+      ],
+      "owner_role": "Repository technical source reviewer; CI-only assessment",
+      "review_rationale": "The exact prior grant inventory, active verified permit, actor enrollment, current identity, release and transport evidence remain prerequisites. Per-ability contract hashes and unconstrained v1 grant membership constrain selective reconciliation; changed, removed, constrained or intentionally revoked grants are not inferred to be reusable. The direct fixture covers member deltas, selective worklists, native grant reuse, preflight, consumed baselines, discovery failures and breakglass exclusion.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this technical source review grants no new permission, production approval or live acceptance.",
+      "execution_note": "PHP 8.5.12 network-disabled isolated VPS fixture at ffcac96850994351f263a1de1fdbe587790c1dd7, receipt(s) 7fba1183d9ca45ea97dd24fbdf93216d, exit 0. Exact source and regression blobs verified unchanged at 41f8c30a1cb0def58321c4b22e3c2e6339970cb5. Live database/provider and full CI acceptance remain outstanding."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skills-admin-ui.php",
+      "source_blob_sha": "60e3b9bafe83dd7adb798ac100e3936e165b2bc3",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-source-skills-parity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skills-workspace-readiness-runtime.php"
+      ],
+      "owner_role": "Repository technical source reviewer; CI-only assessment",
+      "review_rationale": "The existing administrator-only render_page delegates external source configuration add/remove and display to the existing provider rather than introducing another handler or granting execution rights. The parity test checks source delegation and independent read/authoring/coverage semantics, and workspace fixture exercises independent runtime states. These fixtures do not claim browser interaction or live provider mutation verification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this technical source review grants no new permission, production approval or live acceptance.",
+      "execution_note": "PHP 8.5.12 network-disabled isolated VPS fixture at ffcac96850994351f263a1de1fdbe587790c1dd7, receipt(s) a9af427917084066876ce828c5eb6d39, b72d25f00d344cf58942b8d1703afbec, exit 0. Exact source and regression blobs verified unchanged at 41f8c30a1cb0def58321c4b22e3c2e6339970cb5. Live database/provider and full CI acceptance remain outstanding."
     }
   ],
   "code_change_rules": {
