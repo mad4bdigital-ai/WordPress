@@ -66,6 +66,7 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
         $graph_digest = hash_init('sha256');
         $published_digest_documents = 0;
         $listing_coverage = [];
+        $document_assets = [];
         $published_types = [];
         $invalid_documents = 0;
         do {
@@ -88,6 +89,8 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
                     $type=(string)$row['post_type'];
                     $published_types[$type]=($published_types[$type]??0)+1;
                     self::listing_inventory($tree,$listing_coverage);
+                    $document_assets[(int)$row['ID']]=self::document_asset_inputs($tree);
+
 
                 }
                 ++$counts['documents'];
@@ -123,8 +126,7 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
                 }
                 $css = array_values( array_filter( $css, 'is_string' ) );
                 $js = array_values( array_filter( $js, 'is_string' ) );
-                if ( $css || $js ) $assets[ $name ] = [ 'css' => array_slice( $css, 0, 20 ),
-                    'js' => array_slice( $js, 0, 20 ) ];
+                $assets[ $name ] = [ 'css' => array_values(array_unique($css)), 'js' => array_values(array_unique($js)) ];
             }
         }
         $cache_exclusions = self::cache_exclusion_inventory();
@@ -163,6 +165,8 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
             'widget_types' => array_slice( $widget_types, 0, 35, true ),
             'queried_builder_references' => count( $query_refs ),
             'asset_dependencies_by_widget' => array_slice( $assets, 0, 50, true ),
+            'document_asset_dependencies' => self::asset_dependency_inventory($document_assets,$assets,$unknown_widgets,$truncated),
+
             'available_systems' => [
                 'elementor' => class_exists( '\Elementor\Plugin' ),
                 'jetengine' => class_exists( '\Jet_Engine\Modules\Dynamic_Visibility\Module' ),
@@ -280,6 +284,51 @@ final class MAD4B_SCP_Adaptive_Presentation_Discovery {
                 if(is_array($node['elements']??null)&&$node['elements'])$pending[]=$node['elements'];
             }
         }
+    }
+
+    /** Stored positive dependencies only: runtime conditions and enqueue hooks are not simulated. */
+    public static function document_asset_inputs(array $nodes): array {
+        $widgets=[];$refs=[];$pending=[$nodes];
+        while($pending){
+            foreach(array_pop($pending) as $n){
+                if(!is_array($n))continue;
+                $type=(string)($n['widgetType']??'');
+                $settings=is_array($n['settings']??null)?$n['settings']:[];
+                if($type!=='')$widgets[$type]=true;
+                $candidates=[];
+                if($type==='template')$candidates['template']=$settings['template_id']??0;
+                if($type==='global')$candidates['global']=$n['templateID']??0;
+                if($type==='jet-listing-grid')$candidates['listing']=$settings['lisitng_id']??0;
+                foreach($candidates as $kind=>$id)if(is_scalar($id)&&ctype_digit((string)$id)&&(int)$id>0)$refs[$kind.':'.(int)$id]=true;
+                if(is_array($n['elements']??null)&&$n['elements'])$pending[]=$n['elements'];
+            }
+        }
+        $w=array_keys($widgets);$r=array_keys($refs);sort($w);sort($r);
+        return ['widgets'=>$w,'references'=>$r];
+    }
+    public static function asset_dependency_inventory(array $documents,array $assets,array $unknown,bool $partial): array {
+        ksort($documents,SORT_NUMERIC);
+        $unknown_types=[];
+        foreach($unknown as $name)$unknown_types[explode(':',$name,2)[0]]=true;
+        $out=[];$unresolved=0;
+        foreach($documents as $id=>$doc){
+            $css=[];$js=[];$missing=[];$refs=[];
+            foreach($doc['widgets'] as $type){
+                if(!array_key_exists($type,$assets)||isset($unknown_types[$type])){$missing[]=$type;continue;}
+                foreach($assets[$type]['css']??[] as $handle)$css[$handle]=true;
+                foreach($assets[$type]['js']??[] as $handle)$js[$handle]=true;
+            }
+            foreach($doc['references'] as $ref){
+                [$kind,$target]=explode(':',$ref,2);
+                if(!isset($documents[(int)$target]))$refs[]=$ref;
+            }
+            if($missing||$refs)++$unresolved;
+            $c=array_keys($css);$j=array_keys($js);sort($c);sort($j);
+            $out[$id]=['widgets'=>$doc['widgets'],'references'=>$doc['references'],'direct_css'=>$c,'direct_js'=>$j,'unresolved_widgets'=>$missing,'unresolved_references'=>$refs];
+        }
+        return ['scope'=>'stored_direct_positive_dependencies','documents'=>$out,'document_count'=>count($out),
+            'documents_with_unresolved_inputs'=>$unresolved,'source_scan_partial'=>$partial,
+            'runtime_enqueue_verified'=>false,'automatic_asset_removal'=>false];
     }
 
     private static function traverse( array $nodes, array &$counts, array &$widgets,
