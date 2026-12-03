@@ -32,9 +32,11 @@ $filename='navigation.'.substr(hash('sha256',$bytes),0,12).'.js';
 $legacy=$fixture.'/mu-plugins/mad4b-navigation-lazy-listings/'.$filename;
 $native=WP_PLUGIN_DIR.'/mad4b-platform/assets/navigation-lazy-listings/'.$filename;
 $loader=$fixture.'/mu-plugins/mad4b-navigation-lazy-listings.php';
-fixture_write($loader,file_get_contents($root.'/wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'));
-fixture_write($legacy,$bytes);
 $mode=$argv[1]??'legacy';
+if($mode!=='native-only'){
+ fixture_write($loader,file_get_contents($root.'/wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'));
+ fixture_write($legacy,$bytes);
+}
 if($mode!=='legacy'){
  $nativeOwner=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/navigation-lazy-listings.php';
  fixture_write($nativeOwner,file_get_contents($root.'/wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'));

@@ -62,8 +62,12 @@ that neither runtime references them. Their former hashes remain in Git history
 and in the historical `runtime-owner-closure-v1` evidence snapshot, which is
 not rewritten. The existing two other optimized assets are untouched.
 
-The active native header now loads a **content-addressed physical JS path**:
-`/wp-content/mu-plugins/mad4b-navigation-lazy-listings/navigation.<sha12>.js`.
+The canonical Platform owner loads a **content-addressed physical JS path**:
+`/wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/navigation.<sha12>.js`.
+The older MU immutable URL remains an explicit compatibility lane for
+installations not yet migrated. The browser smoke requires the native URL
+by default; `--allow-legacy` admits the exact historical immutable URL
+during transition. Both modes retain full SHA-256 response validation.
 The PHP loader checks the immutable file against the SHA-256 pinned at
 build time in the loader, so the new company release is self-contained (PHP
 loader plus its immutable JS) and does not depend on the old mutable asset. This avoids stale browser/CDN copies even though
@@ -74,10 +78,13 @@ for this deployment until the matching file is included. No CSS/image prefetch,
 extra initial network request, or modification of signed JetEngine lazy Ajax.
 
 `python3 ops/destination-demand-ranking/build-navigation-asset.py --check`
-verifies the canonical JS, immutable file and release catalog. Run the same
-script with `--write` only when the JS source is changed in the release: this
-updates its immutable file and pinned component paths and removes superseded
-immutable files in the dedicated source-owned asset directory. This is a
+verifies the native and compatibility assets and release catalog.
+Use `--native-check` for native-only validation and `--native-write` to
+build the Platform artifact and update its pin without generating MU files.
+While the separate legacy release is still supported, explicitly run
+`--write` after the native build to refresh its immutable file and pinned
+component paths. The legacy build removes superseded immutable files in
+its dedicated source-owned asset directory. This is a
 build-time action, never a visitor-side filesystem write. The test protects
 new company provisions, source-to-tenant sync and future live deploys. The
 historical static minifier is disabled for this JS until a properly rebuilt

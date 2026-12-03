@@ -13,6 +13,7 @@ BUILD=ROOT/'ops/destination-demand-ranking/build-navigation-asset.py'
 COMPONENT=ROOT/'ops/company-code-release-v1/catalog/mad4b-release-components.json'
 sys.path.insert(0,str(ROOT/'ops/company-code-release-v1'))
 import company_code_release as release
+from navigation_asset_acceptance import accepts_asset_url, classify_asset_url
 
 
 def main():
@@ -23,6 +24,19 @@ def main():
     assert native['code_sha256']==result['code_sha256']
     assert native['asset'].startswith('wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/')
     assert (ROOT/native['asset']).read_bytes()==(ROOT/result['asset']).read_bytes()
+    filename=Path(native['asset']).name
+    native_url='https://fixture.invalid/'+native['asset']
+    legacy_url='https://fixture.invalid/'+result['asset']
+    assert classify_asset_url(native_url,filename)=='native'
+    assert accepts_asset_url(native_url,filename)
+    assert classify_asset_url(legacy_url,filename)=='legacy'
+    assert not accepts_asset_url(legacy_url,filename)
+    assert accepts_asset_url(legacy_url,filename,allow_legacy=True)
+    for invalid in (None,'',native_url+'?v=1',native_url+'#anchor',
+                    native_url.replace(filename,'navigation.old.js'),
+                    'https://fixture.invalid/assets/'+filename):
+        assert not accepts_asset_url(invalid,filename,allow_legacy=True)
+
 
     manifest=json.loads(COMPONENT.read_text())
     entries=[x for x in manifest['components'] if x.get('id')==result['component']]
