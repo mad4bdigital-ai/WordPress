@@ -32109,6 +32109,26 @@
       "coverage_reuse_rationale": "Existing durable claim identity, database topology, transaction boundary and evidence controls remain binding.",
       "review_rationale": "The source adds a read-only pending claim observation without changing existing durable claim or retry paths. It requires admin context, exact scope/request/key/epoch, standalone transaction and verified writer, consistent bounded result and two equal row observations. No execution readiness or authority is inferred. The new fixture exercises 19 positive and denial cases.",
       "execution_note": "19 assertions passed locally on the extracted method (2137 bytes, matching FNV-1a c1990c37) under PHP 8.4.24; the full-class fixture and real database integration remain to be executed on exact head."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+      "source_blob_sha": "36971df09c2cfad38662b27cf655248968b20e7c",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01",
+        "RECOVERY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php"
+      ],
+      "owner_role": "Repository technical source review; isolated CI evidence only",
+      "review_rationale": "Optional status timestamps are read from the same observed lease record. Release retains exact owner and generation checks, bounded CAS deletion and separate absence observation; malformed and foreign records are preserved. Failed CAS does not attest release, and release evidence does not assert worker termination, verified operation effect or permission to retry. Evidence attachment preserves the primary error code and existing error data. The direct in-memory fixture covers exact release, malformed and foreign records, failed CAS, empty owner, absent record, timestamp shape and primary outcome preservation.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing automation, performance and recovery controls cover the original lease lifecycle and non-authorizing release evidence; no new authority is created.",
+      "execution_note": "PHP 8.5.12 isolated network-disabled container, clean detached HEAD 5596b305fb985dbb251b46d13493d98b4f097d52; source 36971df09c2cfad38662b27cf655248968b20e7c, regression 57ee84d947de0b245384c3913068916f3b2e7a9c, request aa3bd06c03b34aa38dd3222dd88d2ff4, exit 0. Both source and regression remain unchanged at 81f02369a87b3e305fe1e62fb73b0aca0ed2997d; real database and live acceptance remain unverified."
     }
   ],
   "code_change_rules": {
