@@ -115,3 +115,29 @@ $v=$c::scan($optionTag,$r,$optionManager);
 check(count($v['references'])===1&&$v['references'][0]['family']==='options_page'&&$v['references'][0]['local_id']==='7'&&$v['references'][0]['field_type']==='text','registered dynamic option tag uses same field definition contract');
 $v=$c::scan($optionTag,array_replace($r,['tags'=>[]]),$optionManager);
 check(!$v['references'],'unregistered option tag not interpreted');
+
+$GLOBALS['fixture_engine']->options_pages->data=new class {
+ public function get_raw(){
+  $field=[['name'=>'label','type'=>'text','object_type'=>'field']];
+  $rows=[];
+  foreach([
+    'grouped'=>['storage_type'=>'default'],
+    'prefixed'=>['storage_type'=>'separate','option_prefix'=>true],
+    'unprefixed'=>['storage_type'=>'separate','option_prefix'=>false],
+    'unknown'=>['storage_type'=>'external'],
+    'missing-prefix'=>['storage_type'=>'separate'],
+    'malformed'=>null
+  ] as $slug=>$args){
+   $rows[]=['id'=>count($rows)+1,'slug'=>$slug,'args'=>serialize($args),'meta_fields'=>serialize($field)];
+  }
+  return $rows;
+ }
+};
+$r=$c::registry();
+$expected=['grouped'=>'options_default','prefixed'=>'options_separate_prefixed','unprefixed'=>'options_separate_unprefixed','unknown'=>'unresolved','missing-prefix'=>'unresolved','malformed'=>'unresolved'];
+foreach($expected as $slug=>$mode){
+ $v=$c::scan('[jet_engine component=option page='.$slug.' field=label]',$r);
+ check(count($v['references'])===1&&($v['references'][0]['storage_mode_candidate']??null)===$mode&&($v['references'][0]['storage_verified']??true)===false,'saved storage mode candidate '.$slug);
+}
+$v=$c::scan('[jet_engine component=option page=grouped field=missing]',$r);
+check(($v['references'][0]['storage_mode_candidate']??null)==='unresolved','missing field cannot qualify storage candidate');

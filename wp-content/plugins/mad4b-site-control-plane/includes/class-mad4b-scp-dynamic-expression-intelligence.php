@@ -2,6 +2,15 @@
 if(!defined('ABSPATH'))exit;
 /** Observes saved expression grammar and registries. Never calls render, macro callbacks or condition checks. */
 final class MAD4B_SCP_Dynamic_Expression_Intelligence {
+    /** Classify saved storage configuration only; do not inspect option values. */
+    private static function option_storage_mode($args):string {
+        if(is_string($args))$args=@unserialize($args,['allowed_classes'=>false]);
+        if(!is_array($args))return 'unresolved';
+        $mode=$args['storage_type']??null;
+        if($mode==='default')return 'options_default';
+        if($mode!=='separate'||!is_bool($args['option_prefix']??null))return 'unresolved';
+        return $args['option_prefix']?'options_separate_prefixed':'options_separate_unprefixed';
+    }
     /** Read definition identities, not option values or rendered output. */
     private static function option_page_definitions():array {
         if(!function_exists('jet_engine'))return [];
@@ -10,7 +19,7 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
             if(!is_object($data)||!is_callable([$data,'get_raw']))return [];
             $rows=$data->get_raw();
             if(!is_array($rows))return [];
-            $ids=[];$slugCounts=[];$idCounts=[];$fields=[];
+            $ids=[];$slugCounts=[];$idCounts=[];$fields=[];$storage=[];
             foreach($rows as $row){
                 $slug=$row['slug']??null;$id=$row['id']??null;
                 if(!is_string($slug)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$slug)
@@ -30,11 +39,11 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
                     $types[$name]=$type;
                 }
                 foreach($types as $name=>$type)if($seen[$name]!==1)unset($types[$name]);
-                ksort($types,SORT_STRING);$fields[$id]=$types;
+                ksort($types,SORT_STRING);$fields[$id]=$types;$storage[$id]=self::option_storage_mode($row['args']??null);
 
             }
             foreach($ids as $slug=>$id)if($slugCounts[$slug]!==1||$idCounts[$id]!==1)unset($ids[$slug]);
-            ksort($ids,SORT_STRING);$fields=array_intersect_key($fields,array_fill_keys(array_values($ids),true));ksort($fields,SORT_STRING);return ['ids'=>$ids,'fields'=>$fields];
+            ksort($ids,SORT_STRING);$fields=array_intersect_key($fields,array_fill_keys(array_values($ids),true));ksort($fields,SORT_STRING);$storage=array_intersect_key($storage,$fields);ksort($storage,SORT_STRING);return ['ids'=>$ids,'fields'=>$fields,'storage'=>$storage];
         }catch(Throwable $e){return [];}
     }
     private static function option_shortcode_reference(string $tag,string $literal,array $registry):?array {
@@ -69,7 +78,9 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
         if(!is_string($id)||!preg_match('/^[1-9][0-9]*$/D',$id))return null;
         $type=$registry['option_page_fields'][$id][$parts[1]]??null;
         return ['id'=>$id,'field_name'=>$parts[1],'field_type'=>is_string($type)?$type:null,
-            'field_state'=>is_string($type)?'definition_matched':'unresolved'];
+            'field_state'=>is_string($type)?'definition_matched':'unresolved',
+            'storage_mode_candidate'=>is_string($type)?($registry['option_page_storage'][$id]??'unresolved'):'unresolved',
+            'storage_verified'=>false];
     }
     private static function record_option_reference(array &$out,?array $ref,array $path):void {
         if($ref===null){++$out['unresolved_reference_count'];return;}
@@ -90,7 +101,7 @@ final class MAD4B_SCP_Dynamic_Expression_Intelligence {
 		if(class_exists('Jet_Engine\\Modules\\Dynamic_Visibility\\Module',false))$conditions=array_keys(\Jet_Engine\Modules\Dynamic_Visibility\Module::instance()->conditions->get_conditions_for_options());
 		sort($tags);sort($macros);sort($conditions);
         $optionDefinitions=self::option_page_definitions();
-		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args,'shortcodes'=>$shortcodes,'option_page_ids'=>$optionDefinitions['ids']??[],'option_page_fields'=>$optionDefinitions['fields']??[]);
+		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args,'shortcodes'=>$shortcodes,'option_page_ids'=>$optionDefinitions['ids']??[],'option_page_fields'=>$optionDefinitions['fields']??[],'option_page_storage'=>$optionDefinitions['storage']??[]);
 	}
 	private static function reference(array &$out,$family,$id,$path){
 		if((is_int($id)||is_string($id))&&preg_match('/^[1-9][0-9]*$/D',(string)$id))$out['references'][]=array('family'=>$family,'local_id'=>(string)$id,'path'=>$path,'state'=>'literal_reference_candidate');
