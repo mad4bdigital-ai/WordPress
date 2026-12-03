@@ -153,7 +153,11 @@ assert "'gated'" in runtime
 assert "plugin_activation" in runtime
 assert "automatic_bounded_retry" in runtime
 assert "mad4b_runtime_convergence_busy" in runtime
-assert "return false !== $next && (int) $next >= $minimum;" in runtime
+# The creation delay must not slide the existing event's absolute barrier.
+assert "$barrier = max( absint( $not_before ), self::maintenance_not_before() );" in runtime
+assert "$minimum = max( time() + 5, $barrier );" in runtime
+assert "if ( false !== $next && (int) $next >= $barrier ) return true;" in runtime
+assert "return false !== $next && (int) $next >= $barrier;" in runtime
 assert "MAD4B_SCP_Runtime_Convergence::mark_activation_pending();" in plugin
 assert "if ( 'blocked' === $state ) return;" not in runtime
 
