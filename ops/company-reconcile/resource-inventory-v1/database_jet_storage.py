@@ -59,26 +59,53 @@ def runtime_index(snapshot):
                                      'object_slug':row['object_slug'],'observation_kind':row['observation_kind']})
     return out
 
+def relation_storage_drift(snapshot, runtime):
+    """Compare local declarations against already observed physical runtime links."""
+    configured=collections.defaultdict(list)
+    for row in snapshot['definitions']:
+        if row['family']=='relation':
+            configured[row['local_definition_id']].append(set(row['tables']))
+    observed=collections.defaultdict(set)
+    for table,links in runtime.items():
+        for link in links:
+            if link['family']=='relation':
+                observed[link['local_definition_id']].add(table)
+    conflicts=[]
+    for ident,tables in sorted(observed.items()):
+        declarations=configured.get(ident,[])
+        if len(declarations)==1 and not tables<=declarations[0]:
+            conflicts.append({'local_definition_id':ident,
+                'declared_tables':sorted(declarations[0]),'runtime_physical_tables':sorted(tables),
+                'state':'LOCAL_RELATION_STORAGE_CONTRACT_DRIFT'})
+    return conflicts
+
 def review(c,s,t):
     if (c.get('contract')!='mad4b.database.structural-census-comparison.v1'
         or c.get('authorizing') is not False or c.get('mutation_performed') is not False
         or c['source_site_uuid']!=s['site_uuid'] or any(c['target_'+k]!=t[k] for k in ('site_uuid','origin','environment'))):
         raise ValueError('CENSUS_IDENTITY_MISMATCH')
     a,b=index(s),index(t);ra,rb=runtime_index(s),runtime_index(t);rows=[]
+    drift={'source':relation_storage_drift(s,ra),'target':relation_storage_drift(t,rb)}
+    drift_tables={table for conflicts in drift.values() for row in conflicts
+                  for table in row['declared_tables']+row['runtime_physical_tables']}
+    census_tables={x['table'] for x in c['tables']}
     for x in c['tables']:
         name=x['table'];left=a.get(name,[]);right=b.get(name,[])
         rl,rr=ra.get(name,[]),rb.get(name,[])
-        if not left and not right and not rl and not rr:continue
+        if not left and not right and not rl and not rr and name not in drift_tables:continue
         # Shared relation tables intentionally have multiple local definitions.
         ambiguous=any(len(v)>1 and not all(q['shared_storage'] for q in v) for v in (left,right))
         rows.append({'table':name,'source_links':left,'target_links':right,'source_runtime_links':rl,'target_runtime_links':rr,
             'state':'PRESERVE_TARGET_ONLY' if x['state']=='PRESERVE_TARGET_ONLY' else
+                    'LOCAL_RELATION_STORAGE_CONTRACT_DRIFT' if name in drift_tables else
                     'AMBIGUOUS_LOCAL_STORAGE_REVIEW' if ambiguous else 'LOCAL_STORAGE_LINK_OBSERVED',
             'runtime_binding_observed':bool(rl or rr),
             'cross_site_relation_identity_verified':False,'migration_eligible':False})
     return {'contract':'mad4b.database.jet-storage-review.v1','source_sha256':digest(s),
             'target_sha256':digest(t),'census_sha256':digest(c),'tables':rows,
-            'runtime_tables_outside_census':{'source':sorted(set(ra)-{x['table'] for x in c['tables']}),'target':sorted(set(rb)-{x['table'] for x in c['tables']})},
+            'runtime_tables_outside_census':{'source':sorted(set(ra)-census_tables),'target':sorted(set(rb)-census_tables)},
+            'configuration_tables_outside_census':{'source':sorted(set(a)-census_tables),'target':sorted(set(b)-census_tables)},
+            'local_relation_storage_drift':drift,
             'authorizing':False,'mutation_performed':False}
 
 def main():

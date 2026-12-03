@@ -37,3 +37,28 @@ class StorageTests(unittest.TestCase):
     def test_runtime_links_require_reviewed_rules(self):
         self.s['runtime_observation']={'state':'REGISTERED_OBJECTS_OBSERVED'}
         with self.assertRaises(ValueError):j.runtime_index(self.s)
+
+    def test_local_relation_runtime_drift_is_not_cross_site_identity(self):
+        self.s['definitions']=[self.row(42)]
+        self.s.update(reviewed_source_rules_match=True,plugin_active=True,runtime_observation={
+            'state':'REGISTERED_OBJECTS_OBSERVED','relation_storage':[{
+                'local_definition_id':42,'observation_kind':'registered_relation_db_object','tables':[
+                    {'role':'db','table':'jet_rel_42','physical_table_observed':True},
+                    {'role':'meta_db','table':'jet_rel_42_meta','physical_table_observed':True}]}]})
+        result=j.review(self.c,self.s,self.t)
+        self.assertEqual(result['tables'][0]['state'],'LOCAL_RELATION_STORAGE_CONTRACT_DRIFT')
+        self.assertEqual(result['local_relation_storage_drift']['source'][0]['local_definition_id'],42)
+        self.assertEqual(result['local_relation_storage_drift']['target'],[])
+        self.assertEqual(result['runtime_tables_outside_census']['source'],['jet_rel_42','jet_rel_42_meta'])
+        self.assertFalse(result['tables'][0]['migration_eligible'])
+        self.s['runtime_observation']['relation_storage'][0]['tables'][0]['physical_table_observed']=False
+        self.s['runtime_observation']['relation_storage'][0]['tables'][1]['physical_table_observed']=False
+        self.assertEqual(j.review(self.c,self.s,self.t)['local_relation_storage_drift']['source'],[])
+
+    def test_configuration_physical_links_outside_census_are_retained(self):
+        self.s['definitions']=[self.row(1)]
+        self.c['tables']=[]
+        result=j.review(self.c,self.s,self.t)
+        self.assertEqual(result['configuration_tables_outside_census']['source'],['jet_rel_default'])
+        self.assertEqual(result['tables'],[])
+        self.assertFalse(result['authorizing'])

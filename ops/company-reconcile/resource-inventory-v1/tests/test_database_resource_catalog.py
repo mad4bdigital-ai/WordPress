@@ -31,3 +31,11 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(row['signals'],['INSTALLED_TABLE_NAME_TOKEN'])
         self.assertFalse(row['owner_verified'])
         self.assertFalse(row['migration_eligible'])
+
+    def test_local_storage_drift_survives_catalog_projection(self):
+        self.j['tables'][0].update(state='LOCAL_RELATION_STORAGE_CONTRACT_DRIFT',target_links=[])
+        row=catalog(self.c,{'jet':self.j})['tables'][0]
+        self.assertEqual(row['state'],'EVIDENCE_REVIEW_REQUIRED')
+        self.assertIn('LOCAL_RELATION_STORAGE_CONTRACT_DRIFT',row['review_reasons'])
+        self.assertFalse(row['owner_verified'])
+        self.assertFalse(row['migration_eligible'])
