@@ -3,14 +3,19 @@ name: MAD4B CI Comment Status
 on:
   issue_comment:
     types: [created]
+  pull_request:
+    paths:
+      - ".github/workflows/mad4b-ci-comment-status.yml"
+      - "tools/test_ci_comment_status.py"
 
-permissions:
-  actions: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   status:
-    if: github.event.issue.pull_request && github.event.comment.user.type == 'User' && github.event.comment.body == '/ci status'
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type == 'User' && github.event.comment.body == '/ci status'
+    permissions:
+      actions: read
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
@@ -56,12 +61,16 @@ jobs:
                   return
               runs = api('/actions/runs?' + urlencode({'event':'pull_request','head_sha':head,'per_page':100}))
               latest = {}
+              unbound = 0
               for run in runs['workflow_runs']:
                   if (run.get('head_sha') != head or run.get('event') != 'pull_request'
                           or (run.get('head_repository') or {}).get('id') != event['repository']['id']
                           or run.get('head_branch') != pr['head']['ref']): continue
                   links = run.get('pull_requests') or []
-                  if links and not any(p.get('number') == number for p in links): continue
+                  if not links:
+                      unbound += 1
+                      continue
+                  if not any(p.get('number') == number for p in links): continue
                   wid, rid = run['workflow_id'], run['id']
                   if type(wid) is not int or type(rid) is not int or wid < 1 or rid < 1: continue
                   if wid not in latest or rid > latest[wid]['id']: latest[wid] = run
@@ -73,6 +82,7 @@ jobs:
               lines = ['### CI status (observed, not a release verdict)', 'Head: `' + head + '`',
                        'Workflow count: ' + str(len(latest))]
               lines += ['- ' + state + ': ' + str(n) for state, n in sorted(counts.items())]
+              if unbound: lines.append('Excluded runs without explicit PR association: ' + str(unbound))
               if runs.get('total_count', 0) > 100: lines.append('Partial results: only the first 100 runs were read.')
               failed = sorted(r['id'] for r in latest.values() if r.get('conclusion') == 'failure')
               lines += ['- Failed run: https://github.com/' + repo + '/actions/runs/' + str(rid) for rid in failed]
@@ -83,3 +93,16 @@ jobs:
 
           main()
           PY
+
+  contract-tests:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test comment status contract without network
+        run: python3 -B tools/test_ci_comment_status.py
