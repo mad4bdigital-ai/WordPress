@@ -59,6 +59,10 @@ jobs:
           set -euo pipefail
           python3 tools/test_verify_repository_owner_attestation.py
 
+      - name: Verify CI run admission diagnostics contract
+        shell: bash
+        run: python3 -B tools/test_ci_run_admission.py
+
       - name: Verify baseline-owned feature boundary contract
         shell: bash
         run: |

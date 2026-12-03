@@ -1024,6 +1024,12 @@ jobs:
                   },
                   'narrow_release_evidence_paths': sorted(release_evidence_paths),
                   'runtime_patterns': sorted(runtime_patterns),
+                  'startup_diagnostic_workflow_jobs': {
+                      **critical_workflow_guard_jobs,
+                      '.github/workflows/mad4b-repository-governance.yml': [
+                          'Repository governance policy',
+                      ],
+                  },
                   'critical_job_evidence_source': 'github_actions_runs_jobs_api',
               }, indent=2, sort_keys=True) + '\n',
               encoding='utf-8',
@@ -1035,6 +1041,8 @@ jobs:
               'required_checks': required,
           }, indent=2))
           PY
+          # Reset the advisory wait-stop snapshot before collecting this invocation.
+          rm -f /tmp/mad4b-ci-startup-wait-stop.json
           # 330 x 10s provides a bounded ~55-minute wait (plus GitHub API time).
           # Never turn pending/failed checks into a PASS: verdict emission stays fail-closed.
           for attempt in $(seq 1 330); do
@@ -1047,9 +1055,14 @@ jobs:
             set +e
             python3 - /tmp/mad4b-critical-checks.txt /tmp/checks-1.json /tmp/checks-2.json <<'PY'
           import json,sys
+          from pathlib import Path
+          from tools.capture_exact_head_action_jobs import release_startup_diagnostics
+          with open('/tmp/mad4b-release-verdict-scope.json',encoding='utf-8') as scope_file:
+              startup_map=json.load(scope_file).get('startup_diagnostic_workflow_jobs',{})
           required=[x.strip() for x in open(sys.argv[1],encoding='utf-8') if x.strip()]
+          reports=[json.load(open(path,encoding='utf-8')) for path in sys.argv[2:]]
           runs=[]
-          for path in sys.argv[2:]: runs.extend(json.load(open(path,encoding='utf-8')).get('check_runs',[]))
+          for report in reports: runs.extend(report.get('check_runs',[]))
           latest={}
           for row in sorted(runs,key=lambda x:int(x.get('id',0))): latest[row.get('name','')]=row
           failed=[]; pending=[]
@@ -1060,6 +1073,14 @@ jobs:
                   continue
               if row.get('conclusion')!='success':
                   failed.append((name,row.get('conclusion')))
+          startup_diagnostics=release_startup_diagnostics(reports[0],pending,startup_map)
+          blockers=startup_diagnostics['required_startup_blockers']
+          if blockers:
+              Path('/tmp/mad4b-ci-startup-wait-stop.json').write_text(
+                  json.dumps(startup_diagnostics,sort_keys=True)+'\n',encoding='utf-8')
+              print('critical startup blockers:',json.dumps(blockers,sort_keys=True))
+              # Leave the wait loop; final verdict independently re-reads evidence.
+              raise SystemExit(1)
           if pending:
               print('critical pending:',len(pending),pending[:5])
               if failed:
@@ -1210,9 +1231,10 @@ jobs:
                   'target_policy_sha256':transition_status.get('target_policy_sha256',''),
                   'target_template_sha256':transition_status.get('target_template_sha256',''),
               })
+          reports=[json.load(open(path,encoding='utf-8')) for path in sys.argv[3:5]]
           runs=[]
-          for path in sys.argv[3:5]:
-              runs.extend(json.load(open(path,encoding='utf-8')).get('check_runs',[]))
+          for report in reports:
+              runs.extend(report.get('check_runs',[]))
           latest={}
           for row in sorted(runs,key=lambda x:int(x.get('id',0))):
               latest[row.get('name','')]=row
@@ -1427,8 +1449,33 @@ jobs:
                   hub_artifact_error=str(exc)
                   hub_artifact={'verified':False,'reason':hub_artifact_error}
 
+          # Reporting only: do not feed either snapshot into merge/release predicates.
+          from tools.capture_exact_head_action_jobs import release_startup_diagnostics
+          current_startup_diagnostics=release_startup_diagnostics(
+              reports[0],
+              [name for name,value in critical.items() if value['status']!='completed'],
+              scope.get('startup_diagnostic_workflow_jobs',{}),
+          )
+          startup_wait_stop=None
+          startup_wait_path=Path('/tmp/mad4b-ci-startup-wait-stop.json')
+          if startup_wait_path.is_file():
+              try:
+                  candidate=json.loads(startup_wait_path.read_text(encoding='utf-8'))
+                  if (isinstance(candidate,dict)
+                      and candidate.get('contract')=='mad4b.release-startup-diagnostics.v1'
+                      and candidate.get('observation_only') is True
+                      and candidate.get('release_authorized') is False):
+                      startup_wait_stop=candidate
+              except (OSError,ValueError):
+                  pass
+
           verdict={
               'contract':'mad4b.repository-release-verdict.v1',
+              'ci_startup_diagnostics':{
+                  'wait_stop_observation':startup_wait_stop,
+                  'final_observation':current_startup_diagnostics,
+                  'affects_release_authority':False,
+              },
               'scope_contract':scope.get('contract'),
               'source_commit_sha':os.environ['SOURCE_SHA'],
               'critical_checks':critical,
