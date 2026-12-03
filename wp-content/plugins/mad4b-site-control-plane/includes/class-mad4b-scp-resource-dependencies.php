@@ -838,6 +838,27 @@ final class MAD4B_SCP_Resource_Dependencies {
         $keys=array_keys($keys);sort($keys,SORT_STRING);
         return self::inspect_internal([],null,null,array_slice($keys,0,32));
     }
+    /** Validate the complete second native definition observation before deriving edges.
+     * This is provider-read consistency, not a database transaction snapshot. */
+    private static function validate_definition_observation(string $family,array $nodes,$rows){
+        $expected=[];
+        foreach($nodes as $key=>$node){
+            if(($node['family']??null)===$family)$expected[$key]=$node['definition_sha256']??null;
+        }
+        $seen=[];
+        if(!is_array($rows)&&!($rows instanceof Traversable))
+            return new WP_Error('dependency_snapshot_changed','Native definition observation unavailable.');
+        foreach($rows as $row){
+            if(!is_array($row)||!isset($row['id'])||(!is_int($row['id'])&&!is_string($row['id']))||(string)$row['id']==='')
+                return new WP_Error('dependency_snapshot_changed','Native definition identity changed during observation.');
+            $key=$family.':'.$row['id'];
+            if(!isset($expected[$key])||isset($seen[$key])||$expected[$key]!==hash('sha256',serialize($row)))
+                return new WP_Error('dependency_snapshot_changed','Native definition membership or content changed during observation.');
+            $seen[$key]=$row;
+        }
+        if(count($seen)!==count($expected))return new WP_Error('dependency_snapshot_changed','Native definition disappeared during observation.');
+        return array_values($seen);
+    }
     private static function inspect_internal(array $input,?array $declarations,$metaKey=null,?array $resourceRoots=null,bool $referenceReview=false) {
 		if($metaKey!==null&&!is_string($metaKey)&&!is_array($metaKey))throw new TypeError("Meta key must be a string, array or null");
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
@@ -862,10 +883,13 @@ final class MAD4B_SCP_Resource_Dependencies {
 		if ( function_exists( 'jet_engine' ) ) {
 			$j = jet_engine();
 			foreach ( array( 'post_type'=>'cpt', 'taxonomy'=>'taxonomies', 'meta_box'=>'meta_boxes', 'options_page'=>'options_pages', 'relation'=>'relations' ) as $family=>$prop ) {
-				$d = $j->$prop->data ?? null; if ( ! $d || ! isset( $coverage[$family] ) ) continue;
-				foreach ( $d->get_raw() as $r ) {
-					$key = $family . ':' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
-					if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Definition changed during observation.' );
+				if ( ! isset( $coverage[$family] ) ) continue;
+				$d = $j->$prop->data ?? null;
+				if ( ! is_object($d) || ! is_callable([$d,'get_raw']) ) return new WP_Error('dependency_snapshot_changed','Native definition provider unavailable.');
+				$observed=self::validate_definition_observation($family,$nodes,$d->get_raw());
+				if(is_wp_error($observed))return $observed;
+				foreach ( $observed as $r ) {
+					$key = $family . ':' . $r['id'];
 					$fields = self::decoded( $r['meta_fields'] ?? array() );
 					if ( is_array( $fields ) ) self::fields( $edges, $key, $fields );
 					$args = self::decoded( $r['args'] ?? array() );
@@ -881,9 +905,12 @@ final class MAD4B_SCP_Resource_Dependencies {
 		}
 		if ( isset( $coverage['query'] ) && class_exists( '\\Jet_Engine\\Query_Builder\\Manager', false ) ) {
 			$q = \Jet_Engine\Query_Builder\Manager::instance();
-			foreach ( $q->data->get_raw() as $r ) {
-				$key = 'query:' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
-				if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Query changed during observation.' );
+			$d=$q->data??null;
+			if(!is_object($d)||!is_callable([$d,'get_raw']))return new WP_Error('dependency_snapshot_changed','Native query provider unavailable.');
+			$observed=self::validate_definition_observation('query',$nodes,$d->get_raw());
+			if(is_wp_error($observed))return $observed;
+			foreach ( $observed as $r ) {
+				$key = 'query:' . $r['id'];
 				if($metaKey!==null){
 					require_once __DIR__.'/class-mad4b-scp-query-cache-dependencies.php';
 					$item=MAD4B_SCP_Query_Cache_Dependencies::project($r,$expression_registry);
@@ -914,10 +941,11 @@ final class MAD4B_SCP_Resource_Dependencies {
 		foreach ( array( 'content_type'=>'Jet_Engine\\Modules\\Custom_Content_Types\\Module', 'data_store'=>'Jet_Engine\\Modules\\Data_Stores\\Module' ) as $family=>$class ) {
 			if ( ! isset( $coverage[$family] ) || ! class_exists( $class, false ) ) continue;
 			$m = $class::instance(); $d = 'content_type' === $family ? ( $m->manager->data ?? null ) : ( $m->data ?? null );
-			if ( ! $d ) continue;
-			foreach ( $d->get_raw() as $r ) {
-				$key = $family . ':' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
-				if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Module resource changed during observation.' );
+			if(!is_object($d)||!is_callable([$d,'get_raw']))return new WP_Error('dependency_snapshot_changed','Native module provider unavailable.');
+			$observed=self::validate_definition_observation($family,$nodes,$d->get_raw());
+			if(is_wp_error($observed))return $observed;
+			foreach ( $observed as $r ) {
+				$key = $family . ':' . $r['id'];
 				$a = self::decoded( $r['args'] ?? array() );
 				if ( 'content_type' === $family ) {
 					$f = self::decoded( $r['meta_fields'] ?? array() );

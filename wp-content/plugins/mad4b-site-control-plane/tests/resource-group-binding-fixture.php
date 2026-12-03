@@ -701,6 +701,25 @@ $expected=array('post_type:'.$cpts['fixture_tours'],'post_type:'.$cpts['fixture_
 foreach($queries as $id)$expected[]='query:'.$id;sort($expected,SORT_STRING);
 $found=false;foreach($g['cyclic_group_plans'] as $cycle)if($cycle['members']===$expected&&$cycle['hypothetical_base_order']['ordered_count']===6)$found=true;
 check($found,'final graph retains all six cyclic resources');
+$definitionValidator=new ReflectionMethod(MAD4B_SCP_Resource_Dependencies::class,'validate_definition_observation');
+$definitionValidator->setAccessible(true);
+$nativeDefinitions=array_values($m->data->get_raw());
+$nativeNodes=[];
+foreach($nativeDefinitions as $row)$nativeNodes['query:'.$row['id']]=['family'=>'query','definition_sha256'=>hash('sha256',serialize($row))];
+check(count($nativeDefinitions)>1,'native definition drift fixture has multiple resources');
+check($definitionValidator->invoke(null,'query',$nativeNodes,$nativeDefinitions)===$nativeDefinitions,'complete native definition observation accepted');
+check($definitionValidator->invoke(null,'query',$nativeNodes,array_reverse($nativeDefinitions))===array_reverse($nativeDefinitions),'definition order does not invalidate membership');
+$appeared=$nativeDefinitions;$new=$nativeDefinitions[0];$new['id']='999999999';$appeared[]=$new;
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$appeared)),'new native definition rejected');
+$disappeared=$nativeDefinitions;array_pop($disappeared);
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$disappeared)),'missing native definition rejected');
+$duplicate=$nativeDefinitions;$duplicate[]=$duplicate[0];
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$duplicate)),'duplicate native definition rejected');
+$changed=$nativeDefinitions;$changed[0]['fixture_changed']=true;
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$changed)),'changed native definition rejected');
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,null)),'unavailable native definition observation rejected');
+check($definitionValidator->invoke(null,'query',[],[])===[],'empty native family remains valid');
+
 $reviewProjection=MAD4B_SCP_Resource_Dependencies::reference_review_observation(['snapshot_sha256'=>$g['snapshot_sha256']]);
 check(!is_wp_error($reviewProjection)&&$reviewProjection['snapshot_sha256']===$g['snapshot_sha256'],'reference projection shares exact graph digest');
 check($reviewProjection['unresolved_references']===$g['unresolved_references']&&!$reviewProjection['authorizing'],'reference projection preserves unresolved edges and nonauthorizing status');
