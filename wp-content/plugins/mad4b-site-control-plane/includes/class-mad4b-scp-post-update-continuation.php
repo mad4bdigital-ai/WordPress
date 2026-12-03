@@ -198,7 +198,8 @@ final class MAD4B_SCP_Post_Update_Continuation {
 	 * Persist exact previously approved grants, never inferred from an ability
 	 * catalog. This sealed snapshot is prepared BEFORE package replacement.
 	 */
-	private static function approved_grant_pairs( array $snapshot ) {
+	private static function approved_grant_pairs( array $snapshot, &$reusable = null ) {
+		$reusable = array();
 		if ( ! class_exists( 'MAD4B_SCP_Agent_Registry' ) ) return new WP_Error( 'mad4b_baseline_registry_unavailable', 'Grant registry unavailable.' );
 		$agent = MAD4B_SCP_Agent_Registry::get_agent_by_public_id( (string) ( $snapshot['agent_public_id'] ?? '' ) );
 		if ( is_wp_error( $agent ) || ! is_array( $agent ) || empty( $agent['id'] ) )
@@ -214,6 +215,10 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			$key = implode( "\0", $pair );
 			if ( isset( $seen[$key] ) ) return new WP_Error( 'mad4b_baseline_duplicate_grant', 'Duplicate grants cannot enter the approved baseline.' );
 			$seen[$key] = true; $pairs[] = $pair;
+			// The native grant creator uses v1 with empty resource constraints.
+			// Never interpret missing metadata or a constrained grant as equivalent.
+			if ( 'v1' === ( $row['resource_schema_version'] ?? null ) && is_string( $row['resource_constraints'] ?? null )
+				&& '[]' === trim( $row['resource_constraints'] ) ) $reusable[] = $pair;
 		}
 		usort( $pairs, static function ( $a, $b ) { return strcmp( implode( "\0", $a ), implode( "\0", $b ) ); } );
 		if ( count( array_filter( $pairs, static function ( $p ) { return 'mad4b-write' === $p['server_id']; } ) )
@@ -226,16 +231,39 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$baseline = get_option( self::BASELINE_OPTION, array() );
 		if ( ! self::baseline_valid( $baseline ) || ! isset( $baseline['approved_grants'] ) || ! is_array( $baseline['approved_grants'] ) ) return array();
 		$permit = self::read_permit();
-		if ( ! is_array( $permit ) || ! self::integrity_valid( $permit )
+		if ( ! self::permit_active( $permit ) || ! self::integrity_valid( $permit )
+			|| ! in_array( $permit['state'] ?? '', array( 'exact_readback_verified', 'pending_convergence' ), true )
 			|| ! isset( $permit['target_identity'], $permit['previous_binding'] )
 			|| ! is_array( $permit['target_identity'] ) || ! is_array( $permit['previous_binding'] )
 			|| ! self::identity_matches( $permit['previous_binding'], $baseline['previous_binding'] )
 			|| ! self::identity_matches( $permit['target_identity'], self::current_identity() )
 			|| ! self::continuation_release_valid( $permit ) ) return array();
+		$actor = $baseline['actor'] ?? array();
+		$user_id = (int) ( $actor['wp_user_id'] ?? 0 );
+		$user = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( empty( $actor['oauth_attribution_complete'] ) || $actor !== ( $permit['actor'] ?? null )
+			|| ! $user || ! user_can( $user, 'manage_options' ) || ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id )
+			|| self::breakglass_enabled() || ! MAD4B_SCP_Site_Profile::write_enabled() ) return array();
+		$old_members = $baseline['write_contract_members'] ?? null;
+		$reuse = $baseline['unconstrained_grant_members'] ?? null;
+		if ( ! is_array( $old_members ) || ! is_array( $reuse ) || '' === self::write_contract_fingerprint( $live_members ) ) return array();
+		$transport = self::transport_snapshot();
+		if ( empty( $transport['inventory_ready'] ) || empty( $baseline['transport_snapshot']['fingerprint'] )
+			|| ! hash_equals( $baseline['transport_snapshot']['fingerprint'], $transport['fingerprint'] ) ) return array();
+		$eligible_pairs = array();
+		foreach ( $reuse as $pair ) {
+			if ( ! is_array( $pair ) || ! in_array( $pair, $baseline['approved_grants'], true ) ) return array();
+			$name = $pair['ability'];
+			// Transport contracts are not covered by the write-member digest.
+			// Until exact transport-member evidence exists, do not recreate them.
+			if ( 'mad4b-write' !== $pair['server_id'] || ! isset( $old_members[$name], $live_members[$name] )
+				|| ! hash_equals( $old_members[$name], $live_members[$name] ) ) continue;
+			$eligible_pairs[] = $pair;
+		}
 		return array(
 			'seal_verified' => true, 'captured_before_update' => true,
 			'audit_verified' => true,
-			'approved_grants' => $baseline['approved_grants'],
+			'approved_grants' => $eligible_pairs,
 			'site_uuid' => (string) ( $baseline['site']['site_uuid'] ?? '' ),
 			'profile_digest' => (string) ( $baseline['site']['profile_digest'] ?? '' ),
 			'agent_public_id' => (string) ( $baseline['write_snapshot']['agent_public_id'] ?? '' ),
@@ -292,9 +320,9 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( empty( $actor['oauth_attribution_complete'] ) ) return new WP_Error( 'mad4b_authority_baseline_actor_missing', 'Previously verified OAuth attribution is required; it cannot be inferred from an admin login.' );
 		$actor_user = get_userdata( (int) $actor['wp_user_id'] );
 		if ( ! $actor_user || ! user_can( $actor_user, 'manage_options' ) || ! MAD4B_SCP_Site_Profile::user_is_enrolled( (int) $actor['wp_user_id'] ) ) return new WP_Error( 'mad4b_authority_baseline_actor_revoked', 'The observed actor must still have enrolled administrator authority.' );
-		$approved_grants = self::approved_grant_pairs( $snapshot );
+		$approved_grants = self::approved_grant_pairs( $snapshot, $reusable_grants );
 		if ( is_wp_error( $approved_grants ) ) return $approved_grants;
-		$baseline = array( 'contract' => self::BASELINE_CONTRACT, 'approved_grants' => $approved_grants,
+		$baseline = array( 'contract' => self::BASELINE_CONTRACT, 'approved_grants' => $approved_grants, 'unconstrained_grant_members' => $reusable_grants,
 			'site' => array( 'site_uuid' => strtolower( MAD4B_SCP_Site_Profile::site_uuid() ), 'origin' => untrailingslashit( MAD4B_SCP_Site_Profile::current_origin() ), 'environment' => 'staging', 'profile_revision' => MAD4B_SCP_Site_Profile::revision(), 'profile_digest' => MAD4B_SCP_Site_Profile::profile_digest() ),
 			'actor' => $actor, 'previous_binding' => self::bounded_binding( $binding ), 'write_snapshot' => $snapshot, 'transport_snapshot' => $transport,
 			'write_contract_fingerprint' => $contracts, 'write_contract_members' => $contract_members, 'captured_at' => time(), 'expires_at' => time() + self::BASELINE_TTL, 'authorizing' => false );
