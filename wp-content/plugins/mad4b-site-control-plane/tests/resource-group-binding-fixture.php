@@ -2055,4 +2055,47 @@ $missing=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['relatio
 check(!is_wp_error($missing)&&in_array('relation_seed_missing',$missing['blockers'],true)&&!$missing['consumers'],'missing relation seed does not invent consumers');
 if(!class_exists('WP_CLI')){class WP_CLI {}}
 require '/package/tests/cache-event-contract-runtime.php';
+// The codec and private generation participant do not authorize a source write.
+$genCodec=MAD4B_Cache_Generation_Identity_V1::class;
+$genOwner=MAD4B_Cache_Lifecycle_V1::class;
+$genGuard=MAD4B_SCP_Database_Transaction_Guard::class;
+check($genCodec::option_name(123)==='mad4b_cache_resource_generation_v1_post_meta_123','existing post generation identity unchanged');
+check($genCodec::option_name(123,'term_meta')!==$genCodec::option_name(123),'post and term generation isolated');
+check($genCodec::option_name('alloptions','options')!==$genCodec::option_name('notoptions','options'),'shared option scopes distinct');
+check($genCodec::option_name('mad4b_cache_lifecycle_routes_v1','options')===null&&$genCodec::option_name('mad4b_cache_resource_generation_v1_post_meta_123','options')===null,'recursive ledger and generation keys refused');
+check($genCodec::key(123,'term_meta',str_repeat('a',64))!==$genCodec::key(123,'post_meta',str_repeat('a',64))&&$genCodec::key(123,'term_meta','invalid')===null,'namespace codec exact and group isolated');
+$deps=[['group'=>'term_meta','key'=>123,'scope'=>'native_metadata_object'],['group'=>'options','key'=>'alloptions','scope'=>'shared_bucket'],['group'=>'options','key'=>'notoptions','scope'=>'shared_bucket'],['group'=>'options','key'=>'fixture_generation_probe','scope'=>'individual_option'],['group'=>'options','key'=>'alloptions','scope'=>'shared_bucket'],['group'=>'post_meta','key'=>123,'scope'=>'native_metadata_object']];
+$projection=$genOwner::preview_object_dependencies($deps);
+check(count($projection['objects'])===5&&$projection['rejected']===0&&!$projection['authorizing']&&!$projection['persist_qualified'],'typed dependencies deduplicate shared buckets without write grant');
+check($projection===$genOwner::preview_object_dependencies(array_reverse($deps)),'dependency projection stable across event order');
+check($genOwner::preview_object_dependencies([['group'=>'options','key'=>'alloptions','scope'=>'individual_option']])['rejected']===1,'incorrect option scope rejected');
+check($genOwner::preview_object_dependencies(array_fill(0,201,$deps[0]))['truncated'],'oversized dependency projection explicitly truncated');
+$genCapture=new ReflectionMethod($genOwner,'capture_owned_metadata_generation');
+$genAdvance=new ReflectionMethod($genOwner,'advance_owned_generation');
+$optCapture=new ReflectionMethod($genOwner,'capture_owned_option_generations');
+$optAdvance=new ReflectionMethod($genOwner,'advance_owned_option_generations');
+$termProbe=987654321;
+$optProbe='fixture_generation_probe';
+$physicalGen=static fn($name)=>$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$name));
+$termName=$genCodec::option_name($termProbe,'term_meta');
+$optNames=array_map(static fn($k)=>$genCodec::option_name($k,'options'),['alloptions','notoptions',$optProbe]);
+check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_ABSENT','uninitialized term head observed without mutation');
+check($optCapture->invoke(null,[],$optProbe)===null,'private participant refuses missing owned lease');
+foreach(['rollback','commit'] as $genMode){
+ $genLease=$genGuard::begin('fixture_generation_identity',['outbox'],true);
+ check(is_array($genLease),'native generation lease '.$genMode);
+ try{
+  $termHead=$genCapture->invoke(null,$genLease,$termProbe,'term_meta');
+  $optHeads=$optCapture->invoke(null,$genLease,$optProbe);
+  check($termHead['head']['state']==='HEAD_ABSENT'&&count($optHeads)===3,'capture term and three option scopes '.$genMode);
+  check($genAdvance->invoke(null,$genLease,$termProbe,$termHead['connection_id'],$termHead,'term_meta'),'advance term within owned transaction '.$genMode);
+  check($optAdvance->invoke(null,$genLease,$optProbe,$optHeads),'advance three option scopes within owned transaction '.$genMode);
+  check(!$optAdvance->invoke(null,$genLease,$optProbe,$optHeads),'stale option preimage refused '.$genMode);
+  check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_UNAVAILABLE','observer refuses caller transaction '.$genMode);
+  check($genGuard::$genMode($genLease)===true,'native generation transaction '.$genMode);
+ }finally{if($genGuard::lease_is_current($genLease))$genGuard::rollback($genLease);}
+ $values=array_map($physicalGen,$optNames);
+ if($genMode==='rollback')check($physicalGen($termName)===null&&$values===[null,null,null],'rollback removes every generation head');
+ else check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_OBSERVED'&&count(array_unique($values))===3&&!in_array(null,$values,true),'commit persists distinct typed generation heads');
+}
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
