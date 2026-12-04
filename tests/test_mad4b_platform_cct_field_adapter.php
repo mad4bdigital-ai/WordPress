@@ -48,6 +48,9 @@ namespace {
     function get_post_type_object($slug){return $slug==='tours-and-activities'?(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Tour']]:null;}
     function get_taxonomy($slug){return null;}
     function get_post_type($id){return (int)$id===100?'tours-and-activities':null;}
+    function get_post_meta($id,$key,$single=false){if((int)$id!==100)return '';if($key==='supplier_mode')return 'external';if($key==='supplier_id')return $GLOBALS['fixture_assigned_supplier']??'';return '';}
+    function sanitize_key($value){return strtolower(preg_replace('/[^a-z0-9_-]/','',(string)$value));}
+    function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
     function wp_get_object_terms($id,$taxonomy,$args=[]){return [];}
     function get_post_status($id){return (int)$id===201?'inherit':null;}
     function home_url($path='/'){return 'https://fixture.example'.$path;}
@@ -66,7 +69,7 @@ namespace {
     class FixtureRelationManager {public function get_active_relations(){return [44=>new FixtureRelation()];}}
     class FixtureJetEngine {public $relations;public function __construct(){$this->relations=new FixtureRelationManager();}}
     function jet_engine(){return new FixtureJetEngine();}
-    class MAD4B_Package_Company_Supplier_V1 {public static function resolve($tour,$stage=[],$binding=[]){$id=$GLOBALS['fixture_supplier_authority']??'';return ['identity_resolved'=>$id!=='','supplier_mode'=>'external','supplier_id'=>$id,'tenant'=>home_url('/')];}}
+    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-package-company-self-supplier-v1.php';
     function add_action($hook,$callback,$priority=10,$args=1){return true;}
     function add_filter($hook,$callback,$priority=10,$args=1){return true;}
     require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-field-mapping-discovery-v1.php';
@@ -141,13 +144,13 @@ namespace {
       throw new RuntimeException('UNASSIGNED_SUPPLIER_EVIDENCE_WAS_ACCEPTED');
     $unassignedKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
     if($unassignedKey!==null)throw new RuntimeException('REGISTERED_KEY_BYPASSED_LIVE_SUPPLIER_ASSIGNMENT');
-    $GLOBALS['fixture_supplier_authority']='supplier-verified-id';
+    $GLOBALS['fixture_assigned_supplier']='supplier-verified-id';
     $assignedKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
     if(!is_array($assignedKey)||($assignedKey['key_id']??null)!=='supplier-key-01')throw new RuntimeException('ASSIGNED_SUPPLIER_KEY_NOT_RESOLVED');
-    $GLOBALS['fixture_supplier_authority']='another-supplier-id';
+    $GLOBALS['fixture_assigned_supplier']='another-supplier-id';
     $wrongAssignmentKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
     if($wrongAssignmentKey!==null)throw new RuntimeException('DOCUMENT_KEY_RESOLVED_FOR_DIFFERENT_LIVE_SUPPLIER');
-    $GLOBALS['fixture_supplier_authority']='supplier-verified-id';
+    $GLOBALS['fixture_assigned_supplier']='supplier-verified-id';
     $trustedEvidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
     if(($trustedEvidence['evidence_verified']??false)!==true||($trustedEvidence['validity_scope_verified']??false)!==true
       ||($trustedEvidence['qualified']??true)!==false||($trustedEvidence['cost_receipt_qualified']??true)!==false
