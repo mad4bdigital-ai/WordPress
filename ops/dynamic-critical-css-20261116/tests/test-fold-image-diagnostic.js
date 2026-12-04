@@ -19,6 +19,7 @@ const native = {
 };
 const candidate = {
  lcpUrl: hero,
+ lcpEndMs: 8180.3,
  positions: [[below, 'below'], [previouslyVisible, 'below'], [unknown, 'below'], [font, 'below'],
   [protectedInCandidate, 'protected'], [preload, 'below'], [hero, 'below']],
  overlap: [below, previouslyVisible, protectedInCandidate, unknown, font, preload, hero].map(image => ({
@@ -26,12 +27,17 @@ const candidate = {
  })),
 };
 const kinds = new Map(candidate.overlap.map(row => [row.url, row.url === font ? 'font' : 'image']));
-assert.deepEqual(buildImagePlan(native, candidate, kinds), {hero, images: [below]});
+assert.deepEqual(buildImagePlan(native, candidate, kinds), {hero, images: [below], fallbackMs: 8181});
 assert.equal(buildImagePlan(native, {...candidate, lcpUrl: url('other.webp')}, kinds), null);
 assert.equal(buildImagePlan(native, candidate, new Map()), null);
 
-async function checkRouting() {
+async function checkRouting(releaseFromViewport=false) {
  const page = new EventEmitter();
+ page.exposeBinding = async (name, listener) => {
+  assert.equal(name, '__mad4bReleaseFoldImages');
+  page.releaseFromViewport = listener;
+ };
+ page.addInitScript = async callback => assert.equal(typeof callback, 'function');
  page.route = async (matches, handler) => {
   assert(matches(new URL(below)));
   assert(!matches(new URL(hero)));
@@ -48,7 +54,8 @@ async function checkRouting() {
  assert.deepEqual(requests, ['font']);
  page.emit('requestfinished', {url: () => url('other.webp')});
  assert.deepEqual(requests, ['font']);
- page.emit('requestfinished', {url: () => hero});
+ if (releaseFromViewport) page.releaseFromViewport();
+ else page.emit('requestfinished', {url: () => hero});
  await imageRequest;
  assert.deepEqual(requests, ['font', 'image']);
  assert(metrics.maxWaitMs < 4500);
@@ -96,5 +103,5 @@ async function checkBrowser() {
  }
 }
 
-checkRouting().then(checkBrowser).then(()=>console.log('PASS fold images protect visible assets, unclassified assets, and fonts'))
+checkRouting().then(()=>checkRouting(true)).then(checkBrowser).then(()=>console.log('PASS fold images protect visible assets, unclassified assets, and fonts'))
  .catch(error=>{console.error(error);process.exitCode=1});

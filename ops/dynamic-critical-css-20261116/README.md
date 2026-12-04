@@ -25,8 +25,9 @@ LCP. It compares the native page and the qualified CSS at the same desktop
 viewport, then tries postponing only images observed below the fold in both.
 JetEngine card styles also supply background ownership while native lazy
 styles mask the computed image. The browser preserves font requests and
-measures visible typography. Reports
-include the control and the optional trial under a diagnostic contract.
+measures visible typography. Held images resume when the hero request settles
+or the viewport moves. A fallback deadline uses the control hero timing.
+Reports include the control and the optional trial under a diagnostic contract.
 
 
 Both companies have the native option mad4b_perf_critical_css_v1=on.

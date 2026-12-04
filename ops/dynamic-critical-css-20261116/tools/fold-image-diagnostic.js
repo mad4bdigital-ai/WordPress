@@ -101,7 +101,7 @@ function inspectFold() {
   entry.name !== lcpUrl && entry.startTime < lcpResource.responseEnd &&
   entry.responseEnd > lcpResource.startTime
  ).map(entry => ({url: entry.name, initiator: entry.initiatorType, encodedBytes: entry.encodedBodySize || 0})) : [];
- return {positions: [...positions], text, lcpUrl, overlap};
+ return {positions: [...positions], text, lcpUrl, lcpEndMs: lcpResource?.responseEnd, overlap};
 }
 
 function buildImagePlan(native, candidate, requestKinds) {
@@ -114,23 +114,41 @@ function buildImagePlan(native, candidate, requestKinds) {
       requestKinds.get(url) === 'image' && nativePositions.get(url) === 'below' &&
       candidatePositions.get(url) === 'below') images.add(url);
  }
- return images.size ? {hero: candidate.lcpUrl, images: [...images]} : null;
+ if (!images.size) return null;
+ // The unmodified comparison provides a viewport-specific upper wait.
+ // Usually the hero finishes much earlier once background requests wait.
+ const fallbackMs = Number.isFinite(candidate.lcpEndMs)
+  ? Math.max(4500, Math.ceil(candidate.lcpEndMs)) : 4500;
+ return {hero: candidate.lcpUrl, images: [...images], fallbackMs};
 }
 
 async function deferImages(page, plan) {
- const metrics = {waited: 0, release: {}, maxWaitMs: 0};
+ const metrics = {waited: 0, release: {}, maxWaitMs: 0, fallbackMs: plan?.fallbackMs ?? 4500};
  if (!plan) return metrics;
  const urls = new Set(plan.images);
  let release;
  const ready = new Promise(resolve => { release = resolve; });
  page.on('requestfinished', request => { if (request.url() === plan.hero) release('hero_finished'); });
  page.on('requestfailed', request => { if (request.url() === plan.hero) release('hero_failed'); });
+ await page.exposeBinding('__mad4bReleaseFoldImages', () => release('viewport_moved'));
+ await page.addInitScript(() => {
+  const [left, top] = [window.scrollX, window.scrollY];
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  const releaseIfMoved = () => {
+   if (window.scrollX !== left || window.scrollY !== top ||
+       window.innerWidth !== width || window.innerHeight !== height) {
+    window.__mad4bReleaseFoldImages().catch(() => {});
+   }
+  };
+  window.addEventListener('scroll', releaseIfMoved, {passive: true});
+  window.addEventListener('resize', releaseIfMoved, {passive: true});
+ });
  await page.route(url => urls.has(url.href), async route => {
   if (route.request().resourceType() !== 'image') return route.continue();
   const start = Date.now();
   let timer;
   const reason = await Promise.race([ready, new Promise(resolve => {
-   timer = setTimeout(() => resolve('timeout'), 4500);
+   timer = setTimeout(() => resolve('timeout'), metrics.fallbackMs);
   })]);
   clearTimeout(timer);
   const waited = Date.now() - start;
