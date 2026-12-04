@@ -5,6 +5,7 @@ set -euo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SITE="$1"
+MODE=${2:-mobile}
 ROOT=/opt/mad4b-company-provisioning
 TOOLS="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 OUT="$ROOT/reports/dynamic-critical-css-20261116"
@@ -29,6 +30,18 @@ case "$SITE" in
    CSS_PRIORITY=low;CSS_PRELOAD=0;ADAPTIVE_MAX=0
    ;;
  *) echo 'INVALID_SITE: allowed source or wayfa' >&2; exit 2;;
+esac
+case "$MODE" in
+ desktop-plan)
+   docker exec "$PHP" wp --allow-root eval "$(sed '1d' "$TOOLS/tools/export-elementor-breakpoints.php")" \
+     | node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST"
+   exit
+   ;;
+ desktop-qa)
+   exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE"
+   ;;
+ mobile) ;;
+ *) echo 'INVALID_MODE: allowed mobile, desktop-plan or desktop-qa' >&2; exit 2;;
 esac
 mkdir -p "$OUT/$SITE"
 exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"

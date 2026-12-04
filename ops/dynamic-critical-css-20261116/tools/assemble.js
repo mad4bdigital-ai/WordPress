@@ -9,6 +9,9 @@ const device={
 }[index.contract];
 if(!device||(index.device!==undefined&&index.device!==device)||(device==='desktop'&&index.device!==device))
  throw Error('UNRECOGNIZED_CAPTURE_DEVICE');
+const {readPlan,sameWidths,assertPlan}=require('./desktop-breakpoint-plan');
+const viewportPlan=device==='desktop'?readPlan(out,index.host):null;
+if(viewportPlan)assertPlan(index.viewport_plan,viewportPlan);
 function unionRanges(ranges){
  ranges=ranges.filter(x=>Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);
  let r=[];for(const x of ranges){let p=r.at(-1);if(p&&x.start<=p.end){p.end=Math.max(p.end,x.end)}else r.push({start:x.start,end:x.end});}return r;
@@ -87,7 +90,7 @@ for(const row of index.scenarios){
 }
 for(const [key,rows]of Object.entries(groups)){
  const [lang,cssFile]=key.split('|');
- if(device==='desktop'&&(rows.length!==3||[1024,1280,1440].some(width=>!rows.some(row=>row.width===width)))){
+ if(viewportPlan&&!sameWidths(rows.map(row=>row.width),viewportPlan.widths)){
     errors.push({lang,cssFile,reason:'incomplete desktop viewport cohort'});continue;
  }
  const file=path.join(out,rows[0].css_text_file);
@@ -114,7 +117,7 @@ for(const [key,rows]of Object.entries(groups)){
  console.log('ASSEMBLE_OK',JSON.stringify({lang,widths:item.widths,sourceCss:item.css_file,criticalKiB:Math.round(item.critical_bytes/1024),hash:outHash.slice(0,12)}));
 }
 const manifest={contract:'mad4b.'+device+'-critical.candidates.v1',device,host:index.host,captured_at:index.at,
- ...(device==='desktop'?{publish_eligible:false}:{}),candidates,errors};
+ ...(viewportPlan?{publish_eligible:false,viewport_plan:viewportPlan}:{}),candidates,errors};
 fs.writeFileSync(path.join(out,'candidates.json'),JSON.stringify(manifest,null,2));
 console.log('ASSEMBLE_DONE',JSON.stringify({candidates:candidates.length,errors:errors.length}));
 if(errors.length)process.exitCode=2;
