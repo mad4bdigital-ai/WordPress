@@ -225,7 +225,7 @@ REGEX;
                     if(strlen($current)>262144){$sources['oversized_value']=true;continue;}
                     if(!preg_match('/(?:elementor-template|get_builder_content|do_shortcode)/i',$current))continue;
                     $hasPhpTag=(bool)preg_match('/<\\?(?:php|=)?/i',$current);
-                    $parseSource=$hasPhpTag?$current:"<?php\\n".$current;
+                    $parseSource=$hasPhpTag?$current:"<?php".chr(10).$current;
                     $parsed=MAD4B_SCP_Resource_Dependencies::parse_direct_template_invocations($parseSource);
                     $hash=hash('sha256',$current);
                     $seenShortcodes=[];
@@ -246,7 +246,7 @@ REGEX;
                             if($id===''||isset($seenShortcodes[$id]))continue;
                             $offset=(int)$match[0][1];
                             $sources['literal'][]=['method'=>'literal_elementor_template_shortcode',
-                                'line'=>substr_count(substr($current,0,$offset),"\\n")+1,'ordinal'=>$index+1,
+                                'line'=>substr_count(substr($current,0,$offset),chr(10))+1,'ordinal'=>$index+1,
                                 'argument_state'=>'literal_shortcode_template_id','template_id'=>(int)$id,
                                 'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
                         }
