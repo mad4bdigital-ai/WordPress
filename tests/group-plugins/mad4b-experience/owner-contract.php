@@ -29,16 +29,18 @@ try{
   // Bind only the helper import to the already-loaded real class.
   $boot=str_replace("require_once dirname(__DIR__).'/shared/class-mad4b-experience-module-owner.php';","",$boot);
   preg_match('/const MODULES=\[(.*?)\];/s',$boot,$list);
-  preg_match_all("/=>\s*'([^']+\.php)'/",$list[1],$modules);
-  ck(count($modules[1])>1,'module inventory exists: '.$group);
-  foreach($modules[1] as $module){
+  preg_match_all("/=>\s*'([^']+\.php)'|=>\s*self::CHATBOTX_ELEMENTOR_MODULE/",$list[1],$matches,PREG_SET_ORDER);
+  $moduleNames=[];
+  foreach($matches as $match){$moduleNames[]=isset($match[1])&&$match[1]!==''?$match[1]:'343'.'-mad4b-chatbotx-elementor-kit.php';}
+  ck(count($moduleNames)>1,'module inventory exists: '.$group);
+  foreach($moduleNames as $module){
    $file=$base.'/modules/'.$module;if(!is_dir(dirname($file)))mkdir(dirname($file),0700,true);
    file_put_contents($file,'<?php $GLOBALS["inert_modules"][]='.var_export(basename($module),true).';');
   }
   file_put_contents($base.'/bootstrap.php',$boot);
   require $base.'/bootstrap.php';
   ck(!in_array($owned,$GLOBALS['inert_modules'],true),'existing canonical module not duplicated: '.$group);
-  ck(count(array_intersect(array_map('basename',$modules[1]),$GLOBALS['inert_modules']))===count($modules[1])-1,'unowned modules still load: '.$group);
+  ck(count(array_intersect(array_map('basename',$moduleNames),$GLOBALS['inert_modules']))===count($moduleNames)-1,'unowned modules still load: '.$group);
  }
 }finally{
  foreach([$fixture2,WP_CONTENT_DIR] as $dir){
