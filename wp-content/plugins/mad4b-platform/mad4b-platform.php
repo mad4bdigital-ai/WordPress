@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.34
+ * Version: 0.2.35
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.34';
+ public const VERSION='0.2.35';
  public static function installed():bool {return true;}
 }
 
@@ -19,6 +19,7 @@ final class MAD4B_Platform_Modules_V1 {
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
 require_once __DIR__.'/includes/class-mad4b-cost-source-qualification-v1.php';
 require_once __DIR__.'/includes/class-mad4b-private-supplier-evidence-vault-v1.php';
+require_once __DIR__.'/includes/class-mad4b-supplier-document-trust-registry-v1.php';
 MAD4B_Cost_Source_Qualification_V1::boot();
 require_once __DIR__.'/includes/class-mad4b-jetengine-cct-field-discovery-adapter-v1.php';
 MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::boot();

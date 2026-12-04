@@ -21,6 +21,7 @@ namespace Jet_Engine\Modules\Custom_Content_Types {
                 ['name'=>'supplier_document','type'=>'text'],
                 ['name'=>'supplier_document_sha256','type'=>'text'],
                 ['name'=>'supplier_document_signature','type'=>'text'],
+                ['name'=>'supplier_document_key_id','type'=>'text'],
                 ['name'=>'supplier_identity','type'=>'text'],
                 ['name'=>'evidence_valid_from','type'=>'date'],
                 ['name'=>'evidence_valid_to','type'=>'date'],
@@ -42,7 +43,7 @@ namespace {
     function get_post_types($args=[],$output='objects'){return [];}
     function get_taxonomies($args=[],$output='objects'){return [];}
     function get_registered_meta_keys($type,$slug){return [];}
-    function apply_filters($hook,$value,...$args){if($hook==='mad4b/cost-source-evidence/verify-assigned-supplier')return MAD4B_Cost_Source_Qualification_V1::verifyAssignedSupplier($value,...$args);if($hook==='mad4b/cost-source-evidence/resolve-document-signing-key')return $GLOBALS['fixture_document_signing_key']??null;if($hook==='mad4b/cost-source-evidence/verify-private-storage')return MAD4B_Private_Supplier_Evidence_Vault_V1::verifyPrivateStorage($value,...$args);return $hook==='mad4b/field_mapping_discovery/contexts'?MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::contexts($value,...$args):($hook==='mad4b/field_mapping_discovery/schema_adapters'?MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::schemas($value,...$args):$value);}
+    function apply_filters($hook,$value,...$args){if($hook==='mad4b/cost-source-evidence/verify-assigned-supplier')return MAD4B_Cost_Source_Qualification_V1::verifyAssignedSupplier($value,...$args);if($hook==='mad4b/cost-source-evidence/resolve-document-signing-key')return MAD4B_Supplier_Document_Trust_Registry_V1::resolve($value,...$args);if($hook==='mad4b/cost-source-evidence/verify-private-storage')return MAD4B_Private_Supplier_Evidence_Vault_V1::verifyPrivateStorage($value,...$args);return $hook==='mad4b/field_mapping_discovery/contexts'?MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::contexts($value,...$args):($hook==='mad4b/field_mapping_discovery/schema_adapters'?MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::schemas($value,...$args):$value);}
     function current_user_can($cap,$id=null){return in_array($cap,['commerce_manage_pricing','edit_post','manage_options'],true);}
     function get_post_type_object($slug){return $slug==='tours-and-activities'?(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Tour']]:null;}
     function get_taxonomy($slug){return null;}
@@ -53,7 +54,11 @@ namespace {
     function wp_salt($scheme='auth'){return str_repeat('fixture-salt-',4);}
     function get_current_user_id(){return 7;}
     function register_rest_route(...$args){return true;}
-    function get_option($key,$default=[]){return $key==='mad4b_cost_source_registry_v1'?($GLOBALS['cost_mappings']??[]):$default;}
+    function get_option($key,$default=[]){if($key==='mad4b_cost_source_registry_v1')return $GLOBALS['cost_mappings']??[];if($key==='mad4b_supplier_document_signing_trust_v1')return $GLOBALS['supplier_trust_registry']??[];return $default;}
+    function update_option($key,$value,$autoload=null){$GLOBALS['supplier_trust_registry']=$value;return true;}
+    function set_transient($key,$value,$expiration){$GLOBALS['test_transients'][$key]=$value;return true;}
+    function get_transient($key){return $GLOBALS['test_transients'][$key]??false;}
+    function delete_transient($key){unset($GLOBALS['test_transients'][$key]);return true;}
     function wp_strip_all_tags($value){return strip_tags((string)$value);}
     function sanitize_text_field($value){return trim(strip_tags((string)$value));}
     function term_exists($id,$taxonomy){return false;}
@@ -84,7 +89,8 @@ namespace {
     define('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_ROOT',$privateRoot);
     define('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY',str_repeat('fixture-private-evidence-key-',4));
     require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-private-supplier-evidence-vault-v1.php';
-    $fieldMap=['amount'=>'supplier_amount','currency'=>'supplier_currency','document_ref'=>'supplier_document','document_sha256'=>'supplier_document_sha256','document_signature'=>'supplier_document_signature','supplier_ref'=>'supplier_identity','valid_from'=>'evidence_valid_from','valid_to'=>'evidence_valid_to','service_date'=>'service_date'];
+    require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-supplier-document-trust-registry-v1.php';
+    $fieldMap=['amount'=>'supplier_amount','currency'=>'supplier_currency','document_ref'=>'supplier_document','document_sha256'=>'supplier_document_sha256','document_signature'=>'supplier_document_signature','document_key_id'=>'supplier_document_key_id','supplier_ref'=>'supplier_identity','valid_from'=>'evidence_valid_from','valid_to'=>'evidence_valid_to','service_date'=>'service_date'];
     $mapping=MAD4B_Cost_Source_Registry_V1::validate([
       'kind'=>'cct','slug'=>'supplier-costs','amount_field'=>'supplier_amount','relation_field'=>'',
       'currency'=>'USD','basis'=>'per_guide_day','currency_field'=>'supplier_currency','basis_field'=>'',
@@ -104,16 +110,30 @@ namespace {
     $supplierSigningKey=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_RSA,'private_key_bits'=>2048]);
     if(!$supplierSigningKey||!openssl_pkey_export($supplierSigningKey,$supplierSigningPrivate))throw new RuntimeException('SUPPLIER_SIGNING_KEY_FIXTURE_FAILED');
     $supplierSigningDetails=openssl_pkey_get_details($supplierSigningKey);$supplierSigningPublic=$supplierSigningDetails['key']??'';
-    $GLOBALS['fixture_document_signing_key']=['contract'=>'mad4b.supplier-document-signing-key.v1','tenant'=>home_url('/'),
+    $enrollment=MAD4B_Supplier_Document_Trust_Registry_V1::issueChallenge([
       'supplier_ref'=>'supplier-verified-id','key_id'=>'supplier-key-01','issuer_ref'=>'fixture-issuer',
       'credential_ref'=>'fixture-supplier-credential-01','algorithm'=>'rsa-sha256','public_key_pem'=>$supplierSigningPublic,
-      'status'=>'active','revoked'=>false,'valid_from'=>'2026-01-01','valid_to'=>'2027-12-31','issuer_verified'=>true];
-    $signingEvidence=['evidence_ref'=>$documentRef,'document_sha256'=>$documentHash,'supplier_ref'=>'supplier-verified-id','valid_from'=>'2026-01-01','valid_to'=>'2027-12-31'];
+      'valid_from'=>'2026-01-01','valid_to'=>'2027-12-31'],7);
+    if(is_wp_error($enrollment))throw new RuntimeException('SUPPLIER_KEY_ENROLLMENT_CHALLENGE_FAILED: '.$enrollment->get_error_code());
+    $wrongEnrollment=MAD4B_Supplier_Document_Trust_Registry_V1::completeEnrollment($enrollment['nonce'],base64_encode(random_bytes(256)),MAD4B_Supplier_Document_Trust_Registry_V1::CONFIRMATION,7);
+    if(!is_wp_error($wrongEnrollment)||$wrongEnrollment->get_error_code()!=='supplier_key_proof_of_possession_failed')throw new RuntimeException('SUPPLIER_KEY_PROOF_OF_POSSESSION_NOT_ENFORCED');
+    // The failed PoP does not consume the challenge; issuer review is still separately mandatory.
+    openssl_sign($enrollment['message'],$enrollmentSignature,$supplierSigningPrivate,OPENSSL_ALGO_SHA256);
+    $missingHumanReview=MAD4B_Supplier_Document_Trust_Registry_V1::completeEnrollment($enrollment['nonce'],base64_encode($enrollmentSignature),'',7);
+    if(!is_wp_error($missingHumanReview)||$missingHumanReview->get_error_code()!=='supplier_key_enrollment_confirmation_required')throw new RuntimeException('OUT_OF_BAND_ISSUER_REVIEW_CONFIRMATION_NOT_REQUIRED');
+    $enrolled=MAD4B_Supplier_Document_Trust_Registry_V1::completeEnrollment($enrollment['nonce'],base64_encode($enrollmentSignature),MAD4B_Supplier_Document_Trust_Registry_V1::CONFIRMATION,7);
+    if(is_wp_error($enrolled)||($enrolled['proof_of_possession_verified']??false)!==true||($enrolled['status']??'')!=='active')throw new RuntimeException('SUPPLIER_KEY_ENROLLMENT_FAILED: '.(is_wp_error($enrolled)?$enrolled->get_error_code():'invalid_result'));
+    $replayEnrollment=MAD4B_Supplier_Document_Trust_Registry_V1::completeEnrollment($enrollment['nonce'],base64_encode($enrollmentSignature),MAD4B_Supplier_Document_Trust_Registry_V1::CONFIRMATION,7);
+    if(!is_wp_error($replayEnrollment)||$replayEnrollment->get_error_code()!=='supplier_key_enrollment_challenge_expired')throw new RuntimeException('SUPPLIER_KEY_ENROLLMENT_CHALLENGE_REPLAYED');
+    if((MAD4B_Supplier_Document_Trust_Registry_V1::status()['active_keys']??0)!==1)throw new RuntimeException('SUPPLIER_KEY_REGISTRY_STATUS_INVALID');
+    $publicRegistry=wp_json_encode(get_option(MAD4B_Supplier_Document_Trust_Registry_V1::OPTION,[]));
+    if(!is_string($publicRegistry)||strpos($publicRegistry,'PRIVATE KEY')!==false)throw new RuntimeException('SUPPLIER_PRIVATE_KEY_WAS_STORED_IN_WORDPRESS');
+    $signingEvidence=['evidence_ref'=>$documentRef,'document_sha256'=>$documentHash,'supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01','valid_from'=>'2026-01-01','valid_to'=>'2027-12-31'];
     $signingMessage=MAD4B_Cost_Source_Qualification_V1::supplierDocumentSignatureMessage($valueProof['source_identity'],$signingEvidence);
     if(!is_string($signingMessage)||!openssl_sign($signingMessage,$supplierSignature,$supplierSigningPrivate,OPENSSL_ALGO_SHA256))throw new RuntimeException('SUPPLIER_DOCUMENT_DETACHED_SIGNATURE_FIXTURE_FAILED');
     $documentSignature=base64_encode($supplierSignature);
     $evidenceCandidate=['entity_id'=>14,'owner_id'=>100,'owner_type'=>'tours-and-activities','row_key'=>null,'amount'=>'125.50','currency'=>'USD','basis'=>'per_guide_day','cost_role'=>'supplier_actual',
-      'document_ref'=>$documentRef,'document_sha256'=>$documentHash,'document_signature'=>$documentSignature,'supplier_ref'=>'supplier-verified-id',
+      'document_ref'=>$documentRef,'document_sha256'=>$documentHash,'document_signature'=>$documentSignature,'document_key_id'=>'supplier-key-01','supplier_ref'=>'supplier-verified-id',
       'valid_from'=>'2026-01-01','valid_to'=>'2027-12-31','service_date'=>'2027-06-15'];
     $untrustedEvidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
     if(($untrustedEvidence['evidence_bound']??false)!==true||($untrustedEvidence['evidence_verified']??true)!==false
@@ -126,23 +146,21 @@ namespace {
       ||($trustedEvidence['commercially_authorized']??true)!==false||($trustedEvidence['included_in_commercial_total']??true)!==false
       ||($trustedEvidence['document_integrity_verified']??false)!==true||($trustedEvidence['supplier_document_authenticity_verified']??false)!==true)
       throw new RuntimeException('VERIFIED_DOCUMENT_CROSSED_SIGNED_RECEIPT_BOUNDARY');
-    $GLOBALS['fixture_document_signing_key']['revoked']=true;
-    $revokedProof=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
-    if(($revokedProof['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('REVOKED_SUPPLIER_SIGNING_KEY_ACCEPTED');
-    $GLOBALS['fixture_document_signing_key']['revoked']=false;
-    $originalKeyRecord=$GLOBALS['fixture_document_signing_key'];
-    $GLOBALS['fixture_document_signing_key']['tenant']='https://other-tenant.example/';
-    $crossTenantProof=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
-    if(($crossTenantProof['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('CROSS_TENANT_DOCUMENT_SIGNING_KEY_ACCEPTED');
-    $GLOBALS['fixture_document_signing_key']=$originalKeyRecord;
-    $GLOBALS['fixture_document_signing_key']['supplier_ref']='different-supplier';
-    $wrongSupplierProof=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
-    if(($wrongSupplierProof['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('WRONG_SUPPLIER_DOCUMENT_SIGNING_KEY_ACCEPTED');
-    $GLOBALS['fixture_document_signing_key']=$originalKeyRecord;
-    $GLOBALS['fixture_document_signing_key']['valid_to']='2020-01-01';
-    $expiredKeyProof=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
-    if(($expiredKeyProof['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('EXPIRED_DOCUMENT_SIGNING_KEY_ACCEPTED');
-    $GLOBALS['fixture_document_signing_key']=$originalKeyRecord;
+    $datePending=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_diff_key($evidenceCandidate,['service_date'=>true]),$valueProof);
+    if(($datePending['evidence_verified']??false)!==true||($datePending['validity_scope_verified']??true)!==false
+      ||($datePending['admission_state']??'')!=='awaiting_service_date_context')throw new RuntimeException('FUTURE_SERVICE_DATE_ASSUMED_WITHOUT_CONTEXT');
+    $wrongKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','unknown-key',100,'tours-and-activities',$mapping,[],[]);
+    if($wrongKey!==null)throw new RuntimeException('UNKNOWN_SUPPLIER_KEY_ID_RESOLVED');
+    $wrongSupplierKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'different-supplier','supplier-key-01',100,'tours-and-activities',$mapping,[],[]);
+    if($wrongSupplierKey!==null)throw new RuntimeException('CROSS_SUPPLIER_KEY_RESOLVED');
+    $registrySlot=hash('sha256',home_url('/').'|supplier-verified-id|supplier-key-01');
+    $originalRegistry=$GLOBALS['supplier_trust_registry'];
+    $GLOBALS['supplier_trust_registry'][$registrySlot]['tenant']='https://another-tenant.example/';
+    if(MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,[],[])!==null)throw new RuntimeException('CROSS_TENANT_REGISTRY_RECORD_RESOLVED');
+    $GLOBALS['supplier_trust_registry']=$originalRegistry;
+    $GLOBALS['supplier_trust_registry'][$registrySlot]['valid_to']='2020-01-01';
+    if(MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,[],[])!==null)throw new RuntimeException('EXPIRED_REGISTRY_KEY_RESOLVED');
+    $GLOBALS['supplier_trust_registry']=$originalRegistry;
     $badSignature=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_replace($evidenceCandidate,['document_signature'=>base64_encode(random_bytes(64))]),$valueProof);
     if(($badSignature['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('INVALID_SUPPLIER_DOCUMENT_SIGNATURE_ACCEPTED');
     $commercialReceipt=['tour_id'=>100,'stage_key'=>'guide-source','kind'=>'daily_service','source_document_ref'=>$documentRef,
@@ -171,9 +189,6 @@ namespace {
     if(!MAD4B_Package_Cost_Receipt_Gate_V1::verifyCommercialApproval(false,$signingReceipt,$commercialBinding['context']))throw new RuntimeException('GENERIC_COST_COMMERCIAL_SIGNATURE_DID_NOT_VERIFY');
     $signedContextTamper=$commercialBinding['context'];$signedContextTamper['generic_cost_source_evidence']['mapping_key'].='-tampered';
     if(MAD4B_Package_Cost_Receipt_Gate_V1::verifyCommercialApproval(false,$signingReceipt,$signedContextTamper))throw new RuntimeException('GENERIC_COST_VAULT_BINDING_CHANGE_DID_NOT_INVALIDATE_SIGNATURE');
-    $datePending=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_diff_key($evidenceCandidate,['service_date'=>true]),$valueProof);
-    if(($datePending['evidence_verified']??false)!==true||($datePending['validity_scope_verified']??true)!==false
-      ||($datePending['admission_state']??'')!=='awaiting_service_date_context')throw new RuntimeException('FUTURE_SERVICE_DATE_ASSUMED_WITHOUT_CONTEXT');
     $unrelatedCandidate=array_replace($evidenceCandidate,['entity_id'=>15]);
     $unrelatedProof=MAD4B_Cost_Source_Qualification_V1::evaluate($mapping,['entity_id'=>15,'owner_id'=>100,'owner_type'=>'tours-and-activities','row_key'=>null,'amount'=>'125.50','currency'=>'USD','basis'=>'per_guide_day','cost_role'=>'supplier_actual']);
     $unrelatedSource=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$unrelatedCandidate,$unrelatedProof);
@@ -190,7 +205,7 @@ namespace {
     if(!is_wp_error($nested)||$nested->get_error_code()!=='cost_field_not_selectable')throw new RuntimeException('CCT_REPEATER_CHILD_MAPPED_AS_COLUMN');
     $GLOBALS['cost_mappings']=[MAD4B_Cost_Source_Registry_V1::mappingKey($mapping)=>$mapping];
     $factory=\Jet_Engine\Modules\Custom_Content_Types\Module::instance()->manager->get_content_types('supplier-costs');
-    $factory->db::$rows=[(object)['_ID'=>14,'supplier_amount'=>'125.50','supplier_currency'=>'USD','supplier_document'=>$documentRef,'supplier_document_sha256'=>$documentHash,'supplier_document_signature'=>$documentSignature,'supplier_identity'=>'supplier-verified-id','evidence_valid_from'=>'2026-01-01','evidence_valid_to'=>'2027-12-31','service_date'=>'2027-06-15']];
+    $factory->db::$rows=[(object)['_ID'=>14,'supplier_amount'=>'125.50','supplier_currency'=>'USD','supplier_document'=>$documentRef,'supplier_document_sha256'=>$documentHash,'supplier_document_signature'=>$documentSignature,'supplier_document_key_id'=>'supplier-key-01','supplier_identity'=>'supplier-verified-id','evidence_valid_from'=>'2026-01-01','evidence_valid_to'=>'2027-12-31','service_date'=>'2027-06-15']];
     $rows=MAD4B_Cost_Source_Registry_V1::rows(100,'tours-and-activities');
     if(count($rows)!==1||($rows[0]['status']??'')!=='reverify'||($rows[0]['value']['amount']??null)!=='125.50'||($rows[0]['value']['currency']??null)!=='USD'
       ||($rows[0]['value']['evidence']['evidence_verified']??false)!==true
@@ -198,6 +213,11 @@ namespace {
       ||($rows[0]['value']['cost_receipt_qualified']??true)!==false||($rows[0]['value']['commercially_authorized']??true)!==false
       ||($rows[0]['value']['included_in_commercial_total']??true)!==false||($rows[0]['value']['cost_role_classification']??'')!=='unverified')
       throw new RuntimeException('CCT_COST_ROW_READBACK_OR_AUTHORITY_BOUNDARY_FAILED: '.json_encode($rows));
+    $revoked=MAD4B_Supplier_Document_Trust_Registry_V1::revoke('supplier-verified-id','supplier-key-01','supplier credential withdrawn',7);
+    if(is_wp_error($revoked)||($revoked['revoked']??false)!==true||MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,[],[])!==null)
+      throw new RuntimeException('SUPPLIER_KEY_REVOCATION_FAILED');
+    $revokedEvidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
+    if(($revokedEvidence['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('REVOKED_KEY_DOCUMENT_SIGNATURE_STILL_ACCEPTED');
     $factory->db::$rows=[];
     $missingRows=MAD4B_Cost_Source_Registry_V1::rows(100,'tours-and-activities');
     if(count($missingRows)!==1||($missingRows[0]['status']??'')!=='missing'||($missingRows[0]['value']['issue']??'')!=='cct_row_unavailable')

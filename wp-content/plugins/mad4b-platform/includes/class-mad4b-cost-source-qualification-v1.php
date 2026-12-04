@@ -12,13 +12,13 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   foreach(['owner_id','owner_type','kind','slug','entity_id','mapping_key'] as $key){
    if(!isset($identity[$key])||(!is_string($identity[$key])&&!is_int($identity[$key])))return null;
   }
-  foreach(['evidence_ref','document_sha256','supplier_ref','valid_from','valid_to'] as $key)
+  foreach(['evidence_ref','document_sha256','supplier_ref','document_key_id','valid_from','valid_to'] as $key)
    if(!is_string($evidence[$key]??null)||$evidence[$key]==='')return null;
   $payload=['contract'=>'mad4b.supplier-document-signature.v1','tenant'=>home_url('/'),
    'owner'=>['id'=>$identity['owner_id'],'type'=>$identity['owner_type']],
    'source'=>['kind'=>$identity['kind'],'type'=>$identity['slug'],'id'=>$identity['entity_id'],'mapping_key'=>$identity['mapping_key']],
    'evidence'=>['ref'=>$evidence['evidence_ref'],'sha256'=>$evidence['document_sha256'],
-    'supplier_ref'=>$evidence['supplier_ref'],'valid_from'=>$evidence['valid_from'],'valid_to'=>$evidence['valid_to']]];
+    'supplier_ref'=>$evidence['supplier_ref'],'key_id'=>$evidence['document_key_id'],'valid_from'=>$evidence['valid_from'],'valid_to'=>$evidence['valid_to']]];
   $json=wp_json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
   return is_string($json)?"MAD4B-SUPPLIER-DOCUMENT-SIGNATURE-V1\n".$json:null;
  }
@@ -28,7 +28,7 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   if(!is_string($signatureB64)||strlen($signatureB64)>8192)return false;
   $signature=base64_decode($signatureB64,true);if(!is_string($signature)||strlen($signature)<32||strlen($signature)>1024)return false;
   $resolved=apply_filters('mad4b/cost-source-evidence/resolve-document-signing-key',null,
-   $evidence['supplier_ref']??null,$identity['owner_id']??null,$identity['owner_type']??null,$mapping,$identity,$evidence);
+   $evidence['supplier_ref']??null,$evidence['document_key_id']??null,$identity['owner_id']??null,$identity['owner_type']??null,$mapping,$identity,$evidence);
   if(!is_array($resolved))return false;
   $keys=['contract','tenant','supplier_ref','key_id','issuer_ref','credential_ref','algorithm','public_key_pem','status','revoked','valid_from','valid_to','issuer_verified'];
   $actual=array_keys($resolved);sort($actual,SORT_STRING);sort($keys,SORT_STRING);if($actual!==$keys)return false;
@@ -68,7 +68,7 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $valueQualification=$recomputed;$fields=$mapping['field_map']??[];
   $schema=MAD4B_Field_Mapping_Discovery_V1::discover((string)($mapping['kind']??''),(string)($mapping['slug']??''));
   if(is_wp_error($schema)||!hash_equals((string)($mapping['schema_fingerprint']??''),(string)($schema['schema_fingerprint']??''))||empty($schema['enumeration_complete']))return $fail('supplier_evidence_schema_changed');
-  $evidenceTypes=['document_ref'=>['choice','scalar'],'document_sha256'=>['choice','scalar'],'document_signature'=>['choice','scalar'],'supplier_ref'=>['choice','scalar'],'valid_from'=>['date'],'valid_to'=>['date']];
+  $evidenceTypes=['document_ref'=>['choice','scalar'],'document_sha256'=>['choice','scalar'],'document_signature'=>['choice','scalar'],'document_key_id'=>['choice','scalar'],'supplier_ref'=>['choice','scalar'],'valid_from'=>['date'],'valid_to'=>['date']];
   foreach($evidenceTypes as $semantic=>$allowedKinds){
    $path=$fields[$semantic]['path']??null;if(!is_string($path)||$path==='')return $fail('supplier_evidence_mapping_incomplete_'.$semantic);
    $definition=MAD4B_Field_Mapping_Discovery_V1::field($schema,$path);
@@ -125,8 +125,8 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $mime=$manifest['mime'];$size=$manifest['size'];$actual=$manifest['sha256'];
   $evidence=['evidence_ref'=>$ref,'document_sha256'=>$actual,'document_mime'=>$mime,'document_size'=>$size,
    'supplier_ref'=>trim($supplier),'valid_from'=>$from,'valid_to'=>$until,'service_date'=>$serviceDate,'service_date_covered'=>$dateCovered,'owner_id'=>$ownerId,'owner_type'=>$ownerType,'source_relation_verified'=>true,
-   'document_signature'=>$candidate['document_signature']??null,
-   'field_bindings'=>array_intersect_key(array_map(static fn($field)=>$field['path']??null,$fields),array_flip(['document_ref','document_sha256','document_signature','supplier_ref','valid_from','valid_to']))];
+   'document_signature'=>$candidate['document_signature']??null,'document_key_id'=>$candidate['document_key_id']??null,
+   'field_bindings'=>array_intersect_key(array_map(static fn($field)=>$field['path']??null,$fields),array_flip(['document_ref','document_sha256','document_signature','document_key_id','supplier_ref','valid_from','valid_to']))];
   $binding=hash('sha256',wp_json_encode(['contract'=>'mad4b.cost-source-evidence-binding.v1',
    'source_identity'=>$identity,'value_binding_sha256'=>$valueQualification['evidence_binding_sha256']??null,'evidence'=>$evidence],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
   $privacy=apply_filters('mad4b/cost-source-evidence/verify-private-storage',false,$ref,$identity,$evidence);
