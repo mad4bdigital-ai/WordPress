@@ -18,10 +18,18 @@ console.log('PASS source-backed layout comparison, missing and intended differen
 
 import {comparePageLayerStack} from './runtime-diagnostics.mjs';
 const layer=(key,role,position,z,context=['page-root'])=>({key,role,position,z_index:z,context_path:context,bounds:{left:0,top:0,right:200,bottom:100}});
-const stack=(layers,relations)=>({contract:'mad4b.page-layer-stack.v1',complete:true,page_key:'page:tour-single',layers,relations});
+const stack=(layers,relations)=>({contract:'mad4b.page-layer-stack.v1',complete:true,page_key:'page:tour-single',language:'es-ES',viewport:{width:400,height:900},layers,relations});
 const before=stack([layer('header','header','sticky','20'),layer('contents','sticky_navigation','sticky','30'),layer('content','content','relative','auto'),layer('booking','booking','sticky','40')],[{front:'header',back:'content'},{front:'contents',back:'content'},{front:'booking',back:'content'}]);
 const changedNumbers=stack([layer('header','header','sticky','9000'),layer('contents','sticky_navigation','sticky','99999'),layer('content','content','relative','auto'),layer('booking','booking','sticky','12000')],before.relations);
 assert.deepEqual(comparePageLayerStack(before,changedNumbers),[],'large local z-index values are allowed when page-wide stacking relationships remain intact');
+
+const wrongLocale={...changedNumbers,language:'en'};
+assert(comparePageLayerStack(before,wrongLocale).some(x=>x.status==='unknown'),'different WPML language cannot reuse a layer baseline');
+const wrongViewport={...changedNumbers,viewport:{width:1440,height:900}};
+assert(comparePageLayerStack(before,wrongViewport).some(x=>x.status==='unknown'),'different viewport cannot reuse a layer baseline');
+const roleChanged=stack(changedNumbers.layers.map(x=>x.key==='header'?{...x,role:'content'}:x),before.relations);
+assert(comparePageLayerStack(before,roleChanged).some(x=>x.kind==='page_stacking_context_changed'&&x.status==='failed'),'semantic priority owner role cannot silently change');
+
 const inverted=stack(changedNumbers.layers,[{front:'content',back:'contents'},{front:'header',back:'content'},{front:'booking',back:'content'}]);
 assert.deepEqual(comparePageLayerStack(before,inverted),[{component:'contents',kind:'page_layer_order_regression',status:'failed'}],'sticky layer inversion against page content is detected');
 const newContext=stack(changedNumbers.layers.map(x=>x.key==='contents'?{...x,context_path:['page-root','transformed-parent']}:x),before.relations);

@@ -44,5 +44,7 @@ Test the Settings Alignment dashboard, original JetEngine Options Pages tabs, Wo
 - If route identity differs, the baseline is incomplete/truncated, a consumer is unresolved, or hit-test order is ambiguous, report `UNKNOWN/HOLD`. Never convert missing page-wide evidence into PASS.
 - Verify overlapping and non-overlapping scroll states at all relevant breakpoints and locales, including real sticky activation and keyboard/pointer access to covered controls. Change only the original owning Elementor control and re-capture the entire page after native save/CSS regeneration.
 
+- The server-side Elementor write gate requires a fresh `initial_observation` for the same exact route, language, viewport, and every rendered Elementor document hash. Post-interaction evidence is not a pre-change baseline.
+
 ## Native Elementor template parity — mad4b.elementor-native-template-parity.v1
 For an Elementor content/layout change, verify the published original template on each affected WPML locale (not copied test templates). Assert one intended widget, preserved JetEngine listing surfaces, expected inherited visibility, correct translated text, compiled post CSS and computed style. Inspect desktop/mobile and RTL when supported. Distinguish HTML/CSS evidence from a real headless/browser result; if the browser crashes, leave visual/JavaScript acceptance UNVERIFIED. Do not create duplicate HTML/CSS renderers to force a test PASS.

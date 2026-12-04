@@ -27,4 +27,23 @@ for name in ("elementor-dynamic-content", "wordpress-change-safety", "wordpress-
     assert "stacking context" in skill.lower() and "sticky" in skill.lower()
 assert any(x.get("name") == "elementor-dynamic-content" and x.get("enabled") is False for x in manifest["skills"]), "Provider-level Elementor skill remains fail-closed by default"
 assert all(any(x.get("name") == name and x.get("enabled") is True for x in manifest["skills"]) for name in ("wordpress-change-safety", "wordpress-browser-acceptance")), "General change-safety and browser acceptance policies must remain active"
+adapter = (base / "includes" / "adapters" / "class-mad4b-scp-elementor-adapter.php").read_text()
+for method in ("plan_widget_settings", "update_widget_settings", "clone_subtree", "move_element", "delete_element"):
+    start = adapter.index("public function " + method + "(")
+    end = adapter.find("public function ", start + 1)
+    body = adapter[start:end if end >= 0 else len(adapter)]
+    assert "layer_stack_write_preflight" in body, f"{method} must be bound to full-page stacking evidence"
+assert "expected_layer_stack_sha256" in adapter and "elementor/inspect-page-layer-stack" in adapter
+for method in ("clone_subtree", "move_element", "delete_element"):
+    start = adapter.index("public function " + method + "(")
+    end = adapter.find("public function ", start + 1)
+    body = adapter[start:end if end >= 0 else len(adapter)]
+    assert "layer_stack_write_preflight" in body and ",true)" in body, f"{method} must always require the page-wide baseline"
+for method in ("update_widget_settings", "clone_subtree", "move_element", "delete_element"):
+    start = adapter.index("public function " + method + "(")
+    end = adapter.find("public function ", start + 1)
+    body = adapter[start:end if end >= 0 else len(adapter)]
+    assert "layer_stack_preflight" in body, f"{method} must return its non-authorizing baseline receipt"
+
+assert "9999" not in adapter and "z-index:9999" not in adapter.lower(), "No arbitrary z-index injection"
 print("PASS: common write path + three Skills + seed version")
