@@ -1,4 +1,5 @@
-"""Test desktop candidate scope without starting Chromium or publishing."""
+"""Test desktop candidate scope and pre-QA qualification without starting Chromium or publishing."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,18 +26,76 @@ def plan(profile,host=HOST):
 def assemble(directory, device, contract, widths, viewport_plan=None):
     source=''.join(f'.rule{i}{{color:#abcd}}\n' for i in range(1100))
     (directory/'source.css').write_text(source)
+    (directory/CSS).write_text(source)
+    source_sha=hashlib.sha256(source.encode()).hexdigest()
     (directory/'coverage.json').write_text(json.dumps([{'start':0,'end':len(source)}]))
     index={'contract':contract,'device':device,'host':HOST,'at':'test',
            'scenarios':[
                {'lang':'en','uri':'/','width':width,'css_file':CSS,'css_text_file':'source.css',
-                'ranges_file':'coverage.json','page_id':1,'dom_sha':'doc',
-                'source_sha':'source','source_bytes':len(source)}
+                'ranges_file':'coverage.json','page_id':1,'dom_sha':'d'*64,
+                'source_sha':source_sha,'source_bytes':len(source)}
                for width in widths
            ]}
     if viewport_plan is not None:index['viewport_plan']=viewport_plan
     (directory/'capture-index.json').write_text(json.dumps(index))
     return subprocess.run(['node',str(TOOLS/'assemble.js')],text=True,capture_output=True,check=False,
                           env={**os.environ,'MAD4B_OUTPUT':str(directory)})
+
+
+def qualify(directory):
+    return subprocess.run(['node',str(TOOLS/'candidate-qualification.js'),str(directory),HOST,str(directory)],
+                          text=True,capture_output=True,check=False)
+
+
+def check_qualification(directory, device):
+    receipt_file=directory/'qualification.json'
+    receipt_file.unlink(missing_ok=True)
+    manifest=(directory/'candidates.json').read_bytes()
+    candidate=json.loads(manifest)['candidates'][0]
+    verification=directory/'verification.json'
+
+    def qa():
+        return subprocess.run(['node',str(TOOLS/'verify.js')],text=True,capture_output=True,check=False,
+                              env={**os.environ,'MAD4B_OUTPUT':str(directory),'NODE_PATH':str(directory),
+                                   'MAD4B_SOURCE_SITE':'https://'+HOST,'MAD4B_CSS_DEVICE':device})
+
+    fake=directory/'playwright'
+    fake.mkdir(exist_ok=True)
+    (fake/'index.js').write_text("exports.chromium={launch:async()=>{throw Error('TEST_BROWSER_UNAVAILABLE')}};\n")
+    before=qa()
+    assert before.returncode!=0 and 'qualification.json' in before.stderr
+    assert not verification.exists()
+
+    result=qualify(directory)
+    assert result.returncode==0,result.stderr
+    qualified_bytes=receipt_file.read_bytes()
+    record=json.loads(qualified_bytes)
+    assert record['status']=='qualified' and record['device']==device
+    assert record['candidates_sha256']==hashlib.sha256(manifest).hexdigest()
+    if device=='desktop':
+        assert record['viewport_plan_sha256']==json.loads(manifest)['viewport_plan']['sha256']
+    failed=qa()
+    assert failed.returncode!=0 and 'TEST_BROWSER_UNAVAILABLE' in failed.stdout
+    assert receipt_file.read_bytes()==qualified_bytes and not verification.exists()
+
+    bundle=directory/CSS
+    bundle_bytes=bundle.read_bytes()
+    bundle.write_bytes(bundle_bytes+b' ')
+    drift=qualify(directory)
+    assert drift.returncode!=0 and 'CCSS_NATIVE_SOURCE_DRIFT' in drift.stderr
+    assert receipt_file.read_bytes()==qualified_bytes
+    bundle.write_bytes(bundle_bytes)
+
+    critical=directory/candidate['critical_file']
+    critical_bytes=critical.read_bytes()
+    critical.write_bytes(critical_bytes+b' ')
+    tampered=qa()
+    assert tampered.returncode!=0 and 'CCSS_CANDIDATE_ARTIFACT_DRIFT' in tampered.stderr
+    critical.write_bytes(critical_bytes)
+    (directory/'candidates.json').write_bytes(manifest+b' ')
+    tampered=qa()
+    assert tampered.returncode!=0 and 'CCSS_QUALIFICATION_DRIFT' in tampered.stderr
+    (directory/'candidates.json').write_bytes(manifest)
 
 
 with tempfile.TemporaryDirectory() as work:
@@ -61,6 +120,7 @@ with tempfile.TemporaryDirectory() as work:
     assert data['candidates'][0]['device']=='desktop'
     assert data['candidates'][0]['widths']==WIDTHS
     assert data['viewport_plan']==snapshot
+    check_qualification(directory,'desktop')
     assert assemble(directory,'desktop',desktop,WIDTHS[:-1],snapshot).returncode==2
     assert assemble(directory,'mobile',desktop,WIDTHS,snapshot).returncode!=0
 
@@ -85,5 +145,11 @@ with tempfile.TemporaryDirectory() as work:
     assert data['contract']=='mad4b.mobile-critical.candidates.v1'
     assert data['candidates'][0]['device']=='mobile'
     assert 'publish_eligible' not in data
+    check_qualification(directory,'mobile')
+    # Pre-device mobile inventories can be qualified from existing source.
+    del data['device']
+    del data['candidates'][0]['device']
+    (directory/'candidates.json').write_text(json.dumps(data))
+    check_qualification(directory,'mobile')
 
-print('DESKTOP CSS: active Elementor edges, stable identity, changed Kit values, complete cohort, and mobile parity verified')
+print('DESKTOP CSS: active Elementor edges, stable identity, changed Kit values, complete cohort, mobile parity, and qualification before QA verified')

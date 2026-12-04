@@ -1,29 +1,24 @@
 'use strict';
-const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
+const fs=require('fs'),path=require('path');
+const {readQualified}=require('./candidate-qualification');
 const SITE=process.env.MAD4B_SOURCE_SITE||'https://tours.dev.mad4b.com';
 const OUT=process.env.MAD4B_OUTPUT||'/out';
-const ITEM=JSON.parse(fs.readFileSync(path.join(OUT,process.env.MAD4B_CANDIDATES_FILE||'candidates.json'),'utf8'));
 const languages=(process.env.MAD4B_QA_LANGS||'en,es').split(',');
 if(languages.some(x=>!/^[a-z]{2}$/.test(x)))throw Error('INVALID_WPML_LANGUAGE_SELECTION');
 const DEVICE=process.env.MAD4B_CSS_DEVICE||'mobile';
 if(!['mobile','desktop'].includes(DEVICE))throw Error('INVALID_CRITICAL_CSS_DEVICE');
 const DESKTOP=DEVICE==='desktop';
-const {readPlan,sameWidths,assertPlan}=require('./desktop-breakpoint-plan');
+const {inventory:ITEM,qualificationSha}=readQualified(
+ OUT,process.env.MAD4B_CANDIDATES_FILE||'candidates.json',new URL(SITE).host,DEVICE
+);
+const {chromium}=require('playwright');
+const {readPlan,sameWidths}=require('./desktop-breakpoint-plan');
 const viewportPlan=DESKTOP?readPlan(OUT,new URL(SITE).host):null;
 const DESKTOP_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
 const desktopContext=width=>({viewport:{width,height:900},deviceScaleFactor:1,isMobile:false,hasTouch:false,userAgent:DESKTOP_UA});
 const requestedWidths=(process.env.MAD4B_QA_WIDTHS||(DESKTOP?viewportPlan.widths.join(','):'320,390,414')).split(',').map(Number);
 const widths=DESKTOP?viewportPlan.widths:requestedWidths;
-if((ITEM.contract==='mad4b.desktop-critical.candidates.v1')!==DESKTOP
-   || ITEM.candidates.some(candidate=>(candidate.device==='desktop')!==DESKTOP))
- throw Error('CRITICAL_CSS_CANDIDATE_DEVICE_MISMATCH');
-if(DESKTOP){
- assertPlan(ITEM.viewport_plan,viewportPlan);
- if(ITEM.device!=='desktop'||ITEM.publish_eligible!==false||ITEM.errors?.length
-    ||ITEM.host!==new URL(SITE).host||!sameWidths(requestedWidths,widths)
-    ||!ITEM.candidates.length||ITEM.candidates.some(candidate=>!sameWidths(candidate.widths,widths)))
-  throw Error('DESKTOP_EVIDENCE_COHORT_INCOMPLETE');
-}
+if(DESKTOP&&!sameWidths(requestedWidths,widths))throw Error('DESKTOP_QA_WIDTH_MISMATCH');
 const QA_CONTRACT='mad4b.'+DEVICE+'-critical.qa.v1';
 const UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 const HTML_ACCEPT='text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8';
@@ -130,6 +125,12 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
 (async()=>{
  const browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});
  let results=[],gates={};
+ const writeEvidence=()=>{
+  fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({
+   contract:QA_CONTRACT,device:DEVICE,qualification_sha256:qualificationSha,
+   ...(DESKTOP?{viewport_plan:viewportPlan}:{}),tested:results.length,results,gates,
+  },null,2));
+ };
  for(const candidate of ITEM.candidates.filter(x=>languages.includes(x.lang))){
   let cases=[];
   // Freeze anonymous HTML once for each locale. Compare CSS only.
@@ -145,12 +146,12 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
      ||verifiedMarket!==candidate.resolved_market)){
     console.log('QA_MARKET_SOURCE_DRIFT',JSON.stringify({lang:candidate.lang,
       currency:verifiedCurrency,market:verifiedMarket}));
-    gates[candidate.lang]={decision:'hold',reason:'country_or_currency_context_drift'};
+    gates[candidate.lang]={decision:'hold',reason:'country_or_currency_context_drift',qualification_sha256:qualificationSha};
     continue;
   }
   if(prefetchStatus!==200 || !frozenHtml.includes('/'+candidate.css_file)){
     console.log('QA_SOURCE_DRIFT',JSON.stringify({lang:candidate.lang,status:htmlResponse.status(),expected:candidate.css_file}));
-    gates[candidate.lang]={decision:'hold',reason:'source_html_drift'};
+    gates[candidate.lang]={decision:'hold',reason:'source_html_drift',qualification_sha256:qualificationSha};
     continue;
   }
   for(const width of widths){
@@ -171,14 +172,14 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
        &&(!baseline.calendarOpened || variant.calendarOpened);
    cases.push({width,pass,fcpGain,lcpReg,baseline,variant});
    results.push({lang:candidate.lang,...cases.at(-1)});
-   fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({contract:QA_CONTRACT,device:DEVICE,...(DESKTOP?{viewport_plan:viewportPlan}:{}),tested:results.length,results,gates},null,2));
+   writeEvidence();
    console.log('QA_DECISION',JSON.stringify({lang:candidate.lang,width,pass,fcpGain,lcpReg,cls:variant.cls}));
   }
-  gates[candidate.lang]={decision:cases.length===widths.length&&cases.every(x=>x.pass)?'passed_evidence':'hold',widths,adaptiveMaxWidth:ADAPTIVE_MAX,cssPriority:PRIORITY,fullCssPreload:PRELOAD,hero900:HERO900,deferCity:DEFER_CITY,minimumFcpGainMs:Math.min(...cases.map(x=>x.fcpGain)),worstLcpRegMs:Math.max(...cases.map(x=>x.lcpReg)),worstCls:Math.max(...cases.map(x=>x.variant.cls||1)),testedAt:new Date().toISOString()};
-  fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({contract:QA_CONTRACT,device:DEVICE,...(DESKTOP?{viewport_plan:viewportPlan}:{}),tested:results.length,results,gates},null,2));
+  gates[candidate.lang]={qualification_sha256:qualificationSha,decision:cases.length===widths.length&&cases.every(x=>x.pass)?'passed_evidence':'hold',widths,adaptiveMaxWidth:ADAPTIVE_MAX,cssPriority:PRIORITY,fullCssPreload:PRELOAD,hero900:HERO900,deferCity:DEFER_CITY,minimumFcpGainMs:Math.min(...cases.map(x=>x.fcpGain)),worstLcpRegMs:Math.max(...cases.map(x=>x.lcpReg)),worstCls:Math.max(...cases.map(x=>x.variant.cls||1)),testedAt:new Date().toISOString()};
+  writeEvidence();
  }
  await browser.close();
  // Preserve a fail-closed HOLD even when no viewport was measured.
- fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({contract:QA_CONTRACT,device:DEVICE,...(DESKTOP?{viewport_plan:viewportPlan}:{}),tested:results.length,results,gates},null,2));
+ writeEvidence();
  console.log('QA_COMPLETE',JSON.stringify({tested:results.length,gates}));
 })().catch(e=>{console.log('QA_FATAL',String(e.stack||e).slice(0,1000));process.exitCode=1});
