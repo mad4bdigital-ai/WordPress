@@ -29,15 +29,14 @@ add_filter('elementor/frontend/builder_content_data', static function($nodes, $d
     };
     $inspect($nodes);
     if($count>1)return $nodes;
-    $target=['650c69'=>true,'5194c112'=>true,'5f71a5d5'=>true];
-    $walk=static function(array $rows,bool $within=false) use (&$walk,$target,$classes,$count):array {
+    $walk=static function(array $rows,bool $within=false) use (&$walk,$classes,$count):array {
         foreach($rows as &$node){
             if (!is_array($node)) continue;
             $roles=$classes($node);
             $root=in_array('mad4b-archive-dock',$roles,true);
             $owned=$within||$root;
             $marked=$root||($owned&&(bool)array_intersect($roles,['mad4b-archive-dock-inner','mad4b-archive-dock-surface']));
-            if ($count===1?$marked:isset($target[(string)($node['id']??'')])){
+            if ($marked){
                 $settings=(array)($node['settings']??[]);
                 foreach(['sticky','sticky_on','sticky_offset','sticky_offset_mobile','sticky_offset_tablet','sticky_effects_offset','sticky_effects_offset_mobile','sticky_effects_offset_tablet','sticky_parent','sticky_anchor_link_offset'] as $key)
                     unset($settings[$key]);

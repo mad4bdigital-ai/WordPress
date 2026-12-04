@@ -25,4 +25,4 @@ $ambiguous=[$nodes[0],node('randomE','mad4b-archive-dock')];
 ck($cb($ambiguous,1234)===$ambiguous,'ambiguous semantic binding unchanged');
 $GLOBALS['mobile']=false;ck($cb($nodes,1234)===$nodes,'desktop untouched');
 $GLOBALS['mobile']=true;$legacy=[node('650c69')];
-ck(!isset($cb($legacy,1234)[0]['settings']['sticky']),'legacy compatibility retained');
+ck(isset($cb($legacy,1234)[0]['settings']['sticky']),'unclassified legacy element preserves original sticky');

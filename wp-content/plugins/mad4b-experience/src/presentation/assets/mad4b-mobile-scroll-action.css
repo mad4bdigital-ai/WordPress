@@ -26,14 +26,13 @@
   z-index:90!important;
  }
  body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-widget-container,
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-shortcode,
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-34607 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-shortcode {
   margin:0!important;
   padding:0!important;
   min-height:0!important;
  }
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5194c112,.mad4b-archive-dock-inner),
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5f71a5d5,.mad4b-archive-dock-surface) {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-inner,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-surface {
   position:relative!important;
   top:auto!important;
   right:auto!important;
@@ -45,25 +44,25 @@
   margin:0!important;
   transform:none!important;
  }
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5194c112,.mad4b-archive-dock-inner) {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-inner {
   padding:0!important;
  }
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5f71a5d5,.mad4b-archive-dock-surface) {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-surface {
   padding:0 0 env(safe-area-inset-bottom,0px)!important;
   gap:0!important;
   border-radius:0!important;
  }
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-f271149,.mad4b-archive-dock-row) {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-row {
   margin:0!important;
   padding:0!important;
   gap:6px!important;
  }
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-7b9f120c,.mad4b-archive-dock-action),
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-7b9f120c,.mad4b-archive-dock-action) .elementor-widget-container {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-action,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-action .elementor-widget-container {
   margin:0!important;
   padding:0!important;
  }
- body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-7b9f120c,.mad4b-archive-dock-action) .elementor-button {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .mad4b-archive-dock-action .elementor-button {
   min-height:32px!important;
   padding:6px 10px!important;
   line-height:1.2!important;

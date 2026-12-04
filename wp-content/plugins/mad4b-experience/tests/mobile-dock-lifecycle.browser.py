@@ -9,9 +9,9 @@ with sync_playwright() as pw:
     try:
         page=browser.new_page(viewport={'width':390,'height':844})
         page.set_content('''<body class="post-type-archive-tours-and-activities">
-        <section id="original"><div class="elementor-element-650c69" style="width:300px;height:70px"><button id="cta">Original</button></div><span id="after">After</span></section></body>''')
+        <section id="original"><div class="mad4b-archive-dock" style="width:300px;height:70px"><button id="cta">Original</button></div><span id="after">After</span></section></body>''')
         page.add_style_tag(content=(ASSET.parent/'mad4b-mobile-scroll-action.css').read_text())
-        page.evaluate("window.originalNode=document.querySelector('.elementor-element-650c69')")
+        page.evaluate("window.originalNode=document.querySelector('.mad4b-archive-dock')")
         page.evaluate("window.MAD4BMobileDockResponsive={mobile_max:810}")
         page.add_script_tag(path=str(ASSET))
         page.evaluate("window.MAD4BMobileDockResponsive={mobile_max:810}")
@@ -36,12 +36,12 @@ with sync_playwright() as pw:
         print('PASS closing navigation restores dock')
         page.close()
         page=browser.new_page(viewport={'width':390,'height':844})
-        page.set_content('''<body class="post-type-archive-tours-and-activities"><section id="origin" class="elementor elementor-91234"><div class="mad4b-archive-dock elementor-element-ab123" style="height:70px"><button>Native CTA</button></div></section><div class="elementor-element-650c69">Old unrelated element</div></body>''')
+        page.set_content('''<body class="post-type-archive-tours-and-activities"><section id="origin" class="elementor elementor-91234"><div class="mad4b-archive-dock elementor-element-ab123" style="height:70px"><button>Native CTA</button></div></section><div class="unclassified-element">Old unrelated element</div></body>''')
         page.add_style_tag(content=(ASSET.parent/'mad4b-mobile-scroll-action.css').read_text())
         page.evaluate("window.MAD4BMobileDockResponsive={mobile_max:810}")
         page.add_script_tag(path=str(ASSET))
         page.wait_for_function("document.querySelector('.mad4b-mobile-dock-host.elementor-91234 > .mad4b-archive-dock')")
-        assert page.locator('.elementor-element-650c69').evaluate("(e)=>getComputedStyle(e).position")!='fixed'
+        assert page.locator('.unclassified-element').evaluate("(e)=>getComputedStyle(e).position")!='fixed'
         print('PASS explicit semantic binding wins and original Elementor scope is retained')
         page.evaluate("document.querySelector('#origin').insertAdjacentHTML('beforeend','<div class=mad4b-archive-dock id=ambiguous>Ambiguous</div>');document.dispatchEvent(new Event('dfsb/ajax-presentation-updated'))")
         page.wait_for_function("!document.querySelector('.mad4b-mobile-dock-host')")

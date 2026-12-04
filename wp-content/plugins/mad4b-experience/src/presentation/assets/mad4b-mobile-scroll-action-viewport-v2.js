@@ -6,9 +6,7 @@
  var node=null,marker=null,originalParent=null,host=null,pending=false,observer=null;
  function discover(){
   var explicit=document.querySelectorAll('.mad4b-archive-dock');
-  if(explicit.length)return explicit.length===1?explicit[0]:null;
-  var legacy=document.querySelectorAll('.elementor-element-650c69');
-  return legacy.length===1?legacy[0]:null;
+  return explicit.length===1?explicit[0]:null;
  }
  function release(){
   if(!host)return;
@@ -51,8 +49,6 @@
     if(wrapper){
      Array.from(wrapper.classList).filter(function(c){return /^elementor-[0-9]+$/.test(c)}).forEach(function(c){host.classList.add(c)});
     }
-    // Retain the historical wrapper class only for the legacy binding.
-    else if(node.classList.contains('elementor-element-650c69'))host.classList.add('elementor-30843');
     host.setAttribute('data-mad4b-dock','original-elementor');
     document.body.appendChild(host);
    }
