@@ -73,7 +73,7 @@ final class MAD4B_Cost_Source_Qualification_V1 {
    'evidence_verified'=>false,'authority_verified'=>false,'qualified'=>false,'admission_state'=>'blocked',
    'reason'=>$reason,'commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false];
   $valueCandidate=[];
-  foreach(['entity_id','owner_id','owner_type','row_key','amount','currency','basis','cost_role'] as $key)if(array_key_exists($key,$candidate))$valueCandidate[$key]=$candidate[$key];
+  foreach(['entity_id','owner_id','owner_type','row_key','amount','currency','basis','cost_role','supplier_stage_key'] as $key)if(array_key_exists($key,$candidate))$valueCandidate[$key]=$candidate[$key];
   $recomputed=self::evaluate($mapping,$valueCandidate);
   if(($recomputed['value_validated']??false)!==true)return $fail('cost_value_not_validated');
   if(!is_string($valueQualification['evidence_binding_sha256']??null)||!hash_equals((string)$recomputed['evidence_binding_sha256'],$valueQualification['evidence_binding_sha256']))return $fail('cost_value_evidence_binding_mismatch');
