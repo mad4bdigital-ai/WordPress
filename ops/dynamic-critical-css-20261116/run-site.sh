@@ -32,16 +32,16 @@ case "$SITE" in
  *) echo 'INVALID_SITE: allowed source or wayfa' >&2; exit 2;;
 esac
 case "$MODE" in
- desktop-plan)
+ desktop-plan|responsive-plan)
    docker exec "$PHP" wp --allow-root eval "$(sed '1d' "$TOOLS/tools/export-elementor-breakpoints.php")" \
      | node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST"
    exit
    ;;
- desktop-qa)
-   exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE"
+ desktop-qa|responsive-qa)
+   exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "$MODE"
    ;;
  mobile) ;;
- *) echo 'INVALID_MODE: allowed mobile, desktop-plan or desktop-qa' >&2; exit 2;;
+ *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa or desktop-qa' >&2; exit 2;;
 esac
 mkdir -p "$OUT/$SITE"
 exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
