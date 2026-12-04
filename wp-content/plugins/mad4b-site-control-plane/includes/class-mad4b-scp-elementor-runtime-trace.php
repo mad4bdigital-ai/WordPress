@@ -28,7 +28,10 @@ final class MAD4B_SCP_Elementor_Runtime_Trace {
             (function_exists('is_preview') && is_preview()) ||
             (function_exists('is_user_logged_in') && is_user_logged_in()) ||
             (function_exists('wp_doing_ajax') && wp_doing_ajax()) ||
+            (function_exists('is_feed') && is_feed()) ||
+            (function_exists('is_404') && is_404()) ||
             (defined('REST_REQUEST') && REST_REQUEST) ||
+            ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || !empty($_GET) ||
             !class_exists('Elementor\\Plugin', false)) return;
         self::$registered = true;
         self::$request_id = self::new_request_id();
