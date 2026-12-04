@@ -1,6 +1,7 @@
 <?php
 define('ABSPATH',__DIR__);define('ARRAY_A','ARRAY_A');define('DAY_IN_SECONDS',86400);define('HOUR_IN_SECONDS',3600);
 function add_action(...$a){}function add_filter(...$a){}
+function wp_using_ext_object_cache(){return true;}
 function current_user_can($capability,...$args){return false;}
 function get_option($k,$d=false){return $k==='home'?'https://fixture.invalid':$d;}
 function wp_parse_url($s,$component=-1){return parse_url($s,$component);}
@@ -132,6 +133,7 @@ $GLOBALS['cache_miss_outage']=false;$GLOBALS['object_delete_failure']=false;
 $out=$c::recover_ready_delivery();
 ck($out['returned']===1&&$out['object_cache_observation']['observed_absent']===1&&$GLOBALS['object_cache'][202]==='unrelated','scoped recovery releases affected route only after deletion');
 reset_db();$object['route_keys']=['malformed'];$wpdb->rows[$objectKey]=$object;
+$GLOBALS['object_cache']=[101=>'present',202=>'unrelated'];
 $GLOBALS['object_delete_failure']=true;$provider=false;$c::queue_urls([$url,$other]);$provider=true;
 $out=$c::recover_ready_delivery();
 ck($out['entered']===0&&$out['object_cache_observation']['pending']===1,'unknown scope preserves conservative site hold');
@@ -142,7 +144,7 @@ class Fixture_LiteSpeed_Native {}
 class_alias('Fixture_LiteSpeed_Native','LiteSpeed\\Object_Cache');
 final class MAD4B_SCP_Object_Cache_Diagnostics {
  public static function observe_native_post_meta_absence(int $id):array {
-  $first=$GLOBALS['fixture_native_reads']===0;
+  $first=($GLOBALS['fixture_native_reads']??0)===0;
   $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
   return ['backend_absence_observed'=>$first&&$found===false&&$value===false&&!($GLOBALS['cache_miss_outage']??false)];
  }
