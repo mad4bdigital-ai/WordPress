@@ -122,7 +122,7 @@ final class MAD4B_Private_Supplier_Evidence_Vault_V1 {
  }
  public static function status():array {
   $root=self::root(false);$key=self::mac(['contract'=>self::CONTRACT.'.status-probe.v1']);$ready=$root!==false&&$key!==null;
-  return ['contract'=>self::CONTRACT.'.status.v1','configured'=>defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_ROOT')&&defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY'),
+  return ['contract'=>self::CONTRACT.'.status.v1','configured'=>defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_ROOT')&&self::activeKeyId()!==null,
    'ready'=>$ready,'private_outside_webroot'=>$root!==false,'durable_root_required'=>true,
    'blocker'=>$ready?null:($root===false?'private_durable_root_not_configured_or_unsafe':'dedicated_hmac_key_not_configured_or_unsafe'),'public_media_fallback'=>false];
  }
