@@ -42,7 +42,7 @@ case "$MODE" in
  qa-resume)
    MAD4B_RESUME_WIDTHS="$QA_WIDTHS" MAD4B_RESUME_PRIORITY="$CSS_PRIORITY" \
      MAD4B_RESUME_PRELOAD="$CSS_PRELOAD" MAD4B_RESUME_ADAPTIVE_MAX="$ADAPTIVE_MAX" \
-     exec bash "$TOOLS/run-qualified-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "${3:-}"
+     exec bash "$TOOLS/run-qualified-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "${3:-}" "${4:-}" "${5:-}"
    ;;
  mobile) ;;
  *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa, desktop-qualify, desktop-qa or qa-resume' >&2; exit 2;;

@@ -28,13 +28,17 @@ for reason,html,currency in [('source_html_drift','<html>old stylesheet</html>',
    output=p/'next-attempt'
    output.mkdir()
    original.write_text('prior QA attempt')
-   env.update(MAD4B_QUALIFIED_DIR=str(p),MAD4B_OUTPUT=str(output))
+   env.update(MAD4B_QUALIFIED_DIR=str(p),MAD4B_OUTPUT=str(output),MAD4B_QA_DIAGNOSTIC='1')
   proc=subprocess.run(['node',str(D/'tools/verify.js')],env=env,capture_output=True,text=True,timeout=12)
   assert proc.returncode==0,(reason,proc.stdout,proc.stderr)
   if output!=p:
    assert original.read_text()=='prior QA attempt'
   proof=json.loads((output/'verification.json').read_text())
   assert proof['tested']==0 and proof['results']==[],proof
+  if output!=p:
+   assert proof['contract']=='mad4b.ccss.qa-diagnostic.v1' and proof['publish_eligible'] is False
+  else:
+   assert proof['contract']=='mad4b.mobile-critical.qa.v1'
   qualification_sha=hashlib.sha256(qualified).hexdigest()
   assert proof['qualification_sha256']==qualification_sha
   assert proof['gates']['en']=={'decision':'hold','reason':reason,'qualification_sha256':qualification_sha},proof

@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 SITE="$1" HOST="$2" WP="$3" OUT="$4" IMAGE="$5" JOB_ID="$6"
+PROFILE="${7:-}" FOCUS_WIDTH="${8:-}"
 TOOLS="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 COORDINATOR=/opt/mad4b-company-provisioning/ops/browser-qa-concurrency-v1/qa-coordinator.sh
 
@@ -27,14 +28,46 @@ printf 'CCSS_QUALITY_REPORT_DIR %s\n' "$RESULT"
 confirm_profile() {
     bash "$TOOLS/run-site.sh" "$SITE" responsive-plan > "$RESULT/elementor-breakpoints-$1.json"
     node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST" \
-        "$CANDIDATE/elementor-breakpoints.json" "$RESULT/elementor-breakpoints-$1.json" >/dev/null
+        "$profile_reference" "$RESULT/elementor-breakpoints-$1.json" >/dev/null
 }
 
+profile_reference=''
 width_args=()
 if [[ "$device" == desktop ]]; then
+    profile_reference="$CANDIDATE/elementor-breakpoints.json"
     confirm_profile before
-else
-    width_args=(--env=MAD4B_QA_WIDTHS="$MAD4B_RESUME_WIDTHS"
+fi
+
+case "$PROFILE" in
+    '')
+        [[ -z "$FOCUS_WIDTH" ]] || { echo 'CCSS_QA_DIAGNOSTIC_PROFILE_REQUIRED'; exit 2; }
+        ;;
+    lcp-trace)
+        [[ "$device" == desktop && "$FOCUS_WIDTH" =~ ^[0-9]{1,4}$ ]] ||
+            { echo 'CCSS_LCP_TRACE_REQUIRES_DESKTOP_AND_FOCUS_WIDTH'; exit 2; }
+        width_args=(--env=MAD4B_QA_DIAGNOSTIC=1 --env=MAD4B_QA_WIDTHS="$FOCUS_WIDTH")
+        ;;
+    native-boundary)
+        [[ "$device" == mobile && -z "$FOCUS_WIDTH" ]] ||
+            { echo 'CCSS_NATIVE_BOUNDARY_REQUIRES_MOBILE_QUALIFICATION'; exit 2; }
+        profile_reference="$RESULT/elementor-breakpoints-before.json"
+        bash "$TOOLS/run-site.sh" "$SITE" responsive-plan > "$profile_reference"
+        MAD4B_RESUME_ADAPTIVE_MAX="$(node -e '
+            const profile = JSON.parse(require("node:fs").readFileSync(process.argv[1]));
+            const mobile = profile.breakpoints.find(row=>row.name==="mobile"&&row.direction==="max");
+            if (!mobile) throw Error("ELEMENTOR_ACTIVE_MOBILE_MAX_REQUIRED");
+            console.log(mobile.value);
+        ' "$profile_reference")"
+        MAD4B_RESUME_WIDTHS="$MAD4B_RESUME_ADAPTIVE_MAX,$((MAD4B_RESUME_ADAPTIVE_MAX+1))"
+        width_args=(--env=MAD4B_QA_DIAGNOSTIC=1)
+        ;;
+    *)
+        echo 'CCSS_QA_DIAGNOSTIC_PROFILE_INVALID'
+        exit 2
+        ;;
+esac
+if [[ "$device" == mobile ]]; then
+    width_args+=(--env=MAD4B_QA_WIDTHS="$MAD4B_RESUME_WIDTHS"
         --env=MAD4B_CSS_PRIORITY="$MAD4B_RESUME_PRIORITY" --env=MAD4B_CSS_PRELOAD="$MAD4B_RESUME_PRELOAD"
         --env=MAD4B_CSS_ADAPTIVE_MAX="$MAD4B_RESUME_ADAPTIVE_MAX")
 fi
@@ -61,7 +94,7 @@ if [[ "$rc" != 0 || ! -s "$RESULT/verification.json" ]]; then
     exit "$((rc == 0 ? 2 : rc))"
 fi
 [[ "$(check_qualification)" == "$qualified" ]] || { echo 'CCSS_QUALITY_SOURCE_CHANGED'; exit 2; }
-if [[ "$device" == desktop ]]; then
+if [[ -n "$profile_reference" ]]; then
     confirm_profile after
 fi
 printf 'CCSS_QUALITY_RECORDED %s\n' "$qualification_sha"

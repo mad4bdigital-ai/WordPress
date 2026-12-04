@@ -15,6 +15,11 @@ attempt, including any partial results. The input job stays read-only.
 Exit code 75 indicates a deferred browser slot. A recorded attempt can have
 quality holds. This mode produces diagnostic evidence only.
 
+The optional `lcp-trace <width>` profile times the LCP resource for a
+qualified desktop viewport. The `native-boundary` profile compares mobile
+delivery at the active Elementor mobile maximum and one pixel above it.
+Both profiles write separate evidence with publication eligibility disabled.
+
 
 Both companies have the native option mad4b_perf_critical_css_v1=on.
 An option does not represent public admission: a changed LiteSpeed CSS SHA,
