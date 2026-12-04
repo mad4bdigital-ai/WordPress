@@ -4,10 +4,11 @@ namespace Elementor {
     class NativeBreakpoint {
         public function __construct(private int $value) {}
         public function get_value(): int { return $this->value; }
+        public function get_direction(): string { return "max"; }
     }
     class NativeBreakpoints {
         public function __construct(private int $mobile) {}
-        public function get_breakpoints(): array {
+        public function get_active_breakpoints(): array {
             return ['mobile'=>new NativeBreakpoint($this->mobile)];
         }
     }
@@ -25,7 +26,9 @@ namespace {
         echo 'PASS '.$label."\n";
     }
     \Elementor\Plugin::$instance=(object)['breakpoints'=>new \Elementor\NativeBreakpoints(767)];
-    require '/tmp/mad4b-safe-mobile-cap-20261117-lint.php';
+    function wp_json_encode($value){return json_encode($value);}
+    require dirname(__DIR__,3).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php';
+    require dirname(__DIR__,3).'/wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php';
     $type = new \ReflectionClass('MAD4B_Verified_Critical_CSS_V1');
     $admit = $type->getMethod('adaptive_width_proven');
     $cert599=['adaptive_mobile_breakpoint_px'=>599,
@@ -72,7 +75,7 @@ namespace {
        })());
     $style='x'.str_repeat('a',17000);
     $rest='<html><head><style id="mad4b-critical-css-v1" media="(max-width:599px)">'.$style.'</style>'.
-      '<link id="mad4b-css-rest-v1" rel="stylesheet" media="(min-width:600px)" href="/wp-content/litespeed/css/0123456789abcdef0123456789abcdef.css">'.
+      '<link id="mad4b-css-rest-v1" rel="stylesheet" media="not all and (max-width:599px)" href="/wp-content/litespeed/css/0123456789abcdef0123456789abcdef.css">'.
       '<script data-mad4b-css-async-lib="inline-v1"></script></head><body>'.
       str_repeat('<i>static</i>',1000).'</body></html>';
     $complete=$type->getMethod('mobile_home_markup_complete');

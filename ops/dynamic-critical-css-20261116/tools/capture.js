@@ -45,7 +45,9 @@ if(ROUTE && (!/^\/[a-zA-Z0-9/_%.-]{0,345}$/.test(ROUTE)||ROUTE.includes('//')||R
 const langs = ROUTE?[ROUTE_LANG]:(process.env.MAD4B_LANGS || 'en,es').split(',').filter(x=>/^[a-z]{2}$/.test(x));
 const DEFAULT = process.env.MAD4B_DEFAULT_LANG || 'en';
 if(!/^[a-z]{2}$/.test(DEFAULT))throw Error('INVALID_WPML_DEFAULT_LOCALE');
-const widths = (process.env.MAD4B_WIDTHS || '320,390,414,768').split(',').map(Number).filter(x=>[320,390,414,768].includes(x));
+const VP=require('./viewport-plan');
+const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
+const widths=VP.selected(plan,'capture',process.env.MAD4B_WIDTHS,(process.env.MAD4B_WIDTHS || '320,390,414,768').split(',').map(Number).filter(x=>[320,390,414,768].includes(x)));
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const mobileUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 // Pin navigation and style source to the HTTP monitor's Chromium/WebP profile.
@@ -62,7 +64,7 @@ function getDocHash(html) {
 async function main() {
  if(!langs.length || !widths.length)throw new Error('empty locale/width selection');
  const browser = await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});
- let output = {contract:'mad4b.mobile-critical.capture.v1',host:new URL(SITE).host, at:new Date().toISOString(),widths,css_negotiation_profile:CSS_NEGOTIATION_PROFILE,origin_cache_bypassed:DIAG_BYPASS,scenarios:[]};
+ let output = {contract:'mad4b.mobile-critical.capture.v1',host:new URL(SITE).host, at:new Date().toISOString(),widths,css_negotiation_profile:CSS_NEGOTIATION_PROFILE,origin_cache_bypassed:DIAG_BYPASS,...(plan?{viewport_plan:plan}:{}),scenarios:[]};
  for(const lang of langs) {
   const uri = ROUTE || (lang===DEFAULT?'/':'/'+lang+'/');
   for(const width of widths) {

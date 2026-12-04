@@ -45,20 +45,16 @@ docker exec "$PHP" wp --allow-root eval '
  foreach((array)get_option("mad4b_adaptive_asset_job_queue_v1",[]) as $job)
    if(!empty($job["home_css_dependency"]))
      $last=max($last,(int)($job["updated"]??0));
- $bp=null;
- if(class_exists("Elementor\\Plugin",false)){
-   $manager=\Elementor\Plugin::$instance->breakpoints??null;
-   if(is_object($manager)&&method_exists($manager,"get_breakpoints")){
-     $all=$manager->get_breakpoints();
-     $bp=$all["mobile"]->get_value()??null;
-   }
- }
+ $owner="MAD4B_SCP_Browser_Context_Coverage";
+ $plan=is_callable([$owner,"native_mobile_critical_css_plan"])?$owner::native_mobile_critical_css_plan():null;
+ $bp=$plan["native_mobile_breakpoint"]??null;
  echo wp_json_encode([
   "contract"=>"mad4b.critical-css.site-source.v1","site_host"=>$home,
   "environment"=>wp_get_environment_type(),
   "critical_css"=>(string)get_option("mad4b_perf_critical_css_v1","off"),
   "css_epoch"=>(int)get_option("mad4b_css_ai_epoch_v1",0),
   "native_breakpoint"=>$bp,
+  "breakpoint_digest"=>$plan["breakpoint_digest"]??null,
   "wpml_languages"=>$langs,
   "default_language"=>(string)(get_option("icl_sitepress_settings",[])["default_language"]??""),
   "last_home_impact_at"=>$last,

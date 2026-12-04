@@ -66,7 +66,7 @@ def classify(site:str,wp:Path,st:dict,locale:str,html:str,headers:str):
                 and set(widths)=={320,390,414,599,600,767,768}
                 and '<style id="mad4b-critical-css-v1" media="(max-width:599px)">' in html
                 and 'id="mad4b-css-rest-v1"' in html
-                and 'media="(min-width:600px)"' in html)
+                and re.search(r'<link\b[^>]*id="mad4b-css-rest-v1"[^>]*media="not all and \(max-width:599px\)"[^>]*>',html) is not None)
             critical_file=variant.get('file')
             critical_sha=variant.get('critical_sha')
             if (valid_cap and isinstance(critical_file,str)

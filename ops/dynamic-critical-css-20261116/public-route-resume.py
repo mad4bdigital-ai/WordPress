@@ -28,7 +28,7 @@ def ok_cert(site,root,catalog,route,state,headers,html):
         or html.count('id="mad4b-public-critical-css-v1"')!=1
         or html.count('id="mad4b-public-css-rest-v1"')!=1
         or 'media="(max-width:767px)"' not in html
-        or 'media="(min-width:768px)"' not in html):
+        or 'media="not all and (max-width:767px)"' not in html):
         return None
     currency=re.findall(r'^x-mad4b-public-ccss-currency:\s*([a-z]{3}|none)\s*$',h,re.M)
     market=re.findall(r'^x-mad4b-public-ccss-market:\s*(static|base|[a-z]{2})\s*$',h,re.M)
@@ -93,7 +93,7 @@ def ok_cert(site,root,catalog,route,state,headers,html):
     if not re.search(re.escape('/wp-content/litespeed/css/'+filename),html):
         return None
     rest=re.search(r'<link\b[^>]*id="mad4b-public-css-rest-v1"[^>]*>',html,re.I)
-    if not rest or 'media="(min-width:768px)"' not in rest.group(0):return None
+    if not rest or 'media="not all and (max-width:767px)"' not in rest.group(0):return None
     body=html.lower().find('<body')
     if body<0:return None
     docids=sorted({int(n) for n in re.findall(r'(?<![a-z0-9_-])elementor-(\d+)\b',html[body:],re.I)})

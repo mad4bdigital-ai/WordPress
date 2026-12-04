@@ -3,6 +3,10 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const out=process.env.MAD4B_OUTPUT||'/out';
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const index=JSON.parse(fs.readFileSync(path.join(out,'capture-index.json'),'utf8'));
+const VP=require('./viewport-plan');
+const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
+VP.bind(plan,index);
+if(plan)VP.complete(plan,index.widths);
 function unionRanges(ranges){
  ranges=ranges.filter(x=>Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);
  let r=[];for(const x of ranges){let p=r.at(-1);if(p&&x.start<=p.end){p.end=Math.max(p.end,x.end)}else r.push({start:x.start,end:x.end});}return r;
@@ -81,6 +85,7 @@ for(const row of index.scenarios){
 }
 for(const [key,rows]of Object.entries(groups)){
  const [lang,cssFile]=key.split('|');
+ if(plan)VP.complete(plan,rows.map(r=>r.width));
  const file=path.join(out,rows[0].css_text_file);
  const source=fs.readFileSync(file,'utf8');
  let allRanges=[];for(const row of rows) allRanges.push(...JSON.parse(fs.readFileSync(path.join(out,row.ranges_file),'utf8')));
@@ -104,7 +109,7 @@ for(const [key,rows]of Object.entries(groups)){
  candidates.push(item);
  console.log('ASSEMBLE_OK',JSON.stringify({lang,widths:item.widths,sourceCss:item.css_file,criticalKiB:Math.round(item.critical_bytes/1024),hash:outHash.slice(0,12)}));
 }
-const manifest={contract:'mad4b.mobile-critical.candidates.v1',host:index.host,captured_at:index.at,candidates,errors};
+const manifest={contract:'mad4b.mobile-critical.candidates.v1',host:index.host,captured_at:index.at,...(plan?{viewport_plan:plan}:{}),candidates,errors};
 fs.writeFileSync(path.join(out,'candidates.json'),JSON.stringify(manifest,null,2));
 console.log('ASSEMBLE_DONE',JSON.stringify({candidates:candidates.length,errors:errors.length}));
 if(errors.length)process.exitCode=2;

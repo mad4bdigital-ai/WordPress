@@ -21,10 +21,11 @@ if (!function_exists('str_starts_with')) {
 final class MockElementorBreakpoint {
     private $px; public function __construct(int $px=767) {$this->px=$px;}
     public function get_value(): int { return $this->px; }
+    public function get_direction(): string { return "max"; }
 }
 final class MockElementorBreakpoints {
     public $px; public function __construct(int $px=767) {$this->px=$px;}
-    public function get_breakpoints(): array {
+    public function get_active_breakpoints(): array {
         return ['mobile'=>new MockElementorBreakpoint($this->px)];
     }
 }
@@ -42,7 +43,12 @@ function get_option(string $name,$fallback=null) {
     return $name==='mad4b_css_ai_epoch_v1'?27:$fallback;
 }
 if ($argc!==2 || !is_file($argv[1])) {fwrite(STDERR,"SOURCE_REQUIRED\n");exit(2);}
+function wp_json_encode($value){return json_encode($value);}
 require $argv[1];
+$ownerCheck=new ReflectionMethod('MAD4B_Verified_Critical_CSS_V1','native_mobile_breakpoint');
+if (PHP_VERSION_ID<80100) $ownerCheck->setAccessible(true);
+if ($ownerCheck->invoke(null)!==null) throw new RuntimeException('Missing owner must retain native CSS');
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php';
 $ref=new ReflectionMethod('MAD4B_Verified_Critical_CSS_V1','verified_variant');
 if (PHP_VERSION_ID<80100) $ref->setAccessible(true);
 $check=static fn($m,$e,$file,$body,$locale)=>$ref->invoke(null,$m,$e,$file,$body,$locale);
@@ -86,6 +92,18 @@ MockElementorPlugin::$instance=(object)['breakpoints'=>new MockElementorBreakpoi
 verify($check($manifest,$row,$source,$html,'en')===null,'native breakpoint drift rejects');
 MockElementorPlugin::$instance=(object)['breakpoints'=>new MockElementorBreakpoints(767)];
 verify($check($manifest,$row,$source,$html,'en')===$policy,'native restored accepted');
+$nativeManager=MockElementorPlugin::$instance;
+MockElementorPlugin::$instance=(object)['breakpoints'=>new class {
+    public function get_breakpoints(): array {return ['mobile'=>new MockElementorBreakpoint(767)];}
+    public function get_active_breakpoints(): array {return [];}
+}];
+verify($check($manifest,$row,$source,$html,'en')===null,'inactive mobile cannot be inferred from stored breakpoint');
+MockElementorPlugin::$instance=(object)['breakpoints'=>new class {
+    public function get_active_breakpoints(): array {return ['mobile'=>new class {public function get_value(){return 767;}public function get_direction(){return 'min';}}];}
+}];
+verify($check($manifest,$row,$source,$html,'en')===null,'wrong native direction rejected');
+MockElementorPlugin::$instance=$nativeManager;
+
 $old=['gate_status'=>'pass','languages'=>['en'],'devices'=>['mobile']];
 verify($check(['version'=>1],$old,$source,$html,'en')===$old,'v1 existing unchanged');
 $classic=$policy;
@@ -97,15 +115,15 @@ $style=str_repeat('h1{padding:0;margin:0}',850);
 $prefix='<html><head></head><body>';
 $suffix='<link data-mad4b-css-async-lib="inline-v1"><div>content</div></body></html>';
 $crit='<style id="mad4b-critical-css-v1" media="(max-width:767px)">'.$style.'</style>';
-$rest='<link id="mad4b-css-rest-v1" rel="stylesheet" href="https://example.com/wp-content/litespeed/css/a.css" media="(min-width:768px)" onload="this.media=&#39;all&#39;">';
+$rest='<link id="mad4b-css-rest-v1" rel="stylesheet" href="https://example.com/wp-content/litespeed/css/a.css" media="not all and (max-width:767px)" onload="this.media=&#39;all&#39;">';
 $complete=$prefix.$crit.$rest.$suffix.str_repeat(' ',26000);
 verify(MAD4B_Verified_Critical_CSS_V1::mobile_home_markup_complete($complete),'adaptive correct markup cache proof');
 verify(!MAD4B_Verified_Critical_CSS_V1::mobile_home_markup_complete(
-    str_replace('media="(min-width:768px)"','media="print"',$complete)),'adaptive wrong complete CSS media denies');
+    str_replace('media="not all and (max-width:767px)"','media="print"',$complete)),'adaptive wrong complete CSS media denies');
 verify(!MAD4B_Verified_Critical_CSS_V1::mobile_home_markup_complete(
     str_replace('media="(max-width:767px)"','media="(max-width:760px)"',$complete)),'adaptive wrong breakpoint denies');
 $classicHtml=str_replace(' media="(max-width:767px)"','',$complete);
-$classicHtml=str_replace('media="(min-width:768px)"','media="print"',$classicHtml);
+$classicHtml=str_replace('media="not all and (max-width:767px)"','media="print"',$classicHtml);
 verify(MAD4B_Verified_Critical_CSS_V1::mobile_home_markup_complete($classicHtml),'classic markup still accepted');
 echo json_encode(['contract'=>'mad4b.css-native-adaptive-compatibility.v1',
    'checks'=>$count,'passed'=>$count,'wordpress_mutated'=>false,'release_granted'=>false]),"\n";

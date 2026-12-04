@@ -371,7 +371,7 @@ final class MAD4B_Public_Critical_CSS_Consumer_V2 {
             $safeMedia=htmlspecialchars($media,ENT_QUOTES,'UTF-8');
             $content.='<link id="'.$id.'" data-mad4b-ccss-v2-rest="1" rel="stylesheet"'
                 .' href="'.$url.'" data-mad4b-original-media="'.$safeMedia.'"'
-                .' media="(min-width:768px)" fetchpriority="auto"'
+                .' media="not all and (max-width:767px)" fetchpriority="auto"'
                 .' onload="this.onload=null;this.media=this.getAttribute(&#39;data-mad4b-original-media&#39;)" />';
             $content.='<noscript>'.$tag.'</noscript>';
             $changes[]=[$offset,strlen($tag),$content];
@@ -385,7 +385,7 @@ final class MAD4B_Public_Critical_CSS_Consumer_V2 {
         // v1 runtime, preserving each original CSS media after fallback.
         $recovery='<script id="mad4b-public-ccss-v2-recovery" data-no-optimize="1">'
             .'(function(){function f(){document.querySelectorAll("link[data-mad4b-ccss-v2-rest]").forEach(function(e){'
-            .'if(e.media==="(min-width:768px)")e.media=e.getAttribute("data-mad4b-original-media")||"all";'
+            .'if(e.media==="not all and (max-width:767px)")e.media=e.getAttribute("data-mad4b-original-media")||"all";'
             .'});}window.addEventListener("load",f,{once:true});setTimeout(f,6500)})()</script>';
         $end=stripos($result,'</head>');
         if ($end===false)return null;
@@ -396,15 +396,15 @@ final class MAD4B_Public_Critical_CSS_Consumer_V2 {
     }
     public static function readback(string $html): bool {
         if (self::$expected_links<2)return false;
-        $linkCount=preg_match_all('~<link\b[^>]*data-mad4b-ccss-v2-rest="1"[^>]*>~i',$html);
-        $styleCount=preg_match_all('~<style\b[^>]*data-mad4b-ccss-v2-critical="1"[^>]*>~i',$html);
+        $linkCount=preg_match_all('~<link\b[^>]*data-mad4b-ccss-v2-rest="1"[^>]*>~i',$html,$links);
+        $styleCount=preg_match_all('~<style\b[^>]*data-mad4b-ccss-v2-critical="1"[^>]*>~i',$html,$styles);
         $valid=(substr_count($html,'data-mad4b-ccss-v2-rest="1"')===self::$expected_links
             && substr_count($html,'data-mad4b-ccss-v2-critical="1"')===self::$expected_styles
             && $linkCount===self::$expected_links
             && $styleCount===self::$expected_styles
             && substr_count($html,'id="mad4b-public-ccss-v2-recovery"')===1
-            && substr_count($html,'media="(min-width:768px)"')>=self::$expected_links
-            && substr_count($html,'media="(max-width:767px)"')>=self::$expected_styles);
+            && count(array_filter($links[0],static fn($tag)=>preg_match('~\smedia="not all and \(max-width:767px\)"(?=\s|/?>)~',$tag)===1))===self::$expected_links
+            && count(array_filter($styles[0],static fn($tag)=>preg_match('~\smedia="\(max-width:767px\)"(?=\s|/?>)~',$tag)===1))===self::$expected_styles);
         self::$expected_links=0;self::$expected_styles=0;
         return $valid;
     }

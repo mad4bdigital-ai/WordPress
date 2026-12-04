@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp:
  key=sha(b'tours.dev.mad4b.com|en|/about-us/|DE|USD')
  (certdir/(key+'.json')).write_text(json.dumps(cert))
  headers='HTTP/2 200\nx-mad4b-public-ccss-ready: 1\nx-mad4b-public-ccss-market: DE\nx-mad4b-public-ccss-currency: USD\n'
- html='<html><head><style id="mad4b-public-critical-css-v1" media="(max-width:767px)">'+crit.decode()+'</style><link id="mad4b-public-css-rest-v1" rel="stylesheet" href="https://tours.dev.mad4b.com/wp-content/litespeed/css/'+cssname+'" media="(min-width:768px)"></head><body class="page-id-93 elementor-93">'+('content '*400)+'</body></html>'
+ html='<html><head><style id="mad4b-public-critical-css-v1" media="(max-width:767px)">'+crit.decode()+'</style><link id="mad4b-public-css-rest-v1" rel="stylesheet" href="https://tours.dev.mad4b.com/wp-content/litespeed/css/'+cssname+'" media="not all and (max-width:767px)"></head><body class="page-id-93 elementor-93">'+('content '*400)+'</body></html>'
  checks=[]
  def check(name,yes):
   assert yes,name;checks.append(name);print('PASS',name)
@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
  real=get()
  check('exact live certificate and QA proof reused',real is not None and real['scope']=='one_browser_resolved_market_currency')
  check('dynamic listing dependency retained',real['depends_on_listings'] is True)
+ check('historical integer-edge markup is not accepted by current readback',get(html=html.replace('media="not all and (max-width:767px)"','media="(min-width:768px)"')) is None)
  check('public readiness header required',get(headers=headers.replace('ccss-ready: 1','ccss-ready: 0')) is None)
  check('cross market certificate cannot be inherited',get(headers=headers.replace('market: DE','market: FR')) is None)
  check('cross currency certificate cannot be inherited',get(headers=headers.replace('currency: USD','currency: EUR')) is None)
@@ -53,7 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
  check('dynamic listing changes invalidate',get(state=dict(state,listing_generation=9)) is None)
  check('critical style bytes cannot be silently changed',get(html=html.replace('display:block','display:flex',1)) is None)
  check('changed Elementor document graph fails',get(html=html.replace('elementor-93','elementor-94')) is None)
- check('missing original full CSS fallback fails',get(html=html.replace('media="(min-width:768px)"','media="print"')) is None)
+ check('missing original full CSS fallback fails',get(html=html.replace('media="not all and (max-width:767px)"','media="print"')) is None)
  check('new CSS SHA fails',get(html=html.replace(cssname,'b'*32+'.css')) is None)
  check('stale epoch fails',get(state=dict(state,css_epoch=130)) is None)
  check('changed native PHP runtime SHA prevents stale QA reuse',

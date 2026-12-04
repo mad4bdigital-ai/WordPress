@@ -13,6 +13,22 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
     private static bool $verified_request = false;
     private static bool $verified_multi_request = false;
     private static ?string $multi_original_html = null;
+    private static ?string $responsive_plan_digest = null;
+    private static ?string $single_original_html = null;
+    private static ?int $single_critical_cap = null;
+
+    /** Both existing certificate contracts cover only the measured 767px edge. */
+    private static function legacy_responsive_plan(): ?string {
+        $owner='MAD4B_SCP_Browser_Context_Coverage';
+        if (!is_callable([$owner,'native_mobile_critical_css_plan'])) return null;
+        $plan=$owner::native_mobile_critical_css_plan();
+        if (!is_array($plan) || ($plan['native_mobile_breakpoint']??null)!==767
+            || ($plan['qa_widths']??null)!==[320,390,414,767,768]
+            || !is_string($plan['digest']??null)
+            || !preg_match('/^[a-f0-9]{64}$/D',$plan['digest'])) return null;
+        return $plan['digest'];
+    }
+
     /**
      * Percent escape HEX casing has no URI semantic meaning. WordPress
      * catalogs can store %d8... while browsers/origin URI serializers send
@@ -226,10 +242,26 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
         return $json;
     }
 
+    /** Rendering only; certificate admission remains in certificate(). */
+    private static function single_markup(string $critical,string $url,string $tag,int $cap): ?string {
+        if ($cap<480 || $cap>1100) return null;
+        $safe=esc_url($url);
+        $markup='<style id="mad4b-public-critical-css-v1" media="(max-width:'.$cap.'px)">'
+           .$critical.'</style>';
+        $markup.='<link rel="preload" as="style" fetchpriority="high" media="(max-width:'.$cap.'px)" href="'.$safe.'" />';
+        $markup.='<link id="mad4b-public-css-rest-v1" rel="stylesheet" href="'.$safe.'" media="not all and (max-width:'.$cap.'px)" fetchpriority="auto" onload="this.onload=null;this.media=&#39;all&#39;" />';
+        $markup.='<noscript>'.$tag.'</noscript>';
+        $markup.='<script data-no-optimize="1">(function(){var e=document.getElementById("mad4b-public-css-rest-v1");if(!e)return;window.addEventListener("load",function(){if(e.media!=="all")e.media="all"},{once:true});setTimeout(function(){if(e.media!=="all")e.media="all"},6500)})()</script>';
+        return $markup;
+    }
+
     public static function transform($html) {
         self::$verified_request=false;
         self::$verified_multi_request=false;
         self::$multi_original_html=null;
+        self::$single_original_html=null;
+        self::$single_critical_cap=null;
+        self::$responsive_plan_digest=null;
         if (!is_string($html) || strlen($html)<1000 || strlen($html)>6000000
             || str_contains($html,'id="mad4b-critical-css-v1"')
             || str_contains($html,'id="mad4b-public-critical-css-v1"')
@@ -244,6 +276,10 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
         }
         if (!$ctx) {
             self::diagnostic('context');return $html;
+        }
+        self::$responsive_plan_digest=self::legacy_responsive_plan();
+        if (self::$responsive_plan_digest===null) {
+            self::diagnostic('native-breakpoint-unqualified');return $html;
         }
         // The optional companion is a strict V2 certificate consumer,
         // never a source of route, market, cookie or mobile identity.
@@ -302,19 +338,35 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
             return $html;
         $critical=(string)file_get_contents($criticalPath);
         if (str_contains(strtolower($critical),'</style')) return $html;
-        $safe=esc_url($url);
-        $markup='<style id="mad4b-public-critical-css-v1" media="(max-width:767px)">'
-           .$critical.'</style>';
-        $markup.='<link rel="preload" as="style" fetchpriority="high" media="(max-width:767px)" href="'.$safe.'" />';
-        $markup.='<link id="mad4b-public-css-rest-v1" rel="stylesheet" href="'.$safe.'" media="(min-width:768px)" fetchpriority="auto" onload="this.onload=null;this.media=&#39;all&#39;" />';
-        $markup.='<noscript>'.$tag.'</noscript>';
-        $markup.='<script data-no-optimize="1">(function(){var e=document.getElementById("mad4b-public-css-rest-v1");if(!e)return;window.addEventListener("load",function(){if(e.media!=="all")e.media="all"},{once:true});setTimeout(function(){if(e.media!=="all")e.media="all"},6500)})()</script>';
+        $cap=$cert['critical_cap_px'];
+        $markup=self::single_markup($critical,$url,$tag,$cap);
+        if ($markup===null) return $html;
+        self::$single_critical_cap=$cap;
         $result=substr_replace($html,$markup,$pos,strlen($tag));
+        self::$single_original_html=$html;
         self::$verified_request=true;
         self::diagnostic('transformed');
         return $result;
     }
+    private static function single_markup_complete(string $html,int $cap): bool {
+        if ($cap<480 || $cap>1100) return false;
+        $max='media="(max-width:'.$cap.'px)"';
+        $min='media="not all and (max-width:'.$cap.'px)"';
+        return substr_count($html,'id="mad4b-public-critical-css-v1"')===1
+            && substr_count($html,'id="mad4b-public-css-rest-v1"')===1
+            && preg_match('~<style\b[^>]*\bid="mad4b-public-critical-css-v1"[^>]*>~',$html,$style)===1
+            && preg_match('~<link\b[^>]*\bid="mad4b-public-css-rest-v1"[^>]*>~',$html,$rest)===1
+            && str_contains($style[0],$max) && str_contains($rest[0],$min);
+    }
     public static function readback($html) {
+        if ((self::$verified_request || self::$verified_multi_request) && is_string($html)
+            && self::legacy_responsive_plan()!==self::$responsive_plan_digest) {
+            $original=self::$verified_multi_request?self::$multi_original_html:self::$single_original_html;
+            self::$verified_request=false;self::$verified_multi_request=false;
+            self::$multi_original_html=null;self::$single_original_html=null;self::$single_critical_cap=null;self::$responsive_plan_digest=null;
+            self::diagnostic('native-breakpoint-drift');
+            return is_string($original)?$original:$html;
+        }
         if (self::$verified_multi_request && is_string($html)) {
             self::$verified_multi_request=false;
             $original=self::$multi_original_html;
@@ -341,11 +393,13 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
             return $html;
         }
         if (!self::$verified_request || !is_string($html)) return $html;
-        $ready=(substr_count($html,'id="mad4b-public-critical-css-v1"')===1
-            && substr_count($html,'id="mad4b-public-css-rest-v1"')===1
-            && str_contains($html,'media="(max-width:767px)"')
-            && str_contains($html,'media="(min-width:768px)"'));
-        if ($ready && !headers_sent()) header('X-MAD4B-Public-CCSS-Ready: 1',true);
+        $cap=self::$single_critical_cap;
+        $original=self::$single_original_html;
+        self::$verified_request=false;
+        self::$single_critical_cap=null;self::$single_original_html=null;self::$responsive_plan_digest=null;
+        $ready=($cap!==null && self::single_markup_complete($html,$cap));
+        if (!$ready) return is_string($original)?$original:$html;
+        if (!headers_sent()) header('X-MAD4B-Public-CCSS-Ready: 1',true);
         return $html;
     }
     public static function boot(): void {
