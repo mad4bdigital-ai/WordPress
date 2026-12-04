@@ -150,5 +150,33 @@
     "tests": [
       "tests/test_mcfm_platform_field_schema_contract.php"
     ]
+  },
+  "40b9a04fecdee675b463927541c9395e43274180f7a111fff0d3f476576c1616": {
+    "scope": "shared_runtime",
+    "reason": "Tenant-scoped dynamic cost-source configuration requires both manage_options and commerce_manage_pricing; field mappings are rediscovered against the live schema fingerprint, reject incomplete or non-independent fields, and save under a per-site database lock with option readback. The fixture covers actor admission, schema drift, field type/storage constraints and non-authorizing reference semantics.",
+    "tests": [
+      "tests/cost-source-registry-mapping-contract.php"
+    ]
+  },
+  "05a6e94ed56cf55c067031b2cea2ed3186ee47a40b65aa5c38109c35ce893d57": {
+    "scope": "shared_runtime",
+    "reason": "Supplier key enrollment is tenant-bound, actor-bound and proof-of-possession verified; the registry write is serialized and read back under the shared lock. The fixture exercises valid and invalid signatures, duplicate identity, public-key-only persistence and absence of commercial authority.",
+    "tests": [
+      "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "cc423132b9a1787b629a1ae89b818939a2b9668bedeecacae338981a4aaaa1a5": {
+    "scope": "shared_runtime",
+    "reason": "Challenge issuance is a bounded, tenant- and reviewer-bound transient observation; it requires authorized pricing administration, valid key identity and current validity dates, and does not persist an enrolled key or grant authority. The fixture covers denial and proof-of-possession lifecycle.",
+    "tests": [
+      "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "6d49141f920cebf53c1bac4d96f1fd3d729317ab20fb0cc124f92728525c0373": {
+    "scope": "shared_runtime",
+    "reason": "Revocation requires the authorized current actor, a reason and the same per-tenant registry lock used by enrollment; the stored status is read back and revoked keys are excluded from resolution. The fixture covers successful revocation, lock denial and post-revocation resolution.",
+    "tests": [
+      "tests/supplier-document-trust-registry-runtime.php"
+    ]
   }
 }
