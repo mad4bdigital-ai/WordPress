@@ -16,7 +16,7 @@
     },
     {
       "path": "composition.php",
-      "sha256": "d9ee457f575af65152f49cca7615d4de6e81894754930353340ce3bf73b0643e",
+      "sha256": "55d96627afc19754c99bc77012423e5e79a1579bb890030f0a696d9fbe0421bd",
       "bytes": 9630
     },
     {
@@ -377,5 +377,6 @@
     "site credentials",
     "database",
     "wp-content/uploads"
-  ]
+  ],
+  "source_bytes": null
 }
