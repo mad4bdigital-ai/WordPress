@@ -3,7 +3,9 @@
  * same eligible Tour Rate quote used by the adjacent pricing components.
  */
 defined('ABSPATH') || exit;
-if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)return;
+// Public display only: consume an explicitly selected, non-conflicting mode.
+if (!((defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true)
+ xor (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true))) return;
 function tour_rate_dynamic_occupancy_label(int $rate_id,string $occupancy,string $audience='general'): string {
  if(!in_array($occupancy,['triple','double','single'],true)||!in_array($audience,['general','egyptians'],true))return '';
  if(get_post_type($rate_id)!=='tour-rates'||!function_exists('pricing_audience_quote'))return '';

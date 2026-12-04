@@ -335,6 +335,27 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
     }
 
+    /** Resolve Platform-owned public assets from one canonical file and URL. */
+    public static function platform_asset(string $file): ?array {
+        if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
+        if (!defined('WP_PLUGIN_DIR') || !defined('WPMU_PLUGIN_DIR')) return null;
+        $relative = 'assets/' . $file;
+        $plugin = WP_PLUGIN_DIR . '/mad4b-platform/';
+        $native = $plugin . 'legacy-mu-tree/' . $relative;
+        $legacy = WPMU_PLUGIN_DIR . '/' . $relative;
+        $packaged = file_exists($native) || is_link($native);
+        $path = $packaged ? $native : $legacy;
+        if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
+        $version = filemtime($path);
+        if ($version === false) return null;
+        $url = $packaged
+            ? plugins_url('legacy-mu-tree/' . $relative, $plugin . 'mad4b-platform.php')
+            : (defined('WPMU_PLUGIN_URL') ? rtrim(WPMU_PLUGIN_URL, '/') . '/' . $relative
+                : content_url('mu-plugins/' . $relative));
+        return ['path'=>$path,'url'=>$url,'version'=>(string)$version,
+            'source'=>$packaged ? 'packaged_platform' : 'legacy_mu'];
+    }
+
     /** Distinguish disk presence from request-local registration and enqueue. */
     public static function shared_asset_observation(string $file, string $handle = ''): array {
         $asset = self::shared_asset($file);

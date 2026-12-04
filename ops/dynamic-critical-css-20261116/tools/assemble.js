@@ -3,6 +3,12 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const out=process.env.MAD4B_OUTPUT||'/out';
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const index=JSON.parse(fs.readFileSync(path.join(out,'capture-index.json'),'utf8'));
+const device={
+ 'mad4b.mobile-critical.capture.v1':'mobile',
+ 'mad4b.desktop-critical.capture.v1':'desktop',
+}[index.contract];
+if(!device||(index.device!==undefined&&index.device!==device)||(device==='desktop'&&index.device!==device))
+ throw Error('UNRECOGNIZED_CAPTURE_DEVICE');
 function unionRanges(ranges){
  ranges=ranges.filter(x=>Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);
  let r=[];for(const x of ranges){let p=r.at(-1);if(p&&x.start<=p.end){p.end=Math.max(p.end,x.end)}else r.push({start:x.start,end:x.end});}return r;
@@ -81,6 +87,9 @@ for(const row of index.scenarios){
 }
 for(const [key,rows]of Object.entries(groups)){
  const [lang,cssFile]=key.split('|');
+ if(device==='desktop'&&(rows.length!==3||[1024,1280,1440].some(width=>!rows.some(row=>row.width===width)))){
+    errors.push({lang,cssFile,reason:'incomplete desktop viewport cohort'});continue;
+ }
  const file=path.join(out,rows[0].css_text_file);
  const source=fs.readFileSync(file,'utf8');
  let allRanges=[];for(const row of rows) allRanges.push(...JSON.parse(fs.readFileSync(path.join(out,row.ranges_file),'utf8')));
@@ -99,12 +108,13 @@ for(const [key,rows]of Object.entries(groups)){
     errors.push({lang,cssFile,reason:'WCML country/currency changed between viewport captures'});continue;
  }
  if(pageIds.length!==1||docHash.length!==1||sourceHash.length!==1){errors.push({lang,cssFile,reason:'inconsistent viewport sources',pageIds,docHash,sourceHash});continue;}
- let item={lang,route:rows[0].uri,device:'mobile',widths:rows.map(r=>r.width),css_file:cssFile,...(resolvedCurrency.length?{resolved_currency:resolvedCurrency[0]}:{}),
+ let item={lang,route:rows[0].uri,device,widths:rows.map(r=>r.width),css_file:cssFile,...(resolvedCurrency.length?{resolved_currency:resolvedCurrency[0]}:{}),
     ...(resolvedMarket.length?{resolved_market:resolvedMarket[0]}:{}),source_sha:sourceHash[0],source_bytes:rows[0].source_bytes,page_id:pageIds[0],dom_sha:docHash[0],critical_file:outputFile,critical_sha:outHash,critical_bytes:Buffer.byteLength(css),stats,gate_status:'candidate'};
  candidates.push(item);
  console.log('ASSEMBLE_OK',JSON.stringify({lang,widths:item.widths,sourceCss:item.css_file,criticalKiB:Math.round(item.critical_bytes/1024),hash:outHash.slice(0,12)}));
 }
-const manifest={contract:'mad4b.mobile-critical.candidates.v1',host:index.host,captured_at:index.at,candidates,errors};
+const manifest={contract:'mad4b.'+device+'-critical.candidates.v1',device,host:index.host,captured_at:index.at,
+ ...(device==='desktop'?{publish_eligible:false}:{}),candidates,errors};
 fs.writeFileSync(path.join(out,'candidates.json'),JSON.stringify(manifest,null,2));
 console.log('ASSEMBLE_DONE',JSON.stringify({candidates:candidates.length,errors:errors.length}));
 if(errors.length)process.exitCode=2;

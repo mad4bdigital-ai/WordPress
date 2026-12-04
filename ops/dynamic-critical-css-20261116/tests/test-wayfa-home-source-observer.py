@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as t:
  save_report,save_inspect=m.REPORT,m.inspect
  try:
   m.REPORT=tmp
-  m.inspect=lambda l:dict(got,route='/' if l=='en' else '/es/')
+  m.inspect=lambda l,device="mobile":dict(got,route='/' if l=='en' else '/es/')
   action,key=m.observe(now=100000)
   ok('first exact two-locale CSS source signal is recorded','changed'==action and len(key)==64)
   action2,key2=m.observe(now=100200)
@@ -49,6 +49,8 @@ with tempfile.TemporaryDirectory() as t:
   ok('private route proof is explicitly not a certificate',
     state['scope']=='trigger-fresh-browser-QA-only-not-a-certificate' and
     (tmp/'home-current-css-source.json').stat().st_mode&0o777==0o600)
+  ok('desktop source bytes have their own observations',
+    set(state['desktop_sources'])=={'en','es'} and state['desktop_sources']['en']['sha256']==got['sha256'])
   prior=g.LIVE_WAYFA_CSS
   try:
    g.LIVE_WAYFA_CSS=tmp/'home-current-css-source.json'
@@ -65,7 +67,7 @@ with tempfile.TemporaryDirectory() as t:
            'wpml_languages':['en','es','de'],'default_language':'en'}
    source_event=g.digest(source,manifest,consumer,'source')
    ok('source site never inherits Wayfa CSS observation',g.observed_home_source_key('source') is None)
-   m.inspect=lambda l:dict(got,route='/' if l=='en' else '/es/',sha256='f'*64)
+   m.inspect=lambda l,device="mobile":dict(got,route='/' if l=='en' else '/es/',sha256='f'*64)
    action3,next_key=m.observe(now=104000)
    ok('new source bytes cause a new bounded QA-only dependency signal',
       action3=='changed' and next_key!=key and g.observed_home_source_key('wayfa')==next_key)

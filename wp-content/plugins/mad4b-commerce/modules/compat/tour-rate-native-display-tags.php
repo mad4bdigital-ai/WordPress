@@ -3,7 +3,9 @@
  * Read-only; uses the existing Pricing Registry rather than shortcode HTML.
  */
 defined('ABSPATH') || exit;
-if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)) return;
+// Public display only: consume an explicitly selected, non-conflicting mode.
+if (!((defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true)
+ xor (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true))) return;
 
 function tour_rate_native_card_rate_id(): int {
  if(function_exists('jet_engine') && isset(jet_engine()->listings->data)
@@ -66,15 +68,15 @@ add_action('elementor/dynamic_tags/register',static function($manager){
 },16);
 add_action('wp_enqueue_scripts',static function(){
  if(!is_singular('tours-and-activities'))return;
- $file=WPMU_PLUGIN_DIR.'/assets/tour-rate-native-display.css';
- wp_enqueue_style('tour-rate-native-display',
-  content_url('mu-plugins/assets/tour-rate-native-display.css'),
-  [],(string)filemtime($file));
+ $asset=MAD4B_Company_Runtime_Capability_Contract_V1::platform_asset('tour-rate-native-display.css');
+ if($asset===null)return;
+ wp_enqueue_style('tour-rate-native-display',$asset['url'],[],$asset['version']);
 },20);
 /** Native Elementor action Widget: preserves the existing guarded
  * renderer and delegated JS rate-selection events without a shortcode.
  */
 add_action('elementor/widgets/register',static function($widgets){
+ if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)return;
  if(!class_exists('Elementor\Widget_Base')
     ||!function_exists('shared_product_rate_selection_actions_markup'))return;
  if(!class_exists('Tour_Rate_Selection_Actions_Widget')){
@@ -93,6 +95,7 @@ add_action('elementor/widgets/register',static function($widgets){
  * prices and orphaned term words. Mark only the unsupported section.
  */
 add_action('elementor/frontend/container/before_render',static function($element){
+ if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)return;
  if($element->get_id()!=='669f492')return;
  $rate=tour_rate_native_card_rate_id();
  if($rate && trim((string)get_post_meta($rate,'package_1_prices_unit_type',true))===''){
@@ -104,6 +107,7 @@ add_action('elementor/frontend/container/before_render',static function($element
  * Package Level term metadata, never from the translated badge/title.
  */
 add_action('elementor/frontend/container/before_render',static function($element){
+ if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)return;
  $id=$element->get_id();
  if(!in_array($id,['958db7a','12c9aeb'],true))return;
  $rate=tour_rate_native_card_rate_id();

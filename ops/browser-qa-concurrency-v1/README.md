@@ -16,15 +16,16 @@ visual/LCP hold. It was not hung and was not killed.
 
 Use qa-coordinator.sh for all new MAD4B manual browser runs and the four
 Systemd services under systemd/. This wrapper uses the SAME global lock
-as the existing Critical CSS engine, not a parallel queue. It uses fd199
-because the original tour-story/presentation scripts use fd9 and other
-Critical CSS scripts use fd8/9. A collision does not launch another browser.
+as the existing Critical CSS engine. The flock supervisor keeps the lock
+descriptor and closes it in the worker. A detached child cannot retain the
+slot after the worker exits. A collision does not launch another browser.
 
 Modes: private-mobile-wayfa, frontend-wayfa, presentation, tour-story,
 manual. Existing original service commands and own inner locks are retained.
 Normal one-shot services return a traceable DEFER status on lock contention
-and are attempted again by their existing timers. Manual QA returns exit 75
-on busy lock or high host load and requires an explicit timeout.
+and are attempted again by their existing timers. Manual QA waits up to
+45 seconds for the slot, returns exit 75 on sustained contention or high
+host load, and requires an explicit worker timeout.
 
 The original WordPress response performance, pricing, checkout, signed Woo
 sessions, content and HTML cache rules were never altered to fix the QA load.

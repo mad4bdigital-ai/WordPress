@@ -40,8 +40,12 @@ class CacheForwardParity(unittest.TestCase):
                          '064334d9ccc4d2c401e17760004d79cad39a3e90')
         self.assertNotIn(b'private static function observe_option_intent_readback',historical)
         successor_ref='e4652d350323d16b00bb028a33a7cc2f7a2ef03e:'+str(REL)
-        self.assertEqual(actual_blob,'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
-        self.assertEqual(raw,subprocess.check_output(['git','show',successor_ref],cwd=ROOT))
+        self.assertEqual(subprocess.check_output(['git','rev-parse',successor_ref],cwd=ROOT,text=True).strip(),
+                         'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
+        # 1.0.22 requires the active owner to observe absence after targeted
+        # deletion. This is a source identity, separate from provider proof.
+        self.assertEqual(actual_blob,'c8486fdc870099ed5474725cbdabd5e63fc169e8')
+        self.assertIn(b'private static function invalidate_object_key(',raw)
         # Observations stay private, bounded, revision-bound and non-authorizing.
         # The separate real WordPress/MariaDB/Memcached fixture exercised the
         # option-outbox phases in isolated execution receipt
