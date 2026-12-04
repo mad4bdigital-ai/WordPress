@@ -99,6 +99,11 @@ namespace {
       ||($rows[0]['value']['cost_receipt_qualified']??true)!==false||($rows[0]['value']['commercially_authorized']??true)!==false
       ||($rows[0]['value']['included_in_commercial_total']??true)!==false||($rows[0]['value']['cost_role_classification']??'')!=='unverified')
       throw new RuntimeException('CCT_COST_ROW_READBACK_OR_AUTHORITY_BOUNDARY_FAILED: '.json_encode($rows));
+    $factory->db::$rows=[];
+    $missingRows=MAD4B_Cost_Source_Registry_V1::rows(100,'tours-and-activities');
+    if(count($missingRows)!==1||($missingRows[0]['status']??'')!=='missing'||($missingRows[0]['value']['issue']??'')!=='cct_row_unavailable')
+      throw new RuntimeException('CCT_UNREADABLE_LINKED_ROW_WAS_SILENTLY_OMITTED');
+    $factory->db::$rows=[(object)['_ID'=>14,'supplier_amount'=>'125.50','supplier_currency'=>'USD']];
     require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-daily-cost-components-v1.php';
     $component=MAD4B_Daily_Cost_Components_V1::normalize([
       'day_key'=>'day-1','component_key'=>'guide-source','component_type'=>'registry:'.MAD4B_Cost_Source_Registry_V1::mappingKey($mapping),

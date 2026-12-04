@@ -175,7 +175,13 @@ final class MAD4B_Cost_Source_Registry_V1 {
     $sid=(int)$raw;if(isset($seen[$sid]))continue;$seen[$sid]=true;
     if($kind==='cct'){
      $record=self::cctRecord($slug,$sid,$m);
-     if(!$record)continue;
+     if(!$record){
+      $out[]=['component'=>$slug.' #'.$sid,'source'=>'registry:'.$key,'status'=>'missing',
+       'value'=>['entity_kind'=>'cct','entity_type'=>$slug,'entity_id'=>$sid,'amount'=>null,'currency'=>null,'basis'=>null,
+        'mapping'=>$m,'issue'=>'cct_row_unavailable','cost_role_classification'=>'unverified',
+        'commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false]];
+      continue;
+     }
      $read=static fn($field)=>$record[$field]??null;$label=$slug.' #'.$sid;$url=null;
     }elseif($kind==='taxonomy'){
      $term=get_term($sid,$slug);
@@ -203,7 +209,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
      $basis=is_string($v['basis']??null)&&array_key_exists($v['basis'],self::basisDefinitions())?$v['basis']:null;
      $qualification=['contract'=>'mad4b.cost-source-value-qualification.v1','value_validated'=>false,'qualified'=>false,'admission_state'=>'unavailable','reason'=>'qualification_service_unavailable','commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false];
      if(class_exists('MAD4B_Cost_Source_Qualification_V1',false)&&$amount!==null&&$currency!==null&&$basis!==null){
-      $qualification=MAD4B_Cost_Source_Qualification_V1::evaluate($m,[
+      $qualification=MAD4B_Cost_Source_Qualification_V1::evaluate($m+['mapping_key'=>$key],[
        'entity_id'=>$sid,'row_key'=>$v['row_key'],'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role'=>$v['cost_role']??null]);
      }
      $out[]=['component'=>wp_strip_all_tags($label).' · '.$m['amount_field'].($v['row_key']!==null?' · '.$v['row_key']:''),
