@@ -20,6 +20,21 @@ if ( ! class_exists( 'MAD4B_SCP_Restore_Epoch' ) ) {
 }
 require_once $root . '/includes/class-mad4b-scp-durable-execution.php';
 
+// Observation APIs intentionally require manage_options. Establish an explicit
+// administrator principal in this runtime fixture instead of relying on the
+// ambient WP-CLI user (which is commonly user 0 / unauthenticated).
+$admin_ids = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+if ( ! is_array( $admin_ids ) || empty( $admin_ids ) ) {
+	fwrite( STDERR, "FAIL durable-execution-runtime-faults: administrator fixture unavailable" . PHP_EOL );
+	exit( 1 );
+}
+wp_set_current_user( (int) $admin_ids[0] );
+if ( ! current_user_can( 'manage_options' ) ) {
+	fwrite( STDERR, "FAIL durable-execution-runtime-faults: administrator fixture lacks manage_options" . PHP_EOL );
+	exit( 1 );
+}
+
+
 $fail = static function ( $message ) {
 	fwrite( STDERR, 'FAIL durable-execution-runtime-faults: ' . $message . PHP_EOL );
 	exit( 1 );
