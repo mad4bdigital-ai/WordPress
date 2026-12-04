@@ -139,6 +139,14 @@ namespace {
     if(($untrustedEvidence['evidence_bound']??false)!==true||($untrustedEvidence['evidence_verified']??true)!==false
       ||($untrustedEvidence['privacy_verified']??false)!==true||($untrustedEvidence['supplier_assignment_verified']??true)!==false||($untrustedEvidence['commercially_authorized']??true)!==false)
       throw new RuntimeException('UNASSIGNED_SUPPLIER_EVIDENCE_WAS_ACCEPTED');
+    $unassignedKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
+    if($unassignedKey!==null)throw new RuntimeException('REGISTERED_KEY_BYPASSED_LIVE_SUPPLIER_ASSIGNMENT');
+    $GLOBALS['fixture_supplier_authority']='supplier-verified-id';
+    $assignedKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
+    if(!is_array($assignedKey)||($assignedKey['key_id']??null)!=='supplier-key-01')throw new RuntimeException('ASSIGNED_SUPPLIER_KEY_NOT_RESOLVED');
+    $GLOBALS['fixture_supplier_authority']='another-supplier-id';
+    $wrongAssignmentKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
+    if($wrongAssignmentKey!==null)throw new RuntimeException('DOCUMENT_KEY_RESOLVED_FOR_DIFFERENT_LIVE_SUPPLIER');
     $GLOBALS['fixture_supplier_authority']='supplier-verified-id';
     $trustedEvidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
     if(($trustedEvidence['evidence_verified']??false)!==true||($trustedEvidence['validity_scope_verified']??false)!==true
@@ -149,17 +157,17 @@ namespace {
     $datePending=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_diff_key($evidenceCandidate,['service_date'=>true]),$valueProof);
     if(($datePending['evidence_verified']??false)!==true||($datePending['validity_scope_verified']??true)!==false
       ||($datePending['admission_state']??'')!=='awaiting_service_date_context')throw new RuntimeException('FUTURE_SERVICE_DATE_ASSUMED_WITHOUT_CONTEXT');
-    $wrongKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','unknown-key',100,'tours-and-activities',$mapping,[],[]);
+    $wrongKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','unknown-key',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'unknown-key']);
     if($wrongKey!==null)throw new RuntimeException('UNKNOWN_SUPPLIER_KEY_ID_RESOLVED');
-    $wrongSupplierKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'different-supplier','supplier-key-01',100,'tours-and-activities',$mapping,[],[]);
+    $wrongSupplierKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'different-supplier','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'different-supplier','document_key_id'=>'supplier-key-01']);
     if($wrongSupplierKey!==null)throw new RuntimeException('CROSS_SUPPLIER_KEY_RESOLVED');
     $registrySlot=hash('sha256',home_url('/').'|supplier-verified-id|supplier-key-01');
     $originalRegistry=$GLOBALS['supplier_trust_registry'];
     $GLOBALS['supplier_trust_registry'][$registrySlot]['tenant']='https://another-tenant.example/';
-    if(MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,[],[])!==null)throw new RuntimeException('CROSS_TENANT_REGISTRY_RECORD_RESOLVED');
+    if(MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01'])!==null)throw new RuntimeException('CROSS_TENANT_REGISTRY_RECORD_RESOLVED');
     $GLOBALS['supplier_trust_registry']=$originalRegistry;
     $GLOBALS['supplier_trust_registry'][$registrySlot]['valid_to']='2020-01-01';
-    if(MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,[],[])!==null)throw new RuntimeException('EXPIRED_REGISTRY_KEY_RESOLVED');
+    if(MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01'])!==null)throw new RuntimeException('EXPIRED_REGISTRY_KEY_RESOLVED');
     $GLOBALS['supplier_trust_registry']=$originalRegistry;
     $badSignature=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_replace($evidenceCandidate,['document_signature'=>base64_encode(random_bytes(64))]),$valueProof);
     if(($badSignature['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('INVALID_SUPPLIER_DOCUMENT_SIGNATURE_ACCEPTED');

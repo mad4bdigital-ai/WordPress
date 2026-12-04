@@ -30,13 +30,13 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $resolved=apply_filters('mad4b/cost-source-evidence/resolve-document-signing-key',null,
    $evidence['supplier_ref']??null,$evidence['document_key_id']??null,$identity['owner_id']??null,$identity['owner_type']??null,$mapping,$identity,$evidence);
   if(!is_array($resolved))return false;
-  $keys=['contract','tenant','supplier_ref','key_id','issuer_ref','credential_ref','algorithm','public_key_pem','status','revoked','valid_from','valid_to','issuer_verified'];
+  $keys=['contract','tenant','supplier_ref','key_id','issuer_ref','credential_ref','algorithm','public_key_pem','status','revoked','valid_from','valid_to','issuer_reviewed_out_of_band'];
   $actual=array_keys($resolved);sort($actual,SORT_STRING);sort($keys,SORT_STRING);if($actual!==$keys)return false;
   if(($resolved['contract']??null)!=='mad4b.supplier-document-signing-key.v1'||($resolved['tenant']??null)!==home_url('/')
     ||($resolved['supplier_ref']??null)!==($evidence['supplier_ref']??null)
     ||!is_string($resolved['key_id'])||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$resolved['key_id'])
     ||!is_string($resolved['issuer_ref'])||$resolved['issuer_ref']===''||!is_string($resolved['credential_ref'])||$resolved['credential_ref']===''
-    ||($resolved['status']??null)!=='active'||($resolved['revoked']??true)!==false||($resolved['issuer_verified']??false)!==true
+    ||($resolved['status']??null)!=='active'||($resolved['revoked']??true)!==false||($resolved['issuer_reviewed_out_of_band']??false)!==true
     ||!in_array($resolved['algorithm']??null,['rsa-sha256','ecdsa-sha256'],true)
     ||!is_string($resolved['public_key_pem'])||strlen($resolved['public_key_pem'])>16384)return false;
   foreach(['valid_from','valid_to'] as $field){

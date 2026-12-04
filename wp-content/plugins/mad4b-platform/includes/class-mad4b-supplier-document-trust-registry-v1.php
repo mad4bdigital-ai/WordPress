@@ -66,7 +66,7 @@ final class MAD4B_Supplier_Document_Trust_Registry_V1 {
   $slot=hash('sha256',self::tenant().'|'.$record['supplier_ref'].'|'.$record['key_id']);
   if(isset($registry[$slot]))return new WP_Error('supplier_key_id_already_registered');
   $registry[$slot]=['contract'=>'mad4b.supplier-document-signing-key.v1','tenant'=>self::tenant()]+$record+[
-   'status'=>'active','revoked'=>false,'issuer_verified'=>true,'proof_of_possession_verified'=>true,
+   'status'=>'active','revoked'=>false,'issuer_reviewed_out_of_band'=>true,'proof_of_possession_verified'=>true,
    'enrolled_by'=>$userId,'enrolled_at'=>gmdate('c'),'enrollment_message_sha256'=>hash('sha256',$pending['message']),
    'enrollment_signature_sha256'=>hash('sha256',$signature),'issuer_review_confirmation'=>self::CONFIRMATION];
   update_option(self::OPTION,$registry,false);
@@ -74,7 +74,7 @@ final class MAD4B_Supplier_Document_Trust_Registry_V1 {
   delete_transient($transient);
   return ['contract'=>'mad4b.supplier-document-key-enrollment.v1','supplier_ref'=>$record['supplier_ref'],
    'key_id'=>$record['key_id'],'status'=>'active','proof_of_possession_verified'=>true,
-   'issuer_verified'=>true,'enrolled_by'=>$userId,'tenant'=>self::tenant(),'saved'=>true,
+   'issuer_reviewed_out_of_band'=>true,'enrolled_by'=>$userId,'tenant'=>self::tenant(),'saved'=>true,
    'commercially_authorized'=>false,'cost_receipt_qualified'=>false];
  }
  public static function revoke(string $supplierRef,string $keyId,string $reason,int $userId):array|WP_Error {
@@ -90,15 +90,20 @@ final class MAD4B_Supplier_Document_Trust_Registry_V1 {
  }
  public static function resolve($default,$supplierRef,$keyId,$ownerId,$ownerType,$mapping,$identity,$evidence) {
   if($default!==null||!is_string($supplierRef)||!is_string($keyId)||!is_int($ownerId)||$ownerId<1||!is_string($ownerType))return null;
+  if(($identity['owner_id']??null)!==$ownerId||($identity['owner_type']??null)!==$ownerType
+    ||($evidence['supplier_ref']??null)!==$supplierRef||($evidence['document_key_id']??null)!==$keyId
+    ||!class_exists('MAD4B_Cost_Source_Qualification_V1',false))return null;
+  $assigned=apply_filters('mad4b/cost-source-evidence/verify-assigned-supplier',false,$mapping,$identity,['supplier_ref'=>$supplierRef],[]);
+  if($assigned!==true)return null;
   $registry=get_option(self::OPTION,[]);if(!is_array($registry))return null;
   foreach($registry as $record){
    if(!is_array($record)||($record['contract']??null)!=='mad4b.supplier-document-signing-key.v1'
     ||($record['tenant']??null)!==self::tenant()||($record['supplier_ref']??null)!==$supplierRef||($record['key_id']??null)!==$keyId
     ||($record['status']??null)!=='active'||($record['revoked']??true)!==false
-    ||($record['issuer_verified']??false)!==true||($record['proof_of_possession_verified']??false)!==true
+    ||($record['issuer_reviewed_out_of_band']??false)!==true||($record['proof_of_possession_verified']??false)!==true
     ||!isset($record['enrolled_by'],$record['enrollment_message_sha256'],$record['enrollment_signature_sha256'])
     ||!self::date($record['valid_from']??null)||!self::date($record['valid_to']??null)||gmdate('Y-m-d')<$record['valid_from']||gmdate('Y-m-d')>$record['valid_to'])continue;
-   return array_intersect_key($record,array_flip(['contract','tenant','supplier_ref','key_id','issuer_ref','credential_ref','algorithm','public_key_pem','status','revoked','valid_from','valid_to','issuer_verified']));
+   return array_intersect_key($record,array_flip(['contract','tenant','supplier_ref','key_id','issuer_ref','credential_ref','algorithm','public_key_pem','status','revoked','valid_from','valid_to','issuer_reviewed_out_of_band']));
   }
   return null;
  }
