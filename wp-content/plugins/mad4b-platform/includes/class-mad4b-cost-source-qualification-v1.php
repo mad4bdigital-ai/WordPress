@@ -178,8 +178,15 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   if(!is_string($receipt['supplier_ref'])||!hash_equals((string)$e['supplier_ref'],$receipt['supplier_ref']))return new WP_Error('generic_cost_receipt_supplier_mismatch');
   $value=$evidenceQualification['normalized_value']??[];
   $amount=$value['amount']??null;$currency=$value['currency']??null;$basis=$value['basis']??null;
-  if(!is_string($amount)||!preg_match('/^([0-9]{1,8})\.([0-9]{2})$/D',$amount,$parts))return new WP_Error('generic_cost_receipt_value_mismatch');
-  $minor=(int)$parts[1]*100+(int)$parts[2];
+  if(!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency)||!class_exists('NumberFormatter'))return new WP_Error('generic_cost_currency_precision_unavailable');
+  $formatter=new NumberFormatter('en_US',NumberFormatter::CURRENCY);
+  if(!$formatter->setTextAttribute(NumberFormatter::CURRENCY_CODE,$currency))return new WP_Error('generic_cost_currency_precision_unavailable');
+  $decimals=$formatter->getAttribute(NumberFormatter::FRACTION_DIGITS);
+  if(!is_int($decimals)||$decimals<0||$decimals>4)return new WP_Error('generic_cost_currency_precision_unavailable');
+  if(!is_string($amount)||!preg_match('/^([0-9]{1,8})(?:\\.([0-9]{1,4}))?$/D',$amount,$parts))return new WP_Error('generic_cost_receipt_value_mismatch');
+  $fraction=$parts[2]??'';
+  if(strlen($fraction)>$decimals||($decimals===0&&$fraction!==''))return new WP_Error('generic_cost_receipt_value_mismatch');
+  $minor=(int)$parts[1]*(10**$decimals)+(int)str_pad($fraction,$decimals,'0');
   if(!is_int($receipt['cost_minor'])||$minor!==$receipt['cost_minor']
     ||($receipt['currency']??null)!==$currency||($receipt['basis']??null)!==$basis)return new WP_Error('generic_cost_receipt_value_mismatch');
   if(($context['tour_id']??null)!==($identity['owner_id']??null)
