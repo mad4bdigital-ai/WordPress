@@ -56,6 +56,8 @@ namespace {
     function home_url($path='/'){return 'https://fixture.example'.$path;}
     function wp_salt($scheme='auth'){return str_repeat('fixture-salt-',4);}
     function get_current_user_id(){return 7;}
+    function get_current_blog_id(){return 1;}
+    $wpdb=new class {public function prepare($q,$v){return [$q,$v];}public function get_var($q){return 1;}};
     function register_rest_route(...$args){return true;}
     function get_option($key,$default=[]){if($key==='mad4b_cost_source_registry_v1')return $GLOBALS['cost_mappings']??[];if($key==='mad4b_supplier_document_signing_trust_v1')return $GLOBALS['supplier_trust_registry']??[];return $default;}
     function update_option($key,$value,$autoload=null){$GLOBALS['supplier_trust_registry']=$value;return true;}
@@ -131,7 +133,7 @@ namespace {
     if((MAD4B_Supplier_Document_Trust_Registry_V1::status()['active_keys']??0)!==1)throw new RuntimeException('SUPPLIER_KEY_REGISTRY_STATUS_INVALID');
     $publicRegistry=wp_json_encode(get_option(MAD4B_Supplier_Document_Trust_Registry_V1::OPTION,[]));
     if(!is_string($publicRegistry)||strpos($publicRegistry,'PRIVATE KEY')!==false)throw new RuntimeException('SUPPLIER_PRIVATE_KEY_WAS_STORED_IN_WORDPRESS');
-    $signingEvidence=['evidence_ref'=>$documentRef,'document_sha256'=>$documentHash,'supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01','valid_from'=>'2026-01-01','valid_to'=>'2027-12-31'];
+    $signingEvidence=['evidence_ref'=>$documentRef,'document_sha256'=>$documentHash,'supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01','valid_from'=>'2026-01-01','valid_to'=>'2027-12-31','amount'=>'125.50','currency'=>'USD','basis'=>'per_guide_day','service_date'=>'2027-06-15'];
     $signingMessage=MAD4B_Cost_Source_Qualification_V1::supplierDocumentSignatureMessage($valueProof['source_identity'],$signingEvidence);
     if(!is_string($signingMessage)||!openssl_sign($signingMessage,$supplierSignature,$supplierSigningPrivate,OPENSSL_ALGO_SHA256))throw new RuntimeException('SUPPLIER_DOCUMENT_DETACHED_SIGNATURE_FIXTURE_FAILED');
     $documentSignature=base64_encode($supplierSignature);
@@ -157,9 +159,13 @@ namespace {
       ||($trustedEvidence['commercially_authorized']??true)!==false||($trustedEvidence['included_in_commercial_total']??true)!==false
       ||($trustedEvidence['document_integrity_verified']??false)!==true||($trustedEvidence['supplier_document_authenticity_verified']??false)!==true)
       throw new RuntimeException('VERIFIED_DOCUMENT_CROSSED_SIGNED_RECEIPT_BOUNDARY');
+    $changedAmountCandidate=array_replace($evidenceCandidate,['amount'=>'126.50']);
+    $changedAmountProof=MAD4B_Cost_Source_Qualification_V1::evaluate($mapping,['entity_id'=>14,'owner_id'=>100,'owner_type'=>'tours-and-activities','row_key'=>null,'amount'=>'126.50','currency'=>'USD','basis'=>'per_guide_day','cost_role'=>'supplier_actual']);
+    $changedAmountEvidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$changedAmountCandidate,$changedAmountProof);
+    if(($changedAmountEvidence['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('SUPPLIER_SIGNATURE_DID_NOT_BIND_COST_AMOUNT');
     $datePending=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_diff_key($evidenceCandidate,['service_date'=>true]),$valueProof);
-    if(($datePending['evidence_verified']??false)!==true||($datePending['validity_scope_verified']??true)!==false
-      ||($datePending['admission_state']??'')!=='awaiting_service_date_context')throw new RuntimeException('FUTURE_SERVICE_DATE_ASSUMED_WITHOUT_CONTEXT');
+    if(($datePending['evidence_verified']??true)!==false||($datePending['validity_scope_verified']??true)!==false
+      ||($datePending['reason']??'')!=='supplier_document_authenticity_unverified')throw new RuntimeException('SIGNED_SERVICE_DATE_BINDING_NOT_ENFORCED');
     $wrongKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','unknown-key',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'unknown-key']);
     if($wrongKey!==null)throw new RuntimeException('UNKNOWN_SUPPLIER_KEY_ID_RESOLVED');
     $wrongSupplierKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'different-supplier','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'different-supplier','document_key_id'=>'supplier-key-01']);

@@ -12,6 +12,15 @@ final class MAD4B_Supplier_Document_Trust_Registry_V1 {
   return $d&&$d->format('Y-m-d')===$v;
  }
  private static function canManage():bool {return current_user_can('commerce_manage_pricing')&&current_user_can('manage_options');}
+ private static function acquireRegistryLock():bool {
+  global $wpdb;$name='mad4b_supplier_trust_'.(function_exists('get_current_blog_id')?(int)get_current_blog_id():1);
+  return is_object($wpdb)&&is_callable([$wpdb,'prepare'])&&is_callable([$wpdb,'get_var'])
+   &&(int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)',$name))===1;
+ }
+ private static function releaseRegistryLock():void {
+  global $wpdb;$name='mad4b_supplier_trust_'.(function_exists('get_current_blog_id')?(int)get_current_blog_id():1);
+  if(is_object($wpdb)&&is_callable([$wpdb,'prepare'])&&is_callable([$wpdb,'get_var']))$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$name));
+ }
  private static function key(string $pem,string $algorithm) {
   if(strlen($pem)<100||strlen($pem)>16384)return new WP_Error('supplier_key_pem_size_invalid');
   $key=openssl_pkey_get_public($pem);if(!$key)return new WP_Error('supplier_key_pem_invalid');
@@ -62,31 +71,38 @@ final class MAD4B_Supplier_Document_Trust_Registry_V1 {
   $signature=base64_decode($signatureB64,true);if(!is_string($signature)||strlen($signature)<32||strlen($signature)>1024)return new WP_Error('supplier_key_enrollment_signature_invalid');
   $record=$pending['record'];$public=self::key((string)$record['public_key_pem'],(string)$record['algorithm']);
   if(is_wp_error($public)||openssl_verify($pending['message'],$signature,$public,OPENSSL_ALGO_SHA256)!==1)return new WP_Error('supplier_key_proof_of_possession_failed');
-  $registry=get_option(self::OPTION,[]);if(!is_array($registry))return new WP_Error('supplier_key_registry_corrupt');
-  $slot=hash('sha256',self::tenant().'|'.$record['supplier_ref'].'|'.$record['key_id']);
-  if(isset($registry[$slot]))return new WP_Error('supplier_key_id_already_registered');
-  $registry[$slot]=['contract'=>'mad4b.supplier-document-signing-key.v1','tenant'=>self::tenant()]+$record+[
-   'status'=>'active','revoked'=>false,'issuer_reviewed_out_of_band'=>true,'proof_of_possession_verified'=>true,
-   'enrolled_by'=>$userId,'enrolled_at'=>gmdate('c'),'enrollment_message_sha256'=>hash('sha256',$pending['message']),
-   'enrollment_signature_sha256'=>hash('sha256',$signature),'issuer_review_confirmation'=>self::CONFIRMATION];
-  update_option(self::OPTION,$registry,false);
-  if(get_option(self::OPTION,[])!==$registry)return new WP_Error('supplier_key_registry_readback_failed');
-  delete_transient($transient);
-  return ['contract'=>'mad4b.supplier-document-key-enrollment.v1','supplier_ref'=>$record['supplier_ref'],
-   'key_id'=>$record['key_id'],'status'=>'active','proof_of_possession_verified'=>true,
-   'issuer_reviewed_out_of_band'=>true,'enrolled_by'=>$userId,'tenant'=>self::tenant(),'saved'=>true,
-   'commercially_authorized'=>false,'cost_receipt_qualified'=>false];
+  if(!self::acquireRegistryLock())return new WP_Error('supplier_key_registry_busy');
+  try {
+   // Re-read under the shared lock so concurrent enrollment/revocation cannot overwrite updates.
+   $registry=get_option(self::OPTION,[]);if(!is_array($registry))return new WP_Error('supplier_key_registry_corrupt');
+   $slot=hash('sha256',self::tenant().'|'.$record['supplier_ref'].'|'.$record['key_id']);
+   if(isset($registry[$slot]))return new WP_Error('supplier_key_id_already_registered');
+   $registry[$slot]=['contract'=>'mad4b.supplier-document-signing-key.v1','tenant'=>self::tenant()]+$record+[
+    'status'=>'active','revoked'=>false,'issuer_reviewed_out_of_band'=>true,'proof_of_possession_verified'=>true,
+    'enrolled_by'=>$userId,'enrolled_at'=>gmdate('c'),'enrollment_message_sha256'=>hash('sha256',$pending['message']),
+    'enrollment_signature_sha256'=>hash('sha256',$signature),'issuer_review_confirmation'=>self::CONFIRMATION];
+   update_option(self::OPTION,$registry,false);
+   if(get_option(self::OPTION,[])!==$registry)return new WP_Error('supplier_key_registry_readback_failed');
+   delete_transient($transient);
+   return ['contract'=>'mad4b.supplier-document-key-enrollment.v1','supplier_ref'=>$record['supplier_ref'],
+    'key_id'=>$record['key_id'],'status'=>'active','proof_of_possession_verified'=>true,
+    'issuer_reviewed_out_of_band'=>true,'enrolled_by'=>$userId,'tenant'=>self::tenant(),'saved'=>true,
+    'commercially_authorized'=>false,'cost_receipt_qualified'=>false];
+  } finally {self::releaseRegistryLock();}
  }
  public static function revoke(string $supplierRef,string $keyId,string $reason,int $userId):array|WP_Error {
   if(!self::canManage()||$userId<1||$userId!==(int)get_current_user_id())return new WP_Error('supplier_key_revocation_forbidden');
   if(!preg_match('/^[A-Za-z0-9:_-]{1,160}$/D',$supplierRef)||!preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$keyId)||strlen(trim($reason))<8||strlen($reason)>500)return new WP_Error('supplier_key_revocation_input_invalid');
-  $registry=get_option(self::OPTION,[]);if(!is_array($registry))return new WP_Error('supplier_key_registry_corrupt');
-  $slot=hash('sha256',self::tenant().'|'.$supplierRef.'|'.$keyId);
-  if(!isset($registry[$slot])||!is_array($registry[$slot]))return new WP_Error('supplier_key_not_found');
-  $registry[$slot]['status']='revoked';$registry[$slot]['revoked']=true;$registry[$slot]['revoked_by']=$userId;
-  $registry[$slot]['revoked_at']=gmdate('c');$registry[$slot]['revocation_reason']=sanitize_text_field($reason);
-  update_option(self::OPTION,$registry,false);if(get_option(self::OPTION,[])!==$registry)return new WP_Error('supplier_key_revocation_readback_failed');
-  return ['supplier_ref'=>$supplierRef,'key_id'=>$keyId,'status'=>'revoked','revoked'=>true,'saved'=>true];
+  if(!self::acquireRegistryLock())return new WP_Error('supplier_key_registry_busy');
+  try {
+   $registry=get_option(self::OPTION,[]);if(!is_array($registry))return new WP_Error('supplier_key_registry_corrupt');
+   $slot=hash('sha256',self::tenant().'|'.$supplierRef.'|'.$keyId);
+   if(!isset($registry[$slot])||!is_array($registry[$slot]))return new WP_Error('supplier_key_not_found');
+   $registry[$slot]['status']='revoked';$registry[$slot]['revoked']=true;$registry[$slot]['revoked_by']=$userId;
+   $registry[$slot]['revoked_at']=gmdate('c');$registry[$slot]['revocation_reason']=sanitize_text_field($reason);
+   update_option(self::OPTION,$registry,false);if(get_option(self::OPTION,[])!==$registry)return new WP_Error('supplier_key_revocation_readback_failed');
+   return ['supplier_ref'=>$supplierRef,'key_id'=>$keyId,'status'=>'revoked','revoked'=>true,'saved'=>true];
+  } finally {self::releaseRegistryLock();}
  }
  public static function resolve($default,$supplierRef,$keyId,$ownerId,$ownerType,$mapping,$identity,$evidence) {
   if($default!==null||!is_string($supplierRef)||!is_string($keyId)||!is_int($ownerId)||$ownerId<1||!is_string($ownerType))return null;

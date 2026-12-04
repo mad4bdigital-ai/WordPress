@@ -12,15 +12,22 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   foreach(['owner_id','owner_type','kind','slug','entity_id','mapping_key'] as $key){
    if(!isset($identity[$key])||(!is_string($identity[$key])&&!is_int($identity[$key])))return null;
   }
-  foreach(['evidence_ref','document_sha256','supplier_ref','document_key_id','valid_from','valid_to'] as $key)
+  foreach(['evidence_ref','document_sha256','supplier_ref','document_key_id','valid_from','valid_to','amount','currency','basis'] as $key)
    if(!is_string($evidence[$key]??null)||$evidence[$key]==='')return null;
-  $payload=['contract'=>'mad4b.supplier-document-signature.v1','tenant'=>home_url('/'),
+  if(!preg_match('/^[0-9]{1,10}(?:\.[0-9]{1,4})?$/D',$evidence['amount'])
+   ||!preg_match('/^[A-Z]{3}$/D',$evidence['currency'])
+   ||!preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$evidence['basis']))return null;
+  $serviceDate=$evidence['service_date']??null;
+  if($serviceDate!==null&&(!is_string($serviceDate)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$serviceDate)))return null;
+  $payload=['contract'=>'mad4b.supplier-document-signature.v2','tenant'=>home_url('/'),
    'owner'=>['id'=>$identity['owner_id'],'type'=>$identity['owner_type']],
-   'source'=>['kind'=>$identity['kind'],'type'=>$identity['slug'],'id'=>$identity['entity_id'],'mapping_key'=>$identity['mapping_key']],
+   'source'=>['kind'=>$identity['kind'],'type'=>$identity['slug'],'id'=>$identity['entity_id'],
+    'mapping_key'=>$identity['mapping_key'],'row_key'=>$identity['row_key']??null],
+   'cost_claim'=>['amount'=>$evidence['amount'],'currency'=>$evidence['currency'],'basis'=>$evidence['basis'],'service_date'=>$serviceDate],
    'evidence'=>['ref'=>$evidence['evidence_ref'],'sha256'=>$evidence['document_sha256'],
     'supplier_ref'=>$evidence['supplier_ref'],'key_id'=>$evidence['document_key_id'],'valid_from'=>$evidence['valid_from'],'valid_to'=>$evidence['valid_to']]];
   $json=wp_json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
-  return is_string($json)?"MAD4B-SUPPLIER-DOCUMENT-SIGNATURE-V1\n".$json:null;
+  return is_string($json)?"MAD4B-SUPPLIER-DOCUMENT-SIGNATURE-V2\n".$json:null;
  }
  public static function verifySupplierDocumentAuthenticity($unused,array $mapping,array $identity,array $evidence,array $valueQualification):array|false {
   if($unused!==false||!function_exists('openssl_verify')||!function_exists('openssl_pkey_get_public'))return false;
@@ -34,6 +41,7 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $actual=array_keys($resolved);sort($actual,SORT_STRING);sort($keys,SORT_STRING);if($actual!==$keys)return false;
   if(($resolved['contract']??null)!=='mad4b.supplier-document-signing-key.v1'||($resolved['tenant']??null)!==home_url('/')
     ||($resolved['supplier_ref']??null)!==($evidence['supplier_ref']??null)
+    ||($resolved['key_id']??null)!==($evidence['document_key_id']??null)
     ||!is_string($resolved['key_id'])||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$resolved['key_id'])
     ||!is_string($resolved['issuer_ref'])||$resolved['issuer_ref']===''||!is_string($resolved['credential_ref'])||$resolved['credential_ref']===''
     ||($resolved['status']??null)!=='active'||($resolved['revoked']??true)!==false||($resolved['issuer_reviewed_out_of_band']??false)!==true
@@ -50,7 +58,11 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $details=openssl_pkey_get_details($public);if(!is_array($details))return false;
   if($resolved['algorithm']==='rsa-sha256'&&(($details['type']??null)!==OPENSSL_KEYTYPE_RSA||($details['bits']??0)<2048))return false;
   if($resolved['algorithm']==='ecdsa-sha256'&&(($details['type']??null)!==OPENSSL_KEYTYPE_EC||($details['ec']['curve_name']??'')!=='prime256v1'))return false;
-  $message=self::supplierDocumentSignatureMessage($identity,$evidence);
+  $signedEvidence=$evidence+['amount'=>(string)($valueQualification['normalized_value']['amount']??''),
+   'currency'=>(string)($valueQualification['normalized_value']['currency']??''),
+   'basis'=>(string)($valueQualification['normalized_value']['basis']??''),
+   'service_date'=>$evidence['service_date']??null];
+  $message=self::supplierDocumentSignatureMessage($identity,$signedEvidence);
   if(!is_string($message)||openssl_verify($message,$signature,$public,OPENSSL_ALGO_SHA256)!==1)return false;
   return ['verified'=>true,'key_id'=>$resolved['key_id'],'issuer_ref'=>$resolved['issuer_ref'],
    'credential_ref'=>$resolved['credential_ref'],'algorithm'=>$resolved['algorithm'],
