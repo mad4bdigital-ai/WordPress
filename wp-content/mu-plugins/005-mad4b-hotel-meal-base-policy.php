@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Property Meal Base Policy
  * Description: Site-neutral meal base resolver: BB globally, AI for Hurghada/Sharm hotels, FB for cruises, contract rates authoritative.
- * Version: 1.0.1
+ * Version: 1.0.2
  */
 defined('ABSPATH') || exit;
 
@@ -162,11 +162,14 @@ final class MAD4B_Hotel_Meal_Base_Policy_V1 {
 
     public static function save(int $post_id, WP_Post $post): void {
         if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
+        $map = function_exists('abk_entity_map') ? abk_entity_map() : null;
+        if (!is_array($map) || $post_id !== (int)$post->ID || $post->post_type !== $map['property_post_type'] || get_post_type($post_id) !== $map['property_post_type']) return;
         $type_check = self::resolve($post_id);
         if (is_wp_error($type_check) && in_array($type_check->get_error_code(), [
             'meal_policy_property_type_unclassified'
         ], true)) return;
         if (!isset($_POST['mad4b_meal_base_nonce'], $_POST['mad4b_meal_base_override'])
+            || !is_string($_POST['mad4b_meal_base_override'])
             || !is_scalar($_POST['mad4b_meal_base_nonce'])
             || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_meal_base_nonce'])), 'mad4b_meal_base_edit_' . $post_id)
             || !current_user_can('edit_post', $post_id)) return;
@@ -176,15 +179,16 @@ final class MAD4B_Hotel_Meal_Base_Policy_V1 {
     }
 
     public static function boot(): void {
-        add_action('add_meta_boxes_properties', static function ($post) {
-            if (!($post instanceof WP_Post)) return;
+        add_action('add_meta_boxes', static function ($post_type, $post) {
+            $map = function_exists('abk_entity_map') ? abk_entity_map() : null;
+            if (!is_array($map) || !($post instanceof WP_Post) || $post_type !== $map['property_post_type'] || $post->post_type !== $post_type || get_post_type((int)$post->ID) !== $post_type) return;
             $type_check = self::resolve((int)$post->ID);
             if (is_wp_error($type_check) && in_array($type_check->get_error_code(), [
                 'meal_policy_property_type_unclassified'
             ], true)) return;
-            add_meta_box('mad4b_hotel_meal_base', 'Property Meal Plan Base', [self::class, 'metabox'], 'properties', 'side', 'default');
-        });
-        add_action('save_post_properties', [self::class, 'save'], 10, 2);
+            add_meta_box('mad4b_hotel_meal_base', 'Property Meal Plan Base', [self::class, 'metabox'], $post_type, 'side', 'default');
+        }, 10, 2);
+        add_action('save_post', [self::class, 'save'], 10, 2);
         add_filter('abk_accommodation_rules_registry', static function ($registry) {
             if (is_array($registry)) $registry['hotel_meal_base_policy'] = [
                 'state' => 'configured_recommendation_only', 'phase' => 'base',
