@@ -22,7 +22,7 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $payload=['contract'=>'mad4b.supplier-document-signature.v2','tenant'=>home_url('/'),
    'owner'=>['id'=>$identity['owner_id'],'type'=>$identity['owner_type']],
    'source'=>['kind'=>$identity['kind'],'type'=>$identity['slug'],'id'=>$identity['entity_id'],
-    'mapping_key'=>$identity['mapping_key'],'row_key'=>$identity['row_key']??null],
+    'mapping_key'=>$identity['mapping_key'],'row_key'=>$identity['row_key']??null,'supplier_stage_key'=>$identity['supplier_stage_key']??null],
    'cost_claim'=>['amount'=>$evidence['amount'],'currency'=>$evidence['currency'],'basis'=>$evidence['basis'],'service_date'=>$serviceDate],
    'evidence'=>['ref'=>$evidence['evidence_ref'],'sha256'=>$evidence['document_sha256'],
     'supplier_ref'=>$evidence['supplier_ref'],'key_id'=>$evidence['document_key_id'],'valid_from'=>$evidence['valid_from'],'valid_to'=>$evidence['valid_to']]];
@@ -231,8 +231,12 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   try{
    $resolved=null;
    if(($identity['owner_type']??'')==='tours-and-activities'&&class_exists('MAD4B_Package_Company_Supplier_V1',false)){
-    $resolved=MAD4B_Package_Company_Supplier_V1::resolve($identity['owner_id'],
-     ['lodging_kind'=>'component','stage_key'=>(string)($identity['mapping_key']??'cost-source')],[]);
+    $sourceId=(int)($identity['entity_id']??0);$sourceType=(string)($identity['slug']??'');
+   $sourceBinding=[];
+   if(($identity['kind']??null)==='post_type'&&$sourceId>0&&$sourceType!==''&&get_post_type($sourceId)===$sourceType)
+    $sourceBinding=['selected_daily_service_id'=>$sourceId,'selected_daily_service_type'=>$sourceType];
+   $resolved=MAD4B_Package_Company_Supplier_V1::resolve($identity['owner_id'],
+    ['lodging_kind'=>'daily_service','stage_key'=>(string)($identity['supplier_stage_key']??$identity['mapping_key']??'cost-source')],$sourceBinding);
    }
    $resolved=apply_filters('mad4b/cost-source-evidence/resolve-assigned-supplier',$resolved,
     $identity['owner_id'],$identity['owner_type'],$mapping,$identity);
@@ -276,7 +280,7 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $costRole=$candidate['cost_role']??null;
   if($costRole!==null&&!is_scalar($costRole))return self::fail('cost_role_value_invalid');
   $identity=['kind'=>$kind,'slug'=>$slug,'entity_id'=>$id,'owner_id'=>$candidate['owner_id']??null,'owner_type'=>$candidate['owner_type']??null,'row_key'=>$candidate['row_key']??null,
-   'mapping_key'=>$mapping['mapping_key']??null,'amount_field'=>$amountField,
+   'mapping_key'=>$mapping['mapping_key']??null,'supplier_stage_key'=>$candidate['supplier_stage_key']??null,'amount_field'=>$amountField,
    'currency_field'=>$fieldMap['currency']['path']??null,'unit_field'=>$fieldMap['unit']['path']??null,
    'cost_role_field'=>$fieldMap['cost_role']['path']??null,'schema_fingerprint'=>$fingerprint];
   $value=['amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role_raw'=>$costRole];
