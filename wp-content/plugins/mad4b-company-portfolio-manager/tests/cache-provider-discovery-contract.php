@@ -35,7 +35,7 @@ check(in_array($n,Fixture_Catalog::names('mad4b-read'),true),'dynamic optional r
 check(!in_array($n,Fixture_Catalog::names('mad4b-write'),true)&&!in_array($n,Fixture_Catalog::names('mad4b-chatgpt'),true),'no write or direct projection mount');
 MAD4B_SCP_Policy::$allowed=true;
 $r=$c::discover();
-check($r['provider_count']===3+((int)class_exists('Redis',false))+((int)class_exists('Memcached',false)),'observed providers only');
+check($r['provider_count']===3+((int)class_exists('Redis',false))+((int)class_exists('RedisCluster',false))+((int)class_exists('Memcache',false))+((int)class_exists('Memcached',false)),'observed providers only');
 check(!$r['execution_ready']&&!$r['mutation_performed']&&!$r['automatic_delivery_active'],'passive evidence not execution admission');
 $one=$c::discover(['provider'=>'wordpress-object-cache']);
 check($one['match_count']===1&&$one['providers'][0]['source_class']===Fixture_Object_Cache::class,'object class discovered dynamically');
