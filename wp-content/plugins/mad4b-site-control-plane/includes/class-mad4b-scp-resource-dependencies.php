@@ -49,6 +49,159 @@ final class MAD4B_SCP_Resource_Dependencies {
         }
         return $refs;
     }
+    /** Parse literal direct Elementor render calls without executing application PHP. */
+    public static function parse_direct_template_invocations(string $source):array {
+        $out=['contract'=>'mad4b.direct-template-invocations.v1','invocations'=>[],
+            'dynamic_invocations'=>[],'recognized_calls'=>0,'parse_complete'=>true];
+        if(strlen($source)>2097152)return array_replace($out,['parse_complete'=>false,'reason'=>'source_too_large']);
+        try{$tokens=token_get_all($source);}catch(Throwable $e){return array_replace($out,['parse_complete'=>false,'reason'=>'tokenization_failed']);}
+        $count=count($tokens);$ordinal=0;
+        $text=static fn($token)=>is_array($token)?$token[1]:$token;
+        $significant=static function(array $tokens,int $at,int $direction)use($count):int{
+            while($at>=0&&$at<$count){$t=$tokens[$at];if(is_array($t)&&in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)){$at+=$direction;continue;}return $at;}
+            return -1;
+        };
+        $methods=['get_builder_content_for_display'=>true,'get_builder_content'=>true];
+        for($i=0;$i<$count;$i++){
+            $token=$tokens[$i];if(!is_array($token)||!in_array($token[0],[T_STRING,defined('T_NAME_FULLY_QUALIFIED')?T_NAME_FULLY_QUALIFIED:-1],true))continue;
+            $method=strtolower(ltrim($token[1],'\\'));
+            $isRenderMethod=isset($methods[$method]);$isShortcodeFunction=$method==='do_shortcode';
+            if(!$isRenderMethod&&!$isShortcodeFunction)continue;
+            $previous=$significant($tokens,$i-1,-1);$next=$significant($tokens,$i+1,1);
+            if($previous<0||$next<0||$text($tokens[$next])!=='(')continue;
+            $previousText=$text($tokens[$previous]);
+            if($isRenderMethod&&!in_array($previousText,['->','?->','::'],true))continue;
+            if($isShortcodeFunction&&in_array($previousText,['->','?->','::'],true))continue;
+            ++$out['recognized_calls'];$line=(int)$token[2];$depth=0;$segment=[];$closed=false;
+            for($j=$next+1;$j<$count;$j++){
+                $v=$text($tokens[$j]);
+                if($v==='('||$v==='['||$v==='{'){$depth++;$segment[]=$tokens[$j];continue;}
+                if($v===')'){
+                    if($depth===0){$closed=true;break;}
+                    $depth--;$segment[]=$tokens[$j];continue;
+                }
+                if(($v===']'||$v==='}')&&$depth>0){$depth--; $segment[]=$tokens[$j];continue;}
+                if($v===','&&$depth===0)break;
+                $segment[]=$tokens[$j];
+            }
+            if(!$closed&&$j>=$count){$out['parse_complete']=false;continue;}
+            $parts=[];foreach($segment as $part){
+                if(is_array($part)&&in_array($part[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true))continue;
+                $parts[]=$part;
+            }
+            $id=null;$shortcode_literal=false;
+            if(count($parts)===1&&is_array($parts[0])){
+                $part=$parts[0];
+                if($part[0]===T_LNUMBER&&preg_match('/^[1-9][0-9]{0,14}$/D',$part[1]))$id=(int)$part[1];
+                elseif($part[0]===T_CONSTANT_ENCAPSED_STRING){
+                    $literal=substr($part[1],1,-1);
+                    if(preg_match('/^[1-9][0-9]{0,14}$/D',$literal))$id=(int)$literal;
+                    elseif($isShortcodeFunction){
+                        $shortcode_literal=true;$literal=stripcslashes($literal);
+                        $pattern = <<<'REGEX'
+~(?<!\[)\[elementor-template\s+(?:id\s*=\s*["']?([1-9][0-9]*)["']?(?:\s+css\s*=\s*["']?(?:true|false|1|0)["']?)?|css\s*=\s*["']?(?:true|false|1|0)["']?\s+id\s*=\s*["']?([1-9][0-9]*)["']?)\s*/?\](?!\])~i
+REGEX;
+                        $found=strlen($literal)<=262144?preg_match_all($pattern,$literal,$matches,PREG_SET_ORDER):false;
+                        if($found){
+                            foreach($matches as $match)$rawId=$match[1]?:($match[2]??'');if(preg_match('/^[1-9][0-9]{0,14}$/D',$rawId))$out['invocations'][]=['method'=>'do_shortcode[elementor-template]','line'=>$line,'ordinal'=>++$ordinal,'argument_state'=>'literal_shortcode_template_id','template_id'=>(int)$rawId];
+                        }elseif(strpos($literal,'[elementor-template')!==false){
+                            $out['dynamic_invocations'][]=['method'=>'do_shortcode[elementor-template]','line'=>$line,'ordinal'=>++$ordinal,'argument_state'=>'unsupported_or_dynamic_shortcode_attributes','template_id'=>null];
+                        }
+                    }
+                }
+            }
+            if($isShortcodeFunction){
+                if(!$shortcode_literal)$out['dynamic_invocations'][]=['method'=>'do_shortcode','line'=>$line,'ordinal'=>++$ordinal,
+                    'argument_state'=>'computed_shortcode_payload','template_id'=>null];
+                continue;
+            }
+            $record=['method'=>$method,'line'=>$line,'ordinal'=>++$ordinal,
+                'argument_state'=>$id?'literal_template_id':'computed_or_dynamic','template_id'=>$id];
+            if($id)$out['invocations'][]=$record;else $out['dynamic_invocations'][]=$record;
+        }
+        return $out;
+    }
+
+    /** Scan only active WordPress plugin, MU-plugin and theme source roots.
+     * Never executes PHP. A bounded source inventory is evidence, not a
+     * completeness claim about snippets stored in database options or runtime eval. */
+    public static function direct_template_invocation_source_inventory():array {
+        static $request_inventory=null;
+        if(is_array($request_inventory))return $request_inventory;
+        $out=['contract'=>'mad4b.direct-template-source-inventory.v1','state'=>'UNRESOLVED',
+            'source_roots_complete'=>false,'consumer_coverage_complete'=>false,'authorizing'=>false,
+            'files_scanned'=>0,'bytes_scanned'=>0,'invocations'=>[],'dynamic_invocations'=>[],
+            'unscanned_surfaces'=>['database_stored_php_snippets','eval_or_generated_php','runtime_generated_callbacks'],
+            'blockers'=>[]];
+        if(!defined('WP_CONTENT_DIR')||!is_dir(WP_CONTENT_DIR))return $out+['reason'=>'content_root_unavailable'];
+        $content=realpath(WP_CONTENT_DIR);$roots=[];$files=[];$sourceBlockers=[];$addRoot=static function($path,$single=false)use(&$roots,&$files,&$sourceBlockers,$content){
+            if(!is_string($path)||$path===''||!file_exists($path))return;
+            $real=realpath($path);if(!$real){$sourceBlockers[]='source_root_unreadable';return;}if(strpos($real,$content.DIRECTORY_SEPARATOR)!==0){$sourceBlockers[]='active_source_root_outside_content';return;}
+            if(is_file($real)){$files[$real]=true;return;}
+            if(is_dir($real))$roots[$real]=true;
+        };
+        $addRoot(WP_CONTENT_DIR.'/mu-plugins');
+        if(defined('WP_PLUGIN_DIR')){
+            $active=(array)get_option('active_plugins',[]);
+            if(function_exists('wp_get_active_network_plugins'))foreach((array)wp_get_active_network_plugins() as $network)$active[]=$network;
+            foreach(array_unique($active) as $plugin){
+                if(!is_string($plugin)||$plugin===''||strpos($plugin,'..')!==false||strpos($plugin,'\\')!==false)continue;
+                $path=(isset($plugin[0])&&$plugin[0]==='/')?$plugin:(WP_PLUGIN_DIR.'/'.$plugin);
+                if(!is_file($path)){$out['blockers'][]='active_plugin_source_unavailable';continue;}
+                $dir=dirname($path);$addRoot($dir===WP_PLUGIN_DIR?$path:$dir);
+            }
+        }
+        if(function_exists('wp_get_active_and_valid_themes'))foreach((array)wp_get_active_and_valid_themes() as $theme)$addRoot($theme);
+        foreach(['advanced-cache.php','object-cache.php','db.php','sunrise.php'] as $dropin)$addRoot(WP_CONTENT_DIR.'/'.$dropin);
+        $out['blockers']=array_merge($out['blockers'],$sourceBlockers);
+        $loadedFiles=[];
+        $phpExtensions=['php','inc','phtml','module','theme','php5','php7','php8'];
+        if(function_exists('get_included_files'))foreach(get_included_files() as $loaded){
+            $real=is_string($loaded)?realpath($loaded):false;
+            if(!$real||strpos($real,$content.DIRECTORY_SEPARATOR)!==0||!is_file($real)||
+                !in_array(strtolower(pathinfo($real,PATHINFO_EXTENSION)),$phpExtensions,true))continue;
+            $loadedFiles[$real]=true;$files[$real]=true;
+        }
+        $skipped=0;
+        foreach(array_keys($roots) as $root){
+            try{$iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS));}
+            catch(Throwable $e){$out['blockers'][]='source_root_unreadable';continue;}
+            try{
+                foreach($iterator as $file){
+                    if(count($files)>=8000){$skipped++;break;}
+                    if($file->isLink()){$out['blockers'][]='source_symlink_not_followed';continue;}
+                    if(!$file->isFile()||!in_array(strtolower($file->getExtension()),$phpExtensions,true))continue;
+                    $path=$file->getPathname();$parts=explode(DIRECTORY_SEPARATOR,substr($path,strlen($content)+1));
+                    if(array_intersect($parts,['.git','node_modules','cache','uploads','languages','tests','test','fixtures','examples','.github','docs']))continue;
+                    $files[$path]=true;
+                }
+            }catch(Throwable $e){$out['blockers'][]='source_tree_traversal_failed';}
+        }
+        if($skipped)$out['blockers'][]='source_file_budget_exceeded';
+        ksort($files,SORT_STRING);$total=0;$unresolved=0;$records=[];$dynamic=[];$fileHashes=[];$rootPrefix=$content.DIRECTORY_SEPARATOR;
+        foreach(array_keys($files) as $path){
+            if($out['files_scanned']>=8000){$out['blockers'][]='source_file_budget_exceeded';break;}
+            $size=@filesize($path);if(!is_int($size)||$size<0||$size>2097152||$size>67108864-$total){$out['blockers'][]='source_byte_or_file_limit';continue;}
+            $raw=@file_get_contents($path);if(!is_string($raw)){$out['blockers'][]='source_file_read_failed';continue;}
+            $sha=hash('sha256',$raw);$total+=$size;$out['files_scanned']++;$rel=str_replace(DIRECTORY_SEPARATOR,'/',substr($path,strlen($rootPrefix)));
+            $parsed=self::parse_direct_template_invocations($raw);if(!$parsed['parse_complete'])$out['blockers'][]='source_parse_incomplete';
+            foreach($parsed['invocations'] as $row)$records[]=$row+['source'=>$rel,'source_sha256'=>$sha,'loaded_at_scan'=>isset($loadedFiles[$path])];
+            foreach($parsed['dynamic_invocations'] as $row)$dynamic[]=$row+['source'=>$rel,'source_sha256'=>$sha,'loaded_at_scan'=>isset($loadedFiles[$path])];
+            $fileHashes[$path]=$sha;
+        }
+        foreach($fileHashes as $path=>$sha){$again=@hash_file('sha256',$path);if(!is_string($again)||!hash_equals($sha,$again))$out['blockers'][]='source_changed_during_scan';}
+        usort($records,static fn($a,$b)=>strcmp($a['source'],$b['source'])?:($a['line']<=>$b['line'])?:($a['ordinal']<=>$b['ordinal']));
+        usort($dynamic,static fn($a,$b)=>strcmp($a['source'],$b['source'])?:($a['line']<=>$b['line'])?:($a['ordinal']<=>$b['ordinal']));
+        $out['bytes_scanned']=$total;$out['invocations']=$records;$out['dynamic_invocations']=$dynamic;
+        $out['literal_invocation_count']=count($records);$out['dynamic_invocation_count']=count($dynamic);
+        $out['source_roots_complete']=!$out['blockers'];
+        if($dynamic)$out['blockers'][]='computed_template_ids_unresolved';
+        $out['state']=!$out['source_roots_complete']?'PARTIAL_ACTIVE_SOURCE_CALL_SCAN':($dynamic?'ACTIVE_SOURCE_CALLS_SCANNED_WITH_DYNAMIC_GAPS':'ACTIVE_SOURCE_CALLS_SCANNED');
+        $out['snapshot_sha256']=hash('sha256',serialize([$records,$dynamic,$fileHashes,$out['blockers']]));
+        $request_inventory=$out;
+        return $out;
+    }
+
     /** Walk saved nested content, without treating arbitrary attributes,
      * dynamic binding payloads or presentation classes as shortcode controls. */
     private static function nested_shortcode_edges(array &$edges,$from,array $settings,string $path,array $skip=[],int $depth=0):void {
@@ -929,6 +1082,24 @@ final class MAD4B_SCP_Resource_Dependencies {
 			}
 			$snapshots[$family] = $sha; $coverage[$family] = 'inventory_only';
 		}
+        $directInvocationInventory=null;
+        if(($input['include_direct_invocations']??false)===true){
+            $directInvocationInventory=self::direct_template_invocation_source_inventory();
+            $coverage['php_direct_invocation_sources']=$directInvocationInventory['state'];
+            foreach($directInvocationInventory['invocations'] as $invocation){
+                $identity=hash('sha256',serialize([$invocation['source'],$invocation['line'],$invocation['ordinal'],$invocation['method'],$invocation['template_id'],$invocation['source_sha256']]));
+                $sourceKey='php_direct_invocation:'.$identity;
+                $nodes[$sourceKey]=['id'=>$identity,'family'=>'php_direct_invocation',
+                    'slug'=>$invocation['source'].':'.$invocation['line'],'subtype'=>$invocation['method'],
+                    'definition_sha256'=>$invocation['source_sha256'],'source_path'=>$invocation['source'],
+                    'source_line'=>$invocation['line'],'source_ordinal'=>$invocation['ordinal'],
+                    'argument_state'=>$invocation['argument_state'],'loaded_at_scan'=>(bool)($invocation['loaded_at_scan']??false)];
+                self::edge($edges,$sourceKey,'elementor_template','id',$invocation['template_id'],
+                    $invocation['source'].':'.$invocation['line'],'php_direct_render_invocation');
+            }
+            $signals['php_direct_invocation_literal_count']=$directInvocationInventory['literal_invocation_count'];
+            $signals['php_direct_invocation_dynamic_count']=$directInvocationInventory['dynamic_invocation_count'];
+        }
 		if ( function_exists( 'jet_engine' ) ) {
 			$j = jet_engine();
 			foreach ( array( 'post_type'=>'cpt', 'taxonomy'=>'taxonomies', 'meta_box'=>'meta_boxes', 'options_page'=>'options_pages', 'relation'=>'relations' ) as $family=>$prop ) {
@@ -1107,6 +1278,21 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$result['expression_unresolved_value_count']=$signals['expression_unresolved_value'];
 		$result['expression_candidates_runtime_verified']=false;
 		$result['family_node_counts']=array_count_values(array_column($nodes,'family'));
+        if($directInvocationInventory!==null){
+            $result['direct_invocation_source_inventory']=[
+                'state'=>$directInvocationInventory['state'],
+                'source_roots_complete'=>$directInvocationInventory['source_roots_complete'],
+                'consumer_coverage_complete'=>false,
+                'files_scanned'=>$directInvocationInventory['files_scanned'],
+                'bytes_scanned'=>$directInvocationInventory['bytes_scanned'],
+                'literal_invocations'=>$directInvocationInventory['literal_invocation_count'],
+                'dynamic_invocations'=>$directInvocationInventory['dynamic_invocation_count'],
+                'snapshot_sha256'=>$directInvocationInventory['snapshot_sha256'],
+                'blockers'=>$directInvocationInventory['blockers'],
+            ];
+            $result['direct_invocation_dynamic_sites']=$directInvocationInventory['dynamic_invocations'];
+            if(true===($input['include_diagnostics']??false))$result['direct_invocation_candidates']=$directInvocationInventory['invocations'];
+        }
 
 		if ( true === ( $input['include_diagnostics'] ?? false ) ) {
 			$result['cycle_groups'] = $order['cycles'];
@@ -1136,6 +1322,20 @@ final class MAD4B_SCP_Resource_Dependencies {
 			$result['root'] = $root; $result['dependent_nodes'] = array_slice($queue,1);
 			if ( true === ( $input['include_diagnostics'] ?? false ) ) $result['observed_reverse_impact']=self::observed_reverse_impact($root,$nodes,$edges);
 			$result['direct_references'] = array_values(array_filter($edges,static fn($e)=>$e['from']===$root||$e['to']===$root));
+            if($directInvocationInventory!==null){
+                $result['direct_template_invocation_candidates']=[];
+                foreach($edges as $edge){
+                    if(($edge['to']??null)!==$root||($edge['evidence']??null)!=='php_direct_render_invocation')continue;
+                    $node=$nodes[$edge['from']]??[];
+                    $result['direct_template_invocation_candidates'][]=[
+                        'source_path'=>$node['source_path']??null,'source_line'=>$node['source_line']??null,
+                        'method'=>$node['subtype']??null,'source_ordinal'=>$node['source_ordinal']??null,
+                        'argument_state'=>$node['argument_state']??null,'source_sha256'=>$node['definition_sha256']??null,
+                        'loaded_at_scan'=>(bool)($node['loaded_at_scan']??false),
+                        'evidence'=>'literal_php_render_invocation','template_id'=>(int)($nodes[$root]['id']??0),
+                        'route_consumer_unresolved'=>true,'runtime_render_verified'=>false];
+                }
+            }
 		}
 		return $result;
 	}

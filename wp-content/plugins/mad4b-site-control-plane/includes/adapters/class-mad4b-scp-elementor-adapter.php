@@ -60,6 +60,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
             'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
             'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 		), array( 'post_id', 'widget_id', 'expected_sha256', 'settings' ) ) );
 		$post_schema = $this->schema( array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ) ), array( 'post_id' ) );
         $this->add_ability('elementor/reconciliation-snapshot','Capture Native Reconciliation Snapshot','reconciliation_snapshot',array($this,'can_reconciliation_snapshot'),$post_schema);
@@ -107,6 +108,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
                     'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
                     'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
                     'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'post_id', 'widget_id', 'settings', 'expected_sha256' )
 			),
@@ -140,6 +142,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 					'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
 					'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
 					'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'source_post_id', 'source_element_id', 'target_post_id', 'target_parent_id', 'target_index', 'expected_source_sha256', 'expected_target_sha256' )
 			),
@@ -163,6 +166,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 					'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
 					'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
 					'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'post_id', 'element_id', 'target_parent_id', 'target_index', 'expected_sha256' )
 			),
@@ -184,6 +188,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 					'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
 					'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
 					'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'post_id', 'element_id', 'expected_sha256' )
 			),
@@ -367,7 +372,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         if(!$this->can_edit_post($input))return new WP_Error('elementor_layer_inspection_denied');
         return MAD4B_SCP_Presentation_Browser_Evidence_V1::find_page_layer_stack_baseline(
             absint($input['post_id']),(string)($input['page_url']??''),(string)($input['page_language']??''),
-            (int)($input['viewport_width']??0),(int)($input['viewport_height']??0));
+            (int)($input['viewport_width']??0),(int)($input['viewport_height']??0),null,
+            isset($input['expected_scope_digest'])?(string)$input['expected_scope_digest']:null);
     }
 
 	public function status() {
@@ -813,11 +819,11 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
     private function layer_stack_write_preflight(int $document_id,array $input,array $before,array $after,bool $force=false) {
         $changes=$this->layer_sensitive_changes($before,$after);
         if(!$changes&&!$force)return ['required'=>false,'state'=>'not_layer_sensitive','changed_controls'=>[],'authorizing'=>false];
-        foreach(['page_url','page_language','viewport_width','viewport_height','expected_layer_stack_sha256'] as $key)
-            if(!array_key_exists($key,$input))return new WP_Error('mad4b_elementor_layer_context_required','A full-page route, language, viewport and exact baseline SHA-256 are required for this layer-sensitive change.',array('changed_controls'=>$changes,'required_fields'=>['page_url','page_language','viewport_width','viewport_height','expected_layer_stack_sha256']));
+        foreach(['page_url','page_language','viewport_width','viewport_height','expected_layer_stack_sha256','expected_scope_digest'] as $key)
+            if(!array_key_exists($key,$input))return new WP_Error('mad4b_elementor_layer_context_required','A full-page route, language, viewport and exact baseline SHA-256 are required for this layer-sensitive change.',array('changed_controls'=>$changes,'required_fields'=>['page_url','page_language','viewport_width','viewport_height','expected_layer_stack_sha256','expected_scope_digest']));
         $baseline=MAD4B_SCP_Presentation_Browser_Evidence_V1::find_page_layer_stack_baseline(
             $document_id,(string)$input['page_url'],(string)$input['page_language'],
-            (int)$input['viewport_width'],(int)$input['viewport_height'],(string)$input['expected_layer_stack_sha256']);
+            (int)$input['viewport_width'],(int)$input['viewport_height'],(string)$input['expected_layer_stack_sha256'],(string)$input['expected_scope_digest']);
         if(is_wp_error($baseline))return new WP_Error('mad4b_elementor_layer_stack_hold',$baseline->get_error_message(),array('cause'=>$baseline->get_error_code(),'changed_controls'=>$changes));
         return ['required'=>true,'state'=>'fresh_exact_full_page_baseline_matched','changed_controls'=>$changes,
             'baseline'=>$baseline,'authorizing'=>false,'requires_post_write_browser_recheck'=>true];

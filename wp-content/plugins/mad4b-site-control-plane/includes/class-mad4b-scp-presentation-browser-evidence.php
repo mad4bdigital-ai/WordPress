@@ -85,7 +85,8 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             !is_string($raw['page_key']??null)||!is_string($raw['language']??null)||!is_string($language)||
             !preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$raw['language'])||$raw['language']!==$language||!is_array($raw['viewport']??null)||
             !is_int($raw['viewport']['width']??null)||!is_int($raw['viewport']['height']??null)||
-            !is_array($raw['layers']??null)||!array_is_list($raw['layers'])||count($raw['layers'])>600||
+            !is_array($raw['rendered_documents']??null)||!array_is_list($raw['rendered_documents'])||count($raw['rendered_documents'])>1000||
+            !is_bool($raw['rendered_documents_complete']??null)||!is_array($raw['layers']??null)||!array_is_list($raw['layers'])||count($raw['layers'])>600||
             !is_array($raw['relations']??null)||!array_is_list($raw['relations'])||count($raw['relations'])>1200)return null;
         $parts=wp_parse_url($page);$path=is_array($parts)?($parts['path']??'/'):null;
         if($raw['page_key']!==$path||$device!=='viewport-'.$raw['viewport']['width'].'x'.$raw['viewport']['height']||
@@ -114,11 +115,12 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $key=$row['front'].'|'.$row['back'];if(isset($seen[$key]))return null;$seen[$key]=true;
             $relations[]=['front'=>$row['front'],'back'=>$row['back']];
         }
-        $document_ids=[];
-        foreach($layers as $layer){
-            if(preg_match('/^elementor:([1-9][0-9]{0,14}):/D',$layer['key'],$match))$document_ids[(int)$match[1]]=true;
+        $documents=[];$documents_complete=$raw['rendered_documents_complete'];$ids=[];$seen_documents=[];
+        foreach($raw['rendered_documents'] as $document_id){
+            if(!is_int($document_id)||$document_id<1||$document_id>999999999999999||isset($seen_documents[$document_id]))return null;
+            $seen_documents[$document_id]=true;$ids[]=$document_id;
         }
-        $documents=[];$documents_complete=true;$ids=array_keys($document_ids);sort($ids,SORT_NUMERIC);
+        sort($ids,SORT_NUMERIC);
         foreach($ids as $document_id){
             $post=function_exists('get_post')?get_post($document_id):null;
             $raw_document=function_exists('get_post_meta')?get_post_meta($document_id,'_elementor_data',true):null;
@@ -127,16 +129,18 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         }
         $normalized=['contract'=>'mad4b.page-layer-stack.v1','complete'=>$raw['complete'],'total_layers'=>$raw['total_layers'],
             'page_key'=>$raw['page_key'],'language'=>$raw['language'],'viewport'=>['width'=>$raw['viewport']['width'],'height'=>$raw['viewport']['height']],
+            'rendered_documents'=>$ids,'rendered_documents_complete'=>$raw['rendered_documents_complete'],
             'layers'=>$layers,'relations'=>$relations,'documents_complete'=>$documents_complete,'documents'=>$documents,'certifies_behavior'=>false];
         $normalized['snapshot_sha256']=hash('sha256',wp_json_encode($normalized));
         return $normalized;
     }
 
     /** Find a fresh complete page baseline that actually contains this Elementor document. */
-    public static function find_page_layer_stack_baseline(int $document_id,string $page,string $language,int $width,int $height,?string $expected_sha256=null) {
+    public static function find_page_layer_stack_baseline(int $document_id,string $page,string $language,int $width,int $height,?string $expected_sha256=null,?string $expected_scope_digest=null) {
         if($document_id<1||$language===''||!preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$language)||
             $width<1||$height<1||$width>16384||$height>16384||
-            ($expected_sha256!==null&&!preg_match('/^[a-f0-9]{64}$/D',$expected_sha256)))
+            ($expected_sha256!==null&&!preg_match('/^[a-f0-9]{64}$/D',$expected_sha256))||
+            ($expected_scope_digest!==null&&!preg_match('/^[a-f0-9]{64}$/D',$expected_scope_digest)))
             return new WP_Error('elementor_layer_context_invalid');
         $origin=MAD4B_SCP_Locale_Experience_Alerts::browser_origin($page);$parts=wp_parse_url($page);
         if($origin===''||!in_array($origin,MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins(),true)||
@@ -153,8 +157,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 !is_array($stack)||($stack['contract']??null)!=='mad4b.page-layer-stack.v1'||($stack['complete']??null)!==true||($stack['language']??null)!==$language||
                 ($stack['documents_complete']??null)!==true||!is_array($stack['documents']??null)||!$stack['documents']||
                 !is_string($stack['snapshot_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$stack['snapshot_sha256']))continue;
-            $contains=false;foreach($stack['layers']??[] as $layer)if(is_string($layer['key']??null)&&strpos($layer['key'],$needle)===0){$contains=true;break;}
-            if(!$contains)continue;
+            if(!in_array($document_id,(array)($stack['rendered_documents']??[]),true))continue;
             $versions_match=true;$requested_document_found=false;
             foreach($stack['documents'] as $version){
                 if(!is_array($version)||!is_int($version['post_id']??null)||$version['post_id']<1||!is_string($version['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$version['sha256'])){$versions_match=false;break;}
@@ -166,6 +169,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $unsigned=$stack;unset($unsigned['snapshot_sha256']);
             $digest=wp_json_encode($unsigned);if(!is_string($digest)||!hash_equals($stack['snapshot_sha256'],hash('sha256',$digest)))continue;
             if($expected_sha256!==null&&!hash_equals($expected_sha256,$stack['snapshot_sha256']))continue;
+            if($expected_scope_digest!==null&&(!is_string($row['scope_digest']??null)||!hash_equals($expected_scope_digest,$row['scope_digest'])))continue;
             $matches[]=['contract'=>'mad4b.elementor-page-layer-preflight.v1','state'=>'fresh_complete_page_baseline',
                 'document_id'=>$document_id,'page'=>$page,'language'=>$language,'viewport'=>['width'=>$width,'height'=>$height],
                 'observed_at'=>$row['at'],'generation'=>$row['generation']??null,'scope_digest'=>$row['scope_digest']??null,
@@ -175,6 +179,109 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         if(!$matches)return new WP_Error('elementor_layer_page_baseline_missing','A fresh complete pre-change Browser Evidence baseline for this exact page, language and viewport is required.');
         usort($matches,static fn($a,$b)=>$b['observed_at']<=>$a['observed_at']);
         return $matches[0];
+    }
+
+    /** Join direct source candidates to exact route/language/viewport DOM observations.
+     * Only rendered-document evidence proves page membership; source callers remain separate candidates. */
+    public static function discover_rendered_template_consumers(int $document_id,array $candidate_pages,array $candidate_viewports,array $source_invocation_candidates=[],?string $expected_scope_digest=null):array {
+        $base=['contract'=>'mad4b.elementor-rendered-template-consumers.v1','state'=>'UNRESOLVED',
+            'document_id'=>$document_id,'scope_digest'=>$expected_scope_digest,'candidate_page_count'=>count($candidate_pages),
+            'candidate_viewports'=>[],'observed_consumers'=>[],'unobserved_candidate_pages'=>[],
+            'unobserved_candidate_page_count'=>0,'direct_source_invocation_candidates'=>[],
+            'coverage_complete'=>false,'absence_proven'=>false,'runtime_render_verified'=>false,'authorizing'=>false];
+        if($document_id<1||!current_user_can('manage_options')||
+            ($expected_scope_digest!==null&&!preg_match('/^[a-f0-9]{64}$/D',$expected_scope_digest))||!array_is_list($candidate_pages)||
+            count($candidate_pages)>2000||!array_is_list($candidate_viewports)||!$candidate_viewports||count($candidate_viewports)>32||
+            !array_is_list($source_invocation_candidates)||count($source_invocation_candidates)>500)
+            return $base+['reason'=>'consumer_context_scope_invalid'];
+        $trusted=MAD4B_SCP_Locale_Experience_Alerts::trusted_browser_origins();$pages=[];
+        foreach($candidate_pages as $page){
+            if(!is_string($page))return $base+['reason'=>'consumer_page_invalid'];
+            $parts=wp_parse_url($page);$origin=MAD4B_SCP_Locale_Experience_Alerts::browser_origin($page);
+            if(!is_array($parts)||$origin===''||!in_array($origin,$trusted,true)||isset($parts['query'])||
+                isset($parts['fragment'])||isset($parts['user'])||isset($parts['pass']))
+                return $base+['reason'=>'consumer_page_untrusted'];
+            $pages[$page]=true;
+        }
+        if(count($pages)!==count($candidate_pages))return $base+['reason'=>'duplicate_candidate_page'];
+        $viewports=[];
+        foreach($candidate_viewports as $view){
+            if(!is_array($view)||!is_int($view['width']??null)||!is_int($view['height']??null)||
+                $view['width']<1||$view['height']<1||$view['width']>16384||$view['height']>16384)
+                return $base+['reason'=>'consumer_viewport_invalid'];
+            $key=$view['width'].'x'.$view['height'];$viewports[$key]=['width'=>$view['width'],'height'=>$view['height']];
+        }
+        if(count($viewports)!==count($candidate_viewports))return $base+['reason'=>'duplicate_candidate_viewport'];
+        $base['candidate_viewports']=array_values($viewports);
+        $rows=(array)get_option(self::COMPONENT_OPTION,[]);if(count($rows)>128)return $base+['reason'=>'component_observation_ledger_unbounded'];
+        $matched=[];$considered=0;
+        foreach($rows as $row){
+            if(!is_array($row)||!is_int($row['at']??null)||$row['at']<time()-self::FRESH_SECONDS||$row['at']>time()+300)continue;
+            $page=$row['page']??null;$ctx=$row['context']??null;$stack=$row['page_layer_stack']??null;$view=$ctx['viewport']??null;
+            if(!is_string($page)||!isset($pages[$page])||
+                ($expected_scope_digest!==null&&(!is_string($row['scope_digest']??null)||!hash_equals($expected_scope_digest,$row['scope_digest'])))||
+                !is_array($ctx)||($ctx['phase']??null)!=='initial_observation'||
+                !is_string($ctx['language']??null)||!preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$ctx['language'])||
+                !is_array($view)||!is_int($view['width']??null)||!is_int($view['height']??null)||
+                !isset($viewports[$view['width'].'x'.$view['height']])||!is_array($stack)||
+                ($stack['contract']??null)!=='mad4b.page-layer-stack.v1'||($stack['complete']??null)!==true||
+                ($stack['rendered_documents_complete']??null)!==true||($stack['documents_complete']??null)!==true||
+                ($stack['language']??null)!==$ctx['language']||!is_array($stack['rendered_documents']??null)||
+                !in_array($document_id,$stack['rendered_documents'],true)||
+                !is_string($stack['snapshot_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$stack['snapshot_sha256']))continue;
+            ++$considered;$documents=$stack['documents']??[];$versions_match=is_array($documents)&&count($documents)>0;
+            $found=false;$target_hash=null;
+            foreach($documents as $version){
+                if(!is_array($version)||!is_int($version['post_id']??null)||$version['post_id']<1||
+                    !is_string($version['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$version['sha256'])){$versions_match=false;break;}
+                $current=function_exists('get_post_meta')?get_post_meta($version['post_id'],'_elementor_data',true):null;
+                if(!is_string($current)||!hash_equals($version['sha256'],hash('sha256',$current))){$versions_match=false;break;}
+                if($version['post_id']===$document_id){$found=true;$target_hash=$version['sha256'];}
+            }
+            if(!$versions_match||!$found)continue;
+            $unsigned=$stack;unset($unsigned['snapshot_sha256']);$digest=wp_json_encode($unsigned);
+            if(!is_string($digest)||!hash_equals($stack['snapshot_sha256'],hash('sha256',$digest)))continue;
+            $key=hash('sha256',wp_json_encode([$page,$ctx['language'],$view['width'],$view['height']]));
+            $candidate=['page'=>$page,'language'=>$ctx['language'],'viewport'=>['width'=>$view['width'],'height'=>$view['height']],
+                'observed_at'=>$row['at'],'document_sha256'=>$target_hash,'layer_stack_sha256'=>$stack['snapshot_sha256'],
+                'rendered_document_dom_observed'=>true,'visible_state'=>'not_inferred_from_document_marker',
+                'runtime_execution_path'=>'unresolved','authorizing'=>false];
+            if(!isset($matched[$key])||$matched[$key]['observed_at']<$candidate['observed_at'])$matched[$key]=$candidate;
+        }
+        $observed_pages=[];$observed_page_viewports=[];
+        foreach($matched as $row){$observed_pages[$row['page']]=true;$observed_page_viewports[$row['page'].'|'.$row['viewport']['width'].'x'.$row['viewport']['height']]=true;}
+        foreach(array_keys($pages) as $page){
+            if(!isset($observed_pages[$page]))$base['unobserved_candidate_pages'][]=$page;
+            foreach($viewports as $viewport_key=>$viewport){
+                $routeViewport=$page.'|'.$viewport_key;
+                if(!isset($observed_page_viewports[$routeViewport]))$base['unobserved_route_viewport_contexts'][]=['page'=>$page,'viewport'=>$viewport];
+            }
+        }
+        $base['observed_consumers']=array_values($matched);$base['observed_consumer_count']=count($matched);
+        $base['observed_page_count']=count($observed_pages);$base['unobserved_candidate_page_count']=count($base['unobserved_candidate_pages']);
+        $base['candidate_route_viewport_context_count']=count($pages)*count($viewports);
+        $base['unobserved_route_viewport_context_count']=count($base['unobserved_route_viewport_contexts']??[]);
+        $source=[];
+        foreach($source_invocation_candidates as $candidate){
+            if(!is_array($candidate)||($candidate['template_id']??null)!==$document_id||
+                !is_string($candidate['source_path']??null)||!preg_match('~^(?!/)(?!.*(?:^|/)\.\./)[A-Za-z0-9_.@/-]{1,240}$~D',$candidate['source_path'])||
+                !is_int($candidate['source_line']??null)||$candidate['source_line']<1||
+                !is_int($candidate['source_ordinal']??null)||$candidate['source_ordinal']<1||
+                !is_string($candidate['source_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$candidate['source_sha256'])||
+                ($candidate['argument_state']??null)!=='literal_template_id'||
+                !in_array($candidate['method']??null,['get_builder_content_for_display','get_builder_content','do_shortcode[elementor-template]'],true))continue;
+            $source[]=['source_path'=>$candidate['source_path'],'source_line'=>$candidate['source_line'],
+                'source_ordinal'=>$candidate['source_ordinal'],'source_sha256'=>$candidate['source_sha256'],
+                'argument_state'=>$candidate['argument_state'],'method'=>$candidate['method'],'loaded_at_scan'=>(bool)($candidate['loaded_at_scan']??false),
+                'template_id'=>$document_id,'basis'=>'literal_active_source_invocation',
+                'page_mapping'=>'not_proven_by_source_call'];
+        }
+        $base['direct_source_invocation_candidates']=$source;
+        $base['state']=$matched?'RENDERED_DOCUMENT_ROUTE_CANDIDATES_OBSERVED':'NO_FRESH_RENDERED_DOCUMENT_OBSERVATION';
+        $base['coverage_complete']=false;$base['absence_proven']=false;$base['runtime_render_verified']=false;
+        $base['inventory_contract']='candidate_page_and_native_viewport_slice';
+        $base['ledger_rows_considered']=$considered;
+        return $base;
     }
 
     /** Normalize the diagnostic-only snapshot before any ledger writes. */

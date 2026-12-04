@@ -79,6 +79,16 @@ $by=array();foreach($g['groups'] as $group)foreach($group['members'] as $n)$by[$
 rd_check(in_array('expression_runtime_review',$by['a']['review_reasons'],true)&&in_array('prerequisite_group_review',$by['c']['review_reasons'],true),'expression candidate review propagates');
 $aliases=$d['native_document_alias_count'];
 rd_check(is_int($aliases)&&$aliases>=0,'native document alias count exposed');
+
+$direct=MAD4B_SCP_Resource_Dependencies::inspect(array('include_direct_invocations'=>true,'include_diagnostics'=>true));
+rd_check(!is_wp_error($direct)&&!$direct['authorizing']&&!$direct['complete_graph'],'direct PHP invocation graph remains non-authorizing');
+$sourceInventory=$direct['direct_invocation_source_inventory']??array();
+rd_check(isset($sourceInventory['state'],$sourceInventory['snapshot_sha256'])&&$sourceInventory['consumer_coverage_complete']===false,'active source scan is identified as partial consumer coverage');
+$literalCalls=count($direct['direct_invocation_candidates']??array());
+rd_check($literalCalls===($sourceInventory['literal_invocations']??-1),'literal PHP invocations reconcile with graph candidate nodes');
+rd_check(($direct['family_node_counts']['php_direct_invocation']??0)===$literalCalls,'all literal PHP invocations have typed source nodes');
+rd_check(count($direct['direct_invocation_dynamic_sites']??array())===($sourceInventory['dynamic_invocations']??-1),'dynamic PHP invocation sites remain explicitly unresolved');
+
 if($aliases){
     $templates=MAD4B_SCP_Resource_Registry::inventory(array('family'=>'elementor_template','limit'=>200));
     rd_check(!is_wp_error($templates),'native template family available for alias resolution');
