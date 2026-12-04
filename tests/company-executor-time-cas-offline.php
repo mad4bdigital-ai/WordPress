@@ -117,6 +117,12 @@ class MAD4B_Cache_Lifecycle_V1 {
 class FakeDB{
  public $last_error='';
  private $savepoints=[];
+ private $errors_suppressed=false;
+ public function suppress_errors($suppress=true){
+  $previous=$this->errors_suppressed;
+  $this->errors_suppressed=(bool)$suppress;
+  return $previous;
+ }
  public $posts='wp_posts',$postmeta='wp_postmeta',$term_relationships='wp_term_relationships',$term_taxonomy='wp_term_taxonomy',$terms='wp_terms',$options='wp_options';
  public function prepare($sql,...$args){return ['sql'=>$sql,'args'=>$args];}
  public function get_row($query,$mode=null){
@@ -147,6 +153,7 @@ class FakeDB{
    $this->last_error='SAVEPOINT '.$key.' does not exist';return false;
   }
   if($sql==='START TRANSACTION'){
+   $this->savepoints=[];
    $GLOBALS['TX_COUNT']++;
    $GLOBALS['TX_BACKUP']=[
     'value'=>$GLOBALS['ROW_META'],'options'=>$GLOBALS['OPTIONS'],'intents'=>$GLOBALS['CACHE_INTENTS']??[]
@@ -155,9 +162,9 @@ class FakeDB{
   if($sql==='ROLLBACK'){
    $b=$GLOBALS['TX_BACKUP'];
    if($b){$GLOBALS['ROW_META']=$b['value'];$GLOBALS['OPTIONS']=$b['options'];$GLOBALS['CACHE_INTENTS']=$b['intents']??[];}
-   $GLOBALS['TX_BACKUP']=null;return 1;
+   $GLOBALS['TX_BACKUP']=null;$this->savepoints=[];return 1;
   }
-  if($sql==='COMMIT'){if($GLOBALS['FAIL_COMMIT']??false)return false;$GLOBALS['TX_BACKUP']=null;return 1;}
+  if($sql==='COMMIT'){if($GLOBALS['FAIL_COMMIT']??false)return false;$GLOBALS['TX_BACKUP']=null;$this->savepoints=[];return 1;}
   if(str_starts_with(trim($sql),'INSERT INTO wp_options')){
    $args=$q['args'];
    if(isset($GLOBALS['OPTIONS'][$args[0]]))return false;
