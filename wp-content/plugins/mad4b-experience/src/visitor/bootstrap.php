@@ -7,6 +7,7 @@
  * Text Domain: mad4b-visitor-experience
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__).'/shared/class-mad4b-experience-module-owner.php';
 final class MAD4B_Visitor_Experience {
  const OPTION='mad4b-visitor-experience_features_v1';
  const MODULES=['fluent-phone-brand-and-dial'=>'348-mad4b-fluent-phone-brand-and-dial.php','visitor-switchers-locale'=>'350-mad4b-visitor-switchers-locale.php'];
@@ -35,6 +36,7 @@ final class MAD4B_Visitor_Experience {
    if(is_file($old))continue;
    $legacy=realpath(WPMU_PLUGIN_DIR.'/portable-modules/'.$module);
    if(is_string($legacy)&&isset($included[$legacy]))continue;
+   if(MAD4B_Experience_Module_Owner_V1::loaded(basename($module),get_included_files()))continue;
    require_once __DIR__.'/modules/'.$module;
   }
   add_action('admin_menu',[__CLASS__,'menu']);

@@ -187,6 +187,10 @@ if ( '' !== $mad4b_scp_early_zero_touch_reason ) {
 }
 unset( $mad4b_scp_early_zero_touch_reason );
 
+// Shared read-only viewport planner is required by public CSS consumers
+// even when the lightweight public document kernel owns the request.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-browser-context-coverage.php';
+
 // Request-aware public singular kernel. OFF by default and restricted to
 // read-only, signed-site, cookie-free canonical routes; no authorization or
 // public cache admission is created by this optional source module.

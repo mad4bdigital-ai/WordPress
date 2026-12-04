@@ -1,7 +1,7 @@
 /* The one archive mobile action dock. Its nested Elementor sections must not
  * create independent sticky/fixed surfaces or 125px of reserved space. */
-@media (max-width:767px) {
- body.post-type-archive-tours-and-activities {
+/* Dock rules are enabled by the native viewport state class. */
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active {
   --mad4b-mobile-dock-height:72px;
   --mad4b-mobile-dock-visual-shift:0px;
   /* Measured dock already includes safe-area padding. The 8px float gap is
@@ -9,10 +9,10 @@
   --mad4b-mobile-dock-clearance:calc(var(--mad4b-mobile-dock-height) + 8px);
   scroll-padding-bottom:var(--mad4b-mobile-dock-clearance);
  }
- body.post-type-archive-tours-and-activities .site-content {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .site-content {
   padding-bottom:calc(var(--mad4b-mobile-dock-clearance));
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved {
   position:fixed!important;
   /* One fixed dock. The safe inset belongs inside the dock, not below it. */
   inset:auto 0 0 0!important; /* no gap from the viewport */
@@ -25,15 +25,15 @@
   transform:none!important;
   z-index:90!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-widget-container,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-shortcode,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-34607 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-widget-container,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-shortcode,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved .elementor-34607 {
   margin:0!important;
   padding:0!important;
   min-height:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5194c112,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5f71a5d5 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5194c112,.mad4b-archive-dock-inner),
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5f71a5d5,.mad4b-archive-dock-surface) {
   position:relative!important;
   top:auto!important;
   right:auto!important;
@@ -45,25 +45,25 @@
   margin:0!important;
   transform:none!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5194c112 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5194c112,.mad4b-archive-dock-inner) {
   padding:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-5f71a5d5 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-5f71a5d5,.mad4b-archive-dock-surface) {
   padding:0 0 env(safe-area-inset-bottom,0px)!important;
   gap:0!important;
   border-radius:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-f271149 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-f271149,.mad4b-archive-dock-row) {
   margin:0!important;
   padding:0!important;
   gap:6px!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-7b9f120c,
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-7b9f120c .elementor-widget-container {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-7b9f120c,.mad4b-archive-dock-action),
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-7b9f120c,.mad4b-archive-dock-action) .elementor-widget-container {
   margin:0!important;
   padding:0!important;
  }
- body.post-type-archive-tours-and-activities .elementor-element-650c69 .elementor-element-7b9f120c .elementor-button {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .mad4b-archive-dock-resolved :is(.elementor-element-7b9f120c,.mad4b-archive-dock-action) .elementor-button {
   min-height:32px!important;
   padding:6px 10px!important;
   line-height:1.2!important;
@@ -71,7 +71,7 @@
  }
  /* The CTA stays an original Elementor widget, portaled outside the
     archive sidebar to avoid transformed/sticky ancestors trapping fixed. */
- body.post-type-archive-tours-and-activities > .mad4b-mobile-dock-host {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active > .mad4b-mobile-dock-host {
   position:fixed!important;
   inset:auto 0 0 0!important;
   box-sizing:border-box!important;
@@ -85,7 +85,7 @@
   z-index:990!important;
   pointer-events:none;
  }
- body.post-type-archive-tours-and-activities > .mad4b-mobile-dock-host > .elementor-element-650c69 {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active > .mad4b-mobile-dock-host > .mad4b-archive-dock-resolved {
   position:relative!important;
   inset:auto!important;
   display:block!important;
@@ -99,13 +99,13 @@
  }
  /* Right: ChatbotX, left: Astra scroll-to-top. Both clear the actual dock
     height, including iOS visual viewport and bottom safe area. */
- body.post-type-archive-tours-and-activities .ahc-btn {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active .ahc-btn {
   --ahc-btn-bottom:var(--mad4b-mobile-dock-clearance);
   --ahc-btn-right:14px;
   bottom:var(--mad4b-mobile-dock-clearance)!important;
   touch-action:manipulation;
  }
- body.post-type-archive-tours-and-activities #ast-scroll-top {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active #ast-scroll-top {
   position:fixed!important;
   top:auto!important;
   right:auto!important;
@@ -116,20 +116,19 @@
   border-radius:10px!important;
   z-index:95!important;
  }
- html[dir="rtl"] body.post-type-archive-tours-and-activities #ast-scroll-top,
- body.rtl.post-type-archive-tours-and-activities #ast-scroll-top {
+ html[dir="rtl"] body.post-type-archive-tours-and-activities.mad4b-archive-dock-active #ast-scroll-top,
+ body.rtl.post-type-archive-tours-and-activities.mad4b-archive-dock-active #ast-scroll-top {
   left:auto!important;
   right:14px!important;
  }
  /* Full-screen mobile navigation has priority over floating page actions. */
- body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .mad4b-mobile-dock-host,
- body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .elementor-element-650c69,
- body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) #ast-scroll-top,
- body.post-type-archive-tours-and-activities:has(#menu-toggle-101[aria-expanded="true"]) .ahc-btn {
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active:has(:is(#menu-toggle-101,.mad4b-mobile-nav-toggle)[aria-expanded="true"]) .mad4b-mobile-dock-host,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active:has(:is(#menu-toggle-101,.mad4b-mobile-nav-toggle)[aria-expanded="true"]) .mad4b-archive-dock-resolved,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active:has(:is(#menu-toggle-101,.mad4b-mobile-nav-toggle)[aria-expanded="true"]) #ast-scroll-top,
+ body.post-type-archive-tours-and-activities.mad4b-archive-dock-active:has(:is(#menu-toggle-101,.mad4b-mobile-nav-toggle)[aria-expanded="true"]) .ahc-btn {
   visibility:hidden!important;
   pointer-events:none!important;
  }
-}
 @media (hover:none), (pointer:coarse) {
  /* A tap must not leave a hover selection behind after scrolling. */
  .elementor-location-header .product-native-navigation .navigation-editor-card:hover,

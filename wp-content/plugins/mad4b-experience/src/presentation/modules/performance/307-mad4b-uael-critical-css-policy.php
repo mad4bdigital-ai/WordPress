@@ -23,13 +23,20 @@ final class MAD4B_UAEL_Critical_CSS_Policy_V1 {
         return $request===($base.'/'.$current);
     }
     private static function mobile_breakpoint(): int {
+        $owner='MAD4B_SCP_Browser_Context_Coverage';
+        if (!is_callable([$owner,'native_plan'])) return 0;
+        $plan=$owner::native_plan();
+        $point=$plan['breakpoints']['mobile']??null;
+        if (($plan['complete']??false)!==true||!is_array($point)||
+            ($point['direction']??null)!=='max'||!is_int($point['value']??null)) return 0;
+        $native=$point['value'];
+        if ($native<240||$native>2000) return 0;
         $setting=get_option(self::OPTION,[]);
         $configured=is_array($setting) ? (int)($setting['mobile_breakpoint_px']??0) : 0;
-        if ($configured>0) return $configured;
-        // Read the active Elementor site kit, preserving each company's design system.
-        $kit=(int)get_option('elementor_active_kit',0);
-        $meta=$kit>0 ? get_post_meta($kit,'_elementor_page_settings',true) : [];
-        return is_array($meta) ? (int)($meta['viewport_mobile']??0) : 0;
+        // Preserve a site-owned narrower optimization cap. Never extend it
+        // to mobile_extra or beyond Elementor's active mobile boundary.
+        if ($configured>0) return $configured<=$native?$configured:0;
+        return $native;
     }
     private static function mobile_tuned_product(): bool {
         $setting=get_option(self::OPTION,[]);
@@ -90,7 +97,7 @@ final class MAD4B_UAEL_Critical_CSS_Policy_V1 {
         $breakpoint=$isMobileTuned ? self::mobile_breakpoint() : 0;
         // No guessed breakpoint: decline this optimization if the site kit is incomplete.
         if ($isMobileTuned && ($breakpoint<240 || $breakpoint>2000)) return $html;
-        $mobile_media=$isMobileTuned ? 'screen and (min-width: '.($breakpoint+1).'px)' : 'print';
+        $mobile_media=$isMobileTuned ? 'not all and (max-width:'.$breakpoint.'px)' : 'print';
         $changed=preg_replace('/(<link\b)([^>]*?)(\s*\/?>)/i',
             '$1$2 media="'. $mobile_media .'" onload="this.onload=null;this.media=\'all\'"$3',
             $replacement,1,$count);

@@ -34,7 +34,8 @@
     "brand-pattern-library",
     "native-page-context",
     "home-hero-copy",
-    "native-nested-tabs"
+    "native-nested-tabs",
+    "native-search-popup-responsive"
   ],
   "groups": {
     "presentation": 15,

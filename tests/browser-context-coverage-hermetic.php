@@ -82,5 +82,44 @@ namespace {
  check($ack->invoke(null,$make($first,$now-5)),'corrected viewport acknowledged');
  check(!isset(get_option($owner::BROWSER_QUEUE)['job']),'complete matrix closes actual job');
  echo "BROWSER_CONTEXT_COVERAGE: PASS boundaries, exact context, stale receipts, failure precedence and scope invalidation\n";
+ $semantic=['mobile'=>['value'=>680,'direction'=>'max'],
+  'mobile_extra'=>['value'=>810,'direction'=>'max'],
+  'tablet'=>['value'=>1100,'direction'=>'max'],
+  'tablet_extra'=>['value'=>1260,'direction'=>'max'],
+  'widescreen'=>['value'=>1700,'direction'=>'min']];
+ $limits=$c::responsive_limits($semantic);
+ check($limits['mobile_max']===810&&$limits['tablet_max']===1260,'active semantic families');
+ check($limits['mobile_query']==='(max-width:810px)'&&$limits['tablet_query']==='(max-width:1260px)','native query limits');
+ check($limits['breakpoint_digest']===$c::from_breakpoints($semantic)['digest'],'same native matrix identity');
+ $basic=$semantic;unset($basic['mobile_extra'],$basic['tablet_extra']);
+ $limits=$c::responsive_limits($basic);
+ check($limits['mobile_max']===680&&$limits['tablet_max']===1100,'disabled extra devices excluded');
+ check($c::responsive_limits(['custom'=>['value'=>700,'direction'=>'max']])===null,'no invented semantic mapping');
+ $wrong=$semantic;$wrong['tablet']['direction']='min';
+ check($c::responsive_limits($wrong)===null,'wrong direction rejected');
+ $wrong=$semantic;$wrong['tablet']['value']=700;
+ check($c::responsive_limits($wrong)===null,'overlapping family boundaries rejected');
+ check($c::native_responsive_limits()===null,'unknown active family remains unresolved');
+ $expected=$c::responsive_limits($semantic);
+ \Elementor\Plugin::$instance->breakpoints=new class($semantic){
+  function __construct(private array $points){}
+  function get_active_breakpoints(){return array_map(static fn($p)=>new Point($p['value'],$p['direction']),$this->points);}
+ };
+ check($c::native_responsive_limits()===$expected,'native manager feeds semantic projection');
+ echo "RESPONSIVE_LIMITS: PASS 9\n";
+ $critical=$c::native_mobile_critical_css_plan();
+ check($critical['qa_widths']===[320,390,414,680,681],'native mobile edges and baseline widths');
+ check($critical['capture_widths']===$critical['qa_widths'],'capture and QA plan parity');
+ check($critical['authorizing']===false&&$critical['performance_certified']===false,'planning not certification');
+ $narrow=$c::native_mobile_critical_css_plan(599);
+ check($narrow['qa_widths']===[320,390,414,599,600,680,681],'narrow cap and native edges');
+ check($narrow['digest']!==$critical['digest'],'cap change invalidates plan identity');
+ check($c::native_mobile_critical_css_plan(810)===null,'mobile extra not automatically qualified');
+ check($c::native_mobile_critical_css_plan(479)===null,'unsupported narrow cap rejected');
+ $newPoints=$semantic;$newPoints['tablet']['value']=1120;
+ check($c::mobile_critical_css_plan($newPoints)['digest']!==$critical['digest'],'other native breakpoint drift changes plan identity');
+ $legacy=['mobile'=>['value'=>767,'direction'=>'max'],'tablet'=>['value'=>1024,'direction'=>'max']];
+ check($c::mobile_critical_css_plan($legacy)['qa_widths']===[320,390,414,767,768],'default native QA coverage retained');
+ echo "CRITICAL_CSS_VIEWPORT_PLAN: PASS 9\n";
  echo "PASS native hermetic assertions complete\n";
 }
