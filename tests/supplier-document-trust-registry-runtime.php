@@ -1,7 +1,8 @@
 <?php
 /** Hermetic behavior tests for supplier signing-key challenge, enrollment and revocation. */
 define('ABSPATH',__DIR__);
-class MAD4B_Cost_Source_Qualification_V1 {}\nclass WP_Error { public function __construct(public string $code){} public function get_error_code(){return $this->code;} }
+class MAD4B_Cost_Source_Qualification_V1 {}
+class WP_Error { public function __construct(public string $code){} public function get_error_code(){return $this->code;} }
 function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action(...$a){}
 function add_filter(...$a){}
