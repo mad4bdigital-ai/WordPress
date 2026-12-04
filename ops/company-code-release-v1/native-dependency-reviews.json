@@ -137,10 +137,11 @@
     ]
   },
   "324f68a62fd7ab765af65ddb3fc53d5b5ca25abad3737b08bb222076a722ad94": {
-    "scope": "web_only",
-    "reason": "Browser impact candidate inventory is a read-only, manage_options-gated bounded discovery surface; the existing contract verifies pagination, source inventory, generation-bound acknowledgement, incomplete-coverage blockers and PHP syntax. It does not authorize CSS or template mutation.",
+    "scope": "shared_runtime",
+    "reason": "Read-only bounded browser impact inventory with explicit manage_options admission, request-local stable snapshots, scope-digest binding, rendered-template consumer discovery and fail-closed blockers. The PHP source contract checks the inventory invariants and facade composition; the page receipt runtime fixture separately verifies exact page probe completion semantics. Neither fixture grants execution or mutation authority.",
     "tests": [
-      "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
     ]
   },
   "5161092603557549632bbc7d6dab5f285624f1da0cf5bd3a545d30974c95612f": {
