@@ -39,7 +39,7 @@ final class MAD4B_Private_Supplier_Evidence_Vault_V1 {
   if(defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEYS')){
    $configured=constant('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEYS');
    if(is_array($configured))foreach($configured as $id=>$secret)
-    if(is_string($id)&&preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$id)&&is_string($secret)&&strlen($secret)>=64)$keys[$id]=$secret;
+    if(is_string($id)&&$id!=='legacy'&&preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$id)&&is_string($secret)&&strlen($secret)>=64)$keys[$id]=$secret;
   }
   if(defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY')){
    $legacy=constant('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY');
