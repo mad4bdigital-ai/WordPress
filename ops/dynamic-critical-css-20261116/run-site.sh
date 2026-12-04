@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Site-scoped, permanently scheduled native critical-CSS recertification.
-# Source drift retains native CSS until paired Chromium checks pass again.
+# Site-scoped Critical CSS qualification and post-qualification browser QA.
 set -euo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -37,11 +36,11 @@ case "$MODE" in
      | node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST"
    exit
    ;;
- desktop-qa|responsive-qa)
+ desktop-qualify|desktop-qa|responsive-qa)
    exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "$MODE"
    ;;
  mobile) ;;
- *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa or desktop-qa' >&2; exit 2;;
+ *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa, desktop-qualify or desktop-qa' >&2; exit 2;;
 esac
 mkdir -p "$OUT/$SITE"
 exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
@@ -283,26 +282,6 @@ READY
  then GATE_STATUS=ready;GATE_REASON=certified;fi
  exit 0
 fi
-# Never measure LCP/FCP against a CPU-saturated VPS. The test browser is
-# CPU-throttled, but unrelated root tasks can still bias real response times.
-# Source capture or certification under this load could admit a regression.
-if ! python3 - <<'LOAD_GUARD'
-import os,sys
-cpus=os.cpu_count() or 1
-load=os.getloadavg()[0]
-limit=max(4.0,cpus*1.75)
-if load>limit:
- print('HOLD: high VPS load prevents trustworthy browser QA',
-       f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2f}')
- sys.exit(3)
-print('QA_LOAD_OK',f'load1={load:.2f}',f'cores={cpus}')
-LOAD_GUARD
-then
- echo "HOLD $SITE: browser QA deferred until resource contention ends"
- GATE_STATUS=pending
- GATE_REASON=host_cpu_busy
- exit 0
-fi
 echo "CAPTURE $SITE $LANGS"
 browser_step(){
  local file="$1"
@@ -342,8 +321,31 @@ assert set(r['lang'] for r in x['candidates'])==set(desired)
 assert all(r['widths']==[320,390,414,768] and r['source_bytes']>16000 for r in x['candidates'])
 print('CAPTURE_SOURCES_STABLE',[r['source_sha'][:12] for r in x['candidates']])
 PY
+if ! node "$TOOLS/tools/candidate-qualification.js" "$JOB" "$HOST" "$WP/litespeed/css";then
+ echo "HOLD $SITE Critical CSS source qualification failed"
+ exit 0
+fi
+# Never measure LCP/FCP against a CPU-saturated VPS. The test browser is
+# CPU-throttled, but unrelated root tasks can still bias real response times.
+if ! python3 - <<'LOAD_GUARD'
+import os,sys
+cpus=os.cpu_count() or 1
+load=os.getloadavg()[0]
+limit=max(4.0,cpus*1.75)
+if load>limit:
+ print('HOLD: high VPS load prevents trustworthy browser QA',
+       f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2f}')
+ sys.exit(3)
+print('QA_LOAD_OK',f'load1={load:.2f}',f'cores={cpus}')
+LOAD_GUARD
+then
+ echo "CCSS_QUALITY_PENDING $SITE: browser QA deferred until resource contention ends"
+ GATE_STATUS=pending
+ GATE_REASON=host_cpu_busy
+ exit 0
+fi
 browser_step verify.js > "$JOB/browser-qa.log" 2>&1 ||
-   { echo "HOLD $SITE Chromium paired CSS QA failed";tail -4 "$JOB/browser-qa.log";exit 0;}
+   { echo "CCSS_QUALITY_INCOMPLETE $SITE Chromium paired CSS QA failed";tail -4 "$JOB/browser-qa.log";exit 0;}
 # Self-heal 767px-only LCP regression without changing Elementor. A
 # narrower submobile cap is an independent seven-width Chromium
 # experiment, not a permission to reuse the failed 767px certificate.
@@ -356,7 +358,8 @@ if [[ "$SITE" == source ]];then
    SAFE_LANGS=$(cat "$JOB/safe-cap/batch.txt")
    if [[ -n "$SAFE_LANGS" ]];then
      echo "SOURCE_SAFE_CAP_599_CHROMIUM_PROBE $SAFE_LANGS"
-     if timeout 1800 docker run --rm --user 0:0        --memory=1024m --cpus=1.3 --pids-limit=250        --security-opt=no-new-privileges        -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out"        -e NODE_PATH=/usr/src/app/node_modules        -e MAD4B_OUTPUT=/out/safe-cap        -e "MAD4B_SOURCE_SITE=https://$HOST"        -e "MAD4B_QA_LANGS=$SAFE_LANGS"        -e MAD4B_QA_WIDTHS=320,390,414,599,600,767,768        -e MAD4B_CSS_PRIORITY=high -e MAD4B_CSS_PRELOAD=1        -e MAD4B_CSS_ADAPTIVE_MAX=599        -e MAD4B_HERO_900_CANDIDATE=0        -e MAD4B_FIRST_CITY_DEFER_CANDIDATE=0        "$IMAGE" node /tools/verify.js > "$JOB/safe-cap-chromium-qa.log" 2>&1;then
+     if node "$TOOLS/tools/candidate-qualification.js" "$JOB/safe-cap" "$HOST" "$WP/litespeed/css" &&
+        timeout 1800 docker run --rm --user 0:0        --memory=1024m --cpus=1.3 --pids-limit=250        --security-opt=no-new-privileges        -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out"        -e NODE_PATH=/usr/src/app/node_modules        -e MAD4B_OUTPUT=/out/safe-cap        -e "MAD4B_SOURCE_SITE=https://$HOST"        -e "MAD4B_QA_LANGS=$SAFE_LANGS"        -e MAD4B_QA_WIDTHS=320,390,414,599,600,767,768        -e MAD4B_CSS_PRIORITY=high -e MAD4B_CSS_PRELOAD=1        -e MAD4B_CSS_ADAPTIVE_MAX=599        -e MAD4B_HERO_900_CANDIDATE=0        -e MAD4B_FIRST_CITY_DEFER_CANDIDATE=0        "$IMAGE" node /tools/verify.js > "$JOB/safe-cap-chromium-qa.log" 2>&1;then
        if ! python3 "$TOOLS/safe-cap-fallback.py" merge          "$JOB/verification-primary-767.json" "$JOB/safe-cap/verification.json"          "$JOB/safe-cap/decision.json" "$JOB/verification.json"          > "$JOB/safe-cap-merge.log" 2>&1;then
          echo "HOLD source narrower fallback proof invalid; original QA restored"
          cp "$JOB/verification-primary-767.json" "$JOB/verification.json"

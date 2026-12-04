@@ -8,7 +8,7 @@ are re-read before publishing; safe native CSS remains for unproven contexts.
 import fcntl,hashlib,json,os,pathlib,subprocess,sys,time,re
 from pathlib import Path
 ROOT=Path('/opt/mad4b-company-provisioning')
-TOOLS=ROOT/'worktrees/pr814-converged-local-20261115/ops/dynamic-critical-css-20261116'
+TOOLS=Path(__file__).resolve().parent
 IMAGE='mad4b-firecrawl-playwright:20261107-lifecycle-v3'
 CONFIG={
  'source':('tours.dev.mad4b.com','php-wkgtkzta35wkkgouwt6ruljc',
@@ -316,6 +316,8 @@ def run_core(site):
             print('HOLD_PUBLIC_CCSS_SOURCE_UNSTABLE',site,lang,jobpath,reason)
             record('hold',reason)
             return
+        print(run(['node',str(TOOLS/'tools/candidate-qualification.js'),
+                   str(jobdir),host,str(wp/'litespeed/css')],timeout=20))
         browser(route,wp,host,env,'verify.js',jobdir/'verification.log',qaenv,limit=1100)
         proof=jobdir/'verification.json'
         if not proof.is_file():
