@@ -179,9 +179,11 @@ final class MAD4B_Cost_Source_Qualification_V1 {
   $value=$evidenceQualification['normalized_value']??[];
   $amount=$value['amount']??null;$currency=$value['currency']??null;$basis=$value['basis']??null;
   if(!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency)||!class_exists('NumberFormatter'))return new WP_Error('generic_cost_currency_precision_unavailable');
-  $formatter=new NumberFormatter('en_US',NumberFormatter::CURRENCY);
-  if(!$formatter->setTextAttribute(NumberFormatter::CURRENCY_CODE,$currency))return new WP_Error('generic_cost_currency_precision_unavailable');
-  $decimals=$formatter->getAttribute(NumberFormatter::FRACTION_DIGITS);
+  try{
+   $formatter=new NumberFormatter('en_US',NumberFormatter::CURRENCY);
+   if(!$formatter->setTextAttribute(NumberFormatter::CURRENCY_CODE,$currency))return new WP_Error('generic_cost_currency_precision_unavailable');
+   $decimals=$formatter->getAttribute(NumberFormatter::FRACTION_DIGITS);
+  }catch(Throwable $exception){return new WP_Error('generic_cost_currency_precision_unavailable');}
   if(!is_int($decimals)||$decimals<0||$decimals>4)return new WP_Error('generic_cost_currency_precision_unavailable');
   if(!is_string($amount)||!preg_match('/^([0-9]{1,8})(?:\\.([0-9]{1,4}))?$/D',$amount,$parts))return new WP_Error('generic_cost_receipt_value_mismatch');
   $fraction=$parts[2]??'';
