@@ -46,7 +46,7 @@ if ($snapshot['events'][1]['parent_document_id'] !== 10 ||
     $snapshot['events'][1]['invocation_kind'] !== 'nested_document_render') {
     throw new RuntimeException('nested parent identity missing');
 }
-if ($snapshot['rendered_documents'] !== array(20, 10)) {
+if ($snapshot['rendered_documents'] !== array(10, 20)) {
     throw new RuntimeException('completed document projection mismatch');
 }
 if ($snapshot['php_callsite_verified'] || $snapshot['dom_correlation_verified'] ||
