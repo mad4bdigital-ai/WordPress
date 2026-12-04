@@ -131,10 +131,29 @@ final class MAD4B_Field_Mapping_Discovery_V1 {
     if(!self::valid($key)||!is_array($definition)){$incomplete[]='schema_adapter_field_invalid_'.$provider;continue;}
     $fieldType=is_string($definition['field_type']??null)?$definition['field_type']:'unknown';
     $storage=is_string($definition['storage']??null)?$definition['storage']:'provider_owned';
-    $fields[$key]=['key'=>$key,'path'=>$key,'field_id'=>0,'field_type'=>$fieldType,
+    $independent=($definition['independent_storage']??false)===true;
+    $row=['key'=>is_string($definition['key']??null)?$definition['key']:$key,
+     'path'=>is_string($definition['path']??null)?$definition['path']:$key,'field_id'=>0,'field_type'=>$fieldType,
      'kind'=>self::kind($fieldType),'source'=>'adapter_'.$provider,'storage'=>$storage,
-     'independent_storage'=>($definition['independent_storage']??false)===true,
-     'selectable'=>($definition['selectable']??false)===true && ($definition['independent_storage']??false)===true];
+     'independent_storage'=>$independent,
+     'selectable'=>($definition['selectable']??false)===true && $independent];
+    if(is_array($definition['children']??null)){
+     $row['children']=[];
+     foreach(array_slice($definition['children'],0,self::MAX_FIELDS,true) as $childIndex=>$child){
+      if(!is_array($child)){$incomplete[]='schema_adapter_child_invalid_'.$provider;continue;}
+      $childPath=is_string($child['path']??null)?$child['path']:(is_string($child['key']??null)?$row['path'].'.'.$child['key']:$row['path'].'.'.$childIndex);
+      if(!self::valid($childPath)){$incomplete[]='schema_adapter_child_invalid_'.$provider;continue;}
+      $childType=is_string($child['field_type']??null)?$child['field_type']:'unknown';
+      $childStorage=is_string($child['storage']??null)?$child['storage']:'nested_provider';
+      $row['children'][]=['key'=>$child['key']??$childPath,'path'=>$childPath,
+       'field_id'=>0,'field_type'=>$childType,'kind'=>self::kind($childType),
+       'source'=>'adapter_'.$provider,'storage'=>$childStorage,'independent_storage'=>false,'selectable'=>false,
+       'children'=>(array)($child['children']??[])];
+     }
+     $row['children_state']=$definition['children_state']??'complete';
+     $row['children_ambiguous_count']=(int)($definition['children_ambiguous_count']??0);
+    }
+    $fields[$key]=$row;
    }
   }
   if(!$native&&!$fields)$incomplete[]='schema_adapter_fields_unavailable';

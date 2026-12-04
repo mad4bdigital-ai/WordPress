@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.26
+ * Version: 0.2.27
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,13 +10,15 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.26';
+ public const VERSION='0.2.27';
  public static function installed():bool {return true;}
 }
 
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
+require_once __DIR__.'/includes/class-mad4b-jetengine-cct-field-discovery-adapter-v1.php';
+MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::boot();
 
 // Read-only operational inventory, no write or module-disable endpoints.
 require_once __DIR__ . '/includes/class-mad4b-module-registry-admin.php';

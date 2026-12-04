@@ -1,0 +1,99 @@
+<?php
+namespace Jet_Engine\Modules\Custom_Content_Types {
+    final class DB { public static array $rows=[]; public function query($args,$limit=1,$offset=0,$order=[]){return array_slice(self::$rows,0,$limit);} }
+    final class Factory {
+        public array $args; public int $type_id; public DB $db; private array $fields;
+        public function __construct(array $args,int $id,array $fields){$this->args=$args;$this->type_id=$id;$this->db=new DB();$this->fields=$fields;}
+        public function get_arg($key){return $this->args[$key]??null;}
+        public function get_fields_list($scope,$format){if($scope!=='all'||$format!=='blocks')return null;return $this->fields;}
+    }
+    final class Manager {
+        private array $types=[];
+        public function __construct(array $types){$this->types=$types;}
+        public function get_content_types($slug=null){return $slug===null?$this->types:($this->types[$slug]??null);}
+    }
+    final class Module {
+        public $manager; private static $instance;
+        private function __construct(){$this->manager=new Manager([
+            'supplier-costs'=>new Factory(['slug'=>'supplier-costs','name'=>'Supplier Costs'],901,[
+                ['name'=>'supplier_amount','type'=>'number'],
+                ['name'=>'supplier_currency','type'=>'select'],
+                ['name'=>'cost_schedule','type'=>'repeater','fields'=>[
+                    ['name'=>'day','type'=>'number'],['name'=>'amount','type'=>'number']
+                ]],
+            ]),
+        ]);}
+        public static function instance(){if(!self::$instance)self::$instance=new self();return self::$instance;}
+    }
+}
+namespace {
+    define('ABSPATH',__DIR__.'/');
+    class WP_Error {private string $code;public function __construct($code){$this->code=$code;}public function get_error_code(){return $this->code;}}
+    function is_wp_error($value){return $value instanceof WP_Error;}
+    function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+    function absint($value){return abs((int)$value);}
+    function get_post_types($args=[],$output='objects'){return [];}
+    function get_taxonomies($args=[],$output='objects'){return [];}
+    function get_registered_meta_keys($type,$slug){return [];}
+    function apply_filters($hook,$value,...$args){return $hook==='mad4b/field_mapping_discovery/contexts'?MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::contexts($value,...$args):($hook==='mad4b/field_mapping_discovery/schema_adapters'?MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::schemas($value,...$args):$value);}
+    function current_user_can($cap,$id=null){return in_array($cap,['commerce_manage_pricing','edit_post','manage_options'],true);}
+    function get_post_type_object($slug){return $slug==='tours-and-activities'?(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Tour']]:null;}
+    function get_taxonomy($slug){return null;}
+    function get_post_type($id){return (int)$id===100?'tours-and-activities':null;}
+    function get_option($key,$default=[]){return $key==='mad4b_cost_source_registry_v1'?($GLOBALS['cost_mappings']??[]):$default;}
+    function wp_strip_all_tags($value){return strip_tags((string)$value);}
+    function sanitize_text_field($value){return trim(strip_tags((string)$value));}
+    function term_exists($id,$taxonomy){return false;}
+    class FixtureRelation {public function get_args(){return ['parent_object'=>'posts::tours-and-activities','child_object'=>'cct::supplier-costs'];}public function get_children($id,$format='ids'){return (int)$id===100?[14]:[];}public function get_parents($id,$format='ids'){return [];} }
+    class FixtureRelationManager {public function get_active_relations(){return [44=>new FixtureRelation()];}}
+    class FixtureJetEngine {public $relations;public function __construct(){$this->relations=new FixtureRelationManager();}}
+    function jet_engine(){return new FixtureJetEngine();}
+    function add_action($hook,$callback,$priority=10,$args=1){return true;}
+    function add_filter($hook,$callback,$priority=10,$args=1){return true;}
+    require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-field-mapping-discovery-v1.php';
+    require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-jetengine-cct-field-discovery-adapter-v1.php';
+    MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::boot();
+    $contexts=MAD4B_Field_Mapping_Discovery_V1::contexts();
+    if(!isset($contexts['cct:supplier-costs'])||($contexts['cct:supplier-costs']['provider']??'')!=='jetengine_cct')throw new RuntimeException('CCT_CONTEXT_NOT_DISCOVERED');
+    $schema=MAD4B_Field_Mapping_Discovery_V1::discover('cct','supplier-costs');
+    if(!is_array($schema)||!$schema['enumeration_complete']||$schema['context_provider']!=='jetengine_cct')throw new RuntimeException('CCT_SCHEMA_NOT_COMPLETE');
+    $amount=MAD4B_Field_Mapping_Discovery_V1::field($schema,'supplier_amount');
+    if(!$amount||$amount['kind']!=='number'||$amount['storage']!=='jetengine_cct_row'||empty($amount['selectable'])||empty($amount['independent_storage']))throw new RuntimeException('CCT_TOP_LEVEL_FIELD_SHAPE_INVALID');
+    $child=MAD4B_Field_Mapping_Discovery_V1::field($schema,'cost_schedule.day');
+    if(!$child||$child['kind']!=='number'||$child['storage']!=='jetengine_cct_nested'||$child['selectable']||$child['independent_storage'])throw new RuntimeException('CCT_NESTED_FIELD_SCOPE_INVALID');
+    if($schema['read_only']!==true||$schema['values_read']!==false||$schema['mutations_performed']!==false)throw new RuntimeException('CCT_DISCOVERY_NOT_READ_ONLY');
+    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-component-rules-v1.php';
+    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-source-registry-v1.php';
+    $fieldMap=['amount'=>'supplier_amount','currency'=>'supplier_currency'];
+    $mapping=MAD4B_Cost_Source_Registry_V1::validate([
+      'kind'=>'cct','slug'=>'supplier-costs','amount_field'=>'supplier_amount','relation_field'=>'',
+      'currency'=>'USD','basis'=>'per_guide_day','currency_field'=>'supplier_currency','basis_field'=>'',
+      'relation_id'=>'44','relation_direction'=>'children','schema_fingerprint'=>$schema['schema_fingerprint'],
+      'field_map'=>$fieldMap,'component_key'=>'guide-source','component_role'=>'required'
+    ]);
+    if(is_wp_error($mapping))throw new RuntimeException('CCT_COST_MAPPING_REJECTED: '.$mapping->get_error_code());
+    $stale=MAD4B_Cost_Source_Registry_V1::validate_field_map('cct','supplier-costs',$fieldMap,str_repeat('0',64));
+    if(!is_wp_error($stale)||$stale->get_error_code()!=='cost_schema_changed_refresh_mapping')throw new RuntimeException('CCT_STALE_SCHEMA_MAPPING_NOT_REJECTED');
+    $nested=MAD4B_Cost_Source_Registry_V1::validate_field_map('cct','supplier-costs',['amount'=>'cost_schedule.day'],$schema['schema_fingerprint']);
+    if(!is_wp_error($nested)||$nested->get_error_code()!=='cost_field_not_selectable')throw new RuntimeException('CCT_REPEATER_CHILD_MAPPED_AS_COLUMN');
+    $GLOBALS['cost_mappings']=[MAD4B_Cost_Source_Registry_V1::mappingKey($mapping)=>$mapping];
+    $factory=\Jet_Engine\Modules\Custom_Content_Types\Module::instance()->manager->get_content_types('supplier-costs');
+    $factory->db::$rows=[(object)['_ID'=>14,'supplier_amount'=>'125.50','supplier_currency'=>'USD']];
+    $rows=MAD4B_Cost_Source_Registry_V1::rows(100,'tours-and-activities');
+    if(count($rows)!==1||($rows[0]['status']??'')!=='reverify'||($rows[0]['value']['amount']??null)!=='125.50'||($rows[0]['value']['currency']??null)!=='USD'
+      ||($rows[0]['value']['cost_receipt_qualified']??true)!==false||($rows[0]['value']['commercially_authorized']??true)!==false
+      ||($rows[0]['value']['included_in_commercial_total']??true)!==false||($rows[0]['value']['cost_role_classification']??'')!=='unverified')
+      throw new RuntimeException('CCT_COST_ROW_READBACK_OR_AUTHORITY_BOUNDARY_FAILED: '.json_encode($rows));
+    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-daily-cost-components-v1.php';
+    $component=MAD4B_Daily_Cost_Components_V1::normalize([
+      'day_key'=>'day-1','component_key'=>'guide-source','component_type'=>'registry:'.MAD4B_Cost_Source_Registry_V1::mappingKey($mapping),
+      'label'=>'Guide supplier cost','source_ref'=>14,'source_type'=>'native','quantity_source'=>'basis'
+    ],['tour_id'=>100,'days'=>['day-1'=>['key'=>'day-1','title'=>'Day 1']]]);
+    if(is_wp_error($component)||($component['source_ref']??0)!==14)throw new RuntimeException('DAILY_COMPONENT_CCT_RELATION_BINDING_FAILED: '.(is_wp_error($component)?$component->get_error_code():json_encode($component)));
+    $unrelated=MAD4B_Daily_Cost_Components_V1::normalize([
+      'day_key'=>'day-1','component_key'=>'unrelated','component_type'=>'registry:'.MAD4B_Cost_Source_Registry_V1::mappingKey($mapping),
+      'label'=>'Unrelated CCT row','source_ref'=>15,'source_type'=>'native'
+    ],['tour_id'=>100,'days'=>['day-1'=>['key'=>'day-1','title'=>'Day 1']]]);
+    if(!is_wp_error($unrelated)||$unrelated->get_error_code()!=='daily_cost_cct_relation_source_reference_invalid')throw new RuntimeException('UNRELATED_CCT_ROW_WAS_NOT_REJECTED');
+    echo "MAD4B_PLATFORM_CCT_FIELD_ADAPTER: PASS\n";
+}

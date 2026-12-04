@@ -29,7 +29,11 @@ final class MAD4B_Cost_Source_Registry_V1 {
   if($blocking)return new WP_Error('cost_schema_discovery_incomplete',implode(',',$blocking));
   $out=[];$requirements=['amount'=>'number','currency'=>'choice_or_scalar','unit'=>'choice_or_scalar','cost_role'=>'choice_or_scalar'];
   foreach($requirements as $semantic=>$expected){
-   $path=$map[$semantic]??'';if($path==='')continue;
+   $path=$map[$semantic]??'';
+   // Persisted mappings contain the normalized descriptor; editor submissions
+   // contain a path string. Always rediscover the descriptor from the live schema.
+   if(is_array($path))$path=$path['path']??'';
+   if($path==='')continue;
    if(!self::validFieldPath($path))return new WP_Error('cost_field_mapping_invalid');
    $field=MAD4B_Field_Mapping_Discovery_V1::field($schema,$path);
    if(!$field||empty($field['selectable'])||empty($field['independent_storage']))return new WP_Error('cost_field_not_selectable');
@@ -46,6 +50,11 @@ final class MAD4B_Cost_Source_Registry_V1 {
    return $o&&$o->show_ui&&!in_array($slug,['attachment','shop_order','shop_order_refund','shop_coupon','tour_orders','tour_bookings','revision','user_request'],true);
   }
   if($kind==='taxonomy'){$o=get_taxonomy($slug);return $o&&$o->show_ui;}
+  if($kind==='cct'){
+   if(!class_exists('MAD4B_Field_Mapping_Discovery_V1',false))return false;
+   $contexts=MAD4B_Field_Mapping_Discovery_V1::contexts();
+   return isset($contexts['cct:'.$slug])&&($contexts['cct:'.$slug]['provider']??'')==='jetengine_cct';
+  }
   return false;
  }
  static function validate(array $in):array|WP_Error {
@@ -55,7 +64,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
   $currency=$in['currency']??'';$basis=$in['basis']??'';
   $currencyField=$in['currency_field']??'';$basisField=$in['basis_field']??'';
   if(!self::validKey($amount)||!is_string($relation)||($relation!==''&&!self::validKey($relation))||
-   ($kind==='taxonomy'&&$relation!=='')||
+   ($kind==='taxonomy'&&$relation!=='')||($kind==='cct'&&((int)($in['relation_id']??0)<1||$relation!==''))||
    !is_string($currencyField)||($currencyField!==''&&!self::validKey($currencyField))||
    !is_string($basisField)||($basisField!==''&&!self::validKey($basisField))||
    (!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency))||!array_key_exists($basis,self::basisDefinitions()))
@@ -109,6 +118,30 @@ final class MAD4B_Cost_Source_Registry_V1 {
   $s=(string)$raw;
   return preg_match('/^[0-9]{1,10}(?:\.[0-9]{1,4})?$/D',$s)&&(float)$s>0?$s:null;
  }
+ private static function cctRecord(string $slug,int $id,array $mapping):?array {
+  if(!current_user_can('commerce_manage_pricing'))return null;
+  $class='Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+  if(!class_exists($class,false))return null;
+  try{
+   $module=$class::instance();$manager=is_object($module)?($module->manager??null):null;
+   if(!is_object($manager)||get_class($manager)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Manager'||!is_callable([$manager,'get_content_types']))return null;
+   $factory=$manager->get_content_types($slug);
+   if(!is_object($factory)||get_class($factory)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Factory'||
+      ($factory->args['slug']??null)!==$slug||!is_callable([$factory,'get_fields_list']))return null;
+   $db=$factory->db??null;
+   if(!is_object($db)||get_class($db)!=='Jet_Engine\\Modules\\Custom_Content_Types\\DB'||!is_callable([$db,'query']))return null;
+   $rows=$db->query([['field'=>'_ID','operator'=>'=','value'=>$id,'type'=>'integer']],1,0,[]);
+   if(!is_array($rows)||count($rows)!==1)return null;
+   $record=reset($rows);$record=is_object($record)?get_object_vars($record):$record;
+   if(!is_array($record)||(int)($record['_ID']??0)!==$id)return null;
+   $schema=self::schema('cct',$slug);if(is_wp_error($schema)||empty($schema['enumeration_complete']))return null;
+   foreach(['amount','currency','unit','cost_role'] as $semantic){
+    $path=$mapping['field_map'][$semantic]['path']??null;
+    if($path!==null&&(!is_string($path)||strpos($path,'.')!==false||!array_key_exists($path,$record)))return null;
+   }
+   return $record;
+  }catch(Throwable $e){return null;}
+ }
  static function rows(int $id,string $type):array {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$id))return [];
   $out=[];
@@ -140,16 +173,20 @@ final class MAD4B_Cost_Source_Registry_V1 {
    foreach(array_slice($ids,0,50) as $raw){
     if(!is_scalar($raw)||!preg_match('/^[1-9][0-9]*$/D',(string)$raw))continue;
     $sid=(int)$raw;if(isset($seen[$sid]))continue;$seen[$sid]=true;
-    if($kind==='taxonomy'){
+    if($kind==='cct'){
+     $record=self::cctRecord($slug,$sid,$m);
+     if(!$record)continue;
+     $read=static fn($field)=>$record[$field]??null;$label=$slug.' #'.$sid;$url=null;
+    }elseif($kind==='taxonomy'){
      $term=get_term($sid,$slug);
      if(!$term||is_wp_error($term)||!current_user_can('edit_term',$sid))continue;
      $read=static fn($field)=>get_term_meta($sid,$field,true);$label=$term->name;
      $url=get_edit_term_link($sid,$slug);
-    }else{
+    }elseif($kind==='post_type'){
      if(get_post_type($sid)!==$slug||!current_user_can('edit_post',$sid))continue;
      $read=static fn($field)=>get_post_meta($sid,$field,true);$label=get_the_title($sid);
      $url=get_edit_post_link($sid,'raw');
-    }
+    }else continue;
     $m=array_merge(['repeater_field'=>'','row_key_field'=>''],$m);
     $values=class_exists('MAD4B_Cost_Component_Rules_V1')?MAD4B_Cost_Component_Rules_V1::values(
       $m['repeater_field']!==''?$read($m['repeater_field']):null,$m,$read):
@@ -213,7 +250,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
  static function page():void {
   if(!self::manageable())wp_die('Registry configuration denied');
   echo '<div class="wrap"><h1>Cost Source Registry</h1><p>Map existing numeric source fields; references only. Registered sources never authorize supplier cost, publishing or payment. Existing native providers remain authoritative.</p>';
-  echo '<p>Post types: own cost or explicit related post IDs in a product meta field. Taxonomies: terms actually assigned to the product; no arbitrary cross-product discovery.</p>';
+  echo '<p>Post types and CCT rows are resolved through registered native sources and explicit JetEngine Relations. Taxonomies are limited to terms actually assigned to the product. CCT rows remain cost references and cannot authorize commercial totals or checkout.</p>';
   self::renderMappings();self::renderForm();echo '</div>';
  }
  static function renderMappings():void {
@@ -241,7 +278,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
   wp_nonce_field('mad4b_cost_source_registry');
   $selectedKind=isset($_GET['source_kind'])&&is_string($_GET['source_kind'])?sanitize_key($_GET['source_kind']):'post_type';
   $selectedSlug=isset($_GET['source_slug'])&&is_string($_GET['source_slug'])?sanitize_key($_GET['source_slug']):'';
-  echo '<input type="hidden" name="action" value="mad4b_cost_source_registry_save"><p><label>Source kind <select id="mad4b-cost-kind" name="kind"><option value="post_type"'.selected('post_type',$selectedKind,false).'>Post type</option><option value="taxonomy"'.selected('taxonomy',$selectedKind,false).'>Taxonomy</option></select></label></p>';
+  echo '<input type="hidden" name="action" value="mad4b_cost_source_registry_save"><p><label>Source kind <select id="mad4b-cost-kind" name="kind"><option value="post_type"'.selected('post_type',$selectedKind,false).'>Post type</option><option value="taxonomy"'.selected('taxonomy',$selectedKind,false).'>Taxonomy</option><option value="cct"'.selected('cct',$selectedKind,false).'>JetEngine CCT</option></select></label></p>';
   echo '<p><label>Registered slug <select id="mad4b-cost-slug" name="slug">';
   $contexts=MAD4B_Field_Mapping_Discovery_V1::contexts();foreach($contexts as $context)if($context['kind']===$selectedKind)echo '<option value="'.esc_attr($context['slug']).'"'.selected($context['slug'],$selectedSlug,false).'>'.esc_html($context['label'].' ('.$context['slug'].')').'</option>';
   echo '</select></label> <button type="button" class="button" id="mad4b-cost-discover">Discover fields</button></p>';

@@ -43,10 +43,26 @@ final class MAD4B_Daily_Cost_Components_V1 {
   $ref=(int)$ref;$fixed=(int)$fixed;$tier=(int)$tier;
   if($ref<0||$fixed<1||$fixed>500||$tier<0||($tier&&!term_exists($tier,'package_levels')))return new WP_Error('daily_cost_number_invalid');
   if(str_starts_with($type,'registry:')){
-   $m=MAD4B_Cost_Source_Registry_V1::mappings()[substr($type,9)]??null;
+   $mappingKey=substr($type,9);
+   $m=MAD4B_Cost_Source_Registry_V1::mappings()[$mappingKey]??null;
    if(!$m)return new WP_Error('daily_cost_mapping_missing');
-   if($ref&&($m['kind']==='post_type'?(get_post_type($ref)!==$m['slug']||!current_user_can('edit_post',$ref)):
-    (!term_exists($ref,$m['slug'])||!current_user_can('edit_term',$ref))))return new WP_Error('daily_cost_source_reference_invalid');
+   if($ref){
+    if($m['kind']==='post_type'){
+     if(get_post_type($ref)!==$m['slug']||!current_user_can('edit_post',$ref))return new WP_Error('daily_cost_source_reference_invalid');
+    }elseif($m['kind']==='taxonomy'){
+     if(!term_exists($ref,$m['slug'])||!current_user_can('edit_term',$ref))return new WP_Error('daily_cost_source_reference_invalid');
+    }elseif($m['kind']==='cct'){
+     // Bind the selected CCT row to this tour through the same exact native
+     // JetEngine Relation used by Cost Source Registry; never trust a bare CCT ID.
+     $owner=(int)($source['tour_id']??0);$found=false;
+     if($owner>0)foreach(MAD4B_Cost_Source_Registry_V1::rows($owner,get_post_type($owner)) as $candidate){
+      $value=$candidate['value']??[];
+      if(($candidate['source']??'')==='registry:'.$mappingKey&&($value['entity_kind']??'')==='cct'
+        &&($value['entity_type']??'')===$m['slug']&&(int)($value['entity_id']??0)===$ref){$found=true;break;}
+     }
+     if(!$found)return new WP_Error('daily_cost_cct_relation_source_reference_invalid');
+    }else return new WP_Error('daily_cost_source_kind_unsupported');
+   }
   }elseif($sourceType==='attraction'||$sourceType==='activity'){
    $expected=$sourceType==='attraction'?'attractions':'tours-and-activities';
    if(!$ref||get_post_type($ref)!==$expected||get_post_status($ref)!=='publish'||!current_user_can('edit_post',$ref)||
@@ -143,7 +159,7 @@ final class MAD4B_Daily_Cost_Components_V1 {
       if(is_int($line['target_total_minor'])){
        $state='reference_calculated';
        $canonical=(int)apply_filters('wpml_object_id',$v['source_ref'],$m['slug'],false,'en');
-       $registry=['identity'=>MAD4B_Generic_Cost_Composition_V1::identity(array_replace($a,['entity_id'=>$canonical?:$v['source_ref']])),'mapping_key'=>$mappingKey,'source_kind'=>$m['kind'],'source_type'=>$m['slug'],'source_id'=>$v['source_ref'],'source_row_key'=>$a['row_key']??null,'amount_field'=>$m['amount_field'],'source_provider'=>$m['source_provider']??'','basis'=>$a['basis'],'role'=>$m['role']??null,'source_issue'=>$a['issue']??null,'source_published'=>$m['kind']==='taxonomy'||get_post_status($v['source_ref'])==='publish'];
+       $registry=['identity'=>MAD4B_Generic_Cost_Composition_V1::identity(array_replace($a,['entity_id'=>$canonical?:$v['source_ref']])),'mapping_key'=>$mappingKey,'source_kind'=>$m['kind'],'source_type'=>$m['slug'],'source_id'=>$v['source_ref'],'source_row_key'=>$a['row_key']??null,'amount_field'=>$m['amount_field'],'source_provider'=>$m['source_provider']??'','basis'=>$a['basis'],'role'=>$m['role']??null,'source_issue'=>$a['issue']??null,'source_published'=>$m['kind']==='taxonomy'||($m['kind']==='post_type'&&get_post_status($v['source_ref'])==='publish')];
       }
      }
     }elseif(count($match)>1)$state='source_row_selection_required';

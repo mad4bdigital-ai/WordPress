@@ -34,3 +34,9 @@ Schema discovery does not require Site Enrollment. If an exact Site Profile is a
 ## Change handling
 
 Consumers persist `schema_fingerprint` with their own mappings. At save/use time they rediscover the schema and reject stale fingerprints. A partial enumeration does not certify a complete source inventory. Nested/ambiguous fields stay non-selectable for independent storage mappings.
+
+## Native JetEngine CCT adapter
+
+`MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1` is registered by the owner plugin. It enumerates only live registered CCT factories from JetEngine's native manager, verifies the exact factory slug, definition ID and native DB object, then reads declared fields through `get_fields_list('all', 'blocks')`. It does not enumerate CCT row values. Top-level CCT fields are marked `jetengine_cct_row`; Repeater descendants are nested and not independently selectable.
+
+Cost Source Registry can bind a CCT source to a product only through an explicit native JetEngine Relation. It reads one exact `_ID` row through that registered Factory's native DB query and maps only the selected declared fields. The result is still a `reverify` cost reference: `cost_receipt_qualified`, `commercially_authorized` and `included_in_commercial_total` remain false until a separate source-specific admission and signed receipt workflow qualifies it.
