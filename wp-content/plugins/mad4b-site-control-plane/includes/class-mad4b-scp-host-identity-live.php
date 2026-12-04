@@ -32,8 +32,8 @@ final class MAD4B_SCP_Host_Identity_Live {
 		$origin = (string) ( $site['canonical_origin'] ?? '' );
 		$digest = (string) ( $site['profile_digest'] ?? '' );
 		$rev = (int) ( $site['revision'] ?? 0 );
-		$fp = class_exists( 'MAD4B_SCP_Host_Bridge' ) && method_exists( 'MAD4B_SCP_Host_Bridge', 'target_fingerprint_readonly' )
-			? MAD4B_SCP_Host_Bridge::target_fingerprint_readonly() : '';
+		$fp = class_exists( 'MAD4B_SCP_Host_Bridge' ) && method_exists( 'MAD4B_SCP_Host_Bridge', 'target_fingerprint_enrolled_host_readonly' )
+			? MAD4B_SCP_Host_Bridge::target_fingerprint_enrolled_host_readonly() : '';
 		if ( empty( $site['configured'] ) || empty( $site['authority_ready'] )
 			|| empty( $site['origin_match'] ) || empty( $site['environment_match'] )
 			|| empty( $site['wordpress_environment_explicit'] )

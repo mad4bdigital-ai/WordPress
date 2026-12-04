@@ -60,33 +60,45 @@ operation that still requires a legacy HMAC binding.
 
 ## Staging Host service bootstrap (separate authorized OS operation)
 
-On a **real isolated Linux Staging host** with an already enrolled Host Runner
-profile and Ed25519 signer, use a service manager under the distinct non-root
-signer identity. Provision `/run/mad4b-host-runner` with signer ownership and
-permissions 0750 or stricter. Configure a dedicated group allowing the
-WordPress PHP pool UID access to the socket, but never to the signing key.
+On a real isolated Linux Staging host with an already enrolled Host Runner
+profile and Ed25519 signer, install the socket helper beside that exact
+Runner and use the systemd unit at
+deploy/systemd/mad4b-host-identity.service. The unit starts a narrow root
+bootstrap, loads the existing root-owned profile and signing key, then drops
+all capabilities and permanently changes real/effective/saved UID/GID before
+opening the listener. No second key or enrollment is created.
 
-Host operator service command example (adjust secure profile path to this
-*already enrolled* Host Runner; do not paste secret contents):
+The service account is discovered by its dedicated system username at startup;
+its numeric UID is not embedded in the protocol. The WordPress worker UID and
+GID are discovered from the enrolled WordPress root's ownership. The signer
+account must remain distinct from the actual PHP worker UID and must never
+receive access to the private signing key.
 
-```bash
-python3 tools/mad4b_host_runner.py serve-identity \
-  --profile /HOST-PRIVATE/EXISTING-STAGING-RUNNER-PROFILE.json \
-  --socket /run/mad4b-host-runner/identity.sock
-```
+For containerized WordPress, bind-mount the host runtime directory into only
+the enrolled PHP container, read-only:
 
-In Host bootstrap configuration (not a WordPress option) pin:
+    /run/mad4b-host-runner:/run/mad4b-host-runner:ro
 
-```php
-define( 'MAD4B_SCP_HOST_IDENTITY_SOCKET', '/run/mad4b-host-runner/identity.sock' );
-```
+The server-owned MAD4B_SCP_HOST_WORDPRESS_ROOT constant must identify the
+host-side source of the PHP container's WordPress bind mount. Host Identity
+uses a separate container-aware fingerprint method; the existing Host Bridge
+fingerprint remains based on PHP-visible ABSPATH for every other consumer.
+The PHP-visible wp-config.php hash must exactly match the enrolled Host
+Runner's hash. The socket runtime directory is preserved across service
+restarts so the container bind mount keeps the same directory inode; SIGTERM
+runs socket cleanup before restart.
 
-The existing `MAD4B_SCP_HOST_ENVIRONMENT_RECEIPT_PUBLIC_KEY_B64` must already
-contain the enrolled public key only. Do not generate a new identity secret or
-copy a Production signer. Keep socket activation, PHP pool ownership, service
-lifetime and deployment isolation under Host governance. On shared hosting
-without a separate non-root runner/Unix peer isolation, this mode is
-**unsupported**, not a reason to weaken the peer check.
+In Host bootstrap configuration (not a WordPress option), pin the socket,
+the host-side bind source, and the existing enrolled public key only:
+
+    define( 'MAD4B_SCP_HOST_IDENTITY_SOCKET', '/run/mad4b-host-runner/identity.sock' );
+    define( 'MAD4B_SCP_HOST_WORDPRESS_ROOT', '/HOST-SIDE/WORDPRESS/BIND-SOURCE' );
+    define( 'MAD4B_SCP_HOST_ENVIRONMENT_RECEIPT_PUBLIC_KEY_B64', '<existing enrolled public key>' );
+
+Do not generate a new identity secret or copy a Production signer. Keep socket activation, PHP pool ownership,
+service lifetime and deployment isolation under Host governance. On shared
+hosting without a separate non-root runner/Unix peer isolation, this mode is
+unsupported, not a reason to weaken the peer check.
 
 ## Compatibility and migration (not automatically authorized)
 
@@ -117,7 +129,11 @@ implicitly allowed.
 - If the Staging artifact is on an older source HEAD, do not claim that this
   functionality is deployed just because the PR code exists.
 
-The Host Runner source SHA changes when this feature is installed, so the existing profile's pinned `expected_runner_sha256` needs an independently reviewed exact-head update. Do not bypass the pin or let WordPress rewrite it. An existing Host Runner signer, its public trust pin and a distinct PHP pool UID are prerequisites, not automatically created by this source change.
+The enrolled Host Runner source and its `expected_runner_sha256` remain unchanged.
+Install the socket helper beside that exact pinned Runner and verify the helper's
+own source digest before service activation. Do not bypass or rewrite the
+Runner pin. The existing Host Runner signer, its public trust pin and a distinct
+PHP pool UID are prerequisites, not automatically created by this source change.
 
 ## Read-only migration inventory and aligned WordPress semantics
 
@@ -151,6 +167,8 @@ tenancy configurations require stronger Host enrollment / pool isolation and
 are not certified by this protocol alone.
 
 Host Runner signer/challenge source, PHP verifier, and read-only migration
-inventory are implemented in PR #258; Host Runner/Unix socket activation,
-signed write-intent migration, native runner acceptance and any deployment are
-still independent acceptance tasks. CI fixtures are not a signed Host receipt.
+inventory are implemented in PR #258. The privilege-separated socket bootstrap
+is now implemented in source, but the enrolled Runner pin, service installation,
+live Unix peer challenge, signed write-intent migration, native runner
+acceptance and any deployment remain independent acceptance tasks. CI fixtures
+are not a signed Host receipt.
