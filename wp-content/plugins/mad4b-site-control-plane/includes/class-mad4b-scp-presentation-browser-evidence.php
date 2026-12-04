@@ -181,6 +181,41 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return $matches[0];
     }
 
+    /** Bind a completed Elementor document lifecycle to the same route/language DOM receipt. */
+    private static function runtime_document_trace_evidence(array $row,int $document_id,string $page,string $language):array {
+        $unknown=['verified'=>false,'events'=>[],'request_id_sha256'=>null];
+        $raw=$row['raw_html']??null;
+        if(!is_array($raw)||($raw['available']??false)!==true)return $unknown;
+        $alignment=$raw['runtime_trace_alignment']??null;
+        $source=$raw['runtime_trace_source']??null;$dom=$raw['runtime_trace_dom']??null;
+        if(!is_array($alignment)||($alignment['status']??null)!=='request_bound_complete'||
+            ($alignment['receipt_bound']??null)!==true||($alignment['trace_complete']??null)!==true||
+            !is_array($source)||($source['state']??null)!=='present'||
+            !is_array($dom)||($dom['state']??null)!=='present')return $unknown;
+        $trace=$source['evidence']??null;$domTrace=$dom['evidence']??null;
+        if(!is_array($trace)||$trace!==$domTrace||
+            ($trace['contract']??null)!=='mad4b.elementor-runtime-document-trace.v1'||
+            ($trace['trace_complete']??null)!==true||
+            !is_string($trace['request_id_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$trace['request_id_sha256'])||
+            ($trace['language']??null)!==$language||!in_array($document_id,$trace['rendered_documents']??[],true))return $unknown;
+        $path=wp_parse_url($page,PHP_URL_PATH);
+        if(!is_string($path)||$path===''||!is_string($trace['route_sha256']??null)||
+            !hash_equals($trace['route_sha256'],hash('sha256',$path)))return $unknown;
+        $events=[];
+        foreach($trace['events']??[] as $event){
+            if(!is_array($event)||($event['document_id']??null)!==$document_id||
+                ($event['state']??null)!=='builder_content_pipeline_completed'||
+                ($event['builder_content_pipeline_completed']??null)!==true)continue;
+            $events[]=['sequence'=>$event['sequence'],'parent_sequence'=>$event['parent_sequence']??null,
+                'parent_document_id'=>$event['parent_document_id']??null,'depth'=>$event['depth'],
+                'invocation_kind'=>$event['invocation_kind'],'started_at'=>$event['started_at'],
+                'completed_at'=>$event['completed_at'],'runtime_method'=>$event['runtime_method'],
+                'completion_hook'=>$event['completion_hook']];
+        }
+        if(!$events)return $unknown;
+        return ['verified'=>true,'events'=>$events,'request_id_sha256'=>$trace['request_id_sha256']];
+    }
+
     /** Join direct source candidates to exact route/language/viewport DOM observations.
      * Only rendered-document evidence proves page membership; source callers remain separate candidates. */
     public static function discover_rendered_template_consumers(int $document_id,array $candidate_pages,array $candidate_viewports,array $source_invocation_candidates=[],?string $expected_scope_digest=null):array {
@@ -242,10 +277,17 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             $unsigned=$stack;unset($unsigned['snapshot_sha256']);$digest=wp_json_encode($unsigned);
             if(!is_string($digest)||!hash_equals($stack['snapshot_sha256'],hash('sha256',$digest)))continue;
             $key=hash('sha256',wp_json_encode([$page,$ctx['language'],$view['width'],$view['height']]));
+            $runtime_trace=self::runtime_document_trace_evidence($row,$document_id,$page,$ctx['language']);
             $candidate=['page'=>$page,'language'=>$ctx['language'],'viewport'=>['width'=>$view['width'],'height'=>$view['height']],
                 'observed_at'=>$row['at'],'document_sha256'=>$target_hash,'layer_stack_sha256'=>$stack['snapshot_sha256'],
                 'rendered_document_dom_observed'=>true,'visible_state'=>'not_inferred_from_document_marker',
-                'runtime_execution_path'=>'unresolved','authorizing'=>false];
+                'runtime_execution_path'=>$runtime_trace['verified']?'elementor_builder_content_lifecycle':'unresolved',
+                'runtime_render_verified'=>$runtime_trace['verified'],
+                'runtime_invocation_count'=>count($runtime_trace['events']),
+                'runtime_invocation_events'=>$runtime_trace['events'],
+                'runtime_request_id_sha256'=>$runtime_trace['request_id_sha256'],
+                'dom_correlation_verified'=>$runtime_trace['verified'],'php_callsite_verified'=>false,
+                'coverage_complete'=>false,'absence_proven'=>false,'authorizing'=>false];
             if(!isset($matched[$key])||$matched[$key]['observed_at']<$candidate['observed_at'])$matched[$key]=$candidate;
         }
         $observed_pages=[];$observed_page_viewports=[];
