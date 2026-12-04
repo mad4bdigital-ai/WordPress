@@ -229,6 +229,28 @@ $request_sha = hash( 'sha256', 'request:' . $idempotency_key );
 $claim_a = MAD4B_SCP_Durable_Execution::begin_idempotency( $scope, $idempotency_key, $request_sha, 3600 );
 $check( is_array( $claim_a ) && ! empty( $claim_a['claimed'] ) && 1 === (int) $claim_a['claim_epoch'], 'initial idempotency claim failed' );
 
+$pending_observation = MAD4B_SCP_Durable_Claim_Observation::observe_pending_claim(
+	$scope,
+	$idempotency_key,
+	$request_sha,
+	1
+);
+$check(
+	is_array( $pending_observation )
+	&& 'PENDING_CLAIM_OBSERVED' === (string) $pending_observation['state']
+	&& empty( $pending_observation['authorizing'] )
+	&& empty( $pending_observation['execution_ready'] )
+	&& 1 === (int) $pending_observation['claim_epoch'],
+	'read-only pending claim observation did not return the exact non-authorizing claim'
+);
+$pending_wrong_epoch = MAD4B_SCP_Durable_Claim_Observation::observe_pending_claim(
+	$scope,
+	$idempotency_key,
+	$request_sha,
+	2
+);
+$check( 'PENDING_CLAIM_UNAVAILABLE' === (string) $pending_wrong_epoch['state'], 'pending claim observation accepted a mismatched epoch' );
+
 $pending_duplicate = MAD4B_SCP_Durable_Execution::begin_idempotency( $scope, $idempotency_key, $request_sha, 3600 );
 $check( 'mad4b_idempotency_in_progress' === $error_code( $pending_duplicate ), 'pending duplicate did not fail closed' );
 
@@ -290,6 +312,40 @@ $check( 'mad4b_idempotency_complete_conflict' === $error_code( $stale_id_complet
 $result = array( 'provider_execution_ref' => 'exec-' . wp_generate_uuid4(), 'state' => 'verified' );
 $id_complete = MAD4B_SCP_Durable_Execution::complete_idempotency( $claim_b, $result );
 $check( is_array( $id_complete ) && ! empty( $id_complete['completed'] ), 'reclaimed idempotency claim could not complete' );
+
+$completed_row = $wpdb->get_row(
+	$wpdb->prepare(
+		"SELECT result_sha256 FROM {$tables['idempotency']} WHERE scope_key=%s AND idempotency_key=%s",
+		$scope,
+		$idempotency_key
+	),
+	ARRAY_A
+);
+$check( is_array( $completed_row ) && preg_match( '/^[a-f0-9]{64}$/D', (string) $completed_row['result_sha256'] ), 'completed result fixture did not persist its exact digest' );
+$completed_observation = MAD4B_SCP_Durable_Claim_Observation::observe_completed_result(
+	$scope,
+	$idempotency_key,
+	$request_sha,
+	2,
+	(string) $completed_row['result_sha256']
+);
+$check(
+	is_array( $completed_observation )
+	&& 'mad4b.completed-result-observation.v1' === (string) $completed_observation['contract']
+	&& $result === $completed_observation['result']
+	&& empty( $completed_observation['authorizing'] )
+	&& empty( $completed_observation['execution_ready'] )
+	&& empty( $completed_observation['snapshot_certified'] ),
+	'completed result observation did not return exact non-authorizing durable result'
+);
+$completed_wrong_digest = MAD4B_SCP_Durable_Claim_Observation::observe_completed_result(
+	$scope,
+	$idempotency_key,
+	$request_sha,
+	2,
+	hash( 'sha256', 'wrong-completed-result' )
+);
+$check( is_wp_error( $completed_wrong_digest ) && 'mad4b_completed_result_unavailable' === $completed_wrong_digest->get_error_code(), 'completed result observation accepted a mismatched digest' );
 
 $replayed = MAD4B_SCP_Durable_Execution::begin_idempotency( $scope, $idempotency_key, $request_sha, 3600 );
 $check( is_array( $replayed ) && ! empty( $replayed['replayed'] ) && $result === $replayed['result'], 'completed idempotency did not replay exact durable result' );
