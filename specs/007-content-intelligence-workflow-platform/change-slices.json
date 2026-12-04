@@ -10611,6 +10611,103 @@
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-registry-inventory.php"
       ]
+    },
+    {
+      "id": "pr1113-concurrent-presentation-and-host-fixtures",
+      "semantic_unit": "Exact inventory of concurrent presentation-and-host-fixtures changes for independent integration review.",
+      "revert_boundary": "Review and revert this named source/test cohort with its dependent contracts; no independent runtime qualification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/mad4b-tour-mobile-mu-source.yml",
+        "ops/host-service-runtime/tests/test_form6_asset_reconciler.py",
+        "tests/performance/test_elementor_sticky_hidden_spacer.js",
+        "wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php",
+        "wp-content/mu-plugins/assets/mad4b-elementor-sticky-lifecycle-f4c5da1f8939002f.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/listing-selection-assets.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/elementor-sticky-lifecycle.php",
+        "wp-content/plugins/mad4b-platform/tests/archive-price-lifecycle.browser.py",
+        "wp-content/plugins/mad4b-platform/tests/listing-selection-asset-owner-hermetic.php",
+        "wp-content/plugins/mad4b-platform/tests/sticky-lifecycle-owner-hermetic.php",
+        "wp-content/plugins/mad4b-pricing-registry/tests/transport-source-audit-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-concurrent-navigation-assets",
+      "semantic_unit": "Exact inventory of concurrent navigation-assets changes for independent integration review.",
+      "revert_boundary": "Review and revert this named source/test cohort with its dependent contracts; no independent runtime qualification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/destination-demand-ranking/legacy-navigation-freeze.json",
+        "tests/destination-demand-ranking/navigation-asset-owner-hermetic.php",
+        "tests/destination-demand-ranking/navigation_asset_acceptance.py",
+        "wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/navigation.763201a8fd58.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php"
+      ]
+    },
+    {
+      "id": "pr1113-concurrent-native-archive",
+      "semantic_unit": "Exact inventory of concurrent native-archive changes for independent integration review.",
+      "revert_boundary": "Review and revert this named source/test cohort with its dependent contracts; no independent runtime qualification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/site-runtime/form6-native-rate-stay-20261118/archive/1076cadc4a383fb0216d3feaa8588302cff0908fa3172bd7be9d4b640cad214e/presentation-fluent-quote-v1.js",
+        "ops/site-runtime/form6-native-rate-stay-20261118/archive/afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7/options.js",
+        "ops/site-runtime/form6-native-rate-stay-20261118/archive/d4dd0b72092156b4cc248ae63da20bb22ab1ada6df3352a8a700950b9da0785f/presentation-fluent-quote-v1.js",
+        "ops/site-runtime/form6-native-rate-stay-20261118/archive/de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804/presentation-pricing-basis-v1.css",
+        "ops/site-runtime/form6-native-rate-stay-20261118/native-integration-candidate-v2.json",
+        "ops/site-runtime/tour-mobile-canonical-source-20261119/README.md",
+        "ops/site-runtime/tour-mobile-canonical-source-20261119/archive/407-mad4b-elementor-sticky-lifecycle-guard.php",
+        "ops/site-runtime/tour-mobile-canonical-source-20261119/verify-source.py"
+      ]
+    },
+    {
+      "id": "pr1113-concurrent-commerce-tests",
+      "semantic_unit": "Exact inventory of concurrent commerce-tests changes for independent integration review.",
+      "revert_boundary": "Review and revert this named source/test cohort with its dependent contracts; no independent runtime qualification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/group-plugins/integration/dynamic-booking-intent.php",
+        "tests/group-plugins/integration/native-package-composition.php",
+        "tests/group-plugins/integration/native-package-supplier.php",
+        "tests/group-plugins/integration/native-price-provider.php",
+        "tests/group-plugins/integration/submission-projection.php",
+        "wp-content/plugins/mad4b-commerce/tests/form6-immutable-asset-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/program-calendar-date-lifecycle.browser.py",
+        "wp-content/plugins/mad4b-commerce/tests/quote-market-lifecycle.browser.py",
+        "wp-content/plugins/mad4b-commerce/tests/rate-dates-lifecycle.browser.py"
+      ]
+    },
+    {
+      "id": "pr1113-concurrent-legacy-bridge-review",
+      "semantic_unit": "Exact inventory of concurrent legacy-bridge-review changes for independent integration review.",
+      "revert_boundary": "Review and revert this named source/test cohort with its dependent contracts; no independent runtime qualification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/etg-dynamic-filter-seo-bridge/assets/js/ajax-filter-state.js",
+        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-browser-ajax-reset-smoke.js"
+      ]
+    },
+    {
+      "id": "pr1113-concurrent-cache-fixtures",
+      "semantic_unit": "Exact inventory of concurrent cache-fixtures changes for independent integration review.",
+      "revert_boundary": "Review and revert this named source/test cohort with its dependent contracts; no independent runtime qualification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/fixtures/memcached-generation-object-cache.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/memcached-storage-parity-fixture.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
