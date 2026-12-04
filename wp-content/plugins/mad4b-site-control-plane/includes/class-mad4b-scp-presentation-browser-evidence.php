@@ -459,7 +459,6 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'filter_hierarchy'=>$filter_hierarchy,'raw_html'=>$source,'direct_listing_transport'=>$direct_listing_transport,'page_layer_stack'=>$page_layer_stack,'certifies_behavior'=>false];
     }
 
-    /** Independently derive marker differences; raw markup is never persisted. */
     /** Validate the bounded Elementor server trace marker without granting coverage. */
     private static function normalize_runtime_trace_marker($marker):?array {
         if(!is_array($marker)||!in_array($marker['state']??null,['absent','invalid','present'],true))return null;
@@ -500,6 +499,9 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 if(!is_int($parent)||!isset($seen[$parent])||!is_int($parent_id)||$parent_id!==$seen[$parent]['document_id']||
                     $event['depth']!==$seen[$parent]['depth']+1||$event['invocation_kind']!=='nested_document_render')return null;
             }
+            $event_language=$event['language']??null;$event_route=$event['route_sha256']??null;
+            if(($event_language!==null&&(!is_string($event_language)||!preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$event_language)))||
+                ($event_route!==null&&(!is_string($event_route)||!preg_match('/^[a-f0-9]{64}$/D',$event_route)||!hash_equals($raw['route_sha256'],$event_route))))return null;
             $post_type=$event['document_post_type']??null;$template_type=$event['template_type']??null;
             if(($post_type!==null&&(!is_string($post_type)||strlen($post_type)>80))||
                 ($template_type!==null&&(!is_string($template_type)||strlen($template_type)>80)))return null;
@@ -546,6 +548,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             'event_count'=>$bound?$source['evidence']['event_count']:0];
     }
 
+    /** Independently derive marker differences; raw markup is never persisted. */
     private static function normalize_raw_html($raw,array $checks):?array {
         if(!is_array($raw)||($raw['contract']??null)!=='mad4b.raw-html-observation.v1'||
             !is_bool($raw['available']??null)||!is_bool($raw['complete']??null))return null;
