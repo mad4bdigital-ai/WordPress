@@ -9,6 +9,7 @@ function sanitize_key($s){return $s;}
 function maybe_serialize($v){return serialize($v);}
 function maybe_unserialize($v){return unserialize($v);}
 function add_option(...$a){$GLOBALS['events'][]='init';}
+function wp_using_ext_object_cache(){return true;}
 function wp_cache_delete(...$a){
  $GLOBALS['events'][]='cache_delete';
  if(($a[1]??null)==='post_meta'&&!($GLOBALS['object_delete_failure']??false)){
@@ -142,6 +143,7 @@ class Fixture_LiteSpeed_Native {}
 class_alias('Fixture_LiteSpeed_Native','LiteSpeed\\Object_Cache');
 final class MAD4B_SCP_Object_Cache_Diagnostics {
  public static function observe_native_post_meta_absence(int $id):array {
+  if(!isset($GLOBALS['fixture_native_reads']))return ['backend_absence_observed'=>false];
   $first=$GLOBALS['fixture_native_reads']===0;
   $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
   return ['backend_absence_observed'=>$first&&$found===false&&$value===false&&!($GLOBALS['cache_miss_outage']??false)];
