@@ -56,6 +56,16 @@ function assemble(source,rangeSet){
   }
   return limit;
  }
+ function isNativeBackgroundGuard(header,start,end){
+  // Coverage can miss Elementor's suppression rules once the observer reveals
+  // the containers. Retain the native guard and its enclosing media queries.
+  if(!header.includes('.e-lazyloaded'))return false;
+  return /^\s*background-image\s*:\s*none\s*!\s*important\s*;?\s*$/i.test(source.slice(start,end))
+   && header.split(',').every(selector=>
+    /\.e-con\.e-parent(?![\w-])/.test(selector)
+    && /:not\(\s*\.e-lazyloaded\s*\)/.test(selector)
+    && /:not\(\s*\.e-no-lazyload\s*\)/.test(selector));
+ }
  function scan(start,limit){
   let result=[];
   for(let i=start;i<limit;){
@@ -75,7 +85,7 @@ function assemble(source,rangeSet){
    if(/^@(?:media|supports|container|layer|scope|document)\b/i.test(header)){
     const contents=scan(pos+1,end);
     if(contents.length){result.push(source.slice(i,pos+1)+contents.join('\n')+'}');atRules++;}
-   }else if(/^@font-face\b/i.test(header)||inUse(i,end+1)){
+   }else if(/^@font-face\b/i.test(header)||inUse(i,end+1)||isNativeBackgroundGuard(header,pos+1,end)){
     result.push(source.slice(i,end+1));selected++;
    }
    i=end+1;
