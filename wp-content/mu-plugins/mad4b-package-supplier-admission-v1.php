@@ -366,18 +366,18 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if(!is_array($mapping)||($mapping['kind']??null)!==($ref['source_kind']??null)||($mapping['slug']??null)!==($ref['source_type']??null))
             return new WP_Error('daily_service_cost_mapping_identity_invalid');
         $candidateRows=$registry::rows($tour,'tours-and-activities');
-        $sourceMatches=array_values(array_filter($candidateRows,static function($candidate)use($mappingKey,$id,$row){
+        $sourceMatches=array_values(array_filter($candidateRows,static function($candidate)use($mappingKey,$id,$ref){
             $value=$candidate['value']??[];
             return ($candidate['source']??null)==='registry:'.$mappingKey
                 &&(int)($value['entity_id']??0)===$id
-                &&(($row['source_row_key']??'')===''||(string)($value['row_key']??'')===(string)$row['source_row_key']);
+                &&($value['row_key']??null)===($ref['source_row_key']??null);
         }));
         if(count($sourceMatches)!==1)return new WP_Error('daily_service_cost_source_evidence_ambiguous');
         $sourceValue=$sourceMatches[0]['value']??[];$evidenceQualification=$sourceValue['evidence']??null;
         $sourceEvidence=is_array($evidenceQualification)?($evidenceQualification['source_evidence']??null):null;
         if(!is_array($evidenceQualification)||!is_array($sourceEvidence))return new WP_Error('daily_service_cost_supplier_evidence_missing');
         $candidate=['entity_id'=>$id,'owner_id'=>$tour,'owner_type'=>'tours-and-activities',
-            'row_key'=>$sourceValue['row_key']??null,'amount'=>$sourceValue['amount']??null,
+            'row_key'=>$sourceValue['row_key']??null,'supplier_stage_key'=>$key,'amount'=>$sourceValue['amount']??null,
             'currency'=>$sourceValue['currency']??null,'basis'=>$sourceValue['basis']??null,
             'cost_role'=>$sourceValue['cost_role_raw']??null,
             'document_ref'=>$sourceEvidence['evidence_ref']??null,'document_sha256'=>$sourceEvidence['document_sha256']??null,
