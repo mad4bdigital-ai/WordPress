@@ -99,4 +99,10 @@ class Extraction(unittest.TestCase):
         expected=''.join(baseline for _, baseline in APPROVED_CHANGES)
         self.assertEqual(remove_approved_integrations(sample), expected)
         self.assertEqual(remove_approved_integrations(sample+'UNREVIEWED'), expected+'UNREVIEWED')
+        for current, _ in APPROVED_CHANGES:
+            with self.subTest(anchor=current[:60]):
+                with self.assertRaises(AssertionError):
+                    remove_approved_integrations(sample.replace(current, '', 1))
+                with self.assertRaises(AssertionError):
+                    remove_approved_integrations(sample+current)
 if __name__=='__main__':unittest.main()
