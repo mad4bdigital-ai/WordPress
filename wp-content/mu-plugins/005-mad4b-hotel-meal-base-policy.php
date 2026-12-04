@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Property Meal Base Policy
  * Description: Site-neutral meal base resolver: BB globally, AI for Hurghada/Sharm hotels, FB for cruises, contract rates authoritative.
- * Version: 1.0.0
+ * Version: 1.0.1
  */
 defined('ABSPATH') || exit;
 
@@ -64,7 +64,9 @@ final class MAD4B_Hotel_Meal_Base_Policy_V1 {
     }
 
     public static function resolve(int $property_id, int $rate_id = 0) {
-        if ($property_id < 1 || get_post_type($property_id) !== 'properties')
+        $map = function_exists('abk_entity_map') ? abk_entity_map() : null;
+        if (!is_array($map)) return new WP_Error('meal_policy_native_entity_map_unavailable');
+        if ($property_id < 1 || get_post_type($property_id) !== $map['property_post_type'])
             return new WP_Error('meal_policy_property_invalid');
         // Property type takes precedence over destination; cruises use FB even within resort cities.
         $types = wp_get_post_terms($property_id, 'property-types', ['fields' => 'ids']);
@@ -106,7 +108,7 @@ final class MAD4B_Hotel_Meal_Base_Policy_V1 {
         $recommended_source = $source;
         $rate_declared = false;
         if ($rate_id > 0) {
-            if (get_post_type($rate_id) !== 'property-rates'
+            if (get_post_type($rate_id) !== $map['rate_post_type']
                 || (int)get_post_meta($rate_id, 'prop_related_property_id', true) !== $property_id)
                 return new WP_Error('meal_policy_rate_relation_invalid');
             $declared = get_post_meta($rate_id, 'prop_board_type', true);
