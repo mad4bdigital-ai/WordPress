@@ -80,7 +80,7 @@ final class MAD4B_Company_Cache_Provider_Discovery_V1 {
             if($row!==null)$providers[]=$row;
         }
         // Native PHP driver interfaces are availability evidence, not proof of connection.
-        foreach(['Redis','Memcached'] as $driver){
+        foreach(['Redis','RedisCluster','Memcache','Memcached'] as $driver){
             if(class_exists($driver,false)){
                 $row=self::provider(strtolower($driver),'cache-driver',$driver);
                 if($row!==null)$providers[]=$row;
