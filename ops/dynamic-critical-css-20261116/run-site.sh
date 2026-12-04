@@ -30,32 +30,28 @@ case "$SITE" in
    ;;
  *) echo 'INVALID_SITE: allowed source or wayfa' >&2; exit 2;;
 esac
-case "$MODE" in
- desktop-plan|responsive-plan)
-   docker exec "$PHP" wp --allow-root eval "$(sed '1d' "$TOOLS/tools/export-elementor-breakpoints.php")" \
-     | node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST"
-   exit
-   ;;
- desktop-qualify|desktop-qa|responsive-qa)
-   exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "$MODE"
-   ;;
- qa-resume)
-   MAD4B_RESUME_WIDTHS="$QA_WIDTHS" MAD4B_RESUME_PRIORITY="$CSS_PRIORITY" \
-     MAD4B_RESUME_PRELOAD="$CSS_PRELOAD" MAD4B_RESUME_ADAPTIVE_MAX="$ADAPTIVE_MAX" \
-     exec bash "$TOOLS/run-qualified-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "${3:-}" "${4:-}" "${5:-}"
-   ;;
- mobile) ;;
- *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa, desktop-qualify, desktop-qa or qa-resume' >&2; exit 2;;
-esac
-mkdir -p "$OUT/$SITE"
-exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
-if ! flock -n 9;then echo "SKIP $SITE another critical-css cycle";exit 0;fi
-test -d "$WP" && test -f "$WP/mad4b-critical-css-v1/manifest.json"
-test "$(sha256sum "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"|cut -d' ' -f1)" = "$CONSUMER_SHA" ||
-  { echo "HOLD $SITE live native consumer drift";exit 5; }
-test -r "$TOOLS/tools/capture.js" && test -r "$TOOLS/tools/assemble.js" &&
-test -r "$TOOLS/tools/verify.js" && test -r "$TOOLS/tools/publish.py"
-STATE="$OUT/$SITE/current-site.json"
+record_wayfa_elementor_profile(){
+  local state="$1"
+  local plan="$state.elementor.json"
+  bash "$TOOLS/run-site.sh" "$SITE" responsive-plan > "$plan"
+  python3 - "$state" "$plan" "$HOST" <<'WAYFA_PROFILE'
+import json,sys
+from pathlib import Path
+state_file,plan_file=map(Path,sys.argv[1:3])
+state=json.loads(state_file.read_text())
+plan=json.loads(plan_file.read_text())
+assert plan['site_host']==state['site_host']==sys.argv[3]
+assert plan['kit_id']==state['runtime_versions']['active_kit']
+mobile=next(row for row in plan['breakpoints'] if row['name']=='mobile')
+assert mobile['direction']=='max' and 480<=mobile['value']<=1100
+state.update(native_breakpoint=mobile['value'],breakpoint_digest=plan['sha256'])
+pending=state_file.with_suffix('.tmp')
+pending.write_text(json.dumps(state)+'\n')
+pending.replace(state_file)
+WAYFA_PROFILE
+}
+observe_site_state(){
+ local state="$1"
 docker exec "$PHP" wp --allow-root eval '
  $home=strtolower((string)wp_parse_url(home_url("/"),PHP_URL_HOST));
  $langs=(array)(get_option("icl_sitepress_settings",[])["active_languages"]??[]);
@@ -86,19 +82,68 @@ docker exec "$PHP" wp --allow-root eval '
     "active_kit"=>(int)get_option("elementor_active_kit",0)
   ]
  ],JSON_UNESCAPED_SLASHES),"\n";
-' 2>"$OUT/$SITE/wpcli-stderr.log" > "$STATE"
+' > "$state"
+if [[ "$SITE" == wayfa ]];then
+  record_wayfa_elementor_profile "$state"
+fi
+}
+case "$MODE" in
+ site-state)
+   state_dir=$(mktemp -d)
+   trap 'rm -f -- "$state_dir/site.json" "$state_dir/site.json.elementor.json" "$state_dir/site.tmp"; rmdir -- "$state_dir"' EXIT
+   observe_site_state "$state_dir/site.json"
+   cat "$state_dir/site.json"
+   exit
+   ;;
+ desktop-plan|responsive-plan)
+   docker exec "$PHP" wp --allow-root eval "$(sed '1d' "$TOOLS/tools/export-elementor-breakpoints.php")" \
+     | node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST"
+   exit
+   ;;
+ desktop-qualify|desktop-qa|responsive-qa)
+   exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "$MODE"
+   ;;
+ qa-resume)
+   MAD4B_RESUME_WIDTHS="$QA_WIDTHS" MAD4B_RESUME_PRIORITY="$CSS_PRIORITY" \
+     MAD4B_RESUME_PRELOAD="$CSS_PRELOAD" MAD4B_RESUME_ADAPTIVE_MAX="$ADAPTIVE_MAX" \
+     exec bash "$TOOLS/run-qualified-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "${3:-}" "${4:-}" "${5:-}"
+   ;;
+ mobile) ;;
+ *) echo 'INVALID_MODE: allowed mobile, site-state, responsive-plan, desktop-plan, responsive-qa, desktop-qualify, desktop-qa or qa-resume' >&2; exit 2;;
+esac
+mkdir -p "$OUT/$SITE"
+exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
+if ! flock -n 9;then echo "SKIP $SITE another critical-css cycle";exit 0;fi
+test -d "$WP" && test -f "$WP/mad4b-critical-css-v1/manifest.json"
+test "$(sha256sum "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"|cut -d' ' -f1)" = "$CONSUMER_SHA" ||
+  { echo "HOLD $SITE live native consumer drift";exit 5; }
+test -r "$TOOLS/tools/capture.js" && test -r "$TOOLS/tools/assemble.js" &&
+test -r "$TOOLS/tools/verify.js" && test -r "$TOOLS/tools/publish.py"
+STATE="$OUT/$SITE/current-site.json"
+observe_site_state "$STATE" 2>"$OUT/$SITE/wpcli-stderr.log"
 python3 - "$STATE" "$HOST" "$ENVIRONMENT" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1]))
 assert x['contract']=='mad4b.critical-css.site-source.v1'
 assert x['site_host']==sys.argv[2] and x['environment']==sys.argv[3]
 assert x['critical_css']=='on' and int(x['css_epoch'])>0
-assert x['native_breakpoint']==767
+bp=x['native_breakpoint']
+assert type(bp) is int and (bp==767 if sys.argv[3]=='staging' else 480<=bp<=1100)
 assert isinstance(x['wpml_languages'],list) and x['default_language'] in x['wpml_languages']
 assert 1<=len(x['wpml_languages'])==len(set(x['wpml_languages']))<=20
 assert all(__import__('re').fullmatch(r'[a-z]{2}',v) for v in x['wpml_languages'])
 print('SITE_SOURCE_TRUSTED',x['site_host'],x['css_epoch'],x['wpml_languages'])
 PY
+QA_CAP_ARGS=()
+if [[ "$SITE" == wayfa ]];then
+  read -r ADAPTIVE_MAX QA_WIDTHS < <(python3 - "$STATE" <<'WIDTHS'
+import json,sys
+cap=json.load(open(sys.argv[1]))['native_breakpoint']
+print(cap,','.join(str(w) for w in sorted({320,390,414,768,cap,cap+1})))
+WIDTHS
+)
+  QA_CAP_ARGS=("$ADAPTIVE_MAX")
+fi
 python3 - "$STATE" "$OUT/$SITE/epoch-current.json" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1]))
@@ -161,7 +206,9 @@ print('CSS_IDLE_ADMISSION',f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2
 if load>limit:sys.exit(3)
 EARLY_LOAD
 then
- echo "HOLD $SITE CPU pressure; native CSS retained, next timer will retry"
+ echo "HOLD $SITE CPU pressure; next timer will retry"
+ GATE_STATUS=pending
+ GATE_REASON=browser_cpu_pressure
  exit 0
 fi
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -378,7 +425,7 @@ fi
 # A failed French candidate must not block an independently passing German
 # candidate, nor keep untouched Arabic/Italian candidates out of the queue.
 python3 "$TOOLS/coverage-queue.py" record  "$JOB/selection.json" "$STATE" "$PROGRESS" "$JOB/batch.txt"  "$JOB/verification.json" none
-if ! python3 "$TOOLS/qa-admission.py" "$SITE"  "$JOB/batch.txt" "$JOB/candidates.json" "$JOB/verification.json"  "$JOB/selection.json" "$JOB/locale-admission.json"  "$JOB/admitted-candidates.json";then
+if ! python3 "$TOOLS/qa-admission.py" "$SITE"  "$JOB/batch.txt" "$JOB/candidates.json" "$JOB/verification.json"  "$JOB/selection.json" "$JOB/locale-admission.json"  "$JOB/admitted-candidates.json" "${QA_CAP_ARGS[@]}";then
  echo "HOLD $SITE no fully certified language in batch; fair queue advances"
  exit 0
 fi
@@ -405,17 +452,12 @@ if ! python3 "$TOOLS/verify-source-revision.py"  "$JOB/admitted-candidates.json"
  exit 0
 fi
 AFTER="$JOB/site-after.json"
-docker exec "$PHP" wp --allow-root eval '
- echo wp_json_encode([
- "css_epoch"=>(int)get_option("mad4b_css_ai_epoch_v1",0),
- "site_host"=>(string)wp_parse_url(home_url("/"),PHP_URL_HOST),
- "critical_css"=>(string)get_option("mad4b_perf_critical_css_v1","off")
- ],JSON_UNESCAPED_SLASHES),"\n";
-' 2>"$JOB/wpcli-after-stderr.log" > "$AFTER"
+observe_site_state "$AFTER" 2>"$JOB/wpcli-after-stderr.log"
 if ! python3 - "$STATE" "$AFTER" "$HOST" <<'PY'
 import json,sys
 before,after=map(lambda x:json.load(open(x)),sys.argv[1:3])
-assert before['css_epoch']==after['css_epoch'], 'CSS EPOCH CHANGED DURING QA'
+for key in ('css_epoch','native_breakpoint','breakpoint_digest','critical_css_dirty_generation'):
+    assert before[key]==after[key], key+' changed during QA'
 assert after['site_host']==sys.argv[3] and after['critical_css']=='on'
 PY
 then
@@ -432,7 +474,8 @@ publish_step(){
  local DRY="$1"
  local COMPAT=0
  if [[ "$MANIFEST_VERSION" -eq 1 ]];then COMPAT=1;fi
- env MAD4B_CSS_NATIVE_V1_COMPAT="$COMPAT" MAD4B_WP_CONTENT="$WP" MAD4B_OUTPUT="$JOB" \
+ env MAD4B_CSS_NATIVE_V1_COMPAT="$COMPAT" MAD4B_CSS_LEGACY_ADAPTIVE="$COMPAT" \
+   MAD4B_WP_CONTENT="$WP" MAD4B_OUTPUT="$JOB" \
    MAD4B_TARGET_HOST="$HOST" MAD4B_CSS_EPOCH="$EPOCH" \
    MAD4B_CSS_LEGACY_CONSUMER_SHA256="$CONSUMER_SHA" \
    MAD4B_CSS_ADAPTIVE_CONSUMER_SHA256="$CONSUMER_SHA" \
@@ -485,9 +528,33 @@ if [[ "$SITE" == wayfa ]];then
  if ! python3 "$TOOLS/wayfa-home-cache-refresh.py"     "$WP/mad4b-critical-css-v1/manifest.json"     "$JOB/candidates.json"     "/opt/wayfa-rebuild-20261102/stack/nginx.conf"     "/opt/mad4b-company-provisioning/ops/dynamic-critical-css-20261116"     > "$JOB/home-cache-release.log" 2>&1;then
   echo "HOLD wayfa: certificate published; home FastCGI cache refresh pending"
   tail -4 "$JOB/home-cache-release.log"
+  GATE_STATUS=pending
+  GATE_REASON=post_publish_cache_refresh_pending
   exit 0
  fi
+ GATE_STATUS=pending
+ GATE_REASON=post_publish_public_readback_pending
+ mkdir -m 700 "$JOB/released"
+ if ! probe_public "$LOCALES" released > "$JOB/public-release-probe.log" 2>&1;then
+  echo 'HOLD wayfa: public mobile readback unavailable after cache refresh'
+  exit 0
+ fi
+ python3 "$TOOLS/assess.py" "$SITE" "$WP" "$STATE" "$JOB/released" > "$JOB/released-selection.json"
+ if ! python3 - "$JOB/released-selection.json" "$ADMITTED_LANGS" "$ADAPTIVE_MAX" <<'WAYFA_READBACK'
+import json,sys
+rows=json.load(open(sys.argv[1]))['routes']
+admitted=set(sys.argv[2].split(','))
+assert rows and all(row['status']=='certified_active' for row in rows)
+assert admitted<={row['locale'] for row in rows if row.get('critical_cap_px')==int(sys.argv[3])}
+WAYFA_READBACK
+ then
+  echo 'HOLD wayfa: public mobile response did not adopt the expected CSS'
+  exit 0
+ fi
+ GATE_STATUS=ready
+ GATE_REASON=certified
+else
+ GATE_STATUS=pending
+ GATE_REASON=post_publish_public_readback_pending
 fi
-GATE_STATUS=pending
-GATE_REASON=post_publish_public_readback_pending
 echo "CERTIFIED $SITE $ADMITTED_LANGS epoch=$EPOCH manifest=$(sha256sum "$WP/mad4b-critical-css-v1/manifest.json"|cut -d' ' -f1)"

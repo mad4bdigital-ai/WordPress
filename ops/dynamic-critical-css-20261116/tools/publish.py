@@ -195,7 +195,7 @@ def commit_manifest(data, items):
         finally:
             temporary.unlink(missing_ok=True)
 # Native preservation path for installed legacy v1 consumers.
-# Never converts v2/Adaptive QA evidence into a v1 certificate.
+# Adaptive v1 evidence is separate from the v2 publication format.
 def publish_installed_legacy_v1() -> None:
     def deny(reason):
         raise SystemExit('LEGACY_V1_PUBLISH_DENIED:'+reason)
@@ -223,7 +223,37 @@ def publish_installed_legacy_v1() -> None:
     )
     if not (legacy or dual_version):
         deny('CONSUMER_NOT_PROVEN_V1_LOW_NO_PRELOAD')
-    if (not isinstance(qa.get('tested'),int) or qa['tested'] < 8
+    adaptive=os.environ.get('MAD4B_CSS_LEGACY_ADAPTIVE','0')=='1'
+    cap=0
+    widths={320,390,414,768}
+    if adaptive:
+        if not dual_version or host!='wayfatours.com':
+            deny('NATIVE_ADAPTIVE_V1_CONSUMER_REQUIRED')
+        before=json.loads((OUT/'site.json').read_text())
+        after=json.loads((OUT/'site-after.json').read_text())
+        cap=before.get('native_breakpoint')
+        if (before.get('contract')!='mad4b.critical-css.site-source.v1'
+            or before.get('environment')!='production'
+            or type(cap) is not int or not 480<=cap<=1100
+            or not re.fullmatch(r'[a-f0-9]{64}',str(before.get('breakpoint_digest','')))
+            or before.get('css_epoch')!=EPOCH
+            or any(before.get(key)!=after.get(key) for key in (
+                'native_breakpoint','breakpoint_digest','css_epoch','critical_css_dirty_generation'))
+            or any(state.get('site_host')!=host or state.get('critical_css')!='on'
+                   for state in (before,after))):
+            deny('NATIVE_BREAKPOINT_SOURCE_DRIFT')
+        widths.update({cap,cap+1})
+        qual_file=OUT/'qualification.json'
+        qualification=json.loads(qual_file.read_text())
+        qualification_sha=SHA(qual_file)
+        if (qualification.get('contract')!='mad4b.ccss.qualification.v1'
+            or qualification.get('status')!='qualified'
+            or qualification.get('host')!=host or qualification.get('device')!='mobile'
+            or qualification.get('candidates_sha256')!=SHA(OUT/'candidates.json')
+            or qa.get('qualification_sha256')!=qualification_sha):
+            deny('ADAPTIVE_QA_QUALIFICATION_DRIFT')
+    if (not isinstance(qa.get('tested'),int)
+        or qa['tested'] < (len(widths) if adaptive else 8)
         or not isinstance(qa.get('results'),list)
         or any(not isinstance(row,dict) or row.get('pass') is not True
                for row in qa['results'])):
@@ -243,17 +273,20 @@ def publish_installed_legacy_v1() -> None:
         gate=qa.get('gates',{}).get(lang,{})
         if (not isinstance(gate,dict)
             or gate.get('decision')!='passed_evidence'
-            or not {320,390,414,768}.issubset(set(gate.get('widths',[])))
+            or not widths.issubset(set(gate.get('widths',[])))
             or gate.get('cssPriority')!='low'
             or gate.get('fullCssPreload') is not False
-            or gate.get('adaptiveMaxWidth',0) not in (0,None)
+            or (gate.get('adaptiveMaxWidth',0) or 0)!=cap
+            or (adaptive and (set(gate['widths'])!=widths or len(gate['widths'])!=len(widths)
+                              or gate.get('qualification_sha256')!=qualification_sha))
             or gate.get('hero900') is not False
             or gate.get('deferCity') is not False):
             deny('LEGACY_V1_QA_STRATEGY_MISMATCH:'+lang)
         observed=[x for x in qa['results'] if x.get('lang')==lang]
-        if (len(observed) < 4 or
-            not {320,390,414,768}.issubset({x.get('width') for x in observed}) or
-            any(x.get('pass') is not True for x in observed)):
+        if (len(observed) < len(widths)
+            or not widths.issubset({x.get('width') for x in observed})
+            or (adaptive and len(observed)!=len(widths))
+            or any(x.get('pass') is not True for x in observed)):
             deny('LOCALE_EVIDENCE_INCOMPLETE:'+lang)
         original_css = ROOT/'litespeed/css'/item['css_file']
         critical_css = OUT/item['critical_file']
@@ -268,10 +301,18 @@ def publish_installed_legacy_v1() -> None:
             or b'</style' in critical_css.read_bytes().lower()):
             deny('CRITICAL_CSS_ASSET_DRIFT:'+lang)
         if item['source_sha'] in old['entries']:
-            deny('EXISTING_V1_ENTRY_MUST_NOT_BE_OVERWRITTEN:'+lang)
+            previous=old['entries'][item['source_sha']]
+            if (not adaptive or previous.get('languages')!=[lang]
+                or previous.get('devices')!=['mobile']
+                or previous.get('source_css_bytes')!=item['source_bytes']
+                or previous.get('css_critical_mobile_breakpoint') in (None,cap)):
+                deny('EXISTING_V1_ENTRY_MUST_NOT_BE_OVERWRITTEN:'+lang)
         rows.append((lang,item,critical_css))
-    if len(rows)!=len(set(lang for lang,*_ in rows)) or len(rows)<1:
-        deny('LOCALE_COLLISION')
+    if (not rows or len(rows)!=len({lang for lang,_,_ in rows})
+        or len(rows)!=len({item['source_sha'] for _,item,_ in rows})):
+        deny('LOCALE_OR_SOURCE_COLLISION')
+    if adaptive and qa['tested']!=len(qa['results']):
+        deny('ADAPTIVE_QA_COUNT_MISMATCH')
     manifest={**old,'entries':dict(old['entries'])}
     for lang,item,_ in rows:
         manifest['entries'][item['source_sha']]={
@@ -286,8 +327,15 @@ def publish_installed_legacy_v1() -> None:
             'qa_evidence':'mad4b.mobile-critical.qa.v1',
             'qa_evidence_sha256':SHA(OUT/'verification.json'),
             'evidence_verified_utc':datetime.now(timezone.utc).isoformat(),
-            'gate_viewports':[320,390,414,768],
+            'gate_viewports':sorted(widths),
             'original313_signed':False,
+            **({
+                'css_critical_mobile_breakpoint':cap,
+                'css_fetch_priority':'low',
+                'css_full_preload':False,
+                'breakpoint_digest':before['breakpoint_digest'],
+                'qualification_sha256':qualification_sha,
+            } if adaptive else {}),
         }
     data=(json.dumps(manifest,indent=2)+'\n').encode()
     if len(data) > (65536 if dual_version else 32768):
@@ -301,6 +349,7 @@ def publish_installed_legacy_v1() -> None:
             'holds':[],'manifest_entries':len(manifest['entries']),
             'native_consumer_sha256':expected,
             'manifest_before_sha256':original_sha,
+            **({'critical_cap_px':cap,'qa_viewports':sorted(widths)} if adaptive else {}),
             'original313_grant_issued':False}
     if not DRY_RUN:
         commit_manifest(data, [item for _, item, _ in rows])

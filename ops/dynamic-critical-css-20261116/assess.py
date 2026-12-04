@@ -15,8 +15,10 @@ VALID_HOSTS={
 }
 def classify(site:str,wp:Path,st:dict,locale:str,html:str,headers:str):
     host,environment,expected=VALID_HOSTS[site]
+    bp=st.get('native_breakpoint')
     if (st.get('site_host')!=host or st.get('environment')!=environment
-        or st.get('critical_css')!='on' or st.get('native_breakpoint')!=767):
+        or st.get('critical_css')!='on' or type(bp) is not int
+        or (bp!=767 if expected==2 else not 480<=bp<=1100)):
         raise ValueError('Company profile, setting or breakpoint changed')
     if not re.fullmatch(r'[a-z]{2}',locale):raise ValueError('Invalid WPML locale')
     route='/' if locale==st['default_language'] else f'/{locale}/'
@@ -42,6 +44,7 @@ def classify(site:str,wp:Path,st:dict,locale:str,html:str,headers:str):
         if (entry.get('gate_status')=='pass'
             and locale in entry.get('languages',[])
             and 'mobile' in entry.get('devices',[])
+            and entry.get('css_critical_mobile_breakpoint',bp)==bp
             and entry.get('source_css_bytes')==path.stat().st_size):
             proof=entry
     else:

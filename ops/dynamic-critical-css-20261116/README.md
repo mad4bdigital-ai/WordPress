@@ -29,6 +29,11 @@ measures visible typography. Held images resume when the hero request settles
 or the viewport moves. A fallback deadline uses the control hero timing.
 Reports include the control and the optional trial under a diagnostic contract.
 
+Use `qa-resume JOB_ID mobile-focus WIDTH` to run the same comparison for a
+qualified mobile width within the active Elementor mobile maximum. The
+report compares first paint, LCP, rendering delay, and first-screen fonts
+for each locale in the qualification.
+
 
 Both companies have the native option mad4b_perf_critical_css_v1=on.
 An option does not represent public admission: a changed LiteSpeed CSS SHA,
@@ -1051,3 +1056,11 @@ engine is reported as unavailable and prevents an overall layout pass.
 CSS coverage and controlled performance measurement use Playwright's Chromium
 path. The cross-engine layout report carries no authority to publish Critical
 CSS or replace that performance evidence.
+
+Wayfa mobile uses the active frontend Elementor Kit to select the media cap.
+The publisher keeps the installed v1 manifest format and matches each
+homepage locale to its current LiteSpeed stylesheet content. At and below the cap,
+critical rules are inline and the complete stylesheet loads without blocking
+first paint. The native stylesheet stays render-blocking above the cap.
+Qualification records the candidate first. Browser QA separately checks the
+phone widths and both sides of the active cap before public promotion.

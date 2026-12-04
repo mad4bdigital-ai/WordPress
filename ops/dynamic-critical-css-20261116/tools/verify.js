@@ -13,7 +13,7 @@ if(languages.some(x=>!/^[a-z]{2}$/.test(x)))throw Error('INVALID_WPML_LANGUAGE_S
 const DEVICE=process.env.MAD4B_CSS_DEVICE||'mobile';
 if(!['mobile','desktop'].includes(DEVICE))throw Error('INVALID_CRITICAL_CSS_DEVICE');
 const DESKTOP=DEVICE==='desktop';
-if(FOLD_IMAGES&&(!DIAGNOSTIC||!DESKTOP))throw Error('CCSS_FOLD_IMAGES_REQUIRE_DESKTOP_DIAGNOSTIC');
+if(FOLD_IMAGES&&!DIAGNOSTIC)throw Error('CCSS_FOLD_IMAGES_REQUIRE_DIAGNOSTIC');
 const {inventory:ITEM,qualificationSha}=readQualified(
  QUALIFIED,process.env.MAD4B_CANDIDATES_FILE||'candidates.json',new URL(SITE).host,DEVICE
 );
@@ -47,9 +47,14 @@ const HERO900=process.env.MAD4B_HERO_900_CANDIDATE==='1';
 const DEFER_CITY=process.env.MAD4B_FIRST_CITY_DEFER_CANDIDATE==='1';
 const ADAPTIVE_MAX=plan?plan.critical_cap_px:Number(process.env.MAD4B_CSS_ADAPTIVE_MAX||0);
 if(plan&&process.env.MAD4B_CSS_ADAPTIVE_MAX!==undefined&&Number(process.env.MAD4B_CSS_ADAPTIVE_MAX)!==ADAPTIVE_MAX)throw Error('ADAPTIVE_PLAN_MISMATCH');
-if(!plan&&ADAPTIVE_MAX!==0&&(!Number.isInteger(ADAPTIVE_MAX)||ADAPTIVE_MAX<(DIAGNOSTIC?2:480)||ADAPTIVE_MAX>(DIAGNOSTIC?8191:767)))throw Error('INVALID_ADAPTIVE_BREAKPOINT');
+const legacyAdaptive=!plan&&new URL(SITE).hostname==='wayfatours.com'&&!PRELOAD&&PRIORITY==='low';
+const supportedAdaptiveMax=DIAGNOSTIC?8191:legacyAdaptive?1100:767;
+if(!plan&&ADAPTIVE_MAX!==0&&(!Number.isInteger(ADAPTIVE_MAX)||ADAPTIVE_MAX<(DIAGNOSTIC?2:480)||ADAPTIVE_MAX>supportedAdaptiveMax))throw Error('INVALID_ADAPTIVE_BREAKPOINT');
 if(DESKTOP&&(ADAPTIVE_MAX||HERO900||DEFER_CITY||DIAG_BYPASS||QA_SOURCE_QUERY))
  throw Error('DESKTOP_PILOT_REQUIRES_NATIVE_PUBLIC_HOME');
+if(FOLD_IMAGES&&!DESKTOP&&(!ADAPTIVE_MAX||widths.length!==1||widths[0]>ADAPTIVE_MAX||
+    !ITEM.candidates.every(candidate=>candidate.widths.includes(widths[0]))))
+ throw Error('CCSS_MOBILE_FOCUS_REQUIRES_CAPTURED_WIDTH_WITHIN_ACTIVE_CAP');
 const contextOptions=width=>({...(
  DESKTOP?desktopContext(width):{viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:UA}),
  extraHTTPHeaders:{'Accept':HTML_ACCEPT,...(DIAG_BYPASS?{'X-MAD4B-BYPASS-CACHE':'1'}:{})}});
@@ -102,7 +107,9 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml,deferPlan=nul
     if(!source.includes('/'+candidate.css_file))throw new Error('SOURCE_STYLESHEET_DRIFT');
     const preload=PRELOAD?'<link rel="preload" as="style" fetchpriority="high"'+(ADAPTIVE_MAX?' media="(max-width:'+ADAPTIVE_MAX+'px)"':'')+' href="$1">':'';
     const criticalAttr=ADAPTIVE_MAX?' media="(max-width:'+ADAPTIVE_MAX+'px)"':'';
-    const fullMedia=ADAPTIVE_MAX?'not all and (max-width:'+ADAPTIVE_MAX+'px)':'print';
+    const fullMedia=!ADAPTIVE_MAX?'print':legacyAdaptive
+        ?'(min-width:'+(ADAPTIVE_MAX+1)+'px)'
+        :'not all and (max-width:'+ADAPTIVE_MAX+'px)';
     const fullPriority=ADAPTIVE_MAX?'auto':PRIORITY;
     const restoreCss='<script data-no-optimize="1">(function(){var e=document.getElementById("mad4b-qa-complete");if(!e)return;window.addEventListener("load",function(){if(e.media!=="all")e.media="all"},{once:true});setTimeout(function(){if(e.media!=="all")e.media="all"},6500)})()</script>';
     html=html.replace(re,'<style id="mad4b-qa-critical"'+criticalAttr+'>'+cssText+'</style>'+preload+'<link id="mad4b-qa-complete" rel="stylesheet" media="'+fullMedia+'" fetchpriority="'+fullPriority+'" href="$1" onload="this.onload=null;this.media=\'all\'"><noscript><link rel="stylesheet" href="$1"></noscript>'+restoreCss);

@@ -50,9 +50,16 @@ case "$PROFILE" in
             width_args+=(--env=MAD4B_QA_FOLD_IMAGES=1)
         fi
         ;;
-    native-boundary)
-        [[ "$device" == mobile && -z "$FOCUS_WIDTH" ]] ||
-            { echo 'CCSS_NATIVE_BOUNDARY_REQUIRES_MOBILE_QUALIFICATION'; exit 2; }
+    native-boundary|mobile-focus)
+        [[ "$device" == mobile ]] ||
+            { echo 'CCSS_MOBILE_PROFILE_REQUIRES_MOBILE_QUALIFICATION'; exit 2; }
+        if [[ "$PROFILE" == mobile-focus ]]; then
+            [[ "$FOCUS_WIDTH" =~ ^[0-9]{1,4}$ ]] ||
+                { echo 'CCSS_MOBILE_FOCUS_REQUIRES_VIEWPORT_WIDTH'; exit 2; }
+        else
+            [[ -z "$FOCUS_WIDTH" ]] ||
+                { echo 'CCSS_NATIVE_BOUNDARY_WIDTH_IS_DERIVED'; exit 2; }
+        fi
         profile_reference="$RESULT/elementor-breakpoints-before.json"
         bash "$TOOLS/run-site.sh" "$SITE" responsive-plan > "$profile_reference"
         MAD4B_RESUME_ADAPTIVE_MAX="$(node -e '
@@ -61,8 +68,13 @@ case "$PROFILE" in
             if (!mobile) throw Error("ELEMENTOR_ACTIVE_MOBILE_MAX_REQUIRED");
             console.log(mobile.value);
         ' "$profile_reference")"
-        MAD4B_RESUME_WIDTHS="$MAD4B_RESUME_ADAPTIVE_MAX,$((MAD4B_RESUME_ADAPTIVE_MAX+1))"
         width_args=(--env=MAD4B_QA_DIAGNOSTIC=1)
+        if [[ "$PROFILE" == mobile-focus ]]; then
+            MAD4B_RESUME_WIDTHS="$FOCUS_WIDTH"
+            width_args+=(--env=MAD4B_QA_FOLD_IMAGES=1)
+        else
+            MAD4B_RESUME_WIDTHS="$MAD4B_RESUME_ADAPTIVE_MAX,$((MAD4B_RESUME_ADAPTIVE_MAX+1))"
+        fi
         ;;
     *)
         echo 'CCSS_QA_DIAGNOSTIC_PROFILE_INVALID'
