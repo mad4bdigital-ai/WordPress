@@ -60,3 +60,5 @@ The first live WordPress test exposed a normalized-cart-to-raw-quote mismatch: `
 **2026-12-02 source-only successor (0.1.4):** Records the three changed Form 6 source files against the immutable 0.1.3-dev.20261128 manifest. The native Commerce quote JavaScript differs; this snapshot verifies source integrity only and does not establish native or live runtime parity.
 
 **2026-12-02 source-only successor (0.1.5):** Converges the Form 6 quote asset with the native Commerce copy and preserves fallback controls unless eligible Rate/tier controls are visible and complete. Exact byte parity and isolated tests do not establish live browser or release certification.
+
+**Frozen 0.1.5 ownership:** the native parity digest records the reviewed source at snapshot creation, not ongoing equality with native Commerce. Later runtime fixes belong to the native owner; the frozen source and manifest remain unchanged. The Form 6 behavioral fixture exercises both source surfaces independently.

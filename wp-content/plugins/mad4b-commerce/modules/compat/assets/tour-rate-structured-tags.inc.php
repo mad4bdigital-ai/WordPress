@@ -2,7 +2,9 @@
 /** Local-only Elementor-native display parts; quote authority stays inside
  * the existing Pricing Registry and WCML display-currency resolver. */
 defined('ABSPATH') || exit;
-if(!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED)return;
+// Public display only: consume an explicitly selected, non-conflicting mode.
+if (!((defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true)
+ xor (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true))) return;
 function tour_rate_structured_quote($rate_id,$occupancy,$audience,$role){
  if(!function_exists('pricing_audience_quote')||!function_exists('pricing_currency_convert')
   ||!function_exists('pricing_display_currency')||!function_exists('pricing_audience_display'))return null;
@@ -70,7 +72,7 @@ add_action('elementor/dynamic_tags/register',static function($manager){
    }
    public function get_value(array $options=[]){
     $rate=tour_rate_native_card_rate_id();
-    if(!$rate)return '';
+    if(!$rate||!function_exists('pricing_audience_quote'))return '';
     $occ=(string)($this->get_settings('occupancy')?:'single');
     $audience=(string)($this->get_settings('audience')?:'general');
     if(!in_array($occ,['single','double','triple'],true)||

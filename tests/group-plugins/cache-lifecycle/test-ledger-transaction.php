@@ -1,7 +1,18 @@
 <?php
 define('ABSPATH',__DIR__);define('ARRAY_A','ARRAY_A');define('DAY_IN_SECONDS',86400);define('HOUR_IN_SECONDS',3600);
 function add_action(...$a){}function add_filter(...$a){}
+$GLOBALS['wp_object_cache']=new stdClass();
 function wp_using_ext_object_cache(){return true;}
+// Model a reviewed provider which can distinguish a first backend miss from
+// subsequent request-local negative hits. This tests ordering, not vendor trust.
+final class MAD4B_SCP_Object_Cache_Diagnostics {
+ public static function observe_native_post_meta_absence(int $id):array {
+  $first=($GLOBALS['fixture_native_reads']??0)===0;
+  $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
+  return ['backend_absence_observed'=>$first&&$found===false&&$value===false&&!($GLOBALS['cache_miss_outage']??false)];
+ }
+}
+
 function current_user_can($capability,...$args){return false;}
 function get_option($k,$d=false){return $k==='home'?'https://fixture.invalid':$d;}
 function wp_parse_url($s,$component=-1){return parse_url($s,$component);}
@@ -138,17 +149,6 @@ $GLOBALS['object_delete_failure']=true;$provider=false;$c::queue_urls([$url,$oth
 $out=$c::recover_ready_delivery();
 ck($out['entered']===0&&$out['object_cache_observation']['pending']===1,'unknown scope preserves conservative site hold');
 
-// Model a reviewed provider which can distinguish a first backend miss from
-// subsequent request-local negative hits. This tests ordering, not vendor trust.
-class Fixture_LiteSpeed_Native {}
-class_alias('Fixture_LiteSpeed_Native','LiteSpeed\\Object_Cache');
-final class MAD4B_SCP_Object_Cache_Diagnostics {
- public static function observe_native_post_meta_absence(int $id):array {
-  $first=($GLOBALS['fixture_native_reads']??0)===0;
-  $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
-  return ['backend_absence_observed'=>$first&&$found===false&&$value===false&&!($GLOBALS['cache_miss_outage']??false)];
- }
-}
 reset_db();$object['route_keys']=[$key];$wpdb->rows[$objectKey]=$object;
 $GLOBALS['object_cache']=[202=>'unrelated'];$GLOBALS['object_delete_failure']=false;
 $GLOBALS['fixture_native_reads']=0;$GLOBALS['cache_miss_outage']=false;
@@ -158,6 +158,11 @@ reset_db();$wpdb->rows[$objectKey]=$object;$GLOBALS['fixture_native_reads']=0;
 $GLOBALS['cache_miss_outage']=true;
 $out=$c::recover_object_intents();
 ck($GLOBALS['fixture_native_reads']===1&&$out['native_absence_observed']===0&&$out['pending']===1,'native outage still retains intent');
+reset_db();$wpdb->rows[$objectKey]=$object;$GLOBALS['fixture_native_reads']=0;
+$GLOBALS['object_cache']=[101=>'present',202=>'unrelated'];
+$out=$c::recover_object_intents();
+ck($GLOBALS['fixture_native_reads']===1&&$out['pending']===1&&isset($wpdb->rows[$objectKey])&&!isset($GLOBALS['object_cache'][101]),
+ 'a true delete followed by an unavailable backend still retains the intent');
 $GLOBALS['cache_miss_outage']=false;
 reset_db();$wpdb->rows[$objectKey]=$object;$GLOBALS['fixture_native_reads']=0;
 $GLOBALS['object_cache']=[101=>'present',202=>'unrelated'];$GLOBALS['object_delete_failure']=true;

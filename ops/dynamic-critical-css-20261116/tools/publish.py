@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Promote evidence-backed mobile CSS variants. No CSS generated at request time."""
+import fcntl
 import hashlib
 import json
 import os
 import re
 import pathlib
-import shutil
+import stat
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 ROOT = pathlib.Path(os.environ.get('MAD4B_WP_CONTENT', '/var/www/html/wp-content'))
@@ -27,6 +29,16 @@ assert EPOCH >= 0, 'CSS epoch must be supplied by WordPress'
 assert ROOT.is_dir() and OUT.is_dir()
 candidates = json.loads((OUT/'candidates.json').read_text())
 qa = json.loads((OUT/'verification.json').read_text())
+# Experimental and desktop evidence is never eligible for this mobile publisher.
+# Enforce the scope before subset selection, independently of Python asserts.
+if (candidates.get('contract') != 'mad4b.mobile-critical.candidates.v1'
+    or qa.get('contract') != 'mad4b.mobile-critical.qa.v1'
+    or candidates.get('device', 'mobile') != 'mobile'
+    or qa.get('device', 'mobile') != 'mobile'
+    or 'viewport_plan' in candidates or 'viewport_plan' in qa
+    or candidates.get('publish_eligible', True) is not True
+    or qa.get('publish_eligible', True) is not True):
+    raise SystemExit('CCSS_NONPUBLISHABLE_EVIDENCE_SCOPE')
 # The adaptive v2 runtime allows independent locale admission. Never
 # publish a failed language just because its neighbor passed: accept only
 # candidate SHA records from a separate, complete, viewport-strict report.
@@ -62,12 +74,129 @@ assert re.fullmatch(r'[a-z0-9][a-z0-9.-]{3,180}',host), 'Invalid company host'
 assert os.environ.get('MAD4B_TARGET_HOST','') == host, 'Host identity required'
 storage = ROOT/'mad4b-critical-css-v1'
 target = storage/'manifest.json'
-old = json.loads(target.read_text()) if target.exists() else {}
+def manifest_bytes():
+    if storage.is_symlink() or target.is_symlink():
+        raise SystemExit('MANIFEST_SYMLINK_DENIED')
+    return target.read_bytes() if target.exists() else None
+
+
+original_manifest = manifest_bytes()
+old = json.loads(original_manifest) if original_manifest is not None else {}
 assert old.get('site',host)==host, 'Cross-site manifest forbidden'
+
+
+def sync_dir(directory):
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def stage_file(directory, payload, mode, owner=None):
+    fd, temporary = tempfile.mkstemp(prefix='.critical-css-', dir=directory)
+    path = pathlib.Path(temporary)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(payload)
+            if owner is not None:
+                os.fchown(stream.fileno(), owner.st_uid, owner.st_gid)
+            os.fchmod(stream.fileno(), mode)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return path
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def ensure_public_directory(directory):
+    if directory.is_symlink():
+        raise SystemExit('ASSET_DIRECTORY_SYMLINK_DENIED')
+    try:
+        directory.mkdir()
+    except FileExistsError:
+        if not directory.is_dir():
+            raise
+    else:
+        # The worker runs with umask 077. Nginx must be able to traverse
+        # the retention directory when the optimizer removes its copy.
+        directory.chmod(0o755)
+        sync_dir(directory.parent)
+
+
+def immutable_asset(destination, payload):
+    if destination.is_symlink() or (destination.exists() and not destination.is_file()):
+        raise SystemExit('ASSET_PATH_DENIED:'+destination.name)
+    if not destination.exists():
+        temporary = stage_file(destination.parent, payload, 0o644)
+        try:
+            # Link without replacing an existing file, including a competing
+            # publication or a file already serving older HTML.
+            try:
+                os.link(temporary, destination)
+            except FileExistsError:
+                pass
+        finally:
+            temporary.unlink()
+    if (destination.is_symlink() or destination.read_bytes() != payload
+            or not destination.stat().st_mode & stat.S_IROTH):
+        raise SystemExit('ASSET_CONFLICT_OR_UNREADABLE:'+destination.name)
+    sync_dir(destination.parent)
+
+
+def commit_manifest(data, items):
+    ensure_public_directory(storage)
+    lock = os.open(storage/'.manifest-publish.lock',
+                   os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(lock, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise SystemExit('MANIFEST_LOCK_NOT_REGULAR')
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        if manifest_bytes() != original_manifest:
+            raise SystemExit('CONCURRENT_MANIFEST_CHANGE')
+
+        litespeed = ROOT/'litespeed'
+        if litespeed.is_symlink():
+            raise SystemExit('LITESPEED_DIRECTORY_SYMLINK_DENIED')
+        retention = litespeed/'.mad4b-asset-retention'
+        ensure_public_directory(retention)
+        ensure_public_directory(retention/'css')
+        source_bundles = []
+        for item in items:
+            css_name = item['css_file']
+            critical_name = item['critical_file']
+            if not re.fullmatch(r'[a-f0-9]{32}[.]css', css_name) or not re.fullmatch(r'[a-f0-9]{64}[.]css', critical_name):
+                raise SystemExit('ASSET_NAME_DENIED')
+            source = litespeed/'css'/css_name
+            critical = OUT/critical_name
+            if source.parent.is_symlink() or source.is_symlink() or critical.is_symlink():
+                raise SystemExit('ASSET_SYMLINK_DENIED')
+            bundle, fragment = source.read_bytes(), critical.read_bytes()
+            if hashlib.sha256(bundle).hexdigest() != item['source_sha'] or hashlib.sha256(fragment).hexdigest() != item['critical_sha']:
+                raise SystemExit('ASSET_SOURCE_CHANGED_BEFORE_COMMIT')
+            immutable_asset(retention/'css'/css_name, bundle)
+            immutable_asset(storage/critical_name, fragment)
+            source_bundles.append((source, item['source_sha']))
+
+        owner = target.stat() if original_manifest is not None else None
+        if owner is not None:
+            (OUT/'manifest-before-promotion.json').write_bytes(original_manifest)
+        temporary = stage_file(storage, data, stat.S_IMODE(owner.st_mode) if owner else 0o644, owner)
+        try:
+            if manifest_bytes() != original_manifest:
+                raise SystemExit('CONCURRENT_MANIFEST_CHANGE')
+            if any(source.is_symlink() or SHA(source) != digest for source, digest in source_bundles):
+                raise SystemExit('SOURCE_CSS_CHANGED_BEFORE_COMMIT')
+            os.replace(temporary, target)
+            sync_dir(storage)
+            if manifest_bytes() != data:
+                raise SystemExit('POST_PUBLISH_MANIFEST_CAS_FAILURE')
+        finally:
+            temporary.unlink(missing_ok=True)
 # Native preservation path for installed legacy v1 consumers.
 # Never converts v2/Adaptive QA evidence into a v1 certificate.
 def publish_installed_legacy_v1() -> None:
-    import fcntl, stat
     def deny(reason):
         raise SystemExit('LEGACY_V1_PUBLISH_DENIED:'+reason)
     if not target.is_file() or target.is_symlink() or not storage.is_dir() or storage.is_symlink():
@@ -81,8 +210,18 @@ def publish_installed_legacy_v1() -> None:
     if SHA(consumer)!=expected:
         deny('NATIVE_CONSUMER_DRIFT')
     code=consumer.read_text()
-    if ("($decoded['version'] ?? null) !== 1" not in code
-        or 'media="print" fetchpriority="low"' not in code):
+    legacy = ("($decoded['version'] ?? null) !== 1" in code
+              and 'media="print" fetchpriority="low"' in code)
+    dual_version = (
+        expected == '75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794'
+        and all(marker in code for marker in (
+            "!in_array($decoded['version']??null,[1,2],true)",
+            "(int)($manifest['version']??0)===1",
+            "$meta['css_fetch_priority']??'low'",
+            "($meta['css_full_preload']??false)===true",
+        ))
+    )
+    if not (legacy or dual_version):
         deny('CONSUMER_NOT_PROVEN_V1_LOW_NO_PRELOAD')
     if (not isinstance(qa.get('tested'),int) or qa['tested'] < 8
         or not isinstance(qa.get('results'),list)
@@ -151,9 +290,9 @@ def publish_installed_legacy_v1() -> None:
             'original313_signed':False,
         }
     data=(json.dumps(manifest,indent=2)+'\n').encode()
-    if len(data)>32768:
-        deny('LEGACY_V1_MANIFEST_EXCEEDS_NATIVE_32KB')
-    original_sha=SHA(target)
+    if len(data) > (65536 if dual_version else 32768):
+        deny('V1_MANIFEST_EXCEEDS_CONSUMER_LIMIT')
+    original_sha=hashlib.sha256(original_manifest).hexdigest()
     status={'contract':'mad4b.mobile-critical-promotion.v1','host':host,
             'format':'v1-native-consumer','epoch':EPOCH,'dry_run':DRY_RUN,
             'promoted':[{'language':lang,'route':item['route'],
@@ -163,53 +302,9 @@ def publish_installed_legacy_v1() -> None:
             'native_consumer_sha256':expected,
             'manifest_before_sha256':original_sha,
             'original313_grant_issued':False}
-    (OUT/'promotion-readback.json').write_text(json.dumps(status,indent=2)+'\n')
     if not DRY_RUN:
-        # The native publisher owns this exact content-addressed manifest.
-        # An installed consumer's SHA is a compatibility fence, not a signed
-        # capability enrollment for arbitrary PHP code publication.
-        for lang,item,css in rows:
-            dest=storage/item['critical_file']
-            if dest.is_symlink() or (dest.exists() and SHA(dest)!=item['critical_sha']):
-                deny('ASSET_CONFLICT:'+lang)
-            if not dest.exists():
-                tmp=storage/('.asset-'+item['critical_sha'])
-                fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o644)
-                try:
-                    with os.fdopen(fd,'wb') as stream:
-                        stream.write(css.read_bytes())
-                        # The site-wide worker starts with umask 077.
-                        # Public first-paint CSS MUST be readable by the
-                        # www-data PHP worker and the public asset server.
-                        # os.open(mode=0644) alone still creates mode 0600
-                        # under that umask; override it on this proven CSS.
-                        os.fchmod(stream.fileno(),0o644)
-                        stream.flush()
-                        os.fsync(stream.fileno())
-                    os.replace(tmp,dest)
-                    if stat.S_IMODE(dest.stat().st_mode)!=0o644:
-                        deny('GENERATED_PUBLIC_ASSET_NOT_READABLE:'+lang)
-                finally:
-                    if tmp.exists():tmp.unlink()
-        backup=OUT/'manifest-before-promotion.json'
-        backup.write_bytes(target.read_bytes())
-        previous=target.stat()
-        next_file=storage/'.manifest-verified-next.json'
-        if next_file.exists() or next_file.is_symlink():
-            deny('STAGING_MANIFEST_ALREADY_PRESENT')
-        fd=os.open(next_file,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-        try:
-            with os.fdopen(fd,'wb') as stream:
-                stream.write(data);stream.flush();os.fsync(stream.fileno())
-            if SHA(target)!=original_sha:
-                deny('CONCURRENT_MANIFEST_CHANGE')
-            os.chmod(next_file,stat.S_IMODE(previous.st_mode))
-            os.chown(next_file,previous.st_uid,previous.st_gid)
-            os.replace(next_file,target)
-        finally:
-            if next_file.exists():next_file.unlink()
-        if SHA(target)!=hashlib.sha256(data).hexdigest():
-            deny('POST_PUBLISH_MANIFEST_CAS_FAILURE')
+        commit_manifest(data, [item for _, item, _ in rows])
+    (OUT/'promotion-readback.json').write_text(json.dumps(status,indent=2)+'\n')
     print(json.dumps(status,ensure_ascii=False))
 
 if os.environ.get('MAD4B_CSS_NATIVE_V1_COMPAT','0') == '1':
@@ -355,30 +450,11 @@ for item in candidates['candidates']:
     promoted.append({'language':item['lang'],'route':item['route'],'css_sha':item['source_sha'],'critical_sha':item['critical_sha']})
 status={'contract':'mad4b.mobile-critical-promotion.v1','host':host,'epoch':EPOCH,
         'dry_run':DRY_RUN,'promoted':promoted,'holds':holds,'manifest_entries':len(manifest['entries'])}
-(OUT/'promotion-readback.json').write_text(json.dumps(status,indent=2)+'\n')
 if not promoted:raise SystemExit('No certified CSS variant available')
 newdata=(json.dumps(manifest,indent=2)+'\n').encode()
 if len(newdata)>65536: raise SystemExit('Manifest too large')
 if not DRY_RUN:
-    storage.mkdir(mode=0o755,parents=True,exist_ok=True)
-    for item in promoted:
-        sourceitem=next(x for x in candidates['candidates'] if x['lang']==item['language'])
-        src=OUT/sourceitem['critical_file']
-        dest=storage/sourceitem['critical_file']
-        if dest.exists() and SHA(dest)!=sourceitem['critical_sha']:
-            raise SystemExit('Critical destination hash conflict')
-        if not dest.exists():
-            tmp=storage/('.asset-'+sourceitem['critical_sha'])
-            tmp.write_bytes(src.read_bytes());tmp.chmod(0o644)
-            tmp.replace(dest)
-    if target.exists():
-        shutil.copy2(target,OUT/'manifest-before-promotion.json')
-        oldsha=SHA(target)
-    else:oldsha=None
-    tmp=storage/'.manifest-verified-next.json'
-    tmp.write_bytes(newdata);tmp.chmod(0o644)
-    if (SHA(target) if target.exists() else None)!=oldsha:
-        tmp.unlink(missing_ok=True)
-        raise SystemExit('CONCURRENT_MANIFEST_CHANGE')
-    tmp.replace(target)
+    by_language = {item['lang']: item for item in candidates['candidates']}
+    commit_manifest(newdata, [by_language[item['language']] for item in promoted])
+(OUT/'promotion-readback.json').write_text(json.dumps(status,indent=2)+'\n')
 print(json.dumps(status,ensure_ascii=False))

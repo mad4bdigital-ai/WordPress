@@ -1,5 +1,21 @@
 # MAD4B dual-site dynamic Critical CSS certification
 
+### Repeat QA for a saved qualification
+
+Run from the operations directory with a job ID from the site's reports.
+
+```sh
+bash run-site.sh wayfa qa-resume <qualified-job-id>
+```
+
+The runner checks the exact candidate and current native CSS bundle before and
+after browser QA. For desktop it also compares the current Elementor Kit
+breakpoints with the saved plan. A new `qa-resume.*` directory holds the
+attempt, including any partial results. The input job stays read-only.
+Exit code 75 indicates a deferred browser slot. A recorded attempt can have
+quality holds. This mode produces diagnostic evidence only.
+
+
 Both companies have the native option mad4b_perf_critical_css_v1=on.
 An option does not represent public admission: a changed LiteSpeed CSS SHA,
 Elementor source or source CSS epoch may invalidate earlier evidence.
@@ -1003,3 +1019,21 @@ identical CSS-combiner attempts while market coverage remains explicitly
 pending for the independent source-progress SLO. Only a single-currency site
 with no country-dependent WCML profile can close its source as
 `source_native_optimizer_unavailable` from the matching negative evidence.
+
+## Cross-engine responsive verification
+
+Use the site runner's responsive-plan mode to read the active Elementor Kit.
+The responsive-qa mode visits the widths on both sides of every enabled
+min/max breakpoint, using fresh contexts in Chromium, Firefox and WebKit.
+It checks the effective viewport, applied stylesheets and horizontal overflow,
+then reads the Kit again to detect changes during measurement.
+
+The host can use a matching QA image built from Dockerfile.responsive-playwright
+and tagged mad4b-responsive-playwright:1.64.1. MAD4B_RESPONSIVE_QA_IMAGE allows a
+preloaded QA image ID or versioned QA tag. MAD4B_LAYOUT_ENGINES accepts a
+comma-separated subset of chromium, firefox, webkit. A missing requested
+engine is reported as unavailable and prevents an overall layout pass.
+
+CSS coverage and controlled performance measurement use Playwright's Chromium
+path. The cross-engine layout report carries no authority to publish Critical
+CSS or replace that performance evidence.

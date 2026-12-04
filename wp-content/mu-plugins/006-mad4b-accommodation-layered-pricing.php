@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Accommodation Layered Pricing
  * Description: Additive self-provider price-source preview over existing Properties, Units and Property Rates.
- * Version: 0.1.0
+ * Version: 0.1.1
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Stay_Layered_Pricing_V1', false)) {
@@ -91,11 +91,11 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
             'price_unit'=>$basis,'price_kind'=>$kind,'provider'=>'self'];
     }
     private static function unit_link(int $property,int $unit) {
-        if(get_post_type($unit)!=='units'||get_post_status($unit)!=='publish')
-            return new WP_Error('stay_layer_unit_not_published');
         if(!function_exists('abk_entity_map'))return new WP_Error('stay_layer_relation_provider_missing');
         $map=abk_entity_map();
         if(is_wp_error($map))return $map;
+        if(get_post_type($unit)!==$map['unit_post_type']||get_post_status($unit)!=='publish')
+            return new WP_Error('stay_layer_unit_not_published');
         global $wpdb;
         $table=$wpdb->prefix.$map['relation_table_suffix'];
         $num=(int)$wpdb->get_var($wpdb->prepare(
@@ -111,7 +111,9 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
             'meta_query'=>[['key'=>'prop_related_property_id','value'=>(string)$property,'compare'=>'=']]]);
         if(count($ids)>100)return new WP_Error('stay_layer_rate_limit');
         foreach($ids as $id){
-            $id=(int)$id;$linked=(int)get_post_meta($id,'prop_related_unit_id',true);
+            $id=(int)$id;$post=get_post($id);
+            if(!$post||!empty($post->post_password)||get_post_status($id)!=='publish')continue;
+            $linked=(int)get_post_meta($id,'prop_related_unit_id',true);
             $scope=(string)get_post_meta($id,'mad4b_rate_scope_v1',true);
             $type=null;
             if($unit&&$linked===$unit&&in_array($scope,['','unit'],true))$type='unit_rate';
@@ -229,7 +231,7 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
     public static function preview(array $input) {
         if(array_diff(array_keys($input),['property_id','unit_id','checkin','nights','adults','children','board_type']))
             return new WP_Error('stay_layer_unknown_field');
-        foreach($input as $value)if(!is_scalar($value)||is_bool($value))
+        foreach($input as $value)if(!is_int($value)&&!is_string($value))
             return new WP_Error('stay_layer_input_type_invalid');
         $property=filter_var($input['property_id']??null,FILTER_VALIDATE_INT,
             ['options'=>['min_range'=>1]]);

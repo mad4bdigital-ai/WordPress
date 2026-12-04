@@ -68,7 +68,7 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
   }
   add_action('transition_post_status',[__CLASS__,'presentation_status_changed'],40,3);
   add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);
-  
+
   add_action('admin_post_mad4b_adaptive_presentation_scan',[__CLASS__,'handle_presentation_scan']);
   add_action('mad4b_adaptive_presentation_scan',[__CLASS__,'run_presentation_scan']);
 

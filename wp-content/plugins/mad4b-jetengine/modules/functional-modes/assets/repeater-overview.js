@@ -237,7 +237,7 @@
       if (!response.ok) throw new Error('Overview response ' + response.status);
       const result = await response.json();
       // A response for an older set of unsaved values must never override a newer one.
-      if (serial !== requestSerial || JSON.stringify(snapshot()) !== serialized) return;
+      if (controller.signal.aborted || serial !== requestSerial || JSON.stringify(snapshot()) !== serialized) return;
       if (result?.success !== true || !Array.isArray(result.data?.previews)) throw new Error('Invalid overview payload');
       const received = new Map(result.data.previews.map(x => [x.field, x]));
       for (const s of sections) {
@@ -246,6 +246,7 @@
           'AJAX overview · preview only · not saved');
       }
     } catch (err) {
+      if (serial === requestSerial) lastSnapshot = '';
       if (serial === requestSerial && !controller.signal.aborted) {
         for (const s of sections) s.state.textContent = 'Local overview · AJAX unavailable';
       }
@@ -274,8 +275,12 @@
     // the operator explicitly expands a native policy collection overview.
     s.disclosure?.addEventListener('toggle', () => {
       if (s.disclosure.open) queue(false);
-      else if (compactPricing && !sections.some(item => item.disclosure?.open))
-        activeController?.abort();
+      else if (compactPricing && !sections.some(item => item.disclosure?.open) && activeController) {
+        // Closing the last preview cancels its request, not its future eligibility.
+        ++requestSerial;
+        lastSnapshot = '';
+        activeController.abort();
+      }
     });
   }
   // Legacy JetEngine pages retain their existing low-priority overview.

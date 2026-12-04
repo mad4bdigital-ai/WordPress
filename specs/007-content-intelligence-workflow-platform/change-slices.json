@@ -10708,6 +10708,83 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/fixtures/memcached-generation-object-cache.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/memcached-storage-parity-fixture.php"
       ]
+    },
+    {
+      "id": "pr1113-integration-inventory-responsive-qa",
+      "semantic_unit": "Elementor breakpoint export and multi-engine responsive layout fixtures; layout observation only.",
+      "revert_boundary": "Revert responsive launcher, breakpoint planner, exporter and browser checks with corresponding capture/assembly changes; no publication authority.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/dynamic-critical-css-20261116/Dockerfile.responsive-playwright",
+        "ops/dynamic-critical-css-20261116/run-desktop-qa.sh",
+        "ops/dynamic-critical-css-20261116/tests/test-desktop-critical-css-candidate.py",
+        "ops/dynamic-critical-css-20261116/tests/test-playwright-responsive-layout.js",
+        "ops/dynamic-critical-css-20261116/tools/desktop-breakpoint-plan.js",
+        "ops/dynamic-critical-css-20261116/tools/export-elementor-breakpoints.php",
+        "ops/dynamic-critical-css-20261116/tools/verify-responsive-layout.js"
+      ]
+    },
+    {
+      "id": "pr1113-integration-inventory-native-package-lab",
+      "semantic_unit": "Native package pricing, relation mapping and receipt guard regression.",
+      "revert_boundary": "Revert the lab fixture with the corresponding historical pricing reader and stage guard changes; never qualify commercial cost from fixture results.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/group-plugins/integration/native-package-lab.php"
+      ]
+    },
+    {
+      "id": "pr1113-integration-inventory-sharing-admin-fixture",
+      "semantic_unit": "Isolated Accommodation Booking Core admin browser acceptance and synthetic seed/guard.",
+      "revert_boundary": "Revert browser, seed, guard and fixture documentation together; no live tenant or vendor certification.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/group-plugins/integration/sharing-admin-sandbox/README.md",
+        "tests/group-plugins/integration/sharing-admin-sandbox/browser.py",
+        "tests/group-plugins/integration/sharing-admin-sandbox/guard.php",
+        "tests/group-plugins/integration/sharing-admin-sandbox/seed.php"
+      ]
+    },
+    {
+      "id": "pr1113-integration-inventory-rate-presentation-and-admin",
+      "semantic_unit": "Native rate presentation registration and rate matrix admin rejection contracts.",
+      "revert_boundary": "Revert each regression with its matching presentation or admin boundary source; preserve native permissions and no-write fixture semantics.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/mad4b-native-rate-presentation-registration-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/rate-matrix-admin-boundary-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-integration-inventory-optional-repeater",
+      "semantic_unit": "JetEngine optional repeater reopen browser lifecycle regression.",
+      "revert_boundary": "Revert the browser fixture with the optional repeater lifecycle asset; retain native form and save boundaries.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-jetengine/tests/repeater-optional-overview.browser.py"
+      ]
+    },
+    {
+      "id": "pr1113-ccss-native-qualification",
+      "semantic_unit": "Native source and candidate artifact qualification and bounded quality-check resumption, independently of publication authority.",
+      "revert_boundary": "Revert qualification with its matching desktop and public route runners and verification contracts; preserve all quality and publication gates.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/dynamic-critical-css-20261116/tools/candidate-qualification.js",
+        "ops/dynamic-critical-css-20261116/run-qualified-qa.sh"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

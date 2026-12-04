@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Package Commercial Cost Preflight
- * Version: 1.0.1
+ * Version: 1.0.2
  * Description: Read-only complete-stage Cost Composition gap ledger; never promotes indicative Property References or historical Tour Rates into a sale price.
  */
 defined('ABSPATH') || exit;
@@ -11,15 +11,16 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
     /** Pure stage-key join. No draft/selling Rate or supplier signature inferred. */
     public static function join(array $planStages,array $hotelPreview,array $savedBindings=[]):array {
         $lookup=[];$invalid=[];
+        if(($hotelPreview['status']??'')==='duplicate_stage_keys_review_required')$invalid[]='hotel_preview_duplicate_stage_keys';
         foreach((array)($hotelPreview['stages']??[]) as $h){
-            if(!is_array($h))continue;
+            if(!is_array($h)){$invalid[]='invalid_hotel_preview_row';continue;}
             $key=(string)($h['stage_key']??'');
             if(!$key || isset($lookup[$key])){$invalid[]='duplicate_or_missing_hotel_preview_key';continue;}
             $lookup[$key]=$h;
         }
         $bindings=[];
         foreach($savedBindings as $b){
-            if(!is_array($b))continue;
+            if(!is_array($b)){$invalid[]='invalid_binding_row';continue;}
             $key=(string)($b['stage_key']??'');
             if(!$key || isset($bindings[$key])){$invalid[]='duplicate_or_missing_binding_key';continue;}
             $bindings[$key]=$b;
@@ -59,7 +60,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                         $row['missing'][]='family_room_date_and_meal_scope_unverified';
                     }elseif($auto>0&&$rate>0&&is_numeric($cost)&&
                        is_finite((float)$cost)&&(float)$cost>0&&
-                       ($h['commercially_approved']??false)===false){
+                       ($h['commercially_approved']??null)===false){
                         $row['pricing_property_id']=$auto;
                         $row['cost_rate_id']=$rate;
                         $row['source']='dated_property_cost_reference_only';

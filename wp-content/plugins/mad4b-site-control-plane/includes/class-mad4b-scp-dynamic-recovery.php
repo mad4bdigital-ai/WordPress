@@ -552,7 +552,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
                             ($material['journal_binding']??null)===['mutation_id'=>$mutation,'rollback_payload_sha256'=>$row['rollback_payload_sha256'],'preimage_sha256'=>$digest]&&
                             ($material['post_id']??null)===$id&&($material['field']??null)===$field&&
                             ($material['resource_identity_sha256']??null)===($p['resource_identity_sha256']??null)&&($material['storage_row_identity_sha256']??null)===($p['storage_row_identity_sha256']??null)&&
-                            ($material['provider_receipt_verified']??null)===false&&in_array($material['observation_scope']??null,['native_backend_absence','request_local_absence','provider_delete_api_acknowledged','mixed_cache_owner_observations'],true)&&
+                            ($material['provider_receipt_verified']??null)===false&&in_array($material['observation_scope']??null,['native_backend_absence','request_local_absence'],true)&&
                             is_string($material['intent_revision']??null)&&preg_match('/^[a-f0-9]{24}$/D',$material['intent_revision'])&&
                             is_string($material['intent_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$material['intent_sha256'])&&
                             is_string($material['cache_key_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$material['cache_key_sha256'])){

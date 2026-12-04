@@ -1,15 +1,30 @@
 'use strict';
-const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
+const fs=require('fs'),path=require('path');
+const {readQualified}=require('./candidate-qualification');
 const SITE=process.env.MAD4B_SOURCE_SITE||'https://tours.dev.mad4b.com';
 const OUT=process.env.MAD4B_OUTPUT||'/out';
-const ITEM=JSON.parse(fs.readFileSync(path.join(OUT,process.env.MAD4B_CANDIDATES_FILE||'candidates.json'),'utf8'));
+const QUALIFIED=process.env.MAD4B_QUALIFIED_DIR||OUT;
 const languages=(process.env.MAD4B_QA_LANGS||'en,es').split(',');
 if(languages.some(x=>!/^[a-z]{2}$/.test(x)))throw Error('INVALID_WPML_LANGUAGE_SELECTION');
+const DEVICE=process.env.MAD4B_CSS_DEVICE||'mobile';
+if(!['mobile','desktop'].includes(DEVICE))throw Error('INVALID_CRITICAL_CSS_DEVICE');
+const DESKTOP=DEVICE==='desktop';
+const {inventory:ITEM,qualificationSha}=readQualified(
+ QUALIFIED,process.env.MAD4B_CANDIDATES_FILE||'candidates.json',new URL(SITE).host,DEVICE
+);
+const {chromium}=require('playwright');
+const {readPlan,sameWidths}=require('./desktop-breakpoint-plan');
+const viewportPlan=DESKTOP?readPlan(QUALIFIED,new URL(SITE).host):null;
+const DESKTOP_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
+const desktopContext=width=>({viewport:{width,height:900},deviceScaleFactor:1,isMobile:false,hasTouch:false,userAgent:DESKTOP_UA});
+const requestedWidths=(process.env.MAD4B_QA_WIDTHS||(DESKTOP?viewportPlan.widths.join(','):'320,390,414')).split(',').map(Number);
 const VP=require('./viewport-plan');
 const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
-VP.bind(plan,ITEM);
-if(plan){if(ITEM.errors?.length||!ITEM.candidates.length)throw Error('INVALID_CAPTURE_CANDIDATES');for(const row of ITEM.candidates)VP.complete(plan,row.widths);}
-const widths=VP.selected(plan,'qa',process.env.MAD4B_QA_WIDTHS,(process.env.MAD4B_QA_WIDTHS||'320,390,414').split(',').map(Number));
+if(DESKTOP&&plan)throw Error('MOBILE_PLAN_ON_DESKTOP');
+if(!DESKTOP){VP.bind(plan,ITEM);if(plan)for(const row of ITEM.candidates)VP.complete(plan,row.widths);}
+const widths=DESKTOP?viewportPlan.widths:VP.selected(plan,'qa',process.env.MAD4B_QA_WIDTHS,requestedWidths);
+if(DESKTOP&&!sameWidths(requestedWidths,widths))throw Error('DESKTOP_QA_WIDTH_MISMATCH');
+const QA_CONTRACT=plan?'mad4b.mobile-critical.qa.planned.v1':'mad4b.'+DEVICE+'-critical.qa.v1';
 const UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 const HTML_ACCEPT='text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8';
 const CSS_NEGOTIATION_PROFILE='chromium-mobile-webp-v1';
@@ -22,9 +37,14 @@ const DEFER_CITY=process.env.MAD4B_FIRST_CITY_DEFER_CANDIDATE==='1';
 const ADAPTIVE_MAX=plan?plan.critical_cap_px:Number(process.env.MAD4B_CSS_ADAPTIVE_MAX||0);
 if(plan&&process.env.MAD4B_CSS_ADAPTIVE_MAX!==undefined&&Number(process.env.MAD4B_CSS_ADAPTIVE_MAX)!==ADAPTIVE_MAX)throw Error('ADAPTIVE_PLAN_MISMATCH');
 if(!plan&&ADAPTIVE_MAX!==0&&(!Number.isInteger(ADAPTIVE_MAX)||ADAPTIVE_MAX<480||ADAPTIVE_MAX>767))throw Error('INVALID_ADAPTIVE_BREAKPOINT');
+if(DESKTOP&&(ADAPTIVE_MAX||HERO900||DEFER_CITY||DIAG_BYPASS||QA_SOURCE_QUERY))
+ throw Error('DESKTOP_PILOT_REQUIRES_NATIVE_PUBLIC_HOME');
+const contextOptions=width=>({...(
+ DESKTOP?desktopContext(width):{viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:UA}),
+ extraHTTPHeaders:{'Accept':HTML_ACCEPT,...(DIAG_BYPASS?{'X-MAD4B-BYPASS-CACHE':'1'}:{})}});
 
 async function measure(browser,candidate,width,asyncCss,frozenHtml){
- const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:UA,extraHTTPHeaders:{'Accept':HTML_ACCEPT,...(DIAG_BYPASS?{'X-MAD4B-BYPASS-CACHE':'1'}:{})}});
+ const ctx=await browser.newContext(contextOptions(width));
  const page=await ctx.newPage();
  const cdp=await ctx.newCDPSession(page);
  await cdp.send('Network.enable');
@@ -41,7 +61,7 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
  let rewritten=false,errors=[],failedCss=[];
  page.on('pageerror',e=>errors.push(e.message.slice(0,180)));
  page.on('requestfailed',r=>{if(r.url().includes('.css'))failedCss.push(r.url().slice(-180))});
- const cssText=fs.readFileSync(path.join(OUT,candidate.critical_file),'utf8');
+ const cssText=fs.readFileSync(path.join(QUALIFIED,candidate.critical_file),'utf8');
  await page.route(SITE+candidate.route,async route=>{
   let html=frozenHtml;
   if(!html){const response=await route.fetch({timeout:40000});html=await response.text();}
@@ -111,10 +131,16 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
 (async()=>{
  const browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});
  let results=[],gates={};
+ const writeEvidence=()=>{
+  fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({
+   contract:QA_CONTRACT,device:DEVICE,qualification_sha256:qualificationSha,
+   ...(DESKTOP?{viewport_plan:viewportPlan}:plan?{viewport_plan:plan}:{}),tested:results.length,results,gates,
+  },null,2));
+ };
  for(const candidate of ITEM.candidates.filter(x=>languages.includes(x.lang))){
   let cases=[];
   // Freeze anonymous HTML once for each locale. Compare CSS only.
-  const prefetch=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:UA,extraHTTPHeaders:{'Accept':HTML_ACCEPT,...(DIAG_BYPASS?{'X-MAD4B-BYPASS-CACHE':'1'}:{})}});
+  const prefetch=await browser.newContext(contextOptions(DESKTOP?widths[0]:390));
   const prePage=await prefetch.newPage();
   const htmlResponse=await prePage.goto(SITE+candidate.route+(QA_SOURCE_QUERY?'?'+QA_SOURCE_QUERY:''),{waitUntil:'domcontentloaded',timeout:65000});
   const frozenHtml=await htmlResponse.text();
@@ -126,12 +152,12 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
      ||verifiedMarket!==candidate.resolved_market)){
     console.log('QA_MARKET_SOURCE_DRIFT',JSON.stringify({lang:candidate.lang,
       currency:verifiedCurrency,market:verifiedMarket}));
-    gates[candidate.lang]={decision:'hold',reason:'country_or_currency_context_drift'};
+    gates[candidate.lang]={decision:'hold',reason:'country_or_currency_context_drift',qualification_sha256:qualificationSha};
     continue;
   }
   if(prefetchStatus!==200 || !frozenHtml.includes('/'+candidate.css_file)){
     console.log('QA_SOURCE_DRIFT',JSON.stringify({lang:candidate.lang,status:htmlResponse.status(),expected:candidate.css_file}));
-    gates[candidate.lang]={decision:'hold',reason:'source_html_drift'};
+    gates[candidate.lang]={decision:'hold',reason:'source_html_drift',qualification_sha256:qualificationSha};
     continue;
   }
   for(const width of widths){
@@ -152,14 +178,14 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
        &&(!baseline.calendarOpened || variant.calendarOpened);
    cases.push({width,pass,fcpGain,lcpReg,baseline,variant});
    results.push({lang:candidate.lang,...cases.at(-1)});
-   fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({contract:plan?'mad4b.mobile-critical.qa.planned.v1':'mad4b.mobile-critical.qa.v1',...(plan?{viewport_plan:plan}:{}),tested:results.length,results,gates},null,2));
+   writeEvidence();
    console.log('QA_DECISION',JSON.stringify({lang:candidate.lang,width,pass,fcpGain,lcpReg,cls:variant.cls}));
   }
-  gates[candidate.lang]={decision:cases.length===widths.length&&cases.every(x=>x.pass)?'passed_evidence':'hold',widths,adaptiveMaxWidth:ADAPTIVE_MAX,cssPriority:PRIORITY,fullCssPreload:PRELOAD,hero900:HERO900,deferCity:DEFER_CITY,minimumFcpGainMs:Math.min(...cases.map(x=>x.fcpGain)),worstLcpRegMs:Math.max(...cases.map(x=>x.lcpReg)),worstCls:Math.max(...cases.map(x=>x.variant.cls||1)),testedAt:new Date().toISOString()};
-  fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({contract:plan?'mad4b.mobile-critical.qa.planned.v1':'mad4b.mobile-critical.qa.v1',...(plan?{viewport_plan:plan}:{}),tested:results.length,results,gates},null,2));
+  gates[candidate.lang]={qualification_sha256:qualificationSha,decision:cases.length===widths.length&&cases.every(x=>x.pass)?'passed_evidence':'hold',widths,adaptiveMaxWidth:ADAPTIVE_MAX,cssPriority:PRIORITY,fullCssPreload:PRELOAD,hero900:HERO900,deferCity:DEFER_CITY,minimumFcpGainMs:Math.min(...cases.map(x=>x.fcpGain)),worstLcpRegMs:Math.max(...cases.map(x=>x.lcpReg)),worstCls:Math.max(...cases.map(x=>x.variant.cls||1)),testedAt:new Date().toISOString()};
+  writeEvidence();
  }
  await browser.close();
  // Preserve a fail-closed HOLD even when no viewport was measured.
- fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({contract:plan?'mad4b.mobile-critical.qa.planned.v1':'mad4b.mobile-critical.qa.v1',...(plan?{viewport_plan:plan}:{}),tested:results.length,results,gates},null,2));
+ writeEvidence();
  console.log('QA_COMPLETE',JSON.stringify({tested:results.length,gates}));
 })().catch(e=>{console.log('QA_FATAL',String(e.stack||e).slice(0,1000));process.exitCode=1});

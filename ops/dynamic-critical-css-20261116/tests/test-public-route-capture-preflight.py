@@ -1,6 +1,6 @@
 """Source-backed route QA eligibility: stable source vs uncertain CSS identity."""
-import pathlib,json,copy,importlib.util,sys
-D=pathlib.Path(sys.argv[1]);P=pathlib.Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1')
+import pathlib,copy,importlib.util,sys
+D=pathlib.Path(sys.argv[1])
 spec=importlib.util.spec_from_file_location('safe',D/'public-route-capture-preflight.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 count=0
@@ -8,17 +8,34 @@ def ok(label,result):
  global count
  assert result,label
  count+=1;print('PASS',label)
-def case(where):
- f=P/where
- return tuple(json.loads((f/(name+'.json')).read_text()) for name in ('capture-index','candidates','route'))
-a,b,c=case('source/20261117T051005Z')
-ok('passing German public route qualifies for real five-width QA',m.examine(a,b,c)['decision']=='admit_qa')
-a2,b2,c2=case('source/20261117T042611Z')
+def case(host,path,locale,page_id):
+ route={'language':locale,'path':path,'id':page_id}
+ identity={'css_file':'a'*32+'.css','source_sha':'b'*64,'dom_sha':'c'*64,
+           'resolved_market':'base','resolved_currency':'USD','page_id':page_id}
+ capture={'contract':'mad4b.mobile-critical.capture.v1','host':host,'scenarios':[
+     {**identity,'lang':locale,'uri':path,'width':width} for width in sorted(m.REQUIRED)
+ ]}
+ candidates={'contract':'mad4b.mobile-critical.candidates.v1','host':host,'candidates':[
+     {**identity,'lang':locale,'route':path,'widths':sorted(m.REQUIRED)}
+ ]}
+ return capture,candidates,route
+
+def market_unavailable(capture):
+ for row in capture['scenarios']:
+  row['error']='Error: '+m.MARKET_ERROR
+
+a,b,c=case('tours.dev.mad4b.com','/de/artikel/','de',12)
+ok('stable German public route qualifies for five-width QA',m.examine(a,b,c)['decision']=='admit_qa')
+a2,b2,c2=case('tours.dev.mad4b.com','/de/blog/','de',0)
+market_unavailable(a2)
 ok('non-certifiable WordPress posts index needs no repeated Chromium',m.examine(a2,b2,c2)['reason']=='market_context_unavailable')
-a3,b3,c3=case('wayfa/20261117T051806Z')
+a3,b3,c3=case('wayfatours.com','/article/','en',34)
+for n,row in enumerate(a3['scenarios']):
+ row['source_sha']=str(n+1)*64
 result=m.examine(a3,b3,c3)
-ok('real Wayfatours post changes four distinct CSS contents',result['reason']=='unstable_css_source' and result['source_shas']==4)
-a4,b4,c4=case('wayfa/20261117T043344Z')
+ok('four distinct Wayfa CSS hashes block QA',result['reason']=='unstable_css_source' and result['source_shas']==4)
+a4,b4,c4=case('wayfatours.com','/es/blog/','es',0)
+market_unavailable(a4)
 ok('WPML blog archive has no server market headers',m.examine(a4,b4,c4)['reason']=='market_context_unavailable')
 bad=copy.deepcopy(a);bad['scenarios'][0]['width']=390
 try:m.examine(bad,b,c)

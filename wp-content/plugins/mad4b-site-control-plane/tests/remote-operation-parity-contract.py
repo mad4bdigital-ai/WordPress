@@ -199,7 +199,8 @@ resume_policy = parity.split("public static function skills_checkpoint_resume_po
 for marker in (
     "'stale_build_checkpoint'",
     "'awaiting_exact_resume'",
-    "&& $identity_current && $valid_id && $valid_stage",
+    "'running' === $status && false === $lock_active",
+    "&& true === $identity_current && $valid_id && $valid_stage",
     "resume_same_operation_after_exact_authorization",
     "'blind_retry_allowed' => false",
     "'requires_fresh_exact_authorization' => true",

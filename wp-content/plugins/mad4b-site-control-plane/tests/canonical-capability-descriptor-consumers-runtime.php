@@ -154,7 +154,27 @@ require dirname( __DIR__ ) . '/includes/class-mad4b-scp-delegation-mode.php';
 foreach ( MAD4B_SCP_Delegation_Mode::native_write_abilities() as $native_name ) {
     $observation = $registry::native_principal_observation( $native_name );
     $check( is_array( $observation ) && false === $observation['authorizing'] && true === $observation['actor_and_operation_revalidation_required'], 'Native metadata cannot authorize.', $observation );
-    $check( $registry::describe( $native_name )['native_principal_observation'] === $observation, 'Descriptor must use original provider.' );
+    $check( 'not_observed' === $observation['live_contract_state'] && 'native_live_contract_unavailable' === $observation['live_contract_blocker'] && null === $observation['execution_provider'], 'Registration alone is not live provider evidence.', $observation );
+    $descriptor = $registry::describe( $native_name );
+    $check( is_array( $descriptor ), 'Descriptor inspection failed.', $descriptor );
+    $observed = $descriptor['native_principal_observation'];
+    $check( is_array( $observed ) && 'observed' === $observed['live_contract_state'] && 'core' === $observed['execution_provider'] && '' === $observed['live_contract_blocker'], 'Descriptor must preserve the Inspector provider observation.', $observed );
+    foreach ( array( 'provider', 'principal_mode', 'scope', 'authorizing', 'actor_and_operation_revalidation_required' ) as $field ) {
+        $check( $observed[$field] === $observation[$field], 'Descriptor changed native metadata: ' . $field, $observed );
+    }
+    $live = MAD4B_SCP_Ability_Contract_Inspector::inspect( $native_name );
+    foreach ( array(
+        array( 'readonly' => true ),
+        array( 'execution_boundary_verified' => false ),
+        array( 'execution_eligible' => false ),
+        array( 'execution_provider' => '' ),
+        array( 'breakglass' => true ),
+    ) as $change ) {
+        $blocked = $registry::native_principal_observation( $native_name, array_replace( $live, $change ) );
+        $check( 'blocked' === $blocked['live_contract_state'] && 'native_live_contract_ineligible' === $blocked['live_contract_blocker'] && null === $blocked['execution_provider'] && false === $blocked['authorizing'] && true === $blocked['actor_and_operation_revalidation_required'], 'Ineligible Inspector evidence must remain blocked: ' . array_key_first( $change ), $blocked );
+    }
+    $foreign = $registry::native_principal_observation( $native_name, array_replace( $live, array( 'ability_name' => 'fixture/unreviewed' ) ) );
+    $check( 'not_observed' === $foreign['live_contract_state'] && null === $foreign['execution_provider'] && false === $foreign['authorizing'], 'Foreign ability evidence must not be reused.', $foreign );
 }
 $check( null === $registry::native_principal_observation( 'fixture/unreviewed' ), 'Unknown ability must not be inferred.' );
 echo "native-principal descriptor observations: PASS\n";

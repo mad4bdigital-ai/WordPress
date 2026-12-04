@@ -8,7 +8,7 @@ The Predictive Dependency and PHP Parity workflow now includes repository-wide l
 - A declaration in native-dependency-reviews.json maps a reported signature to scope (web_only, trusted_cli or shared_runtime), reason and tests (tracked test paths). The gate executes supported hermetic PHP fixtures at the exact candidate HEAD and fails unsuccessful or changed fixtures. Passing fixtures are not proof of full runtime behavior or caller authority.
 - For a trusted CLI operation use the existing operation-specific authorization and exact target binding. Do not treat WP_CLI, CI success or absence of a WordPress user as an authorization grant. Web/REST/AJAX checks remain intact.
 - For migration, dependency contracts must be resolved by the native owner before data is written: schema, translation policies, glossary/query definitions, native relationships and provider compatibility. The static inventory does not compare live sites, execute migration or certify runtime coverage.
-- Season Matcher bind/rollback are examples of actor-context dependencies. Remediation needs an authorized native CLI contract and regression coverage, not removal of current_user_can. 
+- Season Matcher bind/rollback are examples of actor-context dependencies. Remediation needs an authorized native CLI contract and regression coverage, not removal of current_user_can.
 
 The report includes base/head SHAs, per-file blobs, classified profiles, unresolved evidence and explicit non-authorizing flags. A green source gate never substitutes for live independent readback. Dynamic calls, data-driven configuration and non-PHP consumers require further owner/runtime evidence.
 
