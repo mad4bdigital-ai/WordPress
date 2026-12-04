@@ -58,14 +58,23 @@ if (strpos(json_encode($snapshot), 'secret=not-stored') !== false) {
 }
 require __DIR__ . '/../includes/class-mad4b-scp-presentation-browser-evidence.php';
 $correlator = new ReflectionMethod('MAD4B_SCP_Presentation_Browser_Evidence_V1', 'runtime_document_trace_evidence');
-$correlator->setAccessible(true);
+if (PHP_VERSION_ID < 80100) $correlator->setAccessible(true);
 $traceEvidence = array(
     'contract' => 'mad4b.elementor-runtime-document-trace.v1',
     'request_id_sha256' => str_repeat('c', 64),
     'route_sha256' => hash('sha256', '/en/tours/example/'),
     'language' => 'en',
+    'event_count' => 1,
+    'unclosed_sequences' => array(),
+    'stack_depth' => 0,
+    'overflow' => false,
     'trace_complete' => true,
     'rendered_documents' => array(12),
+    'php_callsite_verified' => false,
+    'dom_correlation_verified' => false,
+    'coverage_complete' => false,
+    'absence_proven' => false,
+    'authorizing' => false,
     'events' => array(array(
         'sequence' => 1, 'document_id' => 12, 'document_post_type' => 'page', 'template_type' => null,
         'parent_sequence' => null, 'parent_document_id' => null, 'depth' => 0,
@@ -80,7 +89,7 @@ $traceEvidence = array(
     ))
 );
 $normalizer = new ReflectionMethod('MAD4B_SCP_Presentation_Browser_Evidence_V1', 'normalize_runtime_trace_marker');
-$normalizer->setAccessible(true);
+if (PHP_VERSION_ID < 80100) $normalizer->setAccessible(true);
 $normalizedTrace = $normalizer->invoke(null, array('state' => 'present', 'evidence' => $traceEvidence));
 if (!is_array($normalizedTrace) || ($normalizedTrace['state'] ?? null) !== 'present') {
     throw new RuntimeException('runtime trace marker normalization failed');
