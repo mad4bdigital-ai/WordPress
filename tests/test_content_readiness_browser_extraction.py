@@ -22,6 +22,54 @@ def reconstruct(facade, bodies):
     anchor='    public static function summary($issues=null) {'
     assert facade.count(anchor)==1
     return facade.replace(anchor,first+''.join(bodies[1:])+anchor)
+# Only these independently reviewed post-extraction integrations may differ from BASE.
+# A changed or missing anchor fails closed instead of silently refreshing the baseline.
+APPROVED_CHANGES = [
+    ("        add_action('wp',[MAD4B_SCP_Elementor_Runtime_Trace::class,'register'],100);\n", ""),
+    ("$dependency_snapshot=null;$direct_invocation_candidates=[];$direct_invocation_inventory=[];$direct_invocation_dynamic_sites=[];",
+     "$dependency_snapshot=null;"),
+    ("'root'=>'elementor_template:'.$id,'include_direct_invocations'=>true,'include_diagnostics'=>true",
+     "'root'=>'elementor_template:'.$id"),
+    ("""                    $direct_invocation_candidates=(array)($graph['direct_template_invocation_candidates']??[]);
+                    $direct_invocation_inventory=(array)($graph['direct_invocation_source_inventory']??[]);
+                    $direct_invocation_dynamic_sites=(array)($graph['direct_invocation_dynamic_sites']??[]);
+                    if($direct_invocation_candidates)$blockers[]='direct_php_invocation_route_context_not_verified';
+                    if(($direct_invocation_inventory['source_roots_complete']??false)!==true)$blockers[]='direct_php_source_inventory_incomplete';
+                    if($direct_invocation_dynamic_sites)$blockers[]='direct_php_template_id_computed_or_dynamic';
+""", ""),
+    ("""        // Stable candidate-scope digest is calculated before joining browser observations.
+        // Adding a fresh DOM observation must never invalidate the scope that produced it.
+        $scope_digest=hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,
+            'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,
+            'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan,
+            'direct_template_invocation_candidates'=>$direct_invocation_candidates,
+            'direct_invocation_source_inventory'=>$direct_invocation_inventory,
+            'direct_invocation_dynamic_sites'=>$direct_invocation_dynamic_sites]));
+        $rendered_consumer_observation=['contract'=>'mad4b.elementor-rendered-template-consumers.v1',
+            'state'=>'NOT_APPLICABLE','document_id'=>$id,'scope_digest'=>$scope_digest,'observed_consumers'=>[],
+            'coverage_complete'=>false,'absence_proven'=>false,'authorizing'=>false];
+        if($id&&class_exists('MAD4B_SCP_Presentation_Browser_Evidence_V1')&&($viewport_plan['complete']??false)===true){
+            $rendered_consumer_observation=MAD4B_SCP_Presentation_Browser_Evidence_V1::discover_rendered_template_consumers(
+                $id,$urls,$viewport_plan['viewports'],$direct_invocation_candidates,$scope_digest);
+            if(isset($rendered_consumer_observation['reason']))$blockers[]='rendered_consumer_observation_unavailable';
+        }elseif($id)$blockers[]='rendered_consumer_viewport_plan_unavailable';
+""", ""),
+    ("""            'direct_template_invocation_candidates'=>$direct_invocation_candidates,
+            'rendered_template_consumer_observation'=>$rendered_consumer_observation,
+            'direct_invocation_source_inventory'=>$direct_invocation_inventory,
+            'direct_invocation_dynamic_sites'=>$direct_invocation_dynamic_sites,
+            // DOM readback is result evidence, not part of the immutable source/route candidate scope.
+            'scope_digest'=>$scope_digest];""",
+     """            // The snapshot identity must change when the template's rules or dependency graph changes,
+            // even if the resulting public URLs happen to remain identical.
+            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan]))];"""),
+]
+def remove_approved_integrations(reconstructed):
+    for current, baseline in APPROVED_CHANGES:
+        assert reconstructed.count(current)==1, 'Approved integration drift or missing anchor: '+current[:90]
+        reconstructed=reconstructed.replace(current,baseline,1)
+    return reconstructed
+
 class Extraction(unittest.TestCase):
     def test_exact_method_extraction(self):
         facade=(ROOT/SOURCE).read_text()
@@ -36,7 +84,7 @@ class Extraction(unittest.TestCase):
             bodies.append(text.split(marker,1)[1][:-2])
         self.assertLessEqual(len(facade.splitlines()),900)
         original=subprocess.check_output(['git','show',BASE+':'+SOURCE],cwd=ROOT).decode()
-        self.assertEqual(reconstruct(facade,bodies),original)
+        self.assertEqual(remove_approved_integrations(reconstruct(facade,bodies)),original)
         modified=bodies[:];modified[0]+='    // changed bytes\n'
         self.assertNotEqual(reconstruct(facade,modified),original)
 if __name__=='__main__':unittest.main()
