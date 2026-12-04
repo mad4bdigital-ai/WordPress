@@ -72,6 +72,21 @@ namespace {
       'field_map'=>$fieldMap,'component_key'=>'guide-source','component_role'=>'required'
     ]);
     if(is_wp_error($mapping))throw new RuntimeException('CCT_COST_MAPPING_REJECTED: '.$mapping->get_error_code());
+    require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-cost-source-qualification-v1.php';
+    $qualifiedValue=MAD4B_Cost_Source_Qualification_V1::evaluate($mapping,[
+      'entity_id'=>14,'row_key'=>null,'amount'=>'125.50','currency'=>'USD','basis'=>'per_guide_day','cost_role'=>'supplier_actual'
+    ]);
+    if(($qualifiedValue['value_validated']??false)!==true||($qualifiedValue['qualified']??true)!==false
+      ||($qualifiedValue['admission_state']??'')!=='awaiting_source_admission'
+      ||($qualifiedValue['commercially_authorized']??true)!==false
+      ||($qualifiedValue['cost_receipt_qualified']??true)!==false
+      ||($qualifiedValue['included_in_commercial_total']??true)!==false
+      ||!preg_match('/^[a-f0-9]{64}$/D',$qualifiedValue['evidence_binding_sha256']??''))
+      throw new RuntimeException('GENERIC_COST_VALUE_QUALIFICATION_BOUNDARY_FAILED');
+    $changedValue=MAD4B_Cost_Source_Qualification_V1::evaluate($mapping,[
+      'entity_id'=>14,'row_key'=>null,'amount'=>'126.50','currency'=>'USD','basis'=>'per_guide_day'
+    ]);
+    if(($changedValue['evidence_binding_sha256']??null)===$qualifiedValue['evidence_binding_sha256'])throw new RuntimeException('COST_VALUE_EVIDENCE_BINDING_DID_NOT_CHANGE');
     $stale=MAD4B_Cost_Source_Registry_V1::validate_field_map('cct','supplier-costs',$fieldMap,str_repeat('0',64));
     if(!is_wp_error($stale)||$stale->get_error_code()!=='cost_schema_changed_refresh_mapping')throw new RuntimeException('CCT_STALE_SCHEMA_MAPPING_NOT_REJECTED');
     $nested=MAD4B_Cost_Source_Registry_V1::validate_field_map('cct','supplier-costs',['amount'=>'cost_schedule.day'],$schema['schema_fingerprint']);

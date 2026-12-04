@@ -40,3 +40,9 @@ Consumers persist `schema_fingerprint` with their own mappings. At save/use time
 `MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1` is registered by the owner plugin. It enumerates only live registered CCT factories from JetEngine's native manager, verifies the exact factory slug, definition ID and native DB object, then reads declared fields through `get_fields_list('all', 'blocks')`. It does not enumerate CCT row values. Top-level CCT fields are marked `jetengine_cct_row`; Repeater descendants are nested and not independently selectable.
 
 Cost Source Registry can bind a CCT source to a product only through an explicit native JetEngine Relation. It reads one exact `_ID` row through that registered Factory's native DB query and maps only the selected declared fields. The result is still a `reverify` cost reference: `cost_receipt_qualified`, `commercially_authorized` and `included_in_commercial_total` remain false until a separate source-specific admission and signed receipt workflow qualifies it.
+
+## Generic cost value qualification
+
+`MAD4B_Cost_Source_Qualification_V1::evaluate($mapping, $candidate)` is the owner-level, read-only validation contract for schema-bound amounts. It re-discovers the current source schema, checks the exact schema fingerprint, amount/currency/unit/Cost Role field bindings, scalar types and value shape, then binds source identity, the raw Cost Role value and normalized amount into `evidence_binding_sha256`.
+
+This proves only that a value is structurally valid for the selected source field and row. Its result is deliberately `qualified=false` and `admission_state=awaiting_source_admission`; source-specific documentary evidence and the separately signed supplier receipt remain mandatory. It cannot approve pricing, contribute to a commercial total, publish a rate or authorize checkout.
