@@ -60,5 +60,11 @@ $ref=$m->invoke(null,61,71,'2027-08-15','2027-08-16','USD');ck($ref['status']===
 $window=$layer::effectiveRateWindow(82);ck($window['valid']&&$window['start']==='2027-11-01'&&$window['end']==='2028-03-31','Mapped seasonal Rate uses original Term window');
 $q=$lab::inspect(11,101);$preview=$q['hotel_cost_preview']['stages'][0]??[];ck(($preview['rate_id']??0)===81&&($preview['preliminary_cost']??null)===200.0,'Mapped hotel preview resolves selected Property and Unit cost');
 ck(($preview['commercially_approved']??null)===false&&$q['sale_price']===null&&!$q['checkout_ready'],'Mapped cost remains a noncommercial reference');
+// Guard must consume mapped entity identity without granting cost authority.
+$scope=$guard::stageScope(11,$plan['stages'][0]);
+ck($guard::propertyEligibility(61,101,$scope,'hotel')['eligible']===true,'Stage Guard recognizes mapped Property type');
+ck($guard::costRateScope(81,['unit_id'=>71],[71])['valid']===true,'Stage Guard recognizes mapped Rate type');
+ck($guard::costRateScope(81,['unit_id'=>72],[71])['valid']===false,'Mapped Rate still rejects wrong Unit');
+$q=$guard::review(11,101,'2027-08-15','2027-08-15');ck(!$q['ready']&&!$q['checkout_ready']&&!$q['created_rate'],'Mapped guard does not authorize a Rate or checkout');
 $GLOBALS['entity_map_override']['unit_post_type']='invalid type';$q=$lab::inspect(11,101);ck(is_wp_error($q),'invalid native entity map refuses Lab inspection');
 echo 'NATIVE_PACKAGE_LAB_CONTRACT: PASS '.$n.PHP_EOL;
