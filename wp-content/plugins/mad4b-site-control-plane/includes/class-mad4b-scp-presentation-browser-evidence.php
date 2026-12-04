@@ -415,6 +415,92 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
     }
 
     /** Independently derive marker differences; raw markup is never persisted. */
+    /** Validate the bounded Elementor server trace marker without granting coverage. */
+    private static function normalize_runtime_trace_marker($marker):?array {
+        if(!is_array($marker)||!in_array($marker['state']??null,['absent','invalid','present'],true))return null;
+        if($marker['state']!=='present')return ['state'=>$marker['state']];
+        $raw=$marker['evidence']??null;
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.elementor-runtime-document-trace.v1'||
+            !is_string($raw['request_id_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$raw['request_id_sha256'])||
+            !is_string($raw['route_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$raw['route_sha256'])||
+            !is_bool($raw['trace_complete']??null)||!is_bool($raw['overflow']??null)||
+            !is_int($raw['event_count']??null)||$raw['event_count']<0||$raw['event_count']>200||
+            !is_array($raw['events']??null)||!array_is_list($raw['events'])||count($raw['events'])!==$raw['event_count']||
+            !is_array($raw['unclosed_sequences']??null)||!array_is_list($raw['unclosed_sequences'])||
+            !is_array($raw['rendered_documents']??null)||!array_is_list($raw['rendered_documents'])||
+            !is_int($raw['stack_depth']??null)||$raw['stack_depth']<0||$raw['stack_depth']>32||
+            ($raw['php_callsite_verified']??null)!==false||($raw['dom_correlation_verified']??null)!==false||
+            ($raw['coverage_complete']??null)!==false||($raw['absence_proven']??null)!==false||
+            ($raw['authorizing']??null)!==false)return null;
+        $language=$raw['language']??null;
+        if($language!==null&&(!is_string($language)||!preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$language)))return null;
+        $events=[];$seen=[];$unclosed=[];$rendered=[];$previous=0;
+        foreach($raw['events'] as $event){
+            if(!is_array($event)||!is_int($event['sequence']??null)||$event['sequence']<1||
+                $event['sequence']<=$previous||!is_int($event['document_id']??null)||$event['document_id']<1||
+                !is_int($event['depth']??null)||$event['depth']<0||$event['depth']>31||
+                !in_array($event['invocation_kind']??null,['root_document_render','nested_document_render'],true)||
+                !in_array($event['state']??null,['pending','incomplete_unclosed_nested_document','builder_content_pipeline_completed'],true)||
+                !is_bool($event['builder_content_pipeline_completed']??null)||
+                $event['builder_content_pipeline_completed']!==($event['state']==='builder_content_pipeline_completed')||
+                ($event['php_callsite']??null)!=='not_exposed_by_native_hook'||($event['dom_match']??null)!=='not_observed'||
+                ($event['authorizing']??null)!==false||!is_bool($event['excerpt']??null)||
+                !is_string($event['started_at']??null)||strtotime($event['started_at'])===false||
+                !is_string($event['runtime_method']??null)||$event['runtime_method']!=='elementor/frontend/before_get_builder_content'||
+                !is_string($event['completion_hook']??null)||$event['completion_hook']!=='elementor/frontend/get_builder_content')return null;
+            $parent=$event['parent_sequence']??null;$parent_id=$event['parent_document_id']??null;
+            if($parent===null){
+                if($parent_id!==null||$event['depth']!==0||$event['invocation_kind']!=='root_document_render')return null;
+            }else{
+                if(!is_int($parent)||!isset($seen[$parent])||!is_int($parent_id)||$parent_id!==$seen[$parent]['document_id']||
+                    $event['depth']!==$seen[$parent]['depth']+1||$event['invocation_kind']!=='nested_document_render')return null;
+            }
+            $post_type=$event['document_post_type']??null;$template_type=$event['template_type']??null;
+            if(($post_type!==null&&(!is_string($post_type)||strlen($post_type)>80))||
+                ($template_type!==null&&(!is_string($template_type)||strlen($template_type)>80)))return null;
+            $clean=['sequence'=>$event['sequence'],'document_id'=>$event['document_id'],
+                'document_post_type'=>$post_type,'template_type'=>$template_type,
+                'parent_sequence'=>$parent,'parent_document_id'=>$parent_id,'depth'=>$event['depth'],
+                'invocation_kind'=>$event['invocation_kind'],'excerpt'=>$event['excerpt'],
+                'language'=>is_string($event['language']??null)?$event['language']:null,
+                'route_sha256'=>is_string($event['route_sha256']??null)?$event['route_sha256']:null,
+                'started_at'=>$event['started_at'],'runtime_method'=>$event['runtime_method'],
+                'completion_hook'=>$event['completion_hook'],'state'=>$event['state'],
+                'builder_content_pipeline_completed'=>$event['builder_content_pipeline_completed'],
+                'dom_match'=>'not_observed','php_callsite'=>'not_exposed_by_native_hook','authorizing'=>false];
+            if($clean['language']!==null&&!preg_match('/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8}){0,5}$/D',$clean['language']))return null;
+            if($clean['route_sha256']!==null&&!preg_match('/^[a-f0-9]{64}$/D',$clean['route_sha256']))return null;
+            if($event['state']==='builder_content_pipeline_completed'){
+                if(!is_string($event['completed_at']??null)||strtotime($event['completed_at'])===false||
+                    !is_bool($event['with_css']??null))return null;
+                $clean['completed_at']=$event['completed_at'];$clean['with_css']=$event['with_css'];
+                if(!in_array($event['document_id'],$rendered,true))$rendered[]=$event['document_id'];
+            }else $unclosed[]=$event['sequence'];
+            $events[]=$clean;$seen[$event['sequence']]=$clean;$previous=$event['sequence'];
+        }
+        $claimed_unclosed=$raw['unclosed_sequences'];
+        if($claimed_unclosed!==$unclosed||$raw['rendered_documents']!==$rendered||
+            $raw['trace_complete']!==(!$raw['overflow']&&!$unclosed&&$raw['stack_depth']===0))return null;
+        return ['state'=>'present','evidence'=>[
+            'contract'=>$raw['contract'],'request_id_sha256'=>$raw['request_id_sha256'],'route_sha256'=>$raw['route_sha256'],
+            'language'=>$language,'events'=>$events,'event_count'=>count($events),
+            'unclosed_sequences'=>$unclosed,'stack_depth'=>$raw['stack_depth'],'overflow'=>$raw['overflow'],
+            'trace_complete'=>$raw['trace_complete'],'rendered_documents'=>$rendered,
+            'php_callsite_verified'=>false,'dom_correlation_verified'=>false,
+            'coverage_complete'=>false,'absence_proven'=>false,'authorizing'=>false]];
+    }
+
+    private static function align_runtime_trace(array $source,array $dom):array {
+        if(($source['state']??null)==='absent'&&($dom['state']??null)==='absent')
+            return ['status'=>'not_observed','receipt_bound'=>false,'trace_complete'=>false];
+        if(($source['state']??null)!=='present'||($dom['state']??null)!=='present')
+            return ['status'=>'missing_or_invalid_copy','receipt_bound'=>false,'trace_complete'=>false];
+        $bound=$source['evidence']===$dom['evidence'];
+        return ['status'=>$bound?($source['evidence']['trace_complete']?'request_bound_complete':'request_bound_incomplete'):'source_dom_mismatch',
+            'receipt_bound'=>$bound,'trace_complete'=>$bound&&$source['evidence']['trace_complete']===true,
+            'event_count'=>$bound?$source['evidence']['event_count']:0];
+    }
+
     private static function normalize_raw_html($raw,array $checks):?array {
         if(!is_array($raw)||($raw['contract']??null)!=='mad4b.raw-html-observation.v1'||
             !is_bool($raw['available']??null)||!is_bool($raw['complete']??null))return null;
@@ -472,6 +558,21 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 }
                 $bound=$markers[0]['state']==='present'&&$markers[0]===$markers[1];
                 $result['response_freshness']=['receipt_bound'=>$bound]+($bound?$markers[0]['evidence']:[]);
+            }
+
+            if(array_key_exists('runtime_trace_source',$raw)||array_key_exists('runtime_trace_dom',$raw)||array_key_exists('runtime_trace_alignment',$raw)){
+                $runtime_source=self::normalize_runtime_trace_marker($raw['runtime_trace_source']??null);
+                $runtime_dom=self::normalize_runtime_trace_marker($raw['runtime_trace_dom']??null);
+                if($runtime_source===null||$runtime_dom===null)return null;
+                $runtime_alignment=self::align_runtime_trace($runtime_source,$runtime_dom);
+                $claimed=$raw['runtime_trace_alignment']??null;
+                if(!is_array($claimed)||($claimed['status']??null)!==$runtime_alignment['status']||
+                    ($claimed['receipt_bound']??null)!==$runtime_alignment['receipt_bound']||
+                    ($claimed['trace_complete']??null)!==$runtime_alignment['trace_complete']||
+                    (($claimed['event_count']??0)!==($runtime_alignment['event_count']??0)))return null;
+                $result['runtime_trace_source']=$runtime_source;
+                $result['runtime_trace_dom']=$runtime_dom;
+                $result['runtime_trace_alignment']=$runtime_alignment;
             }
 
             if(array_key_exists('native_source',$raw)||array_key_exists('native_dom',$raw)||array_key_exists('location_alignment',$raw)){
