@@ -224,12 +224,37 @@ REGEX;
                 if(is_string($current)){
                     if(strlen($current)>262144){$sources['oversized_value']=true;continue;}
                     if(!preg_match('/(?:elementor-template|get_builder_content|do_shortcode)/i',$current))continue;
-                    $parsed=MAD4B_SCP_Resource_Dependencies::parse_direct_template_invocations($current);
+                    $hasPhpTag=(bool)preg_match('/<\\?(?:php|=)?/i',$current);
+                    $parseSource=$hasPhpTag?$current:"<?php\\n".$current;
+                    $parsed=MAD4B_SCP_Resource_Dependencies::parse_direct_template_invocations($parseSource);
                     $hash=hash('sha256',$current);
-                    foreach($parsed['invocations'] as $row)$sources['literal'][]=$row+[
-                        'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
-                    foreach($parsed['dynamic_invocations'] as $row)$sources['dynamic'][]=$row+[
-                        'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                    $seenShortcodes=[];
+                    foreach($parsed['invocations'] as $row){
+                        if(!$hasPhpTag)$row['line']=max(1,(int)$row['line']-1);
+                        if(strpos((string)$row['method'],'do_shortcode')===0)$seenShortcodes[(string)$row['template_id']]=true;
+                        $sources['literal'][]=$row+['storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                    }
+                    foreach($parsed['dynamic_invocations'] as $row){
+                        if(!$hasPhpTag)$row['line']=max(1,(int)$row['line']-1);
+                        $sources['dynamic'][]=$row+['storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                    }
+                    $shortcodePattern='~(?<!\\\\[)\\[elementor-template\\s+id\\s*=\\s*(?:"([1-9][0-9]*)"|\\'([1-9][0-9]*)\\'|([1-9][0-9]*))(?:\\s+css\\s*=\\s*(?:"(?:true|false|1|0)"|\\'(?:true|false|1|0)\\'|(?:true|false|1|0)))?\\s*/?\\](?!\\])~i';
+                    $matched=preg_match_all($shortcodePattern,$current,$shortcodes,PREG_SET_ORDER|PREG_OFFSET_CAPTURE);
+                    if($matched){
+                        foreach($shortcodes as $index=>$match){
+                            $id=$match[1][0]?:($match[2][0]?:($match[3][0]??''));
+                            if($id===''||isset($seenShortcodes[$id]))continue;
+                            $offset=(int)$match[0][1];
+                            $sources['literal'][]=['method'=>'literal_elementor_template_shortcode',
+                                'line'=>substr_count(substr($current,0,$offset),"\\n")+1,'ordinal'=>$index+1,
+                                'argument_state'=>'literal_shortcode_template_id','template_id'=>(int)$id,
+                                'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                        }
+                    }elseif(strpos($current,'[elementor-template')!==false){
+                        $sources['dynamic'][]=['method'=>'literal_elementor_template_shortcode',
+                            'line'=>1,'ordinal'=>1,'argument_state'=>'unsupported_or_dynamic_shortcode_attributes',
+                            'template_id'=>null,'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                    }
                     if(!$parsed['parse_complete'])$sources['parse_incomplete']=true;
                 }elseif(is_array($current)){
                     foreach($current as $key=>$child)$pending[]=[$child,$depth+1,$path.'.'.(string)$key];
