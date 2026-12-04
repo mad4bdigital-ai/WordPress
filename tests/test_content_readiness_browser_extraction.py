@@ -87,4 +87,16 @@ class Extraction(unittest.TestCase):
         self.assertEqual(remove_approved_integrations(reconstruct(facade,bodies)),original)
         modified=bodies[:];modified[0]+='    // changed bytes\n'
         self.assertNotEqual(reconstruct(facade,modified),original)
+    def test_approved_integrations_are_exact_and_required(self):
+        # The historical baseline is never silently advanced.
+        self.assertEqual(len(APPROVED_CHANGES), 6)
+        for current, baseline in APPROVED_CHANGES:
+            self.assertNotEqual(current, baseline)
+            with self.assertRaises(AssertionError):
+                remove_approved_integrations('')
+        # Unexpected bytes cannot be normalized away by the allowlist.
+        sample=''.join(current for current, _ in APPROVED_CHANGES)
+        expected=''.join(baseline for _, baseline in APPROVED_CHANGES)
+        self.assertEqual(remove_approved_integrations(sample), expected)
+        self.assertEqual(remove_approved_integrations(sample+'UNREVIEWED'), expected+'UNREVIEWED')
 if __name__=='__main__':unittest.main()
