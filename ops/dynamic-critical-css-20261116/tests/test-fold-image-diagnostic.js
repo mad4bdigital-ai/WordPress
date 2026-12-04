@@ -67,8 +67,17 @@ async function checkBrowser() {
    footer { margin-top:1550px; background-image: url('${url('footer.webp')}'); height:200px }
    footer::before { content:''; background-image:url('${url('pseudo.webp')}'); }
    aside { display:none; background-image:url('${url('hidden.webp')}'); }
-  </style><h1>Visible headline</h1><div class="shared"></div><aside></aside>
-  <footer><div class="shared"></div>Footer</footer>`, {waitUntil:'domcontentloaded'});
+  </style><h1>Visible headline</h1><div class="shared"></div><div class="visible-mixed" style="height:15px"></div><aside></aside>
+  <footer><div class="shared"></div>Footer
+   <div class="jet-listing-grid__item" style="visibility:hidden">
+    <style>
+     .owned-card {background-image:url('${url('owned.webp')}');height:80px}
+     .mixed-card, .visible-mixed {background-image:url('${url('mixed.webp')}')}
+     .owned-card {background-image:none!important}
+    </style>
+    <div class="owned-card mixed-card"></div>
+   </div>
+  </footer>`, {waitUntil:'domcontentloaded'});
   const audit = await page.evaluate(inspectFold);
   const regions = Object.fromEntries(audit.positions);
   assert.equal(regions[hero], 'protected');
@@ -76,6 +85,8 @@ async function checkBrowser() {
   assert.equal(regions[url('hidden.webp')], 'protected');
   assert.equal(regions[url('pseudo.webp')], 'protected');
   assert.equal(regions[url('footer.webp')], 'below');
+  assert.equal(regions[url('owned.webp')], 'below');
+  assert.equal(regions[url('mixed.webp')], 'protected');
   const headline = audit.text.find(row => row.content === 'Visible headline');
   assert(headline?.font.includes('Arial') && headline.ready === true);
   assert(!audit.text.some(row => row.content === 'Footer'));
