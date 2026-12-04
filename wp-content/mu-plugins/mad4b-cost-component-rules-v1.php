@@ -78,7 +78,13 @@ final class MAD4B_Cost_Component_Rules_V1 {
   if($m['repeater_field']==='')return [['row_key'=>null,'amount'=>$read($m['amount_field']),
     'currency'=>$m['currency_field']!==''?$read($m['currency_field']):$m['currency'],
     'basis'=>$m['basis_field']!==''?$read($m['basis_field']):$m['basis'],
-    'cost_role'=>!empty($m['field_map']['cost_role']['path'])?$read($m['field_map']['cost_role']['path']):null]];
+    'cost_role'=>!empty($m['field_map']['cost_role']['path'])?$read($m['field_map']['cost_role']['path']):null,
+    'document_ref'=>!empty($m['field_map']['document_ref']['path'])?$read($m['field_map']['document_ref']['path']):null,
+    'document_sha256'=>!empty($m['field_map']['document_sha256']['path'])?$read($m['field_map']['document_sha256']['path']):null,
+    'supplier_ref'=>!empty($m['field_map']['supplier_ref']['path'])?$read($m['field_map']['supplier_ref']['path']):null,
+    'valid_from'=>!empty($m['field_map']['valid_from']['path'])?$read($m['field_map']['valid_from']['path']):null,
+    'valid_to'=>!empty($m['field_map']['valid_to']['path'])?$read($m['field_map']['valid_to']['path']):null,
+    'service_date'=>!empty($m['field_map']['service_date']['path'])?$read($m['field_map']['service_date']['path']):null]];
   if(!is_array($raw)||!$raw||count($raw)>100)return [['row_key'=>null,'amount'=>null,'currency'=>null,'basis'=>null,'issue'=>'repeater_missing_or_limit']];
   $out=[];$seen=[];
   foreach($raw as $i=>$row){
@@ -90,7 +96,13 @@ final class MAD4B_Cost_Component_Rules_V1 {
    $out[]=['row_key'=>(string)$k,'amount'=>$row[$m['amount_field']]??null,
     'currency'=>$m['currency_field']!==''?($row[$m['currency_field']]??null):$m['currency'],
     'basis'=>$m['basis_field']!==''?($row[$m['basis_field']]??null):$m['basis'],
-    'cost_role'=>!empty($m['field_map']['cost_role']['path'])?($row[$m['field_map']['cost_role']['path']]??null):null];
+    'cost_role'=>!empty($m['field_map']['cost_role']['path'])?($row[$m['field_map']['cost_role']['path']]??null):null,
+    'document_ref'=>!empty($m['field_map']['document_ref']['path'])?($row[$m['field_map']['document_ref']['path']]??null):null,
+    'document_sha256'=>!empty($m['field_map']['document_sha256']['path'])?($row[$m['field_map']['document_sha256']['path']]??null):null,
+    'supplier_ref'=>!empty($m['field_map']['supplier_ref']['path'])?($row[$m['field_map']['supplier_ref']['path']]??null):null,
+    'valid_from'=>!empty($m['field_map']['valid_from']['path'])?($row[$m['field_map']['valid_from']['path']]??null):null,
+    'valid_to'=>!empty($m['field_map']['valid_to']['path'])?($row[$m['field_map']['valid_to']['path']]??null):null,
+    'service_date'=>!empty($m['field_map']['service_date']['path'])?($row[$m['field_map']['service_date']['path']]??null):null];
   }
   return $out;
  }
