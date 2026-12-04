@@ -56,5 +56,45 @@ if ($snapshot['php_callsite_verified'] || $snapshot['dom_correlation_verified'] 
 if (strpos(json_encode($snapshot), 'secret=not-stored') !== false) {
     throw new RuntimeException('request query data leaked');
 }
+require __DIR__ . '/../includes/class-mad4b-scp-presentation-browser-evidence.php';
+$correlator = new ReflectionMethod('MAD4B_SCP_Presentation_Browser_Evidence_V1', 'runtime_document_trace_evidence');
+$correlator->setAccessible(true);
+$traceEvidence = array(
+    'contract' => 'mad4b.elementor-runtime-document-trace.v1',
+    'request_id_sha256' => str_repeat('c', 64),
+    'route_sha256' => hash('sha256', '/en/tours/example/'),
+    'language' => 'en',
+    'trace_complete' => true,
+    'rendered_documents' => array(12),
+    'events' => array(array(
+        'sequence' => 1, 'document_id' => 12, 'parent_sequence' => null,
+        'parent_document_id' => null, 'depth' => 0,
+        'invocation_kind' => 'root_document_render',
+        'state' => 'builder_content_pipeline_completed',
+        'builder_content_pipeline_completed' => true,
+        'started_at' => '2026-12-04T20:00:00Z', 'completed_at' => '2026-12-04T20:00:01Z',
+        'runtime_method' => 'elementor/frontend/before_get_builder_content',
+        'completion_hook' => 'elementor/frontend/get_builder_content'
+    ))
+);
+$browserRow = array('raw_html' => array(
+    'available' => true,
+    'runtime_trace_alignment' => array('status' => 'request_bound_complete', 'receipt_bound' => true, 'trace_complete' => true),
+    'runtime_trace_source' => array('state' => 'present', 'evidence' => $traceEvidence),
+    'runtime_trace_dom' => array('state' => 'present', 'evidence' => $traceEvidence)
+));
+$bound = $correlator->invoke(null, $browserRow, 12, 'https://fixture.example.test/en/tours/example/', 'en');
+if (!$bound['verified'] || count($bound['events']) !== 1 || $bound['events'][0]['sequence'] !== 1) {
+    throw new RuntimeException('runtime trace did not bind to the exact route and language');
+}
+$wrongRoute = $correlator->invoke(null, $browserRow, 12, 'https://fixture.example.test/fr/tours/example/', 'en');
+if ($wrongRoute['verified']) throw new RuntimeException('runtime trace accepted a different route');
+$wrongLanguage = $correlator->invoke(null, $browserRow, 12, 'https://fixture.example.test/en/tours/example/', 'fr');
+if ($wrongLanguage['verified']) throw new RuntimeException('runtime trace accepted a different language');
+$incompleteRow = $browserRow;
+$incompleteRow['raw_html']['runtime_trace_alignment']['status'] = 'request_bound_incomplete';
+if ($correlator->invoke(null, $incompleteRow, 12, 'https://fixture.example.test/en/tours/example/', 'en')['verified']) {
+    throw new RuntimeException('incomplete trace authorized a runtime correlation');
+}
 echo "elementor-runtime-trace-contract: PASS (nested lifecycle, ordering, bounded claims, URL privacy)\n";
 }
