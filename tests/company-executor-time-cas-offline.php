@@ -117,6 +117,12 @@ class MAD4B_Cache_Lifecycle_V1 {
 class FakeDB{
  public $last_error='';
  private $savepoints=[];
+ private $errors_suppressed=false;
+ public function suppress_errors($suppress=true){
+  $previous=$this->errors_suppressed;
+  $this->errors_suppressed=(bool)$suppress;
+  return $previous;
+ }
  public $posts='wp_posts',$postmeta='wp_postmeta',$term_relationships='wp_term_relationships',$term_taxonomy='wp_term_taxonomy',$terms='wp_terms',$options='wp_options';
  public function prepare($sql,...$args){return ['sql'=>$sql,'args'=>$args];}
  public function get_row($query,$mode=null){
