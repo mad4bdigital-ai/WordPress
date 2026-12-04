@@ -2,7 +2,7 @@
 /*
 Plugin Name: MAD4B Distribution - Catalog Feed Studio
 Description: Company-ready catalog mapping for tours, destinations, CPTs, JetEngine, WPML and MAD4B distribution channels.
-Version: 2.6.2
+ * Version: 2.6.2
 Author: MAD4B Digital AI
 */
 
