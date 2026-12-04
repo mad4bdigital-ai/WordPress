@@ -238,7 +238,9 @@ REGEX;
                         if(!$hasPhpTag)$row['line']=max(1,(int)$row['line']-1);
                         $sources['dynamic'][]=$row+['storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
                     }
-                    $shortcodePattern='~(?<!\\\\[)\\[elementor-template\\s+id\\s*=\\s*(?:"([1-9][0-9]*)"|\\'([1-9][0-9]*)\\'|([1-9][0-9]*))(?:\\s+css\\s*=\\s*(?:"(?:true|false|1|0)"|\\'(?:true|false|1|0)\\'|(?:true|false|1|0)))?\\s*/?\\](?!\\])~i';
+                    $shortcodePattern = <<<'REGEX'
+~(?<!\\[)\[elementor-template\s+id\s*=\s*(?:"([1-9][0-9]*)"|'([1-9][0-9]*)'|([1-9][0-9]*))(?:\s+css\s*=\s*(?:"(?:true|false|1|0)"|'(?:true|false|1|0)'|(?:true|false|1|0)))?\s*/?\](?!\])~i
+REGEX;
                     $matched=preg_match_all($shortcodePattern,$current,$shortcodes,PREG_SET_ORDER|PREG_OFFSET_CAPTURE);
                     if($matched){
                         foreach($shortcodes as $index=>$match){
