@@ -42,8 +42,8 @@ def assemble(directory, device, contract, widths, viewport_plan=None):
                           env={**os.environ,'MAD4B_OUTPUT':str(directory)})
 
 
-def qualify(directory):
-    return subprocess.run(['node',str(TOOLS/'candidate-qualification.js'),str(directory),HOST,str(directory)],
+def qualify(directory, *args):
+    return subprocess.run(['node',str(TOOLS/'candidate-qualification.js'),*args,str(directory),HOST,str(directory)],
                           text=True,capture_output=True,check=False)
 
 
@@ -72,6 +72,10 @@ def check_qualification(directory, device):
     record=json.loads(qualified_bytes)
     assert record['status']=='qualified' and record['device']==device
     assert record['candidates_sha256']==hashlib.sha256(manifest).hexdigest()
+    check=qualify(directory,'--check')
+    assert check.returncode==0,check.stderr
+    assert check.stdout.split()==[device,hashlib.sha256(qualified_bytes).hexdigest(),'en']
+    assert receipt_file.read_bytes()==qualified_bytes
     if device=='desktop':
         assert record['viewport_plan_sha256']==json.loads(manifest)['viewport_plan']['sha256']
     failed=qa()
@@ -81,8 +85,9 @@ def check_qualification(directory, device):
     bundle=directory/CSS
     bundle_bytes=bundle.read_bytes()
     bundle.write_bytes(bundle_bytes+b' ')
-    drift=qualify(directory)
-    assert drift.returncode!=0 and 'CCSS_NATIVE_SOURCE_DRIFT' in drift.stderr
+    for args in ((),('--check',)):
+        drift=qualify(directory,*args)
+        assert drift.returncode!=0 and 'CCSS_NATIVE_SOURCE_DRIFT' in drift.stderr
     assert receipt_file.read_bytes()==qualified_bytes
     bundle.write_bytes(bundle_bytes)
 

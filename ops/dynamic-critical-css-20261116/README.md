@@ -1,5 +1,21 @@
 # MAD4B dual-site dynamic Critical CSS certification
 
+### Repeat QA for a saved qualification
+
+Run from the operations directory with a job ID from the site's reports.
+
+```sh
+bash run-site.sh wayfa qa-resume <qualified-job-id>
+```
+
+The runner checks the exact candidate and current native CSS bundle before and
+after browser QA. For desktop it also compares the current Elementor Kit
+breakpoints with the saved plan. A new `qa-resume.*` directory holds the
+attempt, including any partial results. The input job stays read-only.
+Exit code 75 indicates a deferred browser slot. A recorded attempt can have
+quality holds. This mode produces diagnostic evidence only.
+
+
 Both companies have the native option mad4b_perf_critical_css_v1=on.
 An option does not represent public admission: a changed LiteSpeed CSS SHA,
 Elementor source or source CSS epoch may invalidate earlier evidence.

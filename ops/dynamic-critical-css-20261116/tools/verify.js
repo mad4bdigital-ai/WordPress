@@ -3,17 +3,18 @@ const fs=require('fs'),path=require('path');
 const {readQualified}=require('./candidate-qualification');
 const SITE=process.env.MAD4B_SOURCE_SITE||'https://tours.dev.mad4b.com';
 const OUT=process.env.MAD4B_OUTPUT||'/out';
+const QUALIFIED=process.env.MAD4B_QUALIFIED_DIR||OUT;
 const languages=(process.env.MAD4B_QA_LANGS||'en,es').split(',');
 if(languages.some(x=>!/^[a-z]{2}$/.test(x)))throw Error('INVALID_WPML_LANGUAGE_SELECTION');
 const DEVICE=process.env.MAD4B_CSS_DEVICE||'mobile';
 if(!['mobile','desktop'].includes(DEVICE))throw Error('INVALID_CRITICAL_CSS_DEVICE');
 const DESKTOP=DEVICE==='desktop';
 const {inventory:ITEM,qualificationSha}=readQualified(
- OUT,process.env.MAD4B_CANDIDATES_FILE||'candidates.json',new URL(SITE).host,DEVICE
+ QUALIFIED,process.env.MAD4B_CANDIDATES_FILE||'candidates.json',new URL(SITE).host,DEVICE
 );
 const {chromium}=require('playwright');
 const {readPlan,sameWidths}=require('./desktop-breakpoint-plan');
-const viewportPlan=DESKTOP?readPlan(OUT,new URL(SITE).host):null;
+const viewportPlan=DESKTOP?readPlan(QUALIFIED,new URL(SITE).host):null;
 const DESKTOP_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
 const desktopContext=width=>({viewport:{width,height:900},deviceScaleFactor:1,isMobile:false,hasTouch:false,userAgent:DESKTOP_UA});
 const requestedWidths=(process.env.MAD4B_QA_WIDTHS||(DESKTOP?viewportPlan.widths.join(','):'320,390,414')).split(',').map(Number);
@@ -55,7 +56,7 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
  let rewritten=false,errors=[],failedCss=[];
  page.on('pageerror',e=>errors.push(e.message.slice(0,180)));
  page.on('requestfailed',r=>{if(r.url().includes('.css'))failedCss.push(r.url().slice(-180))});
- const cssText=fs.readFileSync(path.join(OUT,candidate.critical_file),'utf8');
+ const cssText=fs.readFileSync(path.join(QUALIFIED,candidate.critical_file),'utf8');
  await page.route(SITE+candidate.route,async route=>{
   let html=frozenHtml;
   if(!html){const response=await route.fetch({timeout:40000});html=await response.text();}

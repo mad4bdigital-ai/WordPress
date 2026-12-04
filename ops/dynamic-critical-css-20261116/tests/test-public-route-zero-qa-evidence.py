@@ -22,9 +22,18 @@ for reason,html,currency in [('source_html_drift','<html>old stylesheet</html>',
   subprocess.run(['node',str(D/'tools/candidate-qualification.js'),td,HOST,td],check=True,capture_output=True)
   qualified=(p/'qualification.json').read_bytes()
   env={**os.environ,'NODE_PATH':str(p),'MAD4B_OUTPUT':str(p),'MAD4B_QA_LANGS':'en','MAD4B_SOURCE_SITE':'https://example.test','MOCK_HTML':html,'MOCK_CLOSED':str(p/'closed.log')}
+  output=p
+  original=p/'verification.json'
+  if reason=='source_html_drift':
+   output=p/'next-attempt'
+   output.mkdir()
+   original.write_text('prior QA attempt')
+   env.update(MAD4B_QUALIFIED_DIR=str(p),MAD4B_OUTPUT=str(output))
   proc=subprocess.run(['node',str(D/'tools/verify.js')],env=env,capture_output=True,text=True,timeout=12)
   assert proc.returncode==0,(reason,proc.stdout,proc.stderr)
-  proof=json.loads((p/'verification.json').read_text())
+  if output!=p:
+   assert original.read_text()=='prior QA attempt'
+  proof=json.loads((output/'verification.json').read_text())
   assert proof['tested']==0 and proof['results']==[],proof
   qualification_sha=hashlib.sha256(qualified).hexdigest()
   assert proof['qualification_sha256']==qualification_sha

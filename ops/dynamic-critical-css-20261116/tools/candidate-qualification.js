@@ -69,15 +69,18 @@ function readCandidates(directory, name, host) {
     return {inventory, identity};
 }
 
-function qualify(directory, host, sourceDirectory) {
-    const name = process.env.MAD4B_CANDIDATES_FILE || 'candidates.json';
-    const {inventory, identity} = readCandidates(directory, name, host);
+function assertNativeSources(inventory, sourceDirectory) {
     for (const row of inventory.candidates) {
         const source = fs.readFileSync(path.join(sourceDirectory, row.css_file));
         if (source.length !== row.source_bytes || sha(source) !== row.source_sha) {
             throw Error('CCSS_NATIVE_SOURCE_DRIFT');
         }
     }
+}
+
+function qualify(directory, name, host, sourceDirectory) {
+    const {inventory, identity} = readCandidates(directory, name, host);
+    assertNativeSources(inventory, sourceDirectory);
     const receipt = path.join(directory, receiptName);
     const pending = receipt + '.' + crypto.randomUUID() + '.tmp';
     const bytes = JSON.stringify(identity, null, 2) + '\n';
@@ -90,19 +93,28 @@ function readQualified(directory, name, host, device) {
     const bytes = fs.readFileSync(path.join(directory, receiptName));
     const receipt = JSON.parse(bytes);
     const {inventory, identity} = readCandidates(directory, name, host);
-    if (identity.device !== device
+    if ((device && identity.device !== device)
         || Object.entries(identity).some(([key, value]) => receipt[key] !== value)) {
         throw Error('CCSS_QUALIFICATION_DRIFT');
     }
-    return {inventory, qualificationSha: sha(bytes)};
+    return {inventory, device: identity.device, qualificationSha: sha(bytes)};
 }
 
 if (require.main === module) {
-    const [, , directory, host, sourceDirectory] = process.argv;
+    const args = process.argv.slice(2);
+    const check = args[0] === '--check';
+    const [directory, host, sourceDirectory] = check ? args.slice(1) : args;
     if (!directory || !host || !sourceDirectory) {
-        throw Error('Usage: node candidate-qualification.js JOB_DIRECTORY HOST NATIVE_CSS_DIRECTORY');
+        throw Error('Usage: node candidate-qualification.js [--check] JOB_DIRECTORY HOST NATIVE_CSS_DIRECTORY');
     }
-    qualify(directory, host, sourceDirectory);
+    const name = process.env.MAD4B_CANDIDATES_FILE || 'candidates.json';
+    if (check) {
+        const {inventory, device, qualificationSha} = readQualified(directory, name, host);
+        assertNativeSources(inventory, sourceDirectory);
+        console.log(device, qualificationSha, inventory.candidates.map(row => row.lang).join(','));
+    } else {
+        qualify(directory, name, host, sourceDirectory);
+    }
 }
 
 module.exports = {readQualified};

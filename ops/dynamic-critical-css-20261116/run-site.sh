@@ -39,8 +39,13 @@ case "$MODE" in
  desktop-qualify|desktop-qa|responsive-qa)
    exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "$MODE"
    ;;
+ qa-resume)
+   MAD4B_RESUME_WIDTHS="$QA_WIDTHS" MAD4B_RESUME_PRIORITY="$CSS_PRIORITY" \
+     MAD4B_RESUME_PRELOAD="$CSS_PRELOAD" MAD4B_RESUME_ADAPTIVE_MAX="$ADAPTIVE_MAX" \
+     exec bash "$TOOLS/run-qualified-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "${3:-}"
+   ;;
  mobile) ;;
- *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa, desktop-qualify or desktop-qa' >&2; exit 2;;
+ *) echo 'INVALID_MODE: allowed mobile, responsive-plan, desktop-plan, responsive-qa, desktop-qualify, desktop-qa or qa-resume' >&2; exit 2;;
 esac
 mkdir -p "$OUT/$SITE"
 exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
