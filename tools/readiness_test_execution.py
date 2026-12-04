@@ -745,7 +745,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
     'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php': ('PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection', 'Native permission contract discovery: PASS'),
     'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php': ('PASS known widget remains available without element manager', 'PASS structural element still uses native controls', 'PASS control definition exception returns explicit error'),
-    'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php': ('PASS Memcached/LSMCD passive diagnostics and staging-only ephemeral acceptance',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php': ('PASS native provider states, Memcache availability and staging-only ephemeral acceptance',),
     'wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php': ('SOURCE_CONVERGENCE_CONTENT_TYPE_ROLE: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php': ('write ability grant observation: PASS', 'unrelated grant coverage classification: PASS'),
     'tests/firecrawl-external-discovery-test.php': (
@@ -1147,6 +1147,10 @@ def self_test():
         assert not has_assertion_pass(output.replace(receipt[-1], "PASS unrelated"), path)
         assert not has_assertion_pass("FAIL: earlier assertion\n" + output, path)
         assert not has_assertion_pass("No syntax errors detected\n", path)
+    # The expanded native-owner fixture has one exact terminal receipt.
+    cache_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
+    assert has_assertion_pass("PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n", cache_fixture)
+    assert not has_assertion_pass("PASS Memcached/LSMCD passive diagnostics and staging-only ephemeral acceptance\n", cache_fixture)
     for path in ASSERTION_REQUIRED_PHP_REGRESSIONS:
         assert path in STANDALONE_PHP_REGRESSIONS
         assert command_for(path) == ["php", "-d", "zend.assertions=1", "-d", "assert.exception=1", str((ROOT / path).resolve())]
