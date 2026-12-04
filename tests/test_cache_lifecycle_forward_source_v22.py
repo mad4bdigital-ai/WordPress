@@ -40,8 +40,16 @@ class CacheForwardParity(unittest.TestCase):
                          '064334d9ccc4d2c401e17760004d79cad39a3e90')
         self.assertNotIn(b'private static function observe_option_intent_readback',historical)
         successor_ref='e4652d350323d16b00bb028a33a7cc2f7a2ef03e:'+str(REL)
-        self.assertEqual(actual_blob,'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
-        self.assertEqual(raw,subprocess.check_output(['git','show',successor_ref],cwd=ROOT))
+        prior_successor=subprocess.check_output(['git','show',successor_ref],cwd=ROOT)
+        self.assertEqual(hashlib.sha1(b'blob '+str(len(prior_successor)).encode()+b'\0'+prior_successor).hexdigest(),
+                         'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
+        # Keep the historical receipt separate from the newer owner-neutral source.
+        owner_ref='6c9832e9a95c8b6fd8751a2eabf70e23616f4567:'+str(REL)
+        self.assertEqual(actual_blob,'cfc76d16a76d11f6db53b03363c816f6e6a00ba5')
+        self.assertEqual(raw,subprocess.check_output(['git','show',owner_ref],cwd=ROOT))
+        for marker in (b'provider_delete_api_acknowledged',b'mixed_cache_owner_observations',
+                       b"'provider_receipt_verified'=>false"):
+            self.assertIn(marker,raw)
         # Observations stay private, bounded, revision-bound and non-authorizing.
         # The separate real WordPress/MariaDB/Memcached fixture exercised the
         # option-outbox phases in isolated execution receipt
