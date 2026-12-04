@@ -274,7 +274,7 @@ if (len(routes)==2 and {r['locale'] for r in routes}=={'en','es'}
                    'host':'wayfatours.com','errors':[],'candidates':rows},f)
 CACHE_PROOFS
  if [[ -s "$JOB/cache-recovery-inventory.json" ]];then
-   if python3 "$TOOLS/wayfa-home-cache-refresh.py"       "$WP/mad4b-critical-css-v1/manifest.json"       "$JOB/cache-recovery-inventory.json"       "/opt/wayfa-rebuild-20261102/stack/nginx.conf"       "/opt/mad4b-company-provisioning/ops/dynamic-critical-css-20261116"       > "$JOB/cache-recovery.log" 2>&1;then
+   if python3 "$TOOLS/wayfa-home-cache-refresh.py" --origin       "$WP/mad4b-critical-css-v1/manifest.json"       "$JOB/cache-recovery-inventory.json"       "$WP"   > "$JOB/cache-recovery.log" 2>&1;then
       if ! probe_public en,es observed > "$JOB/probe-after-cache.log" 2>&1;then
        echo "HOLD wayfa mobile cache renewed but Chromium readback failed"
        exit 0
@@ -521,11 +521,10 @@ READBACK
  fi
 fi
 # On Wayfatours only, rotate the EN/ES home FastCGI key after a fresh
-# content-addressed v1 Critical CSS certificate publishes. Browser QA
-# success alone is not sufficient: verify exact final assets are readable
-# by PHP and preserve the prior Nginx config until nginx -t passes.
+# content-addressed v1 Critical CSS certificate publishes. Verify PHP can
+# read the assets and use the native origin generation owner for EN/ES.
 if [[ "$SITE" == wayfa ]];then
- if ! python3 "$TOOLS/wayfa-home-cache-refresh.py"     "$WP/mad4b-critical-css-v1/manifest.json"     "$JOB/candidates.json"     "/opt/wayfa-rebuild-20261102/stack/nginx.conf"     "/opt/mad4b-company-provisioning/ops/dynamic-critical-css-20261116"     > "$JOB/home-cache-release.log" 2>&1;then
+ if ! python3 "$TOOLS/wayfa-home-cache-refresh.py" --origin     "$WP/mad4b-critical-css-v1/manifest.json"     "$JOB/candidates.json"     "$WP"   > "$JOB/home-cache-release.log" 2>&1;then
   echo "HOLD wayfa: certificate published; home FastCGI cache refresh pending"
   tail -4 "$JOB/home-cache-release.log"
   GATE_STATUS=pending

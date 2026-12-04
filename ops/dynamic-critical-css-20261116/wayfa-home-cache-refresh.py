@@ -7,7 +7,7 @@ existing inode with a guarded locked file descriptor and immediate nginx -t.
 Roll back the exact original bytes on any test/reload mismatch.
 Never delete cache files or alter sensitive WooCommerce route keys.
 """
-import fcntl,hashlib,json,os,re,stat,subprocess,sys
+import fcntl,hashlib,importlib.util,json,os,re,stat,subprocess,sys
 from pathlib import Path
 
 HOST='wayfatours.com'
@@ -71,7 +71,23 @@ def rewrite_home_map(source:str,revision:str):
     assert after.count('|pref-firstpaint-v1-cc-'+revision)==1
     return after,source!=after
 
+def refresh_origin(manifest_path:Path,inventory_path:Path,wp_content:Path):
+    manifest=json.loads(manifest_path.read_text())
+    inventory=json.loads(inventory_path.read_text())
+    revision=derive_manifest_epoch(manifest,inventory)
+    verify_readable_assets(manifest,inventory,wp_content)
+    preflight=Path(__file__).with_name('wayfa-home-preflight.py')
+    spec=importlib.util.spec_from_file_location('wayfa_home_preflight',preflight)
+    owner=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(owner)
+    result=owner.version_exact_paths(wp_content)
+    print('VERSIONED Wayfatours homepage cache only','revision='+revision,
+          'paths='+str(result['paths']))
+
 def main():
+    if len(sys.argv)==5 and sys.argv[1]=='--origin':
+        refresh_origin(*map(Path,sys.argv[2:]))
+        return
     if len(sys.argv)!=5:
         raise ValueError('manifest, inventory, nginx config, backup dir required')
     manifest_path,inventory_path,nginx_path,backup_path=map(Path,sys.argv[1:])
