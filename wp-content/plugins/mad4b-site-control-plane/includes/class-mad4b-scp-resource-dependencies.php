@@ -249,7 +249,7 @@ REGEX;
                     if(!is_string($raw))continue;
                     if(strlen($raw)>1048576){$out['blockers'][]='option_value_oversized';continue;}
                     $out['bytes_scanned']+=strlen($raw);$out['rows_scanned']++;
-                    $decoded=function_exists('maybe_unserialize')?maybe_unserialize($raw):$raw;
+                    $decoded=(function_exists('is_serialized')&&is_serialized($raw))?@unserialize($raw,['allowed_classes'=>false]):$raw;
                     $scanValue($decoded,'option:'.$name,'option');
                 }
             }
@@ -285,7 +285,7 @@ REGEX;
                     if($id<1||!is_string($raw))continue;
                     if(strlen($raw)>1048576){$out['blockers'][]='postmeta_value_oversized';continue;}
                     $out['bytes_scanned']+=strlen($raw);$out['rows_scanned']++;
-                    $decoded=function_exists('maybe_unserialize')?maybe_unserialize($raw):$raw;
+                    $decoded=(function_exists('is_serialized')&&is_serialized($raw))?@unserialize($raw,['allowed_classes'=>false]):$raw;
                     $scanValue($decoded,'postmeta:'.$id.':'.$key,'postmeta');
                 }
             }
