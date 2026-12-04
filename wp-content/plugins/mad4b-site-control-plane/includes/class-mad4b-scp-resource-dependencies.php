@@ -202,6 +202,107 @@ REGEX;
         return $out;
     }
 
+    /**
+     * Read-only discovery of template render calls stored in WordPress data.
+     * Values are never returned; only source identities, hashes and parsed
+     * literal/dynamic references leave this method. Bounded queries fail partial.
+     */
+    public static function persisted_template_invocation_inventory(): array {
+        global $wpdb;
+        $out=['contract'=>'mad4b.persisted-template-invocations.v1','state'=>'UNRESOLVED',
+            'complete'=>false,'authorizing'=>false,'rows_scanned'=>0,'bytes_scanned'=>0,
+            'invocations'=>[],'dynamic_invocations'=>[],'blockers'=>[],
+            'unscanned_surfaces'=>['third_party_custom_tables','external_snippet_services','runtime_generated_values']];
+        if(!is_object($wpdb)||!isset($wpdb->options,$wpdb->posts,$wpdb->postmeta))
+            return $out+['reason'=>'wordpress_database_unavailable'];
+        $sources=[];
+        $scanValue=static function($value,string $source,string $storage)use(&$sources):void{
+            $pending=[[$value,0,'root']];$visited=0;
+            while($pending){
+                [$current,$depth,$path]=array_pop($pending);
+                if(++$visited>5000||$depth>12){$sources['budget_exceeded']=true;break;}
+                if(is_string($current)){
+                    if(strlen($current)>262144){$sources['oversized_value']=true;continue;}
+                    if(!preg_match('/(?:elementor-template|get_builder_content|do_shortcode)/i',$current))continue;
+                    $parsed=MAD4B_SCP_Resource_Dependencies::parse_direct_template_invocations($current);
+                    $hash=hash('sha256',$current);
+                    foreach($parsed['invocations'] as $row)$sources['literal'][]=$row+[
+                        'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                    foreach($parsed['dynamic_invocations'] as $row)$sources['dynamic'][]=$row+[
+                        'storage'=>$storage,'source'=>$source.':'.$path,'value_sha256'=>$hash];
+                    if(!$parsed['parse_complete'])$sources['parse_incomplete']=true;
+                }elseif(is_array($current)){
+                    foreach($current as $key=>$child)$pending[]=[$child,$depth+1,$path.'.'.(string)$key];
+                }
+            }
+        };
+        try{
+            $optionRows=$wpdb->get_results($wpdb->prepare(
+                "SELECT option_name, option_value FROM {$wpdb->options}
+                 WHERE option_name REGEXP %s ORDER BY option_name LIMIT %d",
+                '(snippet|custom.?code|elementor.*code|code.*elementor)',501),ARRAY_A);
+            if(!is_array($optionRows)||$wpdb->last_error)$out['blockers'][]='option_inventory_unavailable';
+            else{
+                if(count($optionRows)>500)$out['blockers'][]='option_inventory_truncated';
+                foreach(array_slice($optionRows,0,500) as $row){
+                    $name=(string)($row['option_name']??'');$raw=$row['option_value']??'';
+                    if(!is_string($raw))continue;
+                    if(strlen($raw)>1048576){$out['blockers'][]='option_value_oversized';continue;}
+                    $out['bytes_scanned']+=strlen($raw);$out['rows_scanned']++;
+                    $decoded=function_exists('maybe_unserialize')?maybe_unserialize($raw):$raw;
+                    $scanValue($decoded,'option:'.$name,'option');
+                }
+            }
+            $postRows=$wpdb->get_results($wpdb->prepare(
+                "SELECT ID, post_type, post_content FROM {$wpdb->posts}
+                 WHERE post_status NOT IN ('trash','auto-draft')
+                   AND (post_type REGEXP %s OR post_content LIKE %s)
+                 ORDER BY ID LIMIT %d",
+                '(snippet|code)', '%elementor-template%',1001),ARRAY_A);
+            if(!is_array($postRows)||$wpdb->last_error)$out['blockers'][]='post_content_inventory_unavailable';
+            else{
+                if(count($postRows)>1000)$out['blockers'][]='post_content_inventory_truncated';
+                foreach(array_slice($postRows,0,1000) as $row){
+                    $id=(int)($row['ID']??0);$raw=$row['post_content']??'';
+                    if($id<1||!is_string($raw))continue;
+                    if(strlen($raw)>1048576){$out['blockers'][]='post_content_oversized';continue;}
+                    $out['bytes_scanned']+=strlen($raw);$out['rows_scanned']++;
+                    $scanValue($raw,'post:'.$id.':'.(string)($row['post_type']??''),'post_content');
+                }
+            }
+            $metaRows=$wpdb->get_results($wpdb->prepare(
+                "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta}
+                 WHERE meta_key REGEXP %s
+                    OR meta_value LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s
+                 ORDER BY meta_id LIMIT %d",
+                '(snippet|custom.?code|elementor.*code|code.*elementor)',
+                '%get_builder_content%','%do_shortcode%','%elementor-template%',1001),ARRAY_A);
+            if(!is_array($metaRows)||$wpdb->last_error)$out['blockers'][]='postmeta_inventory_unavailable';
+            else{
+                if(count($metaRows)>1000)$out['blockers'][]='postmeta_inventory_truncated';
+                foreach(array_slice($metaRows,0,1000) as $row){
+                    $id=(int)($row['post_id']??0);$key=(string)($row['meta_key']??'');$raw=$row['meta_value']??'';
+                    if($id<1||!is_string($raw))continue;
+                    if(strlen($raw)>1048576){$out['blockers'][]='postmeta_value_oversized';continue;}
+                    $out['bytes_scanned']+=strlen($raw);$out['rows_scanned']++;
+                    $decoded=function_exists('maybe_unserialize')?maybe_unserialize($raw):$raw;
+                    $scanValue($decoded,'postmeta:'.$id.':'.$key,'postmeta');
+                }
+            }
+        }catch(Throwable $e){$out['blockers'][]='persisted_source_scan_failed';}
+        if(!empty($sources['budget_exceeded']))$out['blockers'][]='nested_value_budget_exceeded';
+        if(!empty($sources['oversized_value']))$out['blockers'][]='nested_value_oversized';
+        if(!empty($sources['parse_incomplete']))$out['blockers'][]='persisted_source_parse_incomplete';
+        $literal=$sources['literal']??[];$dynamic=$sources['dynamic']??[];
+        usort($literal,static fn($a,$b)=>strcmp($a['source'],$b['source'])?:($a['line']<=>$b['line'])?:($a['ordinal']<=>$b['ordinal']));
+        usort($dynamic,static fn($a,$b)=>strcmp($a['source'],$b['source'])?:($a['line']<=>$b['line'])?:($a['ordinal']<=>$b['ordinal']));
+        $out['invocations']=$literal;$out['dynamic_invocations']=$dynamic;
+        $out['literal_invocation_count']=count($literal);$out['dynamic_invocation_count']=count($dynamic);
+        $out['state']=$out['blockers']?'PARTIAL_PERSISTED_SOURCE_SCAN':($dynamic?'PERSISTED_CALLS_SCANNED_WITH_DYNAMIC_GAPS':'PERSISTED_CALLS_SCANNED');
+        $out['snapshot_sha256']=hash('sha256',serialize([$literal,$dynamic,$out['rows_scanned'],$out['bytes_scanned'],$out['blockers']]));
+        return $out;
+    }
+
     /** Walk saved nested content, without treating arbitrary attributes,
      * dynamic binding payloads or presentation classes as shortcode controls. */
     private static function nested_shortcode_edges(array &$edges,$from,array $settings,string $path,array $skip=[],int $depth=0):void {
@@ -1100,6 +1201,24 @@ REGEX;
             $signals['php_direct_invocation_literal_count']=$directInvocationInventory['literal_invocation_count'];
             $signals['php_direct_invocation_dynamic_count']=$directInvocationInventory['dynamic_invocation_count'];
         }
+        $persistedInvocationInventory=null;
+        if(($input['include_direct_invocations']??false)===true){
+            $persistedInvocationInventory=self::persisted_template_invocation_inventory();
+            $coverage['persisted_template_invocation_sources']=$persistedInvocationInventory['state'];
+            foreach($persistedInvocationInventory['invocations'] as $invocation){
+                $identity=hash('sha256',serialize([$invocation['storage'],$invocation['source'],$invocation['line'],$invocation['ordinal'],$invocation['method'],$invocation['template_id'],$invocation['value_sha256']]));
+                $sourceKey='database_direct_invocation:'.$identity;
+                $nodes[$sourceKey]=['id'=>$identity,'family'=>'database_direct_invocation',
+                    'slug'=>$invocation['source'].':'.$invocation['line'],'subtype'=>$invocation['method'],
+                    'definition_sha256'=>$invocation['value_sha256'],'source_path'=>$invocation['source'],
+                    'source_line'=>$invocation['line'],'source_ordinal'=>$invocation['ordinal'],
+                    'storage'=>$invocation['storage'],'argument_state'=>$invocation['argument_state']];
+                self::edge($edges,$sourceKey,'elementor_template','id',$invocation['template_id'],
+                    $invocation['source'].':'.$invocation['line'],'persisted_template_render_invocation');
+            }
+            $signals['database_direct_invocation_literal_count']=$persistedInvocationInventory['literal_invocation_count'];
+            $signals['database_direct_invocation_dynamic_count']=$persistedInvocationInventory['dynamic_invocation_count'];
+        }
 		if ( function_exists( 'jet_engine' ) ) {
 			$j = jet_engine();
 			foreach ( array( 'post_type'=>'cpt', 'taxonomy'=>'taxonomies', 'meta_box'=>'meta_boxes', 'options_page'=>'options_pages', 'relation'=>'relations' ) as $family=>$prop ) {
@@ -1292,6 +1411,19 @@ REGEX;
             ];
             $result['direct_invocation_dynamic_sites']=$directInvocationInventory['dynamic_invocations'];
             if(true===($input['include_diagnostics']??false))$result['direct_invocation_candidates']=$directInvocationInventory['invocations'];
+        }
+        if($persistedInvocationInventory!==null){
+            $result['persisted_invocation_source_inventory']=[
+                'state'=>$persistedInvocationInventory['state'],'complete'=>false,'authorizing'=>false,
+                'rows_scanned'=>$persistedInvocationInventory['rows_scanned'],
+                'bytes_scanned'=>$persistedInvocationInventory['bytes_scanned'],
+                'literal_invocations'=>$persistedInvocationInventory['literal_invocation_count'],
+                'dynamic_invocations'=>$persistedInvocationInventory['dynamic_invocation_count'],
+                'snapshot_sha256'=>$persistedInvocationInventory['snapshot_sha256'],
+                'blockers'=>$persistedInvocationInventory['blockers'],
+                'unscanned_surfaces'=>$persistedInvocationInventory['unscanned_surfaces']];
+            $result['persisted_invocation_dynamic_sites']=$persistedInvocationInventory['dynamic_invocations'];
+            if(true===($input['include_diagnostics']??false))$result['persisted_invocation_candidates']=$persistedInvocationInventory['invocations'];
         }
 
 		if ( true === ( $input['include_diagnostics'] ?? false ) ) {
