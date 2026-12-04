@@ -93,3 +93,36 @@ try{
  assert(!projectSourceAndDOM({html:captured.html}).dom.complete);
 }finally{delete globalThis.document;}
 console.log('RAW_HTML_COMPONENT_BINDING: PASS exact definition markers and document identity');
+
+const runtimeTraceEvidence={
+ contract:'mad4b.elementor-runtime-document-trace.v1',
+ request_id_sha256:'c'.repeat(64),route_sha256:'d'.repeat(64),language:'en',
+ events:[{sequence:1,document_id:12,document_post_type:'page',template_type:null,
+  parent_sequence:null,parent_document_id:null,depth:0,invocation_kind:'root_document_render',
+  excerpt:false,language:'en',route_sha256:'d'.repeat(64),started_at:'2026-12-04T20:00:00Z',
+  runtime_method:'elementor/frontend/before_get_builder_content',
+  completion_hook:'elementor/frontend/get_builder_content',state:'builder_content_pipeline_completed',
+  builder_content_pipeline_completed:true,dom_match:'not_observed',
+  php_callsite:'not_exposed_by_native_hook',authorizing:false,with_css:false,completed_at:'2026-12-04T20:00:01Z'}],
+ event_count:1,unclosed_sequences:[],stack_depth:0,overflow:false,trace_complete:true,
+ rendered_documents:[12],php_callsite_verified:false,dom_correlation_verified:false,
+ coverage_complete:false,absence_proven:false,authorizing:false
+};
+const traceNode={tagName:'SCRIPT',getAttribute:k=>k==='type'?'application/json':null,textContent:JSON.stringify(runtimeTraceEvidence)};
+globalThis.document={
+ querySelectorAll:sel=>sel==='#mad4b-elementor-runtime-trace'?[traceNode]:sel.startsWith('#')?[]:[marked],
+ createElement:()=>({set innerHTML(v){},content:{querySelectorAll:sel=>sel==='#mad4b-elementor-runtime-trace'?[traceNode]:sel.startsWith('#')?[]:[marked]}})
+};
+try{
+ const traced=projectSourceAndDOM({html:captured.html});
+ assert.equal(traced.runtime_trace_alignment.status,'request_bound_complete');
+ assert.equal(traced.runtime_trace_alignment.event_count,1);
+ assert.equal(traced.runtime_trace_source.evidence.events[0].document_id,12);
+ const withoutDOM={...globalThis.document,querySelectorAll:sel=>sel==='#mad4b-elementor-runtime-trace'?[]:sel.startsWith('#')?[]:[marked]};
+ globalThis.document=withoutDOM;
+ const partial=projectSourceAndDOM({html:captured.html});
+ assert.equal(partial.runtime_trace_alignment.status,'missing_or_invalid_copy');
+ assert.equal(partial.runtime_trace_alignment.receipt_bound,false);
+ assert.equal(partial.runtime_trace_alignment.trace_complete,false);
+}finally{delete globalThis.document;}
+console.log('ELEMENTOR_RUNTIME_TRACE_DOM_BINDING: PASS source/DOM receipt binding and fail-closed mismatch');
