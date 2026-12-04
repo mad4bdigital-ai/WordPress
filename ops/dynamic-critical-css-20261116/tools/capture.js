@@ -11,7 +11,8 @@ const DIAG_BYPASS=process.env.MAD4B_DIAG_ORIGIN_BYPASS==='1';
 const DEVICE=process.env.MAD4B_CSS_DEVICE||'mobile';
 if(!['mobile','desktop'].includes(DEVICE))throw Error('INVALID_CRITICAL_CSS_DEVICE');
 const DESKTOP=DEVICE==='desktop';
-const DESKTOP_WIDTHS=[1024,1280,1440];
+const {readPlan,sameWidths}=require('./desktop-breakpoint-plan');
+const viewportPlan=DESKTOP?readPlan(OUT,new URL(SITE).host):null;
 const DESKTOP_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
 const desktopContext=width=>({viewport:{width,height:900},deviceScaleFactor:1,isMobile:false,hasTouch:false,userAgent:DESKTOP_UA});
 
@@ -53,9 +54,10 @@ if(ROUTE && (!/^\/[a-zA-Z0-9/_%.-]{0,345}$/.test(ROUTE)||ROUTE.includes('//')||R
 const langs = ROUTE?[ROUTE_LANG]:(process.env.MAD4B_LANGS || 'en,es').split(',').filter(x=>/^[a-z]{2}$/.test(x));
 const DEFAULT = process.env.MAD4B_DEFAULT_LANG || 'en';
 if(!/^[a-z]{2}$/.test(DEFAULT))throw Error('INVALID_WPML_DEFAULT_LOCALE');
-const enabledWidths=DESKTOP?DESKTOP_WIDTHS:[320,390,414,768];
-const widths = (process.env.MAD4B_WIDTHS || enabledWidths.join(',')).split(',').map(Number).filter(x=>enabledWidths.includes(x));
-if(DESKTOP&&(widths.length!==DESKTOP_WIDTHS.length||new Set(widths).size!==DESKTOP_WIDTHS.length))
+const enabledWidths=DESKTOP?viewportPlan.widths:[320,390,414,768];
+const requestedWidths=(process.env.MAD4B_WIDTHS || enabledWidths.join(',')).split(',').map(Number);
+const widths=DESKTOP?enabledWidths:requestedWidths.filter(x=>enabledWidths.includes(x));
+if(DESKTOP&&!sameWidths(requestedWidths,widths))
  throw Error('DESKTOP_VIEWPORT_COHORT_INCOMPLETE');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const mobileUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
@@ -73,7 +75,7 @@ function getDocHash(html) {
 async function main() {
  if(!langs.length || !widths.length)throw new Error('empty locale/width selection');
  const browser = await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});
- let output = {contract:'mad4b.'+DEVICE+'-critical.capture.v1',device:DEVICE,host:new URL(SITE).host, at:new Date().toISOString(),widths,css_negotiation_profile:DESKTOP?'chromium-desktop-webp-v1':CSS_NEGOTIATION_PROFILE,origin_cache_bypassed:DIAG_BYPASS,scenarios:[]};
+ let output = {contract:'mad4b.'+DEVICE+'-critical.capture.v1',device:DEVICE,host:new URL(SITE).host, at:new Date().toISOString(),widths,...(DESKTOP?{viewport_plan:viewportPlan}:{}),css_negotiation_profile:DESKTOP?'chromium-desktop-webp-v1':CSS_NEGOTIATION_PROFILE,origin_cache_bypassed:DIAG_BYPASS,scenarios:[]};
  for(const lang of langs) {
   const uri = ROUTE || (lang===DEFAULT?'/':'/'+lang+'/');
   for(const width of widths) {
