@@ -84,7 +84,16 @@ class AdaptiveSourceOwnership(unittest.TestCase):
    candidate=blob(expanded['reviewed_source_commit'],p)
    self.assertEqual(git_blob_sha1(historical),r['historical_blob_sha1'])
    self.assertEqual(git_blob_sha1(candidate),r['reviewed_blob_sha1'])
-   if p==discovery:
+   if p==ADAPTIVE:
+    # The checked-in source keeps the normalized blank line. The exact reviewed
+    # successor has two harmless spaces on that one blank line; accept only
+    # this precisely bounded whitespace delta, not generalized formatting drift.
+    reviewed_delta=(
+      b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n  \n  add_action('admin_post_mad4b_adaptive_presentation_scan'",
+      b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n\n  add_action('admin_post_mad4b_adaptive_presentation_scan'")
+    self.assertEqual(candidate.count(reviewed_delta[0]),1)
+    self.assertEqual(candidate.replace(*reviewed_delta,1),(ROOT/p).read_bytes())
+   elif p==discovery:
     pagination=json.loads((META.parent/'source-scan-pagination-review-20261203.json').read_text())
     self.assertEqual(pagination['contract'],'mad4b.adaptive-document-pagination-review.v1')
     self.assertEqual(pagination['path'],p)
