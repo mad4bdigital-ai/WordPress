@@ -10776,13 +10776,14 @@
     },
     {
       "id": "pr1113-ccss-native-qualification",
-      "semantic_unit": "Native source and candidate artifact qualification, independently of browser quality evidence.",
+      "semantic_unit": "Native source and candidate artifact qualification and bounded quality-check resumption, independently of publication authority.",
       "revert_boundary": "Revert qualification with its matching desktop and public route runners and verification contracts; preserve all quality and publication gates.",
       "certification": "exact_head",
       "authorizing": false,
       "production_authorized": false,
       "path_globs": [
-        "ops/dynamic-critical-css-20261116/tools/candidate-qualification.js"
+        "ops/dynamic-critical-css-20261116/tools/candidate-qualification.js",
+        "ops/dynamic-critical-css-20261116/run-qualified-qa.sh"
       ]
     }
   ],
