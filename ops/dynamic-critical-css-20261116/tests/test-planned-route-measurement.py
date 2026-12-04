@@ -38,7 +38,7 @@ def scenario(mode):
     if mode=='failed':rows[-1]['pass']=False
     if mode=='duplicate':rows[-1]['width']=w[-2]
     if mode=='foreign':rows[-1]['lang']='es'
-    gate={'decision':'passed_evidence','widths':w,'adaptiveMaxWidth':599,'cssPriority':'high','fullCssPreload':True,'hero900':False,'deferCity':False}
+    gate={'decision':'passed_evidence','widths':w,'adaptiveMaxWidth':599,'cssPriority':'high','fullCssPreload':True,'hero900':False,'deferCity':False,'source_identity':{'css_file':row['css_file'],'dom_sha':row['dom_sha'],'critical_sha':critical_sha}}
     if mode=='wrong_cap':gate['adaptiveMaxWidth']=680
     qualification_sha=hashlib.sha256((d/'qualification.json').read_bytes()).hexdigest()
     if mode=='qualification_drift':qualification_sha='f'*64

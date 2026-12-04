@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Accommodation Layered Pricing
  * Description: Additive self-provider price-source preview over existing Properties, Units and Property Rates.
- * Version: 0.1.1
+ * Version: 0.1.3
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Stay_Layered_Pricing_V1', false)) {
@@ -28,7 +28,9 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
      * valid_from/valid_to fields. Explicit complete Rate dates take precedence.
      */
     public static function effectiveRateWindow(int $rate):array {
-        if(get_post_type($rate)!=='property-rates')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['valid'=>false,'source'=>null,'reason'=>'native_entity_map_unavailable'];
+        if(get_post_type($rate)!==$map['rate_post_type'])
             return ['valid'=>false,'source'=>null,'reason'=>'rate_type_mismatch'];
         $from=(string)get_post_meta($rate,'valid_from',true);
         $to=(string)get_post_meta($rate,'valid_to',true);
@@ -90,10 +92,7 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
         return ['source'=>$type,'id'=>$id,'amount'=>$amount,'currency'=>$currency,
             'price_unit'=>$basis,'price_kind'=>$kind,'provider'=>'self'];
     }
-    private static function unit_link(int $property,int $unit) {
-        if(!function_exists('abk_entity_map'))return new WP_Error('stay_layer_relation_provider_missing');
-        $map=abk_entity_map();
-        if(is_wp_error($map))return $map;
+    private static function unit_link(int $property,int $unit,array $map) {
         if(get_post_type($unit)!==$map['unit_post_type']||get_post_status($unit)!=='publish')
             return new WP_Error('stay_layer_unit_not_published');
         global $wpdb;
@@ -103,16 +102,16 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
             (int)$map['relation_id'],$property,$unit));
         return $num===1 ? true : new WP_Error('stay_layer_unit_relation_missing');
     }
-    private static function rate_sources(int $property,int $unit,string $date,int $nights,int $adults,int $children,string $board) {
+    private static function rate_sources(int $property,int $unit,string $date,int $nights,int $adults,int $children,string $board,array $map) {
         $out=['unit_rate'=>[],'property_rate'=>[]];
         if($date==='')return $out;
-        $ids=get_posts(['post_type'=>'property-rates','post_status'=>'publish','fields'=>'ids',
+        $ids=get_posts(['post_type'=>$map['rate_post_type'],'post_status'=>'publish','fields'=>'ids',
             'posts_per_page'=>101,'suppress_filters'=>true,
             'meta_query'=>[['key'=>'prop_related_property_id','value'=>(string)$property,'compare'=>'=']]]);
         if(count($ids)>100)return new WP_Error('stay_layer_rate_limit');
         foreach($ids as $id){
             $id=(int)$id;$post=get_post($id);
-            if(!$post||!empty($post->post_password)||get_post_status($id)!=='publish')continue;
+            if(!$post||!empty($post->post_password)||get_post_type($id)!==$map['rate_post_type']||get_post_status($id)!=='publish')continue;
             $linked=(int)get_post_meta($id,'prop_related_unit_id',true);
             $scope=(string)get_post_meta($id,'mad4b_rate_scope_v1',true);
             $type=null;
@@ -214,13 +213,16 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
     }
     /** Original dated cost lane for a single selected accommodation unit and adult cohort. */
     public static function datedUnitCost(int $property,int $unit,string $date,int $nights,int $adults) {
-        if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$property)||!current_user_can('edit_post',$unit)||get_post_type($property)!=='properties'||get_post_status($property)!=='publish'||!self::date_valid($date)||$nights<1||$nights>30||$adults<1||$adults>20)return new WP_Error('stay_dated_cost_scope_invalid');
-        $link=self::unit_link($property,$unit);if(is_wp_error($link))return $link;
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$property)||!current_user_can('edit_post',$unit)||!self::date_valid($date)||$nights<1||$nights>30||$adults<1||$adults>20)return new WP_Error('stay_dated_cost_scope_invalid');
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return new WP_Error('stay_layer_native_entity_map_unavailable');
+        if(get_post_type($property)!==$map['property_post_type']||get_post_status($property)!=='publish')return new WP_Error('stay_dated_cost_scope_invalid');
+        $link=self::unit_link($property,$unit,$map);if(is_wp_error($link))return $link;
         $capacity=(int)get_post_meta($unit,'unit_max_occupancy',true);if($capacity<1||$adults>$capacity)return new WP_Error('stay_dated_cost_capacity_unverified');
         if(!is_callable(['MAD4B_Hotel_Meal_Base_Policy_V1','resolve']))return new WP_Error('stay_layer_meal_policy_unavailable');
         $policy=MAD4B_Hotel_Meal_Base_Policy_V1::resolve($property);if(is_wp_error($policy))return $policy;
         $board=$policy['base_board']??'';if(!is_string($board)||$board===''||!get_term_by('slug',$board,'board-type') instanceof WP_Term)return new WP_Error('stay_layer_board_invalid');
-        $rates=self::rate_sources($property,$unit,$date,$nights,$adults,0,$board);if(is_wp_error($rates))return $rates;
+        $rates=self::rate_sources($property,$unit,$date,$nights,$adults,0,$board,$map);if(is_wp_error($rates))return $rates;
         // Retail alternatives do not participate in the acquisition cost decision.
         foreach($rates as &$rows)$rows=array_values(array_filter($rows,static fn($r)=>($r['price_kind']??null)==='cost'));unset($rows);
         $choice=self::choose($rates);if(is_wp_error($choice))return $choice;
@@ -238,9 +240,11 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
         $unit=filter_var($input['unit_id']??0,FILTER_VALIDATE_INT,
             ['options'=>['min_range'=>0]]);
         if($property===false||$unit===false)return new WP_Error('stay_layer_entity_id_invalid');
-        if(get_post_type($property)!=='properties'||get_post_status($property)!=='publish')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return new WP_Error('stay_layer_native_entity_map_unavailable');
+        if(get_post_type($property)!==$map['property_post_type']||get_post_status($property)!=='publish')
             return new WP_Error('stay_layer_property_not_published');
-        if($unit){$link=self::unit_link($property,$unit);if(is_wp_error($link))return $link;}
+        if($unit){$link=self::unit_link($property,$unit,$map);if(is_wp_error($link))return $link;}
         $date=(string)($input['checkin']??'');
         if($date!==''&&!self::date_valid($date))return new WP_Error('stay_layer_date_invalid');
         $nights=filter_var($input['nights']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>365]]);
@@ -262,7 +266,7 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
             if(!preg_match('/^[a-z0-9-]{2,50}$/D',$board)||!get_term_by('slug',$board,'board-type'))
                 return new WP_Error('stay_layer_board_invalid');
         }else $board=$inheritedBoard;
-        $rates=self::rate_sources($property,$unit,$date,$nights,$adults,$children,$board);
+        $rates=self::rate_sources($property,$unit,$date,$nights,$adults,$children,$board,$map);
         if(is_wp_error($rates))return $rates;
         $sources=['unit_rate'=>$rates['unit_rate'],'unit_direct'=>[],
             'property_rate'=>$rates['property_rate'],'property_direct'=>[]];

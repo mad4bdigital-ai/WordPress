@@ -23,7 +23,9 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
      * the native explicit scope and related Unit relation.
      */
     public static function costRateScope(int $rate,array $receipt,array $selectedUnits):array {
-        if(get_post_type($rate)!=='property-rates')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['valid'=>false,'scope'=>null,'reason'=>'native_entity_map_unavailable'];
+        if(get_post_type($rate)!==$map['rate_post_type'])
             return ['valid'=>false,'scope'=>null,'reason'=>'rate_post_type_invalid'];
         $linked=(int)get_post_meta($rate,'prop_related_unit_id',true);
         $kind=(string)get_post_meta($rate,'mad4b_rate_scope_v1',true);
@@ -187,7 +189,9 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
     }
     private static function propertyEligibilityInSourceLocale(int $property, int $tier, array $scope,
         string $kind): array {
-        if (get_post_type($property) !== 'properties')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['eligible'=>false,'reason'=>'native_entity_map_unavailable'];
+        if (get_post_type($property) !== $map['property_post_type'])
             return ['eligible'=>false,'reason'=>'invalid_property_type'];
         if (get_post_status($property) !== 'publish')
             return ['eligible'=>false,'reason'=>'property_not_published'];

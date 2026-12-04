@@ -54,10 +54,11 @@ def check_qualification(directory, device):
     candidate=json.loads(manifest)['candidates'][0]
     verification=directory/'verification.json'
 
-    def qa():
+    def qa(extra=None):
         return subprocess.run(['node',str(TOOLS/'verify.js')],text=True,capture_output=True,check=False,
                               env={**os.environ,'MAD4B_OUTPUT':str(directory),'NODE_PATH':str(directory),
-                                   'MAD4B_SOURCE_SITE':'https://'+HOST,'MAD4B_CSS_DEVICE':device})
+                                   'MAD4B_SOURCE_SITE':'https://'+HOST,'MAD4B_CSS_DEVICE':device,
+                                   **(extra or {})})
 
     fake=directory/'playwright'
     fake.mkdir(exist_ok=True)
@@ -81,6 +82,21 @@ def check_qualification(directory, device):
     failed=qa()
     assert failed.returncode!=0 and 'TEST_BROWSER_UNAVAILABLE' in failed.stdout
     assert receipt_file.read_bytes()==qualified_bytes and not verification.exists()
+
+    if device=='desktop':
+        one_width={'MAD4B_QA_WIDTHS':str(candidate['widths'][0])}
+        partial=qa(one_width)
+        assert partial.returncode!=0 and 'DESKTOP_QA_WIDTH_MISMATCH' in partial.stderr
+        in_place=qa({**one_width,'MAD4B_QA_DIAGNOSTIC':'1'})
+        assert in_place.returncode!=0 and 'CCSS_DIAGNOSTIC_REQUIRES_SEPARATE_OUTPUT' in in_place.stderr
+        trace_output=directory/'trace'
+        trace_output.mkdir(exist_ok=True)
+        diagnostic={**one_width,'MAD4B_QA_DIAGNOSTIC':'1',
+                    'MAD4B_OUTPUT':str(trace_output),'MAD4B_QUALIFIED_DIR':str(directory)}
+        focused=qa(diagnostic)
+        assert focused.returncode!=0 and 'TEST_BROWSER_UNAVAILABLE' in focused.stdout
+        unsupported=qa({**diagnostic,'MAD4B_QA_WIDTHS':'1'})
+        assert unsupported.returncode!=0 and 'DESKTOP_QA_WIDTH_MISMATCH' in unsupported.stderr
 
     bundle=directory/CSS
     bundle_bytes=bundle.read_bytes()

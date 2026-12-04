@@ -4,6 +4,8 @@ const {readQualified}=require('./candidate-qualification');
 const SITE=process.env.MAD4B_SOURCE_SITE||'https://tours.dev.mad4b.com';
 const OUT=process.env.MAD4B_OUTPUT||'/out';
 const QUALIFIED=process.env.MAD4B_QUALIFIED_DIR||OUT;
+const DIAGNOSTIC=process.env.MAD4B_QA_DIAGNOSTIC==='1';
+if(DIAGNOSTIC&&path.resolve(QUALIFIED)===path.resolve(OUT))throw Error('CCSS_DIAGNOSTIC_REQUIRES_SEPARATE_OUTPUT');
 const languages=(process.env.MAD4B_QA_LANGS||'en,es').split(',');
 if(languages.some(x=>!/^[a-z]{2}$/.test(x)))throw Error('INVALID_WPML_LANGUAGE_SELECTION');
 const DEVICE=process.env.MAD4B_CSS_DEVICE||'mobile';
@@ -21,10 +23,16 @@ const requestedWidths=(process.env.MAD4B_QA_WIDTHS||(DESKTOP?viewportPlan.widths
 const VP=require('./viewport-plan');
 const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
 if(DESKTOP&&plan)throw Error('MOBILE_PLAN_ON_DESKTOP');
+if(DIAGNOSTIC&&plan)throw Error('CCSS_DIAGNOSTIC_CANNOT_AUTHORIZE_PLANNED_QA');
 if(!DESKTOP){VP.bind(plan,ITEM);if(plan)for(const row of ITEM.candidates)VP.complete(plan,row.widths);}
-const widths=DESKTOP?viewportPlan.widths:VP.selected(plan,'qa',process.env.MAD4B_QA_WIDTHS,requestedWidths);
-if(DESKTOP&&!sameWidths(requestedWidths,widths))throw Error('DESKTOP_QA_WIDTH_MISMATCH');
-const QA_CONTRACT=plan?'mad4b.mobile-critical.qa.planned.v1':'mad4b.'+DEVICE+'-critical.qa.v1';
+const widths=DESKTOP&&!DIAGNOSTIC?viewportPlan.widths:
+ (plan?VP.selected(plan,'qa',process.env.MAD4B_QA_WIDTHS,requestedWidths):requestedWidths);
+if(DIAGNOSTIC&&(!widths.length||widths.length!==new Set(widths).size
+    ||widths.some(width=>!Number.isInteger(width)||width<1||width>8192)))
+ throw Error('CCSS_DIAGNOSTIC_WIDTH_INVALID');
+if(DESKTOP&&(DIAGNOSTIC?widths.some(width=>!viewportPlan.widths.includes(width)):!sameWidths(requestedWidths,widths)))
+ throw Error('DESKTOP_QA_WIDTH_MISMATCH');
+const QA_CONTRACT=plan?'mad4b.mobile-critical.qa.planned.v1':DIAGNOSTIC?'mad4b.ccss.qa-diagnostic.v1':'mad4b.'+DEVICE+'-critical.qa.v1';
 const UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 const HTML_ACCEPT='text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8';
 const CSS_NEGOTIATION_PROFILE='chromium-mobile-webp-v1';
@@ -36,7 +44,7 @@ const HERO900=process.env.MAD4B_HERO_900_CANDIDATE==='1';
 const DEFER_CITY=process.env.MAD4B_FIRST_CITY_DEFER_CANDIDATE==='1';
 const ADAPTIVE_MAX=plan?plan.critical_cap_px:Number(process.env.MAD4B_CSS_ADAPTIVE_MAX||0);
 if(plan&&process.env.MAD4B_CSS_ADAPTIVE_MAX!==undefined&&Number(process.env.MAD4B_CSS_ADAPTIVE_MAX)!==ADAPTIVE_MAX)throw Error('ADAPTIVE_PLAN_MISMATCH');
-if(!plan&&ADAPTIVE_MAX!==0&&(!Number.isInteger(ADAPTIVE_MAX)||ADAPTIVE_MAX<480||ADAPTIVE_MAX>767))throw Error('INVALID_ADAPTIVE_BREAKPOINT');
+if(!plan&&ADAPTIVE_MAX!==0&&(!Number.isInteger(ADAPTIVE_MAX)||ADAPTIVE_MAX<(DIAGNOSTIC?2:480)||ADAPTIVE_MAX>(DIAGNOSTIC?8191:767)))throw Error('INVALID_ADAPTIVE_BREAKPOINT');
 if(DESKTOP&&(ADAPTIVE_MAX||HERO900||DEFER_CITY||DIAG_BYPASS||QA_SOURCE_QUERY))
  throw Error('DESKTOP_PILOT_REQUIRES_NATIVE_PUBLIC_HOME');
 const contextOptions=width=>({...(
@@ -53,9 +61,16 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
  await page.addInitScript(()=>{
   window.__qa={paint:[],lcp:[],shift:[]};
   new PerformanceObserver(l=>window.__qa.paint.push(...l.getEntries().map(e=>({name:e.name,t:Math.round(e.startTime)})))).observe({type:'paint',buffered:true});
-  try{new PerformanceObserver(l=>window.__qa.lcp.push(...l.getEntries().map(e=>({t:Math.round(e.startTime),url:e.url?.split('/').at(-1),
-   tag:e.element?.tagName||null,id:e.element?.id||null,
-   className:typeof e.element?.className==='string'?e.element.className.slice(0,140):null})))).observe({type:'largest-contentful-paint',buffered:true});}catch(e){}
+  try{
+   new PerformanceObserver(list=>{
+    for(const entry of list.getEntries()){
+     window.__qa.lcpAsset=entry.url||'';
+     window.__qa.lcp.push({t:Math.round(entry.startTime),url:entry.url?.split('/').at(-1),
+      tag:entry.element?.tagName||null,id:entry.element?.id||null,
+      className:typeof entry.element?.className==='string'?entry.element.className.slice(0,140):null});
+    }
+   }).observe({type:'largest-contentful-paint',buffered:true});
+  }catch(e){}
   try{new PerformanceObserver(l=>window.__qa.shift.push(...l.getEntries().filter(e=>!e.hadRecentInput).map(e=>e.value))).observe({type:'layout-shift',buffered:true});}catch(e){}
  });
  let rewritten=false,errors=[],failedCss=[];
@@ -108,7 +123,16 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
   result={...result,...await page.evaluate(()=>{
     const nav=performance.getEntriesByType('navigation')[0],css=document.getElementById('mad4b-qa-complete')||document.querySelector('link[href*="/litespeed/css/"][rel="stylesheet"]');
     const rect=el=>{const r=el?.getBoundingClientRect();return r?[Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]:null};
-    return {fcp:window.__qa.paint.find(x=>x.name==='first-contentful-paint')?.t||null,lcp:window.__qa.lcp.at(-1)?.t||null,lcpTrace:window.__qa.lcp.slice(-4),cls:+window.__qa.shift.reduce((a,b)=>a+b,0).toFixed(5),ttfb:Math.round(nav.responseStart),dcl:Math.round(nav.domContentLoadedEventEnd),styleLoaded:!![...document.styleSheets].find(x=>x.href?.includes('/litespeed/css/')),cssMedia:css?.media||'',h1:rect(document.querySelector('h1')),hero:rect(document.querySelector('.elementor-element-e991bc9')),overflow:document.documentElement.scrollWidth-innerWidth,buttonVisible:(()=>{const b=document.querySelector('#tours_search_button');return !!(b&&b.getBoundingClientRect().width&&b.getBoundingClientRect().height);})()};
+    const lcp=window.__qa.lcp.at(-1);
+    const resource=window.__qa.lcpAsset?performance.getEntriesByName(window.__qa.lcpAsset,'resource').at(-1):null;
+    const lcpResource=resource?{
+     initiator:resource.initiatorType,startMs:Math.round(resource.startTime),
+     requestMs:resource.requestStart?Math.round(resource.requestStart):null,
+     responseMs:resource.responseStart?Math.round(resource.responseStart):null,
+     endMs:resource.responseEnd?Math.round(resource.responseEnd):null,
+     paintAfterResponseMs:resource.responseEnd&&lcp?Math.round(lcp.t-resource.responseEnd):null,
+    }:null;
+    return {fcp:window.__qa.paint.find(x=>x.name==='first-contentful-paint')?.t||null,lcp:lcp?.t||null,lcpResource,lcpTrace:window.__qa.lcp.slice(-4),cls:+window.__qa.shift.reduce((a,b)=>a+b,0).toFixed(5),ttfb:Math.round(nav.responseStart),dcl:Math.round(nav.domContentLoadedEventEnd),styleLoaded:!![...document.styleSheets].find(x=>x.href?.includes('/litespeed/css/')),cssMedia:css?.media||'',h1:rect(document.querySelector('h1')),hero:rect(document.querySelector('.elementor-element-e991bc9')),overflow:document.documentElement.scrollWidth-innerWidth,buttonVisible:(()=>{const b=document.querySelector('#tours_search_button');return !!(b&&b.getBoundingClientRect().width&&b.getBoundingClientRect().height);})()};
   }),status:response.status(),rewritten,errors,failedCss};
   const trigger=page.locator('#tours_search_button:visible');
   if(await trigger.count()>0){
@@ -134,6 +158,7 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
  const writeEvidence=()=>{
   fs.writeFileSync(path.join(OUT,'verification.json'),JSON.stringify({
    contract:QA_CONTRACT,device:DEVICE,qualification_sha256:qualificationSha,
+   ...(DIAGNOSTIC||plan||DESKTOP?{publish_eligible:false}:{}),
    ...(DESKTOP?{viewport_plan:viewportPlan}:plan?{viewport_plan:plan}:{}),tested:results.length,results,gates,
   },null,2));
  };
@@ -154,6 +179,16 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
       currency:verifiedCurrency,market:verifiedMarket}));
     gates[candidate.lang]={decision:'hold',reason:'country_or_currency_context_drift',qualification_sha256:qualificationSha};
     continue;
+  }
+  let plannedSourceIdentity=null;
+  if(plan){
+   try{
+    const criticalBytes=fs.readFileSync(path.join(QUALIFIED,candidate.critical_file));
+    plannedSourceIdentity=VP.sourceIdentity(frozenHtml,candidate,criticalBytes);
+   }catch(error){
+    gates[candidate.lang]={decision:'hold',reason:String(error.message||error),qualification_sha256:qualificationSha};
+    writeEvidence();continue;
+   }
   }
   if(prefetchStatus!==200 || !frozenHtml.includes('/'+candidate.css_file)){
     console.log('QA_SOURCE_DRIFT',JSON.stringify({lang:candidate.lang,status:htmlResponse.status(),expected:candidate.css_file}));
@@ -181,7 +216,7 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
    writeEvidence();
    console.log('QA_DECISION',JSON.stringify({lang:candidate.lang,width,pass,fcpGain,lcpReg,cls:variant.cls}));
   }
-  gates[candidate.lang]={qualification_sha256:qualificationSha,decision:cases.length===widths.length&&cases.every(x=>x.pass)?'passed_evidence':'hold',widths,adaptiveMaxWidth:ADAPTIVE_MAX,cssPriority:PRIORITY,fullCssPreload:PRELOAD,hero900:HERO900,deferCity:DEFER_CITY,minimumFcpGainMs:Math.min(...cases.map(x=>x.fcpGain)),worstLcpRegMs:Math.max(...cases.map(x=>x.lcpReg)),worstCls:Math.max(...cases.map(x=>x.variant.cls||1)),testedAt:new Date().toISOString()};
+  gates[candidate.lang]={qualification_sha256:qualificationSha,...(plan?{source_identity:plannedSourceIdentity}:{}),decision:cases.length===widths.length&&cases.every(x=>x.pass)?'passed_evidence':'hold',widths,adaptiveMaxWidth:ADAPTIVE_MAX,cssPriority:PRIORITY,fullCssPreload:PRELOAD,hero900:HERO900,deferCity:DEFER_CITY,minimumFcpGainMs:Math.min(...cases.map(x=>x.fcpGain)),worstLcpRegMs:Math.max(...cases.map(x=>x.lcpReg)),worstCls:Math.max(...cases.map(x=>x.variant.cls||1)),testedAt:new Date().toISOString()};
   writeEvidence();
  }
  await browser.close();

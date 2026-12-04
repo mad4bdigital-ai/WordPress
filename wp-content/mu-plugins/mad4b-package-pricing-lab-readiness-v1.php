@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Package Pricing Lab — Cost Readiness
- * Version: 1.0.1
+ * Version: 1.0.2
  * Description: Conditional read-only per-Package/tier hotel, unit and supplier cost gap inventory alongside existing Pricing Lab strategy simulator.
  */
 defined('ABSPATH') || exit;
@@ -67,7 +67,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         $link=get_edit_post_link($post,'raw');
         return is_string($link)&&$link!==''?$link:null;
     }
-    private static function publishedRateIndex(array $properties):array {
+    private static function publishedRateIndex(array $properties,array $map):array {
         if(!$properties)return [];
         global $wpdb;
         $ids=array_map('absint',array_keys($properties));
@@ -75,10 +75,10 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         $sql=$wpdb->prepare(
             "SELECT p.ID rate_id, CAST(pm.meta_value AS UNSIGNED) property_id
             FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
-            WHERE p.post_type='property-rates' AND p.post_status='publish'
+            WHERE p.post_type=%s AND p.post_status='publish'
             AND pm.meta_key='prop_related_property_id'
             AND CAST(pm.meta_value AS UNSIGNED) IN ({$placeholders})",
-            $ids
+            array_merge([$map['rate_post_type']],$ids)
         );
         $out=[];
         foreach((array)$wpdb->get_results($sql,ARRAY_A) as $r){
@@ -95,10 +95,9 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         }
         return $out;
     }
-    private static function nativeRelationUnits(int $property,int $relId):array {
+    private static function nativeRelationUnits(int $property,int $relId,array $map):array {
         global $wpdb;
-        $map=function_exists('abk_entity_map')?abk_entity_map():null;
-        if(!is_array($map)||$relId!==(int)$map['relation_id'])return [];
+        if($relId!==(int)$map['relation_id'])return [];
         $table=$wpdb->prefix.$map['relation_table_suffix'];
         $rows=$wpdb->get_col($wpdb->prepare(
             "SELECT child_object_id FROM {$table} WHERE rel_id=%d AND parent_object_id=%d",
@@ -162,8 +161,13 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
      */
     public static function propertyEligibility(int $property,int $tierId,
         array $scope,string $kind):array {
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['eligible'=>false,'reason'=>'native_entity_map_unavailable'];
+        return self::propertyEligibilityMapped($property,$tierId,$scope,$kind,$map);
+    }
+    private static function propertyEligibilityMapped(int $property,int $tierId,array $scope,string $kind,array $map):array {
         $type=get_post_type($property);
-        if($type!=='properties')
+        if($type!==$map['property_post_type'])
             return ['eligible'=>false,'reason'=>'invalid_property_type'];
         if(get_post_status($property)!=='publish')
             return ['eligible'=>false,'reason'=>'property_not_published'];
@@ -295,6 +299,8 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         foreach($raw as $b){if(!is_array($b)||!is_string($b['stage_key']??null)||$b['stage_key']===''||isset($byKey[$b['stage_key']]))return new WP_Error('package_lab_binding_duplicate_or_invalid');$byKey[$b['stage_key']]=$b;}
         $planKeys=[];foreach($plan['stages'] as $stage){if(!is_array($stage)||!is_string($stage['stage_key']??null)||$stage['stage_key']===''||isset($planKeys[$stage['stage_key']]))return new WP_Error('package_lab_stage_duplicate_or_invalid');$planKeys[$stage['stage_key']]=true;}
         if(count($planKeys)>40||count($byKey)>40)return new WP_Error('package_lab_stage_inventory_truncated');
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return new WP_Error('package_lab_native_entity_map_unavailable');
         $stages=[];$allProps=[];
         $seenPropertyStage=[];
         $stats=['stages'=>0,'hotel_or_resort_stages'=>0,
@@ -329,7 +335,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                 $pid=(int)($entry['property_id_en']??0);
                 if(!$pid||isset($candidateIds[$pid]))continue;
                 $candidateIds[$pid]=true;
-                $decision=self::propertyEligibility($pid,$tierId,$destinationScope,$kind);
+                $decision=self::propertyEligibilityMapped($pid,$tierId,$destinationScope,$kind,$map);
                 if($decision['eligible'] && !self::stageSourceAllowsCandidates($itineraryEvidence))
                     $decision=['eligible'=>false,'reason'=>'stage_itinerary_conflicts_with_destination'];
                 if(!$decision['eligible']){
@@ -352,7 +358,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                 $pid=(int)$rawId;
                 if(!$pid||isset($candidateIds[$pid]))continue;
                 $candidateIds[$pid]=true;
-                $decision=self::propertyEligibility($pid,$tierId,$destinationScope,$kind);
+                $decision=self::propertyEligibilityMapped($pid,$tierId,$destinationScope,$kind,$map);
                 if($decision['eligible'] && !self::stageSourceAllowsCandidates($itineraryEvidence))
                     $decision=['eligible'=>false,'reason'=>'stage_itinerary_conflicts_with_destination'];
                 if(!$decision['eligible']){
@@ -372,7 +378,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                     is_array($dynamicIds)?$dynamicIds:[])))),0,150) as $pid){
                 if(isset($candidateIds[$pid]))continue;
                 $candidateIds[$pid]=true;
-                $decision=self::propertyEligibility($pid,$tierId,$destinationScope,$kind);
+                $decision=self::propertyEligibilityMapped($pid,$tierId,$destinationScope,$kind,$map);
                 if(($decision['eligible']??false)===true &&
                    !self::stageSourceAllowsCandidates($itineraryEvidence))
                     $decision=['eligible'=>false,'reason'=>'stage_itinerary_conflicts_with_destination'];
@@ -437,13 +443,13 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                 'commercially_ready'=>false
             ];
             $sourceNotes=(array)($b['editorial_tier_source_review']??[]);
-            $addDraft=function(int $property,array $unitIds,string $sourceUrl='',string $label='') use (&$editorialSourceReview):void {
-                if($property<1 || get_post_type($property)!=='properties'||
+            $addDraft=function(int $property,array $unitIds,string $sourceUrl='',string $label='') use (&$editorialSourceReview,$map):void {
+                if($property<1 || get_post_type($property)!==$map['property_post_type']||
                     get_post_status($property)!=='draft')return;
                 $roomRows=[];
                 foreach(array_slice($unitIds,0,16) as $uid) {
                     $uid=(int)$uid;
-                    if($uid<1||get_post_type($uid)!=='units'||get_post_status($uid)!=='draft')continue;
+                    if($uid<1||get_post_type($uid)!==$map['unit_post_type']||get_post_status($uid)!=='draft')continue;
                     $receipt=get_post_meta($uid,'_mad4b_room_source_receipt_v1',true);
                     if(!is_array($receipt)||(int)($receipt['property_id']??0)!==$property)continue;
                     $roomRows[]=[
@@ -477,11 +483,11 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
             $marina=$sourceNotes['official_marina_draft_room_categories_v1']??null;
             if(is_array($marina)){
                 $parent=(int)($marina['source_property_id']??0);
-                if($parent>0 && get_post_type($parent)==='properties'){
+                if($parent>0 && get_post_type($parent)===$map['property_post_type']){
                     $draftUnits=[];
                     foreach(array_slice((array)($marina['all_draft_unit_ids']??[]),0,16) as $uid){
                         $uid=(int)$uid;
-                        if(get_post_type($uid)!=='units'||get_post_status($uid)!=='draft')continue;
+                        if(get_post_type($uid)!==$map['unit_post_type']||get_post_status($uid)!=='draft')continue;
                         $receipt=get_post_meta($uid,'_mad4b_room_source_receipt_v1',true);
                         if(!is_array($receipt)||(int)($receipt['property_id']??0)!==$parent)continue;
                         $draftUnits[]=[
@@ -542,7 +548,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         $stats['unique_candidate_properties']=count($allProps);
         $stats['properties_eligible_in_multiple_stages']=count(array_filter(
             $seenPropertyStage,static fn($keys)=>count(array_unique($keys))>1));
-        $rateIndex=self::publishedRateIndex($allProps);
+        $rateIndex=self::publishedRateIndex($allProps,$map);
         $distinctUnits=[];$detailed=[];$countedRateProps=[];
         foreach($stages as $stage){
             $out=$stage;$out['candidates']=[];
@@ -555,7 +561,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                     $x['key']!==$stage['key']))>0;
             foreach($stage['candidates'] as $candidate){
                 $pid=$candidate['property_id'];$linked=$candidate['unit_ids'];
-                $relations=self::nativeRelationUnits($pid,$candidate['rel_id']);
+                $relations=self::nativeRelationUnits($pid,$candidate['rel_id'],$map);
                 $unitRows=[];$unitNum=0;$capNum=0;$availableNum=0;$costNum=0;$directNum=0;
                 foreach(array_slice($linked,0,150) as $id){
                     $id=(int)$id;$unitNum++;
@@ -570,7 +576,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                     $capacity=get_post_meta($id,'unit_max_occupancy',true);
                     $capacityOk=is_numeric($capacity)&&(int)$capacity>0;
                     $receipt=get_post_meta($id,'_mad4b_room_source_receipt_v1',true);
-                    $propertyMatch=($type==='units' &&
+                    $propertyMatch=($type===$map['unit_post_type'] &&
                         is_array($receipt) && (int)($receipt['property_id']??0)===$pid &&
                         isset($relations[$id]));
                     $cost=$direct && $kind==='cost' && $currency!=='' && $basis!=='';
@@ -652,7 +658,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                 (array)($plan['source_issues']??[])))),
             'source_plan_policy_error'=>sanitize_key((string)($plan['company_policy_error']??'')),
             'sources'=>['plan'=>self::SOURCE,'stay_bindings'=>self::BINDINGS,
-                'property'=>'properties','unit'=>'units','property_rates'=>'property-rates',
+                'property'=>$map['property_post_type'],'unit'=>$map['unit_post_type'],'property_rates'=>$map['rate_post_type'],
                 'tour_rate_relation'=>'related_tour_id'],
             'summary'=>$stats,
             'unit_sources_are_editorial_only'=>true,

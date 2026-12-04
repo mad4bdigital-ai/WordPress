@@ -24,4 +24,14 @@ ck('exact manual width selection accepted',()=>assert.deepEqual(VP.selected(p,'q
 ck('mutated digest rejected',()=>assert.throws(()=>VP.validate({...p,digest:'b'.repeat(64)}),/MISMATCH/));
 ck('plan cannot authorize performance',()=>assert.throws(()=>VP.validate({...p,performance_certified:true}),/MISMATCH/));
 ck('wider cap rejected',()=>assert.throws(()=>VP.validate(make(680,810)),/INVALID/));
-console.log('VIEWPORT_PLAN: PASS '+n);
+const css=Buffer.from('.fixture{color:red}');
+const cssSha=crypto.createHash('sha256').update(css).digest('hex');
+const ids='12,99';const domSha=crypto.createHash('sha256').update(ids).digest('hex');
+const candidate={css_file:'a'.repeat(32)+'.css',dom_sha:domSha,critical_sha:cssSha,critical_bytes:css.length,critical_file:cssSha+'.css'};
+const html='<html><head><link rel="stylesheet" href="https://example.test/wp-content/litespeed/css/'+candidate.css_file+'?v=1"></head><body><div class="elementor-99"><span class="elementor-12"></span></div></body></html>';
+ck('frozen HTML binds exact CSS/Elementor/critical identity',()=>assert.deepEqual(VP.sourceIdentity(html,candidate,css),{css_file:candidate.css_file,dom_sha:domSha,critical_sha:cssSha}));
+ck('frozen HTML rejects CSS bundle drift',()=>assert.throws(()=>VP.sourceIdentity(html.replace(candidate.css_file,'b'.repeat(32)+'.css'),candidate,css),/CSS_SOURCE_DRIFT/));
+ck('frozen HTML rejects Elementor document drift',()=>assert.throws(()=>VP.sourceIdentity(html.replace('elementor-99','elementor-100'),candidate,css),/DOM_SOURCE_DRIFT/));
+ck('frozen HTML rejects critical asset drift',()=>assert.throws(()=>VP.sourceIdentity(html,candidate,Buffer.from('other')),/CRITICAL_SOURCE_DRIFT/));
+ck('frozen HTML rejects duplicate CSS bundles',()=>assert.throws(()=>VP.sourceIdentity(html.replace('</head>','<link rel="stylesheet" href="/wp-content/litespeed/css/'+ 'c'.repeat(32)+'.css"></head>'),candidate,css),/CSS_SOURCE_DRIFT/));
+console.log('VIEWPORT_PLAN: PASS '+(n+5));
