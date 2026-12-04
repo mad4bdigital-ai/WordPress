@@ -45,7 +45,7 @@ $target = array(
 );
 
 $verify = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'verify_installed_identity' );
-$verify->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $verify->setAccessible( true );
 $result = $verify->invoke( null, $target );
 if ( is_wp_error( $result ) || '0.4.0-rc.64' !== ( $result['version'] ?? '' ) ) {
 	fwrite( STDERR, "same-request disk readback did not accept the replaced build\n" );
