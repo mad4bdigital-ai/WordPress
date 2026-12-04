@@ -47,8 +47,8 @@ namespace {
     function current_user_can($cap,$id=null){return in_array($cap,['commerce_manage_pricing','edit_post','manage_options'],true);}
     function get_post_type_object($slug){return $slug==='tours-and-activities'?(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Tour']]:null;}
     function get_taxonomy($slug){return null;}
-    function get_post_type($id){return (int)$id===100?'tours-and-activities':null;}
-    function get_post_meta($id,$key,$single=false){if((int)$id!==100)return '';if($key==='supplier_mode')return 'external';if($key==='supplier_id')return $GLOBALS['fixture_assigned_supplier']??'';return '';}
+    function get_post_type($id){return (int)$id===100?'tours-and-activities':((int)$id===201?'supplier-services':null);}
+    function get_post_meta($id,$key,$single=false){if((int)$id===201){if($key==='supplier_mode')return 'external';if($key==='supplier_id')return $GLOBALS['fixture_source_assigned_supplier']??'';return '';}if((int)$id!==100)return '';if($key==='supplier_mode')return 'external';if($key==='supplier_id')return $GLOBALS['fixture_assigned_supplier']??'';return '';}
     function sanitize_key($value){return strtolower(preg_replace('/[^a-z0-9_-]/','',(string)$value));}
     function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
     function wp_get_object_terms($id,$taxonomy,$args=[]){return [];}
@@ -153,6 +153,17 @@ namespace {
     $wrongAssignmentKey=MAD4B_Supplier_Document_Trust_Registry_V1::resolve(null,'supplier-verified-id','supplier-key-01',100,'tours-and-activities',$mapping,$valueProof['source_identity'],['supplier_ref'=>'supplier-verified-id','document_key_id'=>'supplier-key-01']);
     if($wrongAssignmentKey!==null)throw new RuntimeException('DOCUMENT_KEY_RESOLVED_FOR_DIFFERENT_LIVE_SUPPLIER');
     $GLOBALS['fixture_assigned_supplier']='supplier-verified-id';
+    $GLOBALS['fixture_source_assigned_supplier']='source-specific-supplier';
+    $sourceAssignmentIdentity=array_replace($valueProof['source_identity'],['kind'=>'post_type','slug'=>'supplier-services','entity_id'=>201,'supplier_stage_key'=>'guide-day-1']);
+    if(MAD4B_Cost_Source_Qualification_V1::verifyAssignedSupplier(false,$mapping,$sourceAssignmentIdentity,['supplier_ref'=>'source-specific-supplier'],[])!==true)
+      throw new RuntimeException('SELECTED_SOURCE_SUPPLIER_ASSIGNMENT_NOT_RESOLVED');
+    if(MAD4B_Cost_Source_Qualification_V1::verifyAssignedSupplier(false,$mapping,$sourceAssignmentIdentity,['supplier_ref'=>'supplier-verified-id'],[])!==false)
+      throw new RuntimeException('TOUR_SUPPLIER_OVERRRODE_SELECTED_SOURCE_ASSIGNMENT');
+    $stageA=array_replace($valueProof['source_identity'],['supplier_stage_key'=>'guide-day-1']);
+    $stageB=array_replace($valueProof['source_identity'],['supplier_stage_key'=>'guide-day-2']);
+    if(MAD4B_Cost_Source_Qualification_V1::supplierDocumentSignatureMessage($stageA,$signingEvidence)
+      ===MAD4B_Cost_Source_Qualification_V1::supplierDocumentSignatureMessage($stageB,$signingEvidence))
+      throw new RuntimeException('SUPPLIER_SIGNATURE_DID_NOT_BIND_STAGE_IDENTITY');
     $trustedEvidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,$evidenceCandidate,$valueProof);
     if(($trustedEvidence['evidence_verified']??false)!==true||($trustedEvidence['validity_scope_verified']??false)!==true
       ||($trustedEvidence['qualified']??true)!==false||($trustedEvidence['cost_receipt_qualified']??true)!==false
