@@ -20,6 +20,12 @@ qualified desktop viewport. The `native-boundary` profile compares mobile
 delivery at the active Elementor mobile maximum and one pixel above it.
 Both profiles write separate evidence with publication eligibility disabled.
 
+The separate `fold-images <width>` profile inventories CSS image requests during
+LCP. It compares the native page and the qualified CSS at the same desktop
+viewport, then tries postponing only images observed below the fold in both.
+The browser preserves font requests and measures visible typography. Reports
+include the control and the optional trial under a diagnostic contract.
+
 
 Both companies have the native option mad4b_perf_critical_css_v1=on.
 An option does not represent public admission: a changed LiteSpeed CSS SHA,

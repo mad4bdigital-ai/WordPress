@@ -42,10 +42,13 @@ case "$PROFILE" in
     '')
         [[ -z "$FOCUS_WIDTH" ]] || { echo 'CCSS_QA_DIAGNOSTIC_PROFILE_REQUIRED'; exit 2; }
         ;;
-    lcp-trace)
+    lcp-trace|fold-images)
         [[ "$device" == desktop && "$FOCUS_WIDTH" =~ ^[0-9]{1,4}$ ]] ||
             { echo 'CCSS_LCP_TRACE_REQUIRES_DESKTOP_AND_FOCUS_WIDTH'; exit 2; }
         width_args=(--env=MAD4B_QA_DIAGNOSTIC=1 --env=MAD4B_QA_WIDTHS="$FOCUS_WIDTH")
+        if [[ "$PROFILE" == fold-images ]]; then
+            width_args+=(--env=MAD4B_QA_FOLD_IMAGES=1)
+        fi
         ;;
     native-boundary)
         [[ "$device" == mobile && -z "$FOCUS_WIDTH" ]] ||
