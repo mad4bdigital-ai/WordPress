@@ -50,8 +50,8 @@ final class MAD4B_Private_Supplier_Evidence_Vault_V1 {
   if($ownerId<1||!current_user_can('edit_post',$ownerId)||strlen(trim($supplierRef))<1||strlen($supplierRef)>160||!self::validDate($validFrom)||!self::validDate($validTo)||$validFrom>$validTo)return new WP_Error('supplier_evidence_identity_or_validity_invalid');
   $finfo=function_exists('finfo_open')?finfo_open(FILEINFO_MIME_TYPE):false;
   if(!$finfo)return new WP_Error('supplier_evidence_mime_inspector_unavailable');
-  $tmp=tempnam(sys_get_temp_dir(),'mad4b-evidence-check-');if(!$tmp)return new WP_Error('supplier_evidence_temp_unavailable');
-  $written=file_put_contents($tmp,$bytes,LOCK_EX);$actualMime=$written===strlen($bytes)?finfo_file($finfo,$tmp):false;@unlink($tmp);
+  $actualMime=finfo_buffer($finfo,$bytes);
+  finfo_close($finfo);
   if($actualMime!==$mime)return new WP_Error('supplier_evidence_mime_mismatch');
   $root=self::root();if(!$root)return new WP_Error('supplier_evidence_private_storage_unavailable');
   $ref=bin2hex(random_bytes(16));$sha=hash('sha256',$bytes);
