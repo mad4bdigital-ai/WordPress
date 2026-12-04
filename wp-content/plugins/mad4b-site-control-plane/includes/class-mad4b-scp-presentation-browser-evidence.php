@@ -78,6 +78,46 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return (array)get_option(self::AJAX_OPTION,[])===$next;
     }
 
+    /** Bounded page-wide stacking observation; diagnostic only, never an authority signal. */
+    private static function normalize_page_layer_stack($raw,string $page,string $device):?array {
+        if(!is_array($raw)||($raw['contract']??null)!=='mad4b.page-layer-stack.v1'||
+            !is_bool($raw['complete']??null)||!is_int($raw['total_layers']??null)||$raw['total_layers']<0||$raw['total_layers']>10000||
+            !is_string($raw['page_key']??null)||!is_array($raw['viewport']??null)||
+            !is_int($raw['viewport']['width']??null)||!is_int($raw['viewport']['height']??null)||
+            !is_array($raw['layers']??null)||!array_is_list($raw['layers'])||count($raw['layers'])>600||
+            !is_array($raw['relations']??null)||!array_is_list($raw['relations'])||count($raw['relations'])>1200)return null;
+        $parts=wp_parse_url($page);$path=is_array($parts)?($parts['path']??'/'):null;
+        if($raw['page_key']!==$path||$device!=='viewport-'.$raw['viewport']['width'].'x'.$raw['viewport']['height']||
+            ($raw['complete']&&$raw['total_layers']!==count($raw['layers']))||$raw['total_layers']<count($raw['layers']))return null;
+        $valid_key=static fn($v)=>is_string($v)&&preg_match('/^(?:page-root|elementor:[1-9][0-9]{0,14}:[a-zA-Z0-9_-]{1,80}:(?:page|[1-9][0-9]{0,14}):[1-9][0-9]{0,6}|id:[a-zA-Z0-9_-]{1,80}|landmark:[a-zA-Z0-9_-]{1,80}:[0-9]{1,6})$/D',$v)===1;
+        $roles=['header','navigation','booking','dialog','modal','sticky_navigation','sticky','fixed','content'];
+        $positions=['static','relative','absolute','fixed','sticky'];$layers=[];$keys=[];
+        foreach($raw['layers'] as $row){
+            if(!is_array($row)||!$valid_key($row['key']??null)||isset($keys[$row['key']])||
+                !in_array($row['role']??null,$roles,true)||!in_array($row['position']??null,$positions,true)||
+                !is_string($row['z_index']??null)||($row['z_index']!=='auto'&&!preg_match('/^-?[0-9]{1,10}$/D',$row['z_index']))||
+                !is_array($row['context_path']??null)||!array_is_list($row['context_path'])||!$row['context_path']||count($row['context_path'])>20||
+                !is_string($row['sticky_top']??null)||strlen($row['sticky_top'])>32||!is_bool($row['visible']??null)||!is_array($row['bounds']??null))return null;
+            foreach($row['context_path'] as $context)if(!$valid_key($context))return null;
+            $bounds=$row['bounds'];foreach(['left','top','right','bottom'] as $edge)if(!is_int($bounds[$edge]??null)||$bounds[$edge]<-10000000||$bounds[$edge]>10000000)return null;
+            if($bounds['right']<$bounds['left']||$bounds['bottom']<$bounds['top'])return null;
+            $keys[$row['key']]=true;
+            $layers[]=['key'=>$row['key'],'role'=>$row['role'],'position'=>$row['position'],'z_index'=>$row['z_index'],
+                'context_path'=>array_values($row['context_path']),'sticky_top'=>$row['sticky_top'],'visible'=>$row['visible'],
+                'bounds'=>['left'=>$bounds['left'],'top'=>$bounds['top'],'right'=>$bounds['right'],'bottom'=>$bounds['bottom']]];
+        }
+        $relations=[];$seen=[];
+        foreach($raw['relations'] as $row){
+            if(!is_array($row)||!is_string($row['front']??null)||!is_string($row['back']??null)||$row['front']===$row['back']||
+                !isset($keys[$row['front']],$keys[$row['back']]))return null;
+            $key=$row['front'].'|'.$row['back'];if(isset($seen[$key]))return null;$seen[$key]=true;
+            $relations[]=['front'=>$row['front'],'back'=>$row['back']];
+        }
+        return ['contract'=>'mad4b.page-layer-stack.v1','complete'=>$raw['complete'],'total_layers'=>$raw['total_layers'],
+            'page_key'=>$raw['page_key'],'viewport'=>['width'=>$raw['viewport']['width'],'height'=>$raw['viewport']['height']],
+            'layers'=>$layers,'relations'=>$relations,'certifies_behavior'=>false];
+    }
+
     /** Normalize the diagnostic-only snapshot before any ledger writes. */
     public static function normalize_component_observation(array $input): ?array {
         $raw=$input['component_instances']??null;$checks=$input['checks']??null;
@@ -133,6 +173,11 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 'accessibility_hidden'=>$row['accessibility_hidden']];
         }
         if($raw['complete']&&(!$identity_complete||count($rows)!==$raw['total']))return null;
+        $page_layer_stack=null;
+        if(array_key_exists('page_layer_stack',$raw)){
+            $page_layer_stack=self::normalize_page_layer_stack($raw['page_layer_stack'],$page,$device);
+            if($page_layer_stack===null)return null;
+        }
         $recheck=$input['recheck']??[];
         if(!is_array($recheck))return null;
         $generation=$recheck['generation']??null;$scope=$recheck['scope_digest']??null;
@@ -200,7 +245,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         return ['contract'=>self::COMPONENT_CONTRACT,'page'=>$page,'at'=>$at,'device'=>$device,
             'context'=>['language'=>$lang,'viewport'=>['width'=>$view['width'],'height'=>$view['height']],'phase'=>$phase],
             'generation'=>$generation,'scope_digest'=>$scope,'complete'=>$raw['complete'],
-            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'filter_hierarchy'=>$filter_hierarchy,'raw_html'=>$source,'direct_listing_transport'=>$direct_listing_transport,'certifies_behavior'=>false];
+            'total'=>$raw['total'],'instances'=>$rows,'listing_results'=>$listing_results,'filter_providers'=>$filter_providers,'filter_events'=>$filter_events,'filter_indexer'=>$filter_indexer,'filter_indexer_rules'=>$filter_indexer_rules,'filter_hierarchy'=>$filter_hierarchy,'raw_html'=>$source,'direct_listing_transport'=>$direct_listing_transport,'page_layer_stack'=>$page_layer_stack,'certifies_behavior'=>false];
     }
 
     /** Independently derive marker differences; raw markup is never persisted. */
@@ -1408,7 +1453,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         uasort($next,static fn($a,$b)=>$b['at']<=>$a['at']);
         $retained=0;$count=0;
         foreach($next as $k=>$row){
-            $retained+=count($row['instances']??[])+count($row['raw_html']['source']['rows']??[])+count($row['raw_html']['dom']['rows']??[])+count($row['raw_html']['component_alignment']['rows']??[])+count($row['raw_html']['render_decisions']['rows']??[]);
+            $retained+=count($row['instances']??[])+count($row['page_layer_stack']['layers']??[])+count($row['page_layer_stack']['relations']??[])+count($row['raw_html']['source']['rows']??[])+count($row['raw_html']['dom']['rows']??[])+count($row['raw_html']['component_alignment']['rows']??[])+count($row['raw_html']['render_decisions']['rows']??[]);
             foreach(['native_source','native_dom'] as $phase)foreach($row['raw_html'][$phase]['evidence']['locations']??[] as $loc)
                 $retained+=1+count($loc['expected']??[])+count($loc['printed']??[]);
             $count++;

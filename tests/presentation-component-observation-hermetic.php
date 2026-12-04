@@ -18,8 +18,21 @@ $now=time();$packet=['captured_at'=>gmdate('c',$now),'checks'=>[['page'=>home_ur
  'recheck'=>['generation'=>'g1','scope_digest'=>str_repeat('a',64)],
  'component_instances'=>['contract'=>$c::COMPONENT_CONTRACT,'complete'=>true,'total'=>2,'instances'=>[$row,$other],
  'context'=>['language'=>'es-ES','viewport'=>['width'=>400,'height'=>900],'phase'=>'initial_observation']]];
+
+$packet['component_instances']['page_layer_stack']=['contract'=>'mad4b.page-layer-stack.v1','complete'=>true,'total_layers'=>2,'page_key'=>'/tours/','viewport'=>['width'=>400,'height'=>900],
+ 'layers'=>[
+  ['key'=>'elementor:123:sticky1:page:1','role'=>'sticky_navigation','position'=>'sticky','z_index'=>'9999','context_path'=>['page-root'],'sticky_top'=>'0px','visible'=>true,'bounds'=>['left'=>0,'top'=>0,'right'=>400,'bottom'=>70]],
+  ['key'=>'elementor:123:booking1:page:1','role'=>'booking','position'=>'fixed','z_index'=>'100','context_path'=>['page-root'],'sticky_top'=>'','visible'=>true,'bounds'=>['left'=>0,'top'=>800,'right'=>400,'bottom'=>900]]
+ ],'relations'=>[['front'=>'elementor:123:sticky1:page:1','back'=>'elementor:123:booking1:page:1']]];
 $clean=$c::normalize_component_observation($packet);
 expect(is_array($clean)&&count($clean['instances'])===2&&$clean['certifies_behavior']===false,'normalized repeated instances');
+
+expect(is_array($clean['page_layer_stack'])&&$clean['page_layer_stack']['complete']&&$clean['page_layer_stack']['certifies_behavior']===false,'page-wide layer stack normalized without certification');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['page_key']='/foreign/';expect($c::normalize_component_observation($bad)===null,'layer stack route must match evidence page');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['layers'][0]['z_index']='99999999999';expect($c::normalize_component_observation($bad)===null,'unbounded z-index rejected');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['relations'][0]['back']='missing-layer';expect($c::normalize_component_observation($bad)===null,'dangling layer relationship rejected');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['complete']=false;expect(is_array($c::normalize_component_observation($bad))&&!$c::normalize_component_observation($bad)['page_layer_stack']['complete'],'partial layer inventory retained as noncertifying');
+
 expect($c::store_component_observation($clean),'readback');
 expect($c::store_component_observation($clean),'idempotent retry');
 $old=$clean;$old['at']--;expect(!$c::store_component_observation($old),'stale replacement rejected');

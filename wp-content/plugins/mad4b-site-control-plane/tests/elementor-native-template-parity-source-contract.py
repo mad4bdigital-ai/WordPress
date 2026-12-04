@@ -21,4 +21,10 @@ for name in ("elementor-dynamic-content", "wordpress-change-safety", "wordpress-
     assert contract in skill, f"Skill {name} missing canonical contract"
 assert f"const SEED_VERSION = {manifest['seed_version']};" in seeder
 assert type(manifest["seed_version"]) is int and manifest["seed_version"] > 0, "Seed version must be a positive integer; each enrolled source lineage has its own revision"
+for name in ("elementor-dynamic-content", "wordpress-change-safety", "wordpress-browser-acceptance"):
+    skill = (base / "skill-seeds" / name / "SKILL.md").read_text()
+    assert "mad4b.page-layer-stack.v1" in skill, f"Skill {name} missing full-page stacking contract"
+    assert "stacking context" in skill.lower() and "sticky" in skill.lower()
+assert any(x.get("name") == "elementor-dynamic-content" and x.get("enabled") is False for x in manifest["skills"]), "Provider-level Elementor skill remains fail-closed by default"
+assert all(any(x.get("name") == name and x.get("enabled") is True for x in manifest["skills"]) for name in ("wordpress-change-safety", "wordpress-browser-acceptance")), "General change-safety and browser acceptance policies must remain active"
 print("PASS: common write path + three Skills + seed version")

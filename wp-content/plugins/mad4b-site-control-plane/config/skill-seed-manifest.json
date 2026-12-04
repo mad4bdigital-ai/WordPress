@@ -1,6 +1,6 @@
 {
     "contract": "mad4b.skill-seed-manifest.v1",
-    "seed_version": 30,
+    "seed_version": 31,
     "skills": [
         {
             "level": "site",

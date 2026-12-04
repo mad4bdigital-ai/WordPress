@@ -16,6 +16,35 @@ assert.deepEqual(compareLayoutContract(baseline,[]),[]);
 assert.deepEqual(compareLayoutContract(baseline,[{id:'a',visible:true,gap:20,overlap:false}]).map(x=>x.status),['passed','passed','passed']);
 console.log('PASS source-backed layout comparison, missing and intended differences');
 
+import {comparePageLayerStack} from './runtime-diagnostics.mjs';
+const layer=(key,role,position,z,context=['page-root'])=>({key,role,position,z_index:z,context_path:context,bounds:{left:0,top:0,right:200,bottom:100}});
+const stack=(layers,relations)=>({contract:'mad4b.page-layer-stack.v1',complete:true,page_key:'page:tour-single',layers,relations});
+const before=stack([layer('header','header','sticky','20'),layer('contents','sticky_navigation','sticky','30'),layer('content','content','relative','auto'),layer('booking','booking','sticky','40')],[{front:'header',back:'content'},{front:'contents',back:'content'},{front:'booking',back:'content'}]);
+const changedNumbers=stack([layer('header','header','sticky','9000'),layer('contents','sticky_navigation','sticky','99999'),layer('content','content','relative','auto'),layer('booking','booking','sticky','12000')],before.relations);
+assert.deepEqual(comparePageLayerStack(before,changedNumbers),[],'large local z-index values are allowed when page-wide stacking relationships remain intact');
+const inverted=stack(changedNumbers.layers,[{front:'content',back:'contents'},{front:'header',back:'content'},{front:'booking',back:'content'}]);
+assert.deepEqual(comparePageLayerStack(before,inverted),[{component:'contents',kind:'page_layer_order_regression',status:'failed'}],'sticky layer inversion against page content is detected');
+const newContext=stack(changedNumbers.layers.map(x=>x.key==='contents'?{...x,context_path:['page-root','transformed-parent']}:x),before.relations);
+assert(comparePageLayerStack(before,newContext).some(x=>x.kind==='page_stacking_context_changed'&&x.status==='failed'),'stacking context ancestry change is detected');
+const incomplete={...before,complete:false};
+assert(comparePageLayerStack(incomplete,changedNumbers).some(x=>x.status==='unknown'),'incomplete full-page baseline cannot certify stacking');
+const missingOwner=stack(changedNumbers.layers.filter(x=>x.key!=='booking'),before.relations.filter(x=>x.front!=='booking'&&x.back!=='booking'));
+assert(comparePageLayerStack(before,missingOwner).some(x=>x.component==='booking'&&x.kind==='page_layer_owner_missing'),'page-wide sticky/header/booking owners cannot disappear silently');
+
+const newOverlay={...changedNumbers,layers:[...changedNumbers.layers,layer('new-floating','fixed','fixed','2147480000')],relations:[...changedNumbers.relations,{front:'new-floating',back:'booking'}]};
+assert.deepEqual(comparePageLayerStack(before,newOverlay),[{component:'new-floating',kind:'new_layer_occludes_priority_owner',status:'failed'}],'new floating layer cannot cover the existing booking owner by default');
+
+const newStickyContent={...changedNumbers,layers:[...changedNumbers.layers,layer('new-sticky','sticky','sticky','99999')],relations:[...changedNumbers.relations,{front:'new-sticky',back:'content'}]};
+assert.deepEqual(comparePageLayerStack(before,newStickyContent),[],'an intentional sticky layer may overlay ordinary page content');
+const newModal={...changedNumbers,layers:[...changedNumbers.layers,layer('new-modal','modal','fixed','2147480000')],relations:[...changedNumbers.relations,{front:'new-modal',back:'booking'},{front:'new-modal',back:'contents'}]};
+assert.deepEqual(comparePageLayerStack(before,newModal),[],'a page modal may own the top layer above existing page and sticky controls');
+
+const unresolved=stack(changedNumbers.layers,changedNumbers.relations.filter(x=>x.front!=='contents'));
+assert(comparePageLayerStack(before,unresolved).some(x=>x.kind==='page_layer_order_unresolved'&&x.status==='unknown'),'overlapping pair without an observable hit-test owner remains unknown');
+assert(comparePageLayerStack(null,changedNumbers)[0].status==='unknown','missing full-page baseline never certifies the page');
+console.log('PASS full-page layer stack: sticky priority, stacking-context ancestry, relative order and incomplete-scope holds');
+
+
 import {compareInteractionContract} from './runtime-diagnostics.mjs';
 assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'},{id:'b',kind:'accordion',status:'failed'}],[{id:'a',kind:'tab',status:'failed'},{id:'b',kind:'accordion',status:'passed'}]),[{component:'a',kind:'tab_runtime_regression',status:'failed'}]);
 assert.deepEqual(compareInteractionContract([{id:'a',kind:'tab',status:'passed'}],[{id:'a',kind:'tab',status:'unknown'}]),[{component:'a',kind:'tab_runtime_regression',status:'unknown'}]);
@@ -24,7 +53,7 @@ import {runDiagnostics,deliverObservations} from './runtime-diagnostics-runner.m
 let released=0,observed=0,posted=0;
 const packet={contract:'mad4b.browser-observation.v1',captured_at:new Date().toISOString(),checks:[{page:'https://target.example/'}]};
 const endpoint='https://target.example/wp-json/mad4b-content-readiness/v1/browser-observations';
-const result=await runDiagnostics({sourceUrl:'https://source.example/',targetUrl:'https://target.example/',endpoint,authorization:'test',connect:async()=>({connection:{browser:{},release:async()=>{released++;}}}),observe:async options=>{observed++;if(observed===1)return {carousel_contract:[{id:'a',enabled:true}]};assert.equal(options.expectedCarousels[0].id,'a');return packet;},fetchImpl:async(url,options)=>{posted++;assert.equal(url,endpoint);assert.equal(options.redirect,'error');return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})};}});
+const result=await runDiagnostics({sourceUrl:'https://source.example/',targetUrl:'https://target.example/',endpoint,authorization:'test',connect:async()=>({connection:{browser:{},release:async()=>{released++;}}}),observe:async options=>{observed++;if(observed===1)return {carousel_contract:[{id:'a',enabled:true}],page_layer_stack_contract:stack([layer('head','header','sticky','30')],[])};assert.equal(options.expectedCarousels[0].id,'a');assert.equal(options.expectedLayerStack.contract,'mad4b.page-layer-stack.v1');return packet;},fetchImpl:async(url,options)=>{posted++;assert.equal(url,endpoint);assert.equal(options.redirect,'error');return {ok:true,json:async()=>({readback_verified:true,ledger_reconciled:true})};}});
 assert.equal(released,2);assert.equal(posted,1);assert(result.receipt.ledger_reconciled);
 await assert.rejects(deliverObservations({packet,endpoint:'https://other.example/wp-json/mad4b-content-readiness/v1/browser-observations',authorization:'test'}),/scope_invalid/);
 await assert.rejects(deliverObservations({packet,endpoint,authorization:'test',fetchImpl:async()=>({ok:true,json:async()=>({readback_verified:true})})}),/unverified/);
