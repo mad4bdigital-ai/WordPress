@@ -8,6 +8,27 @@
  */
 defined('ABSPATH') || exit;
 
+/** Observe the actual registry at the end of its registration lifecycle.
+ * No registration, mode selection or pricing operation is performed here. */
+if (!class_exists('MAD4B_Native_Rate_Registry_Observation_V1',false)) {
+ final class MAD4B_Native_Rate_Registry_Observation_V1 {
+  private static array $result=['state'=>'not_observed','missing'=>[]];
+  public static function observe($manager): void {
+   self::$result=['state'=>'registry_unavailable','missing'=>[]];
+   if(!is_object($manager)||!is_callable([$manager,'get_tags']))return;
+   try{$registered=$manager->get_tags();}catch(Throwable $e){return;}
+   if(!is_array($registered))return;
+   $required=['tour-rate-native-card-price','tour-rate-structured-amount',
+    'tour-rate-structured-currency','tour-rate-structured-discount','tour-rate-structured-occupancy-label'];
+   $missing=[];
+   foreach($required as $name)if(!isset($registered[$name]))$missing[]=$name;
+   self::$result=['state'=>$missing?'registration_incomplete':'registered','missing'=>$missing];
+  }
+  public static function status(): array {return self::$result;}
+ }
+ add_action('elementor/dynamic_tags/register',[MAD4B_Native_Rate_Registry_Observation_V1::class,'observe'],PHP_INT_MAX,1);
+}
+
 if (!function_exists('mad4b_commerce_native_rate_runtime_status_v1')) {
  function mad4b_commerce_native_rate_runtime_status_v1(): array {
   $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
@@ -26,6 +47,10 @@ if (!function_exists('mad4b_commerce_native_rate_runtime_status_v1')) {
    'mode'=>$commerce?'commerce':($presentation?'presentation':'off'),
    'functional_readiness'=>$presentation||$commerce ? (!$missing?'ready':'hold') : 'not_applicable',
    'functions'=>$functions,
+   'registry_observation'=>MAD4B_Native_Rate_Registry_Observation_V1::status(),
+   'release_readiness'=>$presentation&&$commerce?'conflict_hold':(!($presentation||$commerce)?'not_applicable':
+    ($missing?'hold':(MAD4B_Native_Rate_Registry_Observation_V1::status()['state']==='registered'?'ready':
+     (MAD4B_Native_Rate_Registry_Observation_V1::status()['state']==='not_observed'?'pending_registry':'hold')))),
    'missing_functions'=>$missing,
    'source_of_truth'=>'existing_pricing_registry_and_original_rate_actions',
    'new_price_written'=>false,
@@ -60,7 +85,7 @@ if (!function_exists('mad4b_commerce_native_rate_runtime_ensure_v1')) {
    'package_disclosure'=>$plugin.'/modules/compat/assets/tour-rate-package-disclosure.inc.php',
    'price_svg'=>$plugin.'/modules/compat/assets/tour-rate-original-price-svg.inc.php',
    'occupancy_label'=>$plugin.'/modules/compat/assets/tour-rate-occupancy-label.inc.php',
-   'rate_css'=>defined('WPMU_PLUGIN_DIR')?WPMU_PLUGIN_DIR.'/assets/tour-rate-native-display.css':'',
+   'rate_css'=>MAD4B_Company_Runtime_Capability_Contract_V1::platform_asset('tour-rate-native-display.css')['path']??'',
    'popover_js'=>$plugin.'/assets/tour-rate-centered-popover.js',
   );
   $missing=[];

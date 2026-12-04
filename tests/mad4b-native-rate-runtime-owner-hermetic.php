@@ -2,11 +2,12 @@
 /** Isolated read-only native Rate presentation fallback contract. */
 declare(strict_types=1);
 $mode=$argv[1]??'presentation';
-if(!in_array($mode,['presentation','missing_asset','symlink','commerce','already_loaded','off'],true))exit(3);
+if(!in_array($mode,['presentation','missing_asset','symlink','commerce','already_loaded','off','conflict'],true))exit(3);
 define('ABSPATH','/');
 if($mode==='presentation'||$mode==='missing_asset'||$mode==='symlink'||$mode==='already_loaded')
  define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
-if($mode==='commerce')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+if($mode==='commerce'||$mode==='conflict')define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+if($mode==='conflict')define('MAD4B_PRESENTATION_RUNTIME_ENABLED',true);
 $root=sys_get_temp_dir().'/mad4b-rate-present-'.getmypid();
 $plugin=$root.'/mad4b-commerce';$mu=$root.'/mu-plugins';
 $paths=array(
@@ -15,6 +16,9 @@ $paths=array(
  $mu.'/assets');
 foreach($paths as $p)if(!is_dir($p))mkdir($p,0700,true);
 define('WPMU_PLUGIN_DIR',$mu);
+define('WP_PLUGIN_DIR',$root);
+define('WPMU_PLUGIN_URL','https://fixture.invalid/mu');
+require_once dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php';
 $source=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/native-rate-runtime-owner-v1.php';
 $fixture=$plugin.'/modules/presentation/native-rate-runtime-owner-v1.php';copy($source,$fixture);
 copy($argv[2]??dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-tour-multilingual-interface-v1.php',
@@ -56,6 +60,13 @@ $localeOk=class_exists('MAD4B_Tour_Multilingual_Interface_V1',false);
 $localeExpected=in_array($mode,['presentation','missing_asset','symlink','already_loaded'],true);
 $status=mad4b_commerce_native_rate_runtime_status_v1();
 $ready=$status['functional_readiness']==='ready';
+$expectedRelease=$mode==='conflict'?'conflict_hold':($mode==='off'?'not_applicable':($ready?'pending_registry':'hold'));
+$registrationCorrect=$status['release_readiness']===$expectedRelease;
+$observer='MAD4B_Native_Rate_Registry_Observation_V1';
+$observer::observe(new class {public function get_tags(){return [];}});
+$registrationCorrect=$registrationCorrect&&mad4b_commerce_native_rate_runtime_status_v1()['release_readiness']===($mode==='conflict'?'conflict_hold':($mode==='off'?'not_applicable':'hold'));
+$observer::observe(new class {public function get_tags(){return array_fill_keys(['tour-rate-native-card-price','tour-rate-structured-amount','tour-rate-structured-currency','tour-rate-structured-discount','tour-rate-structured-occupancy-label'],new stdClass());}});
+$registrationCorrect=$registrationCorrect&&mad4b_commerce_native_rate_runtime_status_v1()['release_readiness']===($mode==='conflict'?'conflict_hold':($mode==='off'?'not_applicable':($ready?'ready':'hold')));
 $expectReady=in_array($mode,['presentation','already_loaded'],true);
 $expectedHold=in_array($mode,['missing_asset','symlink'],true);
 $held=$GLOBALS['holds'];
@@ -65,7 +76,7 @@ $adminCorrect=($status['functional_readiness']==='hold')
     && strpos($adminNotice,'release acceptance must remain on HOLD')!==false
     && strpos($adminNotice,'<form')===false)
  :$adminNotice==='';
-$passed=($localeOk===$localeExpected) && $adminCorrect && $registered && (($status['functions']['rate_heading_provider']===true)===$expectReady) && ($ready===$expectReady) && ($status['new_price_written']===false)
+$passed=$registrationCorrect && ($localeOk===$localeExpected) && $adminCorrect && $registered && (($status['functions']['rate_heading_provider']===true)===$expectReady) && ($ready===$expectReady) && ($status['new_price_written']===false)
  &&($status['checkout_ready_granted']===false)
  &&(($mode==='off')===($status['functional_readiness']==='not_applicable'))
  && ($expectedHold===(!empty($held)))
