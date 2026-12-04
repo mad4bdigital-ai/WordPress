@@ -313,7 +313,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
                 !is_int($candidate['source_line']??null)||$candidate['source_line']<1||
                 !is_int($candidate['source_ordinal']??null)||$candidate['source_ordinal']<1||
                 !is_string($candidate['source_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$candidate['source_sha256'])||
-                ($candidate['argument_state']??null)!=='literal_template_id'||
+                !in_array($candidate['argument_state']??null,['literal_template_id','literal_shortcode_template_id'],true)||
                 !in_array($candidate['method']??null,['get_builder_content_for_display','get_builder_content','do_shortcode[elementor-template]'],true))continue;
             $source[]=['source_path'=>$candidate['source_path'],'source_line'=>$candidate['source_line'],
                 'source_ordinal'=>$candidate['source_ordinal'],'source_sha256'=>$candidate['source_sha256'],

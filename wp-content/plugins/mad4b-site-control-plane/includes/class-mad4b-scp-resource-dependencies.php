@@ -103,7 +103,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 REGEX;
                         $found=strlen($literal)<=262144?preg_match_all($pattern,$literal,$matches,PREG_SET_ORDER):false;
                         if($found){
-                            foreach($matches as $match)$rawId=$match[1]?:($match[2]??'');if(preg_match('/^[1-9][0-9]{0,14}$/D',$rawId))$out['invocations'][]=['method'=>'do_shortcode[elementor-template]','line'=>$line,'ordinal'=>++$ordinal,'argument_state'=>'literal_shortcode_template_id','template_id'=>(int)$rawId];
+                            foreach($matches as $match){$rawId=$match[1]?:($match[2]??'');if(preg_match('/^[1-9][0-9]{0,14}$/D',$rawId))$out['invocations'][]=['method'=>'do_shortcode[elementor-template]','line'=>$line,'ordinal'=>++$ordinal,'argument_state'=>'literal_shortcode_template_id','template_id'=>(int)$rawId];}
                         }elseif(strpos($literal,'[elementor-template')!==false){
                             $out['dynamic_invocations'][]=['method'=>'do_shortcode[elementor-template]','line'=>$line,'ordinal'=>++$ordinal,'argument_state'=>'unsupported_or_dynamic_shortcode_attributes','template_id'=>null];
                         }

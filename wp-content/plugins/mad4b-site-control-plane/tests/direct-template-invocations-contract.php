@@ -23,4 +23,10 @@ dti_check(array_column($r['invocations'],'template_id')===[123,456,321,654],'int
 dti_check(count($r['dynamic_invocations'])===5,'variable and computed template IDs retained as unresolved invocations');
 dti_check($r['dynamic_invocations'][0]['line']===4&&$r['dynamic_invocations'][1]['line']===5&&$r['dynamic_invocations'][2]['line']===8&&$r['dynamic_invocations'][3]['line']===11&&$r['dynamic_invocations'][4]['line']===12,'dynamic source line evidence retained');
 dti_check(MAD4B_SCP_Resource_Dependencies::parse_direct_template_invocations(str_repeat('x',2097153))['parse_complete']===false,'oversized source fails closed');
+$multi = MAD4B_SCP_Resource_Dependencies::parse_direct_template_invocations(<<<'MULTI'
+<?php
+do_shortcode('[elementor-template id="123"] [elementor-template css="true" id="456"] [elementor-template id="123"]');
+MULTI
+);
+dti_check(array_column($multi['invocations'],'template_id')===[123,456,123],'multiple and repeated shortcode IDs retained in order');
 echo "DIRECT_TEMPLATE_INVOCATIONS: PASS\n";
