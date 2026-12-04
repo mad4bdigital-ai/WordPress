@@ -66,7 +66,7 @@ dtsi_check(count($r['unscanned_surfaces'])>=3,'database snippets and generated r
 
 dtsi_check(strpos($dependencySource,'persisted_template_invocation_inventory')!==false,
     'persisted WordPress database invocation discovery is implemented');
-dtsi_check(strpos($dependencySource,"unserialize($raw,['allowed_classes'=>false])")!==false,
+dtsi_check(strpos($dependencySource,"unserialize(\$raw,['allowed_classes'=>false])")!==false,
     'serialized database values are decoded without instantiating stored objects');
 dtsi_check(strpos($dependencySource,'third_party_custom_tables')!==false,
     'unsupported custom snippet tables remain explicit coverage gaps');
