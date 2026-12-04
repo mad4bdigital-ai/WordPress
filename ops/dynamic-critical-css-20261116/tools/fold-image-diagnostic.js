@@ -17,16 +17,37 @@ function inspectFold() {
   } catch {}
  }
 
+ function inspectUrls(value, region) {
+  for (const match of (value || '').matchAll(/url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)/g)) {
+   record(match[1] || match[2] || match[3], region);
+  }
+ }
+
  function inspectStyle(style, region) {
   for (const value of [style.backgroundImage, style.content, style.borderImageSource,
-   style.listStyleImage, style.maskImage]) {
-   for (const match of (value || '').matchAll(/url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)/g)) {
-    record(match[1] || match[2] || match[3], region);
+   style.listStyleImage, style.maskImage]) inspectUrls(value, region);
+ }
+
+ function inspectCardRules(rules, owner, regions) {
+  for (const rule of rules) {
+   if (rule.type === CSSRule.MEDIA_RULE) {
+    if (matchMedia(rule.conditionText).matches) inspectCardRules(rule.cssRules, owner, regions);
+    continue;
    }
+   if (rule.type !== CSSRule.STYLE_RULE || !rule.style.backgroundImage.includes('url(')) continue;
+   // A pseudo-element selector alone supplies no layout box. Use effective
+   // styles for those and leave unbounded references protected.
+   if (rule.selectorText.includes('::') || /:(?:before|after)\b/i.test(rule.selectorText)) continue;
+   let matches;
+   try { matches = [...document.querySelectorAll(rule.selectorText)]; } catch { continue; }
+   if (!matches.length) continue;
+   const below = matches.every(node => owner.contains(node) && regions.get(node) === 'below');
+   inspectUrls(rule.style.backgroundImage, below ? 'below' : 'protected');
   }
  }
 
  const protectedContainers = new WeakSet();
+ const regions = new WeakMap();
  for (const element of document.querySelectorAll('*')) {
   const style = getComputedStyle(element);
   if (['fixed', 'sticky'].includes(style.position) || protectedContainers.has(element.parentElement)) {
@@ -34,8 +55,14 @@ function inspectFold() {
   }
   const box = element.getBoundingClientRect();
   const visible = box.width > 0 && box.height > 0 && style.visibility === 'visible' && style.opacity !== '0';
-  const region = visible && box.top >= height && !protectedContainers.has(element) ? 'below' : 'protected';
+  // Elementor entrance animations can hide already-positioned listing cards.
+  // Their layout box still gives provenance when it is fully below the fold.
+  const listing = element.closest('.jet-listing-grid__item');
+  const drawableBox = box.width > 0 && box.height > 0 && (visible || listing);
+  const region = drawableBox && box.top >= height && !protectedContainers.has(element) ? 'below' : 'protected';
+  regions.set(element, region);
   inspectStyle(style, region);
+  if (listing) inspectUrls(element.style?.backgroundImage, region);
   for (const pseudo of ['::before', '::after']) {
    // A positioned pseudo-element can paint outside the box of its host.
    inspectStyle(getComputedStyle(element, pseudo), 'protected');
@@ -63,6 +90,10 @@ function inspectFold() {
    text.push({content, font, fontStretch: style.fontStretch, lineHeight: style.lineHeight, ready, box: [line.x, line.y, line.width, line.height].map(Math.round)});
    if (text.length >= 64) break;
   }
+ }
+ for (const style of document.querySelectorAll('.jet-listing-grid__item style')) {
+  const owner = style.closest('.jet-listing-grid__item');
+  if (style.sheet) inspectCardRules(style.sheet.cssRules, owner, regions);
  }
  const lcpUrl = window.__qa?.lcpAsset || '';
  const lcpResource = lcpUrl ? performance.getEntriesByName(lcpUrl, 'resource').at(-1) : null;
@@ -115,14 +146,17 @@ async function deferImages(page, plan) {
 
 function summarize(audit, requestKinds) {
  const groups = new Map();
+ const imagePlacement = {below: 0, protected: 0, unobserved: 0};
+ const positions = new Map(audit.positions);
  for (const row of audit.overlap) {
   const type = requestKinds.get(row.url) || row.initiator || 'unknown';
   const group = groups.get(type) || {requests: 0, encodedBytes: 0};
   group.requests++;
   group.encodedBytes += row.encodedBytes;
   groups.set(type, group);
+  if (type === 'image') imagePlacement[positions.get(row.url) || 'unobserved']++;
  }
- return {overlap: Object.fromEntries(groups), textFragments: audit.text.length,
+ return {overlap: Object.fromEntries(groups), imagePlacement, textFragments: audit.text.length,
   readyFonts: audit.text.filter(row => row.ready === true).length};
 }
 
