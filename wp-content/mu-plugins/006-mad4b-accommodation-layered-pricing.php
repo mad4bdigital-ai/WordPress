@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Accommodation Layered Pricing
  * Description: Additive self-provider price-source preview over existing Properties, Units and Property Rates.
- * Version: 0.1.1
+ * Version: 0.1.2
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Stay_Layered_Pricing_V1', false)) {
@@ -28,7 +28,9 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
      * valid_from/valid_to fields. Explicit complete Rate dates take precedence.
      */
     public static function effectiveRateWindow(int $rate):array {
-        if(get_post_type($rate)!=='property-rates')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['valid'=>false,'source'=>null,'reason'=>'native_entity_map_unavailable'];
+        if(get_post_type($rate)!==$map['rate_post_type'])
             return ['valid'=>false,'source'=>null,'reason'=>'rate_type_mismatch'];
         $from=(string)get_post_meta($rate,'valid_from',true);
         $to=(string)get_post_meta($rate,'valid_to',true);
