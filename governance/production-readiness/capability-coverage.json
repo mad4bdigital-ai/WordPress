@@ -32434,6 +32434,44 @@
       "review_rationale": "Exact-source review of the current Control Plane bootstrap successor. The shared read-only Elementor Browser Context Coverage owner is required before the optional public document kernel may return early, so consumers always see the same native breakpoint planner. The legacy shared DFSB adapter bootstrap include is removed because the dedicated ETG DFSB adapter now owns that integration; the legacy class/file remains available for its original hermetic regression and is not loaded by the central bootstrap. The exact successor test removes only this require and restores the retired include to reconstruct the reviewed predecessor, then runs the immutable destination-route, Firecrawl, public-kernel and PR813/814 ancestry checks. This is CI source evidence only; runtime activation, external site acceptance, owner consent and Production release remain separate. The plugin header and MAD4B_SCP_VERSION were advanced from 0.4.143 to 0.4.144 to version the consumer refactor; this exact successor retains the same early bootstrap ordering, public document kernel boundary, breakpoint owner registration and adapter retirement. The version-only declaration change does not grant a new route, capability, mutation or production release authority.",
       "coverage_reuse_rationale": "Existing WordPress bootstrap, request-serving, provider and destination-routing controls remain unchanged. This review adds no grant, no route permission, no data write and no release authority.",
       "execution_note": "Exact source blob includes the SCP 0.4.144 version/header declarations; source transition regression reconstructs the predecessor and preserves all previously reviewed bootstrap deltas."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/skill-seed-manifest.json",
+      "source_blob_sha": "db1b9f94a03a4801ef2b1c4ea8f78a84037de39d",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/test_unified_mad4b_behavior_invariants.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-skills-contract.py"
+      ],
+      "owner_role": "Repository source review only; independent owner and site release authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing managed Skills lifecycle and WordPress site-profile controls apply; this record does not authorize mutations or production promotion.",
+      "review_rationale": "Exact current source reviewed: manifest seed_version 34 with 21 unique skill names; seeder declares SEED_VERSION 34 and retains exact_enrolled_site and origin_enrolled checks. Source identity pinned to the inspected Git blob; downstream CI regressions and site authorization remain independently required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skill-seeder.php",
+      "source_blob_sha": "0d8a86f5fe5820807077304b35fc16eef5d30b62",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/test_unified_mad4b_behavior_invariants.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-skills-contract.py"
+      ],
+      "owner_role": "Repository source review only; independent owner and site release authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing managed Skills lifecycle and WordPress site-profile controls apply; this record does not authorize mutations or production promotion.",
+      "review_rationale": "Exact current source reviewed: manifest seed_version 34 with 21 unique skill names; seeder declares SEED_VERSION 34 and retains exact_enrolled_site and origin_enrolled checks. Source identity pinned to the inspected Git blob; downstream CI regressions and site authorization remain independently required."
     }
   ],
   "code_change_rules": {
