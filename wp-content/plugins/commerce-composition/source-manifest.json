@@ -154,9 +154,9 @@
     },
     {
       "path": "includes/CompanyPolicyLibraryCore.php",
-      "bytes": 30428,
-      "sha256": "7b68f4077687b03243cc324d5bc63e3d3db0b6d4eb46b247b84750db21bf88ef",
-      "git_blob_sha": "25f903119d4be87dd7f7c41bae9c60ebaab26c76"
+      "bytes": 30451,
+      "sha256": "2004cd6e8ae4832c59ed507fddf17483d953c90fb7d31077e51efb4a8028dbe8",
+      "git_blob_sha": "4c15b7880fb91ea4618b4f94ab473fbb8cb3db3f"
     },
     {
       "path": "includes/Composer.php",
@@ -502,5 +502,5 @@
     }
   ],
   "file_count": 83,
-  "total_bytes": 851979
+  "total_bytes": 852002
 }
