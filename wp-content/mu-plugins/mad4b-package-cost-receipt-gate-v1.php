@@ -183,6 +183,10 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         // must explicitly verify a signed, tenant-scoped approval; default is DENY.
         if (!isset($receipt['approval_ref']) || !is_string($receipt['approval_ref']) ||
             trim($receipt['approval_ref'])==='') $fail('receipt_approval_reference_missing');
+        if (($context['requires_generic_cost_source_evidence']??false)===true
+            && (!class_exists('MAD4B_Cost_Source_Qualification_V1',false)
+                || !MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($receipt,$context)))
+            $fail('receipt_generic_cost_evidence_binding_invalid');
         $trusted=apply_filters('mad4b/package-cost-receipt/verify-authority',false,$receipt,$context);
         if ($trusted!==true) $fail('receipt_signed_authority_unverified');
         return ['qualified'=>!$errors,'blockers'=>array_values($errors),'contract'=>self::CONTRACT];

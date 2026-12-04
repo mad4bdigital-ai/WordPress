@@ -92,9 +92,77 @@ final class MAD4B_Cost_Source_Qualification_V1 {
    'privacy_verified'=>$privacyVerified,'validity_scope_verified'=>$dateCovered,'source_relation_verified'=>true,'qualified'=>false,
    'admission_state'=>$verified?($dateCovered?'awaiting_signed_supplier_cost_receipt':'awaiting_service_date_context'):($blocker==='supplier_document_privacy_not_verified'?'awaiting_private_storage_verifier':($blocker==='supplier_assignment_not_verified'?'awaiting_supplier_assignment_verifier':'awaiting_supplier_document_authority_verifier')),
    'reason'=>$verified?($dateCovered?'signed_supplier_cost_receipt_still_required':'document_verified_service_date_not_yet_bound'):$blocker,
-   'source_evidence'=>$evidence,'evidence_binding_sha256'=>$binding,
+   'source_evidence'=>$evidence,'source_identity'=>$identity,
+   'normalized_value'=>$valueQualification['normalized_value']??[],
+   'value_binding_sha256'=>$valueQualification['evidence_binding_sha256']??null,
+   'evidence_binding_sha256'=>$binding,
    'commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false,
    'checkout_authorized'=>false];
+ }
+ public static function bindCommercialReceipt(array $receipt,array $context,array $mapping,array $candidate,array $evidenceQualification):array|WP_Error {
+  $priorValueProof=['evidence_binding_sha256'=>$evidenceQualification['value_binding_sha256']??null];
+  $rechecked=self::verifyEvidence($mapping,$candidate,$priorValueProof);
+  if(($rechecked['contract']??null)!=='mad4b.cost-source-evidence-binding.v1'
+    ||($rechecked['evidence_verified']??false)!==true
+    ||($evidenceQualification['qualified']??true)!==false
+    ||!is_array($rechecked['source_evidence']??null)
+    ||!is_string($rechecked['evidence_binding_sha256']??null)
+    ||!preg_match('/^[a-f0-9]{64}$/D',$rechecked['evidence_binding_sha256']))return new WP_Error('generic_cost_evidence_not_verified');
+  $evidenceQualification=$rechecked;$e=$evidenceQualification['source_evidence'];$identity=$evidenceQualification['source_identity']??[];
+  foreach(['source_document_ref','source_document_sha256','supplier_ref','currency','basis','cost_minor'] as $field){
+   if(!array_key_exists($field,$receipt))return new WP_Error('generic_cost_receipt_field_missing_'.$field);
+  }
+  if(!is_string($receipt['source_document_ref'])||!hash_equals((string)$e['evidence_ref'],$receipt['source_document_ref'])
+    ||!is_string($receipt['source_document_sha256'])||!hash_equals((string)$e['document_sha256'],$receipt['source_document_sha256']))return new WP_Error('generic_cost_receipt_document_mismatch');
+  if(!is_string($receipt['supplier_ref'])||!hash_equals((string)$e['supplier_ref'],$receipt['supplier_ref']))return new WP_Error('generic_cost_receipt_supplier_mismatch');
+  $value=$evidenceQualification['normalized_value']??[];
+  $amount=$value['amount']??null;$currency=$value['currency']??null;$basis=$value['basis']??null;
+  if(!is_string($amount)||!preg_match('/^([0-9]{1,8})\.([0-9]{2})$/D',$amount,$parts))return new WP_Error('generic_cost_receipt_value_mismatch');
+  $minor=(int)$parts[1]*100+(int)$parts[2];
+  if(!is_int($receipt['cost_minor'])||$minor!==$receipt['cost_minor']
+    ||($receipt['currency']??null)!==$currency||($receipt['basis']??null)!==$basis)return new WP_Error('generic_cost_receipt_value_mismatch');
+  if(($context['tour_id']??null)!==($identity['owner_id']??null)
+    ||($context['stage_key']??null)!==($receipt['stage_key']??null)
+    ||($context['kind']??null)!==($receipt['kind']??null)
+    ||($context['currency']??null)!==$currency)return new WP_Error('generic_cost_receipt_context_mismatch');
+  $mappingKey=$identity['mapping_key']??null;if(!is_string($mappingKey)||$mappingKey==='')return new WP_Error('generic_cost_mapping_identity_missing');
+  $binding=['contract'=>'mad4b.generic-cost-commercial-evidence.v1','tenant'=>home_url('/'),
+   'mapping_key'=>$mappingKey,'source_identity'=>$identity,'value_binding_sha256'=>$evidenceQualification['value_binding_sha256']??null,
+   'evidence_binding_sha256'=>$evidenceQualification['evidence_binding_sha256'],
+   'evidence_ref'=>$e['evidence_ref'],'document_sha256'=>$e['document_sha256'],
+   'supplier_ref'=>$e['supplier_ref'],'currency'=>$currency,'basis'=>$basis,'amount'=>$amount,'cost_minor'=>$receipt['cost_minor'],
+   'base_source_evidence_sha256'=>$context['source_evidence_sha256']??null];
+  if(!is_string($binding['base_source_evidence_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$binding['base_source_evidence_sha256']))return new WP_Error('generic_cost_base_evidence_missing');
+  $sourceHash=hash('sha256',wp_json_encode(['base_source_evidence_sha256'=>$binding['base_source_evidence_sha256'],
+   'generic_cost_evidence_binding'=>$binding],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  $binding['commercial_binding_sha256']=hash('sha256',wp_json_encode($binding,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  $context['generic_cost_source_evidence']=$binding;
+  $context['source_evidence_sha256']=$sourceHash;
+  $context['requires_generic_cost_source_evidence']=true;
+  return ['contract'=>'mad4b.generic-cost-commercial-evidence.v1','receipt'=>$receipt,
+   'context'=>$context,'evidence_binding_sha256'=>$binding['commercial_binding_sha256'],
+   'commercially_approved'=>false,'cost_receipt_qualified'=>false,'checkout_authorized'=>false];
+ }
+ public static function verifyCommercialReceiptBinding(array $receipt,array $context):bool {
+  $b=$context['generic_cost_source_evidence']??null;
+  if(($context['requires_generic_cost_source_evidence']??false)!==true)return true;
+  if(!is_array($b)||($b['contract']??null)!=='mad4b.generic-cost-commercial-evidence.v1'
+    ||($b['tenant']??null)!==home_url('/')||!is_string($b['evidence_binding_sha256']??null)
+    ||!preg_match('/^[a-f0-9]{64}$/D',$b['evidence_binding_sha256'])
+    ||!is_string($b['document_sha256']??null)||!is_string($b['evidence_ref']??null)
+    ||!is_string($b['base_source_evidence_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$b['base_source_evidence_sha256'])
+    ||!is_string($b['commercial_binding_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$b['commercial_binding_sha256'])
+    ||!is_string($context['source_evidence_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$context['source_evidence_sha256']))return false;
+  $unsigned=$b;unset($unsigned['commercial_binding_sha256']);
+  $bindingHash=hash('sha256',wp_json_encode($unsigned,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  $sourceHash=hash('sha256',wp_json_encode(['base_source_evidence_sha256'=>$b['base_source_evidence_sha256'],
+   'generic_cost_evidence_binding'=>$unsigned],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  if(!hash_equals($bindingHash,$b['commercial_binding_sha256'])||!hash_equals($sourceHash,$context['source_evidence_sha256']))return false;
+  return ($receipt['source_document_ref']??null)===$b['evidence_ref']
+   &&($receipt['source_document_sha256']??null)===$b['document_sha256']
+   &&($receipt['supplier_ref']??null)===$b['supplier_ref']
+   &&($receipt['currency']??null)===$b['currency']&&($receipt['basis']??null)===$b['basis']
+   &&($receipt['cost_minor']??null)===$b['cost_minor'];
  }
  public static function verifyAssignedSupplier($trusted,array $mapping,array $identity,array $evidence,array $valueQualification):bool {
   if($trusted!==false||($identity['owner_type']??null)!=='tours-and-activities'||!is_int($identity['owner_id']??null)||$identity['owner_id']<1

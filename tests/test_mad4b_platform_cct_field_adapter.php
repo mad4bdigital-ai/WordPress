@@ -91,6 +91,7 @@ namespace {
       'field_map'=>$fieldMap,'component_key'=>'guide-source','component_role'=>'required'
     ]);
     if(is_wp_error($mapping))throw new RuntimeException('CCT_COST_MAPPING_REJECTED: '.$mapping->get_error_code());
+    $mapping['mapping_key']=MAD4B_Cost_Source_Registry_V1::mappingKey($mapping);
     $supplierBytes="%PDF-1.4\nMAD4B supplier cost evidence fixture\n%%EOF\n";
     $vaultRecord=MAD4B_Private_Supplier_Evidence_Vault_V1::storeBytes($supplierBytes,'application/pdf','supplier-verified-id','2026-01-01','2027-12-31',100);
     if(is_wp_error($vaultRecord))throw new RuntimeException('PRIVATE_SUPPLIER_EVIDENCE_STORE_FAILED: '.$vaultRecord->get_error_code());
@@ -118,6 +119,33 @@ namespace {
       ||($trustedEvidence['commercially_authorized']??true)!==false||($trustedEvidence['included_in_commercial_total']??true)!==false
       ||($trustedEvidence['document_integrity_verified']??false)!==true||($trustedEvidence['supplier_document_authenticity_verified']??false)!==true)
       throw new RuntimeException('VERIFIED_DOCUMENT_CROSSED_SIGNED_RECEIPT_BOUNDARY');
+    $commercialReceipt=['tour_id'=>100,'stage_key'=>'guide-source','kind'=>'daily_service','source_document_ref'=>$documentRef,
+      'source_document_sha256'=>$documentHash,'supplier_ref'=>'supplier-verified-id','currency'=>'USD','basis'=>'per_guide_day','cost_minor'=>12550];
+    $commercialContext=['tour_id'=>100,'stage_key'=>'guide-source','kind'=>'daily_service','currency'=>'USD','source_evidence_sha256'=>str_repeat('a',64)];
+    $commercialBinding=MAD4B_Cost_Source_Qualification_V1::bindCommercialReceipt($commercialReceipt,$commercialContext,$mapping,$evidenceCandidate,$trustedEvidence);
+    if(is_wp_error($commercialBinding)||($commercialBinding['context']['requires_generic_cost_source_evidence']??false)!==true
+      ||!MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($commercialReceipt,$commercialBinding['context']))throw new RuntimeException('GENERIC_COST_SIGNED_RECEIPT_BINDING_FAILED');
+    $forgedEvidence=['contract'=>'mad4b.cost-source-evidence-binding.v1','evidence_verified'=>true,'qualified'=>false,
+      'source_evidence'=>$trustedEvidence['source_evidence'],'source_identity'=>$trustedEvidence['source_identity'],
+      'normalized_value'=>$trustedEvidence['normalized_value'],'value_binding_sha256'=>$trustedEvidence['value_binding_sha256'],
+      'value_binding_sha256'=>str_repeat('0',64)];
+    $forgedBinding=MAD4B_Cost_Source_Qualification_V1::bindCommercialReceipt($commercialReceipt,$commercialContext,$mapping,$evidenceCandidate,$forgedEvidence);
+    if(!is_wp_error($forgedBinding)||$forgedBinding->get_error_code()!=='generic_cost_evidence_not_verified')throw new RuntimeException('FORGED_SOURCE_EVIDENCE_WAS_BOUND_TO_COMMERCIAL_RECEIPT');
+    $tamperedReceipt=array_replace($commercialReceipt,['source_document_sha256'=>str_repeat('0',64)]);
+    if(MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($tamperedReceipt,$commercialBinding['context']))throw new RuntimeException('GENERIC_COST_RECEIPT_DOCUMENT_TAMPER_NOT_REJECTED');
+    $tamperedContext=$commercialBinding['context'];$tamperedContext['generic_cost_source_evidence']['evidence_binding_sha256']=str_repeat('0',64);
+    if(MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($commercialReceipt,$tamperedContext))throw new RuntimeException('GENERIC_COST_RECEIPT_CONTEXT_TAMPER_NOT_REJECTED');
+    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-package-cost-receipt-gate-v1.php';
+    $signingKeys=sodium_crypto_sign_keypair();$signingPublic=sodium_crypto_sign_publickey($signingKeys);$signingSecret=sodium_crypto_sign_secretkey($signingKeys);
+    define('MAD4B_COMMERCIAL_RECEIPT_TRUST_V1',['contract'=>'mad4b.commercial-receipt-trust.v1','tenant'=>home_url('/'),'key_id'=>'fixture-commercial-key','public_key_b64'=>base64_encode($signingPublic)]);
+    $signingReceipt=$commercialBinding['receipt'];$signingReceipt['availability']=['expires_at'=>gmdate('c',time()+3600)];
+    $signingEnvelope=MAD4B_Package_Cost_Receipt_Gate_V1::unsignedApprovalEnvelope($signingReceipt,$commercialBinding['context']);
+    if(is_wp_error($signingEnvelope))throw new RuntimeException('GENERIC_COST_COMMERCIAL_SIGNING_ENVELOPE_FAILED: '.$signingEnvelope->get_error_code());
+    $approval=$signingEnvelope['proof'];$approval['signature_b64']=base64_encode(sodium_crypto_sign_detached($signingEnvelope['message'],$signingSecret));
+    $signingReceipt['commercial_approval']=$approval;
+    if(!MAD4B_Package_Cost_Receipt_Gate_V1::verifyCommercialApproval(false,$signingReceipt,$commercialBinding['context']))throw new RuntimeException('GENERIC_COST_COMMERCIAL_SIGNATURE_DID_NOT_VERIFY');
+    $signedContextTamper=$commercialBinding['context'];$signedContextTamper['generic_cost_source_evidence']['mapping_key'].='-tampered';
+    if(MAD4B_Package_Cost_Receipt_Gate_V1::verifyCommercialApproval(false,$signingReceipt,$signedContextTamper))throw new RuntimeException('GENERIC_COST_VAULT_BINDING_CHANGE_DID_NOT_INVALIDATE_SIGNATURE');
     $datePending=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($mapping,array_diff_key($evidenceCandidate,['service_date'=>true]),$valueProof);
     if(($datePending['evidence_verified']??false)!==true||($datePending['validity_scope_verified']??true)!==false
       ||($datePending['admission_state']??'')!=='awaiting_service_date_context')throw new RuntimeException('FUTURE_SERVICE_DATE_ASSUMED_WITHOUT_CONTEXT');
