@@ -34,10 +34,27 @@ final class MAD4B_Private_Supplier_Evidence_Vault_V1 {
  private static function canonical(array $data):string {
   ksort($data,SORT_STRING);return wp_json_encode($data,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
  }
- private static function mac(array $manifest):?string {
-  if(!defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY'))return null;$salt=constant('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY');
-  if(!is_string($salt)||strlen($salt)<64)return null;
-  return hash_hmac('sha256',self::canonical($manifest),$salt);
+ private static function keyring():array {
+  $keys=[];
+  if(defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEYS')){
+   $configured=constant('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEYS');
+   if(is_array($configured))foreach($configured as $id=>$secret)
+    if(is_string($id)&&preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$id)&&is_string($secret)&&strlen($secret)>=64)$keys[$id]=$secret;
+  }
+  if(defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY')){
+   $legacy=constant('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_KEY');
+   if(is_string($legacy)&&strlen($legacy)>=64)$keys['legacy']=$legacy;
+  }
+  return $keys;
+ }
+ private static function activeKeyId():?string {
+  $keys=self::keyring();
+  $id=defined('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_ACTIVE_KEY_ID')?constant('MAD4B_PRIVATE_SUPPLIER_EVIDENCE_HMAC_ACTIVE_KEY_ID'):'legacy';
+  return is_string($id)&&isset($keys[$id])?$id:null;
+ }
+ private static function mac(array $manifest,?string $keyId=null):?string {
+  $keys=self::keyring();$id=$keyId??self::activeKeyId();
+  return $id!==null&&isset($keys[$id])?hash_hmac('sha256',self::canonical($manifest),$keys[$id]):null;
  }
  private static function validDate($date):bool {
   if(!is_string($date)||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/D',$date))return false;
@@ -63,7 +80,8 @@ final class MAD4B_Private_Supplier_Evidence_Vault_V1 {
   $fp=@fopen($binary,'x+b');if(!$fp)return new WP_Error('supplier_evidence_reference_collision');
   @chmod($binary,0600);$ok=fwrite($fp,$bytes)===strlen($bytes)&&fflush($fp);fclose($fp);
   if(!$ok){@unlink($binary);return new WP_Error('supplier_evidence_binary_write_failed');}
-  $record=['manifest'=>$manifest,'mac'=>$mac];$saved=file_put_contents($json,self::canonical($record),LOCK_EX);
+  $keyId=self::activeKeyId();if($keyId===null){@unlink($binary);return new WP_Error('supplier_evidence_manifest_key_unavailable');}
+  $record=['manifest'=>$manifest,'mac'=>$mac];if($keyId!=='legacy')$record['key_id']=$keyId;$saved=file_put_contents($json,self::canonical($record),LOCK_EX);
   @chmod($json,0600);if($saved===false){@unlink($binary);@unlink($json);return new WP_Error('supplier_evidence_manifest_write_failed');}
   $read=self::read($ref,$sha);
   if(is_wp_error($read)){@unlink($binary);@unlink($json);return $read;}
@@ -79,10 +97,11 @@ final class MAD4B_Private_Supplier_Evidence_Vault_V1 {
   if((fileperms($json)&0077)!==0||(fileperms($binary)&0077)!==0)return new WP_Error('supplier_evidence_file_permissions_invalid');
   $raw=file_get_contents($json);$record=is_string($raw)?json_decode($raw,true):null;
   $recordKeys=is_array($record)?array_keys($record):[];sort($recordKeys,SORT_STRING);
-  if(!is_array($record)||$recordKeys!==['mac','manifest']||!is_array($record['manifest']??null)||!is_string($record['mac']??null))return new WP_Error('supplier_evidence_manifest_invalid');
+  if(!is_array($record)||!in_array($recordKeys,[['mac','manifest'],['key_id','mac','manifest']],true)||!is_array($record['manifest']??null)||!is_string($record['mac']??null))return new WP_Error('supplier_evidence_manifest_invalid');
   $m=$record['manifest'];$expected=['contract','tenant','evidence_ref','supplier_ref','valid_from','valid_to','mime','size','sha256','owner_id','created_by','created_epoch'];$keys=array_keys($m);sort($keys);sort($expected);
   if($keys!==$expected||($m['contract']??null)!==self::CONTRACT||($m['tenant']??null)!==self::tenant()||($m['evidence_ref']??null)!==$ref)return new WP_Error('supplier_evidence_tenant_or_manifest_mismatch');
-  $mac=self::mac($m);if(!$mac||!hash_equals($mac,$record['mac']))return new WP_Error('supplier_evidence_manifest_signature_invalid');
+  $keyId=$record['key_id']??'legacy';if(!is_string($keyId)||!preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$keyId))return new WP_Error('supplier_evidence_manifest_key_invalid');
+  $mac=self::mac($m,$keyId);if(!$mac||!hash_equals($mac,$record['mac']))return new WP_Error('supplier_evidence_manifest_signature_invalid');
   if(!in_array($m['mime']??null,self::ALLOWED_MIME,true)||!is_int($m['size']??null)||$m['size']<1||$m['size']>self::MAX_BYTES||!preg_match('/^[a-f0-9]{64}$/D',(string)($m['sha256']??''))||($expectedSha!==''&&!hash_equals($m['sha256'],$expectedSha)))return new WP_Error('supplier_evidence_manifest_fields_invalid');
   if(!self::validDate($m['valid_from']??null)||!self::validDate($m['valid_to']??null)||$m['valid_from']>$m['valid_to'])return new WP_Error('supplier_evidence_validity_invalid');
   $real=realpath($binary);if(!$real||!is_file($real)||!str_starts_with($real,$root.DIRECTORY_SEPARATOR))return new WP_Error('supplier_evidence_binary_path_invalid');
