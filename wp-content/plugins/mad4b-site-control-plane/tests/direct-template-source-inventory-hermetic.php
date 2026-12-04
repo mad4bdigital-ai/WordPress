@@ -12,6 +12,9 @@ function get_option($key,$default=[]){return $key==='active_plugins'?['active-a/
 function wp_get_active_network_plugins(){return [];}
 function wp_get_active_and_valid_themes(){return [$GLOBALS['fixture_theme']];}
 require dirname(__DIR__).'/includes/class-mad4b-scp-resource-dependencies.php';
+
+$dependencySource=file_get_contents(dirname(__DIR__).'/includes/class-mad4b-scp-resource-dependencies.php');
+if(!is_string($dependencySource))throw new RuntimeException('dependency source unavailable');
 function dtsi_check($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS {$label}\n";}
 $pluginSource= <<<'SOURCE'
 <?php
@@ -60,6 +63,13 @@ dtsi_check(!in_array(999,$ids,true),'inactive plugin source excluded');
 dtsi_check($r['dynamic_invocation_count']===2,'computed method and shortcode payloads remain unresolved');
 dtsi_check($r['consumer_coverage_complete']===false&&!$r['authorizing'],'source inventory does not claim page consumer completeness');
 dtsi_check(count($r['unscanned_surfaces'])>=3,'database snippets and generated runtime code remain explicit gaps');
+
+dtsi_check(strpos($dependencySource,'persisted_template_invocation_inventory')!==false,
+    'persisted WordPress database invocation discovery is implemented');
+dtsi_check(strpos($dependencySource,"unserialize($raw,['allowed_classes'=>false])")!==false,
+    'serialized database values are decoded without instantiating stored objects');
+dtsi_check(strpos($dependencySource,'third_party_custom_tables')!==false,
+    'unsupported custom snippet tables remain explicit coverage gaps');
 $plugin=array_values(array_filter($r['invocations'],static fn($v)=>$v['template_id']===771))[0];
 dtsi_check($plugin['loaded_at_scan']===true,'loaded PHP source is distinguished from discovered but unloaded source');
 $static=array_values(array_filter($r['invocations'],static fn($v)=>$v['template_id']===775))[0];
