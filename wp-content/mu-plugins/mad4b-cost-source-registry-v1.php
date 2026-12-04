@@ -27,7 +27,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
   if(!hash_equals((string)$schema['schema_fingerprint'],$fingerprint))return new WP_Error('cost_schema_changed_refresh_mapping');
   $blocking=array_values(array_diff((array)($schema['incomplete_reasons']??[]),['nested_field_definition_incomplete']));
   if($blocking)return new WP_Error('cost_schema_discovery_incomplete',implode(',',$blocking));
-  $out=[];$requirements=['amount'=>'number','currency'=>'choice_or_scalar','unit'=>'choice_or_scalar','cost_role'=>'choice_or_scalar','document_ref'=>'choice_or_scalar','document_sha256'=>'choice_or_scalar','supplier_ref'=>'choice_or_scalar','valid_from'=>'date','valid_to'=>'date','service_date'=>'date'];
+  $out=[];$requirements=['amount'=>'number','currency'=>'choice_or_scalar','unit'=>'choice_or_scalar','cost_role'=>'choice_or_scalar','document_ref'=>'choice_or_scalar','document_sha256'=>'choice_or_scalar','document_signature'=>'choice_or_scalar','supplier_ref'=>'choice_or_scalar','valid_from'=>'date','valid_to'=>'date','service_date'=>'date'];
   foreach($requirements as $semantic=>$expected){
    $path=$map[$semantic]??'';
    // Persisted mappings contain the normalized descriptor; editor submissions
@@ -213,8 +213,8 @@ final class MAD4B_Cost_Source_Registry_V1 {
       $qualification=MAD4B_Cost_Source_Qualification_V1::evaluate($m+['mapping_key'=>$key],[
        'entity_id'=>$sid,'owner_id'=>$id,'owner_type'=>$type,'row_key'=>$v['row_key'],'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role'=>$v['cost_role']??null]);
       $evidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($m+['mapping_key'=>$key],[
-       'entity_id'=>$sid,'row_key'=>$v['row_key'],'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role'=>$v['cost_role']??null,
-       'owner_id'=>$id,'owner_type'=>$type,'document_ref'=>$v['document_ref']??null,'document_sha256'=>$v['document_sha256']??null,
+       'entity_id'=>$sid,'owner_id'=>$id,'owner_type'=>$type,'row_key'=>$v['row_key'],'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role'=>$v['cost_role']??null,
+       'document_ref'=>$v['document_ref']??null,'document_sha256'=>$v['document_sha256']??null,'document_signature'=>$v['document_signature']??null,
        'supplier_ref'=>$v['supplier_ref']??null,'valid_from'=>$v['valid_from']??null,'valid_to'=>$v['valid_to']??null,
        'service_date'=>$v['service_date']??null],$qualification);
      }
@@ -244,7 +244,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
   }
   if(isset($_POST['field_map'])){
    if(!is_array($_POST['field_map']))wp_die('Invalid field mapping');$fm=[];
-   foreach(['amount','currency','unit','cost_role','document_ref','document_sha256','supplier_ref','valid_from','valid_to','service_date'] as $semantic){$value=$_POST['field_map'][$semantic]??'';if(!is_string($value))wp_die('Invalid field mapping');$fm[$semantic]=wp_unslash($value);}
+   foreach(['amount','currency','unit','cost_role','document_ref','document_sha256','document_signature','supplier_ref','valid_from','valid_to','service_date'] as $semantic){$value=$_POST['field_map'][$semantic]??'';if(!is_string($value))wp_die('Invalid field mapping');$fm[$semantic]=wp_unslash($value);}
    $raw['field_map']=$fm;$raw['amount_field']=$fm['amount'];
   }
   $v=self::validate($raw);if(is_wp_error($v))wp_die(esc_html($v->get_error_code()));
@@ -267,6 +267,8 @@ final class MAD4B_Cost_Source_Registry_V1 {
  static function page():void {
   if(!self::manageable())wp_die('Registry configuration denied');
   echo '<div class="wrap"><h1>Cost Source Registry</h1><p>Map discovered source fields and private supplier evidence references. Mapping and document integrity do not grant commercial admission; a verified supplier assignment, document-authority provider and signed supplier cost receipt are separate requirements. Existing native providers remain authoritative.</p>';
+  if(function_exists('has_filter')&&has_filter('mad4b/cost-source-evidence/resolve-document-signing-key')===false)
+   echo '<div class="notice notice-warning inline"><p><strong>Supplier Document Authenticity:</strong> No trusted supplier signing-key resolver is registered. Detached signatures remain unverified until a tenant-bound trust provider is installed.</p></div>';
   if(class_exists('MAD4B_Private_Supplier_Evidence_Vault_V1',false)){
    $vault=MAD4B_Private_Supplier_Evidence_Vault_V1::status();
    echo '<div class="notice '.(!empty($vault['ready'])?'notice-success':'notice-warning').' inline"><p><strong>Private Supplier Evidence Vault:</strong> '.(!empty($vault['ready'])?'Configured and ready':'Not ready — provision a durable private root outside the webroot and a dedicated HMAC key in wp-config.php').'. Public Media Library fallback is disabled.</p></div>';
@@ -277,7 +279,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
  static function renderMappings():void {
   if(!self::manageable())return;
   echo '<table class="widefat striped"><thead><tr><th>Kind / source</th><th>Amount field</th><th>Relation / repeater</th><th>Currency / basis</th><th>Supplier evidence mapping</th><th>Component policy</th></tr></thead><tbody>';
-  foreach(self::mappings() as $m){$fm=$m['field_map']??[];$evidenceFields=[];foreach(['document_ref','document_sha256','supplier_ref','valid_from','valid_to'] as $semantic)if(!empty($fm[$semantic]['path']))$evidenceFields[]=$semantic.':'.$fm[$semantic]['path'];
+  foreach(self::mappings() as $m){$fm=$m['field_map']??[];$evidenceFields=[];foreach(['document_ref','document_sha256','document_signature','supplier_ref','valid_from','valid_to'] as $semantic)if(!empty($fm[$semantic]['path']))$evidenceFields[]=$semantic.':'.$fm[$semantic]['path'];
    echo '<tr><td>'.esc_html($m['kind'].':'.$m['slug']).'</td><td>'.esc_html($m['amount_field'].(!empty($m['source_provider'])?' · '.$m['source_provider']:'' )).'</td><td>'.esc_html(($m['relation_id']??0)?('Relation #'.$m['relation_id'].' '.$m['relation_direction'].($m['repeater_field']?' / '.$m['repeater_field']:'')):($m['relation_field']?:($m['repeater_field']??'')?:'Native assignment / own record')).'</td><td>'.esc_html($m['currency'].' / '.$m['basis']).'</td><td>'.esc_html($evidenceFields?implode(' · ',$evidenceFields):'Not mapped').'</td><td>'.esc_html(($m['component_key']??'').' / '.($m['selection_mode']??'manual').' / Priority '.($m['priority']??100).' / Weight '.($m['weight']??100)).'</td></tr>';
   }
   echo '</tbody></table>';
@@ -310,7 +312,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
   if(!is_wp_error($schema)){
    echo '<input type="hidden" name="schema_fingerprint" value="'.esc_attr($schema['schema_fingerprint']).'">';
    echo '<p><label>Cost Amount Field <select required name="field_map[amount]">';self::render_field_options($schema,'number');echo '</select></label></p>';
-   foreach(['currency'=>'Currency Field','unit'=>'Cost Unit Field','cost_role'=>'Cost Role Field','document_ref'=>'Private Supplier Evidence Reference','document_sha256'=>'Supplier Document SHA-256','supplier_ref'=>'Supplier Identity','valid_from'=>'Evidence Valid From','valid_to'=>'Evidence Valid To','service_date'=>'Source Service Date'] as $semantic=>$label){
+   foreach(['currency'=>'Currency Field','unit'=>'Cost Unit Field','cost_role'=>'Cost Role Field','document_ref'=>'Private Supplier Evidence Reference','document_sha256'=>'Supplier Document SHA-256','document_signature'=>'Supplier Detached Signature (Base64)','supplier_ref'=>'Supplier Identity','valid_from'=>'Evidence Valid From','valid_to'=>'Evidence Valid To','service_date'=>'Source Service Date'] as $semantic=>$label){
     $filter=$semantic==='document_ref'?'choice':(in_array($semantic,['valid_from','valid_to','service_date'],true)?'date':'choice');
     echo '<p><label>'.esc_html($label).' <select name="field_map['.esc_attr($semantic).']"><option value="">Not mapped</option>';self::render_field_options($schema,$filter);echo '</select></label></p>';
    }
