@@ -1,7 +1,7 @@
 <?php
 /** Hermetic behavior tests for supplier signing-key challenge, enrollment and revocation. */
 define('ABSPATH',__DIR__);
-class WP_Error { public function __construct(public string $code){} public function get_error_code(){return $this->code;} }
+class MAD4B_Cost_Source_Qualification_V1 {}\nclass WP_Error { public function __construct(public string $code){} public function get_error_code(){return $this->code;} }
 function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action(...$a){}
 function add_filter(...$a){}
@@ -18,7 +18,7 @@ function get_option($k,$default=false){return $GLOBALS['options'][$k]??$default;
 function update_option($k,$v,$autoload=null){$GLOBALS['options'][$k]=$v;return true;}
 class SupplierFixtureDB {
  public function prepare($sql,...$args){return $sql.' '.implode(' ',$args);}
- public function get_var($sql){return str_contains($sql,'GET_LOCK')?($GLOBALS['lock_ok']??true?1:0):1;}
+ public function get_var($sql){return strpos($sql,'GET_LOCK')!==false?($GLOBALS['lock_ok']??true?1:0):1;}
 }
 $GLOBALS['wpdb']=new SupplierFixtureDB();
 require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-supplier-document-trust-registry-v1.php';
