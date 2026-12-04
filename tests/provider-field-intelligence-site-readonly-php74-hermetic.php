@@ -26,6 +26,10 @@ function wp_json_encode($data,$flags=0){return json_encode($data,$flags);}
 function absint($v){return abs((int)$v);}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$v));}
 function post_type_exists($type){return in_array($type,['post','tours-and-activities','destinations'],true);}
+function get_post_type_object($slug){return post_type_exists($slug)?(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>$slug]]:null;}
+function get_taxonomy($slug){return taxonomy_exists($slug)?(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>$slug]]:null;}
+function get_post_types($args=[],$output='names'){return ['post'=>(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Post']],'tours-and-activities'=>(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Tour']],'destinations'=>(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Destination']]];}
+function get_taxonomies($args=[],$output='names'){return ['destinations'=>(object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Destination']]];}
 function get_post($id){
  return (int)$id===77?(object)['ID'=>77,'post_type'=>'tours-and-activities']:null;
 }
@@ -54,6 +58,9 @@ function get_option($name,$default=[]){
 function apply_filters($hook,$value,$context=null){
  if($hook==='wpml_active_languages')return [
  'en'=>['name'=>'English'],'es'=>['name'=>'Spanish']];
+ if($hook==='mad4b/field_mapping_discovery/contexts')return $GLOBALS['fixture_field_mapping_contexts']??[];
+ if($hook==='mad4b/field_mapping_discovery/schema_adapters')return $GLOBALS['fixture_field_mapping_adapters']??[];
+ if($hook==='mad4b/cost_source/basis_definitions')return array_merge((array)$value,['per_guide_shift'=>'Per guide shift']);
  if($hook==='mad4b/provider_field_intelligence/adapters')return $GLOBALS['fixture_extension_override']??[
  'vendor_one'=>[
   'banner_image'=>['field_type'=>'image'],
@@ -86,6 +93,10 @@ class MockFields {
    ['name'=>'client_secret','type'=>'text'],
    ['name'=>'nested','type'=>'repeater','repeater-fields'=>[['name'=>'label','type'=>'text']]],
   ]],
+  ['name'=>'supplier_amount','type'=>'number','id'=>21],
+  ['name'=>'supplier_currency','type'=>'select','id'=>22],
+  ['name'=>'supplier_unit','type'=>'select','id'=>23],
+  ['name'=>'supplier_role','type'=>'select','id'=>24],
   ['name'=>'client_secret','type'=>'text'],
  ]];}
 }
@@ -125,6 +136,7 @@ class MAD4B_SCP_Site_Profile {
 function ff_assert($cond,$message){
  if(!$cond)throw new RuntimeException('FAIL PROVIDER FIELD INTELLIGENCE: '.$message);
 }
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-field-mapping-discovery-v1.php';
 require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-field-intelligence.php';
 $c='MAD4B_SCP_Provider_Field_Intelligence';
 $c::rest_route();
@@ -143,9 +155,13 @@ $unknown=$c::discover(['object'=>'post','subtype'=>'tours-and-activities','db'=>
 ff_assert($unknown instanceof WP_Error && $unknown->get_error_code()==='mad4b_provider_fields_invalid_input',
  'No arbitrary database or unsafe caller parameters accepted');
 $GLOBALS['field_site_ready']=false;
-$unbound=$c::discover();
-ff_assert($unbound instanceof WP_Error && $unbound->get_error_code()==='mad4b_provider_fields_site_unverified',
- 'Cross-site clone must not expose even provider field names');
+$unbound=$c::discover(['object'=>'post','subtype'=>'tours-and-activities']);
+ff_assert(is_array($unbound)&&$unbound['discovery_read_only']===true
+ && $unbound['site_uuid']===null
+ && $unbound['site_identity']['state']==='unbound_or_unverified'
+ && $unbound['site_identity']['enrollment_required']===false
+ && $unbound['mutations_performed']===false,
+ 'Schema discovery remains available without site enrollment and reports identity as unverified');
 $GLOBALS['field_site_ready']=true;
 ff_assert($c::discover()['subtype']==='post','Neutral default post model');
 $r=$c::discover(['subtype'=>'tours-and-activities']);
@@ -258,7 +274,7 @@ echo "PASS ambiguous storage registry
 
 $r=$c::discover(['subtype'=>'tours-and-activities']);$rows=array_column($r['fields'],null,'key');
 $nested=$rows['schedule']['nested_field_observation']??[];
-ff_assert($nested['state']==='partial'&&$nested['ambiguous_count']===1,'ambiguous nested field identified');
+ff_assert($nested['state']==='partial'&&$nested['ambiguous_count']===1,'ambiguous nested field identified: '.json_encode($nested));
 echo "PASS nested ambiguity
 ";
 $children=array_column($nested['items'],null,'name');
@@ -311,3 +327,61 @@ $r=$c::discover(['subtype'=>'post','limit'=>1]);
 ff_assert(!$r['enumeration_complete']&&in_array('response_limit',$r['enumeration_incomplete_reasons'],true),'response cap independently reported');
 echo "PASS response cap
 ";
+
+
+// Cost Registry is an independent consumer of the MAD4B Platform discovery API.
+require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-source-registry-v1.php';
+$schema=MAD4B_Cost_Source_Registry_V1::schema('post_type','tours-and-activities');
+ff_assert(is_array($schema)&&$schema['contract']==='mad4b.field-mapping-discovery.v1'&&$schema['read_only']===true,
+ 'Cost Source Registry consumes the platform-owned field schema contract');
+$mapping=['amount'=>'supplier_amount','currency'=>'supplier_currency','unit'=>'supplier_unit','cost_role'=>'supplier_role'];
+$validated=MAD4B_Cost_Source_Registry_V1::validate_field_map('post_type','tours-and-activities',$mapping,$schema['schema_fingerprint']);
+ff_assert(is_array($validated)&&$validated['field_map']['amount']['path']==='supplier_amount'
+ &&$validated['field_map']['currency']['path']==='supplier_currency'
+ &&$validated['schema_fingerprint']===$schema['schema_fingerprint'],
+ 'Custom JetEngine field names map to semantic cost roles without fixed meta keys');
+$stale=MAD4B_Cost_Source_Registry_V1::validate_field_map('post_type','tours-and-activities',$mapping,str_repeat('0',64));
+ff_assert(is_wp_error($stale)&&$stale->get_error_code()==='cost_schema_changed_refresh_mapping',
+ 'A stale JetEngine fingerprint cannot save a mapping');
+$wrong=['amount'=>'supplier_currency'];
+$bad=MAD4B_Cost_Source_Registry_V1::validate_field_map('post_type','tours-and-activities',$wrong,$schema['schema_fingerprint']);
+ff_assert(is_wp_error($bad)&&$bad->get_error_code()==='cost_field_type_mismatch_amount',
+ 'Non-numeric fields cannot be mapped to Cost Amount');
+$customCost=MAD4B_Cost_Source_Registry_V1::validate([
+ 'kind'=>'post_type','slug'=>'tours-and-activities','amount_field'=>'supplier_amount','relation_field'=>'',
+ 'currency'=>'CAD','basis'=>'per_guide_shift','currency_field'=>'supplier_currency','basis_field'=>'supplier_unit',
+ 'schema_fingerprint'=>$schema['schema_fingerprint'],'field_map'=>$mapping
+]);
+ff_assert(is_array($customCost)&&$customCost['currency']==='CAD'&&$customCost['basis']==='per_guide_shift',
+ 'ISO currencies and provider-registered cost units are not hardcoded to a short built-in list');
+$nested=MAD4B_Cost_Source_Registry_V1::validate_field_map('post_type','tours-and-activities',['amount'=>'schedule.day'],$schema['schema_fingerprint']);
+ff_assert(is_wp_error($nested)&&$nested->get_error_code()==='cost_field_not_selectable',
+ 'Repeater children cannot be mistaken for independently stored meta fields');
+$platformBootstrap=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-platform/mad4b-platform.php');
+ff_assert(strpos($platformBootstrap,"require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';")!==false
+ && is_file(dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-field-mapping-discovery-v1.php')
+ && !file_exists(dirname(__DIR__).'/wp-content/mu-plugins/mad4b-field-mapping-discovery-v1.php'),
+ 'MAD4B Platform owns the single discovery service; no duplicate MU engine remains');
+echo "PASS shared Platform discovery consumed by Cost Source Registry\n";
+
+// A plugin may contribute a new object family (such as a JetEngine CCT)
+// through the central Platform adapter contract, without modifying the owner.
+$GLOBALS['fixture_field_mapping_contexts']=[
+ 'guide-services'=>['kind'=>'cct','slug'=>'guide-services','label'=>'Guide Services','provider'=>'jetengine_cct']
+];
+$GLOBALS['fixture_field_mapping_adapters']=[
+ 'jetengine_cct'=>[
+  'context_kind'=>'cct','context_slug'=>'guide-services','complete'=>true,
+  'fields'=>['supplier_fee'=>['field_type'=>'number','storage'=>'jetengine_cct_row','independent_storage'=>true,'selectable'=>true]]
+ ]
+];
+$adapterContexts=MAD4B_Field_Mapping_Discovery_V1::contexts();
+ff_assert(isset($adapterContexts['cct:guide-services']),'Platform owner exposes third-party provider contexts');
+$cctSchema=MAD4B_Field_Mapping_Discovery_V1::discover('cct','guide-services');
+ff_assert(is_array($cctSchema)&&$cctSchema['enumeration_complete']===true
+ &&$cctSchema['context_provider']==='jetengine_cct'
+ &&$cctSchema['fields'][0]['key']==='supplier_fee'
+ &&$cctSchema['fields'][0]['kind']==='number'
+ &&$cctSchema['read_only']===true&&$cctSchema['values_read']===false,
+ 'A third-party CCT adapter can contribute typed schema without values or writes');
+echo "PASS central Platform provider adapter contract\n";

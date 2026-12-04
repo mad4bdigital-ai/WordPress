@@ -2,7 +2,7 @@
 /*
 Plugin Name: MAD4B Distribution - Catalog Feed Studio
 Description: Company-ready catalog mapping for tours, destinations, CPTs, JetEngine, WPML and MAD4B distribution channels.
-Version: 2.6.1
+Version: 2.6.2
 Author: MAD4B Digital AI
 */
 
@@ -371,8 +371,23 @@ function mcfm_get_post_taxonomy_options( $feed ) {
 	return $options;
 }
 
+function mcfm_get_shared_field_schema( $feed ) {
+	if ( ! class_exists( 'MAD4B_Field_Mapping_Discovery_V1', false ) ) return null;
+	$kind = 'taxonomy' === $feed['object_type'] ? 'taxonomy' : 'post_type';
+	$schema = MAD4B_Field_Mapping_Discovery_V1::discover( $kind, (string) $feed['object_key'] );
+	return is_wp_error( $schema ) ? null : $schema;
+}
+
 function mcfm_get_discovery_cache_key( $feed ) {
-	return 'mcfm_keys_' . md5( $feed['object_type'] . '|' . $feed['object_key'] );
+	$schema = mcfm_get_shared_field_schema( $feed );
+	$revision = is_array( $schema ) ? (string) $schema['schema_fingerprint'] : 'platform-service-unavailable';
+	return 'mcfm_keys_' . md5( $feed['object_type'] . '|' . $feed['object_key'] . '|' . $revision );
+}
+
+function mcfm_meta_discovery_key_allowed( $key ) {
+	return is_string( $key ) && strlen( $key ) <= 120
+		&& preg_match( '/^[A-Za-z_][A-Za-z0-9_.:-]*$/D', $key ) === 1
+		&& ! preg_match( '/(?:password|passwd|secret|token|credential|private[_-]?key|auth[_-]?key|nonce|session)/i', $key );
 }
 
 function mcfm_discover_meta_keys( $feed, $force = false ) {
@@ -387,6 +402,21 @@ function mcfm_discover_meta_keys( $feed, $force = false ) {
 	}
 
 	$items = array();
+	$index = array();
+	$schema = mcfm_get_shared_field_schema( $feed );
+	if ( is_array( $schema ) ) {
+		foreach ( $schema['fields'] as $field ) {
+			if ( empty( $field['key'] ) || empty( $field['selectable'] ) || empty( $field['independent_storage'] ) ) continue;
+			$key = (string) $field['key'];
+			if ( ! mcfm_meta_discovery_key_allowed( $key ) ) continue;
+			$index[ $key ] = array(
+				'key' => $key, 'count' => 0, 'sample' => '',
+				'declared' => true, 'field_type' => (string) ( $field['field_type'] ?? 'unknown' ),
+				'schema_source' => (string) ( $field['source'] ?? 'platform_schema' ),
+				'schema_fingerprint' => (string) $schema['schema_fingerprint'],
+			);
+		}
+	}
 
 	if ( 'taxonomy' === $feed['object_type'] ) {
 		$term_ids = get_terms(
@@ -414,14 +444,13 @@ function mcfm_discover_meta_keys( $feed, $force = false ) {
 			$rows = $wpdb->get_results( $sql, ARRAY_A );
 			foreach ( (array) $rows as $row ) {
 				$key = (string) $row['meta_key'];
-				if ( '' === $key ) {
-					continue;
-				}
-				$items[] = array(
-					'key'    => $key,
-					'count'  => (int) $row['usage_count'],
+				if ( ! mcfm_meta_discovery_key_allowed( $key ) ) continue;
+				$observed = array(
+					'key' => $key, 'count' => (int) $row['usage_count'],
 					'sample' => mb_substr( wp_strip_all_tags( (string) $row['sample_value'] ), 0, 80 ),
+					'observed' => true,
 				);
+				$index[ $key ] = array_merge( $index[ $key ] ?? array(), $observed );
 			}
 		}
 	} else {
@@ -454,18 +483,23 @@ function mcfm_discover_meta_keys( $feed, $force = false ) {
 			$rows = $wpdb->get_results( $sql, ARRAY_A );
 			foreach ( (array) $rows as $row ) {
 				$key = (string) $row['meta_key'];
-				if ( '' === $key ) {
-					continue;
-				}
-				$items[] = array(
-					'key'    => $key,
-					'count'  => (int) $row['usage_count'],
+				if ( ! mcfm_meta_discovery_key_allowed( $key ) ) continue;
+				$observed = array(
+					'key' => $key, 'count' => (int) $row['usage_count'],
 					'sample' => mb_substr( wp_strip_all_tags( (string) $row['sample_value'] ), 0, 80 ),
+					'observed' => true,
 				);
+				$index[ $key ] = array_merge( $index[ $key ] ?? array(), $observed );
 			}
 		}
 	}
 
+	$items = array_values( $index );
+	usort( $items, static function ( $a, $b ) {
+		return ( (int) ( $b['count'] ?? 0 ) <=> (int) ( $a['count'] ?? 0 ) )
+			?: strcmp( (string) $a['key'], (string) $b['key'] );
+	} );
+	$items = array_slice( $items, 0, 500 );
 	set_transient( $cache_key, $items, 6 * HOUR_IN_SECONDS );
 	return $items;
 }
@@ -2385,7 +2419,7 @@ function mcfm_admin_page() {
 		} else {
 			echo '<li><strong>Taxonomy meta:</strong> choose <em>Meta key</em> and select a discovered JetEngine term meta key.</li>';
 		}
-		echo '<li><strong>Meta key discovery:</strong> built from a recent sample of up to 500 objects, with usage count and sample value preview.</li>';
+		echo '<li><strong>Meta key discovery:</strong> combines platform-owned WordPress/JetEngine schema declarations with a bounded sample of observed metadata. Declared and observed provenance remain distinct; schema changes invalidate the discovery cache.</li>';
 		echo '<li><strong>Required value checkbox:</strong> when checked, the whole item/term is skipped if this mapped value is empty. Use it for destination_id, url, image[0].url, address.city/country, latitude/longitude, or any Meta-required field.</li>';
 		echo '</ul>';
 		echo '</div>';

@@ -32409,6 +32409,31 @@
       "review_rationale": "Exact-source review of the current Control Plane bootstrap successor. The shared read-only Elementor Browser Context Coverage owner is required before the optional public document kernel may return early, so consumers always see the same native breakpoint planner. The legacy shared DFSB adapter bootstrap include is removed because the dedicated ETG DFSB adapter now owns that integration; the legacy class/file remains available for its original hermetic regression and is not loaded by the central bootstrap. The exact successor test removes only this require and restores the retired include to reconstruct the reviewed predecessor, then runs the immutable destination-route, Firecrawl, public-kernel and PR813/814 ancestry checks. This is CI source evidence only; runtime activation, external site acceptance, owner consent and Production release remain separate.",
       "coverage_reuse_rationale": "Existing WordPress bootstrap, request-serving, provider and destination-routing controls remain unchanged. This review adds no grant, no route permission, no data write and no release authority.",
       "execution_note": "Exact-source regression fixtures must pass on the reviewed commit. No live site was modified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "406998960f05bc0c128ed3a14ed215c9e16c461b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-source-contract.py",
+        "tests/dfsb-source-transition-readiness-regression.py",
+        "tests/dfsb-read-adapter-original-hermetic.php",
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Independent repository source/CI technical review only; no site-owner attestation, deployment or Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact-source review of the current Control Plane bootstrap successor. The shared read-only Elementor Browser Context Coverage owner is required before the optional public document kernel may return early, so consumers always see the same native breakpoint planner. The legacy shared DFSB adapter bootstrap include is removed because the dedicated ETG DFSB adapter now owns that integration; the legacy class/file remains available for its original hermetic regression and is not loaded by the central bootstrap. The exact successor test removes only this require and restores the retired include to reconstruct the reviewed predecessor, then runs the immutable destination-route, Firecrawl, public-kernel and PR813/814 ancestry checks. This is CI source evidence only; runtime activation, external site acceptance, owner consent and Production release remain separate. The plugin header and MAD4B_SCP_VERSION were advanced from 0.4.143 to 0.4.144 to version the consumer refactor; this exact successor retains the same early bootstrap ordering, public document kernel boundary, breakpoint owner registration and adapter retirement. The version-only declaration change does not grant a new route, capability, mutation or production release authority.",
+      "coverage_reuse_rationale": "Existing WordPress bootstrap, request-serving, provider and destination-routing controls remain unchanged. This review adds no grant, no route permission, no data write and no release authority.",
+      "execution_note": "Exact source blob includes the SCP 0.4.144 version/header declarations; source transition regression reconstructs the predecessor and preserves all previously reviewed bootstrap deltas."
     }
   ],
   "code_change_rules": {

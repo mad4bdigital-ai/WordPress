@@ -78,112 +78,71 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             'raw_field_settings_count'=>count($settings_mode),
         ];
     }
-    private static function core(array &$fields,$meta_type,$subtype):bool {
-        $registered=get_registered_meta_keys($meta_type,$subtype);
-        if(!is_array($registered))return false;
-        foreach(array_slice($registered,0,self::LIMIT,true) as $name=>$data){
-            if(!self::valid($name)||!is_array($data))continue;
-            if(!isset($fields[$name]))$fields[$name]=self::row($name);
-            $r=&$fields[$name];
-            $r['storage']=$meta_type==='term'?'term_meta':'post_meta';
-            $r['declared']=true;
-            $r['field_type']=is_string($data['type']??null)?$data['type']:'unknown';
-            $r['rest_exposed']=!empty($data['show_in_rest']);
-            $r['sources']['wordpress_meta_registry']=true;
-            if($r['provider']==='wordpress_observed')$r['provider']='wordpress_registered';
-            unset($r);
-        }
-        return count($registered)<=self::LIMIT;
-    }
-    /** Saved child definitions only. Paths identify fields within their parent,
-     * not separate WordPress metadata or custom-table column keys. */
-    private static function nested_fields($raw,array $path,int &$budget,int $depth=0):array {
+    /** Project the platform-owned schema contract into the legacy SCP response.
+     * Discovery ownership remains in MAD4B Platform; SCP only enriches it with
+     * site-level observed inventory, WPML preferences and custom-storage notes.
+     */
+    private static function nested_schema(array $children):array {
         $out=['state'=>'complete','items'=>[],'ambiguous_count'=>0];
-        if(!is_array($raw)||$depth>8){$out['state']='partial';return $out;}
-        $counts=[];$defs=[];
-        foreach($raw as $child){
-            if($budget<=0){$out['state']='partial';break;}
-            --$budget;
-            if(!is_array($child)||!self::valid($child['name']??null))continue;
-            $name=$child['name'];$counts[$name]=($counts[$name]??0)+1;
-            $defs[$name]=$child;
-        }
-        // An incomplete sibling scan cannot establish unique names.
-        if($out['state']==='partial')return $out;
-        foreach($defs as $name=>$child){
-            if($counts[$name]!==1){++$out['ambiguous_count'];$out['state']='partial';continue;}
-            if(($child['object_type']??'field')!=='field'||($child['type']??null)==='html')continue;
-            $type=$child['type']??null;
-            if(!is_string($type)||!preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$type)){$out['state']='partial';continue;}
-            $childPath=array_merge($path,[$name]);
-            $item=['name'=>$name,'path'=>$childPath,'field_type'=>$type,'independent_storage'=>false,'children'=>[]];
-            if(isset($child['repeater-fields'])){
-                if($type!=='repeater')$out['state']='partial';
-                else{
-                    $nested=self::nested_fields($child['repeater-fields'],$childPath,$budget,$depth+1);
-                    $item['children']=$nested['items'];
-                    $out['ambiguous_count']+=$nested['ambiguous_count'];
-                    if($nested['state']!=='complete')$out['state']='partial';
-                }
-            }
+        foreach($children as $child){
+            if(!is_array($child)||!is_string($child['path']??null)){$out['state']='partial';continue;}
+            $path=explode('.',$child['path']);
+            $item=['name'=>(string)($child['key']??end($path)),'path'=>$path,
+                'field_type'=>(string)($child['field_type']??'unknown'),
+                'independent_storage'=>false,'children'=>[]];
+            if(!empty($child['children'])){
+                $nested=self::nested_schema($child['children']);$item['children']=$nested['items'];
+                if(($child['children_state']??'complete')!=='complete'||$nested['state']!=='complete')$out['state']='partial';
+                $out['ambiguous_count']+=$nested['ambiguous_count'];
+            }elseif(($child['children_state']??'complete')!=='complete')$out['state']='partial';
             $out['items'][]=$item;
         }
         return $out;
     }
-    private static function jetengine(array &$fields,$object,$subtype):array {
-        $info=['available'=>false,'context_found'=>false,'field_count'=>0,'context_basis'=>'unavailable','definition_limit_reached'=>false,'nested_definition_incomplete'=>false];
-        $engine=function_exists('jet_engine')?jet_engine():null;
-        $boxes=is_object($engine)?($engine->meta_boxes??null):null;
-        if(!is_object($boxes))return $info;
-        $info['available']=true;
-        if(is_callable([$boxes,'get_fields_for_context'])){
-            $context=$object==='term'?'taxonomy':'post_type';
-            $group=$boxes->get_fields_for_context($context,$subtype);
-            $info['context_basis']='native_typed_context';
-        }elseif(is_callable([$boxes,'get_registered_fields'])){
-            // Legacy registry combines contexts by slug. Do not use it when
-            // the same slug names both a post type and a taxonomy.
-            $info['context_basis']='legacy_untyped_context';
-            if(post_type_exists($subtype)&&taxonomy_exists($subtype)){
-                $info['context_basis']='ambiguous_legacy_context';return $info;
-            }
-            $registered=$boxes->get_registered_fields();
-            if(!is_array($registered))return $info;
-            $group=$registered[$subtype]??null;
-        }else return $info;
-        if(!is_array($group))return $info;
-        $info['context_found']=true;
-        $info['definition_limit_reached']=count($group)>self::LIMIT;
-        foreach(array_slice($group,0,self::LIMIT) as $def){
-            if(!is_array($def)||!self::valid($def['name']??null))continue;
-            $key=(string)$def['name'];
+    private static function declared_schema(array &$fields,$object,$subtype):array {
+        $empty=['available'=>false,'context_found'=>false,'field_count'=>0,'context_basis'=>'platform_service_unavailable',
+            'definition_limit_reached'=>false,'nested_definition_incomplete'=>false];
+        if(!class_exists('MAD4B_Field_Mapping_Discovery_V1',false))
+            return ['complete'=>false,'jet'=>$empty,'reasons'=>['platform_field_mapping_service_unavailable']];
+        $kind=$object==='term'?'taxonomy':'post_type';
+        $schema=MAD4B_Field_Mapping_Discovery_V1::discover($kind,$subtype);
+        if(is_wp_error($schema))return ['complete'=>false,'jet'=>$empty,'reasons'=>[$schema->get_error_code()]];
+        foreach($schema['fields'] as $definition){
+            $key=$definition['key']??null;if(!self::valid($key))continue;
             if(!isset($fields[$key]))$fields[$key]=self::row($key);
-            $r=&$fields[$key];
-            $r['provider']='jetengine';
-            $r['declared']=true;
-            $r['field_type']=sanitize_key((string)($def['type']??'unknown'));
-            $r['value_format']=sanitize_key((string)($def['value_format']??'unknown'));
-            $r['rest_exposed']=!empty($def['show_in_rest'])||$r['rest_exposed'];
-            $r['sources']['jetengine_registered_fields']=true;
-            $r['jetengine_field_id']=absint($def['id']??0);
-            $r['jetengine_object_type']=sanitize_key((string)($def['object_type']??'field'));
-            $info['field_count']++;
-            // Repeater children are not independent WordPress meta keys.
-            $nested=(array)($def['repeater-fields']??[]);
-            $r['nested_field_names']=[];
-            foreach(array_slice($nested,0,60) as $child)
-                if(is_array($child)&&self::valid($child['name']??null))
-                    $r['nested_field_names'][]=$child['name'];
-            $budget=60;
-            if($r['field_type']==='repeater')
-                $r['nested_field_observation']=self::nested_fields($def['repeater-fields']??[],[$key],$budget);
-            elseif(!empty($nested))
-                $r['nested_field_observation']=['state'=>'non_repeater_review','items'=>[],'ambiguous_count'=>0];
-            if(isset($r['nested_field_observation'])&&$r['nested_field_observation']['state']!=='complete')
-                $info['nested_definition_incomplete']=true;
+            $r=&$fields[$key];$source=$definition['source']??'wordpress_registered_meta';
+            $r['provider']=$source==='jetengine_meta_box'?'jetengine':'wordpress_registered';
+            $r['declared']=true;$r['field_type']=sanitize_key((string)($definition['field_type']??'unknown'));
+            $r['rest_exposed']=!empty($definition['show_in_rest']);
+            $r['storage']=$definition['storage']??($object==='term'?'term_meta':'post_meta');
+            $r['sources'][$source]=true;
+            if($source==='jetengine_meta_box'){
+                $r['sources']['jetengine_registered_fields']=true;
+                $r['jetengine_field_id']=absint($definition['field_id']??0);
+                $r['jetengine_object_type']='field';
+                $r['value_format']=sanitize_key((string)($definition['value_format']??'unknown'));
+                $r['nested_field_names']=[];
+                $children=(array)($definition['children']??[]);
+                foreach($children as $child)if(is_array($child))$r['nested_field_names'][]=$child['key']??'';
+                if(($definition['kind']??'')==='repeater'){
+                    $nested=self::nested_schema($children);
+                    $nested['ambiguous_count']=(int)($definition['children_ambiguous_count']??0);
+                    if(($definition['children_state']??'complete')!=='complete')$nested['state']='partial';
+                    $r['nested_field_observation']=$nested;
+                }elseif($children||($definition['children_state']??'complete')==='non_repeater_review')
+                    $r['nested_field_observation']=['state'=>'non_repeater_review','items'=>[],'ambiguous_count'=>0];
+            }
             unset($r);
         }
-        return $info;
+        $jetDefinition=(array)($schema['jetengine']??[]);
+        $jet=['available'=>!empty($jetDefinition['available']),
+            'context_found'=>!empty($jetDefinition['context_found']),
+            'field_count'=>count(array_filter($schema['fields'],static fn($f)=>($f['source']??'')==='jetengine_meta_box')),
+            'context_basis'=>$jetDefinition['context_basis']??'unavailable',
+            'definition_limit_reached'=>in_array('jetengine_definition_limit',$schema['incomplete_reasons'],true),
+            'nested_definition_incomplete'=>in_array('nested_field_definition_incomplete',$schema['incomplete_reasons'],true)];
+        return ['complete'=>!in_array('wordpress_meta_registry_unavailable',$schema['incomplete_reasons'],true),
+            'jet'=>$jet,'reasons'=>$schema['incomplete_reasons'],'schema'=>$schema];
     }
     /** Native registered column membership is a configuration candidate,
      * not evidence that a table or a particular record exists. */
@@ -283,11 +242,16 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             ||(isset($input['limit'])&&!is_int($input['limit']))
             ||(isset($input['only_media'])&&!is_bool($input['only_media'])))
             return new WP_Error('mad4b_provider_fields_invalid_input','Invalid discovery parameter type or shape.');
+        // Schema discovery is local, bounded and read-only. Site enrollment is
+        // useful provenance when present, but it is not an admission requirement
+        // for enumerating registered field definitions. No record values or
+        // mutation capabilities are exposed by this method.
         $site=class_exists('MAD4B_SCP_Site_Profile',false)
             ?MAD4B_SCP_Site_Profile::status():[];
-        if(empty($site['site_uuid'])||empty($site['origin_match'])
-            ||empty($site['environment_match'])||empty($site['deployment_binding_match']))
-            return new WP_Error('mad4b_provider_fields_site_unverified','Exact enrolled Site Profile required.');
+        $siteVerified=!empty($site['site_uuid'])&&!empty($site['origin_match'])
+            &&!empty($site['environment_match'])&&!empty($site['deployment_binding_match']);
+        $siteUuid=$siteVerified?(string)$site['site_uuid']:null;
+        $identityState=$siteVerified?'verified':'unbound_or_unverified';
         $role_observation=null;
         if(array_key_exists('role',$input)){
             if($object!=='post'||isset($input['subtype'])||!is_string($input['role']))
@@ -304,12 +268,13 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             return new WP_Error('mad4b_provider_fields_unknown_object','Exact registered object is required.');
         $limit=max(1,min(self::LIMIT,$input['limit']??self::LIMIT));
         $fields=[];
-        $coreComplete=self::core($fields,$object,$subtype);
-        $jet=self::jetengine($fields,$object,$subtype);
+        $declared=self::declared_schema($fields,$object,$subtype);
+        $coreComplete=$declared['complete'];
+        $jet=$declared['jet'];
         $observed=self::observed($fields,$object,$subtype);
         $custom=self::custom_storage($object,$subtype);
         $extensions=self::extensions($fields,['object'=>$object,'subtype'=>$subtype,
-            'site_uuid'=>$site['site_uuid']]);
+            'site_uuid'=>$siteUuid,'site_identity_state'=>$identityState]);
         $wpml=self::wpml();
         foreach($fields as $key=>&$row){
             $pref=$wpml['field_preferences'][$key]??null;
@@ -347,6 +312,7 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
         unset($wpml['field_preferences']);
         $incomplete=[];
         if(!$coreComplete)$incomplete[]='wordpress_definition_incomplete';
+        foreach($declared['reasons']??[] as $reason)if(!in_array($reason,$incomplete,true))$incomplete[]=$reason;
         if($jet['available']&&!$jet['context_found'])$incomplete[]='jetengine_context_unresolved';
         if($jet['definition_limit_reached'])$incomplete[]='jetengine_definition_limit';
         if($jet['nested_definition_incomplete'])$incomplete[]='nested_definition_incomplete';
@@ -356,9 +322,12 @@ final class MAD4B_SCP_Provider_Field_Intelligence {
             $incomplete[]='custom_storage_inventory_unverified';
         if(count($fields)!==$filtered_count)$incomplete[]='response_limit';
         return [
-            'contract'=>self::CONTRACT,'site_uuid'=>$site['site_uuid'],
-            'environment'=>$site['environment']??'',
+            'contract'=>self::CONTRACT,'site_uuid'=>$siteUuid,
+            'site_identity'=>['state'=>$identityState,'enrollment_required'=>false],
+            'environment'=>$siteVerified?(string)($site['environment']??''):'unknown',
             'object'=>$object,'subtype'=>$subtype,'role_observation'=>$role_observation,
+            'schema_fingerprint'=>$declared['schema']['schema_fingerprint']??null,
+            'schema_contract'=>$declared['schema']['contract']??null,
             'providers'=>[
                 'wordpress_meta_registry'=>true,
                 'jetengine'=>$jet,
