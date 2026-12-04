@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Package Pricing Lab — Cost Readiness
- * Version: 1.0.0
+ * Version: 1.0.1
  * Description: Conditional read-only per-Package/tier hotel, unit and supplier cost gap inventory alongside existing Pricing Lab strategy simulator.
  */
 defined('ABSPATH') || exit;
@@ -97,8 +97,9 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
     }
     private static function nativeRelationUnits(int $property,int $relId):array {
         global $wpdb;
-        if($relId<=0)return [];
-        $table=$wpdb->prefix.'jet_rel_default';
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map)||$relId!==(int)$map['relation_id'])return [];
+        $table=$wpdb->prefix.$map['relation_table_suffix'];
         $rows=$wpdb->get_col($wpdb->prepare(
             "SELECT child_object_id FROM {$table} WHERE rel_id=%d AND parent_object_id=%d",
             $relId,$property
@@ -273,6 +274,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         return $out;
     }
     public static function inspect(int $tour,int $tierId) {
+        if(!self::allowed())return new WP_Error('package_lab_forbidden');
         $tour=self::canonical($tour);
         if(!$tour||!self::isPackage($tour)||!current_user_can('edit_post',$tour))
             return new WP_Error('package_lab_tour_unavailable');
@@ -290,8 +292,9 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         $raw=is_array($bindings)?($bindings['bindings']??[]):[];
         if(!is_array($raw))$raw=[];
         $byKey=[];
-        foreach($raw as $b)if(is_array($b)&&!empty($b['stage_key']))
-            $byKey[(string)$b['stage_key']]=$b;
+        foreach($raw as $b){if(!is_array($b)||!is_string($b['stage_key']??null)||$b['stage_key']===''||isset($byKey[$b['stage_key']]))return new WP_Error('package_lab_binding_duplicate_or_invalid');$byKey[$b['stage_key']]=$b;}
+        $planKeys=[];foreach($plan['stages'] as $stage){if(!is_array($stage)||!is_string($stage['stage_key']??null)||$stage['stage_key']===''||isset($planKeys[$stage['stage_key']]))return new WP_Error('package_lab_stage_duplicate_or_invalid');$planKeys[$stage['stage_key']]=true;}
+        if(count($planKeys)>40||count($byKey)>40)return new WP_Error('package_lab_stage_inventory_truncated');
         $stages=[];$allProps=[];
         $seenPropertyStage=[];
         $stats=['stages'=>0,'hotel_or_resort_stages'=>0,
@@ -299,7 +302,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
             'units_referenced'=>0,'unit_occupancy_recorded'=>0,
             'unit_direct_positive_prices'=>0,'unit_cost_role_positive_prices'=>0,
             'unit_available'=>0,'published_property_rates'=>0,
-            'approved_supplier_stage_receipts'=>0,'native_rate_stages_written'=>0,
+            'approved_supplier_stage_receipts'=>0,'recorded_supplier_stage_receipts'=>0,'native_rate_stages_written'=>0,
             'selected_stage_properties'=>0,'selected_stage_units'=>0,
             'unpriced_stages'=>0,
             'destination_excluded_candidates'=>0,
@@ -412,7 +415,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
             }
             $receipt=$b['supplier_cost_receipt']??null;
             if(is_array($receipt)&&($receipt['status']??'')==='approved')
-                $stats['approved_supplier_stage_receipts']++;
+                $stats['recorded_supplier_stage_receipts']++;
             if(!empty($b['native_rate_stage_written']))
                 $stats['native_rate_stages_written']++;
             if((int)($b['selected_property_id']??0)>0)
@@ -524,7 +527,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                 'price_status'=>(string)($b['price_status']??$p['price_status']??'pending_quote'),
                 'selected_property_id'=>(int)($b['selected_property_id']??0),
                 'selected_unit_count'=>count((array)($b['bookable_unit_ids']??[])),
-                'supplier_receipt_approved'=>is_array($receipt)&&($receipt['status']??'')==='approved',
+                'supplier_receipt_approved'=>false,'supplier_receipt_recorded'=>is_array($receipt)&&($receipt['status']??'')==='approved',
                 'native_rate_stage_written'=>!empty($b['native_rate_stage_written']),
                 'cruise_program_term'=>(int)(is_array($program)?($program['program_term_id_en']??0):0),
                 'source_discovery'=>(!$candidates ||
@@ -567,7 +570,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
                     $capacity=get_post_meta($id,'unit_max_occupancy',true);
                     $capacityOk=is_numeric($capacity)&&(int)$capacity>0;
                     $receipt=get_post_meta($id,'_mad4b_room_source_receipt_v1',true);
-                    $propertyMatch=($type==='units' && 
+                    $propertyMatch=($type==='units' &&
                         is_array($receipt) && (int)($receipt['property_id']??0)===$pid &&
                         isset($relations[$id]));
                     $cost=$direct && $kind==='cost' && $currency!=='' && $basis!=='';
@@ -738,4 +741,3 @@ add_action('admin_notices',static function():void {
         MAD4B_Package_Pricing_Lab_Readiness_V1::container();
 },100);
 }
-

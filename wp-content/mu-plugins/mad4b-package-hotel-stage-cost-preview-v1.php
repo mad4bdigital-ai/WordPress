@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Package Hotel Stage Cost Preview
  * Description: Native Pricing Lab stage-key pricing context; read-only, no duplicate rate store or Rate writer.
- * Version: 1.0.0
+ * Version: 1.0.1
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Package_Hotel_Stage_Cost_Preview_V1',false)){
@@ -14,7 +14,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
         return $d&&$d->format('Y-m-d')===$value?$d:null;
     }
     private static function number($raw,int $min,int $max):?int {
-        if(!is_scalar($raw)||is_bool($raw))return null;
+        if(!is_int($raw)&&!is_string($raw))return null;
         $v=filter_var($raw,FILTER_VALIDATE_INT,
             ['options'=>['min_range'=>$min,'max_range'=>$max]]);
         return $v===false?null:(int)$v;
@@ -45,6 +45,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             'per_person_night'=>$adults*$nights,
             default=>null,
         };
+        if($factor!==null&&!is_finite($amount*$factor))return ['amount'=>null,'reason'=>'invalid_cost_dimensions'];
         if($factor===null)return ['amount'=>null,'reason'=>'source_cost_basis_requires_review'];
         return ['amount'=>round($amount*$factor,2),'factor'=>$factor,
             'reason'=>'preliminary_cost_not_supplier_approved'];
@@ -128,7 +129,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             if(count($matches[$scope])===1){
                 $rate=$matches[$scope][0];
                 return ['status'=>'preliminary_cost_reference','rate_id'=>$rate,
-                    'scope'=>$scope,'basis'=>$basis,
+                    'scope'=>$scope,'basis'=>(string)get_post_meta($rate,'prop_price_unit',true),
                     'occupancy'=>$occupancy,'meal_plan'=>$meal,
                     'amount'=>(float)get_post_meta($rate,'base_amount',true),
                     'currency'=>$currency,
@@ -295,11 +296,13 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                     }
                 }
                 global $wpdb;
-                $relTable=$wpdb->prefix.'jet_rel_default';
+                $map=function_exists('abk_entity_map')?abk_entity_map():null;
+                if(!is_array($map)||empty($map['relation_id'])||empty($map['unit_post_type'])||!preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->prefix.($map['relation_table_suffix']??''))){$item['reason']='native_entity_map_unavailable';$items[]=$item;continue;}
+                $relTable=$wpdb->prefix.$map['relation_table_suffix'];
                 $linked=(int)$wpdb->get_var($wpdb->prepare(
                     "SELECT COUNT(*) FROM {$relTable} WHERE rel_id=%d AND parent_object_id=%d AND child_object_id=%d",
-                    223,$property,$unit));
-                if(get_post_type($unit)!=='units'||get_post_status($unit)!=='publish'||
+                    (int)$map['relation_id'],$property,$unit));
+                if(get_post_type($unit)!==$map['unit_post_type']||get_post_status($unit)!=='publish'||
                    !in_array($unit,$eligibleUnits,true)||$linked!==1){
                     $item['reason']='selected_unit_parent_or_status_unverified';$items[]=$item;continue;
                 }
