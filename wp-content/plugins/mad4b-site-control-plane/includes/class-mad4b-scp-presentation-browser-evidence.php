@@ -300,6 +300,9 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
             }
         }
         $base['observed_consumers']=array_values($matched);$base['observed_consumer_count']=count($matched);
+        $runtime_verified_count=count(array_filter($matched,static fn($consumer)=>($consumer['runtime_render_verified']??false)===true));
+        $base['runtime_render_verified']=$runtime_verified_count>0;
+        $base['runtime_verified_consumer_count']=$runtime_verified_count;
         $base['observed_page_count']=count($observed_pages);$base['unobserved_candidate_page_count']=count($base['unobserved_candidate_pages']);
         $base['candidate_route_viewport_context_count']=count($pages)*count($viewports);
         $base['unobserved_route_viewport_context_count']=count($base['unobserved_route_viewport_contexts']??[]);
@@ -320,7 +323,7 @@ final class MAD4B_SCP_Presentation_Browser_Evidence_V1 {
         }
         $base['direct_source_invocation_candidates']=$source;
         $base['state']=$matched?'RENDERED_DOCUMENT_ROUTE_CANDIDATES_OBSERVED':'NO_FRESH_RENDERED_DOCUMENT_OBSERVATION';
-        $base['coverage_complete']=false;$base['absence_proven']=false;$base['runtime_render_verified']=false;
+        $base['coverage_complete']=false;$base['absence_proven']=false;
         $base['inventory_contract']='candidate_page_and_native_viewport_slice';
         $base['ledger_rows_considered']=$considered;
         return $base;
