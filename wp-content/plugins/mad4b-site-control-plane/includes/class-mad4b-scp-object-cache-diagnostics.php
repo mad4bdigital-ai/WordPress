@@ -65,11 +65,34 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
         $out=['contract'=>'mad4b.native-object-cache-absence.v1',
             'state'=>'UNQUALIFIED_PROVIDER','backend_absence_observed'=>false,
             'authorizing'=>false,'provider_receipt_verified'=>false];
-        if(!$valid||!function_exists('wp_using_ext_object_cache')||
-           !wp_using_ext_object_cache()||!class_exists('LiteSpeed\Object_Cache',false))return $out;
+        if(!$valid||!function_exists('wp_using_ext_object_cache')||!wp_using_ext_object_cache())return $out;
         try{
             $cache=$GLOBALS['wp_object_cache']??null;
-            if(!is_object($cache)||get_class($cache)!=='WP_Object_Cache')return $out;
+            if(!is_object($cache))return $out;
+
+            // The active drop-in owns key mapping and the native read. This
+            // method is a read-only contract: no cache values, local misses or
+            // inferred success from extension availability.
+            $method='mad4b_observe_backend_key_v1';
+            if(method_exists($cache,$method)){
+                if(!is_callable([$cache,$method]))return $out;
+                $state=$cache->$method($key,$group);
+                if(($GLOBALS['wp_object_cache']??null)!==$cache||!wp_using_ext_object_cache())return $out;
+                $states=[
+                    'absent'=>'NATIVE_ABSENCE_OBSERVED',
+                    'present'=>'KEY_PRESENT',
+                    'unavailable'=>'BACKEND_UNAVAILABLE_OR_BYPASSED',
+                    'request_local'=>'REQUEST_LOCAL_GROUP',
+                ];
+                $out['state']=is_string($state)?($states[$state]??'PROVIDER_MISS_SEMANTICS_UNQUALIFIED'):'PROVIDER_MISS_SEMANTICS_UNQUALIFIED';
+                $out['backend_absence_observed']=$state==='absent';
+                return $out;
+            }
+
+            // Compatibility for reviewed LiteSpeed wrappers without the
+            // explicit method. The wrapper's native semantics apply both to
+            // its Redis path and to its Memcached RES_NOTFOUND path.
+            if(!class_exists('LiteSpeed\Object_Cache',false)||get_class($cache)!=='WP_Object_Cache')return $out;
             // Discover the observation contract before checking its reviewed source.
             // A generic false result or connectivity API is not a miss receipt.
             $required=['usable','can_read','last_get_missed','is_non_persistent'];

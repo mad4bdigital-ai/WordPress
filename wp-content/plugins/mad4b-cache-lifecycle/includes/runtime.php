@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.21';
+ const VERSION='1.0.22';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -1228,6 +1228,30 @@ final class MAD4B_Cache_Lifecycle_V1 {
   $out['pending']=count(array_filter(array_keys($remaining),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')));
   return $out+['state'=>'OBJECT_CACHE_OBSERVATION'];
  }
+ /** Delete one key through WordPress and observe absence through the same owner. */
+ private static function invalidate_object_key($key,string $group,callable $observe):?string {
+  if(!function_exists('wp_using_ext_object_cache'))return null;
+  $external=wp_using_ext_object_cache();
+  $owner=$GLOBALS['wp_object_cache']??null;
+  if(!is_object($owner))return null;
+  if(!$external&&(!defined('WP_CONTENT_DIR')||file_exists(WP_CONTENT_DIR.'/object-cache.php')||
+    is_link(WP_CONTENT_DIR.'/object-cache.php')))return null;
+
+  wp_cache_delete($key,$group);
+  if(($GLOBALS['wp_object_cache']??null)!==$owner||wp_using_ext_object_cache()!==$external)return null;
+
+  if($external){
+   // The observer owns the first forced read. A generic miss can prime a
+   // negative entry in request memory. A true delete is also insufficient.
+   $evidence=$observe();
+   $scope=($evidence['backend_absence_observed']??null)===true?'native_backend_absence':null;
+  }else{
+   $found=null;
+   wp_cache_get($key,$group,false,$found);
+   $scope=$found===false?'request_local_absence':null;
+  }
+  return ($GLOBALS['wp_object_cache']??null)===$owner&&wp_using_ext_object_cache()===$external?$scope:null;
+ }
  public static function recover_object_intents(int $limit=3,?array $exactCustom=null):array {
   $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0,'deferred_operator'=>0];
   $rows=self::read_route_ledger();
@@ -1259,62 +1283,28 @@ final class MAD4B_Cache_Lifecycle_V1 {
       ($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
       !is_string($rev)||!preg_match('/^[a-f0-9]{24}$/D',$rev)){++$out['failed'];continue;}
    if(self::ledger_connection(false)===null){++$out['failed'];break;}
-   $observationScopes=[];
    try{
+    $diag='MAD4B_SCP_Object_Cache_Diagnostics';
+    $cacheOwner=$GLOBALS['wp_object_cache']??null;
+    $customScope=null;
     if($custom){
-     // Resolve only a previously committed exact intent. Existing operator
-     // capabilities still apply; no identity is synthesized for a cron request.
-     $registry='MAD4B_SCP_Resource_Registry';$diag='MAD4B_SCP_Object_Cache_Diagnostics';$owner=null;
+     // Resolve the exact committed resource under the original operator permissions.
+     $registry='MAD4B_SCP_Resource_Registry';$owner=null;
      if(!is_callable([$registry,'observe_custom_cache_intent_target'])||
         ($registry::observe_custom_cache_intent_target($row,$owner)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||!is_object($owner)){
       ++$out['failed'];continue;
      }
-     $customKey=$owner->get_cache_key($id);
      $owner->db->reset_found_items_cache();
-     $customDeleted=wp_cache_delete($customKey,'jet_engine_custom_tables');
-     $external=function_exists('wp_using_ext_object_cache')&&wp_using_ext_object_cache();
-     $local=!$external&&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
-     if($customDeleted===true&&($external||$local)){
-      // The active WordPress object-cache owner reports a successful delete.
-      // This API acknowledgement is provider-neutral, but not an independent
-      // provider receipt; retain the distinction in the durable observation.
-      $confirmed=true;
-      $observationScopes['jet_engine_custom_tables']=$external?'provider_delete_api_acknowledged':'request_local_absence';
-     }elseif($local){
-      $found=null;wp_cache_get($customKey,'jet_engine_custom_tables',false,$found);
-      $confirmed=$found===false;
-      if($confirmed)$observationScopes['jet_engine_custom_tables']='request_local_absence';
-     }else{
-      // A false delete is ambiguous: it may mean an absent key or an outage.
-      // Use a provider-native observer only for that ambiguous case.
-      $absence=is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[];
-      $confirmed=($absence['backend_absence_observed']??null)===true;
-      if($confirmed)$observationScopes['jet_engine_custom_tables']='native_backend_absence';
-     }
-     if(!$confirmed){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+     $customScope=self::invalidate_object_key($owner->get_cache_key($id),'jet_engine_custom_tables',
+      static fn()=>is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[]);
+     if($customScope===null){++$out['unconfirmed_absence'];++$out['failed'];continue;}
     }
-    $deleted=wp_cache_delete($id,'post_meta');
-    // Select by the active object-cache API result, not by whether LiteSpeed
-    // happens to be loaded. A successful delete is portable across compliant
-    // Redis, Memcache and other WordPress drop-ins. It is not a provider receipt.
-    $external=function_exists('wp_using_ext_object_cache')&&wp_using_ext_object_cache();
-    $coreLocal=!$external&&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
-    $native=false;
-    if($deleted===true&&($external||$coreLocal)){
-     $observationScopes['post_meta']=$external?'provider_delete_api_acknowledged':'request_local_absence';
-    }elseif($coreLocal){
-     $found=null;wp_cache_get($id,'post_meta',false,$found);
-     if($found!==false){++$out['failed'];continue;}
-     $observationScopes['post_meta']='request_local_absence';
-    }else{
-     // A false delete is ambiguous, so retain the pending intent unless the
-     // active native owner can distinguish backend absence from an outage.
-     $diag='MAD4B_SCP_Object_Cache_Diagnostics';
-     $evidence=is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[];
-     $native=($evidence['backend_absence_observed']??false)===true;
-     if(!$native){++$out['unconfirmed_absence'];++$out['failed'];continue;}
-     $observationScopes['post_meta']='native_backend_absence';
+    $scope=self::invalidate_object_key($id,'post_meta',
+     static fn()=>is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[]);
+    if($scope===null||($custom&&($customScope!==$scope||($GLOBALS['wp_object_cache']??null)!==$cacheOwner))){
+     ++$out['unconfirmed_absence'];++$out['failed'];continue;
     }
+    $native=$scope==='native_backend_absence';
     if($native)++$out['native_absence_observed'];
     if($custom){
      $rechecked=null;
@@ -1334,8 +1324,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
       'journal_binding'=>$binding,'post_id'=>$id,'field'=>$row['field'],'resource_identity_sha256'=>$row['resource_identity_sha256'],
       'storage_row_identity_sha256'=>$row['storage_row_identity_sha256'],'cache_key_sha256'=>$row['cache_key_sha256'],
       'intent_revision'=>$rev,'intent_sha256'=>hash('sha256',serialize($row)),
-      'observation_scope'=>count(array_unique(array_values($observationScopes)))===1?reset($observationScopes):'mixed_cache_owner_observations',
-      'observation_scopes'=>$observationScopes,'updated'=>time(),'provider_receipt_verified'=>false];
+      'observation_scope'=>$scope,'updated'=>time(),'provider_receipt_verified'=>false];
     $observation['observation_sha256']=hash('sha256',serialize($observation));
    }
    $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id,$row,$observationKey,$observation){

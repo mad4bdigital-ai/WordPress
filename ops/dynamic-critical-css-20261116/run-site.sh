@@ -6,7 +6,7 @@ umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SITE="$1"
 ROOT=/opt/mad4b-company-provisioning
-TOOLS="$ROOT/worktrees/pr814-converged-local-20261115/ops/dynamic-critical-css-20261116"
+TOOLS="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 OUT="$ROOT/reports/dynamic-critical-css-20261116"
 IMAGE=mad4b-firecrawl-playwright:20261107-lifecycle-v3
 case "$SITE" in
@@ -22,7 +22,9 @@ case "$SITE" in
    HOST=wayfatours.com;ENVIRONMENT=production
    WP=/opt/wayfa-rebuild-20261102/site-copy/wp-content
    PHP=php-guxhp9y6vgh7oouuw8plxrlr;MANIFEST_VERSION=1
-   CONSUMER_SHA=cdb55bd9ab6a86df26483450e33cf0bbc91296940db51102dde082fdb839db5b
+   # Wayfa already serves this shared runtime. Its v1 manifest still uses
+   # the existing no-preload, low-priority delivery policy.
+   CONSUMER_SHA=75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794
    QA_WIDTHS=320,390,414,768
    CSS_PRIORITY=low;CSS_PRELOAD=0;ADAPTIVE_MAX=0
    ;;

@@ -53,7 +53,7 @@ checks=[
   hashlib.sha256((p.parents[1]/'wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php').read_bytes()).hexdigest() in run),
  ('last-moment publisher refuses CPU-contested QA', 'HOLD_HIGH_VPS_LOAD_AT_PUBLISH' in pub and 'os.getloadavg()[0]' in pub),
  ('public v1 CSS assets explicitly ignore restrictive umask',
-  'os.fchmod(stream.fileno(),0o644)' in pub and 'GENERATED_PUBLIC_ASSET_NOT_READABLE' in pub),
+  'stage_file(destination.parent, payload, 0o644)' in pub and 'stat.S_IROTH' in pub),
  ('Wayfatours successful v1 publication refreshes only its home cache',
   'wayfa-home-cache-refresh.py' in run and 'wayfa_home_firstpaint_epoch' in
   (p/'wayfa-home-cache-refresh.py').read_text()),

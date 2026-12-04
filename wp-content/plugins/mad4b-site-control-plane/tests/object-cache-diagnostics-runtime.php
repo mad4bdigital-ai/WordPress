@@ -70,4 +70,21 @@ check_cache($unqualified['state']==='PROVIDER_MISS_SEMANTICS_UNQUALIFIED'
     && in_array('last_get_missed',$unqualified['missing_observation_methods'],true),
     'missing native read semantics cannot certify a cache miss');
 check_cache($cls::observe_native_post_meta_absence(0)['state']==='UNQUALIFIED_PROVIDER','invalid owner remains unqualified');
-echo "PASS Memcached/LSMCD passive diagnostics and staging-only ephemeral acceptance\n";
+$GLOBALS['wp_object_cache']=new class {
+    public $outcome='absent';
+    public function mad4b_observe_backend_key_v1($key,$group){
+        check_cache($key===101&&$group==='post_meta','active owner receives the exact WP key');
+        if($this->outcome==='replace_owner'){
+            $GLOBALS['wp_object_cache']=new stdClass();
+            return 'absent';
+        }
+        return $this->outcome;
+    }
+};
+foreach(['absent','present','unavailable','request_local',false,'replace_owner'] as $outcome){
+    $GLOBALS['wp_object_cache']->outcome=$outcome;
+    $observed=$cls::observe_native_post_meta_absence(101);
+    check_cache($observed['backend_absence_observed']===($outcome==='absent')&&!$observed['provider_receipt_verified'],
+        'only an explicit absent result from the unchanged active owner qualifies');
+}
+echo "PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n";
