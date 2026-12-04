@@ -67,21 +67,34 @@ $traceEvidence = array(
     'trace_complete' => true,
     'rendered_documents' => array(12),
     'events' => array(array(
-        'sequence' => 1, 'document_id' => 12, 'parent_sequence' => null,
-        'parent_document_id' => null, 'depth' => 0,
-        'invocation_kind' => 'root_document_render',
+        'sequence' => 1, 'document_id' => 12, 'document_post_type' => 'page', 'template_type' => null,
+        'parent_sequence' => null, 'parent_document_id' => null, 'depth' => 0,
+        'invocation_kind' => 'root_document_render', 'excerpt' => false, 'language' => 'en',
+        'route_sha256' => hash('sha256', '/en/tours/example/'),
         'state' => 'builder_content_pipeline_completed',
-        'builder_content_pipeline_completed' => true,
-        'started_at' => '2026-12-04T20:00:00Z', 'completed_at' => '2026-12-04T20:00:01Z',
+        'builder_content_pipeline_completed' => true, 'dom_match' => 'not_observed',
+        'php_callsite' => 'not_exposed_by_native_hook', 'authorizing' => false,
+        'started_at' => '2026-12-04T20:00:00Z', 'completed_at' => '2026-12-04T20:00:01Z', 'with_css' => false,
         'runtime_method' => 'elementor/frontend/before_get_builder_content',
         'completion_hook' => 'elementor/frontend/get_builder_content'
     ))
 );
+$normalizer = new ReflectionMethod('MAD4B_SCP_Presentation_Browser_Evidence_V1', 'normalize_runtime_trace_marker');
+$normalizer->setAccessible(true);
+$normalizedTrace = $normalizer->invoke(null, array('state' => 'present', 'evidence' => $traceEvidence));
+if (!is_array($normalizedTrace) || ($normalizedTrace['state'] ?? null) !== 'present') {
+    throw new RuntimeException('runtime trace marker normalization failed');
+}
+$invalidTrace = $traceEvidence;
+$invalidTrace['events'][0]['route_sha256'] = str_repeat('e', 64);
+if ($normalizer->invoke(null, array('state' => 'present', 'evidence' => $invalidTrace)) !== null) {
+    throw new RuntimeException('runtime trace accepted a mismatched route digest');
+}
 $browserRow = array('raw_html' => array(
     'available' => true,
     'runtime_trace_alignment' => array('status' => 'request_bound_complete', 'receipt_bound' => true, 'trace_complete' => true),
-    'runtime_trace_source' => array('state' => 'present', 'evidence' => $traceEvidence),
-    'runtime_trace_dom' => array('state' => 'present', 'evidence' => $traceEvidence)
+    'runtime_trace_source' => $normalizedTrace,
+    'runtime_trace_dom' => $normalizedTrace
 ));
 $bound = $correlator->invoke(null, $browserRow, 12, 'https://fixture.example.test/en/tours/example/', 'en');
 if (!$bound['verified'] || count($bound['events']) !== 1 || $bound['events'][0]['sequence'] !== 1) {
