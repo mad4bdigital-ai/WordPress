@@ -89,6 +89,18 @@ rd_check($literalCalls===($sourceInventory['literal_invocations']??-1),'literal 
 rd_check(($direct['family_node_counts']['php_direct_invocation']??0)===$literalCalls,'all literal PHP invocations have typed source nodes');
 rd_check(count($direct['direct_invocation_dynamic_sites']??array())===($sourceInventory['dynamic_invocations']??-1),'dynamic PHP invocation sites remain explicitly unresolved');
 
+$persisted=$direct['persisted_invocation_source_inventory']??array();
+rd_check(isset($persisted['state'],$persisted['snapshot_sha256'])&&$persisted['complete']===false
+    &&$persisted['authorizing']===false,'persisted database invocation scan remains partial and non-authorizing');
+$persistedLiteral=count($direct['persisted_invocation_candidates']??array());
+rd_check($persistedLiteral===($persisted['literal_invocations']??-1),'persisted literal invocation candidates reconcile');
+rd_check(($direct['family_node_counts']['database_direct_invocation']??0)===$persistedLiteral,
+    'persisted literal invocations have typed database source nodes');
+rd_check(count($direct['persisted_invocation_dynamic_sites']??array())===($persisted['dynamic_invocations']??-1),
+    'persisted dynamic invocation sites remain explicitly unresolved');
+rd_check(is_array($persisted['blockers']??null)&&is_array($persisted['unscanned_surfaces']??null),
+    'persisted scan exposes bounded coverage gaps');
+
 if($aliases){
     $templates=MAD4B_SCP_Resource_Registry::inventory(array('family'=>'elementor_template','limit'=>200));
     rd_check(!is_wp_error($templates),'native template family available for alias resolution');
