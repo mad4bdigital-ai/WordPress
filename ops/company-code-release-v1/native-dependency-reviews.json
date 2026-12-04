@@ -93,5 +93,40 @@
     "tests": [
       "tests/group-plugins/integration/native-price-provider.php"
     ]
+  },
+  "b75b963175f8677f28b41ff5ea45689c8e7f4c3aede9d6453de4d89b975bd21c": {
+    "scope": "shared_runtime",
+    "reason": "Exact mapped Property meal-base save callback: nonce, edit_post capability, autosave, mapped property type and validated meal term are checked before one scoped metadata write/delete. The native package lab executes valid save, invalid nonce, unauthorized actor, wrong post type and read-only recommendation semantics. This CI review grants no checkout or supplier-cost authority.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "f4ab9f8bf7754db86c0d97a7c4b2c2130af74d854cff9f2ac9ea3519064684eb": {
+    "scope": "shared_runtime",
+    "reason": "Hotel cost preview requires commerce_manage_pricing and edit_post, then reads only the tour source plan and verified room-program bindings. The native package lab exercises duplicate/stale plan rejection, reference-only subtotal semantics and absence of approved sale price or generated Rate. SQL observations are fixture-stubbed and read-only.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
+    "scope": "shared_runtime",
+    "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "579e3d9f574a1a02c4e6304bed68f649dfa37f4ae48e665b60a5f0cf7a0b30be": {
+    "scope": "shared_runtime",
+    "reason": "Stage hotel sourcing is a mapped, admin-scoped read-only discovery path. It filters published property records and QA fixtures, checks native taxonomy and room relations, then delegates eligibility to the existing rate guard. The native package lab verifies mapped discovery, relation binding, source checks and writes=false; no source creation or publication is performed.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "03dab12e2b966a7091723941bb1a31ef0eecd2818ea6d9d009d581d0d4b90333": {
+    "scope": "shared_runtime",
+    "reason": "Source-locale package review is non-mutating eligibility analysis over canonical tour/tier, itinerary plan, saved room bindings, Rate metadata and receipts. The native package lab exercises stale source digests, duplicate relations, receipt/source mismatch, denial of authority from an approved label, and verifies ready/checkout_ready/created_rate remain false.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
   }
 }
