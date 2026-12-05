@@ -32602,6 +32602,44 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped governance, platform, database and performance controls apply without changing authorization.",
       "review_rationale": "Reviewed bounded Elementor shortcode literal references and direct invocation tokenization without execution, including fail-closed callback identity checks and nested authored dependency paths."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-execution.php",
+      "source_blob_sha": "9e748d5045557e9631888b0f5df4b60ef6549b4b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; production authority requires independent approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover read-only identity and observation behavior without granting Host execution.",
+      "review_rationale": "Reviewed exact source extraction of pending and completed claim observations to a read-only service with compatibility facade preserved. Pending observation regression checks scope, epoch, request digest, result integrity, repeated reads, topology drift and fail-closed transaction behavior. The extraction does not grant execution authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-host-bridge.php",
+      "source_blob_sha": "38ac75011638629a0e74a70276133d9ade392c84",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_host_identity_socket_privilege_split.py"
+      ],
+      "owner_role": "Repository source reviewer; production authority requires independent approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover read-only identity and observation behavior without granting Host execution.",
+      "review_rationale": "Reviewed container-aware Host target fingerprint derived only from the enrolled server-owned Host root constant. The existing ABSPATH identity path remains unchanged for other callers. The mapped Host identity regression verifies exact non-root signer trust, signed challenge parity and privilege separation; this review does not authorize remote commands."
     }
   ],
   "code_change_rules": {
