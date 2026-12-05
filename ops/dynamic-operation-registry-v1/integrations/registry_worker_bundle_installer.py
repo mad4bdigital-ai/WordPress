@@ -219,11 +219,24 @@ def _install_locked(source,destination,parent,expected):
         os.chmod(stage,0o700)
         for name in FILES:
             source_file=source/name
+            try:
+                source_fd=os.open(source_file,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+                try:
+                    info=os.fstat(source_fd)
+                    named=source_file.lstat()
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1
+                        or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)):
+                        raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name)
+                    with os.fdopen(os.dup(source_fd),'rb') as stream:
+                        data=stream.read()
+                finally:
+                    os.close(source_fd)
+            except OSError as exc:
+                raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name) from exc
+            if hashlib.sha256(data).hexdigest()!=expected[name]:
+                raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name)
             fd=os.open(stage/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-            data=source_file.read_bytes()
             with os.fdopen(fd,'wb') as out:
-                if hashlib.sha256(data).hexdigest()!=expected[name]:
-                    raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name)
                 out.write(data);out.flush();os.fsync(out.fileno())
         if not _matches_snapshot(stage,expected):
             raise InstallDenied('BUNDLE_STAGE_INTEGRITY_FAILED')
