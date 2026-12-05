@@ -1316,6 +1316,9 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                 "PREPARE_PREIMAGE_CHANGED")
         backup["files"].append(entry)
     blob = canonical(backup) + b"\n"
+    # The estimate is conservative, but the actual serialized recovery payload
+    # is authoritative before persisting any evidence or mutating targets.
+    fail_if(len(blob) > BACKUP_MAX_BYTES, "BACKUP_CAPACITY_EXCEEDED")
     path = backup_path(receipt_dir, plan)
     if path.exists():
         fail_if(safe_regular(path, max_size=100_000_000) != blob,

@@ -294,6 +294,16 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(list(self.receipts.glob('*.backup.json')))
         self.assertFalse(list(self.receipts.glob('*.intent.json')))
 
+    def test_serialized_backup_size_is_authoritative_even_if_estimate_is_low(self):
+        from unittest.mock import patch
+        with patch.object(release, 'preflight_backup_capacity', return_value=0), \
+             patch.object(release, 'BACKUP_MAX_BYTES', 50):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
     def test_backup_disk_capacity_rejected_before_mutation(self):
         from unittest.mock import patch
         from types import SimpleNamespace
