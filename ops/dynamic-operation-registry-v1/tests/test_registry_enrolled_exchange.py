@@ -28,7 +28,7 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
     def test_receipt_requires_exact_component_set(self):
         with tempfile.TemporaryDirectory() as td:
             candidate=Path(td)
-            receipt={'contract':'mad4b.registry.candidate.v1',
+            receipt={'contract':'mad4b.registry.candidate.v2',
                      'candidate_path':str(candidate),'candidate_sha256':{}}
             with self.assertRaisesRegex(RuntimeError,'SIGNATURE_REQUIRED'):
                 m.verify_candidate_receipt(candidate,receipt)
@@ -36,11 +36,11 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
     def test_unsigned_digest_table_never_authorizes_exchange(self):
         with tempfile.TemporaryDirectory() as td:
             candidate=Path(td)
-            receipt={'contract':'mad4b.registry.candidate.v1',
+            receipt={'contract':'mad4b.registry.candidate.v2',
                      'candidate_path':str(candidate),
                      'candidate_sha256':{'index.json':'0'*64,'registry.py':'0'*64,
                                          'admission.py':'0'*64,'worker_adapter.py':'0'*64},
-                     'enrolled_index_sha256':'0'*64}
+                     'enrolled_sha256':{name:'0'*64 for name in ('index.json','registry.py','admission.py','worker_adapter.py')}}
             with self.assertRaisesRegex(RuntimeError,'SIGNATURE_REQUIRED'):
                 m.verify_candidate_receipt(candidate,receipt)
 
@@ -58,18 +58,22 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
             for name in names:(candidate/name).write_bytes(name.encode())
             baseline=root/'enrolled'
             baseline.mkdir()
-            (baseline/'index.json').write_text('baseline')
+            for name in names:(baseline/name).write_bytes(('baseline-'+name).encode())
             private=Ed25519PrivateKey.generate()
             pub=root/'qualifier.pub'
             pub.write_bytes(private.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
-            receipt={'contract':'mad4b.registry.candidate.v1',
+            receipt={'contract':'mad4b.registry.candidate.v2',
                      'candidate_path':str(candidate),
                      'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in names},
-                     'enrolled_index_sha256':hashlib.sha256((baseline/'index.json').read_bytes()).hexdigest()}
+                     'enrolled_sha256':{name:hashlib.sha256((baseline/name).read_bytes()).hexdigest() for name in names}}
             canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
             receipt['signature_ed25519']=base64.b64encode(private.sign(canonical)).decode()
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',pub),patch.object(m,'ENROLLED',baseline):
                 self.assertTrue(m.verify_candidate_receipt(candidate,receipt))
+                (baseline/'admission.py').write_text('baseline changed')
+                with self.assertRaisesRegex(RuntimeError,'BASELINE_CHANGED'):
+                    m.verify_candidate_receipt(candidate,receipt)
+                (baseline/'admission.py').write_bytes(b'baseline-admission.py')
                 (candidate/'registry.py').write_text('tampered')
                 with self.assertRaisesRegex(RuntimeError,'DIGEST_MISMATCH'):
                     m.verify_candidate_receipt(candidate,receipt)
@@ -135,7 +139,7 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
             root=Path(td)
             real=root/'real.pub';real.write_bytes(b'x'*32)
             link=root/'link.pub';link.symlink_to(real)
-            receipt={'contract':'mad4b.registry.candidate.v1','signature_ed25519':'AA=='}
+            receipt={'contract':'mad4b.registry.candidate.v2','signature_ed25519':'AA=='}
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',link):
                 with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
                     m.verify_candidate_receipt(root,receipt)
@@ -146,7 +150,7 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
             key=root/'qualifier.pub';key.write_bytes(b'x'*32)
             root.chmod(0o777)
             try:
-                receipt={'contract':'mad4b.registry.candidate.v1','signature_ed25519':'AA=='}
+                receipt={'contract':'mad4b.registry.candidate.v2','signature_ed25519':'AA=='}
                 with patch.object(m,'QUALIFIER_PUBLIC_KEY',key):
                     with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
                         m.verify_candidate_receipt(root,receipt)

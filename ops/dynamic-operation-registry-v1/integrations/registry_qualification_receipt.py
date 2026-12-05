@@ -45,10 +45,10 @@ def issue(candidate,enrolled,private_key,plan_store):
         raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
     # The qualifier must not sign a generation that changed after discovery.
     # A publisher independently rechecks the same hashes under its swap fence.
-    receipt={'contract':'mad4b.registry.candidate.v1',
+    receipt={'contract':'mad4b.registry.candidate.v2',
              'candidate_path':str(candidate),
              'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in NAMES},
-             'enrolled_index_sha256':hashlib.sha256((enrolled/'index.json').read_bytes()).hexdigest()}
+             'enrolled_sha256':{name:hashlib.sha256((enrolled/name).read_bytes()).hexdigest() for name in NAMES}}
     # Revalidate directory identity and component bytes before signing.
     updated=candidate.lstat()
     if ((updated.st_dev,updated.st_ino)!=(root_info.st_dev,root_info.st_ino)
@@ -60,8 +60,9 @@ def issue(candidate,enrolled,private_key,plan_store):
             raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
-    if hashlib.sha256((enrolled/'index.json').read_bytes()).hexdigest()!=receipt['enrolled_index_sha256']:
-        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+    for name in NAMES:
+        if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
+            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
     canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
     receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
     return receipt

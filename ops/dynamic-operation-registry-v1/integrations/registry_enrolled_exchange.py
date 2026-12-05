@@ -25,7 +25,7 @@ def _load(filename, name):
 def verify_candidate_receipt(candidate, receipt):
     """Bind approval to exact candidate bytes and enrolled baseline."""
     candidate=Path(candidate)
-    if not isinstance(receipt,dict) or receipt.get('contract')!='mad4b.registry.candidate.v1':
+    if not isinstance(receipt,dict) or receipt.get('contract')!='mad4b.registry.candidate.v2':
         raise RuntimeError('REGISTRY_QUALIFICATION_RECEIPT_INVALID')
     # A digest table supplied by the caller is not an authorization. Only
     # receipts signed by a separately provisioned qualification authority
@@ -70,8 +70,16 @@ def verify_candidate_receipt(candidate, receipt):
         digest=hashlib.sha256(path.read_bytes()).hexdigest()
         if digest!=expected[name]:
             raise RuntimeError('REGISTRY_QUALIFICATION_DIGEST_MISMATCH')
-    if hashlib.sha256((ENROLLED/'index.json').read_bytes()).hexdigest()!=receipt.get('enrolled_index_sha256'):
-        raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_CHANGED')
+    baseline=receipt.get('enrolled_sha256')
+    if not isinstance(baseline,dict) or set(baseline)!=set(names):
+        raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_COMPONENT_SET_INVALID')
+    for name in names:
+        path=ENROLLED/name
+        info=path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED')
+        if hashlib.sha256(path.read_bytes()).hexdigest()!=baseline[name]:
+            raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_CHANGED')
     return True
 
 def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLED):

@@ -30,9 +30,9 @@ class SignedExchangeIsolatedTests(unittest.TestCase):
             new={name:(candidate/name).read_bytes() for name in names}
             key=Ed25519PrivateKey.generate()
             pub=root/'pub';pub.write_bytes(key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
-            receipt={'contract':'mad4b.registry.candidate.v1','candidate_path':str(candidate),
+            receipt={'contract':'mad4b.registry.candidate.v2','candidate_path':str(candidate),
                      'candidate_sha256':{name:hashlib.sha256(new[name]).hexdigest() for name in names},
-                     'enrolled_index_sha256':hashlib.sha256(old['index.json']).hexdigest()}
+                     'enrolled_sha256':{name:hashlib.sha256(old[name]).hexdigest() for name in names}}
             payload=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
             receipt['signature_ed25519']=base64.b64encode(key.sign(payload)).decode()
             original_load=exchange._load
