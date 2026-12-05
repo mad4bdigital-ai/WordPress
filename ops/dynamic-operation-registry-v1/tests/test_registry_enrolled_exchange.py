@@ -43,3 +43,37 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                      'enrolled_index_sha256':'0'*64}
             with self.assertRaisesRegex(RuntimeError,'SIGNATURE_REQUIRED'):
                 m.verify_candidate_receipt(candidate,receipt)
+
+    def test_signed_receipt_verifies_and_detects_tampering(self):
+        import base64
+        import hashlib
+        import json
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate'
+            candidate.mkdir()
+            names=('index.json','registry.py','admission.py','worker_adapter.py')
+            for name in names:(candidate/name).write_bytes(name.encode())
+            baseline=root/'enrolled'
+            baseline.mkdir()
+            (baseline/'index.json').write_text('baseline')
+            private=Ed25519PrivateKey.generate()
+            pub=root/'qualifier.pub'
+            pub.write_bytes(private.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
+            receipt={'contract':'mad4b.registry.candidate.v1',
+                     'candidate_path':str(candidate),
+                     'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in names},
+                     'enrolled_index_sha256':hashlib.sha256((baseline/'index.json').read_bytes()).hexdigest()}
+            canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+            receipt['signature_ed25519']=base64.b64encode(private.sign(canonical)).decode()
+            with patch.object(m,'QUALIFIER_PUBLIC_KEY',pub),patch.object(m,'ENROLLED',baseline):
+                self.assertTrue(m.verify_candidate_receipt(candidate,receipt))
+                (candidate/'registry.py').write_text('tampered')
+                with self.assertRaisesRegex(RuntimeError,'DIGEST_MISMATCH'):
+                    m.verify_candidate_receipt(candidate,receipt)
+                (candidate/'registry.py').write_bytes(b'registry.py')
+                receipt['candidate_path']=str(root/'other')
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                    m.verify_candidate_receipt(candidate,receipt)
