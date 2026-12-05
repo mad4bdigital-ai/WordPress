@@ -445,6 +445,15 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaises(release.Denied):
             release.digest_regular_stream(link, max_size=len(blob))
 
+    def test_backup_capacity_preflight_rejects_directory_target(self):
+        from unittest.mock import patch
+        self.target.unlink()
+        self.target.mkdir()
+        plan = {'target_root': str(self.site), 'files': [
+            {'target': 'wp-content/mu-plugins/mad4b-approved.php'}]}
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_TARGET_NOT_REGULAR'):
+            release.preflight_backup_capacity(plan, self.receipts)
+
     def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
         from unittest.mock import patch
         with patch.object(release, 'BACKUP_MAX_BYTES', 1024):

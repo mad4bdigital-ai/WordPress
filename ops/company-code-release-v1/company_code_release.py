@@ -1332,7 +1332,14 @@ def preflight_backup_capacity(plan: dict, receipt_dir: Path) -> int:
     for row in plan["files"]:
         target = root / row["target"]
         no_link(target)
-        size = target.stat().st_size if target.is_file() else 0
+        try:
+            metadata = target.lstat()
+        except FileNotFoundError:
+            size = 0
+        else:
+            fail_if(not stat.S_ISREG(metadata.st_mode),
+                    "BACKUP_TARGET_NOT_REGULAR")
+            size = metadata.st_size
         # Base64 expands to 4 * ceil(size / 3), plus conservative JSON metadata.
         estimate += 4 * ((size + 2) // 3) + 1024 + len(row["target"].encode())
         fail_if(estimate > BACKUP_MAX_BYTES, "BACKUP_CAPACITY_EXCEEDED")
