@@ -1,0 +1,37 @@
+import importlib.util
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+
+BASE=Path(__file__).resolve().parents[1]/'integrations'
+spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BASE/'registry_worker_bundle_installer.py')
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+
+class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_atomic_install_and_idempotence_in_isolated_parent(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'):
+                self.assertEqual(m.install(BASE,target)['state'],'INSTALLED')
+                self.assertEqual(m.install(BASE,target)['state'],'ALREADY_INSTALLED')
+            self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
+
+    def test_unknown_existing_install_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations';target.mkdir()
+            (target/'unrelated').write_text('preserve')
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'):
+                with self.assertRaisesRegex(m.InstallDenied,'EXISTING_INSTALL_UNKNOWN'):
+                    m.install(BASE,target)
+            self.assertEqual((target/'unrelated').read_text(),'preserve')
+
+    def test_non_root_denied_before_changes(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            with patch.object(m.os,'geteuid',return_value=1000):
+                with self.assertRaisesRegex(m.InstallDenied,'ROOT_ONLY'):
+                    m.install(BASE,target)
+            self.assertFalse(target.exists())
