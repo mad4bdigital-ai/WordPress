@@ -483,6 +483,17 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_atomic_restore_rejects_digest_drift_before_replace(self):
+        import base64
+        target = self.receipts / 'restore-digest-cas'
+        target.write_bytes(b'previous verified bytes')
+        encoded = base64.b64encode(b'foreign replacement').decode()
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_DIGEST_INVALID'):
+            release.atomic_write(target, release.iter_backup_base64_chunks(
+                encoded, expected_sha256=release.digest(b'expected original')),
+                0o600)
+        self.assertEqual(target.read_bytes(), b'previous verified bytes')
+
     def test_atomic_restore_interrupted_stream_preserves_original(self):
         target = self.receipts / 'interrupted-restore-target'
         target.write_bytes(b'original verified content')

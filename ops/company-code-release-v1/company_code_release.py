@@ -1396,13 +1396,15 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
             "files": len(plan["files"]), "target_mutated": False}
 
 
-def iter_backup_base64_chunks(encoded: str) -> Iterable[bytes]:
-    """Yield bounded decoded v1 backup chunks for atomic recovery writes."""
+def iter_backup_base64_chunks(encoded: str, *,
+                              expected_sha256: str | None = None) -> Iterable[bytes]:
+    """Yield bounded decoded v1 backup chunks, verifying before atomic replace."""
     fail_if(not isinstance(encoded, str) or len(encoded) % 4,
             "BACKUP_ENCODING_INVALID")
     fail_if(len(encoded) > 4 * ((BACKUP_MAX_BYTES + 2) // 3),
             "BACKUP_CAPACITY_EXCEEDED")
     decoded_total = 0
+    hasher = hashlib.sha256()
     for offset in range(0, len(encoded), 1_048_576):
         try:
             chunk = base64.b64decode(encoded[offset:offset + 1_048_576],
@@ -1410,9 +1412,13 @@ def iter_backup_base64_chunks(encoded: str) -> Iterable[bytes]:
             decoded_total += len(chunk)
             fail_if(decoded_total > BACKUP_MAX_BYTES,
                     "BACKUP_CAPACITY_EXCEEDED")
+            hasher.update(chunk)
             yield chunk
         except (ValueError, TypeError, base64.binascii.Error) as exc:
             raise Denied("BACKUP_ENCODING_INVALID") from exc
+    if expected_sha256 is not None:
+        fail_if(hasher.hexdigest() != expected_sha256,
+                "BACKUP_DIGEST_INVALID")
 
 
 def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
@@ -1530,7 +1536,8 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
                 path.unlink()
                 fsync_parent_directory(path)
         else:
-            atomic_write(path, iter_backup_base64_chunks(encoded),
+            atomic_write(path, iter_backup_base64_chunks(
+                encoded, expected_sha256=row["expected_before_sha256"]),
                          backup_item["mode"], workspace=workspace,
                          transaction_nonce=transaction_nonce)
 
