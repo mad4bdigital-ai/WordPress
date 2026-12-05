@@ -2072,9 +2072,9 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
         runtime_check(plan, policy)
         backup = load_backup(plan, receipt_dir)
         if pending:
-            blob = safe_regular(backup_path(receipt_dir, plan),
-                                max_size=100_000_000)
-            fail_if(pending[0].get("backup_sha256") != digest(blob),
+            backup_sha, _ = digest_regular_stream(
+                backup_path(receipt_dir, plan), max_size=BACKUP_MAX_BYTES)
+            fail_if(pending[0].get("backup_sha256") != backup_sha,
                     "APPLY_INTENT_BACKUP_CHANGED")
         workspace = transaction_workspace(plan, receipt_dir)
         # The signed rollback itself can be interrupted while restoring a
@@ -2085,8 +2085,8 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             "state":"ROLLBACK_STARTED","plan_sha256":plan["plan_sha256"],
             "company":plan["company"],"environment":plan["environment"],
             "site_uuid":plan["site_uuid"],"nonce":grant["nonce"],
-            "backup_sha256":digest(safe_regular(
-                backup_path(receipt_dir,plan),max_size=100_000_000)),
+            "backup_sha256":digest_regular_stream(
+                backup_path(receipt_dir,plan),max_size=BACKUP_MAX_BYTES)[0],
             "files":[row["target"] for row in plan["files"]],
             "at":dt.datetime.now(dt.timezone.utc).isoformat(),
         }
@@ -2167,8 +2167,9 @@ def workspace_recovery_match(receipt_dir: Path, intent: dict, operation: str,
                 "RECOVERY_INTENT_SCOPE_DRIFT")
         backup_sha = intent.get("backup_sha256")
         fail_if(not isinstance(backup_sha, str) or not HEX_SHA.fullmatch(backup_sha)
-                or digest(safe_regular(receipt_dir / (intent["plan_sha256"] + ".backup.json"),
-                                       max_size=100_000_000)) != backup_sha,
+                or digest_regular_stream(
+                    receipt_dir / (intent["plan_sha256"] + ".backup.json"),
+                    max_size=BACKUP_MAX_BYTES)[0] != backup_sha,
                 "RECOVERY_BACKUP_IDENTITY_DRIFT")
         matched.append(receipt)
     fail_if(len(matched) > 1, "AMBIGUOUS_RECOVERY_RECEIPTS")
