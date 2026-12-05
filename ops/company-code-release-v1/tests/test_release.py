@@ -2539,6 +2539,39 @@ class CodeReleaseTests(unittest.TestCase):
             self.assertEqual(release.open_apply_intents(self.plan, self.receipts), [])
             self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
+    def test_direct_host_recovery_rejects_foreign_concurrent_edit(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply", "rollback"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostforeign123456"}
+        original = release.atomic_write
+        def interrupted_write(path, data, mode=0o644, **kwargs):
+            result = original(path, data, mode, **kwargs)
+            if path == self.target:
+                raise KeyboardInterrupt("simulated crash")
+            return result
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with patch.object(release, "atomic_write", side_effect=interrupted_write):
+                with self.assertRaisesRegex(KeyboardInterrupt, "simulated crash"):
+                    release.apply_release(
+                        self.plan, self.policy, request, self.receipts,
+                        authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                        preflight_code=lambda p: None, validate_code=lambda p: None)
+            self.target.write_text("<?php echo 'FOREIGN';\n")
+            recovery = {**request, "action": "rollback", "nonce": "directhostforeignrollback123456"}
+            with self.assertRaisesRegex(release.Denied, "TARGET_CONTENT_DRIFT"):
+                release.rollback_release(
+                    self.plan, self.policy, recovery, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda p, cfg: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'FOREIGN';\n")
+        self.assertEqual(len(release.open_apply_intents(self.plan, self.receipts)), 1)
+
     def test_direct_host_failed_validation_restores_preimage(self):
         from unittest.mock import patch
         self.policy["direct_host_release"] = {
