@@ -4,6 +4,8 @@
 Never touches the active original worker or enrolled Registry directory.
 """
 import importlib.util
+import ctypes
+import errno
 import os
 from pathlib import Path
 import shutil
@@ -16,6 +18,21 @@ check=importlib.util.module_from_spec(spec);spec.loader.exec_module(check)
 FILES=(*check.HELPERS,*check.DEPENDENCIES)
 
 class InstallDenied(RuntimeError):pass
+
+def _publish_no_replace(stage,destination):
+    """Linux renameat2 RENAME_NOREPLACE; never fall back to replacing rename."""
+    libc=ctypes.CDLL(None,use_errno=True)
+    rename=getattr(libc,'renameat2',None)
+    if rename is None:raise InstallDenied('BUNDLE_ATOMIC_NOREPLACE_UNAVAILABLE')
+    rename.argtypes=(ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint)
+    rename.restype=ctypes.c_int
+    result=rename(-100,os.fsencode(stage),-100,os.fsencode(destination),1)
+    if result!=0:
+        code=ctypes.get_errno()
+        if code in (errno.EEXIST,errno.ENOTEMPTY):
+            raise InstallDenied('BUNDLE_TARGET_APPEARED_DURING_STAGE')
+        raise InstallDenied('BUNDLE_ATOMIC_NOREPLACE_FAILED:'+str(code))
+
 
 def _trusted_directory(path):
     if path.is_symlink() or not path.is_dir():raise InstallDenied('BUNDLE_PARENT_NOT_DIRECTORY')
@@ -51,7 +68,7 @@ def install(source,destination):
         # Refuse a concurrent publisher creating the destination after precheck.
         if destination.exists() or destination.is_symlink():
             raise InstallDenied('BUNDLE_TARGET_APPEARED_DURING_STAGE')
-        os.rename(stage,destination)
+        _publish_no_replace(stage,destination)
         stage=None
         installed_inode=stage_inode
         if not check.installed_readiness(destination,source)['ready']:

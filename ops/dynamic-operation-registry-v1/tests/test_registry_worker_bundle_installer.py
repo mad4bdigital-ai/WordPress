@@ -62,3 +62,22 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                 with self.assertRaisesRegex(m.InstallDenied,'TARGET_APPEARED_DURING_STAGE'):
                     m.install(BASE,target)
             self.assertEqual((target/'owner.txt').read_text(),'other publisher')
+
+    def test_noreplace_race_preserves_other_publishers_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);stage=root/'stage';target=root/'integrations'
+            stage.mkdir();target.mkdir()
+            (stage/'ours').write_text('ours')
+            (target/'theirs').write_text('theirs')
+            with self.assertRaisesRegex(m.InstallDenied,'TARGET_APPEARED_DURING_STAGE'):
+                m._publish_no_replace(stage,target)
+            self.assertEqual((target/'theirs').read_text(),'theirs')
+            self.assertEqual((stage/'ours').read_text(),'ours')
+
+    def test_noreplace_atomic_publish_succeeds(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);stage=root/'stage';target=root/'integrations'
+            stage.mkdir();(stage/'ours').write_text('ours')
+            m._publish_no_replace(stage,target)
+            self.assertFalse(stage.exists())
+            self.assertEqual((target/'ours').read_text(),'ours')
