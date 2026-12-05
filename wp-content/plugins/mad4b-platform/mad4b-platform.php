@@ -303,6 +303,28 @@ final class MAD4B_Platform_Event_Recovery_V1 {
  }
 }
 
+/** Stable producer-scoped identity and exact envelope fingerprint. */
+final class MAD4B_Platform_Event_Idempotency_V1 {
+ public static function identity(array $event,string $consumer){
+  $valid=MAD4B_Platform_Event_Contract_V1::validate($event);
+  if(is_wp_error($valid))return $valid;
+  if(!preg_match('/^[a-z][a-z0-9_-]{1,127}$/D',$consumer))
+   return new WP_Error('mad4b_event_consumer_invalid','Invalid consumer identity.');
+  $identity=wp_json_encode([$event['producer'],$event['idempotency_key'],$consumer]);
+  $payload=wp_json_encode($event);
+  if(!is_string($identity)||!is_string($payload))return new WP_Error('mad4b_event_encoding_failed','Event encoding failed.');
+  return ['delivery_id'=>hash('sha256',$identity),'payload_sha256'=>hash('sha256',$payload)];
+ }
+ public static function classify(array $identity,?array $persisted){
+  if($persisted===null)return 'new';
+  foreach(['delivery_id','payload_sha256'] as $key){
+   if(!isset($identity[$key],$persisted[$key])||!is_string($identity[$key])||!is_string($persisted[$key])||!hash_equals($identity[$key],$persisted[$key]))
+    return new WP_Error('mad4b_event_idempotency_conflict','Persisted delivery identity or envelope differs.');
+  }
+  return 'replay';
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
