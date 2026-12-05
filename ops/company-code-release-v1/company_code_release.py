@@ -1404,7 +1404,13 @@ def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
         if pending:
             yield base64.b64encode(pending)
         final_meta = os.fstat(fd)
+        try:
+            current = path.lstat()
+        except FileNotFoundError as exc:
+            raise Denied("PREPARE_PREIMAGE_CHANGED") from exc
         fail_if(total != metadata.st_size or
+                (current.st_dev, current.st_ino) !=
+                (metadata.st_dev, metadata.st_ino) or
                 (final_meta.st_dev, final_meta.st_ino, final_meta.st_size,
                  final_meta.st_mtime_ns, final_meta.st_ctime_ns) !=
                 (metadata.st_dev, metadata.st_ino, metadata.st_size,

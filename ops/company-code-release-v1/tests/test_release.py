@@ -1070,6 +1070,38 @@ class CodeReleaseTests(unittest.TestCase):
                 max_size=len(payload)))
         self.assertEqual(base64.b64decode(encoded, validate=True), payload)
 
+    def test_streaming_backup_encoder_rejects_atomic_source_replacement(self):
+        from unittest.mock import patch
+        target = self.receipts / 'streaming-source-swap'
+        payload = b'verified preimage' * 100
+        target.write_bytes(payload)
+        real_fdopen = os.fdopen
+        class SwappingReader:
+            def __init__(self, source):
+                self.source = source
+                self.swapped = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                chunk = self.source.read(count)
+                if not self.swapped:
+                    self.swapped = True
+                    replacement = target.with_name(target.name + '-replacement')
+                    replacement.write_bytes(payload)
+                    os.replace(replacement, target)
+                return chunk
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return SwappingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+                b''.join(release.iter_regular_base64_chunks(
+                    target, expected_sha256=release.digest(payload),
+                    max_size=len(payload)))
+
     def test_streaming_backup_encoder_roundtrip_and_digest_drift(self):
         import base64
         target = self.receipts / 'streaming-preimage'
