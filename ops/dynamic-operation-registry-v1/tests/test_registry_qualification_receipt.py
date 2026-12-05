@@ -1,0 +1,27 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SOURCE=Path(__file__).resolve().parents[1]/'integrations/registry_qualification_receipt.py'
+spec=importlib.util.spec_from_file_location('registry_qualification_receipt_test',SOURCE)
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+
+class ReceiptIssuerTests(unittest.TestCase):
+    def test_rejects_nonprivate_candidate_before_import(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate'
+            candidate.mkdir(mode=0o755)
+            candidate.chmod(0o777)
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_UNTRUSTED'):
+                m.issue(candidate,root/'enrolled',object(),root/'plans')
+
+    def test_rejects_symlink_candidate_before_import(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            (root/'real').mkdir()
+            (root/'candidate').symlink_to(root/'real',target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_UNTRUSTED'):
+                m.issue(root/'candidate',root/'enrolled',object(),root/'plans')
