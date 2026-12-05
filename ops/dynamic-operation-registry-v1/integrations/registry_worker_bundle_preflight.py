@@ -44,23 +44,36 @@ def preflight(base=BASE):
             'files':inventory,'ready_for_candidate_qualification':True}
 
 def installed_readiness(installed,source=BASE):
-    """Read-only compare of installed helper graph; never deploy or mutate."""
+    """Read-only exact inventory comparison; reject extra files and hardlinks."""
     expected=preflight(source)['files']
     target=Path(installed)
+    names=(*HELPERS,*DEPENDENCIES)
     rows={}
-    for name in (*HELPERS,*DEPENDENCIES):
+    try:
+        directory=target.lstat()
+        directory_trusted=(stat.S_ISDIR(directory.st_mode) and directory.st_uid==0
+                           and not directory.st_mode&0o022)
+        present={entry.name for entry in target.iterdir()} if directory_trusted else set()
+    except OSError:
+        directory_trusted=False
+        present=set()
+    for name in names:
         path=target/name
-        if path.is_symlink() or not path.is_file():
+        try:
+            info=path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                rows[name]='MISSING_OR_SYMLINK'
+            elif (not directory_trusted or info.st_uid!=0 or info.st_mode&0o022
+                  or info.st_nlink!=1):
+                rows[name]='UNTRUSTED_PERMISSIONS'
+            else:
+                rows[name]='MATCH' if hashlib.sha256(path.read_bytes()).hexdigest()==expected[name] else 'DIGEST_MISMATCH'
+        except OSError:
             rows[name]='MISSING_OR_SYMLINK'
-            continue
-        info=path.stat()
-        if info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode):
-            rows[name]='UNTRUSTED_PERMISSIONS'
-            continue
-        rows[name]='MATCH' if hashlib.sha256(path.read_bytes()).hexdigest()==expected[name] else 'DIGEST_MISMATCH'
+    unexpected=sorted(present-set(names))
     return {'contract':'mad4b.registry.worker-install-readiness.v1',
-            'ready':all(value=='MATCH' for value in rows.values()),
-            'files':rows,'read_only':True}
+            'ready':directory_trusted and not unexpected and all(value=='MATCH' for value in rows.values()),
+            'files':rows,'unexpected_files':unexpected,'directory_trusted':directory_trusted,'read_only':True}
 
 if __name__=='__main__':
     print(json.dumps(preflight(),sort_keys=True))

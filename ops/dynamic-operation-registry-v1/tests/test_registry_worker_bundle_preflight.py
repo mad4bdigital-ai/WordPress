@@ -54,3 +54,24 @@ class RegistryInstalledBundleReadinessTests(unittest.TestCase):
             result=m.installed_readiness(target)
             self.assertFalse(result['ready'])
             self.assertEqual(result['files'][m.HELPERS[0]],'DIGEST_MISMATCH')
+
+    def test_extra_installed_file_denies_readiness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            (target/'unlisted.py').write_text('unexpected')
+            report=m.installed_readiness(target)
+            self.assertFalse(report['ready'])
+            self.assertEqual(report['unexpected_files'],['unlisted.py'])
+
+    def test_hardlinked_installed_helper_denies_readiness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            (Path(temp).parent/(target.name+'-external-link')).hardlink_to(target/m.HELPERS[0])
+            try:
+                report=m.installed_readiness(target)
+                self.assertFalse(report['ready'])
+                self.assertEqual(report['files'][m.HELPERS[0]],'UNTRUSTED_PERMISSIONS')
+            finally:
+                (Path(temp).parent/(target.name+'-external-link')).unlink()
