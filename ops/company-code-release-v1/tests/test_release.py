@@ -483,6 +483,16 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_backup_reader_uses_single_mutable_buffer_for_json(self):
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        buffer = release.read_stable_backup_json(path)
+        self.assertIsInstance(buffer, bytearray)
+        self.assertEqual(bytes(buffer), path.read_bytes())
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
     def test_backup_reader_rejects_atomic_path_replacement_during_read(self):
         from unittest.mock import patch
         release.prepare_backup(self.plan, self.policy, self.receipts,

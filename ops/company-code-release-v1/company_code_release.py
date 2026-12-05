@@ -1515,7 +1515,7 @@ def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
     return hasher.hexdigest()
 
 
-def read_stable_backup_json(path: Path) -> bytes:
+def read_stable_backup_json(path: Path) -> bytearray:
     """Read bounded v1 JSON, refusing concurrent inode modification."""
     no_link(path)
     try:
@@ -1526,22 +1526,21 @@ def read_stable_backup_json(path: Path) -> bytes:
         before = os.fstat(fd)
         fail_if(not stat.S_ISREG(before.st_mode), "MISSING_REGULAR_FILE")
         fail_if(before.st_size > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
-        chunks = []
-        total = 0
+        contents = bytearray()
         with os.fdopen(fd, "rb", closefd=False) as source:
             while True:
-                chunk = source.read(min(1_048_576, BACKUP_MAX_BYTES - total + 1))
+                chunk = source.read(min(1_048_576, BACKUP_MAX_BYTES - len(contents) + 1))
                 if not chunk:
                     break
-                total += len(chunk)
-                fail_if(total > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
-                chunks.append(chunk)
+                fail_if(len(contents) + len(chunk) > BACKUP_MAX_BYTES,
+                        "FILE_SIZE_LIMIT")
+                contents.extend(chunk)
         after = os.fstat(fd)
         try:
             current = path.lstat()
         except FileNotFoundError as exc:
             raise Denied("BACKUP_READ_CONCURRENT_DRIFT") from exc
-        fail_if(total != before.st_size or
+        fail_if(len(contents) != before.st_size or
                 (before.st_dev, before.st_ino, before.st_size,
                  before.st_mtime_ns, before.st_ctime_ns) !=
                 (after.st_dev, after.st_ino, after.st_size,
@@ -1549,7 +1548,7 @@ def read_stable_backup_json(path: Path) -> bytes:
                 (current.st_dev, current.st_ino) !=
                 (before.st_dev, before.st_ino),
                 "BACKUP_READ_CONCURRENT_DRIFT")
-        return b"".join(chunks)
+        return contents
     finally:
         os.close(fd)
 
