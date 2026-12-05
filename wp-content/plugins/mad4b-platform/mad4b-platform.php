@@ -140,6 +140,36 @@ final class MAD4B_Platform_Event_Consumers_V1 {
  }
 }
 
+/** Shared delivery transition policy; persistence must enforce the same predicates atomically. */
+final class MAD4B_Platform_Event_Delivery_V1 {
+ public static function transition(array $row,string $operation,string $worker,int $fence,int $now,int $delay=30){
+  if($worker===''||strlen($worker)>128||$fence<0||$now<0||$delay<1||$delay>86400||$now>PHP_INT_MAX-$delay)
+   return new WP_Error('mad4b_delivery_invalid_context','Invalid delivery context.');
+  foreach(['fence','lease_until','attempts','next_attempt'] as $key){
+   if(!isset($row[$key])||!is_int($row[$key])||$row[$key]<0)
+    return new WP_Error('mad4b_delivery_invalid_state','Invalid delivery state.');
+  }
+  $state=$row['state']??null;
+  $expired=$row['lease_until']<=$now;
+  $owned=($row['owner']??null)===$worker&&$row['fence']===$fence&&!$expired;
+  $next=$row;
+  if($operation==='claim'&&(($state==='pending'&&$row['next_attempt']<=$now)||($state==='leased'&&$expired))){
+   if($row['fence']===PHP_INT_MAX||$row['attempts']===PHP_INT_MAX)return new WP_Error('mad4b_delivery_counter_exhausted','Delivery counter exhausted.');
+   $next['state']='leased';$next['owner']=$worker;$next['fence']++;$next['attempts']++;$next['lease_until']=$now+$delay;
+  }elseif($operation==='enter'&&$state==='leased'&&$owned){
+   $next['state']='entered';
+  }elseif($operation==='reconcile'&&in_array($state,['entered','reconciling'],true)&&$expired){
+   if($row['fence']===PHP_INT_MAX)return new WP_Error('mad4b_delivery_counter_exhausted','Delivery counter exhausted.');
+   $next['state']='reconciling';$next['owner']=$worker;$next['fence']++;$next['lease_until']=$now+$delay;
+  }elseif($operation==='confirm'&&in_array($state,['entered','reconciling'],true)&&$owned){
+   $next['state']='confirmed';$next['lease_until']=0;
+  }elseif($operation==='retry'&&$state==='leased'&&$owned){
+   $next['state']='pending';$next['owner']='';$next['lease_until']=0;$next['next_attempt']=$now+$delay;
+  }else return new WP_Error('mad4b_delivery_transition_denied','Delivery transition is not eligible.');
+  return ['expected'=>$row,'next'=>$next,'requires_atomic_compare_and_swap'=>true,'effect_verified'=>false];
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
