@@ -389,9 +389,12 @@ final class MAD4B_Platform_Event_SQL_Admission_V1 implements MAD4B_Platform_Even
   $sql=$db->prepare("INSERT INTO `$table` (delivery_id,payload_sha256,payload,event_id,producer_id,consumer_id,state,owner,fence,lease_until,attempts,next_attempt) VALUES (%s,%s,%s,%s,%s,%s,'pending','',0,0,0,0) ON DUPLICATE KEY UPDATE delivery_id=delivery_id",$identity['delivery_id'],$identity['payload_sha256'],$payload,$event['event_id'],$event['producer'],$consumer);
   $affected=$db->query($sql);
   if($affected===false||$db->last_error)return new WP_Error('mad4b_event_admission_unknown','Insert outcome not established.');
+  $rowCount=$db->get_var('SELECT ROW_COUNT()');
+  if($db->last_error||!in_array((string)$rowCount,['0','1','2'],true))
+   return new WP_Error('mad4b_event_admission_unknown','Insert row count unavailable.');
   $row=$db->get_row($db->prepare("SELECT delivery_id,payload_sha256 FROM `$table` WHERE delivery_id=%s".($joinTransaction?' FOR UPDATE':''),$identity['delivery_id']),ARRAY_A);
   if($db->last_error||!is_array($row))return new WP_Error('mad4b_event_admission_unknown','Admission readback unavailable.');
-  $row['inserted']=$affected===1;
+  $row['inserted']=(int)$rowCount===1;
   return $row;
  }
 }
@@ -441,7 +444,12 @@ final class MAD4B_Platform_Event_Storage_Discovery_V1 {
    if(isset($seen[$id])){unset($results[$id]);continue;}
    $seen[$id]=true;
    $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
-   $results[$id]=['provider_id'=>$id,'owner'=>$entry['owner'],'table'=>$table,'exists'=>!$wpdb->last_error&&is_string($engine),'engine'=>$wpdb->last_error?null:$engine,'inspection_failed'=>(bool)$wpdb->last_error,'qualified'=>false];
+   $failed=(bool)$wpdb->last_error;$exists=!$failed&&is_string($engine);
+   $qualification=$exists?MAD4B_Platform_Event_Schema_Qualification_V1::inspect($table):null;
+   $results[$id]=['provider_id'=>$id,'owner'=>$entry['owner'],'table'=>$table,
+    'exists'=>$exists,'engine'=>$failed?null:$engine,'inspection_failed'=>$failed||is_wp_error($qualification),
+    'qualified'=>is_array($qualification)&&!empty($qualification['schema_qualified']),
+    'runtime_qualified'=>false,'gaps'=>is_array($qualification)?$qualification['gaps']:['schema_inspection_unavailable']];
   }
   ksort($results);
   return array_values($results);
