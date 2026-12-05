@@ -1845,7 +1845,7 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
             "backup_estimated_bytes": backup_estimated_bytes,
             "independent_acceptance_required": bool(
                 plan.get("capability_acceptance", {}).get("checks")),
-            "execution_blockers": (["DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED"] +
+            "execution_blockers": (["DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED"] +
                 (["INDEPENDENT_CAPABILITY_ACCEPTANCE_NOT_VERIFIED"]
                  if plan.get("capability_acceptance", {}).get("checks") else [])),
             "independent_acceptance_verified": False}
@@ -2535,7 +2535,7 @@ def release_admission_doctor(
         direct_blockers.append("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED")
     if plan.get("capability_acceptance", {}).get("checks"):
         direct_blockers.append("INDEPENDENT_CAPABILITY_ACCEPTANCE_REQUIRED")
-    direct_blockers.append("DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED")
+    direct_blockers.append("DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED")
     state["authority_contexts"] = {
         "direct_host_release": {
             "state": "HOLD_DIRECT_HOST_AUTHORITY",

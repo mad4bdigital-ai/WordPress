@@ -2753,7 +2753,7 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(report["production_mutated"])
         self.assertGreater(report["backup_estimated_bytes"], 0)
         self.assertFalse(report["independent_acceptance_required"])
-        self.assertIn("DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED", report["execution_blockers"])
+        self.assertIn("DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED", report["execution_blockers"])
         self.assertFalse(report["independent_acceptance_verified"])
         self.assertEqual(before, self.target.read_bytes())
 
@@ -2896,7 +2896,7 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(direct["broker_grant_required_by_route"])
         self.assertFalse(direct["operation_authorized"])
         self.assertFalse(direct["original_313_receipt_verified"])
-        self.assertIn("DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED", direct["blockers"])
+        self.assertIn("DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED", direct["blockers"])
         self.assertIn("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED", direct["blockers"])
         self.assertFalse(report["production_execution_authorized"])
 
