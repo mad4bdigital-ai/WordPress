@@ -1410,7 +1410,7 @@ def load_backup(plan: dict, receipt_dir: Path) -> dict:
         backup = json.loads(contents,
                             object_pairs_hook=reject_duplicate_json_keys,
                             parse_constant=reject_nonfinite_json_number)
-    except (ValueError, UnicodeDecodeError) as exc:
+    except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise Denied("BACKUP_JSON_INVALID") from exc
     fail_if(not isinstance(backup, dict), "BACKUP_JSON_INVALID")
     fail_if(backup.get("contract") != "mad4b.company-code-release.backup.v1" or

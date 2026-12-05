@@ -483,6 +483,12 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_backup_reader_rejects_excessive_json_nesting(self):
+        path = release.backup_path(self.receipts, self.plan)
+        path.write_text('[' * 1500 + '0' + ']' * 1500)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_INVALID'):
+            release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_rejects_duplicate_json_keys(self):
         path = release.backup_path(self.receipts, self.plan)
         payload = ('{"contract":"mad4b.company-code-release.backup.v1",'
