@@ -117,3 +117,27 @@ class RegistryBundleInstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             with self.assertRaisesRegex(m.InstallDenied,'INSTALL_PARENT_MISSING'):
                 m.qualify_worker_install(BASE,td)
+
+    def test_activation_qualification_requires_trusted_public_key(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);(root/'dynamic-operation-registry-v1').mkdir()
+            target=root/'dynamic-operation-registry-v1'/'integrations'
+            target.mkdir()
+            for name in m.FILES:shutil.copy2(BASE/name,target/name)
+            key=root/'pubkey';key.write_text('a'*64);key.chmod(0o600)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trust_key_ready',return_value=True):
+                ready=m.qualify_worker_install(BASE,root,key)
+            self.assertTrue(ready['activation_ready'])
+            key.unlink()
+            not_ready=m.qualify_worker_install(BASE,root,key)
+            self.assertFalse(not_ready['activation_ready'])
+            self.assertFalse(not_ready['trust_key_ready'])
+
+    def test_trust_key_rejects_symlink_and_writable_permissions(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);key=root/'pubkey';key.write_text('a'*64)
+            key.chmod(0o666)
+            self.assertFalse(m._trust_key_ready(key))
+            key.chmod(0o600)
+            (root/'link').symlink_to(key)
+            self.assertFalse(m._trust_key_ready(root/'link'))

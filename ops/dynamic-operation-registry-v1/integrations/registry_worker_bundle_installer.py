@@ -21,6 +21,7 @@ spec=importlib.util.spec_from_file_location('registry_worker_bundle_preflight',B
 check=importlib.util.module_from_spec(spec);spec.loader.exec_module(check)
 FILES=(*check.HELPERS,*check.DEPENDENCIES)
 WORKER_ROOT=Path('/opt/mad4b-company-transport/native-313-independent')
+TRUST_KEY=Path('/etc/mad4b/registry-qualification-ed25519.pub')
 
 class InstallDenied(RuntimeError):pass
 
@@ -67,7 +68,18 @@ def _installation_fence(parent):
     finally:
         os.close(fd)
 
-def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT):
+def _trust_key_ready(path):
+    path=Path(path)
+    if path.is_symlink() or not path.is_file():return False
+    info=path.stat()
+    if info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode):return False
+    try:
+        data=path.read_bytes().strip()
+    except OSError:return False
+    # Ed25519 public key may be stored as raw 32 bytes or lowercase hex.
+    return len(data)==32 or (len(data)==64 and all(c in b'0123456789abcdef' for c in data))
+
+def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_KEY):
     """Read-only original-worker path qualification; never installs or starts worker."""
     source=Path(source);root=Path(worker_root)
     inventory=check.preflight(source)
@@ -82,9 +94,11 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT):
     if target.parent.is_symlink() or not target.parent.is_dir():
         raise InstallDenied('BUNDLE_WORKER_INSTALL_PARENT_MISSING')
     readiness=check.installed_readiness(target,source)
+    trusted=_trust_key_ready(trust_key)
     return {'contract':'mad4b.registry.original-worker-install-qualification.v1',
             'target':expected,'source_qualified':inventory['ready_for_candidate_qualification'],
             'installed_ready':readiness['ready'],'installed_files':readiness['files'],
+            'trust_key_ready':trusted,'activation_ready':readiness['ready'] and trusted,
             'read_only':True}
 
 def install(source,destination):
