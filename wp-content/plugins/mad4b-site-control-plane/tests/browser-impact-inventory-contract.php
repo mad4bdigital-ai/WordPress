@@ -20,4 +20,4 @@ $required=[
 foreach($required as $token)if(strpos($trait,$token)===false)throw new RuntimeException('missing browser impact invariant: '.$token);
 foreach(["require_once __DIR__.'/trait-mad4b-scp-content-readiness-browser-impact.php';",'use MAD4B_SCP_Content_Readiness_Browser_Impact_Trait;'] as $token)if(strpos($facade,$token)===false)throw new RuntimeException('facade composition invariant missing');
 foreach(["(\$item['scope_digest']??null)!==\$scope",'MAD4B_SCP_Browser_Context_Coverage::page_covered('] as $token)if(strpos($coverage,$token)===false)throw new RuntimeException('coverage binding invariant missing');
-echo "browser-impact-inventory-contract: PASS (".count(\$required)." source invariants)".PHP_EOL;
+echo "browser-impact-inventory-contract: PASS (".count($required)." source invariants)".PHP_EOL;
