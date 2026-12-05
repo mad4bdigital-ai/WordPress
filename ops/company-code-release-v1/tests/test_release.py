@@ -611,6 +611,63 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertGreaterEqual(observed.count(self.receipts), 2)
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_stream_digest_rejects_in_place_rewrite_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'in-place-digest.bin'
+        target.write_bytes(b'original-digest-payload')
+        original = os.fdopen
+        class MutatingReader:
+            def __init__(self, source):
+                self.source = source
+                self.mutated = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.mutated:
+                    self.mutated = True
+                    with target.open('ab') as sink:
+                        sink.write(b'!')
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return MutatingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
+    def test_stream_digest_rejects_removed_path_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'removed-digest.bin'
+        target.write_bytes(b'original-digest-payload')
+        original = os.fdopen
+        class RemovingReader:
+            def __init__(self, source):
+                self.source = source
+                self.removed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.removed:
+                    self.removed = True
+                    target.unlink()
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return RemovingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
     def test_stream_digest_rejects_atomic_path_replacement_during_read(self):
         from unittest.mock import patch
         target = self.receipts / 'digest-source.bin'
