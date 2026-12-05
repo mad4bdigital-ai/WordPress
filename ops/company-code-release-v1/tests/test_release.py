@@ -831,6 +831,18 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_existing_backup_rejects_world_readable_permissions(self):
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        path.chmod(0o644)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_NOT_PRIVATE'):
+            release.prepare_backup(self.plan, self.policy, self.receipts,
+                                   runtime_check=lambda p, c: None)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_NOT_PRIVATE'):
+            release.load_backup(self.plan, self.receipts)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+
     def test_exclusive_backup_retry_does_not_delete_orphan_from_crashed_writer(self):
         from unittest.mock import patch
         path = release.backup_path(self.receipts, self.plan)

@@ -1415,6 +1415,16 @@ def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
         os.close(fd)
 
 
+def assert_private_backup_file(path: Path) -> None:
+    """Existing recovery evidence must never be readable by other users."""
+    no_link(path)
+    metadata = path.lstat()
+    fail_if(not stat.S_ISREG(metadata.st_mode) or
+            metadata.st_uid != os.geteuid() or
+            stat.S_IMODE(metadata.st_mode) & 0o077,
+            "BACKUP_FILE_NOT_PRIVATE")
+
+
 def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                    *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
     """Private durable recovery evidence, before any target changes."""
@@ -1476,6 +1486,7 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
         # Validate the would-be backup even when a prior durable copy exists.
         for _ in checked_chunks():
             pass
+        assert_private_backup_file(path)
         stored_sha, stored_size = digest_regular_stream(
             path, max_size=BACKUP_MAX_BYTES)
         fail_if(stored_size != backup_size or
@@ -1489,6 +1500,7 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                 raise
             # A competing publisher may have won the atomic link race.
             # Admit only byte-identical, bounded evidence; never overwrite it.
+            assert_private_backup_file(path)
             stored_sha, stored_size = digest_regular_stream(
                 path, max_size=BACKUP_MAX_BYTES)
             fail_if(stored_size != backup_size or
@@ -1557,6 +1569,9 @@ def read_stable_backup_json(path: Path) -> bytearray:
     try:
         before = os.fstat(fd)
         fail_if(not stat.S_ISREG(before.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(before.st_uid != os.geteuid() or
+                stat.S_IMODE(before.st_mode) & 0o077,
+                "BACKUP_FILE_NOT_PRIVATE")
         fail_if(before.st_size > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
         contents = bytearray()
         with os.fdopen(fd, "rb", closefd=False) as source:
