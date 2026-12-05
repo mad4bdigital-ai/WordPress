@@ -177,8 +177,7 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   // Missing or inconsistent translation group: do not assert a canonical ID.
   if($identity['canonical_post_id']===$postId
    &&isset($details->source_language_code)
-   &&(string)$details->source_language_code!==''
-   &&(!is_array($translations)||!count($translations)))
+   &&(string)$details->source_language_code!=='')
    $identity['canonical_post_id']=null;
   return $identity;
  }
