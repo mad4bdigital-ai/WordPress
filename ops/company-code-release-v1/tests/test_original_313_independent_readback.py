@@ -1,4 +1,5 @@
 """Independent original 313 source-only file readback and denial paths."""
+import os
 import pathlib
 import sys
 import tempfile
@@ -64,6 +65,23 @@ class Independent313Tests(unittest.TestCase):
                             self.receipt if receipt is None else receipt),
                     )
 
+    def require_with_test_owned_marker(self, plan, receipt_path, receipt, marker_root):
+        # CI fixtures are owned by the runner, while production markers must
+        # be root-owned. Simulate the production ownership metadata without
+        # weakening the production verifier or changing filesystem ownership.
+        real_stat = pathlib.Path.stat
+        def root_owned_stat(path, *args, **kwargs):
+            result = real_stat(path, *args, **kwargs)
+            if path == marker_root or path.parent == marker_root:
+                fields = list(result)
+                fields[4] = 0  # st_uid
+                return os.stat_result(fields)
+            return result
+        with mock.patch.object(pathlib.Path, "stat", autospec=True,
+                               side_effect=root_owned_stat):
+            return independent.require_html_cache_reconciled(
+                plan, receipt_path, receipt, marker_root=marker_root)
+
     def tours_plan(self):
         p=dict(self.plan)
         p.update(company=independent.TOURS_CENTRAL_COMPANY,
@@ -79,7 +97,7 @@ class Independent313Tests(unittest.TestCase):
         receipt_path.write_text(__import__("json").dumps(receipt));receipt_path.chmod(0o600)
         marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
         with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_PENDING"):
-            independent.require_html_cache_reconciled(p,receipt_path,receipt,marker_root=marker_root)
+            self.require_with_test_owned_marker(p,receipt_path,receipt,marker_root)
 
     def test_tours_html_release_accepts_exact_verified_epoch_marker(self):
         import hashlib,json
@@ -100,7 +118,7 @@ class Independent313Tests(unittest.TestCase):
         p=self.tours_plan();p["files"]=[dict(p["files"][0],target="wp-content/uploads/elementor/css/post-1.css")]
         receipt_path=self.dir/(self.grant["nonce"]+".json");receipt_path.write_text(json.dumps(self.receipt));receipt_path.chmod(0o600)
         marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
-        independent.require_html_cache_reconciled(p,receipt_path,self.receipt,marker_root=marker_root)
+        self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
 
     def test_tours_release_rejects_marker_for_different_plan(self):
         import json,hashlib
