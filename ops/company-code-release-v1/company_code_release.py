@@ -2093,7 +2093,7 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
                 info = path.lstat()
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                     continue
-                observed = digest(safe_regular(path))
+                observed = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0]
                 if observed not in allowed:
                     continue
                 # Confirm exact original recovery linkage, not only the name.
@@ -2119,7 +2119,7 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
                 os.rename(path, destination)
                 fsync_parent_directory(path)
                 fsync_parent_directory(destination)
-                fail_if(digest(safe_regular(destination)) != observed,
+                fail_if(digest_regular_stream(destination, max_size=BACKUP_MAX_BYTES)[0] != observed,
                         "WORKSPACE_ARCHIVE_READBACK_MISMATCH")
                 atomic_write(archive / "archive-receipt.json",
                              canonical({**record, "state": "ARCHIVED_VERIFIED"}) + b"\n", 0o600)

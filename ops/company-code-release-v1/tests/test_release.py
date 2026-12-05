@@ -454,6 +454,26 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'BACKUP_TARGET_NOT_REGULAR'):
             release.preflight_backup_capacity(plan, self.receipts)
 
+    def test_recovered_workspace_archive_streams_large_verified_bytes(self):
+        from unittest.mock import patch
+        nonce = 'large_workspace_archive_nonce_2026'
+        payload = b'Z' * 5_000_000
+        staged = self.receipts / ('.mad4b-code-release-' + nonce + '-abcdefgh')
+        staged.write_bytes(payload)
+        plan = {'plan_sha256': 'a' * 64,
+                'files': [{'source_sha256': release.digest(payload),
+                           'expected_before_sha256': None}]}
+        recovery = {'nonce': 'recovery_archive_nonce_2026'}
+        intents = [{'nonce': nonce, 'state': 'APPLY_STARTED'}]
+        with patch.object(release, 'workspace_recovery_match', return_value=recovery), \
+             patch.object(release, 'safe_regular', side_effect=AssertionError('unbounded read')):
+            release.archive_recovered_workspace(plan, self.receipts, recovery, intents)
+        self.assertFalse(staged.exists())
+        archives = list(self.receipts.glob('.workspace-archive-*'))
+        self.assertEqual(len(archives), 1)
+        self.assertEqual((archives[0] / 'staged-bytes').stat().st_size, len(payload))
+        self.assertTrue((archives[0] / 'archive-receipt.json').is_file())
+
     def test_backup_reader_rejects_nonfinite_json_numbers(self):
         path = release.backup_path(self.receipts, self.plan)
         for number in ('NaN', 'Infinity', '-Infinity'):
