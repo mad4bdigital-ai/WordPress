@@ -772,7 +772,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * rollback, hooks, cache deletion or provider call. Caller must abort on
   * false. Only the original route option and READY intents are accepted.
   */
- public static function persist_owned_route_intents(array $lease,array $intents,int $postId,?array $generationBefore=null):bool {
+ public static function persist_owned_route_intents(array $lease,array $intents,int $postId,?array $generationBefore=null,?string &$intentEvidence=null):bool {
+  $intentEvidence=null;
   global $wpdb;
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(!is_callable([$guard,'observe_owned_transaction'])||
@@ -787,8 +788,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   }
   // Resource rows -> head -> route ledger. Reject an intervening
   // generation owner rather than silently rotate twice.
-  if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
-  return self::persist_owned_ledger_rows($lease,$cid,$postId,$intents);
+  $head=null;$ledgerEvidence=null;
+  if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore,'post_meta',$head))return false;
+  if(!self::persist_owned_ledger_rows($lease,$cid,$postId,$intents,null,[],$ledgerEvidence))return false;
+  $intentEvidence=hash('sha256',serialize(['mad4b.owned-cache-intent-material.v1',$postId,$generationBefore['head'],$head,$ledgerEvidence]));
+  return true;
  }
  /** Bind the existing execution context to its exact resource intent.
   * A binding is local correlation evidence, not an authorization or receipt. */
@@ -1014,7 +1018,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
   return self::persist_owned_ledger_rows($lease,$cid,0,$intents,null,[
    'object:term_meta:'.$termId=>['group'=>'term_meta','key'=>$termId,'generation'=>$head['generation']]]);
  }
- private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null,array $typed=[]):bool {
+ private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null,array $typed=[],?string &$ledgerEvidence=null):bool {
+  $ledgerEvidence=null;
   global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
   if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
@@ -1075,6 +1080,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
   if($wpdb->last_error||$observed!==$next||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  ksort($intents,SORT_STRING);
+  $ledgerEvidence=hash('sha256',serialize($intents));
   return true;
  }
  public static function queue_urls($urls,$reason='content_change'){

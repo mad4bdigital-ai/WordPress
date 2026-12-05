@@ -107,11 +107,15 @@ class MAD4B_Cache_Lifecycle_V1 {
   if(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)))return null;
   return ['head'=>'fixture-before','post_id'=>$id];
  }
- public static function persist_owned_route_intents($lease,$intents,$id,$before=null){
+ public static function persist_owned_route_intents($lease,$intents,$id,$before=null,?string &$intentEvidence=null){
+  $intentEvidence=null;
   if($before!==['head'=>'fixture-before','post_id'=>$id])return false;
   if(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)))return false;
   if($GLOBALS['FAIL_CACHE_INTENT']??false)return false;
-  $GLOBALS['CACHE_INTENTS']=$intents;return true;
+  $GLOBALS['CACHE_INTENTS']=$intents;
+  // Deterministic mock participant evidence; real persistence is tested by the isolated Core CAS fixture.
+  $intentEvidence=hash('sha256',serialize(['fixture-only-cache-intent',$id,$before,$intents]));
+  return true;
  }
 }
 class FakeDB{
@@ -123,6 +127,7 @@ class FakeDB{
   $this->errors_suppressed=(bool)$suppress;
   return $previous;
  }
+ public $prefix='wp_';
  public $posts='wp_posts',$postmeta='wp_postmeta',$term_relationships='wp_term_relationships',$term_taxonomy='wp_term_taxonomy',$terms='wp_terms',$options='wp_options';
  public function prepare($sql,...$args){return ['sql'=>$sql,'args'=>$args];}
  public function get_row($query,$mode=null){
@@ -132,12 +137,19 @@ class FakeDB{
   return ['ID'=>61152,'post_type'=>'tour-rates'];
  }
  public function get_results($query,$mode=null){
+  $this->last_error='';
   $sql=is_array($query)?$query['sql']:$query;
   if(str_contains($sql,'FROM wp_postmeta')&&str_contains($sql,'meta_key=%s'))
    return [['meta_id'=>902,'meta_value'=>$GLOBALS['ROW_META']]];
   if(str_contains($sql,'FROM wp_postmeta'))return [['meta_id'=>902]];
   if(str_contains($sql,'FROM wp_term_relationships'))return [['term_taxonomy_id'=>1]];
-  if(str_contains($sql,'FROM wp_options'))return [];
+  if(str_contains($sql,'FROM wp_options')){
+   $name=$query['args'][0]??null;
+   if(!is_string($name)||!array_key_exists($name,$GLOBALS['OPTIONS']))return [];
+   $value=$GLOBALS['OPTIONS'][$name];
+   if(str_contains($sql,'OCTET_LENGTH(option_value)<=4096')&&strlen($value)>4096)$value=null;
+   return [['option_name'=>$name,'option_value'=>$value,'autoload'=>'no']];
+  }
   return [];
  }
  public function query($q){
@@ -169,6 +181,12 @@ class FakeDB{
    $args=$q['args'];
    if(isset($GLOBALS['OPTIONS'][$args[0]]))return false;
    $GLOBALS['OPTIONS'][$args[0]]=$args[1];return 1;
+  }
+  // Model only the exact conditional option update in the in-memory fixture.
+  if($sql==="UPDATE wp_options SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s AND autoload='no'"){
+   [$value,$name,$expected]=$q['args'];
+   if($GLOBALS['TX_BACKUP']===null||!isset($GLOBALS['OPTIONS'][$name])||$GLOBALS['OPTIONS'][$name]!==$expected)return 0;
+   $GLOBALS['OPTIONS'][$name]=$value;return 1;
   }
   if(str_starts_with(trim($sql),'UPDATE wp_postmeta')){
    if($GLOBALS['FORCE_UPDATE_FAILURE'])return 0;
@@ -357,6 +375,9 @@ $test('success_has_no_original313_claim',
  &&$ok['automatic_retry_authorized']===false);
 $test('replay_fence_durable_once',
  count($GLOBALS['OPTIONS'])===1 &&$GLOBALS['WRITES']>=1);
+$local=$cls::observe_job_evidence($fields['original_job_id']);
+$test('mock_local_record_is_nonauthorizing',($local['state']??null)==='LOCAL_JOB_EVIDENCE_OBSERVED'&&($local['authorizing']??null)===false);
+$test('mock_local_record_matches_precommit_result',isset($local['record']['local_precommit_evidence_sha256'],$ok['local_precommit_evidence_sha256'])&&$local['record']['local_precommit_evidence_sha256']===$ok['local_precommit_evidence_sha256']);
 $replayed=$cls::apply_signed($proof,$new);
 $test('same_signed_job_replay_not_permitted',
  $replayed['state']==='EXECUTOR_CAS_HOLD');

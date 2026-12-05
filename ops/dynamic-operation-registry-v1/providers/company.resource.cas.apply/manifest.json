@@ -30,11 +30,11 @@
   "evidence_schema": "resource_cas.v1",
   "finalizer": {
     "path": "executor-time-cas-v1/finalizer.py",
-    "sha256": "c0a2d9a4128c37a024c367718e2c2ae3bea07adf9de70cdbacd364264fc82f68"
+    "sha256": "0aae91f5083ad2786643293c62999125d5c30580217eebf64c459f0e9e7eca35"
   },
   "handler": {
     "path": "executor-time-cas-v1/host_handler.py",
-    "sha256": "064ee3e29ebe4e7a67df5a8506f5a73ad1519a2a5e06e24be10b115ea9e5e459"
+    "sha256": "865ca2498f45198b6faabc35d8a2dfab5021831dffeec4c5da7d2d688aaf02e1"
   },
   "operation_id": "company.resource.cas.apply",
   "plan_contract": "mad4b.company-resource.executor-cas-plan.v1",
@@ -45,7 +45,7 @@
   "provider": "mad4b-company-resource-cas",
   "verifier": {
     "path": "executor-time-cas-v1/independent_readback.py",
-    "sha256": "201ff3927b93ce74309e5f5e3e4999266444c42405a671742c45fe2d7834a8c0"
+    "sha256": "5ec28a2586f89cd9ea34db55425c595ff4ebaa6ca49f94d00d359c25b86841e3"
   },
-  "version": 1
+  "version": 5
 }

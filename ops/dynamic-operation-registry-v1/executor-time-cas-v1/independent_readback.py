@@ -27,7 +27,7 @@ def require(ok,reason):
     if not ok:raise Hold(reason)
 
 
-def verified_host_receipt(job:str,plan:dict)->dict:
+def verified_host_receipt(job:str,plan:dict,*,legacy_review:bool=False)->dict:
     require(isinstance(job,str) and JOB.fullmatch(job) is not None,
             "ORIGINAL_313_JOB_ID_REQUIRED")
     path=HOST_RECEIPTS/(job+".cas.json")
@@ -54,6 +54,16 @@ def verified_host_receipt(job:str,plan:dict)->dict:
             and row.get("original_313_certified") is False
             and row.get("target_cas_verified") is True,
             "HOST_CAS_RECEIPT_POSTIMAGE_SCOPE_CHANGED")
+    if legacy_review and not ({"local_precommit_evidence_sha256",
+                               "local_precommit_evidence_authorizing"} & row.keys()):
+        return {"record":row,"native_receipt_sha256":hashlib.sha256(raw).hexdigest(),
+                "legacy_receipt_observed":True}
+    # New candidate receipts carry a local precommit witness. It is bound
+    # by the existing whole-file receipt hash, not independently certified.
+    require(isinstance(row.get("local_precommit_evidence_sha256"),str)
+            and SHA.fullmatch(row["local_precommit_evidence_sha256"]) is not None
+            and row.get("local_precommit_evidence_authorizing") is False,
+            "HOST_CAS_LOCAL_EVIDENCE_MISSING_OR_INVALID")
     return {"record":row,"native_receipt_sha256":hashlib.sha256(raw).hexdigest()}
 
 
@@ -61,13 +71,13 @@ WP_READBACK=(
   '$id=(string)getenv("MAD4B_VERIFY_CAS_RESOURCE");'
   '$job=(string)getenv("MAD4B_VERIFY_CAS_JOB");'
   '$row=MAD4B_Company_Exact_Resource_Evidence_V1::inspect("wordpress.post",$id);'
-  '$once=get_option("mad4b_executor_cas_once_".$job,false);'
-  'echo wp_json_encode(["resource"=>$row,"fence_sha256"=>$once],JSON_UNESCAPED_SLASHES);'
+  '$once=MAD4B_Company_Executor_Time_CAS_V1::observe_job_evidence($job);'
+  'echo wp_json_encode(["resource"=>$row,"job_evidence"=>$once],JSON_UNESCAPED_SLASHES);'
 )
 
 
 def exact_target_readback(
-    job:str,plan:dict,container:str,actor:int,runner=subprocess.run
+    job:str,plan:dict,container:str,actor:int,runner=subprocess.run,*,legacy_review:bool=False
 )->dict:
     require(isinstance(container,str) and
             re.fullmatch(r"[a-f0-9]{64}",container) is not None
@@ -89,7 +99,7 @@ def exact_target_readback(
         data=json.loads(answer.stdout.strip().splitlines()[-1])
     except (ValueError,UnicodeDecodeError,IndexError) as exc:
         raise Hold("ORIGINAL_313_TENANT_READBACK_NOT_JSON") from exc
-    require(isinstance(data,dict) and set(data)=={"resource","fence_sha256"},
+    require(isinstance(data,dict) and set(data)=={"resource","job_evidence"},
             "ORIGINAL_313_READBACK_SHAPE_INVALID")
     observed=data["resource"]
     require(isinstance(observed,dict)
@@ -101,9 +111,37 @@ def exact_target_readback(
                 "wordpress.post:"+plan["resource_id"]
             and observed.get("before_sha256")==plan["expected_after_sha256"]
             and observed.get("company_preservation_sha256")==
-                plan["expected_company_preservation_sha256"]
-            and data["fence_sha256"]==plan["new_meta_value_sha256"],
+                plan["expected_company_preservation_sha256"],
             "ORIGINAL_313_EXACT_POSTIMAGE_OR_REPLAY_FENCE_DRIFT")
+    witness=data["job_evidence"]
+    if legacy_review and isinstance(witness,dict) and witness.get("state")=="LEGACY_FENCE_OBSERVED":
+        require(witness.get("authorizing") is False
+                and witness.get("fence_sha256")==plan["new_meta_value_sha256"],
+                "ORIGINAL_313_LEGACY_FENCE_DRIFT")
+        return {"state":"LEGACY_TARGET_POSTIMAGE_OBSERVED",
+                "resource_key":observed["resource_key"],
+                "after_sha256":observed["before_sha256"],
+                "company_preservation_sha256":observed["company_preservation_sha256"],
+                "legacy_fence_sha256":witness["fence_sha256"],
+                "original_313_signed":False}
+
+    require(isinstance(witness,dict)
+            and witness.get("state")=="LOCAL_JOB_EVIDENCE_OBSERVED"
+            and witness.get("authorizing") is False
+            and isinstance(witness.get("record"),dict),
+            "ORIGINAL_313_DURABLE_JOB_EVIDENCE_UNAVAILABLE")
+    record=witness["record"]
+    require(record.get("contract")=="mad4b.original-cas-job-evidence.v1"
+            and record.get("job_id")==job
+            and record.get("resource_key")=="wordpress.post:"+plan["resource_id"]
+            and record.get("site_uuid")==plan["site_uuid"]
+            and record.get("source_plan_sha256")==plan["source_plan_sha256"]
+            and record.get("before_sha256")==plan["expected_before_sha256"]
+            and record.get("after_sha256")==plan["expected_after_sha256"]
+            and record.get("fence_sha256")==plan["new_meta_value_sha256"]
+            and all(isinstance(record.get(k),str) and SHA.fullmatch(record[k])
+                    for k in ("proof_sha256","cache_intent_sha256","local_precommit_evidence_sha256")),
+            "ORIGINAL_313_DURABLE_JOB_EVIDENCE_SCOPE_CHANGED")
     return {
         "contract":CONTRACT,
         "state":"INDEPENDENT_TARGET_CAS_POSTIMAGE_VERIFIED_UNSIGNED",
@@ -114,6 +152,9 @@ def exact_target_readback(
         "after_sha256":plan["expected_after_sha256"],
         "company_preservation_sha256":
             plan["expected_company_preservation_sha256"],
+        "local_precommit_evidence_sha256":record["local_precommit_evidence_sha256"],
+        "local_job_evidence_observed":True,
+        "local_precommit_evidence_independently_verified":False,
         "original_313_signed":False
     }
 
@@ -123,8 +164,71 @@ def independent_verify(
 )->dict:
     receipt=verified_host_receipt(job,plan)
     fresh=exact_target_readback(job,plan,container,actor,runner=runner)
+    require(fresh.get("local_job_evidence_observed") is True
+            and fresh.get("local_precommit_evidence_sha256")==receipt["record"]["local_precommit_evidence_sha256"],
+            "ORIGINAL_313_HOST_AND_TARGET_LOCAL_EVIDENCE_MISMATCH")
     return {**fresh,
         "native_receipt_sha256":receipt["native_receipt_sha256"],
+        "local_precommit_evidence_sha256":receipt["record"]["local_precommit_evidence_sha256"],
+        "local_precommit_evidence_independently_verified":False,
         "original_313_signed":False,
         "independent_source_readback_verified":True,
     }
+
+def host_receipt_absent(job:str)->bool:
+    require(isinstance(job,str) and JOB.fullmatch(job) is not None,
+            "ORIGINAL_313_JOB_ID_REQUIRED")
+    # Only genuine absence, never a malformed or inaccessible receipt.
+    try:
+        (HOST_RECEIPTS/(job+".cas.json")).lstat()
+    except FileNotFoundError:
+        return True
+    return False
+
+
+def review_missing_host_receipt(job:str,plan:dict,container:str,actor:int,
+                                runner=subprocess.run)->dict:
+    """Read-only recovery candidate; never manufactures a host receipt."""
+    require(host_receipt_absent(job),"ORIGINAL_313_HOST_RECEIPT_ALREADY_EXISTS")
+    first=exact_target_readback(job,plan,container,actor,runner=runner)
+    second=exact_target_readback(job,plan,container,actor,runner=runner)
+    require(first==second and first.get("local_job_evidence_observed") is True
+            and first.get("original_313_signed") is False
+            and host_receipt_absent(job),
+            "ORIGINAL_313_MISSING_RECEIPT_REVIEW_CHANGED")
+    return {
+        "contract":"mad4b.original313.cas-missing-receipt-review.v1",
+        "state":"LOCAL_POSTIMAGE_OBSERVED_HOST_RECEIPT_MISSING",
+        "job_id":job,"plan_sha256":plan["plan_sha256"],
+        "resource_key":first["resource_key"],
+        "local_precommit_evidence_sha256":first["local_precommit_evidence_sha256"],
+        "independent_source_readback_verified":True,
+        "historical_execution_time_verified":False,
+        "independent_operation_provenance_verified":False,
+        "local_precommit_evidence_independently_verified":False,
+        "original_313_signed":False,"host_receipt_created":False,
+        "host_execution_replayed":False,"authorizing":False,
+        "reconciliation_required":True,
+    }
+
+def review_legacy_host_receipt(job:str,plan:dict,container:str,actor:int,
+                               command_sha:str,runner=subprocess.run)->dict:
+    """Observe old receipt/fence without upgrading it to the new contract."""
+    first=verified_host_receipt(job,plan,legacy_review=True)
+    require(first.get("legacy_receipt_observed") is True
+            and first["record"].get("command_sha256")==command_sha,
+            "ORIGINAL_313_LEGACY_RECEIPT_SCOPE_INVALID")
+    target=exact_target_readback(job,plan,container,actor,runner=runner,legacy_review=True)
+    require(target.get("state")=="LEGACY_TARGET_POSTIMAGE_OBSERVED"
+            and target==exact_target_readback(job,plan,container,actor,runner=runner,legacy_review=True)
+            and first==verified_host_receipt(job,plan,legacy_review=True),
+            "ORIGINAL_313_LEGACY_REVIEW_CHANGED")
+    return {"contract":"mad4b.original313.cas-legacy-receipt-review.v1",
+            "state":"LEGACY_RECEIPT_AND_FENCE_OBSERVED",
+            "job_id":job,"plan_sha256":plan["plan_sha256"],
+            "observed_legacy_receipt_sha256":first["native_receipt_sha256"],
+            "resource_key":target["resource_key"],
+            "local_job_evidence_observed":False,
+            "historical_execution_time_verified":False,
+            "original_313_signed":False,"host_execution_replayed":False,
+            "authorizing":False,"reconciliation_required":True}

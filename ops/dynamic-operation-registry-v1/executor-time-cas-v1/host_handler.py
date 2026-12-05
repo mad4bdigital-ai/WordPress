@@ -336,7 +336,32 @@ def target_call(container:str,actor:int,proof:dict,value:str,
             and result.get("original_313_signed") is False
             and result.get("automatic_retry_authorized") is False,
             "SIGNED_TARGET_CAS_POSTCONDITION_NOT_VERIFIED")
+    require(isinstance(result.get("local_precommit_evidence_sha256"),str)
+            and HEX64.fullmatch(result["local_precommit_evidence_sha256"]) is not None
+            and result.get("local_precommit_evidence_authorizing") is False,
+            "SIGNED_TARGET_CAS_LOCAL_EVIDENCE_UNAVAILABLE_NO_RETRY")
     return result
+
+
+def build_host_receipt(job:str,plan_sha:str,plan:dict,digest:str,result:dict)->dict:
+    # Signed independent 313 is NOT produced by this handler.
+    return {
+        "contract":"mad4b.original-resource-cas-host-receipt.v1",
+        "state":"HOST_APPLIED_PENDING_INDEPENDENT_ORIGINAL_313",
+        "job_id":job,"operation_id":OPERATION,
+        "company":plan["company"],"environment":plan["environment"],
+        "site_uuid":plan["site_uuid"],"origin":plan["origin"],
+        "plan_sha256":plan_sha,"command_sha256":digest,
+        "resource_key":result["resource_key"],
+        "before_sha256":result["before_sha256"],
+        "after_sha256":result["after_sha256"],
+        "company_preservation_sha256":result["company_preservation_sha256"],
+        "applied_epoch":int(time.time()),
+        "target_cas_verified":True,
+        "original_313_certified":False,
+        "local_precommit_evidence_sha256":result["local_precommit_evidence_sha256"],
+        "local_precommit_evidence_authorizing":False,
+    }
 
 
 def main(job:str,plan_sha:str):
@@ -363,22 +388,7 @@ def main(job:str,plan_sha:str):
     proof=derivative_original_witness(job,plan,authority,signer,issued)
     result=target_call(container,target["actor_user_id"],proof,
                        plan["new_meta_value"])
-    # Signed independent 313 is NOT produced by this handler.
-    receipt={
-        "contract":"mad4b.original-resource-cas-host-receipt.v1",
-        "state":"HOST_APPLIED_PENDING_INDEPENDENT_ORIGINAL_313",
-        "job_id":job,"operation_id":OPERATION,
-        "company":plan["company"],"environment":plan["environment"],
-        "site_uuid":plan["site_uuid"],"origin":plan["origin"],
-        "plan_sha256":plan_sha,"command_sha256":digest,
-        "resource_key":result["resource_key"],
-        "before_sha256":result["before_sha256"],
-        "after_sha256":result["after_sha256"],
-        "company_preservation_sha256":result["company_preservation_sha256"],
-        "applied_epoch":int(time.time()),
-        "target_cas_verified":True,
-        "original_313_certified":False,
-    }
+    receipt=build_host_receipt(job,plan_sha,plan,digest,result)
     path=RECEIPTS/(job+".cas.json")
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|
                getattr(os,"O_NOFOLLOW",0),0o600)

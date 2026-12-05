@@ -81,8 +81,7 @@ $fields=['contract'=>$cas::CONTRACT,'original_job_id'=>$job,'company_code'=>'fix
 $sign=static fn($f)=>$f+['signature'=>base64_encode(sodium_crypto_sign_detached(implode("\n",array_map(static fn($k)=>(string)$f[$k],$cas::FIELDS)),$secret))];
 $proof=$sign($fields);
 $physical=static fn()=>$wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_id=%d",$mid));
-// Current executor stores a one-use hash reservation. Observe the physical
-// row independently; this is not the missing historical structured receipt.
+// Observe the physical reservation independently of the structured evidence reader.
 $reservation=static function()use($wpdb,$once){
  $rows=$wpdb->get_results($wpdb->prepare("SELECT option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",$once),ARRAY_A);
  if(!is_array($rows)||$wpdb->last_error||count($rows)>1)throw new RuntimeException('reservation observation unavailable');
@@ -118,10 +117,17 @@ if($phase==='shared-hold'){
  $result=$cas::apply_signed($proof,'fixture-new');
  ck($result['state']==='ATOMIC_CAS_APPLIED_PENDING_INDEPENDENT_313','full original apply_signed commits: '.($result['reason']??'ok'));
  ck($physical()==='fixture-new'&&$result['cache_intent_persisted']&&!$result['original_313_signed'],'native source and durable cache intent committed');
- ck($reservation()===['option_value'=>$fields['new_meta_value_sha256'],'autoload'=>'no'],'exact one-use hash reservation committed; structured job receipt not certified');
+ $stored=$reservation();
+ $review=$cas::observe_job_evidence($job);
+ ck(is_array($stored)&&$stored['autoload']==='no'&&is_array($review)&&($review['state']??null)==='LOCAL_JOB_EVIDENCE_OBSERVED'&&($review['authorizing']??null)===false,'structured nonauthorizing reservation committed');
+ ck(json_decode($stored['option_value'],true)===$review['record']&&$review['record']['fence_sha256']===$fields['new_meta_value_sha256'],'independent physical reservation matches structured record and original fence');
+ ck($review['record']['local_precommit_evidence_sha256']===$result['local_precommit_evidence_sha256'],'exact durable job evidence matches response');
  ck($cas::apply_signed($proof,'fixture-new')['state']==='EXECUTOR_CAS_HOLD','original replay denied');
 }elseif($phase==='observe'){
- ck($reservation()===['option_value'=>$fields['new_meta_value_sha256'],'autoload'=>'no'],'fresh process observes original hash reservation; no full job receipt claim');
+ $stored=$reservation();
+ $review=$cas::observe_job_evidence($job);
+ ck(is_array($review)&&($review['state']??null)==='LOCAL_JOB_EVIDENCE_OBSERVED'&&($review['authorizing']??null)===false,'fresh process recovers original nonauthorizing executor evidence');
+ ck(is_array($stored)&&$stored['autoload']==='no'&&json_decode($stored['option_value'],true)===$review['record']&&$review['record']['fence_sha256']===$fields['new_meta_value_sha256'],'fresh physical reservation matches exact original fence and structured record');
  $row=$reader::inspect('wordpress.post',(string)$id);
  ck($row['before_sha256']===$after['before_sha256']&&$row['company_preservation_sha256']===$before['company_preservation_sha256'],'fresh native postimage and company preservation match');
  ck($physical()==='fixture-new'&&get_post_meta($id,'fixture_unrelated',true)==='preserved','exact target and unrelated metadata verified');
