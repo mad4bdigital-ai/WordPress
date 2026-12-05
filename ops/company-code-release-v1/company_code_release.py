@@ -1732,6 +1732,41 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
             "independent_acceptance_verified": False}
 
 
+
+def verify_direct_host_authority(plan: dict, policy: dict, action: str) -> dict:
+    """Check explicit root-policy direct authority; never impersonate a Broker grant.
+
+    This is only an admission primitive. No target write is permitted until
+    a separate direct executor preserves the complete journal/rollback flow.
+    """
+    fail_if(os.geteuid() != 0, "DIRECT_HOST_ROOT_REQUIRED")
+    fail_if(action not in ("apply", "rollback"), "DIRECT_HOST_ACTION_INVALID")
+    checked_policy(policy)
+    scope = policy.get("direct_host_release")
+    fail_if(not isinstance(scope, dict) or scope.get("enabled") is not True,
+            "DIRECT_HOST_AUTHORITY_NOT_ENABLED")
+    target_key = plan.get("company", "") + ":" + plan.get("environment", "")
+    allowed = scope.get("targets")
+    fail_if(not isinstance(allowed, dict) or
+            not isinstance(allowed.get(target_key), dict),
+            "DIRECT_HOST_TARGET_NOT_AUTHORIZED")
+    binding = allowed[target_key]
+    fail_if(binding.get("site_uuid") != plan.get("site_uuid") or
+            binding.get("target_root") != plan.get("target_root") or
+            not isinstance(binding.get("actions"), list) or
+            action not in binding["actions"],
+            "DIRECT_HOST_SCOPE_MISMATCH")
+    fail_if(target_key not in policy["targets"] or
+            policy["targets"][target_key].get("site_uuid") != plan.get("site_uuid") or
+            policy["targets"][target_key].get("root") != plan.get("target_root"),
+            "DIRECT_HOST_REGISTRY_BINDING_MISMATCH")
+    return {"contract": "mad4b.company-code-release.direct-authority.v1",
+            "state": "HOST_POLICY_SCOPE_VERIFIED", "action": action,
+            "plan_sha256": plan["plan_sha256"],
+            "broker_grant_signature_verified": False,
+            "original_313_receipt": False, "operation_executed": False}
+
+
 def verified_postimage_digests(plan: dict) -> dict[str, str]:
     """Bound provider evidence reads by the signed release byte contract."""
     root = Path(plan["target_root"])

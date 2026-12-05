@@ -2324,6 +2324,33 @@ class CodeReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(release.Denied, "DIRECT_PREFLIGHT_REJECTS_BROKER_GRANT"):
                 release.main()
 
+    def test_direct_host_authority_requires_explicit_policy_scope(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_AUTHORITY_NOT_ENABLED"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+            self.policy["direct_host_release"] = {
+                "enabled": True, "targets": {"demo:staging": {
+                    "site_uuid": self.plan["site_uuid"],
+                    "target_root": self.plan["target_root"],
+                    "actions": ["apply"]}}}
+            result = release.verify_direct_host_authority(self.plan, self.policy, "apply")
+            self.assertEqual(result["state"], "HOST_POLICY_SCOPE_VERIFIED")
+            self.assertFalse(result["operation_executed"])
+            self.assertFalse(result["broker_grant_signature_verified"])
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_SCOPE_MISMATCH"):
+                release.verify_direct_host_authority(self.plan, self.policy, "rollback")
+            self.policy["direct_host_release"]["targets"]["demo:staging"]["target_root"] = "/different"
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_SCOPE_MISMATCH"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_authority_denies_nonroot(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_ROOT_REQUIRED"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+
     def test_direct_host_preflight_is_read_only_and_non_authorizing(self):
         from unittest.mock import patch
         before = self.target.read_bytes()
