@@ -1872,7 +1872,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   produce_capabilities: Callable | None = None
                   ) -> dict:
     """Apply only after external authority. Roll back automatically on any failure."""
-    verify_grant(plan, policy, grant, "apply")
+    authority = verify_release_authority(plan, policy, grant, "apply")
     assert_pinned_receipt_directory(policy, receipt_dir)
     with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
@@ -2014,7 +2014,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             "capability_evidence_sha256": (
                 provider_evidence_sha256 if state == "APPLIED_VERIFIED" else None),
             # Signature verification is NOT an original Broker/313 receipt.
-            "broker_grant_signature_verified": True,
+            "broker_grant_signature_verified": authority["broker_grant_signature_verified"],
             "broker_receipt_verified": False,
             "original_313_receipt": False,
             "at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -2085,7 +2085,7 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
 def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                      *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
     """Separate signed Broker rollback. Reject a conflicting live edit."""
-    verify_grant(plan, policy, grant, "rollback")
+    authority = verify_release_authority(plan, policy, grant, "rollback")
     assert_pinned_receipt_directory(policy, receipt_dir)
     with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
