@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.joint-provider-source-candidate.v1",
-  "source_head": "d81cfa6c0f1184c26b0ce46e1fce3360dd6ce5fe",
+  "source_head": "468f275e27897a2e8e9f8efc2f188eaab152ad52",
   "source_only": true,
   "authorizing": false,
   "registry_changed": false,
@@ -24,7 +24,7 @@
       "previous_manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v12.CANDIDATE.json",
       "previous_manifest_sha256": "c080203f7a175d8b183658bdf1b77eb2c35584eabae7a7d3ff79fc3b25d45973",
       "candidate_manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v13.CANDIDATE.json",
-      "candidate_manifest_sha256": "c9563af744afb02dfe2c99198ba80006cb020d15b3c2d1282577f5c0f329c2a5"
+      "candidate_manifest_sha256": "f3f07dfcc6946d83b9d38674febb07b8fe02947c58926ecd6bc24d6775bff212"
     }
   ],
   "checked_unique_components": 39,
