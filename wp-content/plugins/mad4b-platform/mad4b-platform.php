@@ -396,6 +396,33 @@ final class MAD4B_Platform_Event_SQL_Admission_V1 implements MAD4B_Platform_Even
  }
 }
 
+/** Schema definition only; provisioning belongs to an explicit lifecycle operation. */
+final class MAD4B_Platform_Event_Schema_V1 {
+ public const VERSION=1;
+ public static function definition(string $table){
+  global $wpdb;
+  if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||strpos($table,$wpdb->prefix)!==0)
+   return new WP_Error('mad4b_event_table_invalid','Invalid event storage table.');
+  return "CREATE TABLE `$table` (
+ delivery_id char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ payload_sha256 char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ payload longtext NOT NULL,
+ event_id varbinary(191) NOT NULL,
+ producer_id varbinary(191) NOT NULL,
+ consumer_id varbinary(128) NOT NULL,
+ state varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ owner varbinary(128) NOT NULL,
+ fence bigint unsigned NOT NULL DEFAULT 0,
+ lease_until bigint unsigned NOT NULL DEFAULT 0,
+ attempts bigint unsigned NOT NULL DEFAULT 0,
+ next_attempt bigint unsigned NOT NULL DEFAULT 0,
+ PRIMARY KEY  (delivery_id),
+ KEY pending_due (state,next_attempt,delivery_id),
+ KEY lease_due (state,lease_until,delivery_id)
+ ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4";
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
