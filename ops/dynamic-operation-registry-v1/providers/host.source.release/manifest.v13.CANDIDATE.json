@@ -25,7 +25,7 @@
     },
     {
       "path": "native-source-publisher-v1/native_host_source_ownership.py",
-      "sha256": "adfea38b4b57d763552bc479c3221e48e082e4ede95283b37bbcad3659d68de7"
+      "sha256": "450739b342bdde2e9639118f6f2dc212f9d104eba2ca5b336a761dcd038c47cc"
     },
     {
       "path": "native-source-publisher-v1/native_host_source_transaction.py",
