@@ -239,6 +239,32 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
    wp_cache_delete($auditKey,'options');
    wp_cache_delete('alloptions','options');
    $code=$error->getMessage();
+   // A failed COMMIT acknowledgement is not proof that the transaction failed.
+   // Reconcile using this request's unique audit event and the persisted mode.
+   // Do not retry a potentially committed mutation.
+   if($code==='commit_unverified'){
+    $persistedMode=$wpdb->get_var($wpdb->prepare(
+     "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id DESC LIMIT 1",
+     $id,$meta));
+    $serialized=$wpdb->get_var($wpdb->prepare(
+     "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$auditKey));
+    $persistedEvents=is_string($serialized)?maybe_unserialize($serialized):null;
+    $eventFound=false;
+    if(is_array($persistedEvents)){
+     foreach($persistedEvents as $persistedEvent){
+      if(is_array($persistedEvent)&&($persistedEvent['event_id']??null)===$event['event_id']){
+       $eventFound=true;
+       break;
+      }
+     }
+    }
+    if($wpdb->last_error===''&&$eventFound&&$persistedMode===$after){
+     return ['contract'=>'mad4b.commerce.commercial-admin-decision.v1',
+      'event'=>$event,'commit_reconciled'=>true,
+      'publication_authorized'=>false,'checkout_authorized'=>false,
+      'qualification'=>MAD4B_Commerce_Commercial_Qualification_V1::evaluate($id)];
+    }
+   }
    if(!$rollbackVerified)$code='rollback_unverified';
    $conflict=in_array($code,['concurrent_change','duplicate_mode_meta','rate_status_changed'],true);
    return new WP_Error($conflict?'mad4b_decision_concurrent_change':
