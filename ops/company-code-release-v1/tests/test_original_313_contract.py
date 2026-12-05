@@ -61,6 +61,18 @@ class Original313ContractTests(unittest.TestCase):
         large["changed_count"] = 1000
         self.assertEqual(m.require_plan(large)["plan_sha256"], large["plan_sha256"])
 
+    def test_plan_above_1000_files_preserves_signed_identity(self):
+        import copy
+        large = copy.deepcopy(self.plan)
+        large["files"] = [dict(large["files"][0],
+            target=f"wp-content/mu-plugins/mad4b-file-{i}.php")
+            for i in range(1001)]
+        large.pop("plan_sha256")
+        large.pop("changed_count")
+        large["plan_sha256"] = m.sha256(m.canonical(large))
+        large["changed_count"] = len(large["files"])
+        self.assertEqual(m.require_plan(large)["plan_sha256"], large["plan_sha256"])
+
     def test_large_plan_62_files_preserves_signed_identity(self):
         import copy
         large = copy.deepcopy(self.plan)
