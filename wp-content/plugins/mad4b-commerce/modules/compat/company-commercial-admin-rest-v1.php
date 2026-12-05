@@ -168,9 +168,17 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
  public static function translation_identity(int $postId):array {
   $identity=['source_post_id'=>$postId,'translation_provider'=>'none',
    'translation_group_id'=>null,'source_language'=>null,'record_language'=>null,'original_language'=>null,'canonical_post_id'=>$postId];
-  if(!has_filter('wpml_element_trid')||!has_filter('wpml_element_language_details'))return $identity;
   $type=get_post_type($postId);
   if(!is_string($type)||$type==='')return $identity;
+  $hasTrid=has_filter('wpml_element_trid')!==false;
+  $hasDetails=has_filter('wpml_element_language_details')!==false;
+  $hasGroup=has_filter('wpml_get_element_translations')!==false;
+  if(!$hasTrid&&!$hasDetails&&!$hasGroup)return $identity;
+  if(apply_filters('wpml_is_translated_post_type',null,$type)===false)return $identity;
+  // An incomplete translation provider must not create a second subject.
+  $identity['translation_provider']='wpml';
+  $identity['canonical_post_id']=null;
+  if(!$hasTrid||!$hasDetails||!$hasGroup)return $identity;
   $elementType='post_'.$type;
   $trid=apply_filters('wpml_element_trid',null,$postId,$elementType);
   $details=apply_filters('wpml_element_language_details',null,
