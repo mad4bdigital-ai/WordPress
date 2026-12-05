@@ -954,7 +954,7 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
         fail_if(digest(fresh) != row["source_sha256"], "SOURCE_COMMIT_DRIFT")
         target_file = Path(plan["target_root"]) / target
         no_link(target_file)
-        actual = digest(target_file.read_bytes()) if target_file.is_file() else None
+        actual = digest(safe_regular(target_file, max_size=BACKUP_MAX_BYTES)) if target_file.is_file() else None
         if expect_preimage is None:
             # Only a separately signed rollback may inspect a mixed state
             # recorded by a durable interrupted-apply intent.
@@ -1205,7 +1205,7 @@ def assert_target_preimage(root: Path, row: dict) -> None:
     path = root / row["target"]
     no_link(path)
     fail_if(path.exists() and not path.is_file(), "JIT_TARGET_NOT_REGULAR")
-    actual = digest(safe_regular(path)) if path.is_file() else None
+    actual = digest(safe_regular(path, max_size=BACKUP_MAX_BYTES)) if path.is_file() else None
     fail_if(actual != row["expected_before_sha256"],
             "TARGET_JIT_PREIMAGE_DRIFT:" + row["target"])
     if row.get("expected_before_mode") is not None and path.is_file():

@@ -343,6 +343,16 @@ class CodeReleaseTests(unittest.TestCase):
         release.persist_release_intent(path, value)
         self.assertEqual(json.loads(release.safe_regular(path)), value)
 
+    def test_jit_preimage_accepts_file_larger_than_default_reader_limit(self):
+        before = b'<?php ' + b'B' * (4_000_000 + 1)
+        self.target.write_bytes(before)
+        row = {'target': 'wp-content/mu-plugins/mad4b-approved.php',
+               'expected_before_sha256': release.digest(before),
+               'expected_before_mode': self.target.stat().st_mode & 0o777,
+               'expected_before_uid': self.target.stat().st_uid,
+               'expected_before_gid': self.target.stat().st_gid}
+        release.assert_target_preimage(self.site, row)
+
     def test_restore_accepts_preimage_larger_than_default_reader_limit(self):
         target = 'wp-content/mu-plugins/mad4b-approved.php'
         before = b'<?php ' + b'A' * (4_000_000 + 1)
