@@ -1365,6 +1365,11 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
             atomic_write(path, content, backup_item["mode"], workspace=workspace,
                          transaction_nonce=transaction_nonce)
 
+# Journals can contain every target path of a large signed release.
+# Keep a bounded read independent of the small registry metadata limit.
+RELEASE_JOURNAL_MAX_BYTES = 2_000_000
+
+
 def apply_intent_path(receipt_dir: Path, nonce: str) -> Path:
     fail_if(not NONCE.fullmatch(nonce), "INVALID_APPLY_NONCE")
     return receipt_dir / (nonce + ".intent.json")
@@ -1380,7 +1385,7 @@ def open_apply_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     possible: list[dict] = []
     for path in sorted(receipt_dir.glob("*.intent.json")):
         try:
-            item = json.loads(safe_regular(path, max_size=100_000))
+            item = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
         except (TypeError, ValueError) as exc:
             raise Denied("CORRUPT_APPLY_INTENT") from exc
         if item.get("plan_sha256") != plan["plan_sha256"]:
@@ -1396,7 +1401,7 @@ def open_apply_intents(plan: dict, receipt_dir: Path) -> list[dict]:
                 "APPLY_INTENT_IDENTITY_DRIFT")
         terminal = receipt_dir / (item["nonce"] + ".json")
         if terminal.exists():
-            status = json.loads(safe_regular(terminal, max_size=100_000))
+            status = json.loads(safe_regular(terminal, max_size=RELEASE_JOURNAL_MAX_BYTES))
             fail_if(status.get("contract") != RECEIPT_CONTRACT or
                     status.get("plan_sha256") != plan["plan_sha256"] or
                     status.get("nonce") != item["nonce"],
@@ -1412,7 +1417,7 @@ def open_apply_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     for receipt_file in receipt_dir.glob("*.json"):
         if receipt_file.name.endswith((".backup.json", ".intent.json")):
             continue
-        report = json.loads(safe_regular(receipt_file, max_size=100_000))
+        report = json.loads(safe_regular(receipt_file, max_size=RELEASE_JOURNAL_MAX_BYTES))
         if (report.get("contract") == RECEIPT_CONTRACT and
                 report.get("state") == "RECOVERY_ROLLBACK_VERIFIED" and
                 report.get("plan_sha256") == plan["plan_sha256"]):
@@ -1430,7 +1435,7 @@ def open_rollback_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     possible=[]
     for path in sorted(receipt_dir.glob("*.rollback-intent.json")):
         try:
-            item=json.loads(safe_regular(path,max_size=100_000))
+            item=json.loads(safe_regular(path,max_size=RELEASE_JOURNAL_MAX_BYTES))
         except (TypeError,ValueError) as exc:
             raise Denied("CORRUPT_ROLLBACK_INTENT") from exc
         if item.get("plan_sha256") != plan["plan_sha256"]:
@@ -1446,7 +1451,7 @@ def open_rollback_intents(plan: dict, receipt_dir: Path) -> list[dict]:
                 "ROLLBACK_INTENT_IDENTITY_DRIFT")
         terminal=receipt_dir/(item["nonce"]+".json")
         if terminal.exists():
-            record=json.loads(safe_regular(terminal,max_size=100_000))
+            record=json.loads(safe_regular(terminal,max_size=RELEASE_JOURNAL_MAX_BYTES))
             fail_if(record.get("contract")!=RECEIPT_CONTRACT or
                     record.get("nonce")!=item["nonce"] or
                     record.get("plan_sha256")!=plan["plan_sha256"],
@@ -1461,7 +1466,7 @@ def open_rollback_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     for receipt_file in receipt_dir.glob("*.json"):
         if receipt_file.name.endswith((".backup.json", ".intent.json")):
             continue
-        record=json.loads(safe_regular(receipt_file,max_size=100_000))
+        record=json.loads(safe_regular(receipt_file,max_size=RELEASE_JOURNAL_MAX_BYTES))
         if (record.get("contract")==RECEIPT_CONTRACT and
                 record.get("plan_sha256")==plan["plan_sha256"] and
                 record.get("state") in ("ROLLBACK_VERIFIED",
@@ -1488,7 +1493,7 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
         if path.name.endswith((".backup.json", ".intent.json",
                                 ".rollback-intent.json")):
             continue
-        record = json.loads(safe_regular(path, max_size=100_000))
+        record = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
         nonce = record.get("nonce")
         plan_sha = record.get("plan_sha256")
         fail_if(record.get("contract") != RECEIPT_CONTRACT or
@@ -1517,7 +1522,7 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
     ):
         for path in sorted(receipt_dir.glob("*" + suffix)):
             try:
-                item = json.loads(safe_regular(path, max_size=100_000))
+                item = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
             except (TypeError, ValueError) as exc:
                 raise Denied("RELEASE_JOURNAL_INTENT_CORRUPT") from exc
             nonce = item.get("nonce")
@@ -1801,7 +1806,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
         for path in receipt_dir.glob("*.json"):
             if path.name.endswith(".backup.json"):
                 continue
-            receipt = json.loads(safe_regular(path, max_size=100_000))
+            receipt = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
             if (receipt.get("plan_sha256") == plan["plan_sha256"] and
                     receipt.get("state") == "APPLIED_VERIFIED"):
                 found_previous = True
@@ -1877,7 +1882,7 @@ def workspace_recovery_index(receipt_dir: Path) -> dict:
     for path in sorted(receipt_dir.glob("*.json")):
         if path.name.endswith((".backup.json", ".intent.json", ".rollback-intent.json")):
             continue
-        receipt = parse_json(path, 100_000)
+        receipt = parse_json(path, RELEASE_JOURNAL_MAX_BYTES)
         if receipt.get("contract") != RECEIPT_CONTRACT or receipt.get("state") not in (
                 "ROLLBACK_VERIFIED", "RECOVERY_ROLLBACK_VERIFIED"):
             continue
@@ -1907,7 +1912,7 @@ def workspace_recovery_match(receipt_dir: Path, intent: dict, operation: str,
     for receipt in index.get((operation, intent["nonce"]), []):
         fail_if(any(receipt.get(key) != intent.get(key) for key in scope)
                 or receipt["nonce"] == intent["nonce"], "RECOVERY_RECEIPT_SCOPE_DRIFT")
-        rollback = parse_json(rollback_intent_path(receipt_dir, receipt["nonce"]), 100_000)
+        rollback = parse_json(rollback_intent_path(receipt_dir, receipt["nonce"]), RELEASE_JOURNAL_MAX_BYTES)
         fail_if(rollback.get("contract") != "mad4b.company-code-release.rollback-intent.v1"
                 or rollback.get("state") != "ROLLBACK_STARTED"
                 or rollback.get("nonce") != receipt["nonce"]
@@ -1976,7 +1981,7 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                     continue
                 fail_if(len(candidates) != 1, "AMBIGUOUS_RESIDUE_INTENT")
                 intent_path, contract, start, terminal_states = candidates[0]
-                intent = parse_json(intent_path, 100_000)
+                intent = parse_json(intent_path, RELEASE_JOURNAL_MAX_BYTES)
                 keys = ("plan_sha256", "company", "environment", "site_uuid", "nonce", "files")
                 files = intent.get("files")
                 fail_if(intent.get("contract") != contract or intent.get("state") != start
@@ -1993,7 +1998,7 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                 row["state"] = "INTERRUPTED_TRANSACTION_REVIEW"
                 terminal_path = receipt_dir / (nonce + ".json")
                 if terminal_path.exists() or terminal_path.is_symlink():
-                    terminal = parse_json(terminal_path, 100_000)
+                    terminal = parse_json(terminal_path, RELEASE_JOURNAL_MAX_BYTES)
                     fail_if(terminal.get("contract") != RECEIPT_CONTRACT
                             or any(terminal.get(key) != intent.get(key) for key in keys),
                             "RESIDUE_TERMINAL_IDENTITY_DRIFT")
