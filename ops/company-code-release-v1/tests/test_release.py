@@ -493,6 +493,11 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
             release.digest_backup_base64_stream(encoded[:-1] + '!',
                                                 max_size=len(payload))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.digest_backup_base64_stream(encoded[:-1],
+                                                max_size=len(payload))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+            release.digest_backup_base64_stream(encoded, max_size=1024)
 
     def test_backup_reader_rejects_excessive_json_nesting(self):
         path = release.backup_path(self.receipts, self.plan)

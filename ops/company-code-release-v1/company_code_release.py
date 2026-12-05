@@ -1396,6 +1396,10 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
 def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
     """Validate and hash a v1 backup payload without decoding it all at once."""
     fail_if(not isinstance(encoded, str), "BACKUP_ENCODING_INVALID")
+    # Reject impossible encoded lengths before allocating decoded chunks.
+    fail_if(len(encoded) % 4 != 0, "BACKUP_ENCODING_INVALID")
+    fail_if(len(encoded) > 4 * ((max_size + 2) // 3),
+            "BACKUP_CAPACITY_EXCEEDED")
     hasher = hashlib.sha256()
     total = 0
     # Four-character alignment ensures each chunk can be decoded separately.
