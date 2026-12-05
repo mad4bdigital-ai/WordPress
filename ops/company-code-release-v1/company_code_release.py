@@ -1416,6 +1416,14 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
 RELEASE_JOURNAL_MAX_BYTES = 2_000_000
 
 
+def persist_release_intent(path: Path, intent: dict) -> None:
+    """Never persist a journal that the recovery scanner cannot read."""
+    blob = canonical(intent) + b"\n"
+    fail_if(len(blob) > RELEASE_JOURNAL_MAX_BYTES,
+            "RELEASE_JOURNAL_CAPACITY_EXCEEDED")
+    atomic_write(path, blob, 0o600)
+
+
 def apply_intent_path(receipt_dir: Path, nonce: str) -> Path:
     fail_if(not NONCE.fullmatch(nonce), "INVALID_APPLY_NONCE")
     return receipt_dir / (nonce + ".intent.json")
@@ -1701,7 +1709,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             "files": [row["target"] for row in plan["files"]],
             "at": dt.datetime.now(dt.timezone.utc).isoformat(),
         }
-        atomic_write(intent_path, canonical(intent) + b"\n", 0o600)
+        persist_release_intent(intent_path, intent)
         root = Path(plan["target_root"])
         changed = []
         postimage_verified_at = None
@@ -1928,7 +1936,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
         for earlier in interrupted_rollbacks:
             fail_if(earlier.get("backup_sha256") != intent["backup_sha256"],
                     "ROLLBACK_INTENT_BACKUP_CHANGED")
-        atomic_write(intent_path,canonical(intent)+b"\n",0o600)
+        persist_release_intent(intent_path, intent)
         restore_backup(plan, backup, workspace=workspace,
                        transaction_nonce=grant["nonce"])
         confirm_plan(plan, policy, expect_preimage=True)
