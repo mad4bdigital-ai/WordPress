@@ -831,6 +831,38 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_exclusive_backup_retry_does_not_delete_orphan_from_crashed_writer(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        pid = os.fork()
+        if pid == 0:
+            try:
+                original = release.os.fsync
+                def terminate_before_publish(fd):
+                    if os.path.isfile(f'/proc/self/fd/{fd}'):
+                        os._exit(76)
+                    return original(fd)
+                with patch.object(release.os, 'fsync', side_effect=terminate_before_publish):
+                    release.prepare_backup(self.plan, self.policy, self.receipts,
+                                           runtime_check=lambda p, c: None)
+            except BaseException:
+                os._exit(77)
+            os._exit(78)
+        _, status = os.waitpid(pid, 0)
+        self.assertTrue(os.WIFEXITED(status))
+        self.assertEqual(os.WEXITSTATUS(status), 76)
+        self.assertFalse(path.exists())
+        orphans = list(self.receipts.glob('.mad4b-code-release-*'))
+        self.assertEqual(len(orphans), 1)
+        orphan = orphans[0]
+        self.assertTrue(orphan.is_file())
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertTrue(orphan.exists())  # Do not erase unknown crash evidence.
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
     def test_exclusive_backup_survives_process_exit_after_publication(self):
         # A separate interpreter exits without unwinding atomic_write's finally.
         # The published backup must remain usable on the next invocation.
