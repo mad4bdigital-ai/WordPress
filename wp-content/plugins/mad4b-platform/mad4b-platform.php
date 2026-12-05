@@ -448,6 +448,36 @@ final class MAD4B_Platform_Event_Storage_Discovery_V1 {
  }
 }
 
+/** Read-only structural qualification; runtime semantics require separate tests. */
+final class MAD4B_Platform_Event_Schema_Qualification_V1 {
+ public static function inspect(string $table){
+  global $wpdb;
+  $definition=MAD4B_Platform_Event_Schema_V1::definition($table);
+  if(is_wp_error($definition))return $definition;
+  $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
+  if($wpdb->last_error)return new WP_Error('mad4b_event_schema_inspection_failed','Engine inspection failed.');
+  $rows=$wpdb->get_results($wpdb->prepare('SELECT COLUMN_NAME,DATA_TYPE,COLUMN_TYPE,IS_NULLABLE,CHARACTER_MAXIMUM_LENGTH,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows))return new WP_Error('mad4b_event_schema_inspection_failed','Column inspection failed.');
+  $columns=array_column($rows,null,'COLUMN_NAME');$gaps=[];
+  if(strcasecmp((string)$engine,'InnoDB')!==0)$gaps[]='engine';
+  $required=['delivery_id'=>['char',64,'ascii_bin'],'payload_sha256'=>['char',64,'ascii_bin'],'payload'=>['longtext',null,null],'event_id'=>['varbinary',191,null],'producer_id'=>['varbinary',191,null],'consumer_id'=>['varbinary',128,null],'state'=>['varchar',24,'ascii_bin'],'owner'=>['varbinary',128,null],'fence'=>['bigint',null,null],'lease_until'=>['bigint',null,null],'attempts'=>['bigint',null,null],'next_attempt'=>['bigint',null,null]];
+  foreach($required as $name=>$spec){
+   $c=$columns[$name]??[];
+   if(($c['DATA_TYPE']??null)!==$spec[0]||($c['IS_NULLABLE']??null)!=='NO'||($spec[1]!==null&&(int)($c['CHARACTER_MAXIMUM_LENGTH']??0)!==$spec[1])||($spec[2]!==null&&($c['COLLATION_NAME']??null)!==$spec[2])||($spec[0]==='bigint'&&strpos((string)($c['COLUMN_TYPE']??''),'unsigned')===false)||($name==='payload'&&strpos((string)($c['COLLATION_NAME']??''),'utf8mb4_')!==0))$gaps[]='column:'.$name;
+  }
+  $indexes=$wpdb->get_results($wpdb->prepare('SELECT INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,SUB_PART FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s ORDER BY INDEX_NAME,SEQ_IN_INDEX',$table),ARRAY_A);
+  if($wpdb->last_error||!is_array($indexes))return new WP_Error('mad4b_event_schema_inspection_failed','Index inspection failed.');
+  $groups=[];foreach($indexes as $index)$groups[$index['INDEX_NAME']][]=$index;
+  $primary=$groups['PRIMARY']??[];
+  if(count($primary)!==1||($primary[0]['COLUMN_NAME']??null)!=='delivery_id'||(int)($primary[0]['NON_UNIQUE']??1)!==0||($primary[0]['SUB_PART']??null)!==null)$gaps[]='primary';
+  foreach([['state','next_attempt','delivery_id'],['state','lease_until','delivery_id']] as $wanted){
+   $found=false;foreach($groups as $group){if(array_column($group,'COLUMN_NAME')===$wanted&&count(array_filter($group,static function($i){return $i['SUB_PART']!==null;}))===0)$found=true;}
+   if(!$found)$gaps[]='index:'.implode(',',$wanted);
+  }
+  return ['table'=>$table,'schema_qualified'=>$gaps===[],'runtime_qualified'=>false,'gaps'=>$gaps];
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
