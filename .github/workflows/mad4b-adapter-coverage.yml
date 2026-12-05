@@ -129,7 +129,7 @@ jobs:
           node --check wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview-frame.js
           node tests/uael-stage-gallery/quickview-gallery-interop.test.js
           python3 tests/uael-stage-gallery/quickview-gallery-boundary.test.py
-          python3 -m unittest discover -s tests -p test_uael_existing_gallery_release_catalog.py -q
+          sudo -n -E "$(command -v python3)" -m unittest discover -s tests -p test_uael_existing_gallery_release_catalog.py -q
 
       - name: Verify native Elementor reviews/help in real WP preview vs editor
         shell: bash
