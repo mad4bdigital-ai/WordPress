@@ -90,6 +90,19 @@ class RegistrySession:
             raise RuntimeError('REGISTRY_ACTIVE_ROOT_EXCHANGED')
         return True
 
+    def run_checked(self,callback,*args,**kwargs):
+        """Run a non-mutating callback only while the enrolled root is stable.
+
+        This does not authorize external side effects. Mutating callbacks
+        require a separate transaction/lease fence against concurrent swaps.
+        """
+        self.verify_active()
+        if not callable(callback):
+            raise TypeError('REGISTRY_CALLBACK_NOT_CALLABLE')
+        result=callback(*args,**kwargs)
+        self.verify_active()
+        return result
+
     def __exit__(self,exc_type,exc,tb):
         if self.fd is not None:
             os.close(self.fd)

@@ -203,3 +203,28 @@ with tempfile.TemporaryDirectory() as tmp:
         result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('ACTIVE_ROOT_EXCHANGE_DENIED',result.stdout)
+
+class RegistrySessionCheckedReadTests(unittest.TestCase):
+    def test_read_callback_denied_if_registry_exchanges_during_call(self):
+        code='''import importlib.util,os,shutil,sys,tempfile
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('pinned_checked',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+ root=Path(tmp);active=root/'enrolled';candidate=root/'candidate'
+ shutil.copytree(sys.argv[2],active);shutil.copytree(sys.argv[2],candidate)
+ session=m.RegistrySession(active)
+ with session:
+  assert session.run_checked(lambda:42)==42
+  def racing_read():
+   os.rename(active,root/'old');os.rename(candidate,active)
+   return 99
+  try:session.run_checked(racing_read)
+  except RuntimeError as exc:assert str(exc)=='REGISTRY_ACTIVE_ROOT_EXCHANGED'
+  else:raise AssertionError('race not rejected')
+ assert session.fd is None
+ print('CHECKED_READ_DENIED')
+'''
+        result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('CHECKED_READ_DENIED',result.stdout)
