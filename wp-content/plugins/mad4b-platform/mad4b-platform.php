@@ -363,6 +363,39 @@ final class MAD4B_Platform_Event_Admission_V1 {
  }
 }
 
+/** Native admission requires a provisioned InnoDB table with a primary delivery_id. */
+final class MAD4B_Platform_Event_SQL_Admission_V1 implements MAD4B_Platform_Event_Admission_Store_V1 {
+ private $db;
+ private string $table;
+ public function __construct(string $table){
+  global $wpdb;
+  if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||strpos($table,$wpdb->prefix)!==0)throw new InvalidArgumentException('Invalid event table.');
+  $this->db=$wpdb;$this->table=$table;
+ }
+ public function insert_or_read(array $identity,array $event,string $consumer,bool $joinTransaction){
+  $expected=MAD4B_Platform_Event_Idempotency_V1::identity($event,$consumer);
+  if(is_wp_error($expected))return $expected;
+  if($expected!==$identity)return new WP_Error('mad4b_event_identity_mismatch','Invalid admission identity.');
+  if($this->db!==$GLOBALS['wpdb'])return new WP_Error('mad4b_event_connection_changed','Database connection changed.');
+  $tx=MAD4B_Platform_Event_Transaction_V1::verify($joinTransaction);
+  if(is_wp_error($tx))return $tx;
+  $db=$this->db;$table=$this->table;
+  $engine=$db->get_var($db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
+  if($db->last_error||strcasecmp((string)$engine,'InnoDB')!==0)return new WP_Error('mad4b_event_storage_unqualified','InnoDB event storage required.');
+  $keys=$db->get_col($db->prepare("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX",$table));
+  if($db->last_error||$keys!==['delivery_id'])return new WP_Error('mad4b_event_storage_unqualified','Unique delivery primary key required.');
+  $payload=wp_json_encode($event);
+  if(!is_string($payload))return new WP_Error('mad4b_event_encoding_failed','Event encoding failed.');
+  $sql=$db->prepare("INSERT INTO `$table` (delivery_id,payload_sha256,payload,event_id,producer_id,consumer_id,state,owner,fence,lease_until,attempts,next_attempt) VALUES (%s,%s,%s,%s,%s,%s,'pending','',0,0,0,0) ON DUPLICATE KEY UPDATE delivery_id=delivery_id",$identity['delivery_id'],$identity['payload_sha256'],$payload,$event['event_id'],$event['producer'],$consumer);
+  $affected=$db->query($sql);
+  if($affected===false||$db->last_error)return new WP_Error('mad4b_event_admission_unknown','Insert outcome not established.');
+  $row=$db->get_row($db->prepare("SELECT delivery_id,payload_sha256 FROM `$table` WHERE delivery_id=%s".($joinTransaction?' FOR UPDATE':''),$identity['delivery_id']),ARRAY_A);
+  if($db->last_error||!is_array($row))return new WP_Error('mad4b_event_admission_unknown','Admission readback unavailable.');
+  $row['inserted']=$affected===1;
+  return $row;
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
