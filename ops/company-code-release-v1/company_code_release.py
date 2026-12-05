@@ -1827,6 +1827,33 @@ def verify_direct_host_authority(plan: dict, policy: dict, action: str) -> dict:
             "original_313_receipt": False, "operation_executed": False}
 
 
+def verify_release_authority(plan: dict, policy: dict, authority: dict,
+                             action: str, *, route: str = "broker") -> dict:
+    """Normalize the two authorities without claiming either is a 313 receipt.
+
+    A direct route must be opted into explicitly by the caller; malformed
+    Broker grants never fall back to host authority.
+    """
+    fail_if(not isinstance(authority, dict), "RELEASE_AUTHORITY_INVALID")
+    if route == "broker":
+        verify_grant(plan, policy, authority, action)
+        return {"route": "broker", "nonce": authority["nonce"],
+                "broker_grant_signature_verified": True,
+                "original_313_receipt": False}
+    fail_if(route != "direct_host", "RELEASE_AUTHORITY_ROUTE_INVALID")
+    fail_if(authority.get("contract") !=
+            "mad4b.company-code-release.direct-request.v1" or
+            authority.get("action") != action or
+            authority.get("plan_sha256") != plan.get("plan_sha256") or
+            not isinstance(authority.get("nonce"), str) or
+            not NONCE.fullmatch(authority["nonce"]),
+            "DIRECT_HOST_REQUEST_INVALID")
+    verify_direct_host_authority(plan, policy, action)
+    return {"route": "direct_host", "nonce": authority["nonce"],
+            "broker_grant_signature_verified": False,
+            "original_313_receipt": False}
+
+
 def verified_postimage_digests(plan: dict) -> dict[str, str]:
     """Bound provider evidence reads by the signed release byte contract."""
     root = Path(plan["target_root"])

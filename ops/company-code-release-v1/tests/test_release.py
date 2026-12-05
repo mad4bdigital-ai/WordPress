@@ -2431,6 +2431,35 @@ class CodeReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_POLICY_NOT_PINNED"):
                 release.verify_direct_host_authority(self.plan, self.policy, "apply")
 
+    def test_release_authority_routes_are_explicit_and_fail_closed(self):
+        from unittest.mock import patch
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostnonce123456"}
+        with self.assertRaises(release.Denied):
+            release.verify_release_authority(self.plan, self.policy, request, "apply")
+        with self.assertRaisesRegex(release.Denied, "RELEASE_AUTHORITY_ROUTE_INVALID"):
+            release.verify_release_authority(self.plan, self.policy, request, "apply",
+                                             route="automatic")
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_AUTHORITY_NOT_ENABLED"):
+                release.verify_release_authority(self.plan, self.policy, request, "apply",
+                                                 route="direct_host")
+            self.policy["direct_host_release"] = {
+                "enabled": True, "targets": {"demo:staging": {
+                    "site_uuid": self.plan["site_uuid"],
+                    "target_root": self.plan["target_root"],
+                    "actions": ["apply"]}}}
+            result = release.verify_release_authority(self.plan, self.policy, request,
+                                                      "apply", route="direct_host")
+            self.assertEqual(result["route"], "direct_host")
+            self.assertFalse(result["broker_grant_signature_verified"])
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_REQUEST_INVALID"):
+                release.verify_release_authority(self.plan, self.policy,
+                    {**request, "plan_sha256": "0" * 64}, "apply", route="direct_host")
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_direct_host_authority_denies_nonroot(self):
         from unittest.mock import patch
         with patch.object(release.os, "geteuid", return_value=1000):
