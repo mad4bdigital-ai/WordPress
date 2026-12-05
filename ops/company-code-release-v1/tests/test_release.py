@@ -304,6 +304,17 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(list(self.receipts.glob('*.backup.json')))
         self.assertFalse(list(self.receipts.glob('*.intent.json')))
 
+    def test_disk_space_drop_after_preflight_rejected_before_mutation(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(release, 'preflight_backup_capacity', return_value=0), \
+             patch('shutil.disk_usage', return_value=SimpleNamespace(free=0)):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_DISK_SPACE_INSUFFICIENT'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
     def test_backup_disk_capacity_rejected_before_mutation(self):
         from unittest.mock import patch
         from types import SimpleNamespace

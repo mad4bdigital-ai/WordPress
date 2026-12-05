@@ -1319,6 +1319,9 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
     # The estimate is conservative, but the actual serialized recovery payload
     # is authoritative before persisting any evidence or mutating targets.
     fail_if(len(blob) > BACKUP_MAX_BYTES, "BACKUP_CAPACITY_EXCEEDED")
+    from shutil import disk_usage
+    fail_if(disk_usage(receipt_dir).free < len(blob) * 2,
+            "BACKUP_DISK_SPACE_INSUFFICIENT")
     path = backup_path(receipt_dir, plan)
     if path.exists():
         fail_if(safe_regular(path, max_size=100_000_000) != blob,
