@@ -1968,6 +1968,23 @@ class CodeReleaseTests(unittest.TestCase):
                                     "BROKER_GRANT_NOT_BOUND_TO_RELEASE"):
             release.verify_grant(prod, self.policy, signed_staging, "apply")
 
+    def test_shared_release_lock_denies_inode_swap_before_mutation(self):
+        from unittest.mock import patch
+        lock = self.receipts / ".company-code-release.lock"
+        original_flock = release.fcntl.flock
+        swapped = []
+        def swap_after_lock(fd, operation):
+            result = original_flock(fd, operation)
+            if not swapped:
+                swapped.append(True)
+                lock.unlink()
+                lock.write_text("replacement")
+            return result
+        with patch.object(release.fcntl, "flock", side_effect=swap_after_lock):
+            with self.assertRaisesRegex(release.Denied, "RELEASE_LOCK_INODE_CHANGED"):
+                self.authorized_apply()
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_shared_release_lock_rejects_untrusted_inode(self):
         lock = self.receipts / ".company-code-release.lock"
         lock.write_text("LOCK")

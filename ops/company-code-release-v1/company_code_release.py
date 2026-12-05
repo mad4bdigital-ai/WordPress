@@ -1729,7 +1729,10 @@ def exclusive_release_lock(receipt_dir: Path, *, busy_reason: str = "RELEASE_LOC
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise Denied(busy_reason) from exc
-        current = lock.lstat()
+        try:
+            current = lock.lstat()
+        except OSError as exc:
+            raise Denied("RELEASE_LOCK_INODE_CHANGED") from exc
         fail_if((current.st_dev, current.st_ino) !=
                 (opened.st_dev, opened.st_ino), "RELEASE_LOCK_INODE_CHANGED")
         yield
