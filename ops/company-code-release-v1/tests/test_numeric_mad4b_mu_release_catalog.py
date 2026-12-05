@@ -31,6 +31,17 @@ class NumericWordPressMuRootOwner(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'RELEASE_COMPONENT_SCOPE_INVALID'):
             release.registered_component_files(item)
 
+    def test_component_above_1000_assets_preserves_native_loader_scope(self):
+        loader = 'wp-content/mu-plugins/mad4b-bulk.php'
+        assets = [f'wp-content/mu-plugins/mad4b-bulk/asset-{i}.js'
+                  for i in range(1001)]
+        component = {'id': 'mad4b-bulk-native', 'files': [loader, *assets]}
+        self.assertEqual(release.registered_component_files(component),
+                         component['files'])
+        component['files'][-1] = 'wp-content/mu-plugins/mad4b-foreign/asset.js'
+        with self.assertRaisesRegex(release.Denied, 'RELEASE_COMPONENT_SCOPE_INVALID'):
+            release.registered_component_files(component)
+
     def test_unenrolled_file_is_still_denied(self):
         for name in ('415-foreign-admin.php','413-mad4b-foo.js'):
             item={'id':'mad4b-foreign',

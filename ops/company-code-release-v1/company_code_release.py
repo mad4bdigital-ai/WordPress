@@ -232,7 +232,7 @@ def registered_component_files(component: dict) -> list[str]:
             not re.fullmatch(r"mad4b-[a-z0-9-]{3,90}", component["id"]),
             "RELEASE_COMPONENT_INVALID")
     files = component["files"]
-    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 1000 or
+    fail_if(not isinstance(files, list) or not files or
             any(not isinstance(x, str) for x in files),
             "RELEASE_COMPONENT_FILES_INVALID")
     files = [exact_relative(x) for x in files]
@@ -330,7 +330,7 @@ def registered_release_targets(policy: dict, entry: dict, commit: str,
                 "DUPLICATE_RELEASE_COMPONENT")
         registered_components.add(component["id"])
         files = component.get("files")
-        fail_if(not isinstance(files, list) or not 1 <= len(files) <= 1000,
+        fail_if(not isinstance(files, list) or not files,
                 "RELEASE_COMPONENT_FILES_INVALID")
         # First-party registered MU components may own direct child JS/CSS,
         # but only after checking an exact matching root PHP loader inside the
