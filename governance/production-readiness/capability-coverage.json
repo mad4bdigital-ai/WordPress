@@ -32527,6 +32527,44 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing browser evidence and security controls cover the viewport and receipt logic; this review cannot certify performance or authorize site writes.",
       "review_rationale": "Reviewed exact source diff against PR base: native responsive_limits requires ordered named breakpoints; mobile_critical_css_plan restricts width to the native mobile envelope, hashes the native breakpoint plan, and returns planning-only non-authorizing evidence. Existing receipt validation still binds page, viewport digest, status and freshness. Hermetic browser-context regression exercises responsive limits, critical CSS viewport bounds, stale receipts and scope invalidation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-claim-observation.php",
+      "source_blob_sha": "49ed981e14257dada6a0e65d1376a5545a0874d0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; independent production release approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform governance and security controls apply to this observational service without granting runtime execution authority.",
+      "review_rationale": "Exact new service implements read-only pending and completed claim observation. Pending claim readback rejects permission failures, mismatched scope, request, epoch, digest, double-read drift, transaction drift and writer drift; completed result is bounded to 262144 bytes and verifies stored SHA-256 before returning a nonauthorizing result. The hermetic pending claim regression exercises negative and successful observations; it does not certify production transactions."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-runtime-trace.php",
+      "source_blob_sha": "e3308dd4286c3ed82f673fb52a132bac5de820c7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php"
+      ],
+      "owner_role": "Repository source reviewer; independent production release approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform governance and security controls apply to this observational service without granting runtime execution authority.",
+      "review_rationale": "Exact new runtime trace observes native Elementor document lifecycle hooks on eligible anonymous GET requests. It bounds event count and nesting depth, hashes route identity, avoids raw URL leakage, tracks nested parent identity and refuses to infer DOM visibility, callsite identity or complete consumers. The source contract regression checks nesting, ordering, bounded evidence and URL privacy; runtime production qualification remains separate."
     }
   ],
   "code_change_rules": {
