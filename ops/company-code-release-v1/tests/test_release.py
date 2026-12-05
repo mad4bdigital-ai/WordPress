@@ -343,6 +343,20 @@ class CodeReleaseTests(unittest.TestCase):
         release.persist_release_intent(path, value)
         self.assertEqual(json.loads(release.safe_regular(path)), value)
 
+    def test_git_source_size_rejected_before_materializing_blob(self):
+        from unittest.mock import patch
+        original = release.run
+        calls = []
+        def checked_run(command, timeout=15):
+            calls.append(command)
+            if command[3] == 'cat-file' and command[4] == '-s':
+                return b'4000001\n'
+            return original(command, timeout=timeout)
+        with patch.object(release, 'run', side_effect=checked_run):
+            with self.assertRaisesRegex(release.Denied, 'SOURCE_ARTIFACT_TOO_LARGE'):
+                release.git_bytes(self.repo, self.commit, 'ops/artifacts/approved.php')
+        self.assertFalse(any('show' in call for call in calls))
+
     def test_plan_above_1000_files_reaches_catalog_validation(self):
         from unittest.mock import patch
         request = dict(self.request)

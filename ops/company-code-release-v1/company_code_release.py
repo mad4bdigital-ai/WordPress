@@ -202,8 +202,12 @@ def git_bytes(repo: Path, commit: str, relative: str) -> bytes:
     tree_line = run(["git", "-C", str(repo), "ls-tree", commit, "--", rel]).decode()
     fail_if(not tree_line.startswith(("100644 blob ", "100755 blob ")),
             "GIT_SOURCE_MUST_BE_REGULAR_FILE")
+    # Query immutable Git object size before loading its bytes into memory.
+    size = int(run(["git", "-C", str(repo), "cat-file", "-s",
+                    commit + ":" + rel]).strip())
+    fail_if(size > 4_000_000, "SOURCE_ARTIFACT_TOO_LARGE")
     data = run(["git", "-C", str(repo), "show", commit + ":" + rel])
-    fail_if(len(data) > 4_000_000, "SOURCE_ARTIFACT_TOO_LARGE")
+    fail_if(len(data) != size, "SOURCE_ARTIFACT_SIZE_DRIFT")
     return data
 
 
