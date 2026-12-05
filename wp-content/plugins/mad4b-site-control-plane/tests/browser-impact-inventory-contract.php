@@ -9,15 +9,15 @@ $required=[
     'public static function browser_impact_candidates($id, $cursor=0, $limit=100):array',
     "if(!current_user_can('manage_options'))",
     'static $request_snapshots=[]',
-    "array_slice($snapshot['all_pages'],$cursor,$limit)",
+    "array_slice(\$snapshot['all_pages'],\$cursor,\$limit)",
     'for($offset=0;$offset<$impact[\'total\'];$offset+=250)',
     'MAD4B_SCP_Browser_Context_Coverage::record(',
-    "if($batch['scope_digest']!==$impact['scope_digest']",
+    "if(\$batch['scope_digest']!==\$impact['scope_digest']",
     "'elementor_display_conditions_not_verified'",
-    "'blockers'=>$blockers",
+    "'blockers'=>\$blockers",
     'discover_rendered_template_consumers',
 ];
 foreach($required as $token)if(strpos($trait,$token)===false)throw new RuntimeException('missing browser impact invariant: '.$token);
 foreach(["require_once __DIR__.'/trait-mad4b-scp-content-readiness-browser-impact.php';",'use MAD4B_SCP_Content_Readiness_Browser_Impact_Trait;'] as $token)if(strpos($facade,$token)===false)throw new RuntimeException('facade composition invariant missing');
-foreach(["($item['scope_digest']??null)!==$scope",'MAD4B_SCP_Browser_Context_Coverage::page_covered('] as $token)if(strpos($coverage,$token)===false)throw new RuntimeException('coverage binding invariant missing');
-echo "browser-impact-inventory-contract: PASS (".count($required)." source invariants)".PHP_EOL;
+foreach(["(\$item['scope_digest']??null)!==\$scope",'MAD4B_SCP_Browser_Context_Coverage::page_covered('] as $token)if(strpos($coverage,$token)===false)throw new RuntimeException('coverage binding invariant missing');
+echo "browser-impact-inventory-contract: PASS (".count(\$required)." source invariants)".PHP_EOL;
