@@ -103,3 +103,28 @@ print('PARENT_RACE_PASS')
             result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),td],capture_output=True,text=True,timeout=15)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertIn('PARENT_RACE_PASS',result.stdout)
+
+class RegistryFenceMutualExclusionTests(unittest.TestCase):
+    def test_shared_worker_waits_for_exclusive_swap(self):
+        code='''import importlib.util,subprocess,sys,time
+from pathlib import Path
+s=importlib.util.spec_from_file_location('fence',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+path=Path(sys.argv[2])
+child='''+repr('''import importlib.util,sys
+from pathlib import Path
+s=importlib.util.spec_from_file_location('fence',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+with m.fence(Path(sys.argv[2])):print('WORKER_ACQUIRED',flush=True)
+''')+'''
+with m.fence(path,exclusive=True):
+ p=subprocess.Popen([sys.executable,'-I','-c',child,sys.argv[1],str(path)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ time.sleep(.2)
+ assert p.poll() is None,'worker entered during exclusive swap'
+output,err=p.communicate(timeout=5)
+assert p.returncode==0,err
+assert output.strip()=='WORKER_ACQUIRED'
+print('EXCLUSIVE_BLOCKS_WORKER_PASS')
+'''
+        with tempfile.TemporaryDirectory() as td:
+            result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(Path(td)/'registry.lock')],capture_output=True,text=True,timeout=15)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertIn('EXCLUSIVE_BLOCKS_WORKER_PASS',result.stdout)
