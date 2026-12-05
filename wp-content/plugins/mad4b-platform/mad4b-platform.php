@@ -305,13 +305,29 @@ final class MAD4B_Platform_Event_Recovery_V1 {
 
 /** Stable producer-scoped identity and exact envelope fingerprint. */
 final class MAD4B_Platform_Event_Idempotency_V1 {
+ private static function canonical($value,int $depth=0){
+  if($depth>64)throw new InvalidArgumentException('Event nesting exceeds limit.');
+  if(is_array($value)){
+   $list=$value===[]||array_keys($value)===range(0,count($value)-1);
+   if(!$list)ksort($value,SORT_STRING);
+   foreach($value as $key=>$item)$value[$key]=self::canonical($item,$depth+1);
+   return $list?$value:(object)$value;
+  }
+  if(is_null($value)||is_bool($value)||is_int($value)||is_string($value)||(is_float($value)&&is_finite($value)))return $value;
+  throw new InvalidArgumentException('Unsupported event value.');
+ }
+
  public static function identity(array $event,string $consumer){
   $valid=MAD4B_Platform_Event_Contract_V1::validate($event);
   if(is_wp_error($valid))return $valid;
   if(!preg_match('/^[a-z][a-z0-9_-]{1,127}$/D',$consumer))
    return new WP_Error('mad4b_event_consumer_invalid','Invalid consumer identity.');
   $identity=wp_json_encode([$event['producer'],$event['idempotency_key'],$consumer]);
-  $payload=wp_json_encode($event);
+  try{
+   $payload=json_encode(self::canonical($event),JSON_THROW_ON_ERROR|JSON_PRESERVE_ZERO_FRACTION|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+  }catch(Throwable $error){
+   return new WP_Error('mad4b_event_canonicalization_failed','Event cannot be canonically encoded.');
+  }
   if(!is_string($identity)||!is_string($payload))return new WP_Error('mad4b_event_encoding_failed','Event encoding failed.');
   return ['delivery_id'=>hash('sha256',$identity),'payload_sha256'=>hash('sha256',$payload)];
  }
