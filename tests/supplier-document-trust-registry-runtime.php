@@ -12,6 +12,7 @@ function get_current_user_id(){return 7;}
 function get_current_blog_id(){return 1;}
 function home_url($path=''){return 'https://supplier-fixture.invalid'.$path;}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+function sanitize_text_field($value){return trim(strip_tags((string)$value));}
 function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v;return true;}
 function get_transient($k){return $GLOBALS['transients'][$k]??false;}
 function delete_transient($k){unset($GLOBALS['transients'][$k]);return true;}

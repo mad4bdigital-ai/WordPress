@@ -5,6 +5,7 @@ class WP_Error { public function __construct(public string $code,public string $
 function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action(...$a){}
 function add_filter(...$a){}
+function apply_filters($hook,$value,...$args){return $value;}
 function current_user_can($cap,...$args){return ($GLOBALS['caps'][$cap]??false);}
 function get_post_type_object($slug){return (object)['show_ui'=>true,'labels'=>(object)['singular_name'=>'Fixture']];}
 function get_taxonomy($slug){return null;}
