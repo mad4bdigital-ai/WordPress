@@ -343,6 +343,16 @@ class CodeReleaseTests(unittest.TestCase):
         release.persist_release_intent(path, value)
         self.assertEqual(json.loads(release.safe_regular(path)), value)
 
+    def test_plan_above_1000_files_reaches_catalog_validation(self):
+        from unittest.mock import patch
+        request = dict(self.request)
+        request['files'] = [dict(self.request['files'][0]) for _ in range(1001)]
+        with patch.object(release, 'registered_release_targets',
+                          side_effect=release.Denied('CATALOG_VALIDATION_REACHED')):
+            with self.assertRaisesRegex(release.Denied,
+                                        'CATALOG_VALIDATION_REACHED'):
+                release.make_plan(request, self.policy)
+
     def test_provider_postimage_digest_accepts_large_signed_target(self):
         content = b'<?php ' + b'D' * (4_000_000 + 1)
         self.target.write_bytes(content)

@@ -803,7 +803,9 @@ def make_plan(spec: dict, policy: dict) -> dict:
     fail_if(not root.is_dir() or not repo.is_dir(), "ROOT_NOT_AVAILABLE")
     no_link(root)
     files = spec.get("files")
-    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 1000,
+    # File count is constrained by signed plan and bounded journal/backup
+    # capacity at apply time, not an arbitrary catalog-era count ceiling.
+    fail_if(not isinstance(files, list) or not files,
             "INVALID_RELEASE_FILE_COUNT")
     allowlist = registered_release_targets(policy, entry, spec["git_commit"], repo)
     checks = spec.get("acceptance_checks", ["wp_boot"])
