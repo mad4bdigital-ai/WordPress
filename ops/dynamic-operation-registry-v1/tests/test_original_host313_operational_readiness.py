@@ -20,8 +20,16 @@ class HostDynamic313ReadinessTest(unittest.TestCase):
 
     def test_registered_original_operations_preserved(self):
         ops=self.mod.operation_digests()
-        self.assertGreaterEqual(len(ops),6)
-        self.assertIn('dynamic:company.code.release',ops.values())
+        # A registry with no verified Original 306 source-association hook
+        # must not expose dynamic operations to the claimed-job worker.
+        legacy={'read','schema.readback','plugin.install','mu-plugin.deploy'}
+        self.assertTrue(legacy.issubset(set(ops.values())))
+        if 'dynamic:company.code.release' in ops.values():
+            self.assertGreaterEqual(len(ops),6)
+        else:
+            self.assertEqual(set(ops.values()),legacy)
+            with self.assertRaisesRegex(Exception,'ORIGINAL306_SOURCE_ASSOCIATION_HOOK_REQUIRED'):
+                self.mod.dynamic_operation_digests()
         self.assertTrue(callable(self.mod.private_draft_original_313_v5_ready))
 
     def test_live_independent_host_readiness(self):

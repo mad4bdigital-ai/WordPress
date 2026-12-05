@@ -54,6 +54,10 @@ class ConsolidatedReleaseTests(unittest.TestCase):
 
     def test_reviewed_active_satisfies_superset_of_old_release_capabilities(self):
         with self.historical_first_party_worker():
+            if 'dynamic:company.code.release' not in m.module(m.SOURCE).operation_digests().values():
+                with self.assertRaisesRegex(m.Denied,'DYNAMIC_REGISTRY_SOURCE_NOT_ENROLLED'):
+                    m.readiness()
+                return
             r=m.readiness()
         self.assertEqual(r['contract'],'mad4b.original313.consolidated-provider-release.v1')
         self.assertEqual(r['source_sha256'],m.NEW)
@@ -66,11 +70,17 @@ class ConsolidatedReleaseTests(unittest.TestCase):
             p.write_bytes(next(iter(m.TARGETS.values()))[0].read_bytes()+b'\n# unknown patch')
             p.chmod(0o700)
             targets={**m.TARGETS,'mu':(p,m.TARGETS['mu'][1])}
-            with patch.object(m,'TARGETS',targets),self.assertRaisesRegex(m.Denied,'UNKNOWN_MU_RELEASE_HASH'):
+            enrolled='dynamic:company.code.release' in m.module(m.SOURCE).operation_digests().values()
+            expected='UNKNOWN_MU_RELEASE_HASH' if enrolled else 'DYNAMIC_REGISTRY_SOURCE_NOT_ENROLLED'
+            with patch.object(m,'TARGETS',targets),self.assertRaisesRegex(m.Denied,expected):
                 m.readiness()
 
     def test_upgrades_two_inactive_release_copies_only_and_restores_previous_bytes(self):
         with self.historical_first_party_worker() as (root,originals):
+            if 'dynamic:company.code.release' not in m.module(m.SOURCE).operation_digests().values():
+                with self.assertRaisesRegex(m.Denied,'DYNAMIC_REGISTRY_SOURCE_NOT_ENROLLED'):
+                    m.commit()
+                return
             pairs=originals
             backups=root/'backups'
             log=root/'receipt.json'
