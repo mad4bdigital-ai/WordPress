@@ -2498,6 +2498,47 @@ class CodeReleaseTests(unittest.TestCase):
                     preflight_code=lambda p: None, validate_code=lambda p: None)
         self.assertEqual(self.target.read_text(), "<?php echo 'NEW';\n")
 
+    def test_direct_host_interrupted_apply_recovers_with_fresh_rollback(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply", "rollback"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostcrash123456"}
+        original = release.atomic_write
+        def interrupted_write(path, data, mode=0o644, **kwargs):
+            result = original(path, data, mode, **kwargs)
+            if path == self.target:
+                raise KeyboardInterrupt("simulated process interruption")
+            return result
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with patch.object(release, "atomic_write", side_effect=interrupted_write):
+                with self.assertRaisesRegex(KeyboardInterrupt, "simulated process interruption"):
+                    release.apply_release(
+                        self.plan, self.policy, request, self.receipts,
+                        authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                        preflight_code=lambda p: None, validate_code=lambda p: None)
+            self.assertEqual(self.target.read_text(), "<?php echo 'NEW';\n")
+            self.assertEqual(len(release.open_apply_intents(self.plan, self.receipts)), 1)
+            with self.assertRaises(release.Denied):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                    preflight_code=lambda p: None, validate_code=lambda p: None)
+            recovery = {**request, "action": "rollback", "nonce": "directhostrecovery123456"}
+            rolled = release.rollback_release(
+                self.plan, self.policy, recovery, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None)
+            self.assertEqual(rolled["state"], "RECOVERY_ROLLBACK_VERIFIED")
+            self.assertEqual(rolled["recovered_apply_nonce"], request["nonce"])
+            self.assertFalse(rolled["broker_grant_signature_verified"])
+            self.assertEqual(release.open_apply_intents(self.plan, self.receipts), [])
+            self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_direct_host_failed_validation_restores_preimage(self):
         from unittest.mock import patch
         self.policy["direct_host_release"] = {
