@@ -303,3 +303,23 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
                 with self.assertRaisesRegex(m.InstallDenied,'RECOVERY_TARGET_MISSING_OR_LINKED'):
                     m.recover_uncertain_publication(BASE,target)
+
+    def test_snapshot_rejects_unexpected_files_even_when_known_hashes_match(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
+                m.install(BASE,target)
+                (target/'unexpected.py').write_text('untrusted')
+                self.assertFalse(m._matches_snapshot(target,m.check.preflight(BASE)['files']))
+                with self.assertRaisesRegex(m.InstallDenied,'EXISTING_INSTALL_UNKNOWN'):
+                    m.install(BASE,target)
+            self.assertTrue((target/'unexpected.py').exists())
+
+    def test_snapshot_rejects_hardlinked_helper(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
+                m.install(BASE,target)
+            external=Path(td)/'hardlink'
+            external.hardlink_to(target/m.FILES[0])
+            self.assertFalse(m._matches_snapshot(target,m.check.preflight(BASE)['files']))

@@ -52,13 +52,22 @@ def _trusted_directory(path):
     if info.st_uid!=0 or info.st_mode&0o022:raise InstallDenied('BUNDLE_PARENT_NOT_TRUSTED')
 
 def _matches_snapshot(directory,expected):
-    for name in FILES:
-        path=directory/name
-        if path.is_symlink() or not path.is_file():return False
-        info=path.stat()
-        if info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode):return False
-        if hashlib.sha256(path.read_bytes()).hexdigest()!=expected[name]:return False
-    return True
+    """Require the exact trusted file set, not merely matching known names."""
+    try:
+        if directory.is_symlink() or not directory.is_dir():return False
+        root=directory.stat()
+        if root.st_uid!=0 or root.st_mode&0o022:return False
+        if {entry.name for entry in directory.iterdir()}!=set(FILES):return False
+        for name in FILES:
+            path=directory/name
+            if path.is_symlink() or not path.is_file():return False
+            info=path.stat()
+            if (info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode)
+                or info.st_nlink!=1):return False
+            if hashlib.sha256(path.read_bytes()).hexdigest()!=expected[name]:return False
+        return True
+    except OSError:
+        return False
 
 @contextlib.contextmanager
 def _installation_fence(parent):
