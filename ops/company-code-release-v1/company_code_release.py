@@ -1275,12 +1275,34 @@ def backup_path(receipt_dir: Path, plan: dict) -> Path:
     return receipt_dir / (plan["plan_sha256"] + ".backup.json")
 
 
+# Fail before allocating backup payloads or modifying targets. This keeps the
+# existing 100 MB recovery reader contract intact until a streaming format lands.
+BACKUP_MAX_BYTES = 100_000_000
+
+
+def preflight_backup_capacity(plan: dict, receipt_dir: Path) -> int:
+    root = Path(plan["target_root"])
+    estimate = 256
+    for row in plan["files"]:
+        target = root / row["target"]
+        no_link(target)
+        size = target.stat().st_size if target.is_file() else 0
+        # Base64 expands to 4 * ceil(size / 3), plus conservative JSON metadata.
+        estimate += 4 * ((size + 2) // 3) + 1024 + len(row["target"].encode())
+        fail_if(estimate > BACKUP_MAX_BYTES, "BACKUP_CAPACITY_EXCEEDED")
+    from shutil import disk_usage
+    free = disk_usage(receipt_dir).free
+    fail_if(free < estimate * 2, "BACKUP_DISK_SPACE_INSUFFICIENT")
+    return estimate
+
+
 def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                    *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
     """Private durable recovery evidence, before any target changes."""
     assert_pinned_receipt_directory(policy, receipt_dir)
     confirm_plan(plan, policy, expect_preimage=True)
     runtime_check(plan, policy)
+    preflight_backup_capacity(plan, receipt_dir)
     backup = {"contract": "mad4b.company-code-release.backup.v1",
               "plan_sha256": plan["plan_sha256"], "files": []}
     root = Path(plan["target_root"])

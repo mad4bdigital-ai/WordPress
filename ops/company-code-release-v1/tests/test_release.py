@@ -285,6 +285,24 @@ class CodeReleaseTests(unittest.TestCase):
         for target, before in original.items():
             self.assertEqual((self.site / target).read_bytes(), before)
 
+    def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
+        from unittest.mock import patch
+        with patch.object(release, 'BACKUP_MAX_BYTES', 1024):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
+    def test_backup_disk_capacity_rejected_before_mutation(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch('shutil.disk_usage', return_value=SimpleNamespace(free=0)):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_DISK_SPACE_INSUFFICIENT'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+
     def test_preflight_rejects_candidate_before_first_target_write(self):
         def reject(_):
             raise release.Denied('CANDIDATE_PHP_SYNTAX_NOT_PROVEN')
