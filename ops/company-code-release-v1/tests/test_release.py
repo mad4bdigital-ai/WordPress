@@ -860,6 +860,23 @@ class CodeReleaseTests(unittest.TestCase):
                                         'BACKUP_READ_CONCURRENT_DRIFT'):
                 release.load_backup(self.plan, self.receipts)
 
+    def test_existing_backup_removed_before_privacy_check_is_denied(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.assert_private_backup_file
+        def remove_before_check(candidate):
+            candidate.unlink()
+            return original(candidate)
+        with patch.object(release, 'assert_private_backup_file',
+                          side_effect=remove_before_check):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertFalse(path.exists())
+
     def test_existing_backup_rejects_world_readable_permissions(self):
         release.prepare_backup(self.plan, self.policy, self.receipts,
                                runtime_check=lambda p, c: None)

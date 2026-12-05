@@ -1418,7 +1418,10 @@ def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
 def assert_private_backup_file(path: Path) -> None:
     """Existing recovery evidence must never be readable by other users."""
     no_link(path)
-    metadata = path.lstat()
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError as exc:
+        raise Denied("BACKUP_READ_CONCURRENT_DRIFT") from exc
     fail_if(not stat.S_ISREG(metadata.st_mode) or
             metadata.st_uid != os.geteuid() or
             stat.S_IMODE(metadata.st_mode) & 0o077,
