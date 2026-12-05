@@ -2190,6 +2190,28 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(contexts["authorizing"])
         self.assertFalse(report["production_execution_authorized"])
 
+    def test_direct_preflight_cli_does_not_require_broker_grant(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        args = ["company_code_release.py", "direct-preflight", "--plan", "fixture-plan.json",
+                "--receipts", str(self.receipts)]
+        with patch("sys.argv", args), patch.object(release, "trusted_config", return_value=self.policy), \
+             patch.object(release, "parse_json", return_value=self.plan), \
+             patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "assert_runtime_binding", return_value=None), \
+             patch.object(release, "direct_host_release_preflight", return_value={"state": "PRECHECK_PASS", "operation_authorized": False}) as preflight:
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(release.main(), 0)
+            self.assertFalse(json.loads(output.getvalue())["operation_authorized"])
+            preflight.assert_called_once()
+        with patch("sys.argv", args + ["--grant", "grant.json"]), \
+             patch.object(release, "trusted_config", return_value=self.policy), \
+             patch.object(release, "parse_json", return_value=self.plan), \
+             patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_PREFLIGHT_REJECTS_BROKER_GRANT"):
+                release.main()
+
     def test_direct_host_preflight_is_read_only_and_non_authorizing(self):
         from unittest.mock import patch
         before = self.target.read_bytes()

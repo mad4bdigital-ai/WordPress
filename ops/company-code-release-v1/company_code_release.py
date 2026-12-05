@@ -2315,7 +2315,7 @@ def parse_json(file: Path, max_size: int = 2_000_000) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("plan", "doctor", "prepare", "readback", "apply", "rollback", "live-staging-plan", "workspace-status"))
+    parser.add_argument("action", choices=("plan", "doctor", "prepare", "direct-preflight", "readback", "apply", "rollback", "live-staging-plan", "workspace-status"))
     parser.add_argument("--request", type=Path)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--policy", type=Path, default=POLICY_PATH)
@@ -2373,6 +2373,11 @@ def main() -> int:
         return 0
     fail_if(os.geteuid() != 0, "HOST_OPERATOR_ROOT_REQUIRED")
     fail_if(args.receipts is None, "PRIVATE_RECEIPT_DIRECTORY_REQUIRED")
+    if args.action == "direct-preflight":
+        fail_if(args.grant is not None, "DIRECT_PREFLIGHT_REJECTS_BROKER_GRANT")
+        result = direct_host_release_preflight(plan, policy, args.receipts)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if args.action == "prepare":
         result = prepare_backup(plan, policy, args.receipts)
         print(json.dumps(result))
