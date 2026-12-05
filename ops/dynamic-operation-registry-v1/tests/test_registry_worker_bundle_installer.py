@@ -154,3 +154,26 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             key=Path(td)/'key';key.write_bytes(b'a'*32);key.chmod(0o600)
             (Path(td)/'linked').hardlink_to(key)
             self.assertFalse(m._trust_key_ready(key))
+
+    def test_rollback_foreign_inode_is_quarantined_not_deleted(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            original=m._matches_snapshot
+            publisher=m._publish_no_replace
+            def mismatch(path,expected):
+                if Path(path)==target:return False
+                return original(path,expected)
+            def competing_rename(stage,destination):
+                if Path(stage)==target:
+                    foreign=Path(td)/'foreign'
+                    target.rename(Path(td)/'original-staged')
+                    foreign.mkdir()
+                    (foreign/'owner.txt').write_text('foreign publisher')
+                    foreign.rename(target)
+                return publisher(stage,destination)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m,'_matches_snapshot',side_effect=mismatch),patch.object(m,'_publish_no_replace',side_effect=competing_rename):
+                with self.assertRaisesRegex(m.InstallDenied,'FOREIGN_INODE_QUARANTINED'):
+                    m.install(BASE,target)
+            quarantines=list(Path(td).glob('.registry-helpers-rollback-*'))
+            self.assertEqual(len(quarantines),1)
+            self.assertEqual((quarantines[0]/'owner.txt').read_text(),'foreign publisher')

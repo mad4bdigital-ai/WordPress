@@ -158,7 +158,12 @@ def _install_locked(source,destination,parent,expected):
             if destination.is_dir() and not destination.is_symlink() and destination.stat().st_ino==installed_inode:
                 rollback=Path(tempfile.mkdtemp(prefix='.registry-helpers-rollback-',dir=parent))
                 rollback.rmdir()
-                os.rename(destination,rollback)
+                # Never overwrite another rollback directory. Check the moved
+                # inode, not just the path before rename: a foreign publisher
+                # may have replaced the destination between those operations.
+                _publish_no_replace(destination,rollback)
+                if rollback.stat().st_ino!=installed_inode:
+                    raise InstallDenied('BUNDLE_ROLLBACK_FOREIGN_INODE_QUARANTINED')
                 shutil.rmtree(rollback)
             raise InstallDenied('BUNDLE_POST_INSTALL_MISMATCH')
         return {'state':'INSTALLED','ready':True,'helper_files':len(FILES)}
