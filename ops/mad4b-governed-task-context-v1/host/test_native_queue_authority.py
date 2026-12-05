@@ -65,6 +65,26 @@ def fake_runner(identity=None, queue=None, first_exit=0, corrupt=False,
 
 
 class NativeWordpressQueueAuthorityTest(unittest.TestCase):
+    def setUp(self):
+        # Unit tests must not consume the VPS production registry.
+        binding = dict(company_id='tours-central', site_id='control-plane',
+                       environment='staging', canonical_origin=ID['site_origin'],
+                       site_uuid='00000000-0000-4000-8000-000000000001',
+                       wp_root='/var/www/html', provider='docker_wpcli',
+                       provider_locator='fixture')
+        patcher = mock.patch('native_queue_authority._registered_target',
+                             return_value=((binding, {}), ''))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_missing_registry_fails_closed(self):
+        import native_queue_authority as authority
+        with mock.patch.object(authority, '_registered_target',
+                               side_effect=FileNotFoundError):
+            state = probe(POLICY, runner=lambda *a, **k: self.fail('unexpected transport'))
+        self.assertEqual(state['state'], 'WORDPRESS_SITE_BINDING_REGISTRY_UNAVAILABLE')
+        self.assertFalse(state['wordpress_queue_execution_allowed'])
+
     def test_verified_vps_lane_is_admitted_as_diagnostic_only(self):
         runner, calls = fake_runner()
         state = probe(POLICY, runner=runner)
