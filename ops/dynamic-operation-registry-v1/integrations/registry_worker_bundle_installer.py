@@ -6,6 +6,7 @@ Never touches the active original worker or enrolled Registry directory.
 import importlib.util
 import ctypes
 import errno
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -39,18 +40,27 @@ def _trusted_directory(path):
     info=path.stat()
     if info.st_uid!=0 or info.st_mode&0o022:raise InstallDenied('BUNDLE_PARENT_NOT_TRUSTED')
 
+def _matches_snapshot(directory,expected):
+    for name in FILES:
+        path=directory/name
+        if path.is_symlink() or not path.is_file():return False
+        info=path.stat()
+        if info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode):return False
+        if hashlib.sha256(path.read_bytes()).hexdigest()!=expected[name]:return False
+    return True
+
 def install(source,destination):
     """Root-only, same-parent atomic rename; existing installation retained for rollback."""
     if os.geteuid()!=0:raise InstallDenied('BUNDLE_INSTALL_ROOT_ONLY')
     source=Path(source);destination=Path(destination)
-    check.preflight(source)
+    expected=check.preflight(source)['files']
     parent=destination.parent
     _trusted_directory(parent)
     if destination.is_symlink():raise InstallDenied('BUNDLE_TARGET_SYMLINK')
     if destination.exists() and not destination.is_dir():raise InstallDenied('BUNDLE_TARGET_NOT_DIRECTORY')
     if destination.exists():
         _trusted_directory(destination)
-        if not check.installed_readiness(destination,source)['ready']:
+        if not _matches_snapshot(destination,expected):
             raise InstallDenied('BUNDLE_EXISTING_INSTALL_UNKNOWN')
         return {'state':'ALREADY_INSTALLED','ready':True}
     stage=Path(tempfile.mkdtemp(prefix='.registry-helpers-stage-',dir=parent))
@@ -60,9 +70,13 @@ def install(source,destination):
         for name in FILES:
             source_file=source/name
             fd=os.open(stage/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+            data=source_file.read_bytes()
+            if hashlib.sha256(data).hexdigest()!=expected[name]:
+                os.close(fd)
+                raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name)
             with os.fdopen(fd,'wb') as out:
-                out.write(source_file.read_bytes());out.flush();os.fsync(out.fileno())
-        if not check.installed_readiness(stage,source)['ready']:
+                out.write(data);out.flush();os.fsync(out.fileno())
+        if not _matches_snapshot(stage,expected):
             raise InstallDenied('BUNDLE_STAGE_INTEGRITY_FAILED')
         stage_inode=stage.stat().st_ino
         # Refuse a concurrent publisher creating the destination after precheck.
@@ -71,7 +85,7 @@ def install(source,destination):
         _publish_no_replace(stage,destination)
         stage=None
         installed_inode=stage_inode
-        if not check.installed_readiness(destination,source)['ready']:
+        if not _matches_snapshot(destination,expected):
             if destination.is_dir() and not destination.is_symlink() and destination.stat().st_ino==installed_inode:
                 rollback=Path(tempfile.mkdtemp(prefix='.registry-helpers-rollback-',dir=parent))
                 rollback.rmdir()

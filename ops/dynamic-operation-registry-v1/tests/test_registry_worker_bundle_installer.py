@@ -39,11 +39,11 @@ class RegistryBundleInstallerTests(unittest.TestCase):
     def test_post_install_integrity_failure_rolls_back_new_directory(self):
         with tempfile.TemporaryDirectory() as td:
             target=Path(td)/'integrations'
-            real=m.check.installed_readiness
-            def staged_then_corrupted(path,source):
-                if Path(path)==target:return {'ready':False}
-                return real(path,source)
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m.check,'installed_readiness',side_effect=staged_then_corrupted):
+            real=m._matches_snapshot
+            def staged_then_corrupted(path,expected):
+                if Path(path)==target:return False
+                return real(path,expected)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_matches_snapshot',side_effect=staged_then_corrupted):
                 with self.assertRaisesRegex(m.InstallDenied,'POST_INSTALL_MISMATCH'):
                     m.install(BASE,target)
             self.assertFalse(target.exists())
@@ -52,13 +52,13 @@ class RegistryBundleInstallerTests(unittest.TestCase):
     def test_concurrent_target_appearance_is_not_overwritten(self):
         with tempfile.TemporaryDirectory() as td:
             target=Path(td)/'integrations'
-            original=m.check.installed_readiness
+            original=m._matches_snapshot
             def appear(path,source):
                 if Path(path)!=target and not target.exists():
                     target.mkdir()
                     (target/'owner.txt').write_text('other publisher')
                 return original(path,source)
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m.check,'installed_readiness',side_effect=appear):
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_matches_snapshot',side_effect=appear):
                 with self.assertRaisesRegex(m.InstallDenied,'TARGET_APPEARED_DURING_STAGE'):
                     m.install(BASE,target)
             self.assertEqual((target/'owner.txt').read_text(),'other publisher')
@@ -81,3 +81,16 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             m._publish_no_replace(stage,target)
             self.assertFalse(stage.exists())
             self.assertEqual((target/'ours').read_text(),'ours')
+
+    def test_source_change_after_preflight_denied_without_install(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            original=m.check.preflight
+            def changed_after_preflight(source):
+                result=original(source)
+                result['files'][m.check.HELPERS[0]]='0'*64
+                return result
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m.check,'preflight',side_effect=changed_after_preflight):
+                with self.assertRaisesRegex(m.InstallDenied,'SOURCE_CHANGED_DURING_STAGE'):
+                    m.install(BASE,target)
+            self.assertFalse(target.exists())
