@@ -14,6 +14,41 @@ final class MAD4B_Platform_Modules_V1 {
  public static function installed():bool {return true;}
 }
 
+/**
+ * Provider-neutral discovery of durable event infrastructure.
+ * Discovery never writes, dispatches, or grants authority.
+ */
+final class MAD4B_Platform_Event_Registry_V1 {
+ public static function providers():array {
+  $entries=apply_filters('mad4b/platform/event_storage_providers',[]);
+  if(!is_array($entries))return [];
+  $out=[];$conflicts=[];
+  foreach($entries as $entry){
+   if(!is_array($entry)||!isset($entry['id'],$entry['owner'])
+    ||!is_string($entry['id'])||!is_string($entry['owner'])
+    ||!preg_match('/^[a-z][a-z0-9_-]{1,63}$/D',$entry['id']))continue;
+   $id=$entry['id'];
+   if(isset($out[$id])||isset($conflicts[$id])){
+    unset($out[$id]);$conflicts[$id]=true;continue;
+   }
+   $out[$id]=['id'=>$id,'owner'=>$entry['owner'],
+    'append_only'=>($entry['append_only']??false)===true,
+    'join_transaction'=>($entry['join_transaction']??false)===true,
+    'ready'=>($entry['ready']??false)===true];
+  }
+  ksort($out,SORT_STRING);
+  return array_values($out);
+ }
+}
+add_filter('mad4b/platform/event_storage_providers',static function($entries){
+ if(!is_array($entries)||!class_exists('MAD4B_SCP_Audit',false))return $entries;
+ $status=MAD4B_SCP_Audit::storage_status();
+ $entries[]=['id'=>'scp_audit','owner'=>'mad4b-site-control-plane',
+  'append_only'=>true,'join_transaction'=>true,
+  'ready'=>is_array($status)&&!empty($status['ready'])&&!empty($status['head_initialized'])];
+ return $entries;
+});
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
