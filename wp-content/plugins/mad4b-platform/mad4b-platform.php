@@ -282,6 +282,27 @@ final class MAD4B_Platform_Event_Worker_V1 {
  }
 }
 
+/** Recover uncertain effects by readback only; never invoke the original consumer. */
+final class MAD4B_Platform_Event_Recovery_V1 {
+ public static function recover(MAD4B_Platform_Event_Delivery_Store_V1 $store,string $deliveryId,string $worker,callable $readback,int $lease=60){
+  $claim=MAD4B_Platform_Event_Delivery_Coordinator_V1::advance($store,$deliveryId,'reconcile',$worker,0,time(),$lease);
+  if(is_wp_error($claim))return $claim;
+  $fence=$claim['fence'];
+  try{
+   $observed=$readback($deliveryId,$fence);
+  }catch(Throwable $error){
+   return new WP_Error('mad4b_delivery_readback_unknown','Recovery readback failed.');
+  }
+  if(is_wp_error($observed))return $observed;
+  if($observed!==true)return new WP_Error('mad4b_delivery_effect_unresolved','Effect not proven; delivery remains in reconciliation.');
+  $confirmed=MAD4B_Platform_Event_Delivery_Coordinator_V1::advance($store,$deliveryId,'confirm',$worker,$fence,time(),$lease);
+  if(is_wp_error($confirmed))return $confirmed;
+  $confirmed['effect_verified']=true;
+  $confirmed['recovered']=true;
+  return $confirmed;
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
