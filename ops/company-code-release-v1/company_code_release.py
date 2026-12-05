@@ -1693,6 +1693,9 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
             raise Denied("DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY") from exc
         confirm_plan(plan, policy, expect_preimage=True)
         runtime_check(plan, policy)
+        # Mirror Apply's backup feasibility checks before advertising readiness.
+        # No backup bytes are written by this read-only preflight.
+        backup_estimated_bytes = preflight_backup_capacity(plan, receipt_dir)
         fail_if(bool(open_apply_intents(plan, receipt_dir)), "UNRESOLVED_APPLY_INTENT")
         fail_if(bool(open_rollback_intents(plan, receipt_dir)), "UNRESOLVED_ROLLBACK_INTENT")
         fail_if(bool(overlapping_unresolved_transactions(plan, receipt_dir)),
@@ -1700,6 +1703,7 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
     return {"contract": "mad4b.company-code-release.direct-host-preflight.v1",
             "state": "PRECHECK_PASS", "plan_sha256": plan["plan_sha256"],
             "operation_authorized": False, "production_mutated": False,
+            "backup_estimated_bytes": backup_estimated_bytes,
             "independent_acceptance_verified": False}
 
 

@@ -2251,8 +2251,20 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(report["state"], "PRECHECK_PASS")
         self.assertFalse(report["operation_authorized"])
         self.assertFalse(report["production_mutated"])
+        self.assertGreater(report["backup_estimated_bytes"], 0)
         self.assertFalse(report["independent_acceptance_verified"])
         self.assertEqual(before, self.target.read_bytes())
+
+    def test_direct_host_preflight_denies_backup_capacity_failure(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "preflight_backup_capacity",
+                          side_effect=release.Denied("BACKUP_DISK_SPACE_INSUFFICIENT")):
+            with self.assertRaisesRegex(release.Denied, "BACKUP_DISK_SPACE_INSUFFICIENT"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
     def test_direct_host_preflight_denies_concurrent_release_lock(self):
         import fcntl
