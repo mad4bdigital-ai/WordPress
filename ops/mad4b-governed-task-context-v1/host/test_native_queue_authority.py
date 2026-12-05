@@ -43,10 +43,11 @@ def fake_runner(identity=None, queue=None, first_exit=0, corrupt=False,
         assert kwargs.get('text') is True
         assert kwargs.get('check') is False
         if argv[:2] == ['/usr/bin/docker', 'ps']:
-            assert 'label=coolify.resourceName=tours-dev-central-staging' in argv
             assert 'label=coolify.environmentName=staging' in argv
+            assert 'label=coolify.service.subType=application' in argv
+            assert 'label=com.docker.compose.service=php' in argv
             return SimpleNamespace(returncode=0, stdout=container + '\n')
-        if argv[:5] == ['/usr/bin/docker', 'exec', '-u', 'www-data', container]:
+        if argv[:4] == ['/usr/bin/docker', 'exec', '-u', 'www-data']:
             if 'option' in argv:
                 assert '--skip-plugins' in argv and '--skip-themes' in argv
                 return SimpleNamespace(returncode=0,
