@@ -6,6 +6,7 @@ This is an inventory and integrity check, not an installer or publisher.
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -67,7 +68,21 @@ def installed_readiness(installed,source=BASE):
                   or info.st_nlink!=1):
                 rows[name]='UNTRUSTED_PERMISSIONS'
             else:
-                rows[name]='MATCH' if hashlib.sha256(path.read_bytes()).hexdigest()==expected[name] else 'DIGEST_MISMATCH'
+                fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+                try:
+                    pinned=os.fstat(fd)
+                    named=path.lstat()
+                    if (not stat.S_ISREG(pinned.st_mode) or pinned.st_nlink!=1
+                        or pinned.st_uid!=0 or pinned.st_mode&0o022
+                        or (pinned.st_dev,pinned.st_ino)!=(info.st_dev,info.st_ino)
+                        or (named.st_dev,named.st_ino)!=(pinned.st_dev,pinned.st_ino)):
+                        rows[name]='UNTRUSTED_PERMISSIONS'
+                    else:
+                        with os.fdopen(os.dup(fd),'rb') as stream:
+                            digest=hashlib.file_digest(stream,'sha256').hexdigest()
+                        rows[name]='MATCH' if digest==expected[name] else 'DIGEST_MISMATCH'
+                finally:
+                    os.close(fd)
         except OSError:
             rows[name]='MISSING_OR_SYMLINK'
     unexpected=sorted(present-set(names))

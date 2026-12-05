@@ -1,4 +1,6 @@
 import importlib.util
+import os
+from unittest.mock import patch
 from pathlib import Path
 import shutil
 import tempfile
@@ -75,3 +77,19 @@ class RegistryInstalledBundleReadinessTests(unittest.TestCase):
                 self.assertEqual(report['files'][m.HELPERS[0]],'UNTRUSTED_PERMISSIONS')
             finally:
                 (Path(temp).parent/(target.name+'-external-link')).unlink()
+
+    def test_installed_readiness_rejects_symlink_swap_during_open(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            real_open=os.open
+            def swap(path,*args,**kwargs):
+                if Path(path)==target/m.HELPERS[0]:
+                    original=target/m.HELPERS[0]
+                    original.rename(target/'saved')
+                    original.symlink_to(target/'saved')
+                return real_open(path,*args,**kwargs)
+            with patch.object(m.os,'open',side_effect=swap):
+                report=m.installed_readiness(target)
+            self.assertFalse(report['ready'])
+            self.assertEqual(report['files'][m.HELPERS[0]],'MISSING_OR_SYMLINK')
