@@ -343,6 +343,23 @@ class CodeReleaseTests(unittest.TestCase):
         release.persist_release_intent(path, value)
         self.assertEqual(json.loads(release.safe_regular(path)), value)
 
+    def test_restore_accepts_preimage_larger_than_default_reader_limit(self):
+        target = 'wp-content/mu-plugins/mad4b-approved.php'
+        before = b'<?php ' + b'A' * (4_000_000 + 1)
+        after = b'<?php echo "new";'
+        self.target.write_bytes(after)
+        mode = self.target.stat().st_mode & 0o777
+        plan = {'target_root': str(self.site), 'files': [{
+            'target': target, 'source_sha256': release.digest(after),
+            'expected_before_sha256': release.digest(before),
+            'expected_before_mode': mode, 'source_mode': mode,
+            'expected_before_uid': None}]}
+        backup = {'files': [{'target': target, 'mode': mode,
+                             'bytes_b64': base64.b64encode(before).decode()}]}
+        release.restore_backup(plan, backup, workspace=self.receipts,
+                               transaction_nonce='large_restore_fixture')
+        self.assertEqual(self.target.read_bytes(), before)
+
     def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
         from unittest.mock import patch
         with patch.object(release, 'BACKUP_MAX_BYTES', 1024):

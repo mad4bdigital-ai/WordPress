@@ -1378,7 +1378,7 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
     for row in plan["files"]:
         path = root / row["target"]
         no_link(path)
-        actual = digest(path.read_bytes()) if path.is_file() else None
+        actual = digest(safe_regular(path, max_size=BACKUP_MAX_BYTES)) if path.is_file() else None
         fail_if(actual not in (row["source_sha256"],
                                row["expected_before_sha256"]),
                 "ROLLBACK_CONCURRENT_DRIFT:" + row["target"])
@@ -1386,7 +1386,7 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
         backup_item = records[row["target"]]
         path = root / row["target"]
         no_link(path)
-        current = digest(safe_regular(path)) if path.is_file() else None
+        current = digest(safe_regular(path, max_size=BACKUP_MAX_BYTES)) if path.is_file() else None
         fail_if(current not in (row["source_sha256"],
                                 row["expected_before_sha256"]),
                 "ROLLBACK_JIT_CONCURRENT_DRIFT:" + row["target"])
