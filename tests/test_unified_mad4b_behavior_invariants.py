@@ -30,6 +30,10 @@ class UnifiedSourceNonRegression(unittest.TestCase):
                 self.assertEqual(a.read_bytes(),b.read_bytes())
         self.assertIn('self::exact_enrolled_site()',seeder)
         self.assertIn('MAD4B_SCP_Site_Profile::origin_enrolled()',seeder)
+        self.assertEqual(version, 34, 'manifest and seeder must retain the current published seed epoch')
+        self.assertIn('public static function reconcile_batch(', seeder)
+        self.assertIn('public static function observe_ready()', seeder)
+        self.assertIn('mad4b_skill_seed_observation_not_ready', seeder)
 
     def test_operator_grant_policy_is_dynamic_and_historical_plan_kept(self):
         op=(CONTROL/'includes/class-mad4b-scp-operator-grant-convergence.php').read_text()

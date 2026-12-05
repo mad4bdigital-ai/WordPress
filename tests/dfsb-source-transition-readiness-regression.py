@@ -25,6 +25,9 @@ def run(name):
 scp = root / "wp-content/plugins/mad4b-site-control-plane"
 entry = (scp / "mad4b-site-control-plane.php").read_text()
 assert "includes/adapters/class-mad4b-scp-dfsb-adapter.php" not in entry
+# Foreign protocol routes must still encounter the early credential/privacy fences.
+assert entry.index('class-mad4b-scp-ai-only-early-auth-guard.php') < entry.index('MAD4B_SCP_BOOT_START_AT')
+assert entry.index('class-mad4b-scp-private-operations-boundary.php') < entry.index('MAD4B_SCP_BOOT_START_AT')
 registry = json.loads((scp / "config/adapter-registration-policy.json").read_text())
 assert "MAD4B_SCP_DFSB_Adapter" not in registry["approved_classes"]
 assert "MAD4B_SCP_DFSB_Adapter" not in registry["default_classes"]
