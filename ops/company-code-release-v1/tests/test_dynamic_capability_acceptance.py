@@ -192,6 +192,16 @@ class DynamicAcceptanceTest(unittest.TestCase):
         with self.assertRaisesRegex(cap.AcceptanceDenied,"SIGNATURE_INVALID"):
             cap.verify_provider_payload(forged,**kwargs)
 
+    def test_malformed_postimage_time_fails_closed(self):
+        plan={"capability_acceptance":self.snapshot}
+        for malformed in (None, 17, "invalid-date", "2026-99-99T00:00:00Z"):
+            with self.subTest(postimage_verified_at=malformed):
+                with self.assertRaisesRegex(cap.AcceptanceDenied,
+                                            "POSTIMAGE_TIME_INVALID"):
+                    cap.verify_evidence(plan, self.policy, Path("/unused"),
+                                        "example_nonce_12345678", malformed,
+                                        "c"*64, "d"*64)
+
     def test_root_private_signed_provider_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             directory=Path(temp)/"capability-acceptance"

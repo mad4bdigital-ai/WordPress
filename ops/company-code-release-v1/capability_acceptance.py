@@ -336,7 +336,10 @@ def verify_evidence(plan: dict, policy: dict, receipts: Path,
     deny_if(config is None or not isinstance(apply_nonce, str) or
             NONCE.fullmatch(apply_nonce) is None,
             "CAPABILITY_ACCEPTANCE_NOT_ENROLLED")
-    start = dt.datetime.fromisoformat(postimage_verified_at)
+    try:
+        start = dt.datetime.fromisoformat(postimage_verified_at)
+    except (TypeError, ValueError) as exc:
+        raise AcceptanceDenied("CAPABILITY_ACCEPTANCE_POSTIMAGE_TIME_INVALID") from exc
     deny_if(start.tzinfo is None, "CAPABILITY_ACCEPTANCE_POSTIMAGE_TIME_INVALID")
     by_provider: dict[str, list[dict]] = {}
     for item in checks:
