@@ -33,15 +33,33 @@ class EpochReleaseTests(unittest.TestCase):
   self.config.write_text('http {}')
   with self.assertRaises(m.Denied):m.rotate_config(self.config,'gc123456789abc',apply=False)
  def test_apply_records_marker_after_verified_reload(self):
-  self.receipt('d'*32,['wp-content/plugins/a/a.php'])
+  self.receipt('d'*32,['wp-content/plugins/a/a.php']);inode=self.config.stat().st_ino
   def fake_run(cmd,**kwargs):
    out=''
    if 'grep' in cmd:out=__import__('re').search(r'\|gc[a-f0-9]{12}',self.config.read_text()).group(0)
    return type('R',(),{'returncode':0,'stdout':out,'stderr':''})()
   with patch.object(m.subprocess,'run',side_effect=fake_run):
-   r=self.run_process(True);self.assertEqual(r['results'][0]['action']['status'],'ROTATED_VERIFIED')
+   r=self.run_process(True);self.assertEqual(r['results'][0]['action']['status'],'ROTATED_VERIFIED');self.assertTrue(r['results'][0]['action']['inode_preserved']);self.assertEqual(self.config.stat().st_ino,inode)
    marker=next((self.state/'processed').glob('*.json'));d=json.loads(marker.read_text());self.assertEqual(d['receipt_sha256'],hashlib.sha256(next(self.receipts.glob('*.json')).read_bytes()).hexdigest())
    self.assertEqual(self.run_process(True)['processed'],0)
+ def test_nginx_test_failure_rolls_back_in_place(self):
+  self.receipt('1'*32,['wp-content/plugins/a/a.php']);before=self.config.read_bytes();inode=self.config.stat().st_ino
+  def fail_test(cmd,**kwargs):
+   if cmd[-1]=='-t':return type('R',(),{'returncode':1,'stdout':'','stderr':'invalid config'})()
+   return type('R',(),{'returncode':0,'stdout':'','stderr':''})()
+  with patch.object(m.subprocess,'run',side_effect=fail_test):
+   with self.assertRaisesRegex(m.Denied,'NGINX_CONFIG_TEST_FAILED'):self.run_process(True)
+  self.assertEqual(self.config.read_bytes(),before);self.assertEqual(self.config.stat().st_ino,inode)
+  self.assertEqual(list((self.state/'processed').glob('*.json')),[])
+ def test_nginx_readback_failure_rolls_back_in_place(self):
+  self.receipt('2'*32,['wp-content/plugins/a/a.php']);before=self.config.read_bytes();inode=self.config.stat().st_ino
+  def fail_readback(cmd,**kwargs):
+   if any('grep' in str(x) for x in cmd):return type('R',(),{'returncode':1,'stdout':'','stderr':''})()
+   return type('R',(),{'returncode':0,'stdout':'','stderr':''})()
+  with patch.object(m.subprocess,'run',side_effect=fail_readback):
+   with self.assertRaisesRegex(m.Denied,'NGINX_EPOCH_READBACK_FAILED'):self.run_process(True)
+  self.assertEqual(self.config.read_bytes(),before);self.assertEqual(self.config.stat().st_ino,inode)
+  self.assertEqual(list((self.state/'processed').glob('*.json')),[])
  def test_missing_or_tampered_plan_is_ignored(self):
   p=self.receipt('e'*32,['wp-content/plugins/a/a.php']);d=json.loads(p.read_text());(self.plans/(d['plan_sha256']+'.json')).write_text('{}')
   self.assertEqual(self.run_process()['processed'],0)

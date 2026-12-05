@@ -72,38 +72,62 @@ def rotate_config(path: Path, token: str, *, apply: bool) -> dict:
     text = old.decode("utf-8")
     if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
         raise Denied("GLOBAL_EPOCH_BLOCK_INVALID")
-    block = text[text.index(BEGIN):text.index(END) + len(END)]
-    if len(TOKEN.findall(block)) != 1:
+    block_start=text.index(BEGIN)
+    block = text[block_start:text.index(END) + len(END)]
+    matches=list(TOKEN.finditer(block))
+    if len(matches) != 1:
         raise Denied("GLOBAL_EPOCH_TOKEN_INVALID")
-    new_block = TOKEN.sub(lambda m: m.group(1) + "|" + token + m.group(2), block)
-    new = text.replace(block, new_block, 1).encode()
+    match=matches[0]
+    old_token=match.group(0)[len(match.group(1)):-len(match.group(2))]
+    new_token="|"+token
+    if len(old_token.encode()) != len(new_token.encode()):
+        raise Denied("GLOBAL_EPOCH_TOKEN_LENGTH_CHANGED")
+    token_offset=block_start+match.start()+len(match.group(1))
+    new = old[:token_offset] + new_token.encode() + old[token_offset+len(old_token):]
     if not apply:
         return {"status": "WOULD_ROTATE" if new != old else "ALREADY_CURRENT", "old_sha256": sha(old), "new_sha256": sha(new), "token": token}
     if new == old:
         return {"status": "ALREADY_CURRENT", "old_sha256": sha(old), "new_sha256": sha(new), "token": token}
-    fd, tmp = tempfile.mkstemp(prefix=".nginx-epoch-", dir=str(path.parent))
+    # The Nginx config is a single-file bind mount. Atomic rename on the host
+    # changes the host pathname inode but leaves the container pinned to the
+    # old mounted inode. Write only the fixed-length epoch token in-place.
+    fd=os.open(path,os.O_RDWR|os.O_NOFOLLOW)
     try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(new); f.flush(); os.fsync(f.fileno())
-        os.chmod(tmp, st.st_mode & 0o777); os.chown(tmp, st.st_uid, st.st_gid)
-        os.replace(tmp, path)
+        current=os.fstat(fd)
+        if (current.st_dev,current.st_ino,current.st_size,current.st_uid) != (st.st_dev,st.st_ino,st.st_size,st.st_uid):
+            raise Denied("NGINX_CONFIG_INODE_CHANGED_BEFORE_WRITE")
+        if os.pread(fd,len(old),0) != old:
+            raise Denied("NGINX_CONFIG_CONTENT_CHANGED_BEFORE_WRITE")
+        written=os.pwrite(fd,new_token.encode(),token_offset)
+        if written != len(new_token.encode()):
+            os.pwrite(fd,old_token.encode(),token_offset);os.fsync(fd)
+            raise Denied("NGINX_EPOCH_SHORT_WRITE")
+        os.fsync(fd)
+        if os.pread(fd,len(new),0) != new:
+            os.pwrite(fd,old_token.encode(),token_offset);os.fsync(fd)
+            raise Denied("NGINX_EPOCH_HOST_READBACK_FAILED")
+        def restore_old_token():
+            restored=os.pwrite(fd,old_token.encode(),token_offset)
+            os.fsync(fd)
+            if restored != len(old_token.encode()) or os.pread(fd,len(old),0) != old:
+                raise Denied("NGINX_EPOCH_ROLLBACK_UNVERIFIED")
         test = subprocess.run(["/usr/bin/docker", "exec", "nginx-wkgtkzta35wkkgouwt6ruljc", "nginx", "-t"], capture_output=True, text=True, timeout=20)
         if test.returncode:
-            path.write_bytes(old)
+            restore_old_token()
             raise Denied("NGINX_CONFIG_TEST_FAILED:" + test.stderr[-160:])
         reload = subprocess.run(["/usr/bin/docker", "exec", "nginx-wkgtkzta35wkkgouwt6ruljc", "nginx", "-s", "reload"], capture_output=True, text=True, timeout=20)
         if reload.returncode:
-            path.write_bytes(old)
+            restore_old_token()
             subprocess.run(["/usr/bin/docker", "exec", "nginx-wkgtkzta35wkkgouwt6ruljc", "nginx", "-s", "reload"], capture_output=True, timeout=20)
             raise Denied("NGINX_RELOAD_FAILED:" + reload.stderr[-160:])
         verify = subprocess.run(["/usr/bin/docker", "exec", "nginx-wkgtkzta35wkkgouwt6ruljc", "sh", "-lc", "nginx -T 2>&1 | grep -F -- " + token], capture_output=True, text=True, timeout=20)
         if verify.returncode:
-            path.write_bytes(old)
+            restore_old_token()
             subprocess.run(["/usr/bin/docker", "exec", "nginx-wkgtkzta35wkkgouwt6ruljc", "nginx", "-s", "reload"], capture_output=True, timeout=20)
             raise Denied("NGINX_EPOCH_READBACK_FAILED")
-        return {"status": "ROTATED_VERIFIED", "old_sha256": sha(old), "new_sha256": sha(new), "token": token}
+        return {"status": "ROTATED_VERIFIED", "old_sha256": sha(old), "new_sha256": sha(new), "token": token, "inode_preserved": True}
     finally:
-        Path(tmp).unlink(missing_ok=True)
+        os.close(fd)
 
 def process(receipts: Path, plans: Path, state: Path, config: Path, *, apply: bool) -> dict:
     for p in (receipts, plans, state):
