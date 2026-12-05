@@ -483,6 +483,31 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_streamed_backup_recovers_after_interrupted_first_attempt(self):
+        from unittest.mock import patch
+        original = release.iter_regular_base64_chunks
+        attempts = [0]
+        def fail_once(*args, **kwargs):
+            attempts[0] += 1
+            if attempts[0] == 1:
+                yield b'partial'
+                raise OSError('simulated backup interruption')
+            yield from original(*args, **kwargs)
+        with patch.object(release, 'iter_regular_base64_chunks',
+                          side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, 'simulated backup interruption'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+            prepared = release.prepare_backup(
+                self.plan, self.policy, self.receipts,
+                runtime_check=lambda p, c: None)
+        backup = release.load_backup(self.plan, self.receipts)
+        self.assertEqual(backup['plan_sha256'], self.plan['plan_sha256'])
+        self.assertEqual(prepared['backup_sha256'], release.digest(
+            release.backup_path(self.receipts, self.plan).read_bytes()))
+        self.assertEqual(attempts[0], 2)
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
     def test_streamed_backup_write_failure_leaves_no_partial_evidence(self):
         from unittest.mock import patch
         original = release.iter_regular_base64_chunks
