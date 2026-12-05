@@ -285,6 +285,21 @@ class CodeReleaseTests(unittest.TestCase):
         for target, before in original.items():
             self.assertEqual((self.site / target).read_bytes(), before)
 
+    def test_safe_regular_rejects_oversized_file(self):
+        candidate = self.receipts / 'oversized.bin'
+        candidate.write_bytes(b'abcdef')
+        with self.assertRaisesRegex(release.Denied, 'FILE_SIZE_LIMIT'):
+            release.safe_regular(candidate, max_size=5)
+        self.assertEqual(release.safe_regular(candidate, max_size=6), b'abcdef')
+
+    def test_safe_regular_rejects_symlink(self):
+        candidate = self.receipts / 'real.bin'
+        candidate.write_bytes(b'hello')
+        link = self.receipts / 'link.bin'
+        link.symlink_to(candidate)
+        with self.assertRaisesRegex(release.Denied, 'SYMLINK_PATH_DENIED'):
+            release.safe_regular(link)
+
     def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
         from unittest.mock import patch
         with patch.object(release, 'BACKUP_MAX_BYTES', 1024):

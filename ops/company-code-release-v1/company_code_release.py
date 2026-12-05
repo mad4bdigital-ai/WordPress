@@ -148,9 +148,22 @@ def profile_exact_release_files(plugin: str, profile: dict) -> set[str]:
 
 def safe_regular(path: Path, *, max_size: int = 4_000_000) -> bytes:
     no_link(path)
-    fail_if(not path.is_file(), "MISSING_REGULAR_FILE")
-    fail_if(path.stat().st_size > max_size, "FILE_SIZE_LIMIT")
-    return path.read_bytes()
+    # Open without following the leaf symlink, then validate the opened inode.
+    # Bounded reads prevent growth after stat() from bypassing memory limits.
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        opened = os.fstat(fd)
+        fail_if(not stat.S_ISREG(opened.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(opened.st_size > max_size, "FILE_SIZE_LIMIT")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            content = stream.read(max_size + 1)
+        fail_if(len(content) > max_size, "FILE_SIZE_LIMIT")
+        return content
+    finally:
+        os.close(fd)
 
 
 def trusted_config(path: Path) -> dict:
