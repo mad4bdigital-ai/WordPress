@@ -48,6 +48,9 @@ def install(source,destination):
         if not check.installed_readiness(stage,source)['ready']:
             raise InstallDenied('BUNDLE_STAGE_INTEGRITY_FAILED')
         stage_inode=stage.stat().st_ino
+        # Refuse a concurrent publisher creating the destination after precheck.
+        if destination.exists() or destination.is_symlink():
+            raise InstallDenied('BUNDLE_TARGET_APPEARED_DURING_STAGE')
         os.rename(stage,destination)
         stage=None
         installed_inode=stage_inode

@@ -35,3 +35,30 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                 with self.assertRaisesRegex(m.InstallDenied,'ROOT_ONLY'):
                     m.install(BASE,target)
             self.assertFalse(target.exists())
+
+    def test_post_install_integrity_failure_rolls_back_new_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            real=m.check.installed_readiness
+            def staged_then_corrupted(path,source):
+                if Path(path)==target:return {'ready':False}
+                return real(path,source)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m.check,'installed_readiness',side_effect=staged_then_corrupted):
+                with self.assertRaisesRegex(m.InstallDenied,'POST_INSTALL_MISMATCH'):
+                    m.install(BASE,target)
+            self.assertFalse(target.exists())
+            self.assertFalse(list(Path(td).glob('.registry-helpers-*')))
+
+    def test_concurrent_target_appearance_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            original=m.check.installed_readiness
+            def appear(path,source):
+                if Path(path)!=target and not target.exists():
+                    target.mkdir()
+                    (target/'owner.txt').write_text('other publisher')
+                return original(path,source)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m.check,'installed_readiness',side_effect=appear):
+                with self.assertRaisesRegex(m.InstallDenied,'TARGET_APPEARED_DURING_STAGE'):
+                    m.install(BASE,target)
+            self.assertEqual((target/'owner.txt').read_text(),'other publisher')
