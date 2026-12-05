@@ -32757,6 +32757,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing Elementor provider, MCP and execution controls apply to read-only layer baseline inspection and guarded native control writes.",
       "review_rationale": "Reviewed exact Elementor adapter source adding read-only page layer baseline inspection, explicit page language and viewport scope, expected layer stack and candidate digest parameters on widget mutation contracts, and native observed control storage reconciliation. Cross-site runtime and native settings comparison regressions exercise responsive aliases, unknown breakpoints, cache failure, unregistered writes and storage mismatch rejection."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-integrity.php",
+      "source_blob_sha": "09951bd1d6a8283f89f67fd38bacd2d52717e5d6",
+      "control_ids": [
+        "PLATFORM-01",
+        "GOVERNANCE-02",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php",
+        "tests/presentation-component-observation-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; production approval remains separate",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform presentation, governance and security controls cover request-local Elementor lifecycle tracing without authorizing page mutations.",
+      "review_rationale": "Exact presentation integrity source only adds a required Elementor runtime trace class to the native presentation bootstrap. The trace contract regression checks nested lifecycle, bounded evidence, ordering and URL privacy, while presentation component observation checks native source-to-DOM binding. No complete consumer coverage or live behavior certification is inferred."
     }
   ],
   "code_change_rules": {
