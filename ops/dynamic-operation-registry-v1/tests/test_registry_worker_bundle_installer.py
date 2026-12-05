@@ -261,3 +261,17 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                     m.install(BASE,target)
             self.assertFalse(target.exists())
             self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))
+
+    def test_parent_sync_failure_reports_uncertain_publication_without_retry(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td);target=parent/'integrations'
+            real=m._sync_directory
+            def sync(path):
+                if Path(path)==parent:raise OSError('disk sync failed')
+                return real(path)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m,'_sync_directory',side_effect=sync):
+                with self.assertRaisesRegex(m.InstallDenied,'PUBLISHED_DURABILITY_UNCERTAIN'):
+                    m.install(BASE,target)
+            self.assertTrue(target.exists())
+            self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
+            self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))

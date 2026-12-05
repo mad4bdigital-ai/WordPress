@@ -163,10 +163,9 @@ def _install_locked(source,destination,parent,expected):
             source_file=source/name
             fd=os.open(stage/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
             data=source_file.read_bytes()
-            if hashlib.sha256(data).hexdigest()!=expected[name]:
-                os.close(fd)
-                raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name)
             with os.fdopen(fd,'wb') as out:
+                if hashlib.sha256(data).hexdigest()!=expected[name]:
+                    raise InstallDenied('BUNDLE_SOURCE_CHANGED_DURING_STAGE:'+name)
                 out.write(data);out.flush();os.fsync(out.fileno())
         if not _matches_snapshot(stage,expected):
             raise InstallDenied('BUNDLE_STAGE_INTEGRITY_FAILED')
@@ -177,8 +176,13 @@ def _install_locked(source,destination,parent,expected):
             raise InstallDenied('BUNDLE_TARGET_APPEARED_DURING_STAGE')
         _publish_no_replace(stage,destination)
         stage=None
-        _sync_directory(parent)
         installed_inode=stage_inode
+        try:
+            _sync_directory(parent)
+        except OSError as exc:
+            # The rename may already be visible. Do not retry publication or
+            # claim a rollback: the outcome is uncertain until inspected.
+            raise InstallDenied('BUNDLE_PUBLISHED_DURABILITY_UNCERTAIN') from exc
         if not _matches_snapshot(destination,expected):
             if destination.is_dir() and not destination.is_symlink() and destination.stat().st_ino==installed_inode:
                 rollback=Path(tempfile.mkdtemp(prefix='.registry-helpers-rollback-',dir=parent))
