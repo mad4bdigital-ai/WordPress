@@ -32,7 +32,7 @@ class Native305NoUserGuardTests(unittest.TestCase):
                        'MAD4B_Original_Verified_WPCLI_Transport_V1::active(',
                        "($grant['target_host_id']??null)==='srv2030908'"):
             with self.subTest(clause=clause):
-                altered=source.replace(clause,'removed_protection(',1)
+                altered=source.replace(clause,'removed_protection(')
                 result=guard.evaluate(altered)
                 self.assertEqual(result['state'],'DENIED_REGRESSION')
                 self.assertIn('native_scope_ledger',result['missing_checks'])

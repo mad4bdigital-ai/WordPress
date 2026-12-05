@@ -116,6 +116,56 @@ class CodeReleaseTests(unittest.TestCase):
                                      validate_code=validator or (lambda p: None),
                                      preflight_code=preflight or (lambda p: None))
 
+    def test_target_specific_source_root_is_plan_bound_and_rechecked(self):
+        import copy
+        from unittest.mock import patch
+        alternate = Path(self.tmp.name) / "alternate-source"
+        (alternate / "ops" / "artifacts").mkdir(parents=True)
+        (alternate / "ops" / "artifacts" / "approved.php").write_text("<?php echo 'ALTERNATE';\n")
+        shell("git", "-C", str(alternate), "init", "-q")
+        shell("git", "-C", str(alternate), "-c", "user.name=Test",
+              "-c", "user.email=test@example.invalid", "add", ".")
+        shell("git", "-C", str(alternate), "-c", "user.name=Test",
+              "-c", "user.email=test@example.invalid", "commit", "-qm", "alternate source")
+        request = copy.deepcopy(self.request)
+        request["git_commit"] = shell("git", "-C", str(alternate), "rev-parse", "HEAD")
+        self.policy["targets"]["demo:staging"]["source_git_root"] = str(alternate)
+        # Test the binding contract without weakening production's root-owned
+        # source-root check for unprivileged CI temporary directories.
+        with patch.object(release, "bound_source_root",
+                          side_effect=lambda entry, policy: Path(
+                              entry.get("source_git_root", policy["source_git_root"])
+                          ).resolve()):
+            plan = release.make_plan(request, self.policy)
+            self.assertEqual(plan["git_root"], str(alternate.resolve()))
+            release.confirm_plan(plan, self.policy, expect_preimage=True)
+            self.policy["targets"]["demo:staging"]["source_git_root"] = str(self.repo)
+            with self.assertRaisesRegex(release.Denied, "PLAN_SCOPE_CHANGED"):
+                release.confirm_plan(plan, self.policy, expect_preimage=True)
+
+    def test_registered_release_catalog_reads_target_specific_source_root(self):
+        import json
+        from unittest.mock import patch
+        entry = {"allowed_targets": [],
+                 "release_catalog": "ops/company-code-release-v1/catalog/mad4b-release-components.json",
+                 "source_git_root": str(self.repo)}
+        component = {"id": "mad4b-demo",
+                     "files": ["wp-content/mu-plugins/mad4b-demo.php"]}
+        catalog = {"contract": "mad4b.company-release-components.v1",
+                   "components": [component]}
+        observed = []
+        def read_git(repo, commit, relative):
+            observed.append((Path(repo), relative))
+            self.assertEqual(relative, entry["release_catalog"])
+            return json.dumps(catalog).encode()
+        with patch.object(release, "git_bytes", side_effect=read_git), \
+             patch.object(release, "registered_component_files",
+                          return_value=["wp-content/mu-plugins/mad4b-demo.php"]):
+            targets = release.registered_release_targets(
+                self.policy, entry, self.commit, Path(self.repo))
+        self.assertIn("wp-content/mu-plugins/mad4b-demo.php", targets)
+        self.assertEqual(observed[0][0], self.repo)
+
     def test_original_receipt_guard_never_trusts_unprivileged_ci_uid(self):
         if os.geteuid() == 0:
             self.real_receipt_guard(self.policy, self.receipts)

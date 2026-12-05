@@ -253,7 +253,33 @@ def registered_component_files(component: dict) -> list[str]:
     return files
 
 
-def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[str]:
+def bound_source_root(entry: dict, policy: dict) -> Path:
+    """Resolve a target's immutable source repository, falling back globally.
+
+    A per-target override is configuration, not authority: it must be a
+    root-owned, non-writable Git worktree whose exact commit is later pinned
+    into the plan. Canonical central-source mode remains single-root only.
+    """
+    configured = entry.get("source_git_root", policy.get("source_git_root"))
+    fail_if(not isinstance(configured, str) or not configured.startswith("/"),
+            "TARGET_SOURCE_GIT_ROOT_INVALID")
+    path = Path(configured)
+    no_link(path)
+    info = path.stat()
+    fail_if(not path.is_dir() or info.st_uid != 0 or info.st_mode & 0o022,
+            "TARGET_SOURCE_GIT_ROOT_NOT_TRUSTED")
+    resolved = path.resolve(strict=True)
+    actual = Path(run(["git", "-C", str(resolved), "rev-parse", "--show-toplevel"],
+                      timeout=15).decode().strip()).resolve()
+    fail_if(actual != resolved, "TARGET_SOURCE_GIT_ROOT_NOT_REPOSITORY_ROOT")
+    if policy.get("source_identity_mode") is not None:
+        fail_if(resolved != Path(policy["source_git_root"]).resolve(),
+                "TARGET_SOURCE_ROOT_CONFLICTS_WITH_CENTRAL_SOURCE_IDENTITY")
+    return resolved
+
+
+def registered_release_targets(policy: dict, entry: dict, commit: str,
+                               source_repo: Path | None = None) -> set[str]:
     """Resolve per-company deployable modules from a Git-committed catalog.
 
     Merely being under mu-plugins is not authority: each target must be explicitly
@@ -270,7 +296,8 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
     fail_if(not isinstance(catalog_path, str) or
             catalog_path != "ops/company-code-release-v1/catalog/mad4b-release-components.json",
             "RELEASE_CATALOG_NOT_CANONICAL")
-    catalog = json.loads(git_bytes(Path(policy["source_git_root"]), commit, catalog_path))
+    source_repo = source_repo or bound_source_root(entry, policy)
+    catalog = json.loads(git_bytes(source_repo, commit, catalog_path))
     fail_if(not isinstance(catalog, dict) or
             catalog.get("contract") != "mad4b.company-release-components.v1" or
             sorted(catalog) != ["components", "contract"],
@@ -352,7 +379,7 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
                                    "/mad4b-portability.json")
                     try:
                         profile=json.loads(git_bytes(
-                            Path(policy["source_git_root"]), commit, manifest_path))
+                            source_repo, commit, manifest_path))
                     except (ValueError, TypeError) as exc:
                         raise Denied("PORTABLE_PLUGIN_PROFILE_INVALID") from exc
                     fail_if(not isinstance(profile,dict) or
@@ -724,14 +751,15 @@ def canonical_source_module(name):
         modules[module_name]=module
     return modules[name]
 
-def current_plan_source(spec,policy):
+def current_plan_source(spec,policy,entry):
     if policy.get("source_identity_mode") is None:return None
     fail_if(policy.get("source_identity_mode")!=SOURCE_IDENTITY_MODE,"SOURCE_IDENTITY_MODE_INVALID")
+    source_repo=bound_source_root(entry,policy)
     observation=canonical_source_module("central_source_identity").observe()
-    fail_if(observation.get("authorizing") is not False or observation.get("repository_path")!=policy.get("source_git_root") or observation.get("resolved_commit")!=spec.get("git_commit"),"CENTRAL_SOURCE_SELECTION_MISMATCH")
+    fail_if(observation.get("authorizing") is not False or observation.get("repository_path")!=str(source_repo) or observation.get("resolved_commit")!=spec.get("git_commit"),"CENTRAL_SOURCE_SELECTION_MISMATCH")
     return {k:observation[k] for k in ("repository_id","source_site_uuid","integration_ref","resolved_commit","git_tree_oid","source_manifest_sha256","source_generation")}
 
-def verify_plan_source(plan,policy):
+def verify_plan_source(plan,policy,entry):
     if policy.get("source_identity_mode") is None:
         fail_if("source_identity" in plan,"CANONICAL_SOURCE_POLICY_REQUIRED")
         return
@@ -743,7 +771,8 @@ def verify_plan_source(plan,policy):
     fail_if(not isinstance(identity,dict),"HISTORICAL_PLAN_REQUIRES_ORIGINAL_MIGRATION")
     reader=canonical_source_module("canonical_source_read")
     repo=reader.repository()
-    fail_if(str(repo)!=policy["source_git_root"] or str(repo)!=plan.get("git_root"),"CANONICAL_REPOSITORY_MISMATCH")
+    expected_repo=bound_source_root(entry,policy)
+    fail_if(str(repo)!=str(expected_repo) or str(repo)!=plan.get("git_root"),"CANONICAL_REPOSITORY_MISMATCH")
     fail_if(identity.get("repository_id")!=policy.get("canonical_repository_id") or identity.get("source_site_uuid")!=policy.get("canonical_source_site_uuid") or identity.get("resolved_commit")!=plan.get("git_commit"),"CANONICAL_SOURCE_IDENTITY_MISMATCH")
     fail_if(reader.git(repo,"rev-parse",plan["git_commit"]+"^{tree}").decode().strip()!=identity.get("git_tree_oid"),"CANONICAL_SOURCE_TREE_MISMATCH")
     for row in plan["files"]:
@@ -755,15 +784,15 @@ def make_plan(spec: dict, policy: dict) -> dict:
     company, env = spec.get("company"), spec.get("environment")
     entry = target_binding(policy, company, env)
     fail_if(spec.get("site_uuid") != entry["site_uuid"], "SITE_UUID_DRIFT")
-    selected_identity = current_plan_source(spec,policy)
-    repo = Path(policy["source_git_root"])
+    repo = bound_source_root(entry, policy)
+    selected_identity = current_plan_source(spec,policy,entry)
     root = Path(entry["root"])
     fail_if(not root.is_dir() or not repo.is_dir(), "ROOT_NOT_AVAILABLE")
     no_link(root)
     files = spec.get("files")
     fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24,
             "INVALID_RELEASE_FILE_COUNT")
-    allowlist = registered_release_targets(policy, entry, spec["git_commit"])
+    allowlist = registered_release_targets(policy, entry, spec["git_commit"], repo)
     checks = spec.get("acceptance_checks", ["wp_boot"])
     fail_if(not isinstance(checks, list) or len(checks) < 1 or
             len(checks) > len(ALLOWED_ACCEPTANCE_CHECKS) or
@@ -848,13 +877,14 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
     stored.pop("changed_count", None)
     fail_if(digest(canonical(stored)) != plan.get("plan_sha256"),
             "PLAN_TAMPERED")
-    verify_plan_source(plan,policy)
     entry = target_binding(policy, plan["company"], plan["environment"])
+    verify_plan_source(plan,policy,entry)
+    expected_source_root = bound_source_root(entry, policy)
     fail_if(entry["site_uuid"] != plan.get("site_uuid") or
             entry["origin"] != plan.get("origin") or
             entry["container"] != plan.get("container") or
             str(Path(entry["root"]).resolve()) != plan.get("target_root") or
-            str(Path(policy["source_git_root"]).resolve()) != plan.get("git_root"),
+            str(expected_source_root) != plan.get("git_root"),
             "PLAN_SCOPE_CHANGED")
     catalog_at_plan = plan.get("release_catalog")
     # Plans signed before catalog enrollment remain limited to the explicit
@@ -864,7 +894,7 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
     else:
         fail_if(catalog_at_plan != entry.get("release_catalog"),
                 "RELEASE_CATALOG_BINDING_DRIFT")
-        allowlist = registered_release_targets(policy, entry, plan["git_commit"])
+        allowlist = registered_release_targets(policy, entry, plan["git_commit"], expected_source_root)
     if "capability_acceptance" in plan:
         expected_acceptance = capability_checks.snapshot(
             plan["files"], policy, Path(plan["git_root"]),
@@ -2041,7 +2071,8 @@ def release_admission_doctor(
                                          plan["company"], plan["environment"])
                 state["host_policy_installed_and_pinned"] = (
                     binding["site_uuid"] == plan.get("site_uuid") and
-                    binding["root"] == plan.get("target_root")
+                    binding["root"] == plan.get("target_root") and
+                    str(bound_source_root(binding, live_policy)) == plan.get("git_root")
                 )
         except (Denied, OSError, KeyError, ValueError):
             pass

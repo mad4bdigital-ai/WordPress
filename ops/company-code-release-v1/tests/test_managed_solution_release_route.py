@@ -40,7 +40,19 @@ class NativeSolutionTransaction(unittest.TestCase):
         self.source=catalog['solutions']['jetsearch.ajax-search-context']['native_release_source']
         self.rel='ops/company-code-release-v1/catalog/mad4b-release-components.json'
         self.profile='wp-content/plugins/mad4b-platform/mad4b-portability.json'
-        for path in (self.rel,self.profile,'wp-content/plugins/mad4b-commerce/mad4b-portability.json',self.source):
+        catalog_source=BASE/self.rel
+        catalog_data=json.loads(catalog_source.read_text())
+        source_paths={self.rel,self.profile,
+                      'wp-content/plugins/mad4b-commerce/mad4b-portability.json',self.source}
+        # The committed catalog validates every portable plugin profile, not
+        # only the component selected for this fixture transaction.
+        for component in catalog_data.get('components',[]):
+            for item in component.get('files',[]):
+                parts=item.split('/')
+                if len(parts)>3 and parts[:2]==['wp-content','plugins']:
+                    profile=f'wp-content/plugins/{parts[2]}/mad4b-portability.json'
+                    if (BASE/profile).is_file(): source_paths.add(profile)
+        for path in sorted(source_paths):
             dest=self.f.repo/path
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(BASE/path,dest)
