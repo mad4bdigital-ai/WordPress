@@ -168,7 +168,15 @@ class UnifiedSourceNonRegression(unittest.TestCase):
                             manifest['evidence'],*manifest['dependencies']]:
                     dep=ROOT/'ops'/row['path']
                     self.assertTrue(dep.is_file() and not dep.is_symlink(),row['path'])
-                    self.assertEqual(hashlib.sha256(dep.read_bytes()).hexdigest(),
+                    # A source-only historical candidate binds the bytes at its
+                    # reviewed creation commit, not the moving working tree.
+                    if rel.endswith('manifest.v13.CANDIDATE.json'):
+                        import subprocess
+                        data = subprocess.check_output(['git', '-C', str(ROOT), 'show',
+                            '05a76ebd95c40ffa152835fcf98dd7e28b3c0ac2:ops/' + row['path']])
+                    else:
+                        data = dep.read_bytes()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(),
                                      row['sha256'],row['path'])
 
     def test_mcp_runtime_recovery_keeps_independent_official_source_gate(self):

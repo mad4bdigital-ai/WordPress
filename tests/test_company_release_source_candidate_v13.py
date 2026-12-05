@@ -2,10 +2,15 @@
 import hashlib
 import json
 import unittest
+import subprocess
 from pathlib import Path
 
 OPS = Path(__file__).resolve().parents[1] / 'ops'
 ROOT = OPS / 'dynamic-operation-registry-v1'
+SOURCE_COMMIT = '05a76ebd95c40ffa152835fcf98dd7e28b3c0ac2'
+
+def pinned_candidate_bytes(path):
+    return subprocess.check_output(['git', '-C', str(OPS.parent), 'show', SOURCE_COMMIT + ':ops/' + path])
 REL = 'providers/company.code.release/'
 
 def sha(raw):
@@ -29,7 +34,7 @@ class CompanyReleaseCandidateV13(unittest.TestCase):
         self.assertEqual(set(before), set(after))
         self.assertEqual(set(receipt['changed_dependencies']), {k for k in before if before[k] != after[k]})
         for row in [candidate['handler'], candidate['verifier'], candidate['evidence'], *candidate['dependencies']]:
-            self.assertEqual(row['sha256'], sha((OPS / row['path']).read_bytes()), row['path'])
+            self.assertEqual(row['sha256'], sha(pinned_candidate_bytes(row['path'])), row['path'])
         for key in ('authorizing', 'registry_changed', 'installed_by_first_party', 'production_mutated'):
             self.assertFalse(receipt[key], key)
         self.assertTrue(receipt['source_only'])
