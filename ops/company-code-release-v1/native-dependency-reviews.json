@@ -178,5 +178,12 @@
     "tests": [
       "tests/supplier-document-trust-registry-runtime.php"
     ]
+  },
+  "0ee8f5f63e4d669c8d7cd29b20e636a956b9094309a9a0eb4942b0c1093749c0": {
+    "scope": "shared_runtime",
+    "reason": "Signed executor CAS binds the before and after image, durable cache intent evidence and local precommit evidence to the transaction. Offline regression verifies replay fencing, stale before-image rejection, cache intent persistence and uncertain commit reconciliation without claiming Original313 authority or touching a real site.",
+    "tests": [
+      "tests/company-executor-time-cas-offline.php"
+    ]
   }
 }
