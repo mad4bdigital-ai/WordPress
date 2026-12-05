@@ -210,6 +210,7 @@ def probe(policy, company='tours-central', environment='staging', runner=subproc
                     return result
                 checks.append(json.loads(call.stdout))
             result['provider_route'] = 'registered_coolify_docker'
+            result['container_discovered_by'] = 'coolify_resource_identity'
         else:
             provider = ssh_provider_loader(host)
             if not _verify_ssh_identity(provider, binding, actor):
@@ -221,6 +222,9 @@ def probe(policy, company='tours-central', environment='staging', runner=subproc
             ]
             result['provider_route'] = 'registered_pinned_ssh'
     except (OSError, subprocess.TimeoutExpired, TimeoutError):
+        result['state'] = 'WORDPRESS_QUEUE_PROBE_UNAVAILABLE'
+        return result
+    except json.JSONDecodeError:
         result['state'] = 'WORDPRESS_QUEUE_PROBE_UNAVAILABLE'
         return result
     except (ValueError, TypeError, KeyError, RuntimeError):
