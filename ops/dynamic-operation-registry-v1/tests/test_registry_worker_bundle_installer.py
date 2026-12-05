@@ -213,3 +213,28 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))
             self.assertFalse(list(parent.glob('.registry-helpers-rollback-*')))
+
+    def test_install_lock_rejects_hardlinked_inode(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td);parent.chmod(0o700)
+            lock=parent/'.registry-helpers-install.lock'
+            lock.write_text('');lock.chmod(0o600)
+            (parent/'other-link').hardlink_to(lock)
+            with self.assertRaisesRegex(m.InstallDenied,'LOCK_UNTRUSTED'):
+                with m._installation_fence(parent):pass
+
+    def test_install_lock_rejects_parent_namespace_replacement(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td)/'parent';parent.mkdir(mode=0o700)
+            original_stat=m.os.stat
+            def swapped(path,*args,**kwargs):
+                if Path(path)==parent and kwargs.get('follow_symlinks') is False:
+                    info=original_stat(path,*args,**kwargs)
+                    class Changed:
+                        st_dev=info.st_dev
+                        st_ino=info.st_ino+1
+                    return Changed()
+                return original_stat(path,*args,**kwargs)
+            with patch.object(m.os,'stat',side_effect=swapped):
+                with self.assertRaisesRegex(m.InstallDenied,'LOCK_NAMESPACE_CHANGED'):
+                    with m._installation_fence(parent):pass

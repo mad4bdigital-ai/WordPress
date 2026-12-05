@@ -56,17 +56,34 @@ def _matches_snapshot(directory,expected):
 
 @contextlib.contextmanager
 def _installation_fence(parent):
-    """Serialize cooperating helper publishers without touching Registry swap lock."""
-    lock=parent/'.registry-helpers-install.lock'
-    fd=os.open(lock,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    """Pin lock and parent inode to avoid namespace replacement after locking."""
+    parent_fd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
     try:
-        info=os.fstat(fd)
-        if info.st_uid!=0 or info.st_mode&0o077 or not stat.S_ISREG(info.st_mode):
-            raise InstallDenied('BUNDLE_INSTALL_LOCK_UNTRUSTED')
-        fcntl.flock(fd,fcntl.LOCK_EX)
-        yield
+        parent_info=os.fstat(parent_fd)
+        if parent_info.st_uid!=0 or parent_info.st_mode&0o022:
+            raise InstallDenied('BUNDLE_INSTALL_PARENT_UNTRUSTED')
+        lock_name='.registry-helpers-install.lock'
+        fd=os.open(lock_name,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,
+                   0o600,dir_fd=parent_fd)
+        try:
+            info=os.fstat(fd)
+            if (info.st_uid!=0 or info.st_mode&0o077 or not stat.S_ISREG(info.st_mode)
+                or info.st_nlink!=1):
+                raise InstallDenied('BUNDLE_INSTALL_LOCK_UNTRUSTED')
+            fcntl.flock(fd,fcntl.LOCK_EX)
+            try:
+                named_parent=os.stat(parent,follow_symlinks=False)
+                named=os.stat(lock_name,dir_fd=parent_fd,follow_symlinks=False)
+                if ((named_parent.st_dev,named_parent.st_ino)!=(parent_info.st_dev,parent_info.st_ino)
+                    or (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino)):
+                    raise InstallDenied('BUNDLE_INSTALL_LOCK_NAMESPACE_CHANGED')
+                yield
+            finally:
+                fcntl.flock(fd,fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
     finally:
-        os.close(fd)
+        os.close(parent_fd)
 
 def _trust_key_ready(path):
     """Match the exchange verifier: pinned raw 32-byte Ed25519 key, no links."""
