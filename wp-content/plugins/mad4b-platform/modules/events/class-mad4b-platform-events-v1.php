@@ -519,3 +519,29 @@ final class MAD4B_Platform_Event_Schema_Executor_V1 {
  }
 }
 
+
+/** Discovery only until the original authority executor is bound and qualified. */
+final class MAD4B_Platform_Event_Native_Operation_V1 {
+ public static function register($registry):void {
+  if($registry!=='MAD4B_Original_Native_Operation_Providers_V1')return;
+  $registry::register([
+   'operation'=>'event.storage.provision',
+   'provider'=>'mad4b_platform_events',
+   'authority_family'=>'certified_operation',
+   'target_scope'=>'wordpress',
+   'command_format'=>'event.storage.plan.v1',
+   'evidence_contract'=>'mad4b.event.storage.readiness.v1',
+   'readback'=>[self::class,'readback']]);
+ }
+ public static function readback():array {
+  $storage=MAD4B_Platform_Event_Storage_Discovery_V1::discover();
+  return ['contract'=>'mad4b.event.storage.readiness.v1',
+   'operation'=>'event.storage.provision','provider'=>'mad4b_platform_events',
+   'authority_family'=>'certified_operation','provider_ready'=>false,
+   'state'=>'EVENT_STORAGE_EXECUTOR_AUTHORITY_NOT_QUALIFIED',
+   'storage_discovery_available'=>is_array($storage),
+   'storage_count'=>is_array($storage)?count($storage):0,
+   'execution_authorized'=>false];
+ }
+}
+add_action('mad4b_original_native_operation_providers_register',[MAD4B_Platform_Event_Native_Operation_V1::class,'register']);
