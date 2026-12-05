@@ -1065,7 +1065,8 @@ def transaction_workspace(plan: dict, receipt_dir: Path) -> Path:
 def atomic_write(path: Path, data: bytes | Iterable[bytes], mode: int = 0o644,
                  *, preserve_existing_mode: bool = False,
                  workspace: Path | None = None,
-                 transaction_nonce: str | None = None) -> None:
+                 transaction_nonce: str | None = None,
+                 exclusive_create: bool = False) -> None:
     """Atomic replacement without silently changing tenant file ownership.
 
     Existing company-owned plugin files often belong to www-data, while the
@@ -1108,7 +1109,13 @@ def atomic_write(path: Path, data: bytes | Iterable[bytes], mode: int = 0o644,
                 stream.write(chunk)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(name, path)
+        if exclusive_create:
+            try:
+                os.link(name, path, follow_symlinks=False)
+            except FileExistsError as exc:
+                raise Denied("ATOMIC_TARGET_ALREADY_EXISTS") from exc
+        else:
+            os.replace(name, path)
         fsync_parent_directory(path)
         if stage != path.parent:
             fsync_parent_directory(Path(name))
@@ -1461,7 +1468,7 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                 stored_sha != backup_hasher.hexdigest(),
                 "PREPARED_BACKUP_MISMATCH")
     else:
-        atomic_write(path, checked_chunks(), 0o600)
+        atomic_write(path, checked_chunks(), 0o600, exclusive_create=True)
     return {"contract": RECEIPT_CONTRACT, "state": "PREPARED",
             "plan_sha256": plan["plan_sha256"],
             "backup_sha256": backup_hasher.hexdigest(),

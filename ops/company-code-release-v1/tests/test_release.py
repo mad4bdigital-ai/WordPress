@@ -576,6 +576,21 @@ class CodeReleaseTests(unittest.TestCase):
                                         'BACKUP_READ_CONCURRENT_DRIFT'):
                 release.load_backup(self.plan, self.receipts)
 
+    def test_backup_exclusive_publish_never_overwrites_concurrent_evidence(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original_link = release.os.link
+        def competitor(source, destination, **kwargs):
+            path.write_bytes(b'concurrent backup evidence')
+            return original_link(source, destination, **kwargs)
+        with patch.object(release.os, 'link', side_effect=competitor):
+            with self.assertRaisesRegex(release.Denied,
+                                        'ATOMIC_TARGET_ALREADY_EXISTS'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
     def test_streamed_backup_recovers_after_interrupted_first_attempt(self):
         from unittest.mock import patch
         original = release.iter_regular_base64_chunks
