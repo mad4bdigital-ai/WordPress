@@ -302,12 +302,32 @@ class CodeReleaseTests(unittest.TestCase):
 
     def test_journal_capacity_preflight_rejects_before_backup(self):
         from unittest.mock import patch
-        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', 2048):
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', 128):
             with self.assertRaisesRegex(release.Denied, 'RELEASE_JOURNAL_CAPACITY_EXCEEDED'):
                 self.authorized_apply()
         self.assertIn('OLD', self.target.read_text())
         self.assertFalse(list(self.receipts.glob('*.backup.json')))
         self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
+    def test_journal_preflight_uses_exact_identity_size(self):
+        from unittest.mock import patch
+        plan = {"plan_sha256": "a" * 64, "company": "company-long-name",
+                "environment": "staging", "site_uuid": "site-identity",
+                "files": [{"target": "plugins/example.php"}]}
+        nonce = "b" * 32
+        intent = {"contract": "mad4b.company-code-release.intent.v1",
+                  "state": "APPLY_STARTED", "plan_sha256": plan["plan_sha256"],
+                  "company": plan["company"], "environment": plan["environment"],
+                  "site_uuid": plan["site_uuid"], "nonce": nonce,
+                  "backup_sha256": "f" * 64,
+                  "files": ["plugins/example.php"],
+                  "at": "9999-12-31T23:59:59.999999+00:00"}
+        exact = len(release.canonical(intent)) + 1
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', exact):
+            release.preflight_release_journal_capacity(plan, nonce)
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', exact - 1):
+            with self.assertRaisesRegex(release.Denied, 'RELEASE_JOURNAL_CAPACITY_EXCEEDED'):
+                release.preflight_release_journal_capacity(plan, nonce)
 
     def test_intent_writer_rejects_unreadable_journal(self):
         from unittest.mock import patch

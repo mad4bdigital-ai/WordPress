@@ -1416,14 +1416,22 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
 RELEASE_JOURNAL_MAX_BYTES = 2_000_000
 
 
-def preflight_release_journal_capacity(plan: dict) -> None:
-    """Reject unjournalable releases before creating durable backup evidence.
+def preflight_release_journal_capacity(plan: dict, nonce: str) -> None:
+    """Size a complete prospective intent before preparing recovery evidence.
 
-    Allow 2048 bytes for identity, hashes, nonce and timestamps in addition
-    to the exact serialized target list. The final writer still checks bytes.
+    A fixed overhead estimate can reject a valid release or underestimate a
+    long identity. Use the same canonical encoder as the durable writer.
     """
-    targets = [row["target"] for row in plan["files"]]
-    fail_if(len(canonical(targets)) + 2048 > RELEASE_JOURNAL_MAX_BYTES,
+    intent = {
+        "contract": "mad4b.company-code-release.intent.v1",
+        "state": "APPLY_STARTED", "plan_sha256": plan["plan_sha256"],
+        "company": plan["company"], "environment": plan["environment"],
+        "site_uuid": plan["site_uuid"], "nonce": nonce,
+        "backup_sha256": "f" * 64,
+        "files": [row["target"] for row in plan["files"]],
+        "at": "9999-12-31T23:59:59.999999+00:00",
+    }
+    fail_if(len(canonical(intent)) + 1 > RELEASE_JOURNAL_MAX_BYTES,
             "RELEASE_JOURNAL_CAPACITY_EXCEEDED")
 
 
@@ -1722,7 +1730,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                 "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
         confirm_plan(plan, policy, expect_preimage=True)
         runtime_check(plan, policy)
-        preflight_release_journal_capacity(plan)
+        preflight_release_journal_capacity(plan, grant["nonce"])
         prepared = prepare_backup(plan, policy, receipt_dir,
                                   runtime_check=runtime_check)
         backup = load_backup(plan, receipt_dir)
