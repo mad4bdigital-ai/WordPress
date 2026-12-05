@@ -454,6 +454,15 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'BACKUP_TARGET_NOT_REGULAR'):
             release.preflight_backup_capacity(plan, self.receipts)
 
+    def test_backup_reader_rejects_nonfinite_json_numbers(self):
+        path = release.backup_path(self.receipts, self.plan)
+        for number in ('NaN', 'Infinity', '-Infinity'):
+            with self.subTest(number=number):
+                path.write_text('{"unexpected":' + number + '}')
+                with self.assertRaisesRegex(release.Denied,
+                                            'BACKUP_JSON_NONFINITE_NUMBER'):
+                    release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_rejects_duplicate_json_keys(self):
         path = release.backup_path(self.receipts, self.plan)
         payload = ('{"contract":"mad4b.company-code-release.backup.v1",'

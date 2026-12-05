@@ -1403,8 +1403,13 @@ def load_backup(plan: dict, receipt_dir: Path) -> dict:
             result[key] = value
         return result
 
+    def reject_nonfinite_json_number(value: str) -> None:
+        raise Denied("BACKUP_JSON_NONFINITE_NUMBER")
+
     try:
-        backup = json.loads(contents, object_pairs_hook=reject_duplicate_json_keys)
+        backup = json.loads(contents,
+                            object_pairs_hook=reject_duplicate_json_keys,
+                            parse_constant=reject_nonfinite_json_number)
     except (ValueError, UnicodeDecodeError) as exc:
         raise Denied("BACKUP_JSON_INVALID") from exc
     fail_if(not isinstance(backup, dict), "BACKUP_JSON_INVALID")
