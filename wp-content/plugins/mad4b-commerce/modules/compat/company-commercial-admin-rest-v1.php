@@ -206,6 +206,19 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
    $identity['original_language']=$sourceLanguages[$identity['canonical_post_id']]??null;
   return $identity;
  }
+ /** Site-local subject reference; not a cross-site business identifier or write grant. */
+ public static function commercial_subject_identity(int $postId){
+  $type=get_post_type($postId);
+  if(!is_string($type)||$type==='')return new WP_Error('mad4b_commercial_subject_missing','Commercial subject unavailable.');
+  $identity=self::translation_identity($postId);
+  $canonical=$identity['canonical_post_id']??null;
+  if(!is_int($canonical)||$canonical<1||get_post_type($canonical)!==$type)
+   return new WP_Error('mad4b_commercial_subject_unresolved','Canonical commercial subject unresolved.');
+  return ['contract'=>'mad4b.commercial.subject.v1','scope'=>'site_local',
+   'entity_type'=>$type,'canonical_post_id'=>$canonical,
+   'subject_id'=>'post:'.$type.':'.$canonical,
+   'translation_identity'=>$identity];
+ }
  public static function decision(WP_REST_Request $request) {
   if(!self::permission())
    return new WP_Error('mad4b_pricing_permission_denied','Pricing management permission required',['status'=>403]);
