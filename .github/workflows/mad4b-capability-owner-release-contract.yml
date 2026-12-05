@@ -75,11 +75,16 @@ jobs:
             -p test_release.py -v
       - name: Original 313 hermetic grant and readback contracts
         run: |
-          for spec in test_original_313_contract.py test_original_313_independent_readback.py test_original_313_full_cycle.py; do
+          for spec in test_original_313_contract.py test_original_313_independent_readback.py; do
             python -m unittest discover \
               -s ops/company-code-release-v1/tests \
               -p "$spec" -v
           done
+          # Full-cycle fixture validates root-owned source repositories; keep
+          # the production UID=0 policy and run this hermetic suite as root.
+          sudo "$(command -v python)" -m unittest discover \
+            -s ops/company-code-release-v1/tests \
+            -p test_original_313_full_cycle.py -v
       - name: Native WordPress owner-hook observer contract (PHP)
         run: |
           php -l ops/company-code-release-v1/runtime_owner_observer.php
