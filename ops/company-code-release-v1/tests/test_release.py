@@ -483,6 +483,28 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_backup_reader_accepts_short_reads_without_false_drift(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        original = os.fdopen
+        class ShortReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                return self.source.read(min(count, 7))
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return ShortReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            backup = release.load_backup(self.plan, self.receipts)
+        self.assertEqual(backup['plan_sha256'], self.plan['plan_sha256'])
+
     def test_backup_reader_rejects_concurrent_in_place_rewrite(self):
         from unittest.mock import patch
         release.prepare_backup(self.plan, self.policy, self.receipts,
@@ -492,6 +514,7 @@ class CodeReleaseTests(unittest.TestCase):
         class MutatingReader:
             def __init__(self, source):
                 self.source = source
+                self.mutated = False
             def __enter__(self):
                 self.source.__enter__()
                 return self
@@ -499,8 +522,10 @@ class CodeReleaseTests(unittest.TestCase):
                 return self.source.__exit__(*args)
             def read(self, count):
                 contents = self.source.read(count)
-                with open(path, 'ab') as out:
-                    out.write(b' ')
+                if not self.mutated:
+                    self.mutated = True
+                    with open(path, 'ab') as out:
+                        out.write(b' ')
                 return contents
         def fdopen(fd, mode, *args, **kwargs):
             source = original(fd, mode, *args, **kwargs)

@@ -1526,17 +1526,24 @@ def read_stable_backup_json(path: Path) -> bytes:
         before = os.fstat(fd)
         fail_if(not stat.S_ISREG(before.st_mode), "MISSING_REGULAR_FILE")
         fail_if(before.st_size > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
+        chunks = []
+        total = 0
         with os.fdopen(fd, "rb", closefd=False) as source:
-            contents = source.read(BACKUP_MAX_BYTES + 1)
+            while True:
+                chunk = source.read(min(1_048_576, BACKUP_MAX_BYTES - total + 1))
+                if not chunk:
+                    break
+                total += len(chunk)
+                fail_if(total > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
+                chunks.append(chunk)
         after = os.fstat(fd)
-        fail_if(len(contents) > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
-        fail_if(len(contents) != before.st_size or
+        fail_if(total != before.st_size or
                 (before.st_dev, before.st_ino, before.st_size,
                  before.st_mtime_ns, before.st_ctime_ns) !=
                 (after.st_dev, after.st_ino, after.st_size,
                  after.st_mtime_ns, after.st_ctime_ns),
                 "BACKUP_READ_CONCURRENT_DRIFT")
-        return contents
+        return b"".join(chunks)
     finally:
         os.close(fd)
 
