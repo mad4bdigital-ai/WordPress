@@ -1749,6 +1749,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
     verify_grant(plan, policy, grant, "apply")
     assert_pinned_receipt_directory(policy, receipt_dir)
     lock = receipt_dir / ".company-code-release.lock"
+    no_link(lock)
     with open(lock, "a+") as lockfile:
         fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
@@ -1963,7 +1964,9 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
     """Separate signed Broker rollback. Reject a conflicting live edit."""
     verify_grant(plan, policy, grant, "rollback")
     assert_pinned_receipt_directory(policy, receipt_dir)
-    with open(receipt_dir / ".company-code-release.lock", "a+") as lockfile:
+    lock = receipt_dir / ".company-code-release.lock"
+    no_link(lock)
+    with open(lock, "a+") as lockfile:
         fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
         intent_path = rollback_intent_path(receipt_dir, grant["nonce"])

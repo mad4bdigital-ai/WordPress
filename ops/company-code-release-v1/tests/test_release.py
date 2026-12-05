@@ -1940,6 +1940,21 @@ class CodeReleaseTests(unittest.TestCase):
                                     "BROKER_GRANT_NOT_BOUND_TO_RELEASE"):
             release.verify_grant(prod, self.policy, signed_staging, "apply")
 
+    def test_signed_apply_and_rollback_reject_symlink_release_lock(self):
+        lock = self.receipts / ".company-code-release.lock"
+        lock.unlink(missing_ok=True)
+        destination = self.receipts / "sentinel"
+        destination.write_text("SAFE")
+        lock.symlink_to(destination)
+        with self.assertRaisesRegex(release.Denied, "SYMLINK_PATH_DENIED"):
+            self.authorized_apply()
+        with self.assertRaisesRegex(release.Denied, "SYMLINK_PATH_DENIED"):
+            release.rollback_release(
+                self.plan, self.policy, self.grant("rollback"), self.receipts,
+                runtime_check=lambda plan, policy: None)
+        self.assertEqual(destination.read_text(), "SAFE")
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_separate_signed_rollback_restores_original(self):
         result = self.authorized_apply()
         self.assertEqual(result["state"], "APPLIED_VERIFIED")
