@@ -79,12 +79,27 @@ def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLE
         raise RuntimeError('REGISTRY_CANDIDATE_PATH_UNTRUSTED')
     if not candidate.is_dir() or not (candidate/'index.json').is_file():
         raise RuntimeError('REGISTRY_CANDIDATE_NOT_STAGED')
+    # The candidate must be a root-owned private generation. A writable
+    # parent would permit renaming it after verification but before exchange.
+    parent=candidate.parent.lstat()
+    candidate_info=candidate.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022
+        or not stat.S_ISDIR(candidate_info.st_mode) or candidate_info.st_uid!=0
+        or candidate_info.st_mode&0o077):
+        raise RuntimeError('REGISTRY_CANDIDATE_DIRECTORY_UNTRUSTED')
     policy=_load('registry_fence_policy.py','_registry_exchange_policy')
     fence=_load('registry_swap_fence.py','_registry_exchange_fence')
     exchange=_load('rehearse_registry_directory_exchange.py','_registry_exchange_primitive')
     with fence.fence(policy.ENROLLED_SWAP_LOCK,exclusive=True):
         # Reject changed path targets after acquiring the exclusive lease.
         if candidate.is_symlink() or not candidate.is_dir() or not (candidate/'index.json').is_file():
+            raise RuntimeError('REGISTRY_CANDIDATE_CHANGED_UNDER_LOCK')
+        parent_locked=candidate.parent.lstat()
+        candidate_locked=candidate.lstat()
+        if (not stat.S_ISDIR(parent_locked.st_mode) or parent_locked.st_uid!=0
+            or parent_locked.st_mode&0o022 or not stat.S_ISDIR(candidate_locked.st_mode)
+            or candidate_locked.st_uid!=0 or candidate_locked.st_mode&0o077
+            or (candidate_locked.st_dev,candidate_locked.st_ino)!=(candidate_info.st_dev,candidate_info.st_ino)):
             raise RuntimeError('REGISTRY_CANDIDATE_CHANGED_UNDER_LOCK')
         verify_candidate_receipt(candidate,receipt)
         exchange.exchange(ENROLLED,candidate)

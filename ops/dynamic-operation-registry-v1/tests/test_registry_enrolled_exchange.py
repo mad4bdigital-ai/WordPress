@@ -77,3 +77,31 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                 receipt['candidate_path']=str(root/'other')
                 with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
                     m.verify_candidate_receipt(candidate,receipt)
+
+    def test_rejects_writable_candidate_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            active=root/'enrolled';active.mkdir()
+            candidate=root/'candidate';candidate.mkdir()
+            (candidate/'index.json').write_text('{}')
+            candidate.chmod(0o777)
+            try:
+                with patch.object(m,'ENROLLED',active):
+                    with self.assertRaisesRegex(RuntimeError,'DIRECTORY_UNTRUSTED'):
+                        m.exchange_qualified(candidate,receipt={},apply=True,enrolled=active)
+            finally:
+                candidate.chmod(0o700)
+
+    def test_rejects_writable_candidate_parent(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            active=root/'enrolled';active.mkdir()
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            (candidate/'index.json').write_text('{}')
+            root.chmod(0o777)
+            try:
+                with patch.object(m,'ENROLLED',active):
+                    with self.assertRaisesRegex(RuntimeError,'DIRECTORY_UNTRUSTED'):
+                        m.exchange_qualified(candidate,receipt={},apply=True,enrolled=active)
+            finally:
+                root.chmod(0o700)
