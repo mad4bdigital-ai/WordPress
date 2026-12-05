@@ -113,7 +113,28 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   $events=get_option('mad4b_commercial_admin_audit_v1',[]);
   if(!is_array($events))$events=[];
   $rate=absint($request->get_param('rate_id'));
-  if($rate)$events=array_values(array_filter($events,static fn($e)=>is_array($e)&&($e['rate_id']??0)===$rate));
+  if($rate){
+   $translationIds=[$rate=>true];
+   $identity=self::translation_identity($rate);
+   if(($identity['translation_provider']??'')==='wpml'
+    &&!empty($identity['translation_group_id'])
+    &&!empty($identity['canonical_post_id'])){
+    $type=get_post_type($rate);
+    $members=apply_filters('wpml_get_element_translations',null,
+     ['trid'=>$identity['translation_group_id'],'element_type'=>'post_'.$type]);
+    if(is_array($members)){
+     foreach($members as $member){
+      if(!is_object($member)||!isset($member->element_id))continue;
+      $memberId=(int)$member->element_id;
+      if($memberId>0&&get_post_type($memberId)===$type)
+       $translationIds[$memberId]=true;
+     }
+    }
+   }
+   $events=array_values(array_filter($events,static function($e)use($translationIds){
+    return is_array($e)&&isset($translationIds[(int)($e['rate_id']??0)]);
+   }));
+  }
   $limit=max(1,min(100,absint($request->get_param('limit')?:50)));
   return ['contract'=>'mad4b.commerce.commercial-admin-audit.v1',
    'events'=>array_slice($events,-$limit),'limit'=>$limit];
