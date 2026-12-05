@@ -341,6 +341,28 @@ final class MAD4B_Platform_Event_Idempotency_V1 {
  }
 }
 
+/** Provider must atomically insert or return the existing immutable identity.
+ * Joined admission is provisional until the caller commits.
+ */
+interface MAD4B_Platform_Event_Admission_Store_V1 {
+ public function insert_or_read(array $identity,array $event,string $consumer,bool $joinTransaction);
+}
+final class MAD4B_Platform_Event_Admission_V1 {
+ public static function admit(MAD4B_Platform_Event_Admission_Store_V1 $store,array $event,string $consumer,bool $joinTransaction){
+  $identity=MAD4B_Platform_Event_Idempotency_V1::identity($event,$consumer);
+  if(is_wp_error($identity))return $identity;
+  $tx=MAD4B_Platform_Event_Transaction_V1::verify($joinTransaction);
+  if(is_wp_error($tx))return $tx;
+  $receipt=$store->insert_or_read($identity,$event,$consumer,$joinTransaction);
+  if(is_wp_error($receipt))return $receipt;
+  if(!is_array($receipt)||!isset($receipt['inserted'])||!is_bool($receipt['inserted']))
+   return new WP_Error('mad4b_event_admission_unknown','Admission outcome not established.');
+  $match=MAD4B_Platform_Event_Idempotency_V1::classify($identity,$receipt);
+  if(is_wp_error($match))return $match;
+  return array_merge($identity,['status'=>$receipt['inserted']?'inserted':'replay','commit_pending'=>$joinTransaction]);
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
