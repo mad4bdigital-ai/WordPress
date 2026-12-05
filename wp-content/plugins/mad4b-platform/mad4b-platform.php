@@ -34,6 +34,8 @@ final class MAD4B_Platform_Event_Registry_V1 {
    $out[$id]=['id'=>$id,'owner'=>$entry['owner'],
     'append_only'=>($entry['append_only']??false)===true,
     'join_transaction'=>($entry['join_transaction']??false)===true,
+    'publish'=>($entry['publish']??false)===true,
+    'idempotent'=>($entry['idempotent']??false)===true,
     'ready'=>($entry['ready']??false)===true];
   }
   ksort($out,SORT_STRING);
@@ -41,7 +43,7 @@ final class MAD4B_Platform_Event_Registry_V1 {
  }
  /** Select only a uniquely qualified provider; never silently switch stores. */
  public static function select(array $required=[],?string $providerId=null){
-  $allowed=['append_only','join_transaction'];
+  $allowed=['append_only','join_transaction','publish','idempotent'];
   foreach($required as $capability){
    if(!is_string($capability)||!in_array($capability,$allowed,true))
     return new WP_Error('mad4b_event_capability_unknown','Unknown event storage capability.');
@@ -80,6 +82,22 @@ final class MAD4B_Platform_Event_Contract_V1 {
   if(!is_string($json)||strlen($json)>65536)
    return new WP_Error('mad4b_event_payload_invalid','Event envelope exceeds encoding or size limits.');
   return true;
+ }
+}
+
+/** Internal publishing boundary. Producers retain authorization responsibility. */
+final class MAD4B_Platform_Event_Publisher_V1 {
+ public static function publish(array $event,string $providerId,bool $joinTransaction){
+  $valid=MAD4B_Platform_Event_Contract_V1::validate($event);
+  if(is_wp_error($valid))return $valid;
+  $required=['append_only','publish','idempotent'];
+  if($joinTransaction)$required[]='join_transaction';
+  $provider=MAD4B_Platform_Event_Registry_V1::select($required,$providerId);
+  if(is_wp_error($provider))return $provider;
+  $handler=apply_filters('mad4b/platform/event_publisher/'.$provider['id'],null);
+  if(!is_callable($handler))return new WP_Error('mad4b_event_publisher_missing','Qualified provider has no publisher.');
+  // Do not retry or fall back after an uncertain write.
+  return $handler($event,$joinTransaction);
  }
 }
 
