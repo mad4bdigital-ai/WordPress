@@ -167,7 +167,7 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   */
  public static function translation_identity(int $postId):array {
   $identity=['source_post_id'=>$postId,'translation_provider'=>'none',
-   'translation_group_id'=>null,'source_language'=>null,'canonical_post_id'=>$postId];
+   'translation_group_id'=>null,'source_language'=>null,'record_language'=>null,'original_language'=>null,'canonical_post_id'=>$postId];
   if(!has_filter('wpml_element_trid')||!has_filter('wpml_element_language_details'))return $identity;
   $type=get_post_type($postId);
   if(!is_string($type)||$type==='')return $identity;
@@ -180,24 +180,30 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   $identity['translation_provider']='wpml';
   $identity['translation_group_id']=(int)$trid;
   $identity['source_language']=(string)$details->language_code;
+  $identity['record_language']=$identity['source_language'];
   // WPML source_language_code is empty for the original translation.
   // Resolve the source via the translation group, not the current locale.
   $translations=apply_filters('wpml_get_element_translations',null,
    (int)$trid,$elementType);
-  $sourceIds=[];$memberVerified=false;
+  $sourceIds=[];$sourceLanguages=[];$memberVerified=false;
   if(is_array($translations)){
    foreach($translations as $translation){
     if(!is_object($translation)||!isset($translation->element_id))continue;
     $memberId=(int)$translation->element_id;
     if($memberId<1||get_post_type($memberId)!==$type)continue;
     if($memberId===$postId)$memberVerified=true;
-    if(!empty($translation->original))$sourceIds[$memberId]=true;
+    if(!empty($translation->original)){
+     $sourceIds[$memberId]=true;
+     $sourceLanguages[$memberId]=isset($translation->language_code)?(string)$translation->language_code:null;
+    }
    }
   }
   // A group must contain this post and exactly one verified original.
   // Otherwise do not expose a canonical identity or cross-language audit.
   $identity['canonical_post_id']=($memberVerified&&count($sourceIds)===1)
    ?(int)array_key_first($sourceIds):null;
+  if($identity['canonical_post_id']!==null)
+   $identity['original_language']=$sourceLanguages[$identity['canonical_post_id']]??null;
   return $identity;
  }
  public static function decision(WP_REST_Request $request) {
