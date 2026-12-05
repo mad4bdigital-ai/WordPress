@@ -576,6 +576,26 @@ class CodeReleaseTests(unittest.TestCase):
                                         'BACKUP_READ_CONCURRENT_DRIFT'):
                 release.load_backup(self.plan, self.receipts)
 
+    def test_exclusive_backup_retries_after_directory_sync_failure(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.fsync_parent_directory
+        calls = [0]
+        def interrupt(target):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise OSError('simulated directory sync failure')
+            return original(target)
+        with patch.object(release, 'fsync_parent_directory', side_effect=interrupt):
+            with self.assertRaisesRegex(OSError, 'directory sync failure'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertTrue(path.exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+
     def test_exclusive_backup_publish_fsyncs_temp_cleanup(self):
         from unittest.mock import patch
         path = release.backup_path(self.receipts, self.plan)
