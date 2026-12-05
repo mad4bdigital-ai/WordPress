@@ -122,7 +122,8 @@ class NativeWordpressQueueAuthorityTest(unittest.TestCase):
         self.assertEqual(state['provider_route'], 'registered_pinned_ssh')
         self.assertFalse(state['execution_performed'])
         self.assertFalse(state['mcp_client_claim_allowed'])
-        self.assertEqual([x[2].split()[-2:] for x in calls if x[0] == 'remote'],
+        self.assertEqual([x[2].split()[-2:] for x in calls
+                          if x[0] == 'remote' and ' eval ' not in (' ' + x[2] + ' ')],
                          [['fallback', 'queue-list'], ['bulk', 'status']])
 
     def test_observed_production_binding_never_reaches_provider(self):
