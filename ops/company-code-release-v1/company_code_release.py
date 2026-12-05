@@ -1598,11 +1598,15 @@ def read_stable_backup_json(path: Path) -> bytearray:
             raise Denied("BACKUP_READ_CONCURRENT_DRIFT") from exc
         fail_if(len(contents) != before.st_size or
                 (before.st_dev, before.st_ino, before.st_size,
-                 before.st_mtime_ns, before.st_ctime_ns) !=
+                 before.st_mtime_ns, before.st_ctime_ns,
+                 before.st_mode, before.st_uid) !=
                 (after.st_dev, after.st_ino, after.st_size,
-                 after.st_mtime_ns, after.st_ctime_ns) or
-                (current.st_dev, current.st_ino) !=
-                (before.st_dev, before.st_ino),
+                 after.st_mtime_ns, after.st_ctime_ns,
+                 after.st_mode, after.st_uid) or
+                (current.st_dev, current.st_ino, current.st_mode,
+                 current.st_uid) !=
+                (before.st_dev, before.st_ino, before.st_mode,
+                 before.st_uid),
                 "BACKUP_READ_CONCURRENT_DRIFT")
         return contents
     finally:
