@@ -134,6 +134,25 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
             'trust_key_ready':trusted,'activation_ready':readiness['ready'] and trusted,
             'read_only':True}
 
+def recover_uncertain_publication(source,destination):
+    """Reconcile a previously published bundle; never replace or delete files."""
+    if os.geteuid()!=0:raise InstallDenied('BUNDLE_RECOVERY_ROOT_ONLY')
+    source=Path(source);destination=Path(destination)
+    expected=check.preflight(source)['files']
+    parent=destination.parent
+    _trusted_directory(parent)
+    with _installation_fence(parent):
+        if destination.is_symlink() or not destination.is_dir():
+            raise InstallDenied('BUNDLE_RECOVERY_TARGET_MISSING_OR_LINKED')
+        _trusted_directory(destination)
+        if not _matches_snapshot(destination,expected):
+            raise InstallDenied('BUNDLE_RECOVERY_CONTENT_MISMATCH')
+        _sync_directory(destination)
+        _sync_directory(parent)
+        if not _matches_snapshot(destination,expected):
+            raise InstallDenied('BUNDLE_RECOVERY_CONTENT_CHANGED')
+        return {'state':'RECOVERED','ready':True,'helper_files':len(FILES)}
+
 def install(source,destination):
     """Root-only, same-parent atomic rename; existing installation retained for rollback."""
     if os.geteuid()!=0:raise InstallDenied('BUNDLE_INSTALL_ROOT_ONLY')

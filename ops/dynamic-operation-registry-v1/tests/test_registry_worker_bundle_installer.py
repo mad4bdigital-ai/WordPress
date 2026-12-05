@@ -275,3 +275,31 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             self.assertTrue(target.exists())
             self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
             self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))
+
+    @unittest.skipUnless(os.geteuid()==0,'root-only isolated recovery rehearsal')
+    def test_real_root_recover_uncertain_publication_without_replacement(self):
+        with tempfile.TemporaryDirectory(prefix='mad4b-bundle-recovery-') as td:
+            parent=Path(td);parent.chmod(0o700)
+            target=parent/'integrations'
+            m.install(BASE,target)
+            before=target.stat().st_ino
+            self.assertEqual(m.recover_uncertain_publication(BASE,target)['state'],'RECOVERED')
+            self.assertEqual(target.stat().st_ino,before)
+            self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
+
+    @unittest.skipUnless(os.geteuid()==0,'root-only isolated recovery rehearsal')
+    def test_real_root_recovery_rejects_corruption_without_deletion(self):
+        with tempfile.TemporaryDirectory(prefix='mad4b-bundle-recovery-') as td:
+            parent=Path(td);parent.chmod(0o700)
+            target=parent/'integrations';m.install(BASE,target)
+            corrupted=target/m.FILES[0];corrupted.write_bytes(b'corrupted')
+            with self.assertRaisesRegex(m.InstallDenied,'RECOVERY_CONTENT_MISMATCH'):
+                m.recover_uncertain_publication(BASE,target)
+            self.assertEqual(corrupted.read_bytes(),b'corrupted')
+
+    def test_recovery_refuses_missing_target(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td);target=parent/'integrations'
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
+                with self.assertRaisesRegex(m.InstallDenied,'RECOVERY_TARGET_MISSING_OR_LINKED'):
+                    m.recover_uncertain_publication(BASE,target)
