@@ -1716,6 +1716,14 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
             "independent_acceptance_verified": False}
 
 
+def verified_postimage_digests(plan: dict) -> dict[str, str]:
+    """Bound provider evidence reads by the signed release byte contract."""
+    root = Path(plan["target_root"])
+    return {row["target"]: digest(safe_regular(
+        root / row["target"], max_size=BACKUP_MAX_BYTES))
+        for row in plan["files"]}
+
+
 def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
                   validate_code: Callable[[dict], None] = php_lint,
@@ -1802,8 +1810,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             # postimage and boot verification. A pre-signed acceptance from a
             # previous execution is never valid for this release instance.
             if plan.get("capability_acceptance", {}).get("checks"):
-                observed = {row["target"]: digest(safe_regular(
-                    root / row["target"])) for row in plan["files"]}
+                observed = verified_postimage_digests(plan)
                 postimage_sha256 = capability_checks.postimage_fingerprint(
                     plan, observed)
                 challenge = secrets.token_hex(32)
@@ -1830,8 +1837,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                 # Detect independent modifications while a Provider is observing
                 # the website. JIT checks alone do not protect this later window.
                 confirm_plan(plan, policy, expect_preimage=False)
-                after = {row["target"]: digest(safe_regular(
-                    root / row["target"])) for row in plan["files"]}
+                after = verified_postimage_digests(plan)
                 fail_if(capability_checks.postimage_fingerprint(plan, after) !=
                         postimage_sha256,
                         "CAPABILITY_ACCEPTANCE_POSTIMAGE_CHANGED")

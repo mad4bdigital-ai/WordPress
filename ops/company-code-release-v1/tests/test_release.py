@@ -343,6 +343,15 @@ class CodeReleaseTests(unittest.TestCase):
         release.persist_release_intent(path, value)
         self.assertEqual(json.loads(release.safe_regular(path)), value)
 
+    def test_provider_postimage_digest_accepts_large_signed_target(self):
+        content = b'<?php ' + b'D' * (4_000_000 + 1)
+        self.target.write_bytes(content)
+        observed = release.verified_postimage_digests({
+            'target_root': str(self.site),
+            'files': [{'target': 'wp-content/mu-plugins/mad4b-approved.php'}]})
+        self.assertEqual(observed['wp-content/mu-plugins/mad4b-approved.php'],
+                         release.digest(content))
+
     def test_make_plan_accepts_large_existing_target_with_bounded_reader(self):
         before = b'<?php ' + b'C' * (4_000_000 + 1)
         self.target.write_bytes(before)
