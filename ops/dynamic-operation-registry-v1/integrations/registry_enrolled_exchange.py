@@ -35,11 +35,21 @@ def verify_candidate_receipt(candidate, receipt):
         raise RuntimeError('REGISTRY_QUALIFICATION_SIGNATURE_REQUIRED')
     try:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        info=QUALIFIER_PUBLIC_KEY.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
-            raise RuntimeError('REGISTRY_QUALIFICATION_KEY_UNTRUSTED')
-        key_bytes=QUALIFIER_PUBLIC_KEY.read_bytes()
-        if len(key_bytes)!=32:raise RuntimeError('REGISTRY_QUALIFICATION_KEY_INVALID')
+        parent=QUALIFIER_PUBLIC_KEY.parent.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFICATION_KEY_PARENT_UNTRUSTED')
+        fd=os.open(QUALIFIER_PUBLIC_KEY,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            info=os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0
+                or info.st_mode&0o022 or info.st_nlink!=1):
+                raise RuntimeError('REGISTRY_QUALIFICATION_KEY_UNTRUSTED')
+            key_bytes=os.read(fd,33)
+            if len(key_bytes)!=32:raise RuntimeError('REGISTRY_QUALIFICATION_KEY_INVALID')
+            named=QUALIFIER_PUBLIC_KEY.lstat()
+            if (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino):
+                raise RuntimeError('REGISTRY_QUALIFICATION_KEY_CHANGED')
+        finally:os.close(fd)
         body={key:value for key,value in receipt.items() if key!='signature_ed25519'}
         canonical=json.dumps(body,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
         Ed25519PublicKey.from_public_bytes(key_bytes).verify(

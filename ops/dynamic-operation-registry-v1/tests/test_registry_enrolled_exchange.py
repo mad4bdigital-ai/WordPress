@@ -129,3 +129,25 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError,'ACTIVE_DIRECTORY_UNTRUSTED'):
                         m.exchange_qualified(candidate,receipt={},apply=True,enrolled=active)
             finally:active.chmod(0o700)
+
+    def test_rejects_symlink_qualification_key(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            real=root/'real.pub';real.write_bytes(b'x'*32)
+            link=root/'link.pub';link.symlink_to(real)
+            receipt={'contract':'mad4b.registry.candidate.v1','signature_ed25519':'AA=='}
+            with patch.object(m,'QUALIFIER_PUBLIC_KEY',link):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                    m.verify_candidate_receipt(root,receipt)
+
+    def test_rejects_writable_qualification_key_parent(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            key=root/'qualifier.pub';key.write_bytes(b'x'*32)
+            root.chmod(0o777)
+            try:
+                receipt={'contract':'mad4b.registry.candidate.v1','signature_ed25519':'AA=='}
+                with patch.object(m,'QUALIFIER_PUBLIC_KEY',key):
+                    with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                        m.verify_candidate_receipt(root,receipt)
+            finally:root.chmod(0o700)
