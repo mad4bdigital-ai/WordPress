@@ -72,3 +72,34 @@ print('FENCED_SESSION_PASS')
             result=subprocess.run([sys.executable,'-I','-c',code,str(session_source),str(root),str(Path(td)/'registry.lock'),str(SOURCE)],capture_output=True,text=True,timeout=20)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertIn('FENCED_SESSION_PASS',result.stdout)
+
+class RegistryFenceNamespaceTests(unittest.TestCase):
+    def test_parent_exchange_while_waiting_rejected(self):
+        code='''import importlib.util,os,subprocess,sys,time
+from pathlib import Path
+s=importlib.util.spec_from_file_location('fence',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+base=Path(sys.argv[2]);active=base/'active';active.mkdir(mode=0o700);path=active/'registry.lock'
+child='''+repr('''import importlib.util,sys
+from pathlib import Path
+s=importlib.util.spec_from_file_location('fence',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+try:
+ with m.fence(Path(sys.argv[2])):raise AssertionError('entered exchanged namespace')
+except RuntimeError as exc:
+ assert str(exc)=='REGISTRY_LOCK_PATH_REPLACED',str(exc)
+ print('REPLACEMENT_REJECTED',flush=True)
+''')+'''
+with m.fence(path,exclusive=True):
+ p=subprocess.Popen([sys.executable,'-I','-c',child,sys.argv[1],str(path)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ time.sleep(.25)
+ assert p.poll() is None
+ os.rename(active,base/'old')
+ active.mkdir(mode=0o700)
+output,err=p.communicate(timeout=5)
+assert p.returncode==0,err
+assert 'REPLACEMENT_REJECTED' in output
+print('PARENT_RACE_PASS')
+'''
+        with tempfile.TemporaryDirectory() as td:
+            result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),td],capture_output=True,text=True,timeout=15)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertIn('PARENT_RACE_PASS',result.stdout)
