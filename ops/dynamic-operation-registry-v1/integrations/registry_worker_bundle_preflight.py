@@ -22,21 +22,23 @@ def preflight(base=BASE):
     base=Path(base)
     if base.is_symlink() or not base.is_dir():raise RuntimeError('REGISTRY_BUNDLE_DIRECTORY_INVALID')
     inventory={}
+    contents={}
     for name in (WORKER,*HELPERS,*DEPENDENCIES,GUARD):
         path=base/name
         if path.is_symlink() or not path.is_file():raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name)
         data=path.read_bytes()
         ast.parse(data,filename=name)
+        contents[name]=data
         inventory[name]=hashlib.sha256(data).hexdigest()
-    source=(base/WORKER).read_text()
+    source=contents[WORKER].decode('utf-8')
     for name in HELPERS:
         if source.count("'"+name+"'")!=1:
             raise RuntimeError('REGISTRY_BUNDLE_WORKER_HELPER_REFERENCE_INVALID:'+name)
-    guard=(base/GUARD).read_text()
+    guard=contents[GUARD].decode('utf-8')
     if 'guard.EXPECTED_NEW="'+inventory[WORKER]+'"' not in guard:
         raise RuntimeError('REGISTRY_BUNDLE_WORKER_GUARD_DIGEST_MISMATCH')
     for name in HELPERS:
-        helper=(base/name).read_text()
+        helper=contents[name].decode('utf-8')
         if 'registry_pinned_import.py' not in helper:
             raise RuntimeError('REGISTRY_BUNDLE_FENCED_IMPORT_MISSING:'+name)
         if 'registry_fence_policy.py' not in helper:

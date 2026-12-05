@@ -16,6 +16,19 @@ class RegistryWorkerBundlePreflightTests(unittest.TestCase):
         self.assertEqual(len(report['files']),9)
         self.assertTrue(report['ready_for_candidate_qualification'])
 
+    def test_preflight_does_not_reopen_files_after_hashing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (m.WORKER,*m.HELPERS,*m.DEPENDENCIES,m.GUARD):
+                shutil.copy2(BASE/name,target/name)
+            original=Path.read_text
+            def denied(self,*args,**kwargs):
+                if self.parent==target:
+                    raise AssertionError('preflight reopened source after inventory')
+                return original(self,*args,**kwargs)
+            with patch.object(Path,'read_text',denied):
+                self.assertTrue(m.preflight(target)['ready_for_candidate_qualification'])
+
     def test_missing_helper_denied(self):
         with tempfile.TemporaryDirectory() as temp:
             target=Path(temp)
