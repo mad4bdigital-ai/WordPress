@@ -137,7 +137,7 @@ class CAS(unittest.TestCase):
 
     def test_manifest_discovered_by_first_party_registry(self):
         self.assertEqual(self.manifest["operation_id"],cas.OPERATION)
-        self.assertEqual(self.manifest["version"],1)
+        self.assertEqual(self.manifest["version"],5)
         self.assertIn(cas.OPERATION,self.reg.summary()["enrolled_operations"])
 
     def test_registration_uses_exact_immutable_plan_sha(self):
@@ -352,6 +352,8 @@ class CAS(unittest.TestCase):
           "company_preservation_sha256":proof["expected_company_preservation_sha256"],
           "before_cas_verified":True,"atomic_mutation_applied":True,
           "original_313_signed":False,"automatic_retry_authorized":False,
+          "local_precommit_evidence_sha256":"a"*64,
+          "local_precommit_evidence_authorizing":False,
         }
 
     def test_exact_target_call_validates_complete_postcondition(self):
@@ -389,6 +391,105 @@ class CAS(unittest.TestCase):
             cas.target_call("a"*64,1,proof,self.plan["new_meta_value"],
               runner=lambda *args,**kwargs:Result(row))
 
+    def test_missing_or_authorizing_local_evidence_rejected_without_retry(self):
+        proof=self.proof()
+        for changes in ({"local_precommit_evidence_sha256":None},
+                        {"local_precommit_evidence_sha256":"bad"},
+                        {"local_precommit_evidence_authorizing":True}):
+            row={**self.correct_result(proof),**changes}
+            calls=[]
+            def runner(*args,**kwargs):
+                calls.append(1)
+                return Result(row)
+            with self.assertRaisesRegex(cas.CASRejected,"LOCAL_EVIDENCE_UNAVAILABLE_NO_RETRY"):
+                cas.target_call("a"*64,1,proof,self.plan["new_meta_value"],runner=runner)
+            self.assertEqual(len(calls),1)
+
+    def test_host_receipt_hash_binds_local_evidence_without_certifying_it(self):
+        proof=self.proof()
+        result=self.correct_result(proof)
+        receipt=cas.build_host_receipt(self.job,self.plan_sha,self.doc,self.cmd_sha,result)
+        path=self.receipts/(self.job+".cas.json")
+        def save(record):
+            path.write_text(json.dumps(record,sort_keys=True)+"\n")
+            path.chmod(0o600)
+        save(receipt)
+        with patch.object(readback,"HOST_RECEIPTS",self.receipts):
+            first=readback.verified_host_receipt(self.job,self.doc)
+            self.assertEqual(first["record"]["local_precommit_evidence_sha256"],"a"*64)
+            with patch.object(readback,"exact_target_readback",return_value={"state":"fixture","local_job_evidence_observed":True,"local_precommit_evidence_sha256":"a"*64}):
+                observed=readback.independent_verify(self.job,self.doc,"a"*64,1)
+            self.assertFalse(observed["local_precommit_evidence_independently_verified"])
+            self.assertFalse(observed["original_313_signed"])
+            with patch.object(readback,"exact_target_readback",return_value={"local_job_evidence_observed":True,"local_precommit_evidence_sha256":"b"*64}):
+                with self.assertRaisesRegex(readback.Hold,"HOST_AND_TARGET_LOCAL_EVIDENCE_MISMATCH"):
+                    readback.independent_verify(self.job,self.doc,"a"*64,1)
+
+            save({**receipt,"local_precommit_evidence_sha256":"b"*64})
+            second=readback.verified_host_receipt(self.job,self.doc)
+            self.assertNotEqual(first["native_receipt_sha256"],second["native_receipt_sha256"])
+            for changed in ({**receipt,"local_precommit_evidence_authorizing":True},
+                            {k:v for k,v in receipt.items() if k!="local_precommit_evidence_sha256"}):
+                save(changed)
+                with self.assertRaisesRegex(readback.Hold,"LOCAL_EVIDENCE_MISSING_OR_INVALID"):
+                    readback.verified_host_receipt(self.job,self.doc)
+
+    def test_missing_receipt_review_is_read_only_and_requires_stable_target(self):
+        fresh={"local_job_evidence_observed":True,"original_313_signed":False,
+               "resource_key":"wordpress.post:61152","local_precommit_evidence_sha256":"a"*64}
+        path=self.receipts/(self.job+".cas.json")
+        with patch.object(readback,"HOST_RECEIPTS",self.receipts):
+            with patch.object(readback,"exact_target_readback",return_value=fresh) as call:
+                result=readback.review_missing_host_receipt(self.job,self.doc,"a"*64,1)
+                self.assertEqual(call.call_count,2)
+            self.assertFalse(path.exists())
+            self.assertFalse(result["authorizing"])
+            self.assertFalse(result["historical_execution_time_verified"])
+            self.assertFalse(result["host_receipt_created"])
+            self.assertNotIn("native_receipt_sha256",result)
+            with patch.object(readback,"exact_target_readback",side_effect=[fresh,{**fresh,"local_precommit_evidence_sha256":"b"*64}]):
+                with self.assertRaisesRegex(readback.Hold,"REVIEW_CHANGED"):
+                    readback.review_missing_host_receipt(self.job,self.doc,"a"*64,1)
+            path.write_text("invalid receipt")
+            with self.assertRaisesRegex(readback.Hold,"ALREADY_EXISTS"):
+                readback.review_missing_host_receipt(self.job,self.doc,"a"*64,1)
+            path.unlink()
+            path.symlink_to(self.receipts/"absent")
+            self.assertFalse(readback.host_receipt_absent(self.job))
+
+    def test_legacy_receipt_review_preserves_old_bytes_and_denies_signing_path(self):
+        receipt=cas.build_host_receipt(self.job,self.plan_sha,self.doc,self.cmd_sha,self.correct_result(self.proof()))
+        for field in ("local_precommit_evidence_sha256","local_precommit_evidence_authorizing"):
+            receipt.pop(field)
+        path=self.receipts/(self.job+".cas.json")
+        raw=json.dumps(receipt).encode();path.write_bytes(raw);path.chmod(0o600)
+        doc={"resource":{"state":"EXACT_RESOURCE_READ_ONLY_OBSERVED",
+            "site_uuid":self.plan["site_uuid"],"canonical_origin":self.plan["origin"],
+            "environment":self.plan["environment"],"resource_key":"wordpress.post:61152",
+            "before_sha256":self.plan["expected_after_sha256"],
+            "company_preservation_sha256":self.plan["expected_company_preservation_sha256"]},
+            "job_evidence":{"state":"LEGACY_FENCE_OBSERVED","authorizing":False,
+                            "fence_sha256":self.plan["new_meta_value_sha256"]}}
+        runner=lambda *a,**kw:Result(doc)
+        with patch.object(readback,"HOST_RECEIPTS",self.receipts):
+            out=readback.review_legacy_host_receipt(self.job,self.doc,"a"*64,1,self.cmd_sha,runner=runner)
+            self.assertEqual(out["state"],"LEGACY_RECEIPT_AND_FENCE_OBSERVED")
+            self.assertFalse(out["authorizing"])
+            self.assertFalse(out["historical_execution_time_verified"])
+            self.assertNotIn("native_receipt_sha256",out)
+            self.assertEqual(path.read_bytes(),raw)
+            with self.assertRaises(readback.Hold):
+                readback.independent_verify(self.job,self.doc,"a"*64,1,runner=runner)
+            with self.assertRaises(readback.Hold):
+                readback.review_legacy_host_receipt(self.job,self.doc,"a"*64,1,"0"*64,runner=runner)
+            doc["job_evidence"]["fence_sha256"]="0"*64
+            with self.assertRaisesRegex(readback.Hold,"LEGACY_FENCE_DRIFT"):
+                readback.review_legacy_host_receipt(self.job,self.doc,"a"*64,1,self.cmd_sha,runner=runner)
+            receipt["local_precommit_evidence_authorizing"]=False
+            path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(readback.Hold,"LOCAL_EVIDENCE_MISSING_OR_INVALID"):
+                readback.verified_host_receipt(self.job,self.doc,legacy_review=True)
+
     def test_host_timeout_is_nonretryable(self):
         proof=self.proof()
         with self.assertRaises(cas.CASRejected):
@@ -407,12 +508,24 @@ class CAS(unittest.TestCase):
             "before_sha256":self.plan["expected_after_sha256"],
             "company_preservation_sha256":self.plan["expected_company_preservation_sha256"],
           },
-          "fence_sha256":self.plan["new_meta_value_sha256"]
+          "job_evidence":{"state":"LOCAL_JOB_EVIDENCE_OBSERVED","authorizing":False,"record":{
+            "contract":"mad4b.original-cas-job-evidence.v1","job_id":self.job,
+            "resource_key":"wordpress.post:61152","site_uuid":self.plan["site_uuid"],
+            "source_plan_sha256":self.plan["source_plan_sha256"],
+            "before_sha256":self.plan["expected_before_sha256"],"after_sha256":self.plan["expected_after_sha256"],
+            "fence_sha256":self.plan["new_meta_value_sha256"],"proof_sha256":"b"*64,
+            "cache_intent_sha256":"c"*64,"local_precommit_evidence_sha256":"a"*64
+          }}
         }
         result=readback.exact_target_readback(self.job,self.doc,"a"*64,1,
             runner=lambda *args,**kwargs:Result(doc))
         self.assertEqual(result["state"],"INDEPENDENT_TARGET_CAS_POSTIMAGE_VERIFIED_UNSIGNED")
         self.assertFalse(result["original_313_signed"])
+        self.assertTrue(result["local_job_evidence_observed"])
+        self.assertFalse(result["local_precommit_evidence_independently_verified"])
+        doc["job_evidence"]["record"]["job_id"]="f"*32
+        with self.assertRaisesRegex(readback.Hold,"DURABLE_JOB_EVIDENCE_SCOPE_CHANGED"):
+            readback.exact_target_readback(self.job,self.doc,"a"*64,1,runner=lambda *a,**kw:Result(doc))
 
     def test_independent_readback_rejects_missing_replay_fence(self):
         doc={
@@ -425,7 +538,7 @@ class CAS(unittest.TestCase):
             "before_sha256":self.plan["expected_after_sha256"],
             "company_preservation_sha256":self.plan["expected_company_preservation_sha256"],
           },
-          "fence_sha256":None
+          "job_evidence":None
         }
         with self.assertRaises(readback.Hold):
             readback.exact_target_readback(self.job,self.doc,"a"*64,1,

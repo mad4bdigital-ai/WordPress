@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as td:
  manifest_path.write_text(json.dumps({'site':state['site_host'],'version':2,'entries':{sha:original_entry}}))
  html599=html.replace('<style id="mad4b-critical-css-v1">a{}</style>',
        '<style id="mad4b-critical-css-v1" media="(max-width:599px)">a{}</style>'
-       '<link id="mad4b-css-rest-v1" rel="stylesheet" media="(min-width:600px)"'
+       '<link id="mad4b-css-rest-v1" rel="stylesheet" media="not all and (max-width:599px)"'
        ' href="/wp-content/litespeed/css/'+filename+'">')
  checks.append(('narrow 599px cap recognized with real seven-width QA and CSS SHA',
        mod.classify('source',root,state,'en',html599,headers)['status']=='certified_active'))

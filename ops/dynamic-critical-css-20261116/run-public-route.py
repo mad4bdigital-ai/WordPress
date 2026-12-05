@@ -8,7 +8,7 @@ are re-read before publishing; safe native CSS remains for unproven contexts.
 import fcntl,hashlib,json,os,pathlib,subprocess,sys,time,re
 from pathlib import Path
 ROOT=Path('/opt/mad4b-company-provisioning')
-TOOLS=ROOT/'worktrees/pr814-converged-local-20261115/ops/dynamic-critical-css-20261116'
+TOOLS=Path(__file__).resolve().parent
 IMAGE='mad4b-firecrawl-playwright:20261107-lifecycle-v3'
 CONFIG={
  'source':('tours.dev.mad4b.com','php-wkgtkzta35wkkgouwt6ruljc',
@@ -40,7 +40,9 @@ def wp_eval(php,code,timeout=150):
 def obs(php,host,env):
     data=wp_eval(php,r'''
 $s=get_option("icl_sitepress_settings",[]);
-$bp=\Elementor\Plugin::$instance->breakpoints->get_breakpoints()["mobile"]->get_value();
+$owner="MAD4B_SCP_Browser_Context_Coverage";
+$plan=is_callable([$owner,"native_mobile_critical_css_plan"])?$owner::native_mobile_critical_css_plan():null;
+$bp=$plan["native_mobile_breakpoint"]??null;
 global $woocommerce_wpml;
 $wcml_active=function_exists("wcml_is_multi_currency_on") && wcml_is_multi_currency_on();
 $wcml_engine=is_object($woocommerce_wpml) && isset($woocommerce_wpml->multi_currency)
@@ -65,7 +67,8 @@ echo wp_json_encode([
  "environment"=>wp_get_environment_type(),
  "critical_css"=>(string)get_option("mad4b_perf_critical_css_v1","off"),
  "all_public_css"=>(string)get_option("mad4b_perf_critical_css_all_public_v1","off"),
- "native_breakpoint"=>(int)$bp,
+ "native_breakpoint"=>$bp,
+ "breakpoint_digest"=>$plan["breakpoint_digest"]??null,
  "css_epoch"=>(int)get_option("mad4b_css_ai_epoch_v1",0),
  "wcml_multi_currency"=>(bool)$wcml_active,
  "enabled_currencies"=>$codes,
@@ -133,6 +136,99 @@ def browser(job,wp,site,env,script,output,extra=None,limit=1320):
     for k,v in opts.items():args+=['-e',k+'='+v]
     args+=[IMAGE,'node','/tools/'+script]
     return run(args,timeout=limit,stdout=output)
+def planned_measurement(route,jobdir,observe_plan,run_stage,read_source_css,*,native_source_directory):
+    """Explicit experimental runner. Caller owns resource and route admission.
+
+    No queue writes, cache release, certificate publishing or runtime changes.
+    run_stage receives the existing browser script name and its environment.
+    observe_plan must read the same native Elementor manager before and after.
+    """
+    import importlib.util
+    spec=importlib.util.spec_from_file_location('planned_preflight',Path(__file__).resolve().parent/'public-route-capture-preflight.py')
+    preflight=importlib.util.module_from_spec(spec);spec.loader.exec_module(preflight)
+    plan=preflight.validate_plan(observe_plan())
+    jobdir=Path(jobdir)
+    if jobdir.is_symlink() or not jobdir.is_dir() or any(jobdir.iterdir()):
+        raise ValueError('PLANNED_QA_REQUIRES_EMPTY_EVIDENCE_DIRECTORY')
+    lang=route.get('language')
+    if not isinstance(lang,str) or not re.fullmatch(r'[a-z]{2}',lang):
+        raise ValueError('PLANNED_QA_INVALID_ROUTE_LOCALE')
+    jsonsave(jobdir/'viewport-plan.json',plan)
+    jsonsave(jobdir/'route.json',route)
+    common={'MAD4B_OUTPUT':'/out','MAD4B_VIEWPORT_PLAN':json.dumps(plan,separators=(',',':'))}
+    capture={**common,'MAD4B_CSS_ROOT':'/source-css','MAD4B_LANGS':lang,
+        'MAD4B_WIDTHS':','.join(map(str,plan['capture_widths']))}
+    verify={**common,'MAD4B_QA_LANGS':lang,'MAD4B_QA_WIDTHS':','.join(map(str,plan['qa_widths'])),
+        'MAD4B_CSS_ADAPTIVE_MAX':str(plan['critical_cap_px']),'MAD4B_CSS_PRIORITY':'high',
+        'MAD4B_CSS_PRELOAD':'1','MAD4B_HERO_900_CANDIDATE':'0','MAD4B_FIRST_CITY_DEFER_CANDIDATE':'0'}
+    def finish(decision,reason):
+        result={'contract':'mad4b.public-critical-css.experimental-measurement.v1',
+            'decision':decision,'reason':reason,'viewport_plan_digest':plan['digest'],
+            'performance_certified':False,'publish_allowed':False}
+        jsonsave(jobdir/'experimental-result.json',result)
+        return result
+    run_stage('capture.js',capture)
+    run_stage('assemble.js',common)
+    captured=preflight.read(jobdir/'capture-index.json');candidates=preflight.read(jobdir/'candidates.json')
+    gate=preflight.examine(captured,candidates,route,plan)
+    jsonsave(jobdir/'capture-preflight.json',gate)
+    if gate['decision']!='admit_experimental_qa':return finish('hold',gate['reason'])
+    # Reuse native qualification; a planned cohort remains non-publishable.
+    try:
+        run(['node',str(TOOLS/'tools/candidate-qualification.js'),str(jobdir),
+            captured['host'],str(native_source_directory)],timeout=20,
+            env={**os.environ,'MAD4B_CANDIDATES_FILE':'candidates.json'})
+        qualified=(jobdir/'qualification.json').read_bytes()
+        qualification_sha=hashlib.sha256(qualified).hexdigest()
+        candidate_sha=hashlib.sha256((jobdir/'candidates.json').read_bytes()).hexdigest()
+        receipt=json.loads(qualified)
+        if (receipt.get('contract')!='mad4b.ccss.qualification.v1'
+            or receipt.get('status')!='qualified' or receipt.get('device')!='mobile'
+            or receipt.get('host')!=captured['host'] or receipt.get('candidates_sha256')!=candidate_sha):
+            return finish('hold','native_qualification_identity_mismatch')
+    except (OSError,ValueError,subprocess.SubprocessError):
+        return finish('hold','native_qualification_failed')
+    run_stage('verify.js',verify)
+    proof=preflight.read(jobdir/'verification.json')
+    if (proof.get('qualification_sha256')!=qualification_sha
+        or hashlib.sha256((jobdir/'qualification.json').read_bytes()).hexdigest()!=qualification_sha
+        or hashlib.sha256((jobdir/'candidates.json').read_bytes()).hexdigest()!=candidate_sha):
+        return finish('hold','native_qualification_drift')
+    if (proof.get('contract')!='mad4b.mobile-critical.qa.planned.v1'
+        or preflight.validate_plan(proof.get('viewport_plan'))!=plan):
+        return finish('hold','qa_plan_mismatch')
+    if preflight.validate_plan(observe_plan())!=plan:return finish('hold','native_breakpoint_drift')
+    rows=proof.get('results',[]);gates=proof.get('gates',{});widths=plan['qa_widths']
+    if (not isinstance(rows,list) or not isinstance(gates,dict) or set(gates)!={lang}
+        or len(rows)!=len(widths) or proof.get('tested')!=len(widths)
+        or [r.get('width') for r in rows]!=widths
+        or any(r.get('lang')!=lang or r.get('pass') is not True for r in rows)
+        or gates[lang].get('decision')!='passed_evidence'
+        or gates[lang].get('widths')!=widths
+        or gates[lang].get('adaptiveMaxWidth')!=plan['critical_cap_px']
+        or gates[lang].get('cssPriority')!='high' or gates[lang].get('fullCssPreload') is not True):
+        return finish('hold','incomplete_or_failed_measurement')
+    # A passing browser flag alone is not enough. Independently read the
+    # exact origin bundle and the generated critical asset before review.
+    try:
+        spec=importlib.util.spec_from_file_location('planned_manifest',Path(__file__).resolve().parent/'public-route-certificate.py')
+        reviewer=importlib.util.module_from_spec(spec);spec.loader.exec_module(reviewer)
+        row=candidates['candidates'][0]
+        if not re.fullmatch(r'[a-f0-9]{32}\.css',row.get('css_file','')) or not re.fullmatch(r'[a-f0-9]{64}\.css',row.get('critical_file','')):
+            raise ValueError('invalid-planned-asset-name')
+        asset=jobdir/row['critical_file']
+        if asset.is_symlink() or not asset.is_file() or not 16000<=asset.stat().st_size<=1048576:
+            raise ValueError('invalid-planned-critical-asset')
+        source=read_source_css(row['css_file'])
+        critical=asset.read_bytes()
+        review=reviewer.review_planned_manifest(captured,candidates,proof,route,plan,observe_plan(),source,critical)
+        if review.get('status')!='structurally_reviewed_not_certified' or review.get('publish_allowed') is not False or review.get('performance_certified') is not False:
+            raise ValueError('unexpected-planned-review-contract')
+        jsonsave(jobdir/'manifest-review.json',review)
+    except (OSError,ValueError,TypeError,KeyError) as exc:
+        return finish('hold','manifest_review_failed:'+str(exc)[:160])
+    return finish('measured_not_certified','exact_planned_qa_and_manifest_review_complete')
+
 def run_core(site):
     if site not in CONFIG:raise ValueError('UNKNOWN_COMPANY')
     host,php,wp,env=CONFIG[site]
@@ -316,6 +412,8 @@ def run_core(site):
             print('HOLD_PUBLIC_CCSS_SOURCE_UNSTABLE',site,lang,jobpath,reason)
             record('hold',reason)
             return
+        print(run(['node',str(TOOLS/'tools/candidate-qualification.js'),
+                   str(jobdir),host,str(wp/'litespeed/css')],timeout=20))
         browser(route,wp,host,env,'verify.js',jobdir/'verification.log',qaenv,limit=1100)
         proof=jobdir/'verification.json'
         if not proof.is_file():
@@ -396,7 +494,7 @@ def run_core(site):
         html=(readback/(lang+'.html')).read_text(errors='replace')
         if ('x-mad4b-public-ccss-ready: 1' not in headers
             or html.count('id="mad4b-public-critical-css-v1"')!=1
-            or 'media="(min-width:768px)"' not in html):
+            or 'media="not all and (max-width:767px)"' not in html):
             raise ValueError('PUBLIC_READBACK_NOT_CERTIFIED_OR_STALE_HTML')
         original=(probe/(lang+'.html')).read_text(errors='replace')
         islisting='jet-listing-grid' in original[original.find('<body'):]

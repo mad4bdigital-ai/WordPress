@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.joint-provider-source-candidate.v1",
-  "source_head": "a6ada85568d2c313126286919dfb036b4462cd9b",
+  "source_head": "468f275e27897a2e8e9f8efc2f188eaab152ad52",
   "source_only": true,
   "authorizing": false,
   "registry_changed": false,
@@ -15,7 +15,7 @@
       "previous_manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.v10.HISTORICAL.json",
       "previous_manifest_sha256": "369ff4f2449c73113463ce16aef9352a904a17757b2cb1e1bac73784684aa3a1",
       "candidate_manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.json",
-      "candidate_manifest_sha256": "b66fbe8d4b9b0cbdae77fb0f6563410511b7715da2f544a40da2eec864a2d3d7"
+      "candidate_manifest_sha256": "1910ad936b2d3a7b0b6bf0ef3e38ddf65c6a19c088e20ec61a26beae7bf2e5b9"
     },
     {
       "operation": "host.source.release",
@@ -24,7 +24,7 @@
       "previous_manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v12.CANDIDATE.json",
       "previous_manifest_sha256": "c080203f7a175d8b183658bdf1b77eb2c35584eabae7a7d3ff79fc3b25d45973",
       "candidate_manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v13.CANDIDATE.json",
-      "candidate_manifest_sha256": "c9563af744afb02dfe2c99198ba80006cb020d15b3c2d1282577f5c0f329c2a5"
+      "candidate_manifest_sha256": "f3f07dfcc6946d83b9d38674febb07b8fe02947c58926ecd6bc24d6775bff212"
     }
   ],
   "checked_unique_components": 39,

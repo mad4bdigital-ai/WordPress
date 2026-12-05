@@ -186,8 +186,8 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     /**
      * Locate a complete, explicitly selected provider group. The caller owns
      * the file plan and admission; this method neither includes files nor
-     * selects a runtime mode. An incomplete legacy group is not mixed with
-     * the relocated tree.
+     * selects a runtime mode. An incomplete native group is not mixed with
+     * the legacy tree.
      */
     public static function shared_provider_root(array $files): ?string {
         if (!$files || !defined('WPMU_PLUGIN_DIR')) return null;
@@ -242,12 +242,24 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return true;
     }
 
+    /** The original read-only context and optional-tour provider cohort. */
+    private static function optional_tour_relations_group(): array {
+        return [
+            'pricing/tour-context-readonly.php'=>['shared_product_tour_context'],
+            'pricing/optional-tour-relations-readonly.php'=>['shared_product_allowed_optional_tour_ids','shared_product_optional_tour_ids_for_tour'],
+        ];
+    }
+
+    /** Reuse the original read-only optional-tour providers for direct previews.
+     * No mode, schema, booking or pricing authority is selected here. */
+    public static function load_optional_tour_relations_readonly(): string {
+        return self::load_readonly_provider_group(self::optional_tour_relations_group());
+    }
+
     /** Load only canonical data readers on demand. This is not a Commerce
      * mode selection and never installs search, quote or checkout hooks. */
     public static function load_rate_related_options_readonly(): string {
-        $group=[
-            'pricing/tour-context-readonly.php'=>['shared_product_tour_context'],
-            'pricing/optional-tour-relations-readonly.php'=>['shared_product_allowed_optional_tour_ids','shared_product_optional_tour_ids_for_tour'],
+        $group=self::optional_tour_relations_group()+[
             'adapters/tour-rate-related-options-readonly.php'=>['shared_product_related_post_ids','shared_product_related_option_details','shared_product_rate_related_options'],
         ];
         $symbols=array_merge(...array_values($group));
@@ -257,6 +269,12 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         // A partially loaded legacy adapter is not a reason to mix two owners.
         $related=$group['adapters/tour-rate-related-options-readonly.php'];
         if(count(array_filter($related,'function_exists'))!==0)return 'partial_provider_conflict';
+        return self::load_readonly_provider_group($group);
+    }
+
+    private static function load_readonly_provider_group(array $group): string {
+        $symbols=array_merge(...array_values($group));
+        if(count(array_filter($symbols,'function_exists'))===count($symbols))return 'existing_owner';
         $root=self::shared_provider_root(array_keys($group));
         if($root===null)return 'provider_missing';
         foreach($group as $file=>$owned){
@@ -278,9 +296,30 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
         if (!defined('WPMU_PLUGIN_DIR')) return null;
         $relative = 'assets/' . $file;
-        $root = self::selected_shared_root([$relative]);
-        if ($root === null) return null;
+        // Commerce owns its shipped presentation assets. A stale MU copy
+        // must not shadow a packaged asset. Keep legacy-only compatibility
+        // separate from PHP provider ownership and never follow a symlink.
+        $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
+        $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
+        $nativePath = $portable . $relative;
+        $root = (file_exists($nativePath) || is_link($nativePath)) ? $portable : $legacy;
         $path = $root . $relative;
+        if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
+        // Form6 immutable assets are derived from the selected source only.
+        // Never resolve an obsolete MU artifact when Commerce owns the source.
+        $contentVersion = null;
+        if ($file === 'presentation-fluent-quote-v1.js') {
+            $contentVersion = hash_file('sha256', $path);
+            if ($contentVersion === false) return null;
+            $immutable = 'assets/presentation-fluent-quote-v1-' . substr($contentVersion, 0, 16) . '.js';
+            $candidate = $root . $immutable;
+            if (file_exists($candidate) || is_link($candidate)) {
+                if (!is_file($candidate) || !is_readable($candidate) || is_link($candidate)
+                    || !hash_equals($contentVersion, (string)hash_file('sha256', $candidate))) return null;
+                $relative = $immutable;
+                $path = $candidate;
+            }
+        }
         if ($root === WPMU_PLUGIN_DIR . '/shared-product-core/') {
             $url = defined('WPMU_PLUGIN_URL')
                 ? rtrim(WPMU_PLUGIN_URL, '/') . '/shared-product-core/' . $relative
@@ -291,9 +330,30 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
                 dirname(__DIR__, 2) . '/mad4b-commerce.php');
             $source = 'packaged_commerce';
         }
-        $version = filemtime($path);
+        $version = $contentVersion ?? filemtime($path);
         if ($version === false) return null;
         return ['path'=>$path,'url'=>$url,'version'=>(string)$version,'source'=>$source];
+    }
+
+    /** Resolve Platform-owned public assets from one canonical file and URL. */
+    public static function platform_asset(string $file): ?array {
+        if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:js|css)$/D', $file)) return null;
+        if (!defined('WP_PLUGIN_DIR') || !defined('WPMU_PLUGIN_DIR')) return null;
+        $relative = 'assets/' . $file;
+        $plugin = WP_PLUGIN_DIR . '/mad4b-platform/';
+        $native = $plugin . 'legacy-mu-tree/' . $relative;
+        $legacy = WPMU_PLUGIN_DIR . '/' . $relative;
+        $packaged = file_exists($native) || is_link($native);
+        $path = $packaged ? $native : $legacy;
+        if (!is_file($path) || !is_readable($path) || is_link($path)) return null;
+        $version = filemtime($path);
+        if ($version === false) return null;
+        $url = $packaged
+            ? plugins_url('legacy-mu-tree/' . $relative, $plugin . 'mad4b-platform.php')
+            : (defined('WPMU_PLUGIN_URL') ? rtrim(WPMU_PLUGIN_URL, '/') . '/' . $relative
+                : content_url('mu-plugins/' . $relative));
+        return ['path'=>$path,'url'=>$url,'version'=>(string)$version,
+            'source'=>$packaged ? 'packaged_platform' : 'legacy_mu'];
     }
 
     /** Distinguish disk presence from request-local registration and enqueue. */
@@ -315,11 +375,14 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     private static function selected_shared_root(array $files): ?string {
         $legacy = WPMU_PLUGIN_DIR . '/shared-product-core/';
         $portable = dirname(__DIR__, 2) . '/legacy-mu-tree/shared-product-core/';
-        $legacyPresent = false;
+        // A complete packaged group is the native owner. Partial native
+        // installation is an error, not permission to downgrade to MU.
+        // Legacy-only groups remain available during explicit source migration.
+        $portablePresent = false;
         foreach ($files as $file) {
-            if (file_exists($legacy . $file) || is_link($legacy . $file)) $legacyPresent = true;
+            if (file_exists($portable . $file) || is_link($portable . $file)) $portablePresent = true;
         }
-        $root = $legacyPresent ? $legacy : $portable;
+        $root = $portablePresent ? $portable : $legacy;
         foreach ($files as $file) {
             if (!is_file($root . $file) || !is_readable($root . $file) || is_link($root . $file)) return null;
         }
@@ -456,6 +519,38 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         ];
     }
 
+    /** Observe the original module owners without loading providers or invoking
+     * their callbacks. Symbol presence does not certify hook or business parity. */
+    public static function compatibility_owner_observations(): array {
+        $groups=[
+            'property_market_pricing'=>['367-mad4b-property-market-pricing.php','class',['MAD4B_Property_Market_Pricing']],
+            'property_amenity_offers'=>['368-shared-property-amenity-offers.php','class',['Shared_Property_Amenity_Offers']],
+            'extra_tour_price_tags'=>['extra-tour-price-tags.php','function',['tour_component_price_current_id','tour_component_price_date_scope','tour_component_price_unit','tour_component_company_price_auto_audience','tour_component_price_evidence','tour_component_price_html']],
+            'tour_origin_sync'=>['tour-origin-sync.php','function',['tk_tour_origin_sync_post_type','tk_tour_origin_sync_taxonomy','tk_tour_origin_sync_reference_lang','tk_tour_origin_sync_debug','tk_tour_origin_sync_extract_id','tk_tour_origin_sync_map_term_to_reference_lang','tk_tour_origin_sync_read_location_term_meta','tk_tour_origin_sync_parse_lat_lng','tk_tour_origin_sync_clear_post_meta','tk_tour_origin_sync_save']],
+        ];
+        $included=array_filter(array_map('realpath',get_included_files()));$rows=[];
+        foreach($groups as $key=>[$file,$kind,$symbols]){
+            $native=realpath(dirname(__DIR__).'/commerce/'.$file);
+            $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/'.$file):false;
+            $owners=[];$present=0;
+            foreach($symbols as $symbol){
+                $exists=$kind==='class'?class_exists($symbol,false):function_exists($symbol);
+                if(!$exists){$owners[$symbol]='absent';continue;}
+                ++$present;
+                $reflection=$kind==='class'?new ReflectionClass($symbol):new ReflectionFunction($symbol);
+                $source=$reflection->getFileName();$real=$source?realpath($source):false;
+                $owners[$symbol]=$real&&$native&&$real===$native?'native':($real&&$legacy&&$real===$legacy?'legacy_mu':'external');
+            }
+            $unique=array_unique(array_values($owners));
+            $state=!$present?'absent':($present!==count($symbols)?'partial':(count($unique)===1?reset($unique):'mixed'));
+            $rows[$key]=['state'=>$state,'symbols'=>$owners,
+                'native_file_present'=>$native&&is_file($native),'native_file_included'=>$native&&in_array($native,$included,true),
+                'legacy_file_included'=>$legacy&&in_array($legacy,$included,true),
+                'hook_parity_verified'=>false,'functional_parity_verified'=>false,'retirement_authorized'=>false];
+        }
+        return $rows;
+    }
+
     public static function snapshot(): array {
         $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);
@@ -479,6 +574,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return [
             'contract' => 'mad4b.company-runtime-capability.readonly.v1',
             'runtime_mode' => $mode,
+            'compatibility_owner_observations' => self::compatibility_owner_observations(),
             'booking_policy_source' => $observation !== null ? $observation['source'] : self::BOOKING_OPTION,
             'booking_policy' => $policy,
             'readiness' => [

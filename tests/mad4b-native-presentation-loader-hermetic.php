@@ -3,13 +3,18 @@ namespace Elementor\Core\DynamicTags { class Tag {} class Data_Tag extends Tag {
 namespace Elementor\Modules\DynamicTags { class Module {} }
 namespace {
 define('ABSPATH',__DIR__.'/');
-define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 $case=$argv[1]??'independent';
+if($case==='native-tags-legacy'){
+ $mu=sys_get_temp_dir().'/mad4b-tag-fixture-'.bin2hex(random_bytes(8));
+ if(!mkdir($mu,0700))throw new RuntimeException('fixture directory');
+ register_shutdown_function(static function()use($mu){foreach(glob($mu.'/*.php')?:[] as $file)unlink($file);rmdir($mu);});
+ define('WPMU_PLUGIN_DIR',$mu);
+}else define('WPMU_PLUGIN_DIR',__DIR__.'/missing-fixture-mu');
 $GLOBALS['hooks']=[]; $GLOBALS['fired']=false;
 function add_action($h,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$h][$priority][]=$cb;}
 function add_filter($h,$cb,$priority=10,$args=1){add_action($h,$cb,$priority,$args);}
 function did_action($h){return (int)$GLOBALS['fired'];}
-function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}
+if(!in_array($case,['native-compat-no-jetengine','native-tags-no-deps','native-services-no-deps'],true)){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
 function __($s,$d=''){return $s;}
 if($case==='navigation'){
  function service_channel_allowed($a,$b){return false;}
@@ -21,8 +26,127 @@ if(in_array($case,['destinations','destinations_partial','destinations_late'],tr
 }
 if($case==='destinations_partial'){function native_destination_source_language(){return 'en';}}
 if($case==='partial'){function company_presentation_text_fields(){return [];}}
+if($case==='navigation-helper-collision'){function product_navigation_native_node(array $node,string $language):array{return $node;}}
+if($case==='navigation-query-collision'){function product_navigation_custom_query_items($items,$settings,$widget){return $items;}}
+
 if(in_array($case,['late','destinations_late'],true))$GLOBALS['fired']=true;
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform';
+if(str_starts_with($case,'native-compat-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ function is_admin(){return true;}
+ function wp_script_is($h,$s){return in_array($h,['jquery-ui-core','wp-pointer','wp-i18n'],true)&&$s==='registered';}
+ function wp_style_is($h,$s){return $h==='wp-pointer'&&$s==='registered';}
+ function wp_enqueue_script($h){$GLOBALS['enqueued_scripts'][]=$h;}
+ function wp_enqueue_style($h){$GLOBALS['enqueued_styles'][]=$h;}
+ function did_filter($h){return (int)($GLOBALS['filter_fired']??false);}
+ function is_wp_error($x){return false;}
+ function esc_html($x){return htmlspecialchars($x,ENT_QUOTES);}
+ class WP_Term{public function __construct(public int $term_id,public int $parent,public string $name,public string $taxonomy='destinations'){}}
+ $GLOBALS['term_fixture']=[1=>new WP_Term(1,0,'Egypt'),2=>new WP_Term(2,1,'Aswan & region'),3=>new WP_Term(3,2,'Aswan')];
+ function get_queried_object(){return $GLOBALS['term_fixture'][3];}
+ function get_term($id,$taxonomy){return $GLOBALS['term_fixture'][$id]??null;}
+ if($case==='native-compat-existing'){
+  require $root.'/modules/services/fix-jquery-ui-core-admin.php';
+  require $root.'/modules/presentation/jetengine-term-tree-macros.php';
+ }
+ if($case==='native-compat-partial'){function term_tree_get_queried_term(){return null;}}
+ if($case==='native-compat-late'){$GLOBALS['fired']=true;$GLOBALS['filter_fired']=true;}
+ require $root.'/mad4b-platform.php';
+ $cb=[MAD4B_Native_Presentation_Loader_V1::class,'boot_compatibility_helpers'];
+ if(count(array_filter($GLOBALS['hooks']['plugins_loaded'][8]??[],static fn($x)=>$x===$cb))!==1)throw new RuntimeException('bootstrap wiring');
+ $cb();$status=MAD4B_Native_Presentation_Loader_V1::status();
+ $expected=match($case){'native-compat-existing'=>'existing_owner','native-compat-late'=>'registration_already_completed',default=>'loaded'};
+ if($status['admin_jquery_dependencies']!==$expected)throw new RuntimeException('jquery owner');
+ $macroExpected=match($case){'native-compat-partial'=>'partial_existing_owner','native-compat-no-jetengine'=>'dependency_missing',default=>$expected};
+ if($status['term_tree_macros']!==$macroExpected)throw new RuntimeException('macro owner');
+ $admin=in_array($expected,['loaded','existing_owner'],true);$macros=in_array($macroExpected,['loaded','existing_owner'],true);
+ if(count($GLOBALS['hooks']['admin_enqueue_scripts'][1]??[])!==(int)$admin||count($GLOBALS['hooks']['jet-engine/listings/macros-list'][20]??[])!==(int)$macros)throw new RuntimeException('hook ownership count');
+ if($admin){tk_fix_jquery_ui_core_admin_enqueue();if($GLOBALS['enqueued_scripts']!==['jquery-ui-core','wp-i18n','wp-pointer']||$GLOBALS['enqueued_styles']!==['wp-pointer'])throw new RuntimeException('admin assets');}
+ if($macros){$f=$GLOBALS['hooks']['jet-engine/listings/macros-list'][20][0];$m=$f(['existing'=>1]);if(count($m)!==5||$m['existing']!==1||queried_term_parent_id_cb()!=='2'||queried_term_root_id_cb()!=='1'||queried_term_ancestors_ids_cb()!=='2,1'||queried_term_ancestors_names_cb()!=='Aswan &amp; region > Egypt')throw new RuntimeException('term macro parity');}
+ $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks'])throw new RuntimeException('duplicate registration');
+ if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED')||defined('MAD4B_PRESENTATION_RUNTIME_ENABLED'))throw new RuntimeException('mode changed');
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'native-services-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ function is_admin(){return true;}
+ function wp_script_is($h,$s){return $h==='jet-engine-blocks-views'&&!empty($GLOBALS['registered_script']);}
+ function plugins_url($path){return 'https://fixture.invalid/plugins/'.$path;}
+ function wp_register_script(...$args){$GLOBALS['registered_script']=$args;}
+ function has_filter($h){return $h==='wpml_object_id';}
+ function apply_filters($h,$v,...$a){return match($h){'wpml_default_language'=>'en','wpml_object_id'=>$v===101?1:$v,default=>$v};}
+ function get_term_meta($id,$key,$single){return in_array($id,[1,2,101],true)?'country':'city';}
+ function get_ancestors($id,$tax,$type){return match($id){10=>[1],11=>[101],20=>[2],default=>[]};}
+ function wp_get_post_terms($id,$tax){return array_map(static fn($n)=>(object)['term_id'=>$n],match($id){100=>[10],110=>[11],200=>[20],default=>[]});}
+ function is_wp_error($v){return false;}
+ function get_post_meta($id,$key,$single){return $GLOBALS['flight_meta'][$id][$key]??'';}
+ function get_post_type($id){return $id===99?'post':'transportations';}
+ function wp_is_post_revision($id){return $id===98;}
+ function update_post_meta($id,$key,$v){$GLOBALS['flight_writes'][]=['update',$id,$key,$v];}
+ function delete_post_meta($id,$key){$GLOBALS['flight_writes'][]=['delete',$id,$key];}
+ class Jet_Engine_Dynamic_Tags_Module{const JET_GROUP='jet';const TEXT_CATEGORY='text';}
+ $GLOBALS['flight_meta']=[1=>['trans_from_station_id'=>100,'trans_to_station_id'=>110],2=>['trans_from_station_id'=>100,'trans_to_station_id'=>200],3=>['flight_scope'=>' international '],4=>['trans_from_station_id'=>100,'trans_to_station_id'=>999]];
+ $GLOBALS['flight_writes']=[];
+ if($case==='native-services-existing')foreach(['je-fix-missing-deps','flight-scope-helper'] as $f)require $root.'/modules/services/'.$f.'.php';
+ if($case==='native-services-partial'){function tk_flight_scope_term_is_country($id){return false;}}
+ if($case==='native-services-late')$GLOBALS['fired']=true;
+ require $root.'/mad4b-platform.php';
+ $cb=[MAD4B_Native_Presentation_Loader_V1::class,'boot_compatibility_services'];
+ if(count(array_filter($GLOBALS['hooks']['plugins_loaded'][8]??[],static fn($x)=>$x===$cb))!==1)throw new RuntimeException('service bootstrap wiring');
+ $cb();$status=MAD4B_Native_Presentation_Loader_V1::status();
+ $expected=match($case){'native-services-existing'=>'existing_owner','native-services-late'=>'registration_already_completed','native-services-no-deps'=>'dependency_missing',default=>'loaded'};
+ $flight=$case==='native-services-partial'?'partial_existing_owner':$expected;
+ if($status['jetengine_missing_dependencies']!==$expected||$status['flight_scope_helper']!==$flight)throw new RuntimeException('service owner state');
+ $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks']||$GLOBALS['flight_writes']!==[])throw new RuntimeException('duplicate hooks or write during bootstrap');
+ $je=in_array($expected,['loaded','existing_owner'],true);$hasFlight=in_array($flight,['loaded','existing_owner'],true);
+ foreach(['init','admin_init','enqueue_block_editor_assets','elementor/editor/before_enqueue_scripts'] as $h)if(count($GLOBALS['hooks'][$h][0]??[])!==(int)$je)throw new RuntimeException('script hook count '.$h);
+ if($je){$GLOBALS['registered_script']=['existing'];je_register_missing_blocks_views_handle();if($GLOBALS['registered_script']!==['existing'])throw new RuntimeException('existing script overwritten');}
+ if(count($GLOBALS['hooks']['save_post'][20]??[])!==(int)$hasFlight||count($GLOBALS['hooks']['jet-engine/elementor-views/dynamic-tags/register'][20]??[])!==(int)$hasFlight)throw new RuntimeException('flight hook count');
+ if($hasFlight){
+  foreach([1=>'Domestic',2=>'International',3=>'International',4=>''] as $id=>$value)if(tk_get_flight_scope($id)!==$value)throw new RuntimeException('flight scope parity');
+  $save=$GLOBALS['hooks']['save_post'][20][0];foreach([1,2,4,98,99] as $id)$save($id);
+  if($GLOBALS['flight_writes']!==[['update',1,'trans_flight_scope_calc','Domestic'],['update',2,'trans_flight_scope_calc','International'],['delete',4,'trans_flight_scope_calc']])throw new RuntimeException('save scope parity');
+  $manager=new class{public array $names=[];function register($tag){$this->names[]=$tag->get_name();}};
+  ($GLOBALS['hooks']['jet-engine/elementor-views/dynamic-tags/register'][20][0])($manager,null);
+  if($manager->names!==['flight-scope-auto'])throw new RuntimeException('flight tag identity');
+ }
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
+if(str_starts_with($case,'native-tags-')){
+ define('WP_PLUGIN_DIR',dirname($root));
+ if($case!=='native-tags-no-deps')define('ICL_SITEPRESS_VERSION','fixture');
+ function is_admin(){return false;}
+ function did_filter($h){return (int)($GLOBALS['filter_fired']??false);}
+ function absint($v){return abs((int)$v);}
+ $files=['diagnostics/je-meta-id-label-tag.php','diagnostics/je-query-id-label-tag.php','diagnostics/je-term-select-label-dtag.php','presentation/wpml-object-id-sanitize.php'];
+ if($case==='native-tags-legacy')foreach($files as $file){$copy=WPMU_PLUGIN_DIR.'/'.basename($file);if(!copy($root.'/modules/'.$file,$copy))throw new RuntimeException('fixture copy');require $copy;}
+ if($case==='native-tags-partial'){function tk_wpml_object_id_pick_first_id($v){return 77;}class JE_Meta_Id_Label_Tag {}}
+ if($case==='native-tags-late'){$GLOBALS['fired']=true;$GLOBALS['filter_fired']=true;}
+ require $root.'/mad4b-platform.php';
+ $cb=[MAD4B_Native_Presentation_Loader_V1::class,'boot_compatibility_tags'];
+ if(count(array_filter($GLOBALS['hooks']['plugins_loaded'][8]??[],static fn($x)=>$x===$cb))!==1)throw new RuntimeException('bootstrap wiring');
+ $cb();$status=MAD4B_Native_Presentation_Loader_V1::status();
+ $expected=match($case){'native-tags-legacy'=>'existing_owner','native-tags-late'=>'registration_already_completed','native-tags-no-deps'=>'dependency_missing',default=>'loaded'};
+ foreach(['meta_id_label_tag','query_id_label_tag','term_select_label_tag','wpml_object_id_sanitizer'] as $key){
+  $want=$case==='native-tags-partial'?match($key){'meta_id_label_tag'=>'existing_owner','wpml_object_id_sanitizer'=>'partial_existing_owner',default=>$expected}:$expected;
+  if($status[$key]!==$want)throw new RuntimeException('wrong status '.$key.':'.$status[$key]);
+ }
+ $before=$GLOBALS['hooks'];$cb();if($before!==$GLOBALS['hooks'])throw new RuntimeException('duplicate compatibility hook');
+ $active=in_array($expected,['loaded','existing_owner'],true);
+ $expectedJet=$active?($case==='native-tags-partial'?1:2):0;
+ if(count($GLOBALS['hooks']['jet-engine/elementor-views/dynamic-tags/register'][20]??[])!==$expectedJet)throw new RuntimeException('JetEngine registration count');
+ if(count($GLOBALS['hooks']['elementor/dynamic_tags/register'][20]??[])!==(int)$active)throw new RuntimeException('Elementor registration count');
+ $sanitize=$active&&$case!=='native-tags-partial';
+ if(count($GLOBALS['hooks']['wpml_object_id'][0]??[])!==(int)$sanitize)throw new RuntimeException('WPML filter count');
+ if($active){
+  $manager=new class {public array $names=[];function register($tag){$name=$tag->get_name();if(in_array($name,$this->names,true))throw new RuntimeException('duplicate tag');$this->names[]=$name;}};
+  foreach(['jet-engine/elementor-views/dynamic-tags/register','elementor/dynamic_tags/register'] as $h)foreach($GLOBALS['hooks'][$h][20]??[] as $fn)$fn($manager);
+  $names=$case==='native-tags-partial'?['je-query-field-id-to-label','je_term_select_label']:['je-meta-id-to-label','je-query-field-id-to-label','je_term_select_label'];
+  if($manager->names!==$names)throw new RuntimeException('tag identity mismatch');
+ }
+ if($sanitize){$fn=$GLOBALS['hooks']['wpml_object_id'][0][0];foreach([[9,9],['9','9'],[null,null],[['value'=>['ID'=>7]],7],[(object)['term_id'=>6],6],[['bad'],0]] as [$input,$output])if($fn($input)!==$output)throw new RuntimeException('sanitizer parity');}
+ echo 'PASS '.$case.PHP_EOL;exit(0);
+}
 if(str_starts_with($case,'native-brand-')){
  function is_admin(){return false;}
  define('WP_PLUGIN_DIR',dirname($root));
@@ -336,6 +460,7 @@ if($case==='legacy_redirect'){
  function apply_filters($tag,$value,...$args){
   return match($tag){
    'wpml_default_language'=>'es',
+   'wpml_current_language'=>$GLOBALS['current_language']??'es',
    'wpml_object_id'=>$GLOBALS['canonical']??0,
    'wpml_element_language_code'=>$GLOBALS['source_language']??'es',
    default=>$value,
@@ -397,6 +522,24 @@ if($case==='legacy_redirect'){
     count($plan['verified'])!==1||count($plan['issues'])!==4||
     $plan['mutation_performed']!==false||$plan['authorizing']!==false||
     $GLOBALS['opts']!==$before)throw new RuntimeException('read-only alias plan '.json_encode($plan));
+
+ $GLOBALS['public']='1';$GLOBALS['term_public']=[];$GLOBALS['source_language']='es';
+ $GLOBALS['url']='https://fixture.invalid/es/destination/asia/saudi/';
+ $GLOBALS['opts']['mad4b_destination_archive_aliases_v1']=['/es/destination/saudi-old'=>912];
+ function expect_archive($uri,$expected){if(mad4b_destination_archive_alias_target_v1($uri)!==$expected)throw new RuntimeException('archive alias '.$uri);}
+ expect_archive('/es/destination/saudi-old/',$GLOBALS['url']);
+ foreach(['/es/destination/unknown','/es/destination/saudi-old?jsf=test','/destination/saudi-old','/es/destination/a%2Fb','/es/destination/a%5Cb','/es/destination/%2e%2e','/es/destination/a%252Fb'] as $uri)expect_archive($uri,'');
+ $GLOBALS['current_language']='en';expect_archive('/es/destination/saudi-old','');$GLOBALS['current_language']='es';
+ $GLOBALS['public']='0';expect_archive('/es/destination/saudi-old','');$GLOBALS['public']='1';
+ $GLOBALS['eligible']=false;expect_archive('/es/destination/saudi-old','');$GLOBALS['eligible']=true;
+ foreach(['https://outside.invalid/es/destination/asia/saudi/','https://fixture.invalid/destination/asia/saudi/','https://fixture.invalid/es/destination/saudi-old/'] as $url){$GLOBALS['url']=$url;expect_archive('/es/destination/saudi-old','');}
+ $GLOBALS['url']='https://fixture.invalid/es/destination/asia/saudi/';
+ $GLOBALS['opts']['mad4b_destination_archive_aliases_v1']['/es/destination/asia/saudi']=912;
+ expect_archive('/es/destination/saudi-old','');
+ unset($GLOBALS['opts']['mad4b_destination_archive_aliases_v1']['/es/destination/asia/saudi']);
+ expect_archive('/es/destination/saudi-old/',$GLOBALS['url']);
+ if(count($GLOBALS['hooks']['template_redirect'][-11999]??[])!==1||defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new RuntimeException('native archive owner');
+ echo 'DESTINATION_ARCHIVE_ALIAS_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_PLAN_PASS'.PHP_EOL;
  echo 'LEGACY_DESTINATION_REDIRECT_MAP_PASS'.PHP_EOL;exit;
 }
@@ -542,7 +685,22 @@ $s=MAD4B_Native_Presentation_Loader_V1::status();
 $expected=['social_rail'=>$case==='late'?'registration_already_completed':'loaded','company_text'=>$case==='partial'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'brand_options'=>$case==='late'?'registration_already_completed':'loaded','service_policy'=>$case==='navigation'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'policy_context'=>$case==='navigation'?'dependency_missing':($case==='late'?'dependency_missing':'loaded'),'navigation'=>$case==='navigation'?'loaded':($case==='late'?'dependency_missing':'loaded')];
 if($case==='destinations_late')$expected=['social_rail'=>'registration_already_completed','company_text'=>'registration_already_completed','brand_options'=>'registration_already_completed','service_policy'=>'registration_already_completed','policy_context'=>'dependency_missing','navigation'=>'dependency_missing'];
 $expected['native_destinations']=match($case){'independent','navigation','partial','destinations'=>'loaded','destinations_partial'=>'partial_existing_owner',default=>'dependency_missing'};
+if(in_array($case,['navigation-helper-collision','navigation-query-collision'],true)){
+ $expected['navigation']='partial_existing_owner';
+ $expected['native_destinations']='dependency_missing';
+}
 if($s!==$expected)throw new \RuntimeException(json_encode($s));
+$ownership=MAD4B_Native_Presentation_Loader_V1::navigation_ownership();
+if($case==='independent'){
+ if(count($ownership)!==3||array_filter($ownership,static fn($row)=>$row['state']!=='native'))throw new \RuntimeException('native navigation ownership incomplete');
+}
+if(in_array($case,['navigation-helper-collision','navigation-query-collision'],true)){
+ $path=$case==='navigation-helper-collision'?'modules/compat/product-navigation.php':'modules/presentation/product-navigation-listings.php';
+ $symbol=$case==='navigation-helper-collision'?'product_navigation_native_node':'product_navigation_custom_query_items';
+ if($ownership[$path]['state']!=='partial'||!$ownership[$path]['symbols'][$symbol]['registered']||$ownership[$path]['symbols'][$symbol]['native_owner'])throw new \RuntimeException('partial owner evidence');
+ if(function_exists('product_navigation_registry')||function_exists('product_navigation_tag_value'))throw new \RuntimeException('partial navigation group loaded');
+}
+
 if(!in_array($case,['late','destinations_late'],true)){
  if(!class_exists('MAD4B_Shared_Social_Rail',false))throw new \RuntimeException('social rail absent');
  if(count($GLOBALS['hooks']['init'][25]??[])!==1)throw new \RuntimeException('social rail hook count');

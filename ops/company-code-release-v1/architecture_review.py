@@ -4,13 +4,37 @@ import json
 import sys
 import subprocess
 from pathlib import Path
-from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory
-from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies
+from architecture_inventory import inventory, search_runtime_definition_candidates, merge_focused_inventory, legacy_asset_inventory
+from architecture_runtime_review import normalize_runtime_stacks, normalize_runtime_effects, reconcile_runtime_effect_candidates, reconcile_runtime_policies, correlate_legacy_runtime, review_unmatched_legacy_paths, review_declared_transition_observations, review_transition_package_evidence
 from architecture_graph import build_graph
 from architecture_configuration_review import review_configuration
 from architecture_impact import analyze, review_ajax_effects
-from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates, review_semantic_ownership, review_resource_ownership
+from architecture_ownership import resolve, plan_reconciliation, group_ownership_candidates, review_semantic_ownership, review_resource_ownership, review_legacy_file_retirement
 from plugin_portability_review import inspect, CATALOG
+
+
+def recover_unmatched_sources(repo,commit,correlation):
+    """Read immutable tracked path metadata and original transition declarations."""
+    import re
+    if not isinstance(commit,str) or not re.fullmatch(r'[0-9a-f]{40}',commit):raise ValueError('EXACT_SOURCE_COMMIT_REQUIRED')
+    def git(*args):return subprocess.check_output(['git','-C',str(repo),*args],timeout=30)
+    tracked=set()
+    for record in git('ls-tree','-r','-z',commit).split(b'\0'):
+        if not record:continue
+        metadata,path=record.split(b'\t',1)
+        if metadata.split()[0] in (b'100644',b'100755'):tracked.add(path.decode('utf-8','surrogateescape'))
+    def read(path):return json.loads(git('show',commit+':'+path))
+    declarations=[]
+    ordered='wp-content/plugins/mad4b-platform/config/ordered-mu-map-contract.json'
+    if ordered in tracked:
+        for old,new in read(ordered)['ordered_entries']:
+            if old.endswith('.php') and new.endswith('.php'):
+                declarations.append({'legacy_path':'wp-content/mu-plugins/'+old,'replacement':'wp-content/plugins/'+new,'declaration':ordered})
+    for path in sorted(p for p in tracked if re.fullmatch(r'wp-content/plugins/[^/]+/mad4b-portability\.json',p)):
+        for item in read(path).get('company_specific_legacy_mu_replacements',[]):
+            declarations.append({'legacy_path':'wp-content/mu-plugins/'+item['legacy_file'],
+                'replacement':path.rsplit('/',1)[0]+'/'+item['replacement'],'declaration':path})
+    return review_unmatched_legacy_paths(correlation,commit,tracked,declarations)
 
 
 def bind_claims(document, commit, path):
@@ -36,7 +60,7 @@ def review(repo, commit, claims_path=None, cache_dir=None, progress=None):
         claims=bind_claims(read(claims_path),commit,claims_path)
     ownership=resolve(graph,claims)
     impact=analyze(graph)
-    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'resource_ownership':review_resource_ownership(graph,ownership),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
+    return {'contract':'mad4b.architecture.review.v1','source_commit':commit,'inventory':source,'graph':graph,'ownership':ownership,'impact':impact,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'resource_ownership':review_resource_ownership(graph,ownership),'legacy_file_retirement':review_legacy_file_retirement(graph,ownership),'legacy_asset_inventory':legacy_asset_inventory(repo,commit),'claims_provenance':claims.get('provenance'),'claims_supplied':bool(claims_path),'verdict':'REVIEW_REQUIRED','transfer_authorized':False}
 
 def _dependency_patterns(graph, effect_review):
     """Use only structured unresolved symbols and emitted hooks as search hints."""
@@ -150,14 +174,15 @@ def focused_review(repo, commit, symbols, cache_dir=None, *, max_rounds=4, max_f
     ownership=resolve(graph,{'source_commit':commit,'claims':[]})
     return {'contract':'mad4b.architecture.focused-review.v1','source_commit':commit,
             'matches':matches,'state':'PARTIAL_EVIDENCE' if source['gaps'] else 'FOCUSED_EVIDENCE',
-            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'runtime_stack_review':stack_review,'runtime_effect_review':reconcile_runtime_effect_candidates(effect_review,runtime_effect_review),'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'resource_ownership':review_resource_ownership(graph,ownership),
+            'inventory':source,'graph':graph,'ajax_effect_review':effect_review,'dependency_expansion':expansion,'runtime_stack_review':stack_review,'runtime_effect_review':reconcile_runtime_effect_candidates(effect_review,runtime_effect_review),'ownership':ownership,'reconciliation':plan_reconciliation(graph,ownership),'grouped_ownership':group_ownership_candidates(graph,ownership),'semantic_ownership':review_semantic_ownership(graph,ownership),'resource_ownership':review_resource_ownership(graph,ownership),'legacy_file_retirement':review_legacy_file_retirement(graph,ownership),
             'repository_coverage_complete':False,'runtime_certified':False,'transfer_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--repo',required=True,type=Path); p.add_argument('--commit',required=True); p.add_argument('--claims-path'); p.add_argument('--output',required=True,type=Path); p.add_argument('--cache-dir',type=Path)
     p.add_argument('--focus-symbol',action='append'); p.add_argument('--dependency-rounds',type=int,default=4); p.add_argument('--dependency-files',type=int,default=500); p.add_argument('--observed-callables',type=Path); p.add_argument('--runtime-stacks',type=Path); p.add_argument('--runtime-effects',type=Path)
-    p.add_argument('--runtime-policies',type=Path); p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
+    p.add_argument('--legacy-runtime-observations',type=Path); p.add_argument('--transition-package-evidence',type=Path); p.add_argument('--runtime-policies',type=Path); p.add_argument('--configuration-snapshot',type=Path); p.add_argument('--configuration-identity',type=Path)
     args=p.parse_args()
+    if args.transition_package_evidence and not args.legacy_runtime_observations:raise ValueError('LEGACY_RUNTIME_OBSERVATIONS_REQUIRED')
     if bool(args.configuration_snapshot)!=bool(args.configuration_identity) or (args.configuration_snapshot and args.focus_symbol):raise ValueError('FULL_CONFIGURATION_SNAPSHOT_AND_IDENTITY_REQUIRED')
     if (args.observed_callables or args.runtime_stacks or args.runtime_effects) and not args.focus_symbol:raise ValueError('OBSERVED_CALLABLES_REQUIRE_FOCUS')
     if args.focus_symbol:
@@ -166,12 +191,29 @@ if __name__=='__main__':
         if args.runtime_policies:
             if 'graph' not in result:raise ValueError('POLICY_SOURCE_GRAPH_REQUIRED')
             result['runtime_policy_review']=reconcile_runtime_policies(result['graph'],json.loads(args.runtime_policies.read_text()))
+        if args.legacy_runtime_observations:
+            if 'legacy_file_retirement' not in result:raise ValueError('LEGACY_SOURCE_REVIEW_REQUIRED')
+            result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
+            result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
+            result['declared_transition_observation_review']=review_declared_transition_observations(result['unmatched_legacy_source_review'],json.loads(args.legacy_runtime_observations.read_text()))
+            if args.transition_package_evidence:
+                evidence=json.loads(args.transition_package_evidence.read_text())
+                result['transition_package_evidence']=review_transition_package_evidence(result['declared_transition_observation_review'],evidence['inventories'],evidence['packages'])
         args.output.write_text(json.dumps(result,ensure_ascii=True))
         print(json.dumps({'source_commit':args.commit,'state':result['state'],'matches':result['matches'],'files':len(result.get('inventory',{}).get('files',[])),'cache_hits':result.get('inventory',{}).get('persistent_cache_hits',0),'repository_coverage_complete':False}))
         raise SystemExit(bool(result.get('inventory',{}).get('gaps')))
     result=review(args.repo,args.commit,args.claims_path,args.cache_dir,lambda event: print(json.dumps(event),file=sys.stderr,flush=True))
     if args.runtime_policies:
         result['runtime_policy_review']=reconcile_runtime_policies(result['graph'],json.loads(args.runtime_policies.read_text()))
+    if args.legacy_runtime_observations:
+        result['legacy_runtime_correlation']=correlate_legacy_runtime(result['legacy_file_retirement'],json.loads(args.legacy_runtime_observations.read_text()))
+    if args.legacy_runtime_observations:
+        result['unmatched_legacy_source_review']=recover_unmatched_sources(args.repo,args.commit,result['legacy_runtime_correlation'])
+    if args.legacy_runtime_observations:
+        result['declared_transition_observation_review']=review_declared_transition_observations(result['unmatched_legacy_source_review'],json.loads(args.legacy_runtime_observations.read_text()))
+        if args.transition_package_evidence:
+            evidence=json.loads(args.transition_package_evidence.read_text())
+            result['transition_package_evidence']=review_transition_package_evidence(result['declared_transition_observation_review'],evidence['inventories'],evidence['packages'])
     if args.configuration_snapshot:
         result['configuration_ownership']=review_configuration(result['graph'],json.loads(args.configuration_snapshot.read_text()),json.loads(args.configuration_identity.read_text()))
     args.output.write_text(json.dumps(result,ensure_ascii=True))

@@ -163,3 +163,169 @@ class OwnershipTest(unittest.TestCase):
         self.assertEqual(result['observation_counts']['UNRESOLVED_API_OR_PLACEMENT'],1)
         self.assertFalse(result['transfer_authorized'])
         self.assertEqual(result,m.review_resource_ownership(g,own))
+
+class LegacyFileRetirementTest(unittest.TestCase):
+    def fixture(self):
+        old='source_file:wp-content/mu-plugins/old.php'
+        native='source_file:wp-content/plugins/owner/modules/new.php'
+        consumer='source_file:wp-content/plugins/consumer/main.php'
+        test='source_file:wp-content/plugins/owner/tests/test.php'
+        empty='source_file:wp-content/plugins/owner/legacy-mu-tree/bootstrap.php'
+        def edge(a,b,rel,**ev): return {'source':a,'target':b,'relation':rel,'evidence':ev}
+        graph={'source_commit':'a'*40,'coverage_gaps':[], 'edges':[
+            edge('placement:mu',old,'CONTAINS',blob='a'),edge('placement:owner',native,'CONTAINS',blob='a'),
+            edge('placement:consumer',consumer,'CONTAINS',blob='b'),edge('placement:owner',test,'CONTAINS',blob='c'),
+            edge('placement:owner',empty,'CONTAINS',blob='d'),
+            edge('release_component:legacy',old,'DECLARES_RELEASE_MEMBERSHIP'),
+            edge(old,'php_function:shared','DEFINES_SYMBOL'),edge(native,'php_function:shared','DEFINES_SYMBOL'),
+            edge(old,'php_function:unique','DEFINES_SYMBOL'),edge(test,'php_function:unique','DEFINES_SYMBOL',source_role='TEST_CANDIDATE'),
+            edge(old,'style_handle:legacy','REGISTERS'),edge(native,'style_handle:legacy','REGISTERS'),
+            edge(old,'option:local','WRITES'),edge(native,'option:local','READS'),
+            edge(consumer,'php_function:shared','REFERENCES_SYMBOL'),edge(consumer,old,'LOADS_CANDIDATE'),
+            edge(old,'hook:init','SUBSCRIBES'),edge(native,'hook:init','SUBSCRIBES'),
+        ]}
+        return graph,old,native,consumer,empty
+    def test_whole_file_responsibilities_and_ambiguous_consumers(self):
+        graph,old,native,consumer,empty=self.fixture()
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        report=m.review_legacy_file_retirement(graph,own)
+        rows={r['source_file']:r for r in report['files']}
+        self.assertEqual(set(rows),{old,empty})
+        row=rows[old]
+        self.assertEqual(row['identical_native_file_candidates'],[native])
+        self.assertEqual(row['classification'],'UNMATCHED_RESPONSIBILITY_REVIEW')
+        self.assertEqual(row['unmatched_responsibilities'],[{'resource':'php_function:unique','role':'implementation'},{'resource':'option:local','role':'data_write'}])
+        self.assertIn(consumer,row['resource_consumer_candidates'])
+        self.assertEqual(row['direct_dependency_candidates'],[{'source':consumer,'relation':'LOADS_CANDIDATE'}])
+        self.assertEqual(row['release_memberships'],['release_component:legacy'])
+        self.assertEqual(row['asset_handle_candidates'],['style_handle:legacy'])
+        self.assertIn('DATA_WRITE_BEHAVIOR_REVIEW',row['blockers'])
+        self.assertEqual(rows[empty]['classification'],'FILE_EFFECT_REVIEW')
+        self.assertFalse(any(r['removal_authorized'] for r in rows.values()))
+        self.assertEqual(report,m.review_legacy_file_retirement(graph,own))
+    def test_complete_lexical_peer_coverage_is_not_parity(self):
+        graph,old,native,consumer,empty=self.fixture()
+        graph['edges']=[e for e in graph['edges'] if e['target'] not in ('php_function:unique','option:local')]
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+        self.assertEqual(row['classification'],'NATIVE_PEER_PARITY_REVIEW')
+        self.assertFalse(row['runtime_verified'])
+        self.assertFalse(row['removal_authorized'])
+        self.assertIn('FUNCTIONAL_PARITY_UNVERIFIED',row['blockers'])
+    def test_test_only_peer_and_wrong_source_revision(self):
+        graph,old,native,consumer,empty=self.fixture()
+        graph['edges'].append({'source':'source_file:wp-content/mu-plugins/tests/fixture.php','target':'php_function:unique','relation':'DEFINES_SYMBOL'})
+        graph['coverage_gaps']=[{'path':'missing.php'}]
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        report=m.review_legacy_file_retirement(graph,own)
+        row=next(r for r in report['files'] if r['source_file']==old)
+        self.assertIn('SOURCE_EXTRACTION_GAPS',row['blockers'])
+        self.assertIn({'resource':'php_function:unique','role':'implementation'},row['unmatched_responsibilities'])
+        with self.assertRaises(ValueError):m.review_legacy_file_retirement(graph,{**own,'source_commit':'b'*40})
+
+    def test_shared_hook_does_not_match_different_callbacks(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for edge in graph['edges']:
+            if edge['target']==native and edge['relation']=='CONTAINS':edge['evidence']['blob']='distinct'
+        graph['edges']=[e for e in graph['edges'] if e['target'] not in ('php_function:unique','option:local','style_handle:legacy')]
+        graph['callable_sites']=[{'path':p.removeprefix('source_file:'),'call_kind':'SUBSCRIPTION','hook':'init','hook_kind':'add_action','literal':cb} for p,cb in [(old,'old_boot'),(native,'new_boot')]]
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def hook_row():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            return next(x for x in row['responsibilities'] if x['resource']=='hook:init')
+        row=hook_row();self.assertEqual(row['native_peer_candidates'],[]);self.assertEqual(row['shared_surface_only_count'],1)
+        graph['callable_sites'][1]['literal']='old_boot'
+        row=hook_row();self.assertEqual(row['peer_match_basis'],{native:'NAMED_CALLBACK_IDENTITY'})
+        graph['callable_sites'].append({**graph['callable_sites'][0],'literal':None})
+        self.assertEqual(hook_row()['native_peer_candidates'],[])
+
+    def test_shared_emission_and_writer_not_proof_of_replacement(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for edge in graph['edges']:
+            if edge['target']==native and edge['relation']=='CONTAINS':edge['evidence']['blob']='different'
+        for file in (old,native):
+            graph['edges'].append({'source':file,'target':'filter:wpml_current_language','relation':'EMITS'})
+            graph['edges'].append({'source':file,'target':'option:shared','relation':'WRITES'})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+        for resource in ('filter:wpml_current_language','option:shared'):
+            res=next(x for x in row['responsibilities'] if x['resource']==resource)
+            self.assertEqual(res['native_peer_candidates'],[]);self.assertEqual(res['shared_surface_only_count'],1)
+        self.assertFalse(row['removal_authorized'])
+
+    def test_callable_token_matching_distinguishes_renames_and_changes(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for edge in graph['edges']:
+            if edge['target']==native and edge['relation']=='CONTAINS':edge['evidence']['blob']='distinct'
+            if edge['target']=='php_function:shared':
+                edge.setdefault('evidence',{}).update(callable_token_sha256='a'*64 if edge['source']==old else 'b'*64,callable_rename_token_sha256='c'*64 if edge['source']==old else 'd'*64)
+        graph['edges'].append({'source':native,'target':'php_function:renamed','relation':'DEFINES_SYMBOL','evidence':{'callable_token_sha256':'e'*64,'callable_rename_token_sha256':'c'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def shared():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            return next(x for x in row['responsibilities'] if x['resource']=='php_function:shared')
+        self.assertEqual(shared()['native_peer_candidates'],[])
+        self.assertEqual(shared()['renamed_callable_candidates'][0]['symbol'],'php_function:renamed')
+        self.assertTrue(shared()['renamed_callable_candidates'][0]['requires_reference_and_context_review'])
+        for edge in graph['edges']:
+            if edge['source']==native and edge['target']=='php_function:shared':edge['evidence']['callable_token_sha256']='a'*64
+        self.assertEqual(shared()['peer_match_basis'],{native:'EXACT_CALLABLE_TOKENS'})
+
+    def test_type_matching_detects_property_or_parent_drift(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for e in graph['edges']:
+            if e['target']==native and e['relation']=='CONTAINS':e['evidence']['blob']='different'
+        for file,digest in ((old,'a'),(native,'b')):
+            graph['edges'].append({'source':file,'target':'php_class:owner','relation':'DEFINES_SYMBOL','evidence':{'type_token_sha256':digest*64,'type_rename_token_sha256':digest*64}})
+        graph['edges'].append({'source':native,'target':'php_class:renamed','relation':'DEFINES_SYMBOL','evidence':{'type_token_sha256':'c'*64,'type_rename_token_sha256':'a'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def row():
+            f=next(x for x in m.review_legacy_file_retirement(graph,own)['files'] if x['source_file']==old)
+            return next(x for x in f['responsibilities'] if x['resource']=='php_class:owner')
+        self.assertEqual(row()['native_peer_candidates'],[])
+        self.assertEqual(row()['renamed_type_candidates'][0]['symbol'],'php_class:renamed')
+        for e in graph['edges']:
+            if e['source']==native and e['target']=='php_class:owner':e['evidence']['type_token_sha256']='a'*64
+        self.assertEqual(row()['peer_match_basis'],{native:'EXACT_TYPE_TOKENS'})
+
+    def test_rename_dependency_context_is_evidence_not_authority(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for e in graph['edges']:
+            if e['target']==native and e['relation']=='CONTAINS':e['evidence']['blob']='different'
+            if e['source']==old and e['target']=='php_function:shared':e.setdefault('evidence',{})['callable_rename_token_sha256']='a'*64
+        graph['edges'].append({'source':native,'target':'php_function:renamed','relation':'DEFINES_SYMBOL','evidence':{'callable_rename_token_sha256':'a'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def context():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            item=next(x for x in row['responsibilities'] if x['resource']=='php_function:shared')
+            return item['renamed_callable_candidates'][0]['dependency_context']
+        self.assertEqual(context()['classification'],'LOW_INFORMATION_MATCH')
+        def site(path,caller,target,kind='FUNCTION',**extra):
+            return {'path':path.removeprefix('source_file:'),'caller':caller,'literal':target,'call_kind':kind,**extra}
+        graph['callable_sites']=[site(old,'shared','get_option'),site(native,'renamed','get_option'),site(consumer,'use_old','shared')]
+        ctx=context();self.assertEqual(ctx['classification'],'MATCHED_LEXICAL_CONTEXT_REVIEW')
+        self.assertEqual(ctx['targets_outside_inventory'],['php_function:get_option'])
+        self.assertIn(consumer,ctx['legacy_consumer_files']);self.assertFalse(ctx['removal_authorized'])
+        graph['callable_sites'].append(site(old,'shared',None,'UNRESOLVED',reason='DYNAMIC_CALL'))
+        self.assertEqual(context()['classification'],'DEPENDENCY_CONTEXT_UNRESOLVED')
+        graph['callable_sites'].pop();graph['callable_sites'][1]['literal']='get_post_meta'
+        self.assertEqual(context()['classification'],'DEPENDENCY_CONTEXT_DIFFERENT')
+        graph['callable_sites'][1]['literal']='get_option'
+        graph['callable_sites'] += [site(old,None,'shared','SUBSCRIPTION',hook='init',hook_kind='add_action'),site(native,None,'renamed','SUBSCRIPTION',hook='wp',hook_kind='add_action')]
+        self.assertEqual(context()['classification'],'DEPENDENCY_CONTEXT_DIFFERENT')
+
+    def test_rename_candidate_multiplicity_and_permission_context(self):
+        graph,old,native,consumer,empty=self.fixture()
+        for e in graph['edges']:
+            if e['source']==old and e['target']=='php_function:shared':e.setdefault('evidence',{})['callable_rename_token_sha256']='a'*64
+        for name in ('first','second'):
+            graph['edges'].append({'source':native,'target':'php_function:'+name,'relation':'DEFINES_SYMBOL','evidence':{'callable_rename_token_sha256':'a'*64}})
+        own=m.resolve(graph,{'source_commit':graph['source_commit'],'claims':[]})
+        def candidates():
+            row=next(r for r in m.review_legacy_file_retirement(graph,own)['files'] if r['source_file']==old)
+            return next(x for x in row['responsibilities'] if x['resource']=='php_function:shared')['renamed_callable_candidates']
+        self.assertEqual({c['candidate_count'] for c in candidates()},{2})
+        self.assertEqual({c['review_priority'] for c in candidates()},{'AMBIGUOUS_RENAME_CANDIDATES'})
+        graph['callable_sites']=[{'path':old.removeprefix('source_file:'),'caller':None,'literal':'handler','permission_callback':'shared','call_kind':'REST_REGISTRATION'}]
+        self.assertEqual({c['review_priority'] for c in candidates()},{'SEPARATE_POLICY_CONTRACT'})
+        self.assertTrue(all(c['dependency_context']['separate_permission_contract_review'] and not c['dependency_context']['removal_authorized'] for c in candidates()))

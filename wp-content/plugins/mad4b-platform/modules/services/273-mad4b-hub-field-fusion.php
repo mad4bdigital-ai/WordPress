@@ -732,12 +732,29 @@ final class MAD4B_Hub_Field_Fusion_V1 {
      * discovery. Static source candidates are not execution proofs. Does not
      * execute callbacks, shortcode bodies, Ajax, REST or mutate content.
      */
+    public static function template_shortcode_observation($raw):array {
+        $shared=class_exists('MAD4B_SCP_Resource_Dependencies',false)
+            &&is_callable(['MAD4B_SCP_Resource_Dependencies','native_template_shortcode_refs']);
+        $basis=$shared?'shared_native_contract':'legacy_syntax_candidate';
+        $max_bytes=$shared?262144:5500000;
+        if(!is_string($raw))return ['references'=>[],'basis'=>$basis,'truncated'=>false];
+        if(strlen($raw)>$max_bytes)return ['references'=>[],'basis'=>$basis,'truncated'=>true];
+        if($shared){
+            $refs=MAD4B_SCP_Resource_Dependencies::native_template_shortcode_refs($raw);
+        }else{
+            // Standalone diagnostic compatibility only; not a typed native contract.
+            preg_match_all('/\[(?:elementor-template|elementor_template)\s+[^\]\r\n]{0,240}?\bid\s*=\s*["\x27]?(\d{1,9})/i',$raw,$m);
+            $refs=$m[1]??[];
+        }
+        return ['references'=>array_slice(array_values($refs),0,40),'basis'=>$basis,'truncated'=>count($refs)>40];
+    }
+
     public static function semantic_shortcode_graph(array $document_ids,array $options=[]) {
         global $shortcode_tags;
         $registry=(array)$shortcode_tags;
         $max_docs=60; $max_occurrences=200;
         $selected=[]; $hits=[]; $discarded=0; $truncated=false;
-        $nested_edges=[];$query_dependencies=[];$visited=[];$root_ids=[];
+        $nested_edges=[];$query_dependencies=[];$visited=[];$root_ids=[];$template_bases=[];
         $docIds=[];
         foreach($document_ids as $v){
             $v=absint($v);
@@ -838,14 +855,14 @@ final class MAD4B_Hub_Field_Fusion_V1 {
             };
             // An Elementor template shortcode can appear in post_content or
             // text widgets and must resolve recursively rather than as a tag only.
-            $link_shortcode_templates=function($raw,$origin)use($attach){
-                if(!is_string($raw)||strlen($raw)>5500000)return;
-                if(preg_match_all('/\[(?:elementor-template|elementor_template)\s+[^\]\r\n]{0,240}?\bid\s*=\s*["\x27]?(\d{1,9})/i',$raw,$m))
-                    foreach(array_slice($m[1],0,40) as $tid)
-                        $attach($tid,'elementor_shortcode_template',$origin);
+            $link_shortcode_templates=function($raw,$origin)use($attach,&$truncated,&$template_bases){
+                $observation=self::template_shortcode_observation($raw);
+                $template_bases[$observation['basis']]=true;
+                if($observation['truncated'])$truncated=true;
+                foreach($observation['references'] as $tid)
+                    $attach($tid,'elementor_shortcode_template',$origin);
             };
             $link_shortcode_templates($post->post_content,'post_content');
-            $parse($post->post_content,$id,'post_content');
             $parse($post->post_content,$id,'post_content');
             $parse($post->post_excerpt,$id,'post_excerpt');
             $link_shortcode_templates($post->post_excerpt,'post_excerpt');
@@ -1183,6 +1200,7 @@ final class MAD4B_Hub_Field_Fusion_V1 {
                 'visited_nested_documents'=>count($visited)-count(array_intersect(array_keys($visited),$root_ids)),
                 'total_inspected_documents'=>count($visited),
                 'nested_reference_edges'=>count($nested_edges),
+                'template_shortcode_observation_bases'=>array_keys($template_bases),
                 'query_references'=>count($query_dependencies),
                 'max_depth'=>$max_depth,
                 'query_results_evaluated'=>false,

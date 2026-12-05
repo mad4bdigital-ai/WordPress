@@ -80,7 +80,7 @@ def pinned_module(path:Path,name:str,index=None,digest:str|None=None):
     return mod
 
 
-def readback_approved_original(job:str,plan_sha:str)->dict:
+def readback_approved_original(job:str,plan_sha:str,*,review_missing:bool=False)->dict:
     """Independent readback of the original target. Never runs an Apply."""
     require(os.geteuid()==0 and isinstance(job,str)
             and HEX32.fullmatch(job) is not None
@@ -121,6 +121,16 @@ def readback_approved_original(job:str,plan_sha:str)->dict:
             and site.get("origin")==plan["origin"]
             and site.get("environment")==plan["environment"],
             "ORIGINAL_313_CAS_CURRENT_WORDPRESS_BINDING_CHANGED")
+    # A missing receipt may be reviewed only after the same pinned
+    # plan, signed grant and current target binding checks above.
+    if review_missing and reader.host_receipt_absent(job):
+        review=reader.review_missing_host_receipt(job,plan,container,site["actor_user_id"])
+        return {"missing_receipt_review":review}
+    if review_missing:
+        receipt=reader.verified_host_receipt(job,plan,legacy_review=True)
+        if receipt.get("legacy_receipt_observed") is True:
+            return {"legacy_receipt_review":reader.review_legacy_host_receipt(
+                job,plan,container,site["actor_user_id"],digest)}
     # This is a new read from WordPress, separate from the mutating worker.
     independent=reader.independent_verify(
         job,plan,container,site["actor_user_id"])
@@ -379,7 +389,13 @@ def finalization_once(evidence:dict,dp:dict,v4:dict,*,legacy)->dict:
 
 
 def finalize(job:str,plan_sha:str,*,read_only:bool)->dict:
-    evidence=readback_approved_original(job,plan_sha)
+    evidence=readback_approved_original(job,plan_sha,review_missing=read_only)
+    if "legacy_receipt_review" in evidence:
+        require(read_only,"ORIGINAL_313_LEGACY_REVIEW_CANNOT_SIGN")
+        return evidence["legacy_receipt_review"]
+    if "missing_receipt_review" in evidence:
+        require(read_only,"ORIGINAL_313_MISSING_RECEIPT_CANNOT_SIGN")
+        return evidence["missing_receipt_review"]
     if read_only:
         return {"contract":"mad4b.original313.resource-cas-finalizer.v1",
             "state":"EXACT_CAS_INDEPENDENT_POSTIMAGE_READY_UNSIGNED",

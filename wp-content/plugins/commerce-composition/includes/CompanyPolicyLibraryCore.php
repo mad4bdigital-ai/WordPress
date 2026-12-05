@@ -70,9 +70,10 @@ final class MAD4B_Customer_Policy_Control {
             }
         }
         $o=(array)get_option(self::OPTION,[]);$text=$o[$type.'_'.self::language()]??'';
-        if(($o[$type.'_approval']??'')==='approved'&&trim((string)($o[$type.'_revision']??''))!==''&&self::nonempty($text)){
+        $revision=$o[$type.'_revision']??null;
+        if(($o[$type.'_approval']??'')==='approved'&&is_string($revision)&&trim($revision)!==''&&self::nonempty($text)){
             $name=function_exists('mad4b_company_template_public_name')?mad4b_company_template_public_name():(function_exists('get_bloginfo')?get_bloginfo('name'):trim(wp_strip_all_tags((string)get_option('blogname',''))));
-            return ['html'=>wp_kses_post(str_replace('{{company_name}}',esc_html($name),$text)),'source'=>'company','revision'=>(string)$o[$type.'_revision']];
+            return ['html'=>wp_kses_post(str_replace('{{company_name}}',esc_html($name),$text)),'source'=>'company','revision'=>$revision];
         }
         return ['html'=>'','source'=>'unconfigured'];
     }

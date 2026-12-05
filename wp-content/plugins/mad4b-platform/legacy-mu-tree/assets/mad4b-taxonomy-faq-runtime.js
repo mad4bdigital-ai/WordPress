@@ -21,7 +21,7 @@ function update(path){
  // present at page load. Restore it synchronously on Reset instead of waiting
  // on a second WordPress render; never reuse it for a filtered route.
  if(path===originPath && originHTML &&
-   (target.getAttribute('data-mad4b-faq-path')!==path || pendingPath)){
+   (target.getAttribute('data-mad4b-faq-path')!==path || pendingPath || (target.hidden && originRows>0))){
    seq++;pendingPath='';
    target.innerHTML=originHTML;target.hidden=originRows===0;
    target.removeAttribute('aria-busy');
@@ -45,7 +45,17 @@ function update(path){
  fetch(cfg.endpoint+'?path='+encodeURIComponent(path),{
   credentials:'same-origin',headers:{'Accept':'application/json'}
  }).then(function(r){if(!r.ok)throw new Error('faq_http_'+r.status);return r.json()}).then(function(data){
-  if(id!==seq||!data||data.status!=='ready'||data.path!==path||window.location.pathname!==path)return;
+  if(id!==seq||window.location.pathname!==path)return;
+  if(!data||data.status!=='ready'||data.path!==path||typeof data.html!=='string'||
+    !Number.isSafeInteger(data.count)||data.count<0){
+    throw new Error('faq_response_invalid');
+  }
+  if(mount()!==target){
+    pendingPath='';
+    target.removeAttribute('aria-busy');
+    update(path);
+    return;
+  }
   pendingPath='';target.innerHTML=data.html||'';
   target.hidden=!(data.count>0);target.removeAttribute('aria-busy');
   target.setAttribute('data-mad4b-faq-path',path);

@@ -21,7 +21,7 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
             $snapshot['next_cursor']=$cursor+$limit<$total?$cursor+$limit:null;
             return $snapshot;
         }
-        $urls=[];$blockers=[];$nodes=[];$conditions=[];$elementor_inventory=[];$dependency_snapshot=null;
+        $urls=[];$blockers=[];$nodes=[];$conditions=[];$elementor_inventory=[];$dependency_snapshot=null;$direct_invocation_candidates=[];$direct_invocation_inventory=[];$direct_invocation_dynamic_sites=[];
         $viewport_plan=MAD4B_SCP_Browser_Context_Coverage::native_plan();
         if(!$viewport_plan['complete'])$blockers[]='native_viewport_plan_unavailable';
         $add=static function($url)use(&$urls){if(is_string($url)&&$url!=='')$urls[$url]=$url;};
@@ -130,10 +130,16 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
             $conditions=get_post_meta($id,'_elementor_conditions',true);
             if(!is_array($conditions))$conditions=[];
             if(class_exists('MAD4B_SCP_Resource_Dependencies')){
-                $graph=MAD4B_SCP_Resource_Dependencies::inspect(['root'=>'elementor_template:'.$id]);
+                $graph=MAD4B_SCP_Resource_Dependencies::inspect(['root'=>'elementor_template:'.$id,'include_direct_invocations'=>true,'include_diagnostics'=>true]);
                 if(is_wp_error($graph)||!is_array($graph))$blockers[]='dependency_graph_unavailable';
                 else {
                     $nodes=(array)($graph['dependent_nodes']??[]);
+                    $direct_invocation_candidates=(array)($graph['direct_template_invocation_candidates']??[]);
+                    $direct_invocation_inventory=(array)($graph['direct_invocation_source_inventory']??[]);
+                    $direct_invocation_dynamic_sites=(array)($graph['direct_invocation_dynamic_sites']??[]);
+                    if($direct_invocation_candidates)$blockers[]='direct_php_invocation_route_context_not_verified';
+                    if(($direct_invocation_inventory['source_roots_complete']??false)!==true)$blockers[]='direct_php_source_inventory_incomplete';
+                    if($direct_invocation_dynamic_sites)$blockers[]='direct_php_template_id_computed_or_dynamic';
                     $dependency_snapshot=$graph['snapshot_sha256']??null;
                     if(!is_string($dependency_snapshot)||!preg_match('/^[a-f0-9]{64}$/D',$dependency_snapshot)){
                         $dependency_snapshot=null;$blockers[]='dependency_snapshot_unavailable';
@@ -171,11 +177,30 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
         }));
         if($rejected_urls)$blockers[]='public_url_scope_rejected:'.$rejected_urls;
         sort($urls,SORT_STRING);$total=count($urls);$pages=array_slice($urls,$cursor,$limit);
+        // Stable candidate-scope digest is calculated before joining browser observations.
+        // Adding a fresh DOM observation must never invalidate the scope that produced it.
+        $scope_digest=hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,
+            'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,
+            'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan,
+            'direct_template_invocation_candidates'=>$direct_invocation_candidates,
+            'direct_invocation_source_inventory'=>$direct_invocation_inventory,
+            'direct_invocation_dynamic_sites'=>$direct_invocation_dynamic_sites]));
+        $rendered_consumer_observation=['contract'=>'mad4b.elementor-rendered-template-consumers.v1',
+            'state'=>'NOT_APPLICABLE','document_id'=>$id,'scope_digest'=>$scope_digest,'observed_consumers'=>[],
+            'coverage_complete'=>false,'absence_proven'=>false,'authorizing'=>false];
+        if($id&&class_exists('MAD4B_SCP_Presentation_Browser_Evidence_V1')&&($viewport_plan['complete']??false)===true){
+            $rendered_consumer_observation=MAD4B_SCP_Presentation_Browser_Evidence_V1::discover_rendered_template_consumers(
+                $id,$urls,$viewport_plan['viewports'],$direct_invocation_candidates,$scope_digest);
+            if(isset($rendered_consumer_observation['reason']))$blockers[]='rendered_consumer_observation_unavailable';
+        }elseif($id)$blockers[]='rendered_consumer_viewport_plan_unavailable';
         $snapshot=['all_pages'=>$urls,'total'=>$total,
             'trusted_origins'=>$trusted_origins,'inventory_complete'=>!$blockers,'complete'=>!$blockers,'blockers'=>$blockers,'dependent_nodes'=>$nodes,'elementor_conditions'=>$conditions,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan,
-            // The snapshot identity must change when the template's rules or dependency graph changes,
-            // even if the resulting public URLs happen to remain identical.
-            'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan]))];
+            'direct_template_invocation_candidates'=>$direct_invocation_candidates,
+            'rendered_template_consumer_observation'=>$rendered_consumer_observation,
+            'direct_invocation_source_inventory'=>$direct_invocation_inventory,
+            'direct_invocation_dynamic_sites'=>$direct_invocation_dynamic_sites,
+            // DOM readback is result evidence, not part of the immutable source/route candidate scope.
+            'scope_digest'=>$scope_digest];
         $request_snapshots[$id]=$snapshot;
         unset($snapshot['all_pages']);
         return array_merge($snapshot,['pages'=>$pages,'cursor'=>$cursor,'next_cursor'=>$cursor+$limit<$total?$cursor+$limit:null]);

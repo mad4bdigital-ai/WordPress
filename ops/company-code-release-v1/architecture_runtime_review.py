@@ -275,3 +275,217 @@ def reconcile_runtime_policies(graph, packets):
                          'placement_candidate':exact[0]['placement'] if len(exact)==1 else None})
         reports.append({'events':rows,'object_count':len(objects),'unresolved':packet['unresolved'],'truncated':packet['truncated']})
     return {'contract':'mad4b.native-policy-runtime-review.v1','source_commit':graph['source_commit'],'observations':reports,'coverage_complete':False,'ownership_certified':False,'qualification_supported':False,'authorizing':False}
+
+
+def correlate_legacy_runtime(retirement, observations):
+    """Join recorded included paths with source candidates, not proof of byte parity.
+
+    Inputs are historical or current host observations. A missing path in one
+    PHP request is not proof that it is unused by other request channels.
+    """
+    from urllib.parse import urlsplit
+    from pathlib import PurePosixPath
+    if retirement.get('contract') != 'mad4b.architecture.legacy-file-retirement-review.v1' or not _match(BLOB, retirement.get('source_commit')):
+        raise ValueError('INVALID_RETIREMENT_SOURCE')
+    if not isinstance(observations, (list,tuple)) or not observations:
+        raise ValueError('RUNTIME_OBSERVATIONS_REQUIRED')
+    def valid_path(p):
+        return (_match(PATH,p) and '..' not in p.split('/') and '.' not in p.split('/') and '//' not in p)
+    def legacy(p):
+        return p.startswith('wp-content/mu-plugins/') or bool(set(PurePosixPath(p).parts[3:-1]) & {'legacy-mu-tree','portable-modules'})
+    rows={r['source_file'].removeprefix('source_file:'):r for r in retirement['files']}
+    results=[]; seen=set()
+    for packet in observations:
+        if not isinstance(packet,dict) or packet.get('contract')!='mad4b.legacy-runtime-path-observation.v1' or packet.get('coverage_complete') is not False:
+            raise ValueError('INVALID_RUNTIME_OBSERVATION')
+        site=packet.get('site'); env=packet.get('environment'); stamp=packet.get('observed_epoch'); digest=packet.get('observation_sha256')
+        if not isinstance(site,str) or not isinstance(env,str) or not env or type(stamp) is not int or stamp<=0 or not _match(DIGEST,digest):
+            raise ValueError('INVALID_RUNTIME_IDENTITY')
+        url=urlsplit(site)
+        if url.scheme not in ('http','https') or not url.hostname or url.username or url.password or url.query or url.fragment:
+            raise ValueError('INVALID_RUNTIME_SITE')
+        identity=(site.rstrip('/'),env)
+        if identity in seen: raise ValueError('DUPLICATE_SITE_OBSERVATION')
+        seen.add(identity)
+        included=packet.get('included')
+        if not isinstance(included,list) or any(not valid_path(p) for p in included) or len(included)!=len(set(included)):
+            raise ValueError('INVALID_INCLUDED_PATHS')
+        included=set(included); reflected=defaultdict(list)
+        for group in ('functions','classes'):
+            symbols=packet.get(group,{})
+            if not isinstance(symbols,dict): raise ValueError('INVALID_SYMBOL_OBSERVATION')
+            for name,path in symbols.items():
+                if not isinstance(name,str) or not _match(SYMBOL,name.lower()) or (path is not None and (not valid_path(path) or path not in included)):
+                    raise ValueError('INVALID_REFLECTED_OWNER')
+                if path: reflected[path].append({'symbol':name,'kind':group})
+        files=[]; counts=defaultdict(int)
+        for path in sorted(p for p in included if legacy(p)):
+            source=rows.get(path)
+            peers=[]; loaded=[]; coverage=[]
+            if source:
+                peers=sorted({p.removeprefix('source_file:') for p in source['native_peer_candidates']} | {p.removeprefix('source_file:') for p in source['identical_native_file_candidates']})
+                loaded=[p for p in peers if p in included]
+                for responsibility in source['responsibilities']:
+                    candidates=[p.removeprefix('source_file:') for p in responsibility['native_peer_candidates']]
+                    coverage.append({'resource':responsibility['resource'],'role':responsibility['role'],'loaded_peer_candidates':[p for p in candidates if p in included]})
+            if source is None: state='LIVE_PATH_OUTSIDE_SOURCE_REVIEW'
+            elif not loaded: state='NO_NATIVE_PEER_OBSERVED_LOADED'
+            elif not coverage or any(not r['loaded_peer_candidates'] for r in coverage): state='PARTIAL_NATIVE_PEER_OBSERVED'
+            else: state='ALL_LEXICAL_PEERS_OBSERVED_LOADED'
+            counts[state]+=1
+            files.append({'path':path,'state':state,'source_path_matched':source is not None,'source_blob':source.get('blob') if source else None,
+                'native_peer_candidates':peers,'loaded_peer_candidates':loaded,'responsibilities':coverage,
+                'reflected_symbols':sorted(reflected[path],key=lambda x:(x['kind'],x['symbol'])),
+                'source_bytes_verified':False,'functional_parity_verified':False,'removal_authorized':False})
+        results.append({'site':identity[0],'environment':env,'observed_epoch':stamp,'observation_sha256':digest,
+            'included_count':len(included),'loaded_legacy_count':len(files),'counts':dict(sorted(counts.items())),
+            'files':files,'source_revision_matches_live':False,'coverage_complete':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.legacy-runtime-correlation.v1','source_commit':retirement['source_commit'],
+        'sites':results,'coverage_complete':False,'functional_parity_verified':False,'removal_authorized':False}
+
+
+def review_unmatched_legacy_paths(correlation, source_commit, tracked_paths, declared_replacements):
+    """Recover source *candidates* from tracked paths and declared transitions.
+
+    Neither a path match nor a historic snapshot establishes live byte equality.
+    This review never reads or restores files from a tenant, or permits deletion.
+    """
+    from pathlib import PurePosixPath
+    from collections import Counter
+    if (not _match(BLOB, source_commit) or correlation.get('source_commit') != source_commit
+        or correlation.get('contract') != 'mad4b.architecture.legacy-runtime-correlation.v1'):
+        raise ValueError('SOURCE_COMMIT_MISMATCH')
+    def safe_path(p):
+        return isinstance(p,str) and re.fullmatch(r'[A-Za-z0-9_./-]+\.php',p) and not p.startswith('/') and not any(x in ('','.','..') for x in p.split('/'))
+    def runtime_path(p):
+        return safe_path(p) and bool(_match(PATH,p)) and not set(PurePosixPath(p).parts)&{'tests','test','fixtures','vendor','__tests__'}
+    tracked={p for p in tracked_paths if safe_path(p)}
+    basename=defaultdict(set); historical=defaultdict(set)
+    for p in sorted(tracked):
+        if runtime_path(p):basename[PurePosixPath(p).name].add(p)
+        elif p.startswith(('ops/','packages/','review/')) and '/mu-plugins/' in p and not set(PurePosixPath(p).parts)&{'tests','test','fixtures','vendor','__tests__'}:
+            historical['wp-content/mu-plugins/'+p.split('/mu-plugins/',1)[1]].add(p)
+    transitions=defaultdict(set); missing=defaultdict(set)
+    for item in declared_replacements:
+        old,new,origin=item['legacy_path'],item['replacement'],item['declaration']
+        if not runtime_path(old) or not old.startswith('wp-content/mu-plugins/') or not runtime_path(new) or not new.startswith('wp-content/plugins/') or not isinstance(origin,str):
+            raise ValueError('INVALID_LEGACY_TRANSITION')
+        (transitions if new in tracked else missing)[old].add((new,origin))
+    sites=defaultdict(set)
+    for s in correlation['sites']:
+        for f in s['files']:
+            if f['state']!='LIVE_PATH_OUTSIDE_SOURCE_REVIEW':continue
+            if not runtime_path(f['path']):raise ValueError('INVALID_UNMATCHED_RUNTIME_PATH')
+            sites[f['path']].add((s['site'],s['environment']))
+    rows=[]; counts=Counter(); cases=Counter()
+    for path,identities in sorted(sites.items()):
+        mapped=sorted(transitions[path]); stale=sorted(missing[path]); names=sorted(basename[PurePosixPath(path).name]-{path}); archive=sorted(historical[path]); targets={p for p,_ in mapped}
+        if path in tracked:state='TRACKED_EXACT_PATH_REVIEW'
+        elif len(targets)>1:state='CONFLICTING_DECLARED_REPLACEMENTS'
+        elif mapped:state='DECLARED_REPLACEMENT_REVIEW'
+        elif stale:state='MISSING_DECLARED_REPLACEMENT'
+        elif names:state='BASENAME_CANDIDATE_REVIEW'
+        elif archive:state='HISTORICAL_SNAPSHOT_REVIEW'
+        else:state='SOURCE_NOT_LOCATED'
+        counts[state]+=1;cases[state]+=len(identities)
+        rows.append({'path':path,'classification':state,'sites':[{'site':s,'environment':e} for s,e in sorted(identities)],
+            'tracked_exact_path':path in tracked,'declared_replacements':[{'path':p,'declaration':d} for p,d in mapped],
+            'missing_replacements':[{'path':p,'declaration':d} for p,d in stale],'basename_candidates':names,'historical_snapshot_candidates':archive,
+            'live_bytes_verified':False,'owner_verified':False,'restoration_authorized':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.unmatched-legacy-source-review.v1','source_commit':source_commit,
+            'unique_paths':len(rows),'site_cases':sum(cases.values()),'counts':dict(sorted(counts.items())),
+            'case_counts':dict(sorted(cases.items())),'files':rows,'history_exhausted':False,'coverage_complete':False,
+            'restoration_authorized':False,'removal_authorized':False}
+
+
+def review_declared_transition_observations(recovery, observations):
+    """Compare declared replacement paths with included paths in the same sample.
+
+    This does not establish that either file owns the same callbacks, or that an
+    unobserved path is absent on disk. No runtime transition is performed.
+    """
+    from collections import Counter
+    if recovery.get('contract')!='mad4b.architecture.unmatched-legacy-source-review.v1':
+        raise ValueError('INVALID_SOURCE_RECOVERY')
+    sites={}
+    for packet in observations:
+        if packet.get('contract')!='mad4b.legacy-runtime-path-observation.v1' or packet.get('coverage_complete') is not False:
+            raise ValueError('INVALID_RUNTIME_OBSERVATION')
+        key=(packet['site'].rstrip('/'),packet['environment'])
+        if key in sites or not _match(DIGEST,packet.get('observation_sha256')):
+            raise ValueError('INVALID_OBSERVATION_IDENTITY')
+        sites[key]=packet
+    counts=Counter(); rows=[]
+    for file in recovery['files']:
+        if not file['declared_replacements']:continue
+        targets=sorted({r['path'] for r in file['declared_replacements']})
+        for site in file['sites']:
+            key=(site['site'].rstrip('/'),site['environment']); packet=sites.get(key)
+            included=set(packet['included']) if packet else set()
+            loaded=sorted(set(targets)&included)
+            if not packet or file['path'] not in included:state='OBSERVATION_MISSING_OR_MISMATCH'
+            elif len(targets)>1:state='DECLARATION_CONFLICT_REVIEW'
+            elif loaded:state='LEGACY_AND_REPLACEMENT_COOBSERVED'
+            else:state='REPLACEMENT_NOT_OBSERVED'
+            counts[state]+=1
+            rows.append({'legacy_path':file['path'],'site':key[0],'environment':key[1],
+                'classification':state,'declared_targets':targets,'observed_replacement_paths':loaded,
+                'observation_sha256':packet['observation_sha256'] if packet else None,
+                'same_request_path_evidence_only':True,'functional_parity_verified':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.declared-transition-observation-review.v1',
+            'source_commit':recovery['source_commit'],'counts':dict(sorted(counts.items())),
+            'cases':rows,'coverage_complete':False,'removal_authorized':False}
+
+
+def review_transition_package_evidence(transitions, inventories, packages):
+    """Compare separate recorded plugin and package observations, not live state.
+
+    Package entries are evidence of archive membership only. A same-version
+    installed plugin does not prove that its installed bytes match that archive.
+    """
+    from collections import Counter
+    if transitions.get('contract')!='mad4b.architecture.declared-transition-observation-review.v1':
+        raise ValueError('INVALID_TRANSITION_REVIEW')
+    inventory_index={}; package_index={}
+    for packet in inventories:
+        key=(packet['site'].rstrip('/'),packet['environment'])
+        if key in inventory_index or not _match(DIGEST,packet.get('observation_sha256')):
+            raise ValueError('INVALID_PLUGIN_INVENTORY_IDENTITY')
+        entries={}
+        for plugin in packet['plugins']:
+            slug=plugin['name']
+            if slug in entries:raise ValueError('DUPLICATE_PLUGIN_INVENTORY_ENTRY')
+            entries[slug]=plugin
+        inventory_index[key]=(packet,entries)
+    for package in packages:
+        slug=package['slug']; version=package['version']
+        if slug in package_index or not _match(DIGEST,package.get('archive_sha256')) or package.get('archive_digest_verified') is not True:
+            raise ValueError('INVALID_PACKAGE_EVIDENCE')
+        if any(not _match(PATH,p) or not p.startswith('wp-content/plugins/'+slug+'/') or '..' in p.split('/') for p in package['php_members']):
+            raise ValueError('INVALID_PACKAGE_MEMBER')
+        package_index[slug]=package
+    rows=[];counts=Counter()
+    for case in transitions['cases']:
+        key=(case['site'].rstrip('/'),case['environment']);packet,entries=inventory_index.get(key,({},{}))
+        for target in case['declared_targets']:
+            if not _match(PATH,target) or not target.startswith('wp-content/plugins/'):raise ValueError('INVALID_TRANSITION_TARGET')
+            slug=target.split('/')[2]; plugin=entries.get(slug); package=package_index.get(slug)
+            member=target in package['php_members'] if package else None
+            if case['classification']=='LEGACY_AND_REPLACEMENT_COOBSERVED':state='COOBSERVED_OWNER_REVIEW'
+            elif case['classification']!='REPLACEMENT_NOT_OBSERVED':state='TRANSITION_OBSERVATION_REVIEW'
+            elif package is None:state='PACKAGE_EVIDENCE_UNAVAILABLE'
+            elif not member:state='REPLACEMENT_NOT_IN_VERIFIED_ARCHIVE'
+            elif not packet:state='PLUGIN_INVENTORY_UNAVAILABLE'
+            elif plugin is None:state='OWNER_NOT_LISTED_IN_INVENTORY'
+            elif plugin.get('status') not in ('active','active-network'):state='OWNER_ACTIVATION_REVIEW'
+            elif plugin.get('version')!=package['version']:state='OWNER_VERSION_DIFFERENCE_REVIEW'
+            else:state='MATCHING_VERSION_LOAD_PATH_REVIEW'
+            counts[state]+=1
+            rows.append({'site':key[0],'environment':key[1],'legacy_path':case['legacy_path'],'replacement':target,
+                'classification':state,'owner_plugin':slug,'recorded_version':plugin.get('version') if plugin else None,
+                'recorded_status':plugin.get('status') if plugin else None,'archive_version':package['version'] if package else None,
+                'archive_member_observed':member,'archive_sha256':package['archive_sha256'] if package else None,
+                'inventory_sha256':packet.get('observation_sha256'),'runtime_observation_sha256':case.get('observation_sha256'),
+                'observations_same_request_verified':False,'installed_bytes_verified':False,'functional_parity_verified':False,'removal_authorized':False})
+    return {'contract':'mad4b.architecture.transition-package-evidence.v1','source_commit':transitions['source_commit'],
+            'counts':dict(sorted(counts.items())),'rows':rows,'coverage_complete':False,'removal_authorized':False}

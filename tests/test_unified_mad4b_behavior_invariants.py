@@ -30,6 +30,10 @@ class UnifiedSourceNonRegression(unittest.TestCase):
                 self.assertEqual(a.read_bytes(),b.read_bytes())
         self.assertIn('self::exact_enrolled_site()',seeder)
         self.assertIn('MAD4B_SCP_Site_Profile::origin_enrolled()',seeder)
+        self.assertEqual(version, 34, 'manifest and seeder must retain the current published seed epoch')
+        self.assertIn('public static function reconcile_batch(', seeder)
+        self.assertIn('public static function observe_ready()', seeder)
+        self.assertIn('mad4b_skill_seed_observation_not_ready', seeder)
 
     def test_operator_grant_policy_is_dynamic_and_historical_plan_kept(self):
         op=(CONTROL/'includes/class-mad4b-scp-operator-grant-convergence.php').read_text()
@@ -158,11 +162,21 @@ class UnifiedSourceNonRegression(unittest.TestCase):
                                   {d['path'] for d in manifest['dependencies']})
                 if op=='company.code.release':
                     self.assertGreaterEqual(manifest['version'],4)
+                    self.assertEqual(manifest['version'], 13)
+                    self.assertTrue(rel.endswith('manifest.v13.CANDIDATE.json'))
                 for row in [manifest['handler'],manifest['verifier'],
                             manifest['evidence'],*manifest['dependencies']]:
                     dep=ROOT/'ops'/row['path']
                     self.assertTrue(dep.is_file() and not dep.is_symlink(),row['path'])
-                    self.assertEqual(hashlib.sha256(dep.read_bytes()).hexdigest(),
+                    # A source-only historical candidate binds the bytes at its
+                    # reviewed creation commit, not the moving working tree.
+                    if rel.endswith('manifest.v13.CANDIDATE.json'):
+                        import subprocess
+                        data = subprocess.check_output(['git', '-C', str(ROOT), 'show',
+                            '05a76ebd95c40ffa152835fcf98dd7e28b3c0ac2:ops/' + row['path']])
+                    else:
+                        data = dep.read_bytes()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(),
                                      row['sha256'],row['path'])
 
     def test_mcp_runtime_recovery_keeps_independent_official_source_gate(self):

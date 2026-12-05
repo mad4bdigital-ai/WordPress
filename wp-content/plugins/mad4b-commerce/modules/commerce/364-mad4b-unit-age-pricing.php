@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Unit-aware Age Pricing Policy
  * Description: Optional per-unit age-pricing rules extending the native Age Occupancy Registry and server source pricing. Non-financial price previews only.
- * Version: 0.1.0
+ * Version: 0.1.2
  */
 defined('ABSPATH') || exit;
 final class MAD4B_Unit_Age_Pricing {
@@ -35,7 +35,7 @@ final class MAD4B_Unit_Age_Pricing {
        return new WP_Error('unit_age_rule_entity_invalid');
      $value=$r['value']??'';
      if(in_array($mode,['percent','fixed'],true)){
-       if(!is_scalar($value)||!preg_match('/^(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?$/D',(string)$value))
+       if(!is_scalar($value)||is_bool($value)||!preg_match('/^(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?$/D',(string)$value))
          return new WP_Error('unit_age_rule_value_invalid');
        $value=(float)$value;
        if($value<0||$value>($mode==='percent'?200:1000000))
@@ -49,12 +49,12 @@ final class MAD4B_Unit_Age_Pricing {
    }
    return $out;
  }
- public static function find_rule($tour,$rate,$unit,$band){
+ public static function find_rule($tour,$rate,$unit,$band,$rules=null){
    $type=class_exists('Shared_Tour_Pricing_Entry_v1')
      ?Shared_Tour_Pricing_Entry_v1::classify($tour)
      :(string)get_post_meta($tour,'tour_mode',true);
    foreach(['rate','product','product_type','unit'] as $scope){
-     foreach(self::rules() as $r){
+     foreach($rules??self::rules() as $r){
        if(!is_array($r)||($r['scope']??'')!==$scope||($r['unit']??'')!==$unit||
           ($r['band']??'')!==$band)continue;
        if($scope==='rate'&&(!$rate||(int)($r['target_id']??0)!==(int)$rate))continue;
@@ -71,11 +71,17 @@ final class MAD4B_Unit_Age_Pricing {
    if(!class_exists('MAD4B_Age_Occupancy_Registry'))
      return $notReady('unit_age_registry_missing');
    $unit=(string)get_post_meta($tour,'tour_price_unit',true);
-   // A group/room/vehicle price is NOT a per-person price. It requires a
-   // separate verified capacity/allocation rule before child charges are inferred.
-   if($source!=='direct'||$unit!=='per_person'||$rate)
-     return $notReady('unit_age_source_or_unit_requires_independent_capacity_quote');
+   if($source==='rate'&&$rate){
+     if(!function_exists('shared_product_resolve_price_unit')||!function_exists('shared_product_resolve_strategy'))return $notReady('unit_age_rate_provider_missing');
+     $resolved=shared_product_resolve_price_unit($rate);if(is_wp_error($resolved))return $resolved;
+     $unit=$resolved['unit'];$strategy=shared_product_resolve_strategy($rate);if(is_wp_error($strategy))return $strategy;
+     if(($strategy['strategy']??null)!=='rate_occupancy'||$adults+$children+$infants>$strategy['maximum_travelers'])return $notReady('unit_age_rate_scope_unqualified');
+   }elseif($source!=='direct'||$rate)return $notReady('unit_age_source_or_unit_requires_independent_capacity_quote');
+   if($unit!=='per_person')return $notReady('unit_age_source_or_unit_requires_independent_capacity_quote');
    if(!empty($raw['extras']))return $notReady('unit_age_extra_pricing_not_certified');
+   $stored=get_option(self::OPTION,[]);
+   $rules=self::normalize($stored);if(is_wp_error($rules))return $rules;
+   if(count($rules)!==count($stored))return $notReady('unit_age_stored_rules_invalid');
    $childAges=$raw['child_ages']??null;$infantAges=$raw['infant_ages']??null;
    if(!is_array($childAges)||!array_is_list($childAges)||
       !is_array($infantAges)||!array_is_list($infantAges)||
@@ -105,9 +111,13 @@ final class MAD4B_Unit_Age_Pricing {
    $ageCheck=MAD4B_Age_Fluent_Policy::validate(['domain'=>'tour',
      'product_id'=>$tour,'rate_id'=>$rate],$parsedChildren,$parsedInfants);
    if(is_wp_error($ageCheck))return $ageCheck;
+   $lines=$result['lines']??null;
+   if(!is_array($lines)||count($lines)!==1||($lines[0]['kind']??null)!=='base'||!is_numeric($lines[0]['amount']??null)||!is_numeric($result['total']??null)||abs((float)$lines[0]['amount']-(float)$result['total'])>0.009)return $notReady('unit_age_adult_base_scope_unverified');
+   $line=$lines[0];
+   if(($line['unit']??null)!=='per_person'||($line['quantity']??null)!==$adults||($line['tour_id']??null)!==$tour||(int)($line['rate_id']??0)!==(int)$rate||($line['source']??null)!==$source||(float)($line['last_minute_protected_amount']??0)>0)return $notReady('unit_age_adult_base_scope_unverified');
    $adultTotal=(float)($result['total']??0);
    $currency=(string)($result['currency']??'');
-   if($adultTotal<=0||$adults<1||!preg_match('/^[A-Z]{3}$/D',$currency))
+   if(!is_finite($adultTotal)||$adultTotal<=0||$adults<1||!preg_match('/^[A-Z]{3}$/D',$currency))
      return $notReady('unit_age_adult_quote_missing');
    $adultUnit=$adultTotal/$adults;
    $rows=[];$minorTotal=0;
@@ -124,7 +134,7 @@ final class MAD4B_Unit_Age_Pricing {
        if($cents>=$lo&&$cents<=$hi){$band=(string)$b['id'];break;}
      }
      if($band===null)return $notReady('unit_age_band_not_found');
-     $rule=self::find_rule($tour,$rate,$unit,$band);
+     $rule=self::find_rule($tour,$rate,$unit,$band,$rules);
      if(!$rule||$rule['mode']==='on_request')
        return $notReady('unit_age_rule_missing_or_on_request');
      if($rule['mode']==='percent')$charge=round($adultUnit*(float)$rule['value']/100,2);
@@ -132,7 +142,7 @@ final class MAD4B_Unit_Age_Pricing {
      else{
        // Fixed prices belong to the product's native price currency and
        // must use the existing FX provider (no local exchange rate guess).
-       $native=(string)get_post_meta($tour,'tour_base_currency',true);
+       $native=(string)get_post_meta($tour,'tour_base_currency',true); // Existing fixed-rule contract uses product base currency, even for Rate overrides.
        if(!preg_match('/^[A-Z]{3}$/D',$native)||
           !function_exists('pricing_currency_convert'))
          return $notReady('unit_age_fixed_currency_unavailable');
@@ -151,7 +161,7 @@ final class MAD4B_Unit_Age_Pricing {
      'source'=>$source,'unit'=>$unit,'unit_price_source'=>'existing_server_quoted_adult_unit',
      'age_registry'=>MAD4B_Age_Occupancy_Registry::VERSION,
      'age_policy_sha256'=>hash('sha256',wp_json_encode($policy['policy'])),
-     'rule_set_sha256'=>hash('sha256',wp_json_encode(self::rules())),
+     'rule_set_sha256'=>hash('sha256',wp_json_encode($rules)),
      'adult_reference'=>$adultTotal,'minor_total'=>round($minorTotal,2),
      'items'=>$rows,'currency'=>$currency,
      'checkout_ready'=>false,'supplier_booking_authorized'=>false];
@@ -159,7 +169,7 @@ final class MAD4B_Unit_Age_Pricing {
    return ['status'=>'age_adjusted_price_preview_only','display_kind'=>'age_adjusted_nonbinding_estimate',
       'display_amount'=>$total,'total'=>$total,'adult_reference'=>$adultTotal,
       'minor_total'=>round($minorTotal,2),'children_count'=>$children,'infants_count'=>$infants,
-      'currency'=>$currency,'age_pricing_receipt'=>$proof,'lines'=>$result['lines']??[],
+      'currency'=>$currency,'age_pricing_receipt'=>$proof,'lines'=>array_merge($lines,[['kind'=>'minor_age_adjustment','amount'=>round($minorTotal,2),'currency'=>$currency]]),
       'price_unit'=>$unit,'pricing_scope'=>'adult_and_minor_source_verified_retail_preview',
       'availability'=>'not_checked','checkout_ready'=>false,'order_created'=>false,
       'booking_authorized'=>false,'child_price_state'=>'configured_retail_policy_preview'];
@@ -174,7 +184,8 @@ final class MAD4B_Unit_Age_Pricing {
      $preview['age_price_reason']=$calc->get_error_code();
      return $preview;
    }
-   return $calc;
+   // Preserve the existing source identity and all unrelated preview metadata.
+   return array_replace($preview,$calc,['subtotal'=>$calc['total'],'base_preview_amount'=>null,'base_preview_scope'=>null,'base_preview_adults'=>null,'display_notice'=>null]);
  }
  public static function menu(){
    add_submenu_page('woocommerce','Unit-aware Age Pricing','Age Pricing · Units',
@@ -192,7 +203,7 @@ final class MAD4B_Unit_Age_Pricing {
        ? 'Already saved — no age pricing rules changed.'
        : 'Age pricing rules saved and verified.'
    ).'</p></div>';
-   echo '<p><strong>Preview scope:</strong> direct per-person product prices only. Per-trip, per-vehicle, room, cabin and per-day require verified capacity and allocation semantics; their rules never authorize an invented checkout total.</p>';
+   echo '<p><strong>Preview scope:</strong> direct and verified Rate per-person base prices only. Per-trip, per-vehicle, room, cabin and per-day require verified capacity and allocation semantics; their rules never authorize an invented checkout total.</p>';
    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
    wp_nonce_field('mad4b_unit_age_rules_save');
    echo '<input type="hidden" name="action" value="mad4b_unit_age_rules_save"/>';

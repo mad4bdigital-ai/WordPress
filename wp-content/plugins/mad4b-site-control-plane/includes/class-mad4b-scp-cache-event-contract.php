@@ -17,6 +17,10 @@ final class MAD4B_SCP_Cache_Event_Contract {
         if(isset($meta[$hook])){
             list($kind,$op)=$meta[$hook];$id=self::id($args[1]??null);$key=self::key($args[2]??null);$owner=self::key($scope['owner_slug']??null);
             if(!$id||!$key||!$owner)return new WP_Error('cache_event_scope_missing','Exact metadata owner required.');
+        }elseif(in_array($hook,['added_option','updated_option','deleted_option'],true)){
+            $kind='option';$op=['added_option'=>'add','updated_option'=>'update','deleted_option'=>'delete'][$hook];
+            $key=self::key($args[0]??null);
+            if(!$key)return new WP_Error('cache_event_scope_missing','Exact option name required.');
         }elseif($hook==='set_object_terms'){
             $kind='taxonomy';$op='assign';$key=self::key($args[3]??null);$id=self::id($args[0]??null);
             if(!$id||!$key)return new WP_Error('cache_event_scope_missing','Exact taxonomy assignment required.');
@@ -39,6 +43,35 @@ final class MAD4B_SCP_Cache_Event_Contract {
         }else return new WP_Error('cache_event_unsupported','Unrecognized native event.');
         return array_merge(array('contract'=>'mad4b.cache-event-observation.v1','hook'=>$hook,'kind'=>$kind,'key'=>$key,'operation'=>$op,'owner_slug'=>$owner,'object_id'=>$id,'commit_verified'=>false,'authorizing'=>false),$extra);
     }
+    /** Advisory native object-key dependencies, not delivery instructions.
+     * Physical custom ownership must be reviewed separately; a native hook
+     * or matching field selector is not proof of a committed storage route.
+     */
+    public static function object_cache_preview(array $event):array {
+        $out=['contract'=>'mad4b.cache-object-dependency-preview.v1','state'=>'STORAGE_DEPENDENCY_REVIEW_REQUIRED',
+            'object_key_candidates'=>[],'coverage_complete'=>false,'commit_verified'=>false,'authorizing'=>false,
+            'mutation_performed'=>false];
+        if(($event['contract']??null)!=='mad4b.cache-event-observation.v1')return $out;
+        $kind=$event['kind']??null;$key=self::key($event['key']??null);
+        if(!$key)return $out;
+        if(in_array($kind,['post_meta','term_meta'],true)){
+            $id=self::id($event['object_id']??null);
+            if(!$id||!self::key($event['owner_slug']??null))return $out;
+            $out['object_key_candidates'][]=['group'=>$kind,'key'=>$id,'scope'=>'native_metadata_object'];
+            $out['state']='NATIVE_KEY_CANDIDATE';
+        }elseif($kind==='option'){
+            // Both positive and negative buckets may change on add/delete
+            // or an autoload transition. No option value is needed.
+            foreach(['alloptions','notoptions',$key] as $candidate){
+                $out['object_key_candidates'][$candidate]=['group'=>'options','key'=>$candidate,
+                    'scope'=>in_array($candidate,['alloptions','notoptions'],true)?'shared_bucket':'individual_option'];
+            }
+            $out['object_key_candidates']=array_values($out['object_key_candidates']);
+            $out['state']='NATIVE_KEY_CANDIDATE';
+        }
+        return $out;
+    }
+
     public static function preview(array $event,array $items,array $source_index){
         $selectors=array(array('kind'=>$event['kind'],'key'=>$event['key']));
         // Exact owner/field matches only; global predicates remain broad.

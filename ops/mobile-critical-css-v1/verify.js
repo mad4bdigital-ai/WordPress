@@ -52,7 +52,7 @@ async function measure(browser,candidate,width,asyncCss,frozenHtml){
     if(!source.includes('/'+candidate.css_file))throw new Error('SOURCE_STYLESHEET_DRIFT');
     const preload=PRELOAD?'<link rel="preload" as="style" fetchpriority="high" href="$1">':'';
     const criticalAttr=ADAPTIVE_MAX?' media="(max-width:'+ADAPTIVE_MAX+'px)"':'';
-    const fullMedia=ADAPTIVE_MAX?'(min-width:'+(ADAPTIVE_MAX+1)+'px)':'print';
+    const fullMedia=ADAPTIVE_MAX?'not all and (max-width:'+ADAPTIVE_MAX+'px)':'print';
     html=html.replace(re,'<style id="mad4b-qa-critical"'+criticalAttr+'>'+cssText+'</style>'+preload+'<link id="mad4b-qa-complete" rel="stylesheet" media="'+fullMedia+'" fetchpriority="'+PRIORITY+'" href="$1" onload="this.onload=null;this.media=\'all\'"><noscript><link rel="stylesheet" href="$1"></noscript>');
     rewritten=true;
    }

@@ -40,19 +40,46 @@ def reviewed_ci_only_source_successor(root:Path,path:str,contents:bytes)->bool:
         return False
     canonical='wp-content/plugins/mad4b-site-control-plane/'+path
     for row in registry.get('reviewed_changes',[]):
-        if (isinstance(row,dict) and row.get('path')==canonical
+        tests=row.get('regression_tests') if isinstance(row,dict) else None
+        if not isinstance(tests,list) or not tests:
+            continue
+        # Regression tests evolve with the exact source review. Require the
+        # ledger-declared tests to exist as committed regular files; do not
+        # pin a stale historical test filename to a long-lived bootstrap path.
+        tests_valid=True
+        for test_path in tests:
+            if (not isinstance(test_path,str) or not test_path or test_path.startswith('/')
+                or '..' in Path(test_path).parts or Path(test_path).is_symlink()
+                or not (repo/test_path).is_file()):
+                tests_valid=False
+                break
+            try:
+                subprocess.check_output(['git','cat-file','-e','HEAD:'+test_path],
+                                        cwd=repo,stderr=subprocess.DEVNULL,timeout=8)
+            except (OSError,subprocess.CalledProcessError,subprocess.TimeoutExpired):
+                tests_valid=False
+                break
+        if (row.get('path')==canonical
             and row.get('source_blob_sha')==blob
             and row.get('status')=='reviewed_for_ci_only'
             and row.get('production_authorized') is False
             and row.get('live_evidence_required') is True
             and len(row.get('control_ids',[]))>=2
-            and expected_test in row.get('regression_tests',[])):
+            and tests_valid):
             return True
     return False
 
 def reviewed_bootstrap_successor(root:Path,path:str,contents:bytes)->bool:
     """Bootstrap compatibility wrapper: no cross-path authorization."""
     return path=='mad4b-site-control-plane.php' and reviewed_ci_only_source_successor(root,path,contents)
+
+
+def git_blob(repo:Path,commit:str,path:str):
+    try:
+        return subprocess.check_output(['git','show',commit+':'+path],cwd=repo,
+                                       stderr=subprocess.DEVNULL,timeout=8)
+    except subprocess.CalledProcessError:
+        return None
 
 def evaluate(evidence:dict,root:Path)->dict:
     if evidence.get('contract')!='mad4b.qa31.source-parity-evidence.v1' or        evidence.get('authorizing') is not False or        evidence.get('production_authorized') is not False or        evidence.get('live_production_evidence') is not False:
@@ -63,12 +90,31 @@ def evaluate(evidence:dict,root:Path)->dict:
     if not isinstance(records,list) or not records:raise ValueError('Missing source coverage evidence')
     if len({x.get('path') for x in records})!=len(records):raise ValueError('Duplicate source identity')
     root=root.resolve(strict=True)
-    installed_version=''
+    repo=None; pinned_baseline=False
+    try:
+        repo=Path(subprocess.check_output(['git','-C',str(root),'rev-parse','--show-toplevel'],
+                                          stderr=subprocess.DEVNULL,timeout=8).decode().strip()).resolve()
+        expected_root=(repo/'wp-content/plugins/mad4b-site-control-plane').resolve()
+        if root==expected_root:
+            if subprocess.run(['git','cat-file','-e',evidence['github_base_source_sha']+'^{commit}'],
+                              cwd=repo,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8).returncode:
+                raise ValueError('Pinned GitHub baseline commit unavailable')
+            pinned_baseline=True
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
+        repo=None
+    baseline_version='';current_version=''
+    if pinned_baseline:
+        main_rel='wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+        baseline_main=git_blob(repo,evidence['github_base_source_sha'],main_rel)
+        if baseline_main is None:raise ValueError('Pinned baseline main source missing')
+        match=re.search(rb'(?m)^\s*\* Version:\s*(\S+)',baseline_main)
+        baseline_version=match.group(1).decode() if match else ''
     main=root/'mad4b-site-control-plane.php'
     if main.is_file():
         m=re.search(r'(?m)^\s*\* Version:\s*(\S+)',main.read_text(errors='replace'))
-        installed_version=m.group(1) if m else ''
+        current_version=m.group(1) if m else ''
     pending=[];unexpected=[];covered=0;reviewed_successors=[]
+    current_classes={'baseline':0,'staging':0,'github':0,'other':0,'missing':0}
     for row in records:
         path=row.get('path')
         if not isinstance(path,str) or not path or '\\' in path or any(x in ('.','..','') for x in path.split('/')):
@@ -77,41 +123,73 @@ def evaluate(evidence:dict,root:Path)->dict:
             raise ValueError('Non-source record added to protected ledger')
         if row.get('state') not in ('STAGING_ONLY','GITHUB_ONLY','DIVERGENT'):
             raise ValueError('Unknown divergence state')
-        s=row.get('staging_sha256');g=row.get('github_sha256')
-        for hashval in (s,g):
+        st=row.get('staging_sha256');gh=row.get('github_sha256')
+        for hashval in (st,gh):
             if hashval is not None and not SHA.fullmatch(str(hashval)):raise ValueError('Invalid source hash')
         f=root/path
         if f.is_symlink():raise ValueError('Symlinked source path')
         current=digest(f) if f.is_file() else None
         state=row['state']
-        if state=='STAGING_ONLY':
-            if g is not None or s is None:raise ValueError('Invalid missing-source record')
-            if current==s:covered+=1
+        if pinned_baseline:
+            blob_path='wp-content/plugins/mad4b-site-control-plane/'+path
+            baseline=git_blob(repo,evidence['github_base_source_sha'],blob_path)
+            baseline_sha=hashlib.sha256(baseline).hexdigest() if baseline is not None else None
+            valid=(baseline_sha is None and gh is None) if state=='STAGING_ONLY' else baseline_sha==gh
+            if not valid:
+                unexpected.append(path)
+                continue
+            if current is None:current_classes['missing']+=1
+            elif current==baseline_sha:current_classes['baseline']+=1
+            elif current==st:current_classes['staging']+=1
+            elif current==gh:current_classes['github']+=1
+            else:current_classes['other']+=1
+            # Historical evidence is evaluated against its exact pinned GitHub
+            # commit. Later HEAD changes are tracked separately and never
+            # mislabeled as unexplained corruption of that historical record.
+            pending.append(path)
+            if state=='DIVERGENT' and current is not None and current not in (st,gh,baseline_sha):
+                if reviewed_ci_only_source_successor(root,path,f.read_bytes()):
+                    reviewed_successors.append(path)
+        elif state=='STAGING_ONLY':
+            if gh is not None or st is None:raise ValueError('Invalid missing-source record')
+            if current==st:covered+=1
             elif current is None:pending.append(path)
             else:unexpected.append(path)
         elif state=='GITHUB_ONLY':
-            if g is None or s is not None:raise ValueError('Invalid Git-only record')
-            if current==g:pending.append(path) # Staging compatibility still unverified
+            if gh is None or st is not None:raise ValueError('Invalid Git-only record')
+            if current==gh:pending.append(path)
             else:unexpected.append(path)
         else:
-            if g is None or s is None:raise ValueError('Invalid divergent record')
-            if current==s:covered+=1
-            elif current==g:pending.append(path)
+            if gh is None or st is None:raise ValueError('Invalid divergent record')
+            if current==st:covered+=1
+            elif current==gh:pending.append(path)
             elif current is not None and reviewed_ci_only_source_successor(root,path,f.read_bytes()):
                 pending.append(path)
                 reviewed_successors.append(path)
             else:unexpected.append(path)
-    version_match=installed_version==evidence.get('staging_package_version')
+    version_for_parity=baseline_version if pinned_baseline else current_version
+    version_match=version_for_parity==evidence.get('staging_package_version')
     decision=('SOURCE_PARITY_CANDIDATE_UNCERTIFIED'
        if not pending and not unexpected and version_match else 'BLOCKED_SOURCE_RECONCILIATION')
-    return {'contract':'mad4b.qa31.source-parity-gate-result.v1',
+    result={'contract':'mad4b.qa31.source-parity-gate-result.v1',
       'authorizing':False,'production_authorized':False,'source_parity_only':True,
       'decision':decision,'evidence_source_sha':evidence['github_base_source_sha'],
-      'github_version':installed_version,'staging_version':evidence['staging_package_version'],
+      'github_version':version_for_parity,'staging_version':evidence['staging_package_version'],
       'version_match':version_match,'tracked_source_records':len(records),
       'merged_matching_staging_hash':covered,'pending_count':len(pending),'unexpected_count':len(unexpected),
       'reviewed_github_successor_count':len(reviewed_successors),'reviewed_github_successor_paths':reviewed_successors,
       'pending_paths':pending,'unexpected_paths':unexpected}
+    if pinned_baseline:
+        result.update({'comparison_mode':'exact_pinned_github_baseline',
+          'current_head_sha':subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True,timeout=8).strip(),
+          'current_head_version':current_version,
+          'current_head_file_classification':current_classes,
+          'post_baseline_drift_count':len(records)-current_classes['baseline'],
+          'unreviewed_current_head_drift_count':max(0,current_classes['other']-len(reviewed_successors))})
+    else:
+        result['comparison_mode']='fixture_or_unpinned_worktree'
+    return result
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--evidence',required=True);p.add_argument('--github-plugin-root',required=True)

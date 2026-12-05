@@ -70,10 +70,11 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          from tools.verify_reconcile_package_parity import verify
+          from tools.verify_reconcile_package_parity import verify,verify_exact_git_package
           manifest=json.loads(Path('dist/plugin-package-manifest.json').read_text())
           for plugin in manifest['plugins']:
               slug=plugin['slug']
+              print(verify_exact_git_package('.',Path('dist/plugins')/plugin['archive'],slug,manifest['head']))
               source=Path('wp-content/plugins')/slug
               if any('reconcil' in str(p.relative_to(source)).lower() for p in source.rglob('*') if p.is_file()):
                   result=verify('.',Path('dist/plugins')/plugin['archive'],slug)

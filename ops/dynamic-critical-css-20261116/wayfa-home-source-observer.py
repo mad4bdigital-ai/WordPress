@@ -10,6 +10,7 @@ WP=Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content')
 REPORT=Path('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116/wayfa')
 CONTRACT='mad4b.wayfa-home-css-change-observation.v1'
 UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36'
+DESKTOP_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
 ACCEPT='text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8'
 class Links(HTMLParser):
  def __init__(self):super().__init__();self.urls=[]
@@ -27,13 +28,14 @@ def css_filename(html):
  if not re.fullmatch('[a-f0-9]{32}[.]css',name) or u.path!='/wp-content/litespeed/css/'+name:
   raise ValueError('invalid-public-css-path')
  return name
-def inspect(lang,wp=WP,fetch=None):
+def inspect(lang,wp=WP,fetch=None,device='mobile'):
  if lang not in ('en','es'):raise ValueError('unregistered-locale')
+ if device not in ('mobile','desktop'):raise ValueError('unregistered-device')
  route='/' if lang=='en' else '/es/'
  url='https://'+HOST+route
  if fetch is None:
   def fetch(url):
-   with urlopen(Request(url,headers={'User-Agent':UA,'Accept':ACCEPT}),timeout=25) as r:
+   with urlopen(Request(url,headers={'User-Agent':UA if device=='mobile' else DESKTOP_UA,'Accept':ACCEPT}),timeout=25) as r:
     if r.status!=200 or r.url!=url:raise ValueError('public-home-HTTP-context')
     return r.read(6000001)
  blob=fetch(url)
@@ -90,8 +92,16 @@ def observe(now=None):
   return 'cooled',old.get('fingerprint','')
  rows={l:inspect(l) for l in ('en','es')}
  key=fingerprint(rows)
+ # Keep desktop discovery independent. A changed or missing desktop bundle
+ # must not enqueue mobile browser QA or invalidate a verified mobile result.
+ desktop_sources={}
+ for lang in ('en','es'):
+  try:
+   desktop_sources[lang]=inspect(lang,device='desktop')
+  except (OSError,ValueError):
+   desktop_sources[lang]=None
  atomic(ledger,{'contract':CONTRACT,'host':HOST,'checked_at':now,
-       'sources':rows,'fingerprint':key,
+       'sources':rows,'fingerprint':key,'desktop_sources':desktop_sources,
        'scope':'trigger-fresh-browser-QA-only-not-a-certificate'})
  return 'changed' if key!=old.get('fingerprint') else 'stable',key
 if __name__=='__main__':

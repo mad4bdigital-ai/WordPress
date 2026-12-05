@@ -90,3 +90,86 @@ class ExactDefinitionReview(DefinitionFamilies):
         row,=self.review()['families']['taxonomy']['candidates']
         self.assertEqual((row['identity'],row['field_path']),('good-for','excerpt'))
         self.assertFalse(row['descriptor_complete'])
+
+
+class NestedFieldObservation(unittest.TestCase):
+    def compare(self,left,right):
+        from compare import field_type_drift
+        return field_type_drift({('tour',):[{'field_types':left}]},{('tour',):[{'field_types':right}]})
+    def test_orphan_child_not_comparable(self):
+        result=self.compare({'days':'repeater','days/title':'text'},{'days/title':'number'})
+        self.assertEqual(result['matched_definitions_unresolved'],1)
+        self.assertEqual(result['differences'],[])
+    def test_non_repeater_parent_not_comparable(self):
+        result=self.compare({'days':'text','days/title':'text'},{'days':'repeater','days/title':'number'})
+        self.assertEqual(result['matched_definitions_unresolved'],1)
+        self.assertEqual(result['differences'],[])
+    def test_nested_path_and_escaped_name(self):
+        result=self.compare({'days':'repeater','days/parts':'repeater','days/parts/a~1b':'text'},
+                            {'days':'repeater','days/parts':'repeater','days/parts/a~1b':'number'})
+        self.assertEqual(result['matched_definitions_compared'],1)
+        self.assertEqual(result['differences'][0]['field'],'days/parts/a~1b')
+    def test_invalid_path_encoding(self):
+        for key in ('days/','/days','days//title','days~2','days~'):
+            with self.subTest(key=key):
+                result=self.compare({key:'text'}, {})
+                self.assertEqual(result['matched_definitions_unresolved'],1)
+    def test_malformed_type(self):
+        for value in (None,[],{},''):
+            with self.subTest(value=value):
+                self.assertEqual(self.compare({'days':value},{})['matched_definitions_unresolved'],1)
+    def test_absent_parent_with_no_children_is_valid(self):
+        result=self.compare({'days':'repeater','days/title':'text'}, {})
+        self.assertEqual(result['matched_definitions_compared'],1)
+        self.assertEqual(len(result['differences']),2)
+
+
+class FieldCoverageReview(DefinitionFamilies):
+    def test_unobserved_field_inventory_reports_exact_scope(self):
+        baseline=self.result()['inventory_baseline']
+        self.b['jet_definition_families']['post_type'][0]['field_types']=None
+        report=self.result(baseline)
+        item,=report['observations']['field_inventory_reinspection']['items']
+        self.assertEqual((item['family'],item['identity'],item['side'],item['reason']),
+                         ('post_type','tour','target','field_inventory_unobserved'))
+        self.assertEqual(item['policy_checks'],['post_taxonomy_schema','tenant_field_mapping'])
+        self.assertFalse(item['mutation_eligible'])
+        self.assertEqual(report['observations']['jet_definition_families']['post_type']['meta_field_types']['differences'],[])
+        self.assertNotIn('jetengine_queries_options',item['policy_checks'])
+    def test_invalid_nested_paths_and_duplicate_owner(self):
+        self.a['jet_definition_families']['post_type'][0]['field_types']={'days/title':'text'}
+        self.b['jet_definition_families']['options_page'].append(copy.deepcopy(self.b['jet_definition_families']['options_page'][0]))
+        items=self.result()['observations']['field_inventory_reinspection']['items']
+        self.assertEqual([(r['family'],r['side'],r['reason']) for r in items],
+                         [('options_page','target','ambiguous_definition'),('post_type','source','field_inventory_invalid')])
+    def test_empty_observed_map_is_not_unobserved(self):
+        self.b['jet_definition_families']['post_type'][0]['field_types']={}
+        report=self.result()
+        self.assertEqual(report['observations']['field_inventory_reinspection']['items'],[])
+        self.assertEqual(len(report['observations']['jet_definition_families']['post_type']['meta_field_types']['differences']),2)
+    def test_unchanged_incomplete_scope_remains_visible_without_rescheduling(self):
+        self.b['jet_definition_families']['post_type'][0]['field_types']=None
+        report=self.result()
+        later=self.result(report['inventory_baseline'])
+        self.assertEqual(later['reinspection_order'],[])
+        self.assertEqual(later['observations']['field_inventory_reinspection'],report['observations']['field_inventory_reinspection'])
+
+
+class OneSidedFieldCoverage(unittest.TestCase):
+    def test_invalid_source_only_definition_is_reported(self):
+        from compare import field_type_drift
+        r=field_type_drift({('tour',):[{'field_types':None}]},{})
+        self.assertEqual(r['unresolved_definitions'],[
+            {'identity':'tour','side':'source','reason':'field_inventory_unobserved'}])
+        self.assertEqual(r['matched_definitions_unresolved'],0)
+        self.assertEqual(r['differences'],[])
+    def test_ambiguous_target_only_definition_is_reported(self):
+        from compare import field_type_drift
+        r=field_type_drift({}, {('tour',):[{'field_types':{}},{'field_types':{}}]})
+        self.assertEqual(r['unresolved_definitions'],[
+            {'identity':'tour','side':'target','reason':'ambiguous_definition'}])
+    def test_valid_unmatched_definition_does_not_create_field_drift(self):
+        from compare import field_type_drift
+        r=field_type_drift({('tour',):[{'field_types':{'days':'repeater','days/title':'text'}}]}, {})
+        self.assertEqual(r['unresolved_definitions'],[])
+        self.assertEqual(r['differences'],[])

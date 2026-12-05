@@ -83,23 +83,54 @@ cls="final class MAD4B_SCP_Resource_Registry {\n"
 req="require_once __DIR__ . '/trait-mad4b-scp-resource-provider-observation.php';\n"
 use="\tuse MAD4B_SCP_Resource_Provider_Observation_Trait;\n"
 header="<?php\nif ( ! defined( 'ABSPATH' ) ) { exit; }\n\n/** Native provider discovery and passive storage/effect observation. */\ntrait MAD4B_SCP_Resource_Provider_Observation_Trait {\n"
-def check_resource_extraction(facade, trait):
+# Preserve the original extraction AND reconcile the separately observed successor
+# changes. The successor is immutable Git evidence, not the candidate file.
+successor_bytes=subprocess.check_output(["git","show","71bff964a73627e763af7c8cc459df4213c26e47:"+registry_path],cwd=root.parents[2])
+assert hashlib.sha1(b"blob "+str(len(successor_bytes)).encode()+b"\x00"+successor_bytes).hexdigest()=="5e1a902689c7b275e4569f5273034799c05bee99", "RESOURCE_REGISTRY_SUCCESSOR_BLOB_MISMATCH"
+successor=successor_bytes.decode("utf-8")
+inv_req="require_once __DIR__ . '/trait-mad4b-scp-resource-registry-inventory.php';\n"
+inv_use="\tuse MAD4B_SCP_Resource_Registry_Inventory_Trait;\n"
+inv_header="<?php\nif ( ! defined( 'ABSPATH' ) ) { exit; }\n\n/** Native registry discovery, bounded inventory and independent readback. */\ntrait MAD4B_SCP_Resource_Registry_Inventory_Trait {\n"
+def without_reviewed_successor_regions(source):
+ # Only the four explicitly reviewed regions may differ from the old extraction.
+ cache="\t/** Source-reviewed advisory projection for the exact custom metadata owner."
+ if cache in source:
+  source=source[:source.index(cache)]+source[source.index("\t/** Recheck an exact previously observed preimage",source.index(cache)):]
+ a=source.index("    public static function observe_scalar_writer_requirements(")
+ b=source.index("    /** Resolve an existing custom cache intent",a)
+ source=source[:a]+source[b:]
+ return source[:source.index("\tpublic static function inventory( array $input ) {")]
+
+def check_resource_extraction(facade, trait, inventory):
  assert all(original.count(anchor)==1 for anchor in (start,end,guard,cls))
  block=original[original.index(start):original.index(end)]
  assert trait==header+block+"}\n", "RESOURCE_PROVIDER_OBSERVATION_BYTE_DRIFT"
  expected=original.replace(block,"",1).replace(guard,guard+req,1).replace(cls,cls+use,1)
- assert facade==expected, "RESOURCE_REGISTRY_FACADE_BYTE_DRIFT"
- assert max(len(facade.splitlines()),len(trait.splitlines()))<=int(policy["size_budgets"]["new_php_domain_service_max_lines"])
+ assert without_reviewed_successor_regions(expected)==without_reviewed_successor_regions(successor), "RESOURCE_REGISTRY_UNREVIEWED_SUCCESSOR_DRIFT"
+ assert successor.count(end)==1 and successor.endswith("}\n")
+ inventory_block=successor[successor.index(end):-2]
+ expected_facade=successor.replace(inventory_block,"",1).replace(req,req+inv_req,1).replace(use,use+inv_use,1)
+ assert facade==expected_facade, "RESOURCE_REGISTRY_FACADE_BYTE_DRIFT"
+ assert inventory==inv_header+inventory_block+"}\n", "RESOURCE_REGISTRY_INVENTORY_BYTE_DRIFT"
+ assert max(len(facade.splitlines()),len(trait.splitlines()),len(inventory.splitlines()))<=int(policy["size_budgets"]["new_php_domain_service_max_lines"])
 registry=(root/"includes/class-mad4b-scp-resource-registry.php").read_text(encoding="utf-8")
 observation=(root/"includes/trait-mad4b-scp-resource-provider-observation.php").read_text(encoding="utf-8")
-check_resource_extraction(registry,observation)
-for bad_facade,bad_trait in ((registry.replace(req,""),observation),(registry.replace(use,""),observation),(registry,observation+"\n"),(registry,observation.replace("'authorizing'=>false","'authorizing'=>true",1))):
- assert (bad_facade,bad_trait)!=(registry,observation)
+inventory=(root/"includes/trait-mad4b-scp-resource-registry-inventory.php").read_text(encoding="utf-8")
+check_resource_extraction(registry,observation,inventory)
+for bad_facade,bad_trait,bad_inventory in (
+ (registry.replace(req,""),observation,inventory),
+ (registry.replace(inv_use,""),observation,inventory),
+ (registry,observation+"\n",inventory),
+ (registry,observation.replace("'authorizing'=>false","'authorizing'=>true",1),inventory),
+ (registry,observation,inventory+"\n"),
+ (registry,observation,inventory.replace("'write_qualified' => false","'write_qualified' => true",1)),
+):
+ assert (bad_facade,bad_trait,bad_inventory)!=(registry,observation,inventory)
  try:
-  check_resource_extraction(bad_facade,bad_trait)
+  check_resource_extraction(bad_facade,bad_trait,bad_inventory)
  except AssertionError:
   continue
  raise AssertionError("RESOURCE_REGISTRY_MUTATION_NOT_DETECTED")
-print("RESOURCE_REGISTRY_PROVIDER_OBSERVATION_BYTE_PARITY: PASS")
+print("RESOURCE_REGISTRY_PROVIDER_OBSERVATION_AND_INVENTORY_BYTE_PARITY: PASS")
 
 print("mad4b.maintainability-domain-service-decomposition.v1: PASS")

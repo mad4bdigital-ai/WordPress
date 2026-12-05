@@ -13,7 +13,7 @@ if($phase==='seed'){
 if(!in_array($phase,array('delivery-outage','delivery-apply','delivery-confirm','delivery-warm'),true))return;
 if($phase==='delivery-outage'){
     // All DB effects commit together while the disposable persistent cache is unavailable.
-    check(!\LiteSpeed\Object_Cache::cls()->usable(),'second outage backend unavailable');
+    check(!fixture_native_cache_usable(),'second outage backend unavailable');
     check($wpdb->query('START TRANSACTION')!==false,'native delivery atomic transaction begins');
     try{
         $g=$wpdb->get_var($wpdb->prepare('SELECT generation FROM fixture_cache_generation_heads WHERE scope_sha=%s FOR UPDATE',$pk));

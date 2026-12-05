@@ -92,9 +92,23 @@ final class MAD4B_JetEngine_Rate_Season_Term_Matcher_V1 {
             return $fallback;
         }
         if(self::$termDefinitions===null){
-            $all=get_terms(['taxonomy'=>'season','hide_empty'=>false,
-                'lang'=>'all','number'=>200,'orderby'=>'term_id','order'=>'ASC']);
-            if(is_wp_error($all))return $fallback;
+            // WPML may ignore the lang argument in WP_Term_Query. Enumerate
+            // explicitly in all-language context, then restore the caller.
+            $translated=apply_filters('wpml_is_translated_taxonomy',false,'season');
+            $current=apply_filters('wpml_current_language',null);
+            $switch=$translated&&is_string($current)&&$current!==''&&$current!=='all';
+            if($translated&&(!is_string($current)||$current===''))return $fallback;
+            try {
+                if($switch) {
+                    do_action('wpml_switch_language','all');
+                    if(apply_filters('wpml_current_language',null)!=='all')return $fallback;
+                }
+                $all=get_terms(['taxonomy'=>'season','hide_empty'=>false,
+                    'lang'=>'all','number'=>0,'orderby'=>'term_id','order'=>'ASC']);
+            } finally {
+                if($switch)do_action('wpml_switch_language',$current);
+            }
+            if(is_wp_error($all)||!is_array($all))return $fallback;
             self::$termDefinitions=$all;
         }
         $all=self::$termDefinitions;

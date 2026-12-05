@@ -40,7 +40,7 @@ final class MAD4B_SCP_Audit_Integrity {
 
 		$event_count = $snapshot ? (int) $snapshot['event_count'] : 0;
 		$head_initialized = $snapshot && null !== $snapshot['head_sequence'];
-		$head_consistent = true;
+		$head_consistent = ! empty( $snapshot );
 		$legacy_anchor_match = true;
 		$head_sequence = $head_initialized ? (int) $snapshot['head_sequence'] : 0;
 		$head_entry_hash = $head_initialized ? (string) $snapshot['head_entry_hash'] : (string) $legacy['anchor_sha256'];
@@ -113,7 +113,13 @@ final class MAD4B_SCP_Audit_Integrity {
 			),
 			ARRAY_A
 		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		return is_array( $row ) ? $row : array();
+		// A failed or partial SELECT is not evidence of an empty audit chain.
+		if ( ! is_array( $row ) || ! empty( $wpdb->last_error ) ) return array();
+		$required = array( 'head_sequence', 'head_entry_hash', 'legacy_anchor_sha256', 'legacy_chain_valid', 'event_count', 'last_sequence', 'last_entry_hash' );
+		if ( array_diff( $required, array_keys( $row ) ) ) return array();
+		if ( ! is_int( $row['event_count'] ) && ! is_string( $row['event_count'] ) ) return array();
+		if ( 1 !== preg_match( '/^(0|[1-9][0-9]*)$/D', (string) $row['event_count'] ) ) return array();
+		return $row;
 	}
 
 	public static function verify_chain() {

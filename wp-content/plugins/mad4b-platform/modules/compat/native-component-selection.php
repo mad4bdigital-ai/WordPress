@@ -1,6 +1,7 @@
 <?php
 /** Native Elementor component selection manifests. Discovery preferences only. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/listing-selection-assets.php';
 
 /** A Draft Tour may be viewed by its own editor only. Presentation authority,
  * never commercial booking readiness or public-discovery authority. */
@@ -144,9 +145,10 @@ function native_component_selection_tour_context($component){
 }
 add_action('wp_enqueue_scripts',static function(){
  if(!is_singular('tours-and-activities'))return;
- $dir=WPMU_PLUGIN_DIR.'/listing-option-selection-assets/';$base=content_url('mu-plugins/listing-option-selection-assets/');
- foreach(['js','css']as$extension){$file=$extension==='js'?'components.lifecycle-2.0.0-20261111.js':'components.css';if(!is_file($dir.$file))continue;$version=(string)filemtime($dir.$file);
- if($extension==='js')wp_enqueue_script('native-component-selection',$base.$file,[],$version,true);else wp_enqueue_style('native-component-selection',$base.$file,[],$version);}
+ $assets=mad4b_listing_selection_assets('component');
+ if(!$assets)return;
+ wp_enqueue_script('native-component-selection',$assets['js']['url'],[],$assets['js']['version'],true);
+ wp_enqueue_style('native-component-selection',$assets['css']['url'],[],$assets['css']['version']);
  // Native Elementor button text follows the WPML locale and is never used
  // to authorize a transport preference or a price.
  $defaults=[

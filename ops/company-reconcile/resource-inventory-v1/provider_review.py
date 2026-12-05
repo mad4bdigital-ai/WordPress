@@ -65,6 +65,33 @@ def validate(row,check):
         raise ValueError('ORIGINAL_CAPABILITY_FINGERPRINT_INVALID')
     return candidates,state
 
+def field_review_by_check(report, checks):
+    # Reuse the existing advisory inventory report, never query the provider.
+    absent = {'state':'NOT_OBSERVED','items':[]}
+    invalid = {'state':'INVALID_OBSERVATION','items':[]}
+    observations = report.get('observations')
+    raw = observations.get('field_inventory_reinspection') if isinstance(observations,dict) else None
+    if raw is None:
+        return {name:absent for name in checks}
+    if (not isinstance(raw,dict) or raw.get('scope')!='matched_native_definition_field_maps'
+            or raw.get('automatic_dispatch') is not False or raw.get('authorizing') is not False
+            or not isinstance(raw.get('items'),list)):
+        return {name:invalid for name in checks}
+    groups = {name:[] for name in checks}
+    for row in raw['items']:
+        if (not isinstance(row,dict) or row.get('mutation_eligible') is not False
+                or not all(isinstance(row.get(k),str) and row[k] for k in ('family','identity'))
+                or row.get('side') not in ('source','target')
+                or row.get('reason') not in ('ambiguous_definition','field_inventory_unobserved','field_inventory_invalid')
+                or not isinstance(row.get('policy_checks'),list)
+                or not all(isinstance(k,str) and k in groups for k in row['policy_checks'])):
+            return {name:invalid for name in checks}
+        item = {k:row[k] for k in ('family','identity','side','reason')}
+        for name in set(row['policy_checks']):
+            groups[name].append(item)
+    return {name:{'state':'SCOPED_GAPS_OBSERVED' if rows else 'NO_SCOPED_GAPS_REPORTED',
+                  'items':sorted(rows,key=digest)} for name,rows in groups.items()}
+
 def project(report,policy,observation,previous=None):
     checks=names(policy)
     if report.get('contract')!='mad4b.company.resource.reconcile.observation.v1' or report.get('policy_sha256')!=digest(policy) or any(report.get(k) is not v for k,v in (('read_only',True),('authorizing',False),('mutation_performed',False))):
@@ -77,11 +104,13 @@ def project(report,policy,observation,previous=None):
         raise ValueError('ORIGINAL_DISCOVERY_CHECK_COVERAGE_MISMATCH')
     baseline=report['inventory_baseline']
     scope=digest([baseline['scope'],report['source_site_uuid'],report['target_site_uuid'],report['target_origin'],report['target_environment'],report['policy_sha256']])
+    field_reviews=field_review_by_check(report,checks)
     fingerprints={}; result=[]
     for row in rows:
         name=row['check']; raw=native[name]; candidates,state=validate(raw,name)
-        fingerprints[name]=digest([baseline['fingerprints'].get(name),raw['capability_fingerprint'],candidates])
+        fingerprints[name]=digest([baseline['fingerprints'].get(name),raw['capability_fingerprint'],candidates,field_reviews[name]])
         result.append({'check':name,'inventory_state':row['state'],'ownership':row['ownership'],
+          'field_inventory_review':field_reviews[name],
           'provider_discovery_state':state,'candidate_count':len(candidates),
           'candidates':[{'operation':c['operation'],'provider':c['provider'],'resource_types':c['resource_types']} for c in candidates],
           'capability_fingerprint':raw['capability_fingerprint'],

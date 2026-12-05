@@ -14,7 +14,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
+import importlib.util
 import zipfile
 
 import mad4b_standalone_build as build
@@ -47,6 +47,48 @@ def check_command(argv: list[str], root: Path, timeout: int) -> str:
         p = build.command(argv, root, timeout)
         return "PASS" if p.returncode == 0 else "FAIL"
     except (OSError, subprocess.TimeoutExpired):
+        return "BLOCKED"
+
+
+def isolated_zip_runtime_integrity(root: Path, zip_path: Path, php_bin: str) -> str:
+    """Observe an already verified archive with the exact selected PHP runner."""
+    try:
+        # The current evidence runner owns fixture selection. A historical
+        # target checkout need not already contain this test infrastructure.
+        module_path = Path(__file__).resolve().parents[1] / build.PLUGIN / "tests/test_fixture_manager.py"
+        spec = importlib.util.spec_from_file_location("mad4b_verified_fixture_manager", module_path)
+        if spec is None or spec.loader is None:
+            return "BLOCKED"
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        def visible(directory):
+            marker = directory / "visibility.txt"
+            marker.write_text("MAD4B_FIXTURE_VISIBLE", encoding="utf-8")
+            try:
+                result = build.command(
+                    [php_bin, "-r", "if (!is_file($argv[1])) exit(3); echo file_get_contents($argv[1]);",
+                     str(marker)], root, 10)
+                if result.returncode == 0 and result.stdout == "MAD4B_FIXTURE_VISIBLE":
+                    return True
+                if result.returncode == 3 and marker.is_file():
+                    return False
+                raise RuntimeError("FIXTURE_INTERPRETER_PROBE_FAILED")
+            finally:
+                marker.unlink()
+
+        with module.FixtureManager(root, probe=visible) as fixture:
+            # Caller has already verified archive membership, types and bytes.
+            with zipfile.ZipFile(zip_path) as z:
+                z.extractall(fixture.root)
+            stage = fixture.root / "mad4b-site-control-plane"
+            result = build.command([php_bin, "-r", PHP_VERIFIER, str(stage)], root, 120)
+            if result.returncode != 0:
+                return "FAIL"
+            return "PASS" if result.stdout.strip() in (
+                "PACKAGED_RUNTIME_INTEGRITY_PASS", r"PACKAGED_RUNTIME_INTEGRITY_PASS\n"
+            ) else "FAIL"
+    except (OSError, ValueError, RuntimeError, ImportError, subprocess.TimeoutExpired, zipfile.BadZipFile):
         return "BLOCKED"
 
 
@@ -358,16 +400,7 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
     results["g9_delivery_contract"] = status_from_checks(checks + [{"state": matrix["state"]}])
 
     if results["canonical_package_receipt"] == "PASS":
-        try:
-            with tempfile.TemporaryDirectory(prefix="mad4b-zip-evidence-") as temp:
-                # build.verify_zip already checked paths, types, file SHA and count.
-                with zipfile.ZipFile(zip_path) as z:
-                    z.extractall(temp)
-                stage = Path(temp) / "mad4b-site-control-plane"
-                results["isolated_zip_runtime_integrity"] = check_command(
-                    [php_bin, "-r", PHP_VERIFIER, str(stage)], root, 120)
-        except (OSError, ValueError, zipfile.BadZipFile):
-            results["isolated_zip_runtime_integrity"] = "BLOCKED"
+        results["isolated_zip_runtime_integrity"] = isolated_zip_runtime_integrity(root, zip_path, php_bin)
 
     try:
         build.source_identity(root, source)

@@ -1,10 +1,12 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 require_once __DIR__ . '/trait-mad4b-scp-resource-provider-observation.php';
+require_once __DIR__ . '/trait-mad4b-scp-resource-registry-inventory.php';
 
 /** Passive resource registry. Provider bindings are trusted PHP declarations, never request-supplied callbacks. */
 final class MAD4B_SCP_Resource_Registry {
 	use MAD4B_SCP_Resource_Provider_Observation_Trait;
+	use MAD4B_SCP_Resource_Registry_Inventory_Trait;
 	private static function digest( $value ) { return hash( 'sha256', serialize( $value ) ); }
 	private static function decoded( $value ) {
 		if ( is_string( $value ) && is_serialized( $value ) ) $value = unserialize( $value, array( 'allowed_classes' => false ) );
@@ -280,6 +282,33 @@ final class MAD4B_SCP_Resource_Registry {
 			return $out;
 		}catch(Throwable $e){return $out;}
 	}
+	/** Source-reviewed advisory projection for the exact custom metadata owner.
+	 * Unknown provider revisions and ambiguous native/physical reads stay held.
+	 * No explicit cache eviction, grant or commit evidence. Native readback may warm cache.
+	 */
+	public static function observe_custom_post_cache_dependency(int $postId,string $field):array {
+		$out=['contract'=>'mad4b.native-custom-cache-dependency.v1','state'=>'CACHE_DEPENDENCY_REVIEW_REQUIRED',
+			'object_key_candidates'=>[],'coverage_complete'=>false,'commit_verified'=>false,'authorizing'=>false,'mutation_performed'=>false];
+		$parity=self::observe_native_field_parity($postId,$field);
+		if(($parity['state']??null)!=='SCALAR_VALUE_MATCH'||($parity['storage']??null)!=='jetengine_custom_post_meta')return $out;
+		try{
+			$slug=get_post_type($postId);
+			if(!is_string($slug)||!($owner=self::native_custom_post_owner($slug)))return $out;
+			$method=new ReflectionMethod($owner,'get_cache_key');
+			$file=$method->getFileName();
+			if($method->getDeclaringClass()->getName()!=='Jet_Engine\CPT\Custom_Tables\Meta_Storage'||!is_string($file)||
+				hash_file('sha256',$file)!=='6555cadb308868aea192de70a89b2133e8573ccdd496642c67dcf85091af3edb')return $out;
+			$table=$owner->db->table();
+			$key=$owner->get_cache_key($postId);
+			if(!is_string($table)||!preg_match('/^[A-Za-z0-9_]+$/D',$table)||$key!==$table.'_'.$postId||
+				self::native_custom_post_owner($slug)!==$owner||self::observe_native_field_parity($postId,$field)!==$parity)return $out;
+			$out['state']='NATIVE_CUSTOM_KEY_CANDIDATE';
+			$out['object_key_candidates']=[['group'=>'jet_engine_custom_tables','key'=>$key,'scope'=>'native_custom_metadata_object']];
+			$out['storage_row_identity_sha256']=$parity['storage_row_identity_sha256'];
+			$out['provider_source_sha256']=hash_file('sha256',$file);
+			return $out;
+		}catch(Throwable $e){return $out;}
+	}
 	/** Recheck an exact previously observed preimage inside the caller's owned
 	 * transaction. Matching bytes are not a lock, grant or execution receipt.
 	 */
@@ -487,9 +516,24 @@ final class MAD4B_SCP_Resource_Registry {
                     'cache_group'=>'jet_engine_custom_tables','cache_maintenance_symbols'=>['get_cache_key','reset_found_items_cache','wp_cache_delete'],
                     'cache_symbols_available'=>is_callable([$owner,'get_cache_key'])&&is_callable([$db,'reset_found_items_cache'])&&function_exists('wp_cache_delete'),
                     'unique_object_index_observed'=>$one,'row_cardinality_lock_required'=>!$one,
-                    'range_lock_minimum_isolation'=>$one?null:'REPEATABLE READ'];
+                    'core_shadow_range_lock_required'=>true,'post_identity_lock_required'=>true,
+                    'range_lock_minimum_isolation'=>'REPEATABLE READ'];
             };
             $r=$requirements();if($r===null||$r!==$requirements()||$p!==self::observe_native_field_parity($postId,$field))return $out;
+            // Reuse the exact native cache dependency reader rather than
+            // treating callable maintenance symbols as a resolved key.
+            $dependency=$storage==='jetengine_custom_post_meta'?self::observe_custom_post_cache_dependency($postId,$field):null;
+            $keys=[];
+            if($storage==='wordpress_postmeta'){
+                $keys=[['group'=>'post_meta','key'=>$postId,'scope'=>'native_metadata_object']];
+            }elseif(($dependency['state']??null)==='NATIVE_CUSTOM_KEY_CANDIDATE'&&
+                ($dependency['storage_row_identity_sha256']??null)===$p['storage_row_identity_sha256']){
+                $keys=$dependency['object_key_candidates'];
+            }
+            if($r!==$requirements()||$p!==self::observe_native_field_parity($postId,$field))return $out;
+            $r['object_key_candidates']=$keys;
+            $r['cache_dependency_state']=$keys?'EXACT_OBJECT_KEY_CANDIDATE':'CACHE_DEPENDENCY_REVIEW_REQUIRED';
+            $r['cache_dependency_coverage_complete']=false;
             $out['state']='NATIVE_WRITER_REQUIREMENTS_OBSERVED';$out['storage']=$storage;$out['post_id']=$postId;$out['field']=$field;
             $out['native_target_fingerprint']=$p['native_target_fingerprint'];$out['requirements']=$r;
             $out['review_sha256']=self::digest($out);return $out;
@@ -516,7 +560,12 @@ final class MAD4B_SCP_Resource_Registry {
             if($cb===['WC_Post_Data','update_post_metadata']&&$priority===10&&($entry['accepted_args']??null)===5){
                 if(in_array($postType,['product','product_variation','shop_order','shop_order_refund','shop_coupon'],true))return false;
                 $method=new ReflectionMethod('WC_Post_Data','update_post_metadata');$file=$method->getFileName();
-                if(!$method->isStatic()||!is_string($file)||hash_file('sha256',$file)!=='a74bfa9157bea491533077592c63e23e0d199e00d0b5670925bc1001a1d730e6')return false;
+                if(!$method->isStatic()||!is_string($file)||!in_array(hash_file('sha256',$file),[
+                    'a74bfa9157bea491533077592c63e23e0d199e00d0b5670925bc1001a1d730e6',
+                    // Reviewed WordPress.org WooCommerce 11.2.2: product-only
+                    // deletion and float-only rewrite, not a bounded text field.
+                    '3f83222d2bdeb715977b05c6bde5f33d9f2386ced0f0dcb62e67957231cdba24',
+                ],true))return false;
                 continue;
             }
             if(!$cb instanceof Closure)return false;
@@ -817,60 +866,5 @@ final class MAD4B_SCP_Resource_Registry {
 			return ['state'=>'DIRECT_CANDIDATES_OBSERVED','root'=>$type.':'.$id,'members'=>array_values($nodes),
 				'blockers'=>array_keys($blockers),'authorizing'=>false,'effect_closure_verified'=>false,'recursive'=>false]+($typed?['root_declaration'=>$decl]:[]);
 		}catch(Throwable $e){return $hold;}
-	}
-	private static function observe() {
-		$families = array(); $conflicts = array(); $invalid = 0;
-		foreach ( (array) self::declarations() as $d ) {
-			if ( ! is_array( $d ) || ! is_string( $d['family'] ?? null ) || ! preg_match( '/^[a-z][a-z0-9_]{0,63}$/D', $d['family'] ) || ! is_string( $d['provider'] ?? null ) || ! preg_match( '/^[a-z][a-z0-9_-]{0,63}$/D', $d['provider'] ) || ! is_string( $d['storage'] ?? null ) || ! is_callable( $d['reader'] ?? null ) ) { ++$invalid; continue; }
-			$id = $d['family'];
-			if ( isset( $families[$id] ) || isset( $conflicts[$id] ) ) { unset( $families[$id] ); $conflicts[$id] = true; continue; }
-			$families[$id] = $d;
-		}
-		ksort( $families, SORT_STRING );
-		return array( 'families' => $families, 'conflicts' => array_keys( $conflicts ), 'invalid' => $invalid );
-	}
-	public static function discover() {
-		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
-		$o = self::observe(); $items = array(); $physical_memo = array();
-		foreach ( $o['families'] as $id => $d ) {
-			$mutation = self::mutation_observation( $d );
-			$physical = self::physical_storage_observation( $d, $physical_memo );
-			$actions = isset( $d['native_action_store_entries'] ) ? self::action_store_observation( $d ) : null;
-			$d = array_intersect_key( $d, array_flip( array( 'family', 'provider', 'storage', 'registered_types', 'registered_providers', 'coverage' ) ) );
-			$d['mutation_discovery'] = $mutation;
-			$d['physical_storage_observation'] = $physical;
-			if ( $actions !== null ) $d['action_store_observation'] = $actions;
-			$d['write_qualified'] = false;
-			$items[] = $d;
-		}
-		return array( 'contract' => 'mad4b.resource-registry.v1', 'families' => $items, 'conflicts' => $o['conflicts'], 'invalid_declarations' => $o['invalid'], 'registry_sha256' => self::digest( $items ), 'authorizing' => false );
-	}
-	public static function inventory( array $input ) {
-		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
-		$o = self::observe(); $id = $input['family'] ?? '';
-		if ( ! is_string( $id ) || ! isset( $o['families'][$id] ) ) return new WP_Error( 'resource_family_unavailable', 'Native resource family unavailable or ambiguous.' );
-		try {
-			$d = $o['families'][$id];
-			if ( isset( $d['native_action_store_entries'] ) ) {
-				$obs = self::action_store_observation( $d );
-				if ( $obs['truncated'] || $obs['errors'] ) return new WP_Error( 'resource_registration_inventory_incomplete', 'Registration observation is incomplete.' );
-				$rows = array_map( static fn( $r ) => array( 'id'=>$r['id'], 'slug'=>$r['id'], 'name'=>$r['id'], 'subtype'=>$r['class'], 'definition_sha256'=>$r['source_sha256'] ), $obs['entries'] );
-			} else $rows = call_user_func( $d['reader'] );
-		}
-		catch ( Throwable $e ) { return new WP_Error( 'resource_reader_failed', 'Native resource inventory failed.' ); }
-		if ( ! is_array( $rows ) ) return new WP_Error( 'resource_inventory_invalid', 'Provider did not return an inventory.' );
-		$unique = array();
-		foreach ( $rows as $r ) {
-			if ( ! is_array( $r ) || ! is_string( $r['id'] ?? null ) || $r['id'] === '' || isset( $unique[$r['id']] ) ) return new WP_Error( 'resource_identity_conflict', 'Missing or duplicate native resource identity.' );
-			// Only the public inventory contract may leave the reader.
-			$unique[$r['id']] = array_intersect_key( $r, array_flip( array( 'id', 'slug', 'name', 'subtype', 'status', 'definition_sha256' ) ) );
-		}
-		ksort( $unique, SORT_STRING ); $rows = array_values( $unique );
-		$sha = self::digest( $rows );
-		$offset = $input['offset'] ?? 0; $limit = $input['limit'] ?? 50;
-		if ( ! is_int( $offset ) || $offset < 0 || ! is_int( $limit ) || $limit < 1 || $limit > 200 ) return new WP_Error( 'resource_page_invalid', 'Invalid inventory page.' );
-		if ( $offset > 0 && ( ! is_string( $input['snapshot_sha256'] ?? null ) || ! hash_equals( $sha, $input['snapshot_sha256'] ) ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
-		$page = array_slice( $rows, $offset, $limit );
-		return array( 'family' => $id, 'total' => count( $rows ), 'items' => $page, 'snapshot_sha256' => $sha, 'next_offset' => $offset + count( $page ) < count( $rows ) ? $offset + count( $page ) : null, 'write_qualified' => false );
 	}
 }

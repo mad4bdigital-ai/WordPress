@@ -184,6 +184,24 @@ class Original313CAS(unittest.TestCase):
   self.assertEqual(out["state"],"EXACT_CAS_INDEPENDENT_POSTIMAGE_READY_UNSIGNED")
   self.assertFalse(out["signed_original_313"])
 
+ def test_missing_receipt_review_never_reaches_signer(self):
+  review={"state":"LOCAL_POSTIMAGE_OBSERVED_HOST_RECEIPT_MISSING","authorizing":False}
+  with patch.object(fin,"readback_approved_original",return_value={"missing_receipt_review":review}) as read, \
+       patch.object(fin,"pinned_module",side_effect=RuntimeError("SIGNER_NOT_ALLOWED")):
+   self.assertEqual(fin.finalize(self.job,self.plan["plan_sha256"],read_only=True),review)
+   self.assertTrue(read.call_args.kwargs["review_missing"])
+   with self.assertRaisesRegex(fin.FinalizerHold,"MISSING_RECEIPT_CANNOT_SIGN"):
+    fin.finalize(self.job,self.plan["plan_sha256"],read_only=False)
+   self.assertFalse(read.call_args.kwargs["review_missing"])
+
+ def test_legacy_receipt_review_never_reaches_signer(self):
+  review={"state":"LEGACY_RECEIPT_AND_FENCE_OBSERVED","authorizing":False}
+  with patch.object(fin,"readback_approved_original",return_value={"legacy_receipt_review":review}), \
+       patch.object(fin,"pinned_module",side_effect=RuntimeError("SIGNER_NOT_ALLOWED")):
+   self.assertEqual(fin.finalize(self.job,self.plan["plan_sha256"],read_only=True),review)
+   with self.assertRaisesRegex(fin.FinalizerHold,"LEGACY_REVIEW_CANNOT_SIGN"):
+    fin.finalize(self.job,self.plan["plan_sha256"],read_only=False)
+
  def test_no_job_or_grant_creation_in_finalizer_source(self):
   source=(BASE/"executor-time-cas-v1/finalizer.py").read_text()
   self.assertNotIn("issue_original_305",source)

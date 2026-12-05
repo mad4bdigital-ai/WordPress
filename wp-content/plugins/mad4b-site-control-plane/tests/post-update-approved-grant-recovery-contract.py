@@ -22,11 +22,16 @@ assert "'approved_grant_recovery' => $approved_grant_recovery" in r
 # Permission-denied and Production branches must not reach mutation.
 import subprocess
 fixture = Path(__file__).resolve().parent / "post-update-approved-grant-recovery-runtime.php"
-for cmd in (["php", "-l", str(fixture)], ["php", str(fixture)]):
-    result = subprocess.run(cmd, cwd=fixture.parent, capture_output=True, text=True, timeout=45)
+# Use the plugin root as the execution context so containerized PHP
+# runners preserve the fixture's sibling includes directory.
+plugin = fixture.parent.parent
+relative = str(fixture.relative_to(plugin))
+for lint in (True, False):
+    cmd = ["php", "-l", relative] if lint else ["php", relative]
+    result = subprocess.run(cmd, cwd=plugin, capture_output=True, text=True, timeout=45)
     if result.returncode:
         raise RuntimeError("Recovery runtime failed: " + result.stdout + result.stderr)
-    if len(cmd) == 2:
-        assert "POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS" in result.stdout, result.stdout
+    if not lint and "POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)" not in result.stdout.splitlines():
+        raise RuntimeError("Recovery fixture did not complete: " + result.stdout + result.stderr)
 
 print("POST_UPDATE_APPROVED_GRANT_RECOVERY: PASS")

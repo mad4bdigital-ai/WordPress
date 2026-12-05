@@ -13,6 +13,9 @@ assert 'catalog_deactivation' in manifest['security_preconditions']
 assert 'source_tour_highlights' in manifest['security_preconditions']
 assert entry.count("require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-public-document-kernel.php';")==1
 assert entry.count('MAD4B_SCP_Public_Document_Kernel::try_boot()')==1
+owner="require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-browser-context-coverage.php';"
+assert entry.count(owner)==1 and entry.index('unset( $mad4b_scp_early_zero_touch_reason );')<entry.index(owner)<entry.index("require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-public-document-kernel.php';")
+assert (root/'includes/class-mad4b-scp-browser-context-coverage.php').is_file()
 start=entry.index("require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-public-document-kernel.php';")
 end=entry.index("require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-admin-route-registry.php';")
 assert start<end

@@ -84,15 +84,39 @@ require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
 $j=jet_engine();
 \Jet_Engine\MCP_Tools\Registry::instance()->load();
 $j->framework_loader();
+// WordPress has already booted in this fixture. Reproduce the native Cherry X
+// phase ordering: register all participating loaders, collect versions, then
+// include the selected modules before initializing either provider.
+$jfbAvailable=is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php');
+$jfbLoader=null;
+if($jfbAvailable){
+ require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
+ jet_form_builder_init();
+ $jfbLoader=jet_form_builder()->module('framework')->get_loader();
+}
 $j->framework->store_versions();
+if($jfbLoader)$jfbLoader->store_versions();
 $j->framework->include_modules();
+if($jfbLoader){
+ $jfbLoader->include_modules();
+ $style=$jfbLoader->get_included_module_data('style-manager.php');
+ $jeStyle=$j->framework->get_included_module_data('style-manager.php');
+ check(is_array($style)&&is_array($jeStyle)&&$style['path']===$jeStyle['path']&&is_file($style['path'].'style-manager.php')&&!empty($style['url']),'native Cherry X loaders agree on selected shared style module');
+}
 require_once ABSPATH.'wp-content/plugins/jet-engine/includes/core/db.php';
 Jet_Engine_DB::create_all_tables();
 update_option('jet_engine_modules',array('calendar','maps-listings','custom-content-types'));
+// Native JFB after_setup_theme priority 0 precedes JetEngine init -999.
+if($jfbLoader){
+ jet_form_builder()->init_plugin();
+ check(is_object(\JFB_Modules\Jet_Style\Style_Manager::instance()->get_manager()),'JetFormBuilder native style manager initialized');
+ check(is_object(jet_form_builder()->form_handler),'native JetFormBuilder handler available before resource operations');
+}
 $j->init();
 $j->components->register_components();
 $j->components->init_components();
 check(isset($j->cpt->data,$j->taxonomies->data),'native JetEngine providers loaded');
+
 $base='/package/includes/adapters/';
 foreach(array('schema','plan','executor') as $n)require_once $base.'class-mad4b-scp-jetengine-definition-'.$n.'.php';
 $m=\Jet_Engine\Query_Builder\Manager::instance();
@@ -151,10 +175,127 @@ $consumers=array_column($derived['consumers'],null,'node');
 check(isset($consumers['query:'.$queries['tours_a']],$consumers['query:'.$queries['tours_b']]),'native source queries selected by reverse reference');
 check(($consumers['query:'.$queries['merged']]['distance']??null)===2,'native merged query reached transitively');
 check(($consumers['listing:'.$listing]['distance']??null)===3,'native listing query consumer reached transitively');
+// Simulate drift in the observed native registry, without modifying posts.
+$driftMode='appear';$readCount=0;
+$driftFilter=static function($declarations)use(&$driftMode,&$readCount){
+ foreach($declarations as &$d){
+  if(($d['family']??null)!=='listing')continue;
+  $reader=$d['reader'];
+  $d['reader']=static function()use($reader,&$readCount,&$driftMode){
+   $rows=$reader();++$readCount;
+   if($readCount>=2){
+    if($driftMode==='appear'){$extra=$rows[0];$extra['id']='999999999';$rows[]=$extra;}
+    elseif($driftMode==='disappear')array_pop($rows);
+    elseif($driftMode==='change')$rows[0]['definition_sha256']=str_repeat('a',64);
+   }
+   return $rows;
+  };
+ }
+ unset($d);
+ return $declarations;
+};
+add_filter('mad4b_scp_resource_family_declarations',$driftFilter);
+try{
+ foreach(['appear','disappear','change'] as $mode){
+  $driftMode=$mode;$readCount=0;
+  $drift=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours']);
+  check(is_wp_error($drift)&&$drift->get_error_code()==='dependency_snapshot_changed'&&$readCount>=2,'post-backed census rejects '.$mode.' during graph build');
+ }
+}finally{remove_filter('mad4b_scp_resource_family_declarations',$driftFilter);}
+// Independently verify a disappeared declaration against the actual baseline.
+$registryBaseline=MAD4B_SCP_Resource_Registry::discover();
+$dropListing=static function($declarations){return array_values(array_filter($declarations,static fn($d)=>($d['family']??null)!=='listing'));};
+add_filter('mad4b_scp_resource_family_declarations',$dropListing);
+try{
+ $drift=MAD4B_SCP_Resource_Registry::confirm_graph_inventory($registryBaseline['families'],[]);
+ check(is_wp_error($drift)&&$drift->get_error_code()==='dependency_snapshot_changed','disappearing provider declaration rejected');
+}finally{remove_filter('mad4b_scp_resource_family_declarations',$dropListing);}
+
 check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_verified']&&!$derived['execution_ready'],'unrelated query excluded without runtime claim');
 check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
 foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
 check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema for instance consumer bridge');
+$terminationGuard=MAD4B_SCP_Database_Transaction_Guard::class;
+$priorTerminationLease=null;
+foreach(['commit','rollback'] as $terminationMode){
+ $terminationLease=$terminationGuard::begin('fixture_termination_evidence',['outbox'],true);
+ check(is_array($terminationLease)&&$terminationGuard::lease_is_current($terminationLease),'native exact transaction identity '.$terminationMode);
+ check($terminationGuard::observe_lease_continuity($terminationLease)&&$terminationGuard::lease_termination_state($terminationLease)==='ACTIVE','native original marker observed '.$terminationMode);
+ $invalidLease=$terminationLease;$invalidLease['scope']='different';
+ check(!$terminationGuard::observe_lease_continuity($invalidLease)&&$terminationGuard::lease_termination_state($invalidLease)==='UNKNOWN','foreign transaction identity rejected '.$terminationMode);
+ check($terminationGuard::$terminationMode($terminationLease)===true,'native exact termination '.$terminationMode);
+ check(!$terminationGuard::lease_is_current($terminationLease)&&$terminationGuard::lease_termination_state($terminationLease)===strtoupper($terminationMode).'_VERIFIED','native exact termination evidence '.$terminationMode);
+ if($priorTerminationLease!==null)check($terminationGuard::lease_termination_state($priorTerminationLease)==='UNKNOWN','overwritten process-local history is unknown');
+ $priorTerminationLease=$terminationLease;
+}
+
+require_once '/package/includes/class-mad4b-scp-managed-skills-lease.php';
+$skillsLease=MAD4B_SCP_Managed_Skills_Lease::class;
+$skillsOption='mad4b_fixture_managed_lease';
+$skillsOwner=$skillsLease::acquire($skillsOption,120);
+check(is_string($skillsOwner),'native managed lease acquired');
+$skillsRaw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$skillsOption));
+$foreign=$skillsLease::release($skillsOption,'foreign-owner');
+check($foreign['state']==='FOREIGN_GENERATION_PRESERVED'&&$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$skillsOption))===$skillsRaw,'native managed foreign release preserves physical row');
+$released=$skillsLease::release($skillsOption,$skillsOwner);
+check($released['state']==='LEASE_RELEASE_REPORTED'&&$released['cas_delete_reported']&&!$released['worker_termination_verified'],'native managed release reports CAS without termination claim');
+check($wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name=%s",$skillsOption))==0,'native managed lease physical row absent');
+check($skillsLease::release($skillsOption,$skillsOwner)['state']==='NO_LEASE_RECORD_OBSERVED','native managed repeated release is observation only');
+
+require_once '/package/includes/class-mad4b-scp-site-profile.php';
+require_once '/package/includes/class-mad4b-scp-restore-epoch.php';
+define('MAD4B_SCP_RESTORE_EPOCH_PATH','/tmp/fixture-restore-epoch/epoch.json');
+$epochClass=MAD4B_SCP_Restore_Epoch::class;
+check($epochClass::observe_existing_material()===null&&!file_exists(MAD4B_SCP_RESTORE_EPOCH_PATH),'epoch observation does not initialize missing material');
+$siteClass=MAD4B_SCP_Site_Profile::class;
+$env=$siteClass::current_environment();$origin=$siteClass::current_origin();
+$profile=['contract'=>$siteClass::CONTRACT,'version'=>$siteClass::VERSION,'site_uuid'=>wp_generate_uuid4(),'revision'=>1,
+ 'environment'=>$env,'canonical_origin'=>$origin,'display_name'=>'Isolated epoch fixture','chatgpt_app_id'=>'',
+ 'oauth_user_ids'=>[$uid],'related_origins'=>[$env=>$origin],
+ 'features'=>['oauth'=>false,'skills'=>false,'write'=>false,'production_write_confirmed'=>false,'provider_isolation'=>false,'managed_runtime'=>false,'acceptance'=>false],
+ 'legacy_agent_slug'=>'','legacy_zero_touch'=>false,'created_at'=>gmdate('c'),'updated_at'=>gmdate('c')];
+check(update_option($siteClass::OPTION,$profile,false),'isolated site profile stored');
+$siteClass::reset_cache();
+check($siteClass::origin_enrolled(),'isolated origin enrolled');
+$epoch=$epochClass::material();explain($epoch);
+check(is_array($epoch)&&$epoch['epoch']===1&&$epochClass::observe_existing_material()===$epoch,'physical epoch matches external record');
+$epochRaw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$epochClass::OPTION));
+$epochFile=file_get_contents(MAD4B_SCP_RESTORE_EPOCH_PATH);
+$warmBinding=get_option($epochClass::OPTION);
+$badBinding=$warmBinding;$badBinding['epoch']++;
+check($wpdb->update($wpdb->options,['option_value'=>serialize($badBinding)],['option_name'=>$epochClass::OPTION])===1,'physical epoch drift injected without cache eviction');
+// WP_INSTALLING can bypass the object cache. Model a stale option read
+// explicitly, while the real MariaDB physical row remains changed.
+$staleOption=static fn()=>$warmBinding;
+add_filter('pre_option_'.$epochClass::OPTION,$staleOption);
+try {
+ check(get_option($epochClass::OPTION)===$warmBinding,'stale option read injected');
+ check($epochClass::observe_existing_material()===null,'physical epoch mismatch refused despite stale option read');
+} finally {remove_filter('pre_option_'.$epochClass::OPTION,$staleOption);}
+check($wpdb->update($wpdb->options,['option_value'=>$epochRaw],['option_name'=>$epochClass::OPTION])===1,'physical epoch bytes restored');
+check($epochClass::observe_existing_material()===$epoch,'restored physical epoch matches');
+wp_set_current_user(0);
+check($epochClass::observe_existing_material()===null,'epoch unauthorized observer denied');
+wp_set_current_user($uid);
+check(file_get_contents(MAD4B_SCP_RESTORE_EPOCH_PATH)===$epochFile,'epoch observation leaves external file unchanged');
+
+ // Real same-connection replacement transaction; do not terminate a caller's work.
+ foreach(['commit','rollback'] as $finish){
+  $guard=MAD4B_SCP_Database_Transaction_Guard::class;
+  $lease=$guard::begin('fixture_replaced_transaction',['outbox'],true);
+  check(is_array($lease),'native owner lease before replacement '.$finish);
+  check($wpdb->query('COMMIT')!==false&&$wpdb->query('START TRANSACTION')!==false,'native replacement transaction '.$finish);
+  try{
+   check($guard::transaction_state()===1,'native replacement open '.$finish);
+   $observed=$guard::observe_owned_transaction($lease);
+   check(is_wp_error($observed)&&$observed->get_error_code()==='mad4b_database_transaction_owned_state_lost','native continuity loss detected '.$finish);
+   $result=$guard::$finish($lease);
+   check(is_wp_error($result)&&$result->get_error_code()==='mad4b_database_transaction_'.$finish.'_state_lost','native replacement termination denied '.$finish);
+   check($guard::transaction_state()===1,'native replacement transaction preserved '.$finish);
+   check($guard::lease_termination_state($lease)==='UNKNOWN','replacement transaction never certifies termination '.$finish);
+  }finally{$wpdb->query('ROLLBACK');}
+ }
+
 $combined=MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates((string)$tour,0);explain($combined);
 check($combined['definition_observation']['consumers']===$derived['consumers']&&strlen($combined['instance_graph_sha256'])===64&&!$combined['effect_closure_verified'],'physical instance graph linked to native definition consumers');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates('9999999999',0)),'missing physical root cannot project consumers');
@@ -327,7 +468,28 @@ $wpdb->update($ledger,['result_json'=>$json.' '],['scope_key'=>$scope]);
 check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'stored result byte drift refused');
 $wpdb->update($ledger,['result_json'=>$json,'status'=>'pending'],['scope_key'=>$scope]);
 check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'pending ledger not replayed or claimed');
+
+$pendingRead=static fn()=>MAD4B_SCP_Durable_Execution::observe_pending_claim($scope,'preparation-replay-v1',$request,1);
+$pendingBefore=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$ledger} WHERE scope_key=%s",$scope),ARRAY_A);
+$pending=$pendingRead();
+check($pending['state']==='PENDING_CLAIM_OBSERVED'&&!$pending['authorizing']&&!$pending['execution_ready']&&strlen($pending['claim_row_sha256'])===64,'pending claim exact nonauthorizing observation');
+check($pendingRead()===$pending,'pending observation stable');
+check(MAD4B_SCP_Durable_Execution::observe_pending_claim($scope,'preparation-replay-v1',$request,2)['state']==='PENDING_CLAIM_UNAVAILABLE','pending wrong epoch denied');
+check(MAD4B_SCP_Durable_Execution::observe_pending_claim($scope,'preparation-replay-v1',str_repeat('0',64),1)['state']==='PENDING_CLAIM_UNAVAILABLE','pending wrong request denied');
+check($wpdb->get_row($wpdb->prepare("SELECT * FROM {$ledger} WHERE scope_key=%s",$scope),ARRAY_A)===$pendingBefore,'pending observation does not mutate claim');
+$wpdb->update($ledger,['result_sha256'=>str_repeat('0',64)],['scope_key'=>$scope]);
+check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE','pending corrupt result digest denied');
+$wpdb->update($ledger,['result_sha256'=>$resultSha],['scope_key'=>$scope]);
+check($wpdb->query('START TRANSACTION')!==false,'pending external transaction fixture starts');
+try {
+ check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE'&&MAD4B_SCP_Database_Transaction_Guard::transaction_state()===1,'pending observer preserves caller transaction');
+} finally {$wpdb->query('ROLLBACK');}
+wp_set_current_user(0);
+check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE','pending unauthorized observer denied');
+wp_set_current_user($uid);
 $wpdb->update($ledger,['status'=>'completed'],['scope_key'=>$scope]);
+check($pendingRead()['state']==='PENDING_CLAIM_UNAVAILABLE','completed claim not observed as pending');
+
 check($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)===$recorded,'recorded map observation stable');
 
 check(MAD4B_SCP_Replay_Policy::observe_completed_execution_receipt($scope,$request,1,$resultSha)['state']==='REPLAY_CANONICAL_RECEIPT_MISSING','existing completed replay result has no canonical receipt');
@@ -575,6 +737,33 @@ $expected=array('post_type:'.$cpts['fixture_tours'],'post_type:'.$cpts['fixture_
 foreach($queries as $id)$expected[]='query:'.$id;sort($expected,SORT_STRING);
 $found=false;foreach($g['cyclic_group_plans'] as $cycle)if($cycle['members']===$expected&&$cycle['hypothetical_base_order']['ordered_count']===6)$found=true;
 check($found,'final graph retains all six cyclic resources');
+$definitionValidator=new ReflectionMethod(MAD4B_SCP_Resource_Dependencies::class,'validate_definition_observation');
+$definitionValidator->setAccessible(true);
+$nativeDefinitions=array_values($m->data->get_raw());
+$nativeNodes=[];
+foreach($nativeDefinitions as $row)$nativeNodes['query:'.$row['id']]=['family'=>'query','definition_sha256'=>hash('sha256',serialize($row))];
+check(count($nativeDefinitions)>1,'native definition drift fixture has multiple resources');
+check($definitionValidator->invoke(null,'query',$nativeNodes,$nativeDefinitions)===$nativeDefinitions,'complete native definition observation accepted');
+check($definitionValidator->invoke(null,'query',$nativeNodes,array_reverse($nativeDefinitions))===array_reverse($nativeDefinitions),'definition order does not invalidate membership');
+$appeared=$nativeDefinitions;$new=$nativeDefinitions[0];$new['id']='999999999';$appeared[]=$new;
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$appeared)),'new native definition rejected');
+$disappeared=$nativeDefinitions;array_pop($disappeared);
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$disappeared)),'missing native definition rejected');
+$duplicate=$nativeDefinitions;$duplicate[]=$duplicate[0];
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$duplicate)),'duplicate native definition rejected');
+$changed=$nativeDefinitions;$changed[0]['fixture_changed']=true;
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,$changed)),'changed native definition rejected');
+check(is_wp_error($definitionValidator->invoke(null,'query',$nativeNodes,null)),'unavailable native definition observation rejected');
+check($definitionValidator->invoke(null,'query',[],[])===[],'empty native family remains valid');
+
+$reviewProjection=MAD4B_SCP_Resource_Dependencies::reference_review_observation(['snapshot_sha256'=>$g['snapshot_sha256']]);
+check(!is_wp_error($reviewProjection)&&$reviewProjection['snapshot_sha256']===$g['snapshot_sha256'],'reference projection shares exact graph digest');
+check($reviewProjection['unresolved_references']===$g['unresolved_references']&&!$reviewProjection['authorizing'],'reference projection preserves unresolved edges and nonauthorizing status');
+foreach($queries as $id)check(in_array('query',$reviewProjection['known_ids'][$id]??[],true),'reference index reuses native query identity '.$id);
+foreach($cpts as $id)check(in_array('post_type',$reviewProjection['known_ids'][$id]??[],true),'reference index reuses native post type identity '.$id);
+check(!isset($reviewProjection['order_summary'],$reviewProjection['group_plan_summary']),'reference projection omits unused graph ordering');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::reference_review_observation(['snapshot_sha256'=>str_repeat('0',64)])),'reference graph confirmation rejects stale snapshot');
+
 $m->data->reset_raw_cache();$j->db->query_cache=array();$m->setup_queries();
 foreach($queries as $name=>$id){
     $query=$m->get_query_by_id($id);
@@ -668,6 +857,26 @@ $physicalCustom=static fn()=> $wpdb->get_row($wpdb->prepare("SELECT * FROM {$db-
 $physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$tour),ARRAY_A);
 $beforeCustom=$physicalCustom();$beforeCore=$physicalCore();
 $customPrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
+$cacheDependency=MAD4B_SCP_Resource_Registry::observe_custom_post_cache_dependency($tour,'fixture_custom');
+check($cacheDependency['state']==='NATIVE_CUSTOM_KEY_CANDIDATE'&&$cacheDependency['object_key_candidates']===[['group'=>'jet_engine_custom_tables','key'=>$storage->get_cache_key($tour),'scope'=>'native_custom_metadata_object']],'native custom cache key derived from exact reviewed owner');
+check($cacheDependency['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256']&&!$cacheDependency['authorizing']&&!$cacheDependency['commit_verified']&&!$cacheDependency['coverage_complete'],'cache dependency bound to physical row identity without qualification');
+check(MAD4B_SCP_Resource_Registry::observe_custom_post_cache_dependency($tour,'fixture_missing')['object_key_candidates']===[],'missing field does not project custom cache key');
+require_once '/package/includes/class-mad4b-scp-cache-event-contract.php';
+$qcd=MAD4B_SCP_Query_Cache_Dependencies::class;
+$registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+$project=static fn($id,$type,$base,$cache=true)=>$qcd::project(['id'=>$id,'args'=>serialize(['query_type'=>$type,$type=>$base,'cache_query'=>$cache])],$registry);
+$items=[$project(1,'custom-content-type',['content_type'=>'fixture_rows']),
+        $project(2,'repeater',['source'=>'custom_content_type_field','custom_content_type_field'=>'fixture_rows__details']),
+        $project(3,'custom-content-type',['content_type'=>'other_rows']),
+        $project(4,'merged-query',['queries'=>[['query_id'=>1]]],false),
+        $project(5,'merged-query',['queries'=>[['query_id'=>4]]])];
+$event=MAD4B_SCP_Cache_Event_Contract::observe('jet-engine/custom-content-types/created-item/fixture_rows',[[],7]);
+$impact=MAD4B_SCP_Cache_Event_Contract::preview($event,$items,[]);
+check($impact['observed_query_ids']===['1','2','4','5']&&$impact['configured_cached_query_ids']===['1','2','5'],'CCT definition selectors and transitive merged queries');
+check(!$impact['coverage_complete']&&!$impact['authorizing']&&!$impact['commit_verified'],'CCT dependency preview remains advisory');
+$unknown=$project(6,'custom-content-type',['content_type'=>'%current_type%']);
+check(in_array('cct_source_unresolved',$unknown['review'],true)&&!$unknown['dependencies'],'dynamic CCT type not guessed');
+
 check(is_array($beforeCustom)&&$beforeCustom['fixture_custom']==='original custom value','adapter fixture native custom row seeded');
 // Negative qualification: the native custom table hook ignores prev_value.
 // This is evidence against using the existing hook as a conditional writer.
@@ -702,8 +911,19 @@ check($customWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$customWri
 check($customWriter['requirements']['cache_symbols_available']&&$customWriter['requirements']['cache_group']==='jet_engine_custom_tables'&&$customWriter['requirements']['row_cardinality_lock_required']&&!$customWriter['requirements']['unique_object_index_observed'],'writer requirements resolve native cache and nonunique cardinality');
 check($customWriter['requirements']['range_lock_minimum_isolation']==='REPEATABLE READ','nonunique custom writer explicitly requires range-lock isolation');
 check($writerReview()===$customWriter&&!$customWriter['authorizing']&&!$customWriter['execution_ready']&&!$customWriter['atomic_writer_certified']&&!$customWriter['cache_invalidation_certified'],'stable writer requirements are descriptive only');
+check($customWriter['requirements']['core_shadow_range_lock_required']&&$customWriter['requirements']['post_identity_lock_required'],'writer discovery includes independent core shadow and post identity lock requirements');
+check($customWriter['requirements']['object_key_candidates']===$cacheDependency['object_key_candidates'],'writer requirements reuse native reviewed cache dependency');
+check($customWriter['requirements']['cache_dependency_state']==='EXACT_OBJECT_KEY_CANDIDATE'&&!$customWriter['requirements']['cache_dependency_coverage_complete'],'exact key candidate does not claim complete cache coverage');
 $coreWriter=MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_preserved');
 check($coreWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$coreWriter['storage']==='wordpress_postmeta'&&$coreWriter['requirements']['cache_group']==='post_meta','same contract resolves ordinary metadata on custom-enabled CPT');
+check($coreWriter['requirements']['object_key_candidates']===[['group'=>'post_meta','key'=>$tour,'scope'=>'native_metadata_object']],'core writer exact cache key candidate');
+check($wpdb->query('ALTER TABLE `'.$db->table().'` ADD UNIQUE INDEX fixture_b49_unique_object (object_ID)')!==false,'fixture adds unique custom object index');
+try{
+ $uniqueWriter=$writerReview();
+ check($uniqueWriter['requirements']['unique_object_index_observed']&&!$uniqueWriter['requirements']['row_cardinality_lock_required'],'unique custom object index observed');
+ check($uniqueWriter['requirements']['core_shadow_range_lock_required']&&$uniqueWriter['requirements']['post_identity_lock_required']&&$uniqueWriter['requirements']['range_lock_minimum_isolation']==='REPEATABLE READ','unique custom index retains independent core shadow range requirement');
+}finally{check($wpdb->query('ALTER TABLE `'.$db->table().'` DROP INDEX fixture_b49_unique_object')!==false,'fixture restores original index');}
+
 check(MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_missing_writer')['state']==='STORAGE_UNQUALIFIED','writer requirements refuse missing field');
 
 // Isolated synthetic SQL predicate qualification, not a production executor.
@@ -1057,6 +1277,15 @@ try {
  $summary=['mutation_id'=>$metaMutation,'ability'=>$nativeAbility,'adapter'=>$nativeAdapter->id(),'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'before_sha256'=>$metaBeforeSha,'after_sha256'=>$metaAfterSha,'journal_envelope_sha256'=>hash('sha256',$envelope)];
  $entry=MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$summary);explain($entry);
  check($entry['summary']===$summary&&MAD4B_SCP_Audit::verify_chain(),'original audit append preserves exact journal digest and verifies chain');
+ $auditBefore=MAD4B_SCP_Audit::storage_status();
+ check(false!==$wpdb->query('START TRANSACTION'),'audit external transaction fixture starts');
+ try {
+  $denied=MAD4B_SCP_Audit::record('fixture/unregistered_transaction',['scope'=>'fixture']);
+  check(is_wp_error($denied)&&$denied->get_error_code()==='mad4b_audit_unrecognized_transaction','audit refuses implicit transaction replacement');
+  check(MAD4B_SCP_Database_Transaction_Guard::transaction_state()===1,'audit preserves caller transaction');
+ } finally { $wpdb->query('ROLLBACK'); }
+ check(MAD4B_SCP_Audit::storage_status()===$auditBefore,'denied audit leaves committed chain unchanged');
+
 
  $scope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($entry['summary']);
  check(is_array($scope)&&$scope['post_id']===$tour&&$scope['field']==='fixture_custom'&&$scope['registration_sha256']===$storagePreimage['registration_sha256']&&!$scope['effect_scope_verified']&&!$scope['authorizing'],'journal scope resolves actual registered scalar selectors without certifying effects');
@@ -1219,9 +1448,8 @@ explain(MAD4B_SCP_Audit::record('mad4b/authorization:fixture/typed-operation',$t
 check(MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt)['state']==='RECEIPT_PROJECTION_AMBIGUOUS','duplicate terminal receipt projections remain unresolved');
 
 if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php')){
- require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
- jet_form_builder_init();
- jet_form_builder()->init_plugin();
+ check($jfbLoader!==null,'JetFormBuilder framework registered before native initialization');
+ check(is_object(jet_form_builder()->form_handler),'JetFormBuilder native handler remains initialized');
  jet_form_builder()->actions->register_action_types();
  $native=jet_form_builder()->actions->get_actions();
  check(count($native)>0,'actual JFB action registry populated');
@@ -1259,9 +1487,14 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
  wp_installing(false);
  require_once ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php';
  WC()->on_plugins_loaded();
+ // Install the native schema before boot reads session and webhook storage.
+ WC_Install::create_tables();
+ foreach(['woocommerce_sessions','wc_webhooks'] as $table){
+  $name=$wpdb->prefix.$table;
+  check($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($name)))===$name,'native WooCommerce table ready before init '.$table);
+ }
  WC()->init();
  check(did_action('woocommerce_init')>0,'actual WooCommerce runtime initialized');
- WC_Install::create_tables();
  $controller=wc_get_container()->get(\Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController::class);
  $read=static function(){
   $r=MAD4B_SCP_Resource_Registry::discover();explain($r);
@@ -1496,7 +1729,12 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $chain=new ReflectionMethod('MAD4B_SCP_Resource_Registry','native_custom_update_chain_matches');
  check($chain->invoke(null,$storage,'fixture_custom','fixture_tours')===true,'original lifecycle observer is neutral for unrelated native field');
  check($chain->invoke(null,$storage,'related_tour_id','fixture_tours')===false,'relation dependency observer is not omitted for its active field');
- check($chain->invoke(null,$storage,'fixture_custom','product')===false,'WooCommerce product metadata observer remains unqualified');
+ if(has_filter('update_post_metadata',['WC_Post_Data','update_post_metadata'])!==false){
+  check($chain->invoke(null,$storage,'fixture_custom','product')===false,'WooCommerce product metadata observer remains unqualified');
+ }else{
+  check(!class_exists('WC_Post_Data',false),'WooCommerce observer not loaded in provider-optional fixture');
+  echo "SKIP WooCommerce product metadata observer: original provider not loaded".PHP_EOL;
+ }
  $opaque=static fn($result)=>$result;add_filter('update_post_metadata',$opaque,20,1);
  try{check($chain->invoke(null,$storage,'fixture_custom','fixture_tours')===false,'unknown metadata interceptor remains unqualified with lifecycle active');}
  finally{remove_filter('update_post_metadata',$opaque,20);}
@@ -1762,4 +2000,422 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  }
  $observer->close();
 }
+// Structured SQL source observations and native CCT definition consumers.
+require_once '/package/includes/class-mad4b-scp-query-cache-dependencies.php';
+$registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+$project=static fn($id,$type,$base,$dynamic=[])=>MAD4B_SCP_Query_Cache_Dependencies::project(['id'=>$id,'args'=>serialize(['query_type'=>$type,$type=>$base,'__dynamic_'.$type=>$dynamic])],$registry);
+$sql=$project(901,'sql',['table'=>'fixture_source','use_join'=>true,'join_tables'=>[['table'=>'fixture_join'],['table'=>'fixture_join']]]);
+check(array_column($sql['dependencies'],'key')===['fixture_source','fixture_join','fixture_join']&&!$sql['activation_qualified'],'structured SQL table and repeated join candidates');
+check(MAD4B_SCP_Query_Cache_Dependencies::affected([$sql],'sql_table_candidate','fixture_join')['observed_query_ids']===['901'],'join dependency deduplicated by query identity');
+$off=$project(902,'sql',['table'=>'fixture_source','use_join'=>false,'join_tables'=>[['table'=>'fixture_join']]]);
+check(array_column($off['dependencies'],'key')===['fixture_source'],'disabled join not projected');
+$advanced=$project(903,'sql',['table'=>'fixture_source','advanced_mode'=>true,'manual_query'=>'SELECT * FROM {prefix}fixture_other','count_query'=>'SELECT COUNT(*) FROM {prefix}fixture_count']);
+check(!$advanced['dependencies']&&in_array('advanced_sql_dependency_review',$advanced['review'],true),'advanced SQL and count query not guessed');
+$dynamic=$project(904,'sql',['table'=>'fixture_source','use_join'=>true,'join_tables'=>[['table'=>'fixture_join']]],['table'=>'%dynamic_table%','join_tables'=>['x'=>'%dynamic_join%']]);
+check(!array_filter($dynamic['dependencies'],static fn($d)=>$d['kind']==='sql_table_candidate')&&in_array('sql_join_context_review',$dynamic['review'],true),'dynamic tables not projected as fixed identity');
+$invalid=$project(905,'sql',['table'=>'other_schema.fixture_source']);
+check(!$invalid['dependencies']&&in_array('sql_table_unresolved',$invalid['review'],true),'nonlocal table expression not projected');
+$dynCct=$project(906,'custom-content-type',['content_type'=>'fixture_rows'],['content_type'=>'%current_type%']);
+check(!array_filter($dynCct['dependencies'],static fn($d)=>$d['kind']==='cct'),'dynamic override suppresses literal CCT selector');
+$module=\Jet_Engine\Modules\Custom_Content_Types\Module::instance();
+$data=$module->manager->data;
+$data->set_request(['name'=>'Fixture cache consumers','slug'=>'fixture_cache_consumers','args'=>[],'meta_fields'=>[]]);
+$cctId=$data->create_item(false);
+check(ctype_digit((string)$cctId)&&(int)$cctId>0,'native CCT definition stored');
+$data->reset_raw_cache();
+$queryManager=\Jet_Engine\Query_Builder\Manager::instance();
+$cctQueryManager=\Jet_Engine\Modules\Custom_Content_Types\Query_Builder\Manager::instance();
+if(!isset($queryManager->editor->get_types()['custom-content-type']))$cctQueryManager->register_editor_component($queryManager->editor);
+check(isset($queryManager->editor->get_types()['custom-content-type']),'native CCT query editor registered');
+$cacheQuery=fixture_native_create('add-query',['general_settings'=>['name'=>'Fixture CCT cache','query_type'=>'custom-content-type','custom-content-type'=>['content_type'=>'fixture_cache_consumers'],'cache_query'=>true]]);
+\Jet_Engine\Query_Builder\Manager::instance()->data->reset_raw_cache();
+$cacheListing=wp_insert_post(['post_type'=>$j->listings->post_type->slug(),'post_title'=>'Fixture CCT query listing','post_status'=>'publish'],true);
+check(is_int($cacheListing)&&$cacheListing>0,'native CCT listing fixture created');
+update_post_meta($cacheListing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($cacheListing,'_listing_data',['source'=>'query']);
+update_post_meta($cacheListing,'_query_id',$cacheQuery);
+$impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['cct::fixture_cache_consumers']);
+check(!is_wp_error($impact),'CCT definition graph observed');
+$consumers=array_column($impact['consumers'],null,'node');
+check(isset($consumers['query:'.$cacheQuery])&&($consumers['listing:'.$cacheListing]['distance']??null)===2,'CCT query and listing reached by native reverse reference');
+check(!$impact['complete_graph']&&!$impact['authorizing']&&!$impact['execution_ready'],'CCT consumer graph never authorizes execution');
+// Bind SQL sources to the original runtime registry's observed table targets.
+$cctFactory=$module->manager->get_content_types('fixture_cache_consumers');
+if(!$cctFactory){
+ $cctFactory=new \Jet_Engine\Modules\Custom_Content_Types\Factory(['slug'=>'fixture_cache_consumers','name'=>'Fixture cache consumers','has_single'=>false],[],(int)$cctId);
+ $module->manager->register_instance('fixture_cache_consumers',$cctFactory);
+}
+$cctFactory->db->create_table();
+$sqlTable=substr($cctFactory->db->table(),strlen($wpdb->prefix));
+$customTable=substr($storage->db->table(),strlen($wpdb->prefix));
+$registerSQL=static function($name,$base){
+ $id=fixture_native_create('add-query',['general_settings'=>['name'=>$name,'query_type'=>'sql','sql'=>$base,'cache_query'=>true]]);
+ \Jet_Engine\Query_Builder\Manager::instance()->data->reset_raw_cache();
+ return $id;
+};
+$sqlId=$registerSQL('Fixture physical CCT SQL',['table'=>$sqlTable,'use_join'=>false]);
+$sqlCustom=$registerSQL('Fixture physical custom SQL',['table'=>$customTable,'use_join'=>false]);
+$sqlUnknown=$registerSQL('Fixture missing SQL',['table'=>'fixture_unobserved_table','use_join'=>false]);
+$sqlAdvanced=$registerSQL('Fixture manual SQL',['table'=>$sqlTable,'advanced_mode'=>true,'manual_query'=>'SELECT * FROM {prefix}'.$sqlTable]);
+$sqlListing=wp_insert_post(['post_type'=>$j->listings->post_type->slug(),'post_title'=>'Fixture physical SQL listing','post_status'=>'publish'],true);
+update_post_meta($sqlListing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($sqlListing,'_listing_data',['source'=>'query']);
+update_post_meta($sqlListing,'_query_id',$sqlId);
+$impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['cct::fixture_cache_consumers']);
+check(!is_wp_error($impact),'physical CCT consumer graph observed');
+$consumer=array_column($impact['consumers'],null,'node');
+check(($consumer['query:'.$sqlId]['basis']??null)==='query_physical_table_owner_candidate','SQL table resolves registered physical CCT owner');
+check(($consumer['listing:'.$sqlListing]['distance']??null)===2,'physical CCT SQL consumer reaches native listing');
+check(!isset($consumer['query:'.$sqlUnknown],$consumer['query:'.$sqlAdvanced])&&!isset($consumer['query:'.$sqlUnknown])&&!isset($consumer['query:'.$sqlAdvanced]),'unobserved table and manual SQL not assigned to CCT');
+$impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours']);
+check(!is_wp_error($impact),'physical custom metadata consumer graph observed');
+$consumer=array_column($impact['consumers'],null,'node');
+check(($consumer['query:'.$sqlCustom]['basis']??null)==='query_physical_table_owner_candidate','SQL table resolves registered custom metadata owner');
+check(!$impact['authorizing']&&!$impact['runtime_effect_verified']&&!$impact['complete_graph'],'physical table consumers remain advisory');
+// Native relation definitions and shared/dedicated physical consumer identities.
+$relationIds=[];$relationInstances=[];
+foreach(['shared_a'=>false,'shared_b'=>false,'dedicated'=>true] as $name=>$dedicated){
+ $args=['name'=>'Fixture cache '.$name,'parent_object'=>'posts::fixture_tours','child_object'=>'posts::fixture_rates','type'=>'many_to_many','db_table'=>$dedicated];
+ $j->relations->data->set_request($args+['meta_fields'=>[]]);
+ $rid=(string)$j->relations->data->create_item(false);
+ check(ctype_digit($rid)&&(int)$rid>0,'native relation definition '.$name);
+ $j->relations->data->reset_raw_cache();
+ $instance=new \Jet_Engine\Relations\Relation((int)$rid,$args,true);
+ foreach([$instance->db,$instance->meta_db] as $store){
+  $table=$store->table();
+  if($wpdb->get_var($wpdb->prepare('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=BINARY %s',$table))!==$table)$store->create_table();
+ }
+ $j->relations->add_active_relation((int)$rid,$instance);
+ $relationIds[$name]=$rid;$relationInstances[$name]=$instance;
+}
+$a=$relationInstances['shared_a'];$b=$relationInstances['shared_b'];$d=$relationInstances['dedicated'];
+check($a->db->table()===$b->db->table()&&$a->db->table()!==$d->db->table(),'shared and dedicated physical relation identities');
+foreach([$a->db,$d->db,$d->meta_db] as $store){
+ $table=$store->table();
+ $indexes=$wpdb->get_results($wpdb->prepare('SELECT INDEX_NAME,SEQ_IN_INDEX,COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=BINARY %s ORDER BY INDEX_NAME,SEQ_IN_INDEX',$table),ARRAY_A);
+ check(is_array($indexes)&&!$wpdb->last_error&&in_array('_ID',array_column($indexes,'COLUMN_NAME'),true),'physical relation primary index observed '.$table);
+ echo 'RELATION_INDEX_OBSERVATION '.wp_json_encode(['table'=>$table,'indexes'=>$indexes]).PHP_EOL;
+}
+$sharedSql=$registerSQL('Fixture shared relation SQL',['table'=>substr($a->db->table(),strlen($wpdb->prefix))]);
+$dedicatedSql=$registerSQL('Fixture dedicated relation SQL',['table'=>substr($d->db->table(),strlen($wpdb->prefix))]);
+$dedicatedMetaSql=$registerSQL('Fixture dedicated relation metadata SQL',['table'=>substr($d->meta_db->table(),strlen($wpdb->prefix))]);
+$relListing=wp_insert_post(['post_type'=>$j->listings->post_type->slug(),'post_title'=>'Fixture relation listing','post_status'=>'publish'],true);
+update_post_meta($relListing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($relListing,'_listing_data',['source'=>'query']);
+update_post_meta($relListing,'_query_id',$sharedSql);
+foreach($relationIds as $name=>$rid){
+ $impact=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['relation::'.$rid]);
+ check(!is_wp_error($impact),'exact registered relation seed '.$name);
+ $consumers=array_column($impact['consumers'],null,'node');
+ if($name==='dedicated'){
+  check(isset($consumers['query:'.$dedicatedSql],$consumers['query:'.$dedicatedMetaSql])&&!isset($consumers['query:'.$sharedSql]),'dedicated relation edge and metadata consumers separated');
+ }else{
+  check(isset($consumers['query:'.$sharedSql])&&($consumers['listing:'.$relListing]['distance']??null)===2&&!isset($consumers['query:'.$dedicatedSql]),'shared table consumers retained for '.$name);
+ }
+ check(!$impact['runtime_effect_verified']&&!$impact['execution_ready']&&!$impact['authorizing'],'relation table impact not execution authority '.$name);
+}
+$missing=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['relation::9999999999']);
+check(!is_wp_error($missing)&&in_array('relation_seed_missing',$missing['blockers'],true)&&!$missing['consumers'],'missing relation seed does not invent consumers');
+if(!class_exists('WP_CLI')){class WP_CLI {}}
+require '/package/tests/cache-event-contract-runtime.php';
+// The codec and private generation participant do not authorize a source write.
+$genCodec=MAD4B_Cache_Generation_Identity_V1::class;
+$genOwner=MAD4B_Cache_Lifecycle_V1::class;
+$genGuard=MAD4B_SCP_Database_Transaction_Guard::class;
+check($genCodec::option_name(123)==='mad4b_cache_resource_generation_v1_post_meta_123','existing post generation identity unchanged');
+check($genCodec::option_name(123,'term_meta')!==$genCodec::option_name(123),'post and term generation isolated');
+check($genCodec::option_name('alloptions','options')!==$genCodec::option_name('notoptions','options'),'shared option scopes distinct');
+check($genCodec::option_name('mad4b_cache_lifecycle_routes_v1','options')===null&&$genCodec::option_name('mad4b_cache_resource_generation_v1_post_meta_123','options')===null,'recursive ledger and generation keys refused');
+check($genCodec::key(123,'term_meta',str_repeat('a',64))!==$genCodec::key(123,'post_meta',str_repeat('a',64))&&$genCodec::key(123,'term_meta','invalid')===null,'namespace codec exact and group isolated');
+$deps=[['group'=>'term_meta','key'=>123,'scope'=>'native_metadata_object'],['group'=>'options','key'=>'alloptions','scope'=>'shared_bucket'],['group'=>'options','key'=>'notoptions','scope'=>'shared_bucket'],['group'=>'options','key'=>'fixture_generation_probe','scope'=>'individual_option'],['group'=>'options','key'=>'alloptions','scope'=>'shared_bucket'],['group'=>'post_meta','key'=>123,'scope'=>'native_metadata_object']];
+$projection=$genOwner::preview_object_dependencies($deps);
+check(count($projection['objects'])===5&&$projection['rejected']===0&&!$projection['authorizing']&&!$projection['persist_qualified'],'typed dependencies deduplicate shared buckets without write grant');
+check($projection===$genOwner::preview_object_dependencies(array_reverse($deps)),'dependency projection stable across event order');
+check($genOwner::preview_object_dependencies([['group'=>'options','key'=>'alloptions','scope'=>'individual_option']])['rejected']===1,'incorrect option scope rejected');
+check($genOwner::preview_object_dependencies(array_fill(0,201,$deps[0]))['truncated'],'oversized dependency projection explicitly truncated');
+$genCapture=new ReflectionMethod($genOwner,'capture_owned_metadata_generation');
+$genAdvance=new ReflectionMethod($genOwner,'advance_owned_generation');
+$optCapture=new ReflectionMethod($genOwner,'capture_owned_option_generations');
+$optAdvance=new ReflectionMethod($genOwner,'advance_owned_option_generations');
+$termProbe=987654321;
+$optProbe='fixture_generation_probe';
+$physicalGen=static fn($name)=>$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$name));
+$termName=$genCodec::option_name($termProbe,'term_meta');
+$optNames=array_map(static fn($k)=>$genCodec::option_name($k,'options'),['alloptions','notoptions',$optProbe]);
+check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_ABSENT','uninitialized term head observed without mutation');
+check($optCapture->invoke(null,[],$optProbe)===null,'private participant refuses missing owned lease');
+foreach(['rollback','commit'] as $genMode){
+ $genLease=$genGuard::begin('fixture_generation_identity',['outbox'],true);
+ check(is_array($genLease),'native generation lease '.$genMode);
+ try{
+  $termHead=$genCapture->invoke(null,$genLease,$termProbe,'term_meta');
+  $optHeads=$optCapture->invoke(null,$genLease,$optProbe);
+  check($termHead['head']['state']==='HEAD_ABSENT'&&count($optHeads)===3,'capture term and three option scopes '.$genMode);
+  check($genAdvance->invoke(null,$genLease,$termProbe,$termHead['connection_id'],$termHead,'term_meta'),'advance term within owned transaction '.$genMode);
+  check($optAdvance->invoke(null,$genLease,$optProbe,$optHeads),'advance three option scopes within owned transaction '.$genMode);
+  check(!$optAdvance->invoke(null,$genLease,$optProbe,$optHeads),'stale option preimage refused '.$genMode);
+  check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_UNAVAILABLE','observer refuses caller transaction '.$genMode);
+  check($genGuard::$genMode($genLease)===true,'native generation transaction '.$genMode);
+ }finally{if($genGuard::lease_is_current($genLease))$genGuard::rollback($genLease);}
+ $values=array_map($physicalGen,$optNames);
+ if($genMode==='rollback')check($physicalGen($termName)===null&&$values===[null,null,null],'rollback removes every generation head');
+ else check($genOwner::observe_term_generation($termProbe)['state']==='HEAD_OBSERVED'&&count(array_unique($values))===3&&!in_array(null,$values,true),'commit persists distinct typed generation heads');
+}
+// Candidate option scope: native transaction snapshot, no live drop-in binding.
+$openRead=new ReflectionMethod($genOwner,'open_option_read_scope');
+$openWrite=new ReflectionMethod($genOwner,'open_option_write_scope');
+$resolveKey=new ReflectionMethod($genOwner,'resolve_option_read_scope_key');
+$observeNamespace=new ReflectionMethod($genOwner,'observe_option_namespace');
+$closeScope=new ReflectionMethod($genOwner,'close_option_read_scope');
+$scopeKey=$optProbe;
+$beforeScope=$observeNamespace->invoke(null,$scopeKey);
+check(is_array($beforeScope)&&count($beforeScope['heads'])===3&&!$beforeScope['transaction_active']&&!$beforeScope['cache_binding_qualified'],'three physical option heads observed outside transaction');
+check($observeNamespace->invoke(null,'alloptions')===null&&$observeNamespace->invoke(null,$genOwner::OPTION)===null,'reserved option namespace rejected');
+check($observeNamespace->invoke(null,'fixture_uninitialized_scope')===null,'incomplete option namespace refused');
+check(!$openRead->invoke(null,$scopeKey,[]),'reader refuses absent lease');
+$scopeLease=$genGuard::begin('fixture_option_implicit',['outbox'],true);
+check(is_array($scopeLease)&&!$openRead->invoke(null,$scopeKey,$scopeLease),'implicit isolation cannot bind reader');
+check($genGuard::rollback($scopeLease)===true,'implicit isolation lease closed');
+$scopeLease=$genGuard::begin('fixture_option_scope_read',['outbox'],true,'REPEATABLE READ');
+check(is_array($scopeLease)&&$openRead->invoke(null,$scopeKey,$scopeLease),'explicit repeatable read scope opens');
+check(!$openRead->invoke(null,$scopeKey,$scopeLease),'nested reader cannot replace scope');
+$oldScope=$observeNamespace->invoke(null,$scopeKey);
+$oldKeys=[];
+foreach($oldScope['heads'] as $k=>$v){
+ $oldKeys[$k]=$resolveKey->invoke(null,$k);
+ check($oldKeys[$k]===['state'=>'BOUND','key'=>$genCodec::key($k,'options',$v)],'exact captured option key '.$k);
+}
+check($resolveKey->invoke(null,'fixture_unrelated_option')===['state'=>'UNBOUND','key'=>null],'unrelated option remains unbound');
+$writer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+try{
+ $reader=$wpdb;
+ try{$wpdb=$writer;check($resolveKey->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','replacement wpdb rejected');}
+ finally{$wpdb=$reader;}
+ check($resolveKey->invoke(null,$scopeKey)===$oldKeys[$scopeKey],'original reader retains binding after temporary object swap');
+ check($writer->query('START TRANSACTION')!==false,'independent generation writer starts');
+ foreach($oldScope['heads'] as $k=>$v){
+  $next=bin2hex(random_bytes(32));
+  check($writer->query($writer->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",$next,$genCodec::option_name($k,'options'),$v))===1,'independent head advances '.$k);
+ }
+ check($writer->query('COMMIT')!==false,'independent generation writer commits');
+ check($observeNamespace->invoke(null,$scopeKey)===$oldScope,'reader snapshot retains all three previous heads');
+ foreach($oldKeys as $k=>$v)check($resolveKey->invoke(null,$k)===$v,'late reader retains original key '.$k);
+ check($genGuard::rollback($scopeLease)===true,'original reader rolls back');
+ check($resolveKey->invoke(null,$scopeKey)['state']==='UNBOUND','verified rollback retires scope');
+ $fresh=$observeNamespace->invoke(null,$scopeKey);
+ check(is_array($fresh)&&$fresh['heads']!==$oldScope['heads'],'fresh reader sees new generation set');
+ foreach($fresh['heads'] as $k=>$v)check($v!==$oldScope['heads'][$k],'fresh generation distinct '.$k);
+}finally{
+ if($genGuard::lease_is_current($scopeLease))$genGuard::rollback($scopeLease);
+ $writer->close();
+}
+$scopeLease=$genGuard::begin('fixture_option_scope_write',['outbox'],true,'REPEATABLE READ');
+check(is_array($scopeLease),'writer scope fixture owns transaction');
+try{
+ $pre=$optCapture->invoke(null,$scopeLease,$scopeKey);
+ $bad=$pre;unset($bad[$scopeKey]);
+ check(!$openWrite->invoke(null,$scopeKey,$scopeLease,$bad),'incomplete writer preimage refused');
+ check($openWrite->invoke(null,$scopeKey,$scopeLease,$pre),'writer opens scratch scope from locked preimage');
+ foreach($fresh['heads'] as $k=>$v){
+  $r=$resolveKey->invoke(null,$k);
+  check($r['state']==='BOUND'&&$r['key']!==$genCodec::key($k,'options',$v),'scratch key isolated '.$k);
+ }
+ check(!$openRead->invoke(null,$scopeKey,$scopeLease),'writer scope cannot be replaced by reader');
+ check($genGuard::commit($scopeLease)===true,'writer scope commit verified');
+ check($resolveKey->invoke(null,$scopeKey)['state']==='UNBOUND','verified commit retires writer scratch');
+ check($observeNamespace->invoke(null,$scopeKey)===$fresh,'scratch heads never persisted');
+}finally{if($genGuard::lease_is_current($scopeLease))$genGuard::rollback($scopeLease);}
+// Private typed outbox participant, real DB, no qualified provider delivery.
+$optionPersist=new ReflectionMethod($genOwner,'persist_owned_option_intents');
+$termPersist=new ReflectionMethod($genOwner,'persist_owned_term_intents');
+$routeBlocked=new ReflectionMethod($genOwner,'route_waits_for_object');
+$u1='https://fixture.invalid/typed-outbox-one/';
+$u2='https://fixture.invalid/typed-outbox-two/';
+$i1=$genOwner::build_route_intents([$u1],'native_option_change');
+$i2=$genOwner::build_route_intents([$u2],'native_option_change');
+$it=$genOwner::build_route_intents([$u2],'native_term_meta_change');
+check(count($i1)===1&&count($i2)===1&&count($it)===1,'typed route intents built by original owner');
+$ledgerBefore=$genOwner::read_route_ledger();
+$namespaceBefore=$observeNamespace->invoke(null,$scopeKey);
+$termBefore=$genOwner::observe_term_generation($termProbe);
+$sourceKey='fixture_typed_outbox_value';
+check(add_option($sourceKey,'old','','no'),'synthetic source option seeded');
+$externalDb=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+$readSource=static fn()=>$externalDb->get_var($externalDb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$sourceKey));
+$readLedger=static fn()=>unserialize($externalDb->get_var($externalDb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$genOwner::OPTION)),['allowed_classes'=>false]);
+$typedKeys=array_map(static fn($k)=>'object:options:'.hash('sha256',$k),['alloptions','notoptions',$sourceKey]);
+$typedTerm='object:term_meta:'.$termProbe;
+try{
+ foreach(['rollback','commit'] as $mode){
+  $lease=$genGuard::begin('fixture_typed_outbox',['outbox'],true,'REPEATABLE READ');
+  check(is_array($lease),'typed outbox lease '.$mode);
+  try{
+   check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'new',$sourceKey))===1,'synthetic source mutation '.$mode);
+   $pre=$optCapture->invoke(null,$lease,$sourceKey);
+   $tp=$genCapture->invoke(null,$lease,$termProbe,'term_meta');
+   check(!$optionPersist->invoke(null,$lease,$it,$sourceKey,$pre),'wrong intent reason refused '.$mode);
+   check($optionPersist->invoke(null,$lease,$i1,$sourceKey,$pre),'persist three option intents '.$mode);
+   check($termPersist->invoke(null,$lease,$it,$termProbe,$tp),'persist typed term intent '.$mode);
+   check($readSource()==='old'&&$readLedger()===$ledgerBefore,'independent source and ledger unchanged before '.$mode);
+   check($genGuard::$mode($lease)===true,'typed source and ledger '.$mode);
+  }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+  $rows=$genOwner::read_route_ledger();
+  if($mode==='rollback'){
+   check($readSource()==='old'&&$rows===$ledgerBefore&&$observeNamespace->invoke(null,$scopeKey)===$namespaceBefore&&$genOwner::observe_term_generation($termProbe)===$termBefore,'rollback restores source all heads and ledger');
+  }else{
+   check($readSource()==='new'&&$readLedger()===$rows,'independent commit sees source and ledger');
+   $newHeads=$observeNamespace->invoke(null,$sourceKey)['heads'];
+   foreach(['alloptions','notoptions',$sourceKey] as $k){
+    $r=$rows['object:options:'.hash('sha256',$k)];
+    check($r['generation']===$newHeads[$k]&&$r['route_keys']===array_keys($i1),'typed option row exact generation and scope '.$k);
+   }
+   check($rows[$typedTerm]['generation']===$genOwner::observe_term_generation($termProbe)['generation'],'typed term row exact generation');
+   check($routeBlocked->invoke(null,$rows,$genOwner::key($u1))&&$routeBlocked->invoke(null,$rows,$genOwner::key($u2)),'unqualified typed rows fence both routes');
+   foreach($ledgerBefore as $k=>$v)check($rows[$k]===$v,'unrelated original ledger row preserved');
+  }
+ }
+ $before=$genOwner::read_route_ledger();
+ $lease=$genGuard::begin('fixture_typed_supersede',['outbox'],true,'REPEATABLE READ');
+ try{
+  $pre=$optCapture->invoke(null,$lease,$sourceKey);
+  check($optionPersist->invoke(null,$lease,$i2,$sourceKey,$pre),'new generation supersedes typed intent');
+  check($genGuard::commit($lease)===true,'superseding option commit');
+ }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+ $after=$genOwner::read_route_ledger();
+ foreach($typedKeys as $k){
+  $expected=array_merge(array_keys($i1),array_keys($i2));sort($expected,SORT_STRING);
+  check($after[$k]['route_keys']===$expected&&$after[$k]['superseded_revision']===$before[$k]['revision']&&$after[$k]['generation']!==$before[$k]['generation'],'supersede preserves both dependency scopes '.$k);
+ }
+ // Fault injection: ledger write fails; caller rollback must remove source and heads.
+ $lease=$genGuard::begin('fixture_typed_outbox_fault',['outbox'],true,'REPEATABLE READ');
+ $priorHeads=$observeNamespace->invoke(null,$sourceKey);
+ try{
+  $pre=$optCapture->invoke(null,$lease,$sourceKey);
+  check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'fault',$sourceKey))===1,'fault source staged');
+  $failLedger=static fn($sql)=>str_starts_with($sql,'UPDATE ')&&str_contains($sql,$genOwner::OPTION)?'SELECT 1':$sql;
+  add_filter('query',$failLedger);
+  try{check(!$optionPersist->invoke(null,$lease,$i1,$sourceKey,$pre),'ledger fault rejects participant');}
+  finally{remove_filter('query',$failLedger);}
+  check($genGuard::rollback($lease)===true,'failed ledger transaction rolled back');
+ }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+ check($readSource()==='new'&&$genOwner::read_route_ledger()===$after&&$observeNamespace->invoke(null,$sourceKey)['heads']===$priorHeads['heads'],'failed ledger preserves committed source and generations');
+ // No typed provider call, no removal from the durable ledger.
+ $recovery=$genOwner::recover_object_intents(0);
+ check($recovery['deferred_typed']===4&&$genOwner::read_route_ledger()===$after,'typed candidates deferred without provider qualification');
+}finally{$externalDb->close();}
+// Compare stable physical observations from a separate DB connection.
+$sample=new ReflectionMethod($genOwner,'option_outcome_sample');
+$outcome=new ReflectionMethod($genOwner,'observe_option_outcome');
+$claimOutcome=new ReflectionMethod($genOwner,'observe_claim_bound_option_outcome');
+$epochOutcome=new ReflectionMethod($genOwner,'observe_epoch_bound_option_outcome');
+$outcomeRoutes=array_keys($i1+$i2);
+check($sample->invoke(null,$sourceKey,false,[])===null,'empty outcome route scope refused');
+check($sample->invoke(null,'alloptions',false,$outcomeRoutes)===null,'reserved outcome key refused');
+$claimTable=MAD4B_SCP_Schema::tables()['idempotency'];
+$claim=['scope_key'=>hash('sha256','fixture-option-outcome'),'idempotency_key'=>'fixture-option-outcome','request_sha256'=>hash('sha256','fixture-outcome-request'),'claim_epoch'=>1];
+$stamp=gmdate('Y-m-d H:i:s');
+check($wpdb->insert($claimTable,$claim+['status'=>'pending','result_json'=>null,'result_sha256'=>'','reconciliation_ref'=>'','expires_at'=>gmdate('Y-m-d H:i:s',time()+3600),'created_at'=>$stamp,'updated_at'=>$stamp])===1,'isolated pending outcome claim recorded');
+$claimBefore=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$claimTable} WHERE scope_key=%s",$claim['scope_key']),ARRAY_A);
+$epochWitness=$epochClass::observe_existing_material();
+check(is_array($epochWitness),'existing physical epoch for outcome review');
+$observerDb=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+$observerDb->set_prefix($wpdb->prefix);
+$writerDb=$wpdb;
+try{
+ foreach(['rollback','commit'] as $mode){
+  $lease=$genGuard::begin('fixture_option_outcome',['outbox'],true,'REPEATABLE READ');
+  check(is_array($lease),'outcome writer lease '.$mode);
+  try{
+   $beforeSample=$sample->invoke(null,$sourceKey,true,$outcomeRoutes);
+   $pre=$optCapture->invoke(null,$lease,$sourceKey);
+   check(is_array($beforeSample)&&strlen($beforeSample['sha256'])===64,'exact before digest '.$mode);
+   check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'outcome-'.$mode,$sourceKey))===1,'source postimage staged '.$mode);
+   check($optionPersist->invoke(null,$lease,$i1,$sourceKey,$pre),'outcome outbox staged '.$mode);
+   $afterSample=$sample->invoke(null,$sourceKey,true,$outcomeRoutes);
+   check(is_array($afterSample)&&$afterSample['sha256']!==$beforeSample['sha256'],'exact after digest differs '.$mode);
+   check($outcome->invoke(null,$beforeSample,$afterSample)['state']==='OUTCOME_UNRESOLVED','caller transaction not consumed');
+   check($genGuard::$mode($lease)===true,'writer ends '.$mode);
+  }finally{if($genGuard::lease_is_current($lease))$genGuard::rollback($lease);}
+  check($outcome->invoke(null,$beforeSample,$afterSample)['state']==='OUTCOME_UNRESOLVED','original connection cannot certify independent observation');
+  $wpdb=$observerDb;
+  try{
+   $want=$mode==='commit'?'POSTIMAGE_OBSERVED':'PREIMAGE_OBSERVED';
+   $physical=$outcome->invoke(null,$beforeSample,$afterSample);
+   check($physical['state']===$want&&!$physical['authorizing']&&!$physical['replay_allowed']&&!$physical['release_qualified'],'independent physical outcome '.$mode);
+   $review=$claimOutcome->invoke(null,$claim,$beforeSample,$afterSample);
+   check($review['state']===$want&&!$review['provider_postcondition_certified'],'exact pending claim binds physical outcome '.$mode);
+   $badClaim=$claim;$badClaim['claim_epoch']=2;
+   check($claimOutcome->invoke(null,$badClaim,$beforeSample,$afterSample)['state']==='CLAIM_OUTCOME_UNRESOLVED','wrong claim epoch denied '.$mode);
+   $review=$epochOutcome->invoke(null,$claim,$beforeSample,$afterSample,$epochWitness);
+   check($review['state']===$want&&!$review['operation_provenance_verified'],'existing epoch binds physical outcome '.$mode);
+   $badEpoch=$epochWitness;$badEpoch['epoch']++;
+   check($epochOutcome->invoke(null,$claim,$beforeSample,$afterSample,$badEpoch)['state']==='EPOCH_OUTCOME_UNRESOLVED','wrong restore epoch denied '.$mode);
+  }finally{$wpdb=$writerDb;}
+ }
+ // Synthetic checkpoint through the original writer; no admitted execution.
+ require_once '/package/includes/class-mad4b-scp-execution-evidence-policy.php';
+ require_once '/package/includes/class-mad4b-scp-authorization.php';
+ $checkpointReview=new ReflectionMethod($genOwner,'observe_checkpoint_bound_option_outcome');
+ $fixtureAbility='mad4b/fixture-option-outcome';
+ $fixtureAttempt=['ability'=>$fixtureAbility,'provider'=>'core','request_id'=>'fixture-option-checkpoint',
+  'target_fingerprint'=>hash('sha256',$sourceKey),'policy_decision_sha256'=>hash('sha256','fixture-only')];
+ $materialHash=hash('sha256',serialize([$claim,$beforeSample,$afterSample,$epochWitness]));
+ $checkpoint=MAD4B_SCP_Authorization::execution_checkpoint($fixtureAttempt,'provider_returned',['native_outcome_material_sha256'=>$materialHash]);
+ check(is_array($checkpoint)&&!$checkpoint['authorizing'],'original checkpoint writer records synthetic witness');
+ $attemptId=$checkpoint['execution_attempt_sha256'];
+ $wpdb=$observerDb;
+ try{
+  $readCheckpoint=static fn()=>$checkpointReview->invoke(null,$attemptId,$fixtureAbility,$claim,$beforeSample,$afterSample,$epochWitness);
+  $observed=$readCheckpoint();
+  check($observed['state']==='POSTIMAGE_OBSERVED'&&$observed['local_checkpoint_matched']&&!$observed['operation_provenance_verified']&&!$observed['external_anchor_verified']&&!$observed['replay_allowed'],'local checkpoint binds exact observed outcome without grant');
+  check($readCheckpoint()===$observed,'checkpoint witness stable across reads');
+  check($checkpointReview->invoke(null,str_repeat('0',64),$fixtureAbility,$claim,$beforeSample,$afterSample,$epochWitness)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','unknown attempt denied');
+  $bad=$beforeSample;$bad['sha256']=str_repeat('a',64);
+  check($checkpointReview->invoke(null,$attemptId,$fixtureAbility,$claim,$bad,$afterSample,$epochWitness)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','substituted before witness denied');
+  check($checkpointReview->invoke(null,$attemptId,'mad4b/other',$claim,$beforeSample,$afterSample,$epochWitness)['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','wrong ability denied');
+  $events=MAD4B_SCP_Audit::execution_checkpoint_events($attemptId,50);
+  check($events['count']===1&&!$events['scan_bound_reached'],'exact checkpoint lookup within scan bound');
+  check(MAD4B_SCP_Audit::execution_checkpoint_events($attemptId,1)['scan_bound_reached'],'raw query limit explicitly reported');
+  $entry=$events['events'][0];$auditTable=MAD4B_SCP_Schema::tables()['audit_events'];
+  $rawAudit=$wpdb->get_var($wpdb->prepare("SELECT summary_json FROM {$auditTable} WHERE event_id=%s",$entry['event_id']));
+  $bad=json_decode($rawAudit,true);$bad['native_outcome_material_sha256']=str_repeat('f',64);
+  check($wpdb->update($auditTable,['summary_json'=>wp_json_encode($bad,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)],['event_id'=>$entry['event_id']])===1,'isolated audit drift injected');
+  try{check($readCheckpoint()['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','altered audit chain cannot bind evidence');}
+  finally{$wpdb->update($auditTable,['summary_json'=>$rawAudit],['event_id'=>$entry['event_id']]);}
+  check($readCheckpoint()===$observed,'restored audit bytes recover exact local review');
+  $duplicate=MAD4B_SCP_Authorization::execution_checkpoint($fixtureAttempt,'provider_returned',['native_outcome_material_sha256'=>$materialHash]);
+  check(is_array($duplicate)&&$duplicate['execution_attempt_sha256']===$attemptId,'duplicate checkpoint fixture recorded');
+  check($readCheckpoint()['state']==='CHECKPOINT_OUTCOME_UNRESOLVED','ambiguous provider returned checkpoint denied');
+ }finally{$wpdb=$writerDb;}
+ $wpdb=$observerDb;
+ try{
+  $bad=$afterSample;$bad['route_keys']=[];
+  check($outcome->invoke(null,$beforeSample,$bad)['state']==='OUTCOME_UNRESOLVED','mismatched route witness refused');
+  $bad=$afterSample;$bad['sha256']='not-a-digest';
+  check($outcome->invoke(null,$beforeSample,$bad)['state']==='OUTCOME_UNRESOLVED','invalid witness digest refused');
+  // Unrelated ledger rows are outside the exact operation projection.
+  $baselineOutcome=$outcome->invoke(null,$beforeSample,$afterSample);
+  $outsideKey=hash('sha256','fixture-unrelated-outcome-route');
+  check($genOwner::mutate_route_ledger(static function($rows)use($outsideKey){$rows[$outsideKey]=['state'=>'VERIFIED'];return $rows;}),'unrelated ledger row inserted');
+  check($outcome->invoke(null,$beforeSample,$afterSample)===$baselineOutcome,'unrelated ledger row does not change relevant witness');
+  check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",'third-image',$sourceKey))===1,'third physical image injected');
+  $diverged=$outcome->invoke(null,$beforeSample,$afterSample);
+  check($diverged['state']==='DIVERGED_OBSERVED'&&!$diverged['replay_allowed'],'third image remains non-replayable');
+  $admin=get_current_user_id();wp_set_current_user(0);
+  try{check($outcome->invoke(null,$beforeSample,$afterSample)['state']==='OUTCOME_UNRESOLVED','unprivileged outcome reader refused');}
+  finally{wp_set_current_user($admin);}
+ }finally{$wpdb=$writerDb;}
+ check($wpdb->get_row($wpdb->prepare("SELECT * FROM {$claimTable} WHERE scope_key=%s",$claim['scope_key']),ARRAY_A)===$claimBefore,'all review paths leave pending claim unchanged');
+ check($epochClass::observe_existing_material()===$epochWitness,'outcome review leaves epoch unchanged');
+}finally{$wpdb=$writerDb;$observerDb->close();}
+// Isolated terminal fault: scope must never be silently unbound after loss of marker.
+$scopeLease=$genGuard::begin('fixture_option_scope_unknown',['outbox'],true,'REPEATABLE READ');
+check(is_array($scopeLease)&&$openRead->invoke(null,$scopeKey,$scopeLease),'new scope after verified close');
+$scopeMarker=(new ReflectionProperty($genGuard,'owned_marker'))->getValue();
+check($wpdb->query('RELEASE SAVEPOINT '.$scopeMarker)!==false,'fixture removes transaction marker');
+check($resolveKey->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','lost marker invalidates binding');
+check(is_wp_error($genGuard::rollback($scopeLease)),'lost continuity refuses automatic rollback');
+check($resolveKey->invoke(null,$scopeKey)['state']==='SCOPE_INVALID','unknown termination remains held');
+check($wpdb->query('ROLLBACK')!==false,'fixture cleans its own isolated transaction');
+$closeScope->invoke(null); // Test-only reset, not an admitted recovery path.
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

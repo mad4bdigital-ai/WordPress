@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.15
+ * Version: 0.2.36
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,9 +10,21 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.15';
+ public const VERSION='0.2.36';
  public static function installed():bool {return true;}
 }
+
+require_once __DIR__.'/modules/events/class-mad4b-platform-events-v1.php';
+
+// Central, read-only WordPress / JetEngine field schema service. Other MAD4B
+// plugins consume this public contract; ownership and lifecycle stay here.
+require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
+require_once __DIR__.'/includes/class-mad4b-cost-source-qualification-v1.php';
+require_once __DIR__.'/includes/class-mad4b-private-supplier-evidence-vault-v1.php';
+require_once __DIR__.'/includes/class-mad4b-supplier-document-trust-registry-v1.php';
+MAD4B_Cost_Source_Qualification_V1::boot();
+require_once __DIR__.'/includes/class-mad4b-jetengine-cct-field-discovery-adapter-v1.php';
+MAD4B_JetEngine_CCT_Field_Discovery_Adapter_V1::boot();
 
 // Read-only operational inventory, no write or module-disable endpoints.
 require_once __DIR__ . '/includes/class-mad4b-module-registry-admin.php';
@@ -30,7 +42,23 @@ add_action('plugins_loaded', static function (): void {
 }, 6);
 
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
+require_once __DIR__.'/modules/presentation/destination-continent-expansion.php';
+require_once __DIR__.'/modules/presentation/secondary-listing-delivery-guard.php';
+require_once __DIR__.'/modules/presentation/navigation-lazy-listings.php';
+require_once __DIR__.'/modules/presentation/elementor-sticky-lifecycle.php';
+// Preserve the existing early MU owner, but cover ordinary plugin deployments.
+add_action('plugins_loaded', static function (): void {
+    if (!function_exists('jet_engine') || function_exists('mad4b_secondary_grid_lazy_eligible')) return;
+    require_once __DIR__.'/modules/presentation/secondary-listing-lazy.php';
+}, 9);
+
+require_once __DIR__.'/modules/compat/destination-url-aliases.php';
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_helpers'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_tags'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_services'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_diagnostics'], 8);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_admin'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_hierarchy_tags'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_taxonomy_archive_tag'], 9);

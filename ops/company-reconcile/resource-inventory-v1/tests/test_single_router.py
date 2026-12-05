@@ -1,4 +1,4 @@
-import hashlib,importlib.util,json,sys,unittest
+import hashlib,importlib.util,json,shutil,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 ROOT=Path(__file__).resolve().parents[1]/'router-integration'
@@ -43,3 +43,50 @@ class SingleRouter(unittest.TestCase):
     def test_scalar_dispatch_cannot_execute_resource(self):
         self.assertEqual(self.r.plan(self.target,self.policy,operation=canonical.OP)['state'],'DENIED')
         self.assertEqual(self.r.run(self.target,'fixture-id',self.policy,operation=canonical.OP)['state'],'DENIED')
+
+class GeneratedSourceParity(unittest.TestCase):
+    def test_verify_canonical_source(self):
+        r=builder.verify()
+        self.assertEqual(r['verified_source_files'],4)
+        self.assertEqual(r['verified_generated_files'],1)
+        self.assertFalse(r['publication_authorized'])
+    def candidate(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root=Path(temp.name)/'router-integration'
+        shutil.copytree(ROOT,root)
+        shutil.copyfile(ROOT.parent/'inventory-read.php',root.parent/'inventory-read.php')
+        return root
+    def test_changed_source_fails_without_rewriting(self):
+        root=self.candidate()
+        path=root.parent/'inventory-read.php'
+        path.write_bytes(path.read_bytes()+b'\n')
+        output=(root/'router.single.py').read_bytes()
+        with self.assertRaisesRegex(ValueError,'SOURCE_COMPONENT_DIGEST_DRIFT:probe_sha256'):
+            builder.verify(root)
+        self.assertEqual((root/'router.single.py').read_bytes(),output)
+    def test_declared_digest_drift(self):
+        root=self.candidate();path=root/'manifest.json'
+        data=json.loads(path.read_text())
+        data['release_source_files'][0]['sha256']='0'*64
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'RELEASE_COMPONENT_DECLARATION_DRIFT'):
+            builder.verify(root)
+    def test_duplicate_component_rejected(self):
+        root=self.candidate();path=root/'manifest.json'
+        data=json.loads(path.read_text())
+        data['release_source_files'][1]=data['release_source_files'][0]
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'RELEASE_COMPONENT_INVENTORY_INVALID'):
+            builder.verify(root)
+    def test_changed_generated_bytes_rejected(self):
+        root=self.candidate();path=root/'router.single.py'
+        path.write_bytes(path.read_bytes()+b'\n')
+        with self.assertRaisesRegex(ValueError,'GENERATED_COMPONENT_BYTES_DRIFT'):
+            builder.verify(root)
+    def test_generated_digest_drift(self):
+        root=self.candidate();path=root/'manifest.json'
+        data=json.loads(path.read_text());data['single_file_release']['sha256']='0'*64
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'GENERATED_COMPONENT_DIGEST_DRIFT'):
+            builder.verify(root)

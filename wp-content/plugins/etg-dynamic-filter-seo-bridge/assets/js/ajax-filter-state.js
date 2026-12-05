@@ -219,6 +219,9 @@
         var jsf = window.JetSmartFilters, key = groupKey(provider, queryId), group = jsf.filterGroups[key]; if (!group) { return; }
         var currentQuery = effectiveCurrentQuery(key, group);
         if (!queryHasSemanticFilters(currentQuery)) {
+            // Match the neutral bridge: invalidate the generation even when
+            // the transport delivers a response after cancellation.
+            sequences[key] = (sequences[key] || 0) + 1;
             if (initialSemanticKeys[key]) { clearTransient('filters_cleared', key); } else { restoreInitial('filters_cleared', key); }
             if (controllers[key]) { controllers[key].abort(); delete controllers[key]; }
             var resolvedAfterClear = syncAutoBindings(); if (resolvedAfterClear && resolvedAfterClear !== key) { scheduleKey(resolvedAfterClear); }
@@ -228,9 +231,10 @@
         sequences[key] = (sequences[key] || 0) + 1; var requestId = sequences[key]; if (controllers[key]) { controllers[key].abort(); } controllers[key] = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var requestPath = window.location.pathname || '/';
         var options = { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: String(provider || ''), query_id: String(queryId || ''), request_path: requestPath, archive_path: baseArchivePath(requestPath), current_query: currentQuery, tokens: b.tokens, slots: b.slots }) };
-        if (controllers[key]) { options.signal = controllers[key].signal; }
+        var controller = controllers[key];
+        if (controller) { options.signal = controller.signal; }
         var timedOut = false, timeoutId = null, transport = fetch(cfg.endpoint, options).then(readHttpResponse);
-        var deadline = new Promise(function (resolve, reject) { timeoutId = window.setTimeout(function () { timedOut = true; if (controllers[key]) { controllers[key].abort(); } var error = new Error('ETG AJAX presentation timeout'); error.name = 'ETGTimeoutError'; reject(error); }, requestTimeoutMs); });
+        var deadline = new Promise(function (resolve, reject) { timeoutId = window.setTimeout(function () { timedOut = true; if (controller) { controller.abort(); } var error = new Error('ETG AJAX presentation timeout'); error.name = 'ETGTimeoutError'; reject(error); }, requestTimeoutMs); });
         Promise.race([transport, deadline]).then(function (result) {
             if (requestId !== sequences[key]) { return; }
             if (!result.ok) { blockFailClosed('http_error', key, { reason: 'http_error', http_status: result.status }); return; }

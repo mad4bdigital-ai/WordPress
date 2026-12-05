@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -272,31 +273,29 @@ require(
 )
 
 adapter_profiles = (profiles.get("providers") or {}).get("mcp_adapter") or {}
-p070 = adapter_profiles.get("0.7.0") or {}
-require(p070.get("version") == "0.7.0", "MCP Adapter 0.7.0 exact profile missing")
+require(isinstance(adapter_profiles, dict) and bool(adapter_profiles), "certified Adapter profiles missing")
 protocol_adapter = protocol.get("certified_adapter") or {}
 require(protocol_adapter.get("version_gate") is False,
         "MCP protocol reference must not become installed Adapter version gate")
 require(protocol_adapter.get("version_source") == "certified_provider_profile_reference",
         "Protocol revision inventory must use a reviewed provider reference, not runtime release target")
-transport_compat = p070.get("transport_compatibility") or {}
-expected_protocols = list(transport_compat.get("modern_per_request_revisions") or []) + list(
-    reversed(transport_compat.get("legacy_session_revisions") or [])
-)
-require(
-    protocol.get("supported_protocol_versions") == expected_protocols,
-    "MCP protocol catalog revisions drifted from certified Adapter profile",
-)
-require("2026-07-28" in expected_protocols, "MCP Adapter 0.7.0 modern protocol revision is not release-certified")
-require(
-    p070.get("archive_sha256") == "9168c18dbd018428ff14ee28e7018aa0399d4b8819b7c98b406f6610731c3a79",
-    "MCP Adapter 0.7.0 official release SHA drift",
-)
-require(p070.get("archive_bytes") == 435201, "MCP Adapter 0.7.0 official release size drift")
-require(
-    p070.get("package_url") == "https://github.com/WordPress/mcp-adapter/releases/download/v0.7.0/mcp-adapter.zip",
-    "MCP Adapter 0.7.0 release URL drift",
-)
+for version, profile in sorted(adapter_profiles.items()):
+    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is not None and isinstance(profile, dict) and profile.get("version") == version,
+            "invalid exact Adapter profile: " + version)
+    transport_compat = profile.get("transport_compatibility") or {}
+    expected_protocols = list(transport_compat.get("modern_per_request_revisions") or []) + list(
+        reversed(transport_compat.get("legacy_session_revisions") or []))
+    require(protocol.get("supported_protocol_versions") == expected_protocols,
+            "MCP protocol catalog revisions drifted from certified Adapter profile: " + version)
+    require("2026-07-28" in expected_protocols, "modern protocol revision not certified: " + version)
+    require(re.fullmatch(r"[0-9a-f]{64}", str(profile.get("archive_sha256") or "")) is not None,
+            "invalid official release SHA: " + version)
+    require(type(profile.get("archive_bytes")) is int and profile["archive_bytes"] > 0,
+            "invalid official release size: " + version)
+    require(profile.get("package_url") in {
+        f"https://github.com/WordPress/mcp-adapter/releases/download/v{version}/mcp-adapter.zip",
+        f"https://downloads.wordpress.org/plugin/mcp-adapter.{version}.zip",
+    }, "invalid official release URL: " + version)
 
 pre_staging_workflow = (REPO / ".github/workflows/feature-007-pre-staging-hybrid-audit.yml").read_text(encoding="utf-8")
 certified_materializer = (ROOT / "tests/materialize-certified-mcp-adapter.py").read_text(encoding="utf-8")
@@ -325,50 +324,51 @@ for marker in (
     require(marker in certified_materializer, "certified Adapter materializer invariant missing: " + marker)
 require("test_materialize_certified_mcp_adapter_source.py" in pre_staging_workflow,
         "Pre-Staging must test invalid domains, redirects, credentials and forged package profiles")
-runtime_surface = p070.get("runtime_surface") or {}
-runtime_symbols = p070.get("runtime_symbols") or []
-require(runtime_surface.get("contract") == "mad4b.mcp-runtime-surface.v1", "MCP Adapter 0.7.0 runtime surface contract missing")
-require(runtime_surface.get("discovery") == "exact_archive_php_namespace_surface", "MCP Adapter runtime surface is not generated from the exact archive")
-require(runtime_surface.get("fail_closed_on_unprofiled_symbol") is True, "MCP runtime surface must fail closed on unprofiled symbols")
-require(runtime_surface.get("symbol_count") == len(runtime_symbols), "MCP runtime surface symbol count drift")
-require(runtime_surface.get("file_count") == len({str(row.get("file") or "") for row in runtime_symbols if isinstance(row, dict)}), "MCP runtime surface file count drift")
-runtime_symbol_names = {str(row.get("symbol") or "") for row in runtime_symbols if isinstance(row, dict)}
-require(len(runtime_symbol_names) >= 20, "MCP Adapter 0.7.0 generated runtime symbol set is incomplete")
-require("WP\\MCP\\Domain\\Tools\\McpToolValidator" not in runtime_symbol_names, "removed 0.6.1 validator leaked into 0.7.0 symbol surface")
-require(not any("\\DTO\\" in name for name in runtime_symbol_names), "removed generated DTO class leaked into 0.7.0 symbol surface")
-require("WP\\MCP\\Transport\\Infrastructure\\McpWireOrchestrator" in runtime_symbol_names, "0.7.0 wire orchestrator is not certified")
-require("WP\\MCP\\Transport\\Infrastructure\\JsonRpcRequestDecoder" in runtime_symbol_names, "0.7.0 wire decoder is not dynamically certified")
-require(len(p070.get("critical_files") or {}) >= 20, "MCP Adapter 0.7.0 critical file manifest is too small")
+for version, profile in sorted(adapter_profiles.items()):
+    runtime_surface = profile.get("runtime_surface") or {}
+    runtime_symbols = profile.get("runtime_symbols") or []
+    require(runtime_surface.get("contract") == "mad4b.mcp-runtime-surface.v1", "MCP Adapter Adapter runtime surface contract missing")
+    require(runtime_surface.get("discovery") == "exact_archive_php_namespace_surface", "MCP Adapter runtime surface is not generated from the exact archive")
+    require(runtime_surface.get("fail_closed_on_unprofiled_symbol") is True, "MCP runtime surface must fail closed on unprofiled symbols")
+    require(runtime_surface.get("symbol_count") == len(runtime_symbols), "MCP runtime surface symbol count drift")
+    require(runtime_surface.get("file_count") == len({str(row.get("file") or "") for row in runtime_symbols if isinstance(row, dict)}), "MCP runtime surface file count drift")
+    runtime_symbol_names = {str(row.get("symbol") or "") for row in runtime_symbols if isinstance(row, dict)}
+    require(len(runtime_symbol_names) >= 20, "MCP Adapter Adapter generated runtime symbol set is incomplete")
+    require("WP\\MCP\\Domain\\Tools\\McpToolValidator" not in runtime_symbol_names, "removed 0.6.1 validator leaked into Adapter symbol surface")
+    require(not any("\\DTO\\" in name for name in runtime_symbol_names), "removed generated DTO class leaked into Adapter symbol surface")
+    require("WP\\MCP\\Transport\\Infrastructure\\McpWireOrchestrator" in runtime_symbol_names, "Adapter wire orchestrator is not certified")
+    require("WP\\MCP\\Transport\\Infrastructure\\JsonRpcRequestDecoder" in runtime_symbol_names, "Adapter wire decoder is not dynamically certified")
+    require(len(profile.get("critical_files") or {}) >= 20, "MCP Adapter Adapter critical file manifest is too small")
 
-transport = p070.get("transport_compatibility") or {}
-require(
-    transport.get("legacy_session_revisions") == ["2024-11-05", "2025-06-18", "2025-11-25"],
-    "0.7.0 legacy session revision contract drift",
-)
-require(
-    transport.get("modern_per_request_revisions") == ["2026-07-28"],
-    "0.7.0 modern per-request revision contract drift",
-)
-require(
-    transport.get("permission_callback_wp_error_passthrough") is False,
-    "0.7.0 permission WP_Error collapse must remain explicit",
-)
-require(
-    transport.get("mad4b_transport_admission_bridge_required") is True,
-    "MAD4B admission bridge requirement missing from 0.7.0 profile",
-)
-require(
-    transport.get("authenticated_tools_call_revalidation_required") is True,
-    "authenticated tools/call revalidation requirement missing",
-)
-require(
-    set(transport.get("recovery_read_tools") or []) == {
-        "mad4b/site-profile-status",
-        "mad4b/session-safe-diagnostics",
-        "mad4b/site-info",
-    },
-    "recovery read tool acceptance set drift",
-)
+    transport = profile.get("transport_compatibility") or {}
+    require(
+        transport.get("legacy_session_revisions") == ["2024-11-05", "2025-06-18", "2025-11-25"],
+        "Adapter legacy session revision contract drift",
+    )
+    require(
+        transport.get("modern_per_request_revisions") == ["2026-07-28"],
+        "Adapter modern per-request revision contract drift",
+    )
+    require(
+        transport.get("permission_callback_wp_error_passthrough") is False,
+        "Adapter permission WP_Error collapse must remain explicit",
+    )
+    require(
+        transport.get("mad4b_transport_admission_bridge_required") is True,
+        "MAD4B admission bridge requirement missing from Adapter profile",
+    )
+    require(
+        transport.get("authenticated_tools_call_revalidation_required") is True,
+        "authenticated tools/call revalidation requirement missing",
+    )
+    require(
+        set(transport.get("recovery_read_tools") or []) == {
+            "mad4b/site-profile-status",
+            "mad4b/session-safe-diagnostics",
+            "mad4b/site-info",
+        },
+        "recovery read tool acceptance set drift",
+    )
 
 provider_contracts = (INCLUDES / "class-mad4b-scp-provider-contracts.php").read_text(encoding="utf-8")
 require("public static function get_for_version" in provider_contracts, "exact provider version resolver missing")

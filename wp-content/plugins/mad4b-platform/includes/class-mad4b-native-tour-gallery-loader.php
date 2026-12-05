@@ -9,7 +9,7 @@ final class MAD4B_Native_Tour_Gallery_Loader_V1 {
             return;
         }
         $owner = WP_PLUGIN_DIR.'/mad4b-experience/src/presentation/modules/tour-gallery/class-mad4b-experience-tour-gallery-loader.php';
-        if (!is_readable($owner)) {self::$status['gallery']='file_missing';return;}
+        if (!is_file($owner) || !is_readable($owner) || is_link($owner)) {self::$status['gallery']='file_missing';return;}
         require_once $owner;
         if (!MAD4B_Experience_Tour_Gallery_Loader_V1::files_ready()) {self::$status['gallery']='file_missing';return;}
         $mediaLoader=dirname(__DIR__).'/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php';

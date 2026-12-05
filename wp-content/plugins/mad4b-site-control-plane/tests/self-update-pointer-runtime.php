@@ -83,7 +83,7 @@ function wp_remote_retrieve_body( $response ) { return (string) ( $response['bod
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-self-update.php';
 
 $fetch = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'fetch_manifest' );
-$fetch->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $fetch->setAccessible( true );
 
 $result = $fetch->invoke( null, true );
 if ( is_wp_error( $result ) || 'pointer_immutable' !== ( $result['_mad4b_resolution'] ?? '' ) ) {

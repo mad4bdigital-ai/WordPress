@@ -3,6 +3,9 @@
 from pathlib import Path
 import shutil,subprocess,sys
 root=Path(__file__).resolve().parent
+repo=root.parents[3]
+if not (repo/'wp-content/plugins/mad4b-site-control-plane/tests').resolve()==root:
+    raise SystemExit('QA31_W1_CONTRACT: FAIL repository root mismatch')
 cases={
     'qa31-w1-authority-owner-boundary-runtime.php':'QA31_W1_OWNER_BROWSER_GATE: PASS',
     'qa31-w1-agent-route-boundary-runtime.php':'QA31_W1_AGENT_REST_ROUTING: PASS',
@@ -26,7 +29,7 @@ for filename,marker in cases.items():
     path=root/filename
     if not path.is_file() or path.is_symlink():raise SystemExit('QA31_W1_CONTRACT: FAIL missing fixture '+filename)
     try:
-        out=subprocess.run([php,str(path)],cwd=root,capture_output=True,text=True,timeout=22,check=False)
+        out=subprocess.run([php,str(path)],cwd=repo,capture_output=True,text=True,timeout=22,check=False)
     except (OSError,subprocess.TimeoutExpired) as exc:
         raise SystemExit('QA31_W1_CONTRACT: FAIL '+filename+' '+str(exc))
     if out.returncode or marker not in out.stdout or any(line.startswith('FAIL') for line in out.stdout.splitlines()):

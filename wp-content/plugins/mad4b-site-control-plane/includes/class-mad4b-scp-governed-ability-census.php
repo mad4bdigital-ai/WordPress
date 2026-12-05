@@ -83,6 +83,40 @@ final class MAD4B_SCP_Governed_Ability_Census {
             'authorizing' => false );
     }
 
+    /**
+     * Inspect the actual registered WordPress permission callback without
+     * invoking it. External providers remain distinct from absent callbacks;
+     * neither metadata nor provenance proves the actor has permission.
+     */
+    public static function permission_contract_observation( $ability ) {
+        $out = array(
+            'state' => 'not_observed',
+            'callback_provenance' => 'unavailable',
+            'callback_identity_sha256' => '',
+            'native_capabilities_inferred' => false,
+            'requires_exact_input_and_actor' => true,
+            'authorizing' => false,
+        );
+        if ( ! class_exists( 'WP_Ability', false ) || ! ( $ability instanceof WP_Ability ) ) return $out;
+        try {
+            $property = new ReflectionProperty( 'WP_Ability', 'permission_callback' );
+            if ( PHP_VERSION_ID < 80100 ) $property->setAccessible( true );
+            $callback = $property->getValue( $ability );
+            if ( ! is_callable( $callback ) ) {
+                $out['state'] = 'callback_missing_or_invalid';
+                return $out;
+            }
+            $probe = self::callback_probe( $callback );
+            $out['state'] = 'callback_present';
+            $out['callback_provenance'] = 'verified_first_party' === $probe['kind'] ? 'verified_first_party' : 'unverified_provider';
+            $out['callback_identity_sha256'] = $probe['callback_identity_sha256'];
+        } catch ( Throwable $error ) {
+            // Do not expose callback code, bound variables or raw exceptions.
+            return $out;
+        }
+        return $out;
+    }
+
     private static function callback_is_ours( $callback ) {
         return '' !== self::callback_identity( $callback );
     }

@@ -1,5 +1,7 @@
 <?php
 define('ABSPATH',__DIR__);
+if(!class_exists('WP_Error')){class WP_Error{private $code;public function __construct($code='error'){$this->code=$code;}public function get_error_code(){return $this->code;}}}
+if(!function_exists('is_wp_error')){function is_wp_error($value){return $value instanceof WP_Error;}}
 require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php';
 require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php';
 function home_url($path='/'){return 'https://tours.example.invalid'.$path;}
@@ -18,9 +20,61 @@ $now=time();$packet=['captured_at'=>gmdate('c',$now),'checks'=>[['page'=>home_ur
  'recheck'=>['generation'=>'g1','scope_digest'=>str_repeat('a',64)],
  'component_instances'=>['contract'=>$c::COMPONENT_CONTRACT,'complete'=>true,'total'=>2,'instances'=>[$row,$other],
  'context'=>['language'=>'es-ES','viewport'=>['width'=>400,'height'=>900],'phase'=>'initial_observation']]];
+
+$packet['component_instances']['page_layer_stack']=['contract'=>'mad4b.page-layer-stack.v1','complete'=>true,'total_layers'=>2,'page_key'=>'/tours/','language'=>'es-ES','viewport'=>['width'=>400,'height'=>900],'rendered_documents'=>[123],'rendered_documents_complete'=>true,
+ 'layers'=>[
+  ['key'=>'id:sticky:1','role'=>'sticky_navigation','position'=>'sticky','z_index'=>'9999','context_path'=>['page-root'],'sticky_top'=>'0px','visible'=>true,'bounds'=>['left'=>0,'top'=>0,'right'=>400,'bottom'=>70]],
+  ['key'=>'id:booking:2','role'=>'booking','position'=>'fixed','z_index'=>'100','context_path'=>['page-root'],'sticky_top'=>'','visible'=>true,'bounds'=>['left'=>0,'top'=>800,'right'=>400,'bottom'=>900]]
+ ],'relations'=>[['front'=>'id:sticky:1','back'=>'id:booking:2']]];
 $clean=$c::normalize_component_observation($packet);
 expect(is_array($clean)&&count($clean['instances'])===2&&$clean['certifies_behavior']===false,'normalized repeated instances');
+
+expect(is_array($clean['page_layer_stack'])&&$clean['page_layer_stack']['complete']&&$clean['page_layer_stack']['certifies_behavior']===false,'page-wide layer stack normalized without certification');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['page_key']='/foreign/';expect($c::normalize_component_observation($bad)===null,'layer stack route must match evidence page');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['layers'][0]['z_index']='99999999999';expect($c::normalize_component_observation($bad)===null,'unbounded z-index rejected');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['relations'][0]['back']='missing-layer';expect($c::normalize_component_observation($bad)===null,'dangling layer relationship rejected');
+$bad=$packet;$bad['component_instances']['page_layer_stack']['complete']=false;expect(is_array($c::normalize_component_observation($bad))&&!$c::normalize_component_observation($bad)['page_layer_stack']['complete'],'partial layer inventory retained as noncertifying');
+
+
 expect($c::store_component_observation($clean),'readback');
+$baseline=$c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',400,900,$clean['page_layer_stack']['snapshot_sha256']);
+expect(is_array($baseline)&&$baseline['state']==='fresh_complete_page_baseline'&&$baseline['document_id']===123,'exact page/language/viewport baseline lookup');
+expect($baseline['page_layer_stack_sha256']===$clean['page_layer_stack']['snapshot_sha256'],'baseline digest is bound to normalized stack');
+$consumer=$c::discover_rendered_template_consumers(123,[home_url('/tours/')],[['width'=>400,'height'=>900]],[
+ ['source_path'=>'mu-plugins/example-render.php','source_line'=>18,'source_ordinal'=>1,'source_sha256'=>str_repeat('b',64),'argument_state'=>'literal_template_id','method'=>'get_builder_content_for_display','template_id'=>123]
+]);
+expect($consumer['observed_consumer_count']===1&&$consumer['state']==='RENDERED_DOCUMENT_ROUTE_CANDIDATES_OBSERVED','route consumer is confirmed from full-page rendered document identity');
+expect($consumer['observed_consumers'][0]['rendered_document_dom_observed']===true&&$consumer['observed_consumers'][0]['runtime_execution_path']==='unresolved','DOM presence confirms output but does not infer PHP call-path execution');
+expect($consumer['direct_source_invocation_candidates'][0]['page_mapping']==='not_proven_by_source_call','literal PHP call remains a separate source candidate');
+expect($consumer['direct_source_invocation_candidates'][0]['source_sha256']===str_repeat('b',64)&&$consumer['direct_source_invocation_candidates'][0]['source_ordinal']===1,'literal PHP source candidate binds an exact file digest and call ordinal');
+$bad=$c::discover_rendered_template_consumers(123,[home_url('/tours/')],[['width'=>400,'height'=>900]],[
+ ['source_path'=>'mu-plugins/example-render.php','source_line'=>18,'method'=>'get_builder_content_for_display','template_id'=>123]
+]);
+expect($bad['direct_source_invocation_candidates']===[],'source candidates without file digest and ordinal are rejected');
+
+expect($consumer['coverage_complete']===false&&!$consumer['absence_proven'],'observed route does not imply complete consumer inventory');
+$consumer=$c::discover_rendered_template_consumers(123,[home_url('/tours/')],[['width'=>400,'height'=>900],['width'=>800,'height'=>900]]);
+expect($consumer['observed_consumer_count']===1&&$consumer['unobserved_route_viewport_context_count']===1,'unobserved viewport remains pending rather than absent');
+
+expect($clean['page_layer_stack']['rendered_documents']===[123],'rendered Elementor document IDs are retained independently of layer rows');
+
+expect($clean['page_layer_stack']['documents_complete']===true&&count($clean['page_layer_stack']['documents'])===1,'complete page baseline binds every rendered Elementor document hash');
+$GLOBALS['document_nodes']=[['id'=>'changed-after-observation','settings'=>[]]];
+expect(is_wp_error($c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',400,900)),'native document hash drift invalidates the saved page baseline');
+unset($GLOBALS['document_nodes']);
+$baseline=$c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',400,900,$clean['page_layer_stack']['snapshot_sha256']);
+expect(is_array($baseline),'baseline remains available when all Elementor document hashes match');
+
+expect($clean['page_layer_stack']['documents_complete']===true&&count($clean['page_layer_stack']['documents'])===1,'complete page baseline binds every rendered Elementor document hash');
+$GLOBALS['document_nodes']=[['id'=>'changed-after-observation','settings'=>[]]];
+expect(is_wp_error($c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',400,900)),'native document hash drift invalidates the saved page baseline');
+unset($GLOBALS['document_nodes']);
+$baseline=$c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',400,900,$clean['page_layer_stack']['snapshot_sha256']);
+expect(is_array($baseline),'baseline remains available when all Elementor document hashes match');
+
+expect(is_wp_error($c::find_page_layer_stack_baseline(123,home_url('/tours/'),'en',400,900)),'language mismatch does not reuse baseline');
+expect(is_wp_error($c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',800,900)),'viewport mismatch does not reuse baseline');
+expect(is_wp_error($c::find_page_layer_stack_baseline(123,home_url('/tours/'),'es-ES',400,900,str_repeat('0',64))),'stale or wrong layer digest does not reuse baseline');
 expect($c::store_component_observation($clean),'idempotent retry');
 $old=$clean;$old['at']--;expect(!$c::store_component_observation($old),'stale replacement rejected');
 $conflict=$clean;$conflict['instances'][0]['visible']=false;expect(!$c::store_component_observation($conflict),'same timestamp contradiction rejected');

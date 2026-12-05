@@ -8,6 +8,29 @@ php_image=sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f
 if [ "$backend" = memcached ]; then php_image=mad4b-fixture-php85-memcached-mysqli:3.4.0; fi
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
+# Qualify the actual provider before booting a database or shared cache.
+# Do not convert a different vendor version into an accepted miss contract.
+if [ "$backend" != none ]; then
+  vendor="$s/wp-content/plugins/litespeed-cache"
+  python3 - "$vendor" <<'PYQUAL'
+import re,sys
+from pathlib import Path
+v=Path(sys.argv[1])
+dropin=v/'lib/object-cache.php'
+native=v/'src/object-cache.cls.php'
+if not dropin.is_file() or not native.is_file():
+    sys.exit("CACHE_PROVIDER_SOURCE_MISSING")
+source=native.read_text()
+missing=[method for method in ('usable','can_read','last_get_missed','is_non_persistent')
+         if not re.search(r'function\s+'+method+r'\s*\(',source,re.I)]
+config_ok='.litespeed_conf.php' in dropin.read_text()
+if missing or not config_ok:
+    sys.exit("CACHE_PROVIDER_CONTRACT_UNQUALIFIED missing_methods="+",".join(missing)
+             +" fixture_config_compatible="+str(config_ok).lower())
+PYQUAL
+  docker image inspect "$php_image" >/dev/null 2>&1 || { echo "CACHE_FIXTURE_PHP_IMAGE_MISSING: $php_image" >&2; exit 2; }
+fi
+
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
 name="mad4b-je-fixture-$(basename "$t" | cut -d. -f2)"
 started=0
@@ -16,18 +39,33 @@ cache_name="$name-cache"
 cleanup() { if [ "$cache_started" = 1 ]; then docker rm -f "$cache_name" >/dev/null 2>&1 || true; fi; if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi; rm -rf -- "$t"; }
 trap cleanup EXIT
 chmod 755 "$t"
-mkdir "$t/socket" "$t/wp"
+mkdir "$t/socket" "$t/wp" "$t/package"
+# Preserve the original checkout; mount a disposable, readable fixture package.
+cp -R "$p/includes" "$p/config" "$p/tests" "$t/package/"
+chmod -R a+rX "$t/package"
 chmod 1777 "$t/socket"
 mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
+mkdir -p "$t/wp/wp-content/uploads/wc-logs"
+# Minimal isolated entrypoint for native filesystem introspection.
+printf '<?php // Disposable fixture only.\n' > "$t/wp/index.php"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp -r "$s/wp-content/plugins/jet-engine" "$t/wp/wp-content/plugins/"
-for vendor in jetformbuilder woocommerce; do
-  if [ -d "$s/wp-content/plugins/$vendor" ]; then cp -r "$s/wp-content/plugins/$vendor" "$t/wp/wp-content/plugins/"; fi
-done
+profile=${MAD4B_RESOURCE_FIXTURE_PROFILE:-mixed}
+case "$profile" in
+ mixed)
+  for vendor in jetformbuilder woocommerce; do
+   if [ -d "$s/wp-content/plugins/$vendor" ]; then cp -r "$s/wp-content/plugins/$vendor" "$t/wp/wp-content/plugins/"; fi
+  done
+  bash "$p/tests/prepare-resource-fixture-providers.sh" "$t/wp/wp-content/plugins"
+  ;;
+ jetengine-only) echo "RESOURCE_FIXTURE_PROFILE: explicit JetEngine-only";;
+ *) echo "Unsupported resource fixture profile" >&2; exit 2;;
+esac
 cp "$p/tests/resource-group-binding-fixture.php" "$t/wp/test.php"
 if [ -f "$p/../mad4b-cache-lifecycle/includes/runtime.php" ]; then
   cp "$p/../mad4b-cache-lifecycle/includes/runtime.php" "$t/wp/cache-lifecycle-runtime.php"
+  cp "$p/../mad4b-cache-lifecycle/includes/generation-identity.php" "$t/wp/generation-identity.php"
   cp "$p/../mad4b-cache-lifecycle/includes/control.php" "$t/wp/cache-lifecycle-control.php"
 fi
 if [ "$backend" != none ]; then
@@ -57,4 +95,4 @@ ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e 'CREATE DATABASE resource_fixture CHARACTER SET utf8mb4'
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$p",target=/package,readonly --entrypoint php "$php_image" /fixture-wp/test.php
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/package",target=/package,readonly --tmpfs /fixture-wp/wp-content/uploads:rw,nosuid,nodev,size=16m,mode=1777 --entrypoint php "$php_image" /fixture-wp/test.php

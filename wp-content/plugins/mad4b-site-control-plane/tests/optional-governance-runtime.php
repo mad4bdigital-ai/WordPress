@@ -3,8 +3,10 @@
 define( 'ABSPATH', __DIR__ );
 define( 'MAD4B_SCP_DIR', dirname( __DIR__ ) . '/' );
 class WP_Error {
-    private $code; private $message;
-    public function __construct( $code, $message ) { $this->code=$code; $this->message=$message; }
+    private $code; private $message; private $data;
+    public function __construct( $code, $message, $data=null ) { $this->code=$code; $this->message=$message; $this->data=$data; }
+    public function get_error_data($code=null) { return $this->data; }
+    public function add_data($data,$code=null) { $this->data=$data; }
     public function get_error_message() { return $this->message; }
     public function get_error_code() { return $this->code; }
 }
@@ -111,6 +113,19 @@ $GLOBALS['operating_mode'] = 'SINGLE_OWNER_HARDENED';
 $GLOBALS['options'][$cls::OPTION]['modes']['developer_lane'] = 'bypass_auth';
 $invalid = $cls::project( $hard, array() );
 expect( $invalid['degraded'] === $hard && ! $invalid['active_policy'], 'Invalid options must fail closed' );
+$saved_invalid = $GLOBALS['options'][$cls::OPTION];
+foreach ( array(
+    array( 'contract'=>null, 'revision'=>0, 'modes'=>array() ),
+    array( 'contract'=>$cls::CONTRACT, 'revision'=>null, 'modes'=>array() ),
+    array( 'contract'=>$cls::CONTRACT, 'revision'=>0, 'modes'=>null ),
+    array( 'contract'=>$cls::CONTRACT, 'revision'=>0, 'modes'=>array('developer_lane'=>null) ),
+) as $malformed ) {
+    $GLOBALS['options'][$cls::OPTION] = $malformed;
+    $strict = $cls::project( $hard, array() );
+    expect( ! $cls::status()['valid'] && $strict['degraded'] === $hard && ! $strict['active_policy'],
+        'Explicit null persisted policy field must preserve all original warnings' );
+}
+$GLOBALS['options'][$cls::OPTION] = $saved_invalid;
 // Save-path regression: an append-only audit failure after the first-ever
 // persistence must remove the newly added option, not leave it half applied.
 function current_user_can( $capability ) {
@@ -126,6 +141,7 @@ function wp_unslash( $value ) { return $value; }
 function wp_generate_uuid4() { return 'test-lease-token'; }
 final class MAD4B_SCP_Managed_Skills_Lease {
     public static $reject_refresh = false;
+    public static $reject_release = false;
     public static function acquire( $name, $ttl ) {
         $token = wp_generate_uuid4();
         if ( ! add_option( $name, array( 'owner'=>$token, 'expires_at_epoch'=>time()+$ttl ), '', false ) )
@@ -134,7 +150,19 @@ final class MAD4B_SCP_Managed_Skills_Lease {
     }
     public static function release( $name, $owner ) {
         $lock = get_option($name,array());
-        if ( is_array($lock) && ($lock['owner']??null) === $owner ) delete_option($name);
+        if (!self::$reject_release && is_array($lock) && ($lock['owner']??null) === $owner) {
+            delete_option($name);
+            return ['state'=>'LEASE_RELEASE_REPORTED','automatic_retry_allowed'=>false];
+        }
+        return ['state'=>'LEASE_RELEASE_UNVERIFIED','automatic_retry_allowed'=>false];
+    }
+    public static function attach_release_evidence($result,array $release) {
+        if (is_wp_error($result)) {
+            $data=$result->get_error_data()??[];
+            $data['lease_release']=$release;
+            $result->add_data($data);
+        } elseif (is_array($result)) $result['lease_release']=$release;
+        return $result;
     }
     public static function refresh( $name, $ttl, $owner ) {
         $lock = get_option($name,array());
@@ -170,6 +198,10 @@ final class MAD4B_SCP_Audit {
     public static $count = 0;
     public static function record( $event, array $summary, $status = 'ok' ) {
         self::$count++;
+        if (isset($GLOBALS['fixture_audit_hook'])) {
+            $result=($GLOBALS['fixture_audit_hook'])($event);
+            if (is_wp_error($result)) return $result;
+        }
         return self::$count === 2 ? new WP_Error('mock_audit_failed', 'audit failed') : array( 'event'=>$event );
     }
 }
@@ -336,6 +368,7 @@ function wp_send_json_error( $data, $status = 400 ) {
     throw new RuntimeException( 'AJAX_ERROR:' . $data['code'] );
 }
 function wp_send_json_success( $data ) {
+    if (($data['lease_release']['state']??null)!=='LEASE_RELEASE_REPORTED') throw new RuntimeException('AJAX_MISSING_RELEASE_RECEIPT');
     if ( empty($data['persistence_verified']) ||
         ($data['view_readback']['fields']['revision']??null)!==($GLOBALS['expected_ajax_revision']??1) ) throw new RuntimeException('AJAX_BAD_RECEIPT');
     throw new RuntimeException( 'AJAX_OK' );
@@ -356,6 +389,19 @@ expect( is_wp_error( $lost_result ) &&
     get_option( $cls::OPTION, null ) === $before_loss &&
     ! array_key_exists( $cls::LOCK, $GLOBALS['options'] ),
     'Lost lock must fail closed before writing and release owned lease' );
+expect(($lost_result->get_error_data()['lease_release']['state']??null)==='LEASE_RELEASE_REPORTED',
+    'Original failure retains lease release evidence');
+$noop_status=$cls::status();
+$noop_modes=array_column($noop_status['gates'],'configured_mode','id');
+MAD4B_SCP_Managed_Skills_Lease::$reject_release=true;
+$noop_receipt=$cls::persist_modes($noop_modes,$noop_status['revision'],$noop_status['definitions_sha256']);
+MAD4B_SCP_Managed_Skills_Lease::$reject_release=false;
+expect(!is_wp_error($noop_receipt)&&$noop_receipt['no_change']&&
+    $noop_receipt['lease_release']['state']==='LEASE_RELEASE_UNVERIFIED'&&
+    array_key_exists($cls::LOCK,$GLOBALS['options']),
+    'No-op keeps original outcome and reports uncertain release');
+delete_option($cls::LOCK);
+
 $live_status = $cls::status();
 $form_modes = array();
 foreach( $live_status['gates'] as $row ) $form_modes[$row['id']] = $row['configured_mode'];
@@ -374,6 +420,7 @@ expect( ! is_wp_error($bulk) && $bulk['change_required']
     'Bulk remote plan must include every optional gate' );
 $bulk_applied = governed_optional_apply_fixture( array( 'policy_id'=>$remote::ALL, 'mode'=>'off',
     'expected_plan_sha256'=>$bulk['plan_sha256'], 'confirmation'=>$remote::CONFIRM ) );
+expect(!is_wp_error($bulk_applied)&&($bulk_applied['lease_release']['state']??null)==='LEASE_RELEASE_REPORTED','Remote apply carries source release evidence');
 expect( ! is_wp_error( $bulk_applied ) && $bulk_applied['readback_verified']
     && $bulk_applied['revision'] === 2,
     'Bulk remote off must persist with one exact ticket-claimed operation' );
@@ -546,3 +593,31 @@ expect( is_wp_error($stale_apply)
     'Concurrent preference update must invalidate earlier remote plans' );
 echo "OPTIONAL_GOVERNANCE: PASS (fresh Off, single/all/selected, validation, tenancy, stale revisions, admin/MCP, OAuth/Write, CAS, audit, Production site confirmation/denial)\n";
 echo "PASS: OPTIONAL_GOVERNANCE reviewed Site Profile, Owner CAS and Production denial assertions\n";
+
+// Exact configuration dependency: distinguish requested audit failure,
+// verified compensation, and concurrent state that must not be overwritten.
+$baseline=$cls::status();
+$before=get_option($cls::OPTION,null);
+$modes=array_column($baseline['gates'],'configured_mode','id');
+$modes['developer_lane']=$modes['developer_lane']==='off'?'advisory':'off';
+$GLOBALS['fixture_audit_hook']=static function($event) {
+    return $event==='mad4b/optional-governance-requested' ? new WP_Error('fixture_requested_failed','requested audit failed') : null;
+};
+$result=$cls::persist_modes($modes,$baseline['revision'],$baseline['definitions_sha256']);
+expect(is_wp_error($result)&&get_option($cls::OPTION,null)===$before&&!isset($GLOBALS['options'][$cls::LOCK]),'Requested audit failure must preserve exact configuration');
+$GLOBALS['fixture_audit_hook']=static function($event) {
+    return $event==='mad4b/optional-governance-applied' ? new WP_Error('fixture_applied_failed','applied audit failed') : null;
+};
+$result=$cls::persist_modes($modes,$baseline['revision'],$baseline['definitions_sha256']);
+expect(is_wp_error($result)&&get_option($cls::OPTION,null)===$before&&!isset($GLOBALS['options'][$cls::LOCK]),'Applied audit failure must compensate an existing option');
+$competing=$before; $competing['revision']=$baseline['revision']+2;
+$competing['modes']['developer_lane']='enforced';
+$GLOBALS['fixture_audit_hook']=static function($event) use($competing,$cls) {
+    if ($event!=='mad4b/optional-governance-applied') return null;
+    $GLOBALS['options'][$cls::OPTION]=$competing;
+    return new WP_Error('fixture_concurrent_audit_failed','applied audit failed after competing write');
+};
+$result=$cls::persist_modes($modes,$baseline['revision'],$baseline['definitions_sha256']);
+expect(is_wp_error($result)&&strpos($result->get_error_message(),'outcome uncertain')!==false&&get_option($cls::OPTION,null)===$competing&&!isset($GLOBALS['options'][$cls::LOCK]),'Compensation must not overwrite newer configuration; report uncertainty');
+unset($GLOBALS['fixture_audit_hook']);
+echo "OPTIONAL_GOVERNANCE_CONFIGURATION_COMPENSATION: PASS (3 cases)\n";

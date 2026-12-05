@@ -86,7 +86,7 @@ CASES = (
      ("class-mad4b-scp-mcp-mu-bootstrap-refresh.php",
       "class-mad4b-scp-mcp-runtime-conflict-guard.php",
       "class-mad4b-scp-mcp-runtime-recovery.php"),
-     "mad4b.mcp-runtime-recovery.v1: 39/39 PASS"),
+     "mad4b.mcp-runtime-recovery.v1: 42/42 PASS"),
     ("tests/operation-registry-native-policy-boundary-hermetic.php",
      ("class-mad4b-scp-operation-registry.php",),
      "NATIVE_OPERATION_REGISTRY_BOUNDARY: PASS"),

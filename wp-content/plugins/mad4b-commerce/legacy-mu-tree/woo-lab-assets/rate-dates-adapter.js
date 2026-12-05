@@ -36,7 +36,7 @@
   const url=new URL(cfg.endpoint,window.location.origin);Object.entries({product_id:cfg.tourId,season,program_id:program,from,to}).forEach(([k,v])=>url.searchParams.set(k,v));
   try {const response=await fetch(url,{signal:controller.signal,credentials:'same-origin'});if(!response.ok)throw Error('coverage unavailable');const json=await response.json();if(token!==requestId)return;
    allowed=new Set(json.dates||[]);attach();document.dispatchEvent(new CustomEvent('etg:rate-dates-ready',{detail:{season,allowedDates:json.dates||[],semantics:json.semantics}}));
-  }catch(e){if(e.name!=='AbortError'){lastKey='';console.warn('ETG rate date coverage failed',e);}}
+  }catch(e){if(token===requestId){lastKey='';if(e.name!=='AbortError')console.warn('ETG rate date coverage failed',e);}}
  }
  $(document).on('change','select',function(){if($(this).is(findSeason())||$(this).is(findProgram()))refresh();});
  $(document).on('jet-filter-content-rendered',()=>{lastKey='';refresh();});

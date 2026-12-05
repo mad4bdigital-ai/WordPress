@@ -182,8 +182,8 @@ final class MAD4B_SCP_Authorization {
 
 		// Persisted authority + exact candidate binding is intentionally a cheap
 		// request-serving predicate. Once a normal governed write reaches mutation
-		// admission, fail closed unless the current bulk grant snapshot is still
-		// zero-drift. The one bounded candidate-bootstrap exception is evaluated by
+		// admission, preserve shared security checks and isolate only fully observed
+		// unrelated missing grants after the exact grant above. The bounded bootstrap is evaluated by
 		// current_execution_readiness() under its own exact Staging/OAuth/NHI proof.
 		if ( 'mad4b-write' === $server_id
 			&& class_exists( 'MAD4B_SCP_Staging_Write_Authority' )
@@ -194,7 +194,7 @@ final class MAD4B_SCP_Authorization {
 				return self::error( 'mad4b_write_managed_agent_unverified',
 					'Original managed-Agent admission has not returned a verified decision.' );
 			if ( true === $managed ) {
-			$current_write = MAD4B_SCP_Staging_Write_Authority::current_execution_readiness( $ability_name, $input );
+			$current_write = MAD4B_SCP_Staging_Write_Authority::current_execution_readiness( $ability_name, $input, $provider );
 			if ( ! is_array( $current_write ) || ( $current_write['ready'] ?? null ) !== true ) {
 				return new WP_Error(
 					'mad4b_write_authority_current_drift',
@@ -205,6 +205,8 @@ final class MAD4B_SCP_Authorization {
 							&& ( $current_write['candidate_binding_match'] ?? null ) === true,
 						'current_grant_snapshot_ready' => is_array( $current_write )
 							&& ( $current_write['current_grant_snapshot_ready'] ?? null ) === true,
+						'ability_grant_observation' => is_array( $current_write ) && is_array( $current_write['ability_grant_observation'] ?? null )
+							? $current_write['ability_grant_observation'] : null,
 					)
 				);
 			}

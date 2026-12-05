@@ -162,7 +162,28 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-tags.php",
         "wp-content/plugins/mad4b-platform/modules/compat/345-mad4b-shared-social-rail.php",
-        "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php"
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/brand-options-tags/elementor-tags.php",
+        "wp-content/plugins/mad4b-platform/modules/diagnostics/elementor-dtag-probe.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/jetengine-term-tree-macros.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/wpml-object-id-sanitize.php",
+        "wp-content/plugins/mad4b-platform/modules/services/fix-jquery-ui-core-admin.php",
+        "wp-content/plugins/mad4b-platform/modules/services/flight-scope-helper.php",
+        "wp-content/plugins/mad4b-platform/modules/services/je-fix-missing-deps.php",
+        "wp-content/plugins/mad4b-platform/modules/services/tripklik-mu-meta-admin-toolkit.php"
+      ],
+      "capabilities": [
+        "native-presentation-module-owner"
+      ]
+    },
+    {
+      "id": "mad4b-platform-native-presentation-support",
+      "files": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/secondary-listing-lazy.php",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-destination-first-root-expanded.js",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-secondary-inner-native-v1.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/destination-url-aliases.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/destination-continent-expansion.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/secondary-listing-delivery-guard.php"
       ],
       "capabilities": [
         "native-presentation-module-owner"
@@ -220,7 +241,6 @@
         "wp-content/plugins/mad4b-platform/modules/services/media-integrity/mad4b-media-visual-lineage-v1.php",
         "wp-content/plugins/mad4b-platform/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
-        "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php"
       ],
       "capabilities": [

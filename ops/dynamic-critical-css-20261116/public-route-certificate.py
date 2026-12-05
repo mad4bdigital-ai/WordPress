@@ -36,11 +36,16 @@ def verify_queried_object(route,html):
             raise ValueError('source-WP-queried-object-drift')
     return True
 
-def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root):
+def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root,*,planned_review=None):
+    # Explicit review mode cannot issue a runtime-consumable certificate.
+    planned=planned_review is not None
+    qa_contract='mad4b.mobile-critical.qa.planned.v1' if planned else QA
+    if not planned and ('viewport_plan' in candidates or 'viewport_plan' in qa):
+        raise ValueError('planned-evidence-requires-explicit-review')
     host=catalog.get('host')
     if (catalog.get('contract')!=CATALOG or host not in ALLOWED_HOSTS
         or candidates.get('contract')!=CANDIDATE or candidates.get('host')!=host
-        or candidates.get('errors') or qa.get('contract')!=QA
+        or candidates.get('errors') or qa.get('contract')!=qa_contract
         or site_state.get('site_host')!=host or site_state.get('critical_css')!='on'):
         raise ValueError('site-or-evidence-contract-mismatch')
     if route not in catalog.get('routes',[]):raise ValueError('route-missing-from-authenticated-WPML-catalog')
@@ -60,9 +65,15 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
         raise ValueError('route-type-not-approved-by-public-css-market-protocol')
     if route['path']=='/' or route['path']==('/'+route['language']+'/'):
         raise ValueError('homepages-already-owned-by-native-home-critical-CSS')
+    if planned:
+        from_plan=planned_review['plan']
+        widths=from_plan['qa_widths'];capture_widths=from_plan['capture_widths']
+        cap=from_plan['critical_cap_px'];native=from_plan['native_mobile_breakpoint']
+    else:
+        widths=[320,390,414,767,768];capture_widths=[320,390,414,768];cap=native=767
     if (len(candidates.get('candidates',[]))!=1
         or len(qa.get('gates',{}))!=1
-        or qa.get('tested')!=5 or len(qa.get('results',[]))!=5):
+        or qa.get('tested')!=len(widths) or len(qa.get('results',[]))!=len(widths)):
         raise ValueError('expected-one-route-five-viewport-proofs')
     row=candidates['candidates'][0];lang=route['language']
     if (row.get('resolved_currency')!=site_state.get('currency')
@@ -71,18 +82,18 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
     if (row['lang']!=lang or row['route']!=route['path']
         or row['page_id']!=route['id']
         or row['device']!='mobile'
-        or row['widths']!=[320,390,414,768]
+        or row['widths']!=capture_widths
         or row['source_bytes']<16000 or row['critical_bytes']<16000
         or row['critical_bytes']>1048576):
         raise ValueError('candidate-route-binding-failed')
     gate=qa['gates'].get(lang,{})
     if (gate.get('decision')!='passed_evidence'
-        or gate.get('adaptiveMaxWidth')!=767 or gate.get('cssPriority')!='high'
+        or gate.get('adaptiveMaxWidth')!=cap or gate.get('cssPriority')!='high'
         or gate.get('fullCssPreload') is not True
-        or set(gate.get('widths',[]))!=VIEWPORTS
-        or len(gate.get('widths',[]))!=5
+        or set(gate.get('widths',[]))!=set(widths)
+        or len(gate.get('widths',[]))!=len(widths)
         or any(x['lang']!=lang for x in qa['results'])
-        or {r['width'] for r in qa['results']}!=VIEWPORTS
+        or {r['width'] for r in qa['results']}!=set(widths)
         or any(x['pass'] is not True for x in qa['results'])):
         raise ValueError('paired-Chromium-performance-or-breakpoint-proof-failed')
     headers=source_headers.lower().replace('\r','')
@@ -118,7 +129,7 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
         raise ValueError('unsafe-content-addressed-critical-filename')
     if (not isinstance(site_state.get('currency'),str) or
         not re.fullmatch(r'[A-Z]{3}|NONE',site_state['currency'])
-        or site_state.get('native_breakpoint')!=767
+        or site_state.get('native_breakpoint')!=native
         or not isinstance(site_state.get('css_epoch'),int)
         or site_state['css_epoch']<=0):
         raise ValueError('unbound-site-currency-or-Elementor-breakpoint')
@@ -135,12 +146,17 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
         raise ValueError('dynamic-market-pricing-page-requires-a-trusted-country')
     if not market_sensitive and expected_market!='static':
         raise ValueError('static-page-market-proof-category-mismatch')
-    return {'contract':CONTRACT,'status':'certified','host':host,'path':route['path'],
+    if planned:
+        reviewed=review_planned_manifest(planned_review['capture'],candidates,qa,route,
+            from_plan,planned_review['current_plan'],origin.read_bytes(),planned_review['critical_bytes'])
+        if reviewed['host']!=host or site_state.get('breakpoint_digest')!=reviewed['breakpoint_digest']:
+            raise ValueError('planned-site-breakpoint-identity-mismatch')
+    result={'contract':CONTRACT,'status':'certified','host':host,'path':route['path'],
         'language':lang,'type':route['type'],'object_id':route['id'],
         'market_country':site_state['market_country'],'currency':site_state['currency'],
         'css_epoch':site_state['css_epoch'],'runtime_sha':runtime_sha,
-        'native_mobile_breakpoint':767,
-        'critical_cap_px':767,'css_file':row['css_file'],
+        'native_mobile_breakpoint':native,
+        'critical_cap_px':cap,'css_file':row['css_file'],
         'css_sha':row['source_sha'],'critical_file':critical_name,
         'critical_sha':row['critical_sha'],'critical_bytes':row['critical_bytes'],
         'elementor_doc_fingerprint':row['dom_sha'],
@@ -148,12 +164,78 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
             'route_generation':revision,
             'listing_generation':int(site_state.get('listing_generation',0)),
             'contains_dynamic_listing':market_sensitive},
-        'evidence':{'decision':'passed_evidence','viewports':[320,390,414,767,768],
-            'tested':5,'minimum_fcp_gain_ms':min(x['fcpGain'] for x in qa['results']),
+        'evidence':{'decision':'passed_evidence','viewports':widths,
+            'tested':len(widths),'minimum_fcp_gain_ms':min(x['fcpGain'] for x in qa['results']),
             'worst_lcp_reg_ms':max(x['lcpReg'] for x in qa['results']),
             'worst_cls':max(x['variant']['cls'] for x in qa['results']),
             'tested_at':gate.get('testedAt')},
         'certified_at':int(time.time())}
+    if planned:
+        result.pop('certified_at')
+        result.update(contract='mad4b.public-critical-css.route-candidate-review.v1',
+            status='reviewed_not_certified',viewport_plan_digest=reviewed['viewport_plan_digest'],
+            breakpoint_digest=reviewed['breakpoint_digest'],performance_certified=False,publish_allowed=False)
+    return result
+
+def review_planned_manifest(capture,candidates,qa,route,plan,current_plan,source_bytes,critical_bytes):
+    """Validate the planned evidence shape only; never issue a certificate.
+
+    Source/critical bytes must be read independently by the caller. Production
+    route, revision, runtime and native browser provenance gates remain separate.
+    """
+    import importlib.util,math
+    spec=importlib.util.spec_from_file_location('planned_preflight',Path(__file__).resolve().parent/'public-route-capture-preflight.py')
+    preflight=importlib.util.module_from_spec(spec);spec.loader.exec_module(preflight)
+    expected=preflight.validate_plan(plan)
+    if preflight.validate_plan(current_plan)!=expected:raise ValueError('native-breakpoint-plan-drift')
+    if preflight.examine(capture,candidates,route,expected)['decision']!='admit_experimental_qa':
+        raise ValueError('planned-capture-not-stable')
+    if candidates.get('errors'):raise ValueError('planned-candidate-errors')
+    row=candidates['candidates'][0];lang=route['language'];widths=expected['qa_widths'];cap=expected['critical_cap_px']
+    if (not isinstance(source_bytes,bytes) or not isinstance(critical_bytes,bytes)
+        or not 16000<=len(source_bytes)<=6291456 or not 16000<=len(critical_bytes)<=1048576
+        or row.get('source_bytes')!=len(source_bytes) or row.get('critical_bytes')!=len(critical_bytes)
+        or row.get('source_sha')!=sha(source_bytes) or row.get('critical_sha')!=sha(critical_bytes)
+        or row.get('critical_file')!=sha(critical_bytes)+'.css' or b'</style' in critical_bytes.lower()):
+        raise ValueError('planned-css-byte-identity-mismatch')
+    if (qa.get('contract')!='mad4b.mobile-critical.qa.planned.v1'
+        or preflight.validate_plan(qa.get('viewport_plan'))!=expected):raise ValueError('planned-qa-identity-mismatch')
+    results=qa.get('results');gates=qa.get('gates')
+    if (not isinstance(results,list) or len(results)!=len(widths) or qa.get('tested')!=len(widths)
+        or not isinstance(gates,dict) or set(gates)!={lang}
+        or [x.get('width') for x in results]!=widths):raise ValueError('planned-qa-incomplete')
+    g=gates[lang]
+    if (g.get('decision')!='passed_evidence' or g.get('widths')!=widths
+        or g.get('adaptiveMaxWidth')!=cap or g.get('cssPriority')!='high'
+        or g.get('fullCssPreload') is not True or g.get('hero900') is not False
+        or g.get('deferCity') is not False):raise ValueError('planned-qa-strategy-mismatch')
+    def number(v):return type(v) in (int,float) and math.isfinite(v)
+    for x in results:
+        a=x.get('baseline',{});b=x.get('variant',{});w=x['width']
+        metrics=[a.get('fcp'),a.get('lcp'),a.get('cls'),b.get('fcp'),b.get('lcp'),b.get('cls'),b.get('overflow'),x.get('fcpGain'),x.get('lcpReg')]
+        if not all(number(v) for v in metrics):raise ValueError('planned-qa-metric-missing')
+        if (x.get('lang')!=lang or x.get('pass') is not True
+            or a.get('width')!=w or b.get('width')!=w or a.get('language')!=lang or b.get('language')!=lang
+            or a.get('variant')!='baseline' or b.get('variant')!='candidate'
+            or a.get('error') or b.get('error') or a.get('status')!=200 or b.get('status')!=200
+            or b.get('rewritten') is not True or b.get('styleLoaded') is not True or b.get('cssMedia')!='all'
+            or b.get('failedCss')!=[] or b.get('errors')!=[] or b['overflow']>0
+            or min(a['fcp'],a['lcp'],b['fcp'],b['lcp'])<=0 or min(a['cls'],b['cls'])<0
+            or x['fcpGain']!=a['fcp']-b['fcp'] or x['lcpReg']!=b['lcp']-a['lcp']
+            or x['fcpGain']<(-250 if w>cap else 150)
+            or x['lcpReg']>max(400,a['lcp']*0.10) or b['cls']>0.10 or b['cls']>a['cls']+0.02
+            or 'h1' not in a or 'h1' not in b or 'hero' not in a or 'hero' not in b
+            or a['h1']!=b['h1'] or a['hero']!=b['hero']
+            or (a.get('popupOpened') and not b.get('popupOpened'))
+            or (a.get('calendarOpened') and not b.get('calendarOpened'))):
+            raise ValueError('planned-qa-performance-or-interaction-failed')
+    return {'contract':'mad4b.public-critical-css.planned-evidence-review.v1',
+        'status':'structurally_reviewed_not_certified','host':capture['host'],'path':route['path'],
+        'language':lang,'object_id':route['id'],'viewport_plan_digest':expected['digest'],
+        'breakpoint_digest':expected['breakpoint_digest'],'viewports':widths,
+        'css_sha':row['source_sha'],'critical_sha':row['critical_sha'],
+        'elementor_doc_fingerprint':row['dom_sha'],'performance_certified':False,'publish_allowed':False}
+
 def prepare_public_critical_directories(root):
     # The worker runs with systemd UMask=0077. mkdir(mode=0755)
     # therefore creates root-only 0700 directories unless chmod is

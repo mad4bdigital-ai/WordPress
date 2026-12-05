@@ -1,0 +1,13 @@
+[Unit]
+Description=Poll verified Tours.dev company release receipts for HTML cache epoch changes
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=15s
+RandomizedDelaySec=2s
+AccuracySec=2s
+Persistent=true
+Unit=mad4b-company-release-html-epoch-reconcile.service
+
+[Install]
+WantedBy=timers.target

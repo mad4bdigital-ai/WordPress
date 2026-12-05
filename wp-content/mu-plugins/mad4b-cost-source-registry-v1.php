@@ -10,12 +10,51 @@ final class MAD4B_Cost_Source_Registry_V1 {
  const BASIS=['per_person','per_person_night','per_room_night','per_cabin_night','per_guide_day','per_vehicle','per_trip','per_group','per_day','per_item','per_stay','per_person_trip','per_cabin_trip'];
  static function manageable():bool {return current_user_can('manage_options')&&current_user_can('commerce_manage_pricing');}
  static function validKey($v):bool {return is_string($v)&&preg_match('/^[a-zA-Z0-9_:-]{1,100}$/D',$v)===1;}
+ static function validFieldPath($v):bool {if(!is_string($v)||strlen($v)>120)return false;foreach(explode('.',$v) as $part)if(!self::validKey($part))return false;return true;}
+ static function basisDefinitions():array {
+  $base=array_combine(self::BASIS,self::BASIS);
+  $registered=apply_filters('mad4b/cost_source/basis_definitions',$base);
+  if(!is_array($registered))return $base;$out=[];
+  foreach($registered as $key=>$label){if(self::validKey($key)&&is_string($label)&&strlen($label)<=100)$out[$key]=$label;}
+  return $out?:$base;
+ }
+ static function schema(string $kind,string $slug):array|WP_Error {
+  if(!class_exists('MAD4B_Field_Mapping_Discovery_V1',false))return new WP_Error('cost_field_discovery_unavailable');
+  return MAD4B_Field_Mapping_Discovery_V1::discover($kind,$slug);
+ }
+ static function validate_field_map(string $kind,string $slug,array $map,string $fingerprint):array|WP_Error {
+  $schema=self::schema($kind,$slug);if(is_wp_error($schema))return $schema;
+  if(!hash_equals((string)$schema['schema_fingerprint'],$fingerprint))return new WP_Error('cost_schema_changed_refresh_mapping');
+  $blocking=array_values(array_diff((array)($schema['incomplete_reasons']??[]),['nested_field_definition_incomplete']));
+  if($blocking)return new WP_Error('cost_schema_discovery_incomplete',implode(',',$blocking));
+  $out=[];$requirements=['amount'=>'number','currency'=>'choice_or_scalar','unit'=>'choice_or_scalar','cost_role'=>'choice_or_scalar','document_ref'=>'choice_or_scalar','document_sha256'=>'choice_or_scalar','document_signature'=>'choice_or_scalar','document_key_id'=>'choice_or_scalar','supplier_ref'=>'choice_or_scalar','valid_from'=>'date','valid_to'=>'date','service_date'=>'date'];
+  foreach($requirements as $semantic=>$expected){
+   $path=$map[$semantic]??'';
+   // Persisted mappings contain the normalized descriptor; editor submissions
+   // contain a path string. Always rediscover the descriptor from the live schema.
+   if(is_array($path))$path=$path['path']??'';
+   if($path==='')continue;
+   if(!self::validFieldPath($path))return new WP_Error('cost_field_mapping_invalid');
+   $field=MAD4B_Field_Mapping_Discovery_V1::field($schema,$path);
+   if(!$field||empty($field['selectable'])||empty($field['independent_storage']))return new WP_Error('cost_field_not_selectable');
+   $actual=$field['kind']??'scalar';
+   if(($expected==='number'&&$actual!=='number')||($expected==='choice_or_scalar'&&!in_array($actual,['choice','scalar'],true))||($expected==='date'&&$actual!=='date'))return new WP_Error('cost_field_type_mismatch_'.$semantic);
+   $out[$semantic]=['path'=>$field['path'],'field_id'=>(int)$field['field_id'],'field_type'=>$field['field_type'],'source'=>$field['source'],'storage'=>$field['storage']];
+  }
+  if(empty($out['amount']))return new WP_Error('cost_amount_field_required');
+  return ['field_map'=>$out,'schema_fingerprint'=>$fingerprint,'schema_contract'=>$schema['contract']];
+ }
  static function eligible(string $kind,string $slug):bool {
   if($kind==='post_type'){
    $o=get_post_type_object($slug);
    return $o&&$o->show_ui&&!in_array($slug,['attachment','shop_order','shop_order_refund','shop_coupon','tour_orders','tour_bookings','revision','user_request'],true);
   }
   if($kind==='taxonomy'){$o=get_taxonomy($slug);return $o&&$o->show_ui;}
+  if($kind==='cct'){
+   if(!class_exists('MAD4B_Field_Mapping_Discovery_V1',false))return false;
+   $contexts=MAD4B_Field_Mapping_Discovery_V1::contexts();
+   return isset($contexts['cct:'.$slug])&&($contexts['cct:'.$slug]['provider']??'')==='jetengine_cct';
+  }
   return false;
  }
  static function validate(array $in):array|WP_Error {
@@ -25,28 +64,39 @@ final class MAD4B_Cost_Source_Registry_V1 {
   $currency=$in['currency']??'';$basis=$in['basis']??'';
   $currencyField=$in['currency_field']??'';$basisField=$in['basis_field']??'';
   if(!self::validKey($amount)||!is_string($relation)||($relation!==''&&!self::validKey($relation))||
-   ($kind==='taxonomy'&&$relation!=='')||
+   ($kind==='taxonomy'&&$relation!=='')||($kind==='cct'&&((int)($in['relation_id']??0)<1||$relation!==''))||
    !is_string($currencyField)||($currencyField!==''&&!self::validKey($currencyField))||
    !is_string($basisField)||($basisField!==''&&!self::validKey($basisField))||
-   !in_array($currency,['USD','EGP','EUR','GBP'],true)||!in_array($basis,self::BASIS,true))
+   (!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency))||!array_key_exists($basis,self::basisDefinitions()))
    return new WP_Error('cost_source_mapping_invalid');
   $provider=$in['source_provider']??'';
   if(!in_array($provider,['','company_hotel_sheet'],true)||
-   ($provider==='company_hotel_sheet'&&($kind!=='post_type'||$slug!=='property-rates'||$amount!=='base_amount'||$relation!==''||
-   $currencyField!=='currency'||$basisField!=='prop_price_unit'||!empty($in['relation_id'])||!empty($in['repeater_field']))))
+   ($provider==='company_hotel_sheet'&&($kind!=='post_type'||$slug!=='property-rates'||$relation!==''||
+   !empty($in['relation_id'])||!empty($in['repeater_field'])||
+   (empty($in['field_map'])&&($amount!=='base_amount'||$currencyField!=='currency'||$basisField!=='prop_price_unit')))))
    return new WP_Error('cost_source_provider_mapping_invalid');
   // Only numeric cost references; never return arbitrary meta, secrets, callbacks or SQL.
   $base=['kind'=>$kind,'slug'=>$slug,'amount_field'=>$amount,'relation_field'=>$relation,
    'currency'=>$currency,'basis'=>$basis,'currency_field'=>$currencyField,'basis_field'=>$basisField,'role'=>'unverified_cost_reference','source_provider'=>$provider];
+  if(array_key_exists('field_map',$in)||array_key_exists('schema_fingerprint',$in)){
+   if(!is_array($in['field_map']??null)||!is_string($in['schema_fingerprint']??null))return new WP_Error('cost_field_map_contract_invalid');
+   $mapped=self::validate_field_map($kind,$slug,$in['field_map'],$in['schema_fingerprint']);
+   if(is_wp_error($mapped))return $mapped;
+   $base=array_merge($base,$mapped);
+   $base['amount_field']=$mapped['field_map']['amount']['path'];
+   $base['currency_field']=$mapped['field_map']['currency']['path']??$currencyField;
+   $base['basis_field']=$mapped['field_map']['unit']['path']??$basisField;
+  }
   if(!class_exists('MAD4B_Cost_Component_Rules_V1'))return $base;
   $extra=MAD4B_Cost_Component_Rules_V1::normalize($in,$base);
   return is_wp_error($extra)?$extra:array_merge($base,$extra);
  }
  static function mappingKey(array $v):string {
   $key=$v['kind'].':'.$v['slug'].':'.$v['amount_field'];
-  if(!empty($v['relation_id'])||!empty($v['repeater_field'])||!empty($v['component_key'])||!empty($v['relation_field']))
-   $key.=':'.substr(hash('sha256',implode('|',[$v['relation_id']??0,$v['relation_direction']??'children',
-     $v['repeater_field']??'',$v['component_key']??'',$v['relation_field']??''])),0,20);
+  if(!empty($v['relation_id'])||!empty($v['repeater_field'])||!empty($v['component_key'])||!empty($v['relation_field'])||!empty($v['field_map']))
+   $key.=':'.substr(hash('sha256',wp_json_encode([$v['relation_id']??0,$v['relation_direction']??'children',
+     $v['repeater_field']??'',$v['component_key']??'',$v['relation_field']??'',
+     $v['field_map']??[],$v['schema_fingerprint']??''])),0,20);
   return $key;
  }
  static function mappings():array {
@@ -67,6 +117,30 @@ final class MAD4B_Cost_Source_Registry_V1 {
   if(!is_string($raw)&&!is_int($raw)&&!is_float($raw))return null;
   $s=(string)$raw;
   return preg_match('/^[0-9]{1,10}(?:\.[0-9]{1,4})?$/D',$s)&&(float)$s>0?$s:null;
+ }
+ private static function cctRecord(string $slug,int $id,array $mapping):?array {
+  if(!current_user_can('commerce_manage_pricing'))return null;
+  $class='Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+  if(!class_exists($class,false))return null;
+  try{
+   $module=$class::instance();$manager=is_object($module)?($module->manager??null):null;
+   if(!is_object($manager)||get_class($manager)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Manager'||!is_callable([$manager,'get_content_types']))return null;
+   $factory=$manager->get_content_types($slug);
+   if(!is_object($factory)||get_class($factory)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Factory'||
+      ($factory->args['slug']??null)!==$slug||!is_callable([$factory,'get_fields_list']))return null;
+   $db=$factory->db??null;
+   if(!is_object($db)||get_class($db)!=='Jet_Engine\\Modules\\Custom_Content_Types\\DB'||!is_callable([$db,'query']))return null;
+   $rows=$db->query([['field'=>'_ID','operator'=>'=','value'=>$id,'type'=>'integer']],1,0,[]);
+   if(!is_array($rows)||count($rows)!==1)return null;
+   $record=reset($rows);$record=is_object($record)?get_object_vars($record):$record;
+   if(!is_array($record)||(int)($record['_ID']??0)!==$id)return null;
+   $schema=self::schema('cct',$slug);if(is_wp_error($schema)||empty($schema['enumeration_complete']))return null;
+   foreach(['amount','currency','unit','cost_role'] as $semantic){
+    $path=$mapping['field_map'][$semantic]['path']??null;
+    if($path!==null&&(!is_string($path)||strpos($path,'.')!==false||!array_key_exists($path,$record)))return null;
+   }
+   return $record;
+  }catch(Throwable $e){return null;}
  }
  static function rows(int $id,string $type):array {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$id))return [];
@@ -99,16 +173,26 @@ final class MAD4B_Cost_Source_Registry_V1 {
    foreach(array_slice($ids,0,50) as $raw){
     if(!is_scalar($raw)||!preg_match('/^[1-9][0-9]*$/D',(string)$raw))continue;
     $sid=(int)$raw;if(isset($seen[$sid]))continue;$seen[$sid]=true;
-    if($kind==='taxonomy'){
+    if($kind==='cct'){
+     $record=self::cctRecord($slug,$sid,$m);
+     if(!$record){
+      $out[]=['component'=>$slug.' #'.$sid,'source'=>'registry:'.$key,'status'=>'missing',
+       'value'=>['entity_kind'=>'cct','entity_type'=>$slug,'entity_id'=>$sid,'amount'=>null,'currency'=>null,'basis'=>null,
+        'mapping'=>$m,'issue'=>'cct_row_unavailable','cost_role_classification'=>'unverified',
+        'commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false]];
+      continue;
+     }
+     $read=static fn($field)=>$record[$field]??null;$label=$slug.' #'.$sid;$url=null;
+    }elseif($kind==='taxonomy'){
      $term=get_term($sid,$slug);
      if(!$term||is_wp_error($term)||!current_user_can('edit_term',$sid))continue;
      $read=static fn($field)=>get_term_meta($sid,$field,true);$label=$term->name;
      $url=get_edit_term_link($sid,$slug);
-    }else{
+    }elseif($kind==='post_type'){
      if(get_post_type($sid)!==$slug||!current_user_can('edit_post',$sid))continue;
      $read=static fn($field)=>get_post_meta($sid,$field,true);$label=get_the_title($sid);
      $url=get_edit_post_link($sid,'raw');
-    }
+    }else continue;
     $m=array_merge(['repeater_field'=>'','row_key_field'=>''],$m);
     $values=class_exists('MAD4B_Cost_Component_Rules_V1')?MAD4B_Cost_Component_Rules_V1::values(
       $m['repeater_field']!==''?$read($m['repeater_field']):null,$m,$read):
@@ -121,13 +205,25 @@ final class MAD4B_Cost_Source_Registry_V1 {
     foreach($values as $v){
      $amount=self::amount($v['amount']);
      if(is_array($sourceAdmission)&&empty($sourceAdmission['qualified']))$amount=null;
-     $currency=in_array($v['currency'],['USD','EGP','EUR','GBP'],true)?$v['currency']:null;
-     $basis=in_array($v['basis'],self::BASIS,true)?$v['basis']:null;
+     $currency=is_string($v['currency']??null)&&preg_match('/^[A-Z]{3}$/D',strtoupper(trim($v['currency'])))?strtoupper(trim($v['currency'])):null;
+     $basis=is_string($v['basis']??null)&&array_key_exists($v['basis'],self::basisDefinitions())?$v['basis']:null;
+     $qualification=['contract'=>'mad4b.cost-source-value-qualification.v1','value_validated'=>false,'qualified'=>false,'admission_state'=>'unavailable','reason'=>'qualification_service_unavailable','commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false];
+     $evidence=['contract'=>'mad4b.cost-source-evidence-binding.v1','evidence_bound'=>false,'evidence_verified'=>false,'authority_verified'=>false,'qualified'=>false,'admission_state'=>'not_configured','reason'=>'supplier_evidence_not_mapped','commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false];
+     if(class_exists('MAD4B_Cost_Source_Qualification_V1',false)&&$amount!==null&&$currency!==null&&$basis!==null){
+      $qualification=MAD4B_Cost_Source_Qualification_V1::evaluate($m+['mapping_key'=>$key],[
+       'entity_id'=>$sid,'owner_id'=>$id,'owner_type'=>$type,'row_key'=>$v['row_key'],'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role'=>$v['cost_role']??null]);
+      $evidence=MAD4B_Cost_Source_Qualification_V1::verifyEvidence($m+['mapping_key'=>$key],[
+       'entity_id'=>$sid,'owner_id'=>$id,'owner_type'=>$type,'row_key'=>$v['row_key'],'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role'=>$v['cost_role']??null,
+       'document_ref'=>$v['document_ref']??null,'document_sha256'=>$v['document_sha256']??null,'document_signature'=>$v['document_signature']??null,'document_key_id'=>$v['document_key_id']??null,
+       'supplier_ref'=>$v['supplier_ref']??null,'valid_from'=>$v['valid_from']??null,'valid_to'=>$v['valid_to']??null,
+       'service_date'=>$v['service_date']??null],$qualification);
+     }
      $out[]=['component'=>wp_strip_all_tags($label).' · '.$m['amount_field'].($v['row_key']!==null?' · '.$v['row_key']:''),
       'source'=>'registry:'.$key,'status'=>$amount===null||$currency===null||$basis===null?'missing':'reverify',
       'value'=>['entity_kind'=>$kind,'entity_type'=>$slug,'entity_id'=>$sid,'row_key'=>$v['row_key'],
-       'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'mapping'=>$m,'issue'=>$sourceAdmission!==null&&!$sourceAdmission['qualified']?($sourceAdmission['reason']??'source_admission_failed'):($v['issue']??null),
-       'source_admission'=>$sourceAdmission,'native_edit_url'=>$url?:null,'commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false]];
+       'amount'=>$amount,'currency'=>$currency,'basis'=>$basis,'cost_role_raw'=>$v['cost_role']??null,
+       'cost_role_classification'=>'unverified','mapping'=>$m,'issue'=>$sourceAdmission!==null&&!$sourceAdmission['qualified']?($sourceAdmission['reason']??'source_admission_failed'):($v['issue']??null),
+       'source_admission'=>$sourceAdmission,'qualification'=>$qualification,'evidence'=>$evidence,'native_edit_url'=>$url?:null,'commercially_authorized'=>false,'cost_receipt_qualified'=>false,'included_in_commercial_total'=>false]];
      if(count($out)>=100){
       $out[]=['component'=>'Registry candidate limit','source'=>'registry:'.$key,'status'=>'missing','value'=>['issue'=>'partial_candidate_set','amount'=>null,'currency'=>null,'basis'=>null,'mapping'=>$m,'entity_id'=>0,'entity_type'=>$slug,'entity_kind'=>$kind]];
       return $out;
@@ -142,9 +238,14 @@ final class MAD4B_Cost_Source_Registry_V1 {
  static function save():void {
   if(!self::manageable())wp_die('Registry configuration denied','Denied',['response'=>403]);
   check_admin_referer('mad4b_cost_source_registry');
-  $raw=[];foreach(['kind','slug','amount_field','relation_field','currency','basis','currency_field','basis_field','relation_id','relation_direction','repeater_field','row_key_field','component_key','component_role','selection_mode','inclusion','quantity_source','fixed_quantity','priority','weight','source_provider'] as $k){
+  $raw=[];foreach(['kind','slug','amount_field','relation_field','currency','basis','currency_field','basis_field','relation_id','relation_direction','repeater_field','row_key_field','component_key','component_role','selection_mode','inclusion','quantity_source','fixed_quantity','priority','weight','source_provider','schema_fingerprint'] as $k){
    $v=$_POST[$k]??null;if($v===null)continue;if(!is_string($v))wp_die('Invalid mapping');
    $raw[$k]=wp_unslash($v);
+  }
+  if(isset($_POST['field_map'])){
+   if(!is_array($_POST['field_map']))wp_die('Invalid field mapping');$fm=[];
+   foreach(['amount','currency','unit','cost_role','document_ref','document_sha256','document_signature','document_key_id','supplier_ref','valid_from','valid_to','service_date'] as $semantic){$value=$_POST['field_map'][$semantic]??'';if(!is_string($value))wp_die('Invalid field mapping');$fm[$semantic]=wp_unslash($value);}
+   $raw['field_map']=$fm;$raw['amount_field']=$fm['amount'];
   }
   $v=self::validate($raw);if(is_wp_error($v))wp_die(esc_html($v->get_error_code()));
   global $wpdb;$lock='mad4b_cost_source_registry_'.get_current_blog_id();
@@ -165,31 +266,64 @@ final class MAD4B_Cost_Source_Registry_V1 {
  }
  static function page():void {
   if(!self::manageable())wp_die('Registry configuration denied');
-  echo '<div class="wrap"><h1>Cost Source Registry</h1><p>Map existing numeric source fields; references only. Registered sources never authorize supplier cost, publishing or payment. Existing native providers remain authoritative.</p>';
-  echo '<p>Post types: own cost or explicit related post IDs in a product meta field. Taxonomies: terms actually assigned to the product; no arbitrary cross-product discovery.</p>';
+  echo '<div class="wrap"><h1>Cost Source Registry</h1><p>Map discovered source fields and private supplier evidence references. Mapping and document integrity do not grant commercial admission; a verified supplier assignment, document-authority provider and signed supplier cost receipt are separate requirements. Existing native providers remain authoritative.</p>';
+  if(class_exists('MAD4B_Supplier_Document_Trust_Registry_V1',false)){
+   $trust=MAD4B_Supplier_Document_Trust_Registry_V1::status();
+   echo '<div class="notice '.(!empty($trust['production_supplier_keys_configured'])?'notice-success':'notice-warning').' inline"><p><strong>Supplier Signing-Key Trust Registry:</strong> '.(int)$trust['active_keys'].' active keys, '.(int)$trust['revoked_keys'].' revoked. '.(!empty($trust['production_supplier_keys_configured'])?'Tenant-local public keys registered; private keys are not stored here.':'No supplier keys enrolled. Complete proof-of-possession and out-of-band issuer review before enabling document authenticity.').'</p></div>';
+  }
+  if(function_exists('has_filter')&&has_filter('mad4b/cost-source-evidence/resolve-document-signing-key')===false)
+   echo '<div class="notice notice-warning inline"><p><strong>Supplier Document Authenticity:</strong> No trusted supplier signing-key resolver is registered. Detached signatures remain unverified until a tenant-bound trust provider is installed.</p></div>';
+  if(class_exists('MAD4B_Private_Supplier_Evidence_Vault_V1',false)){
+   $vault=MAD4B_Private_Supplier_Evidence_Vault_V1::status();
+   echo '<div class="notice '.(!empty($vault['ready'])?'notice-success':'notice-warning').' inline"><p><strong>Private Supplier Evidence Vault:</strong> '.(!empty($vault['ready'])?'Configured and ready':'Not ready — provision a durable private root outside the webroot and a dedicated HMAC key in wp-config.php').'. Public Media Library fallback is disabled.</p></div>';
+  }else echo '<div class="notice notice-warning inline"><p>Private Supplier Evidence Vault owner service is unavailable; supplier document admission is blocked.</p></div>';
+  echo '<p>Post types and CCT rows are resolved through registered native sources and explicit JetEngine Relations. Taxonomies are limited to terms actually assigned to the product. CCT rows remain cost references and cannot authorize commercial totals or checkout.</p>';
   self::renderMappings();self::renderForm();echo '</div>';
  }
  static function renderMappings():void {
   if(!self::manageable())return;
-  echo '<table class="widefat striped"><thead><tr><th>Kind / source</th><th>Amount field</th><th>Relation / repeater</th><th>Currency / basis</th><th>Component policy</th></tr></thead><tbody>';
-  foreach(self::mappings() as $m)echo '<tr><td>'.esc_html($m['kind'].':'.$m['slug']).'</td><td>'.esc_html($m['amount_field'].(!empty($m['source_provider'])?' · '.$m['source_provider']:'' )).'</td><td>'.esc_html(($m['relation_id']??0)?('Relation #'.$m['relation_id'].' '.$m['relation_direction'].($m['repeater_field']?' / '.$m['repeater_field']:'')):($m['relation_field']?:($m['repeater_field']??'')?:'Native assignment / own record')).'</td><td>'.esc_html($m['currency'].' / '.$m['basis']).'</td><td>'.esc_html(($m['component_key']??'').' / '.($m['selection_mode']??'manual').' / Priority '.($m['priority']??100).' / Weight '.($m['weight']??100)).'</td></tr>';
+  echo '<table class="widefat striped"><thead><tr><th>Kind / source</th><th>Amount field</th><th>Relation / repeater</th><th>Currency / basis</th><th>Supplier evidence mapping</th><th>Component policy</th></tr></thead><tbody>';
+  foreach(self::mappings() as $m){$fm=$m['field_map']??[];$evidenceFields=[];foreach(['document_ref','document_sha256','document_signature','document_key_id','supplier_ref','valid_from','valid_to'] as $semantic)if(!empty($fm[$semantic]['path']))$evidenceFields[]=$semantic.':'.$fm[$semantic]['path'];
+   echo '<tr><td>'.esc_html($m['kind'].':'.$m['slug']).'</td><td>'.esc_html($m['amount_field'].(!empty($m['source_provider'])?' · '.$m['source_provider']:'' )).'</td><td>'.esc_html(($m['relation_id']??0)?('Relation #'.$m['relation_id'].' '.$m['relation_direction'].($m['repeater_field']?' / '.$m['repeater_field']:'')):($m['relation_field']?:($m['repeater_field']??'')?:'Native assignment / own record')).'</td><td>'.esc_html($m['currency'].' / '.$m['basis']).'</td><td>'.esc_html($evidenceFields?implode(' · ',$evidenceFields):'Not mapped').'</td><td>'.esc_html(($m['component_key']??'').' / '.($m['selection_mode']??'manual').' / Priority '.($m['priority']??100).' / Weight '.($m['weight']??100)).'</td></tr>';
+  }
   echo '</tbody></table>';
+ }
+ static function render_field_options(array $schema,string $filter):void {
+  foreach($schema['fields'] as $field){
+   if(empty($field['selectable'])||empty($field['independent_storage']))continue;$kind=$field['kind']??'scalar';
+   if(($filter==='number'&&$kind!=='number')||($filter==='attachment_ref'&&!in_array($kind,['number','media'],true))||($filter==='date'&&$kind!=='date')||($filter==='choice'&&!in_array($kind,['choice','scalar'],true)))continue;
+   echo '<option value="'.esc_attr($field['path']).'">'.esc_html($field['path'].' · '.$field['field_type'].' · '.$field['source']).'</option>';
+  }
  }
  static function renderForm():void {
   if(!self::manageable())return;
+  if(!class_exists('MAD4B_Field_Mapping_Discovery_V1',false)){
+   echo '<div class="notice notice-warning inline"><p>MAD4B Platform field discovery service is unavailable. Activate the MAD4B Platform owner plugin to discover declared WordPress / JetEngine fields. Existing mappings remain readable; new schema-backed mappings are paused.</p></div>';
+   return;
+  }
   echo '<h3>Add / update / remove mapping</h3><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   $return=$_GET['page']??self::PAGE;
   echo '<input type="hidden" name="return_page" value="'.esc_attr(is_string($return)?$return:self::PAGE).'">';
   wp_nonce_field('mad4b_cost_source_registry');
-  echo '<input type="hidden" name="action" value="mad4b_cost_source_registry_save"><p><label>Source kind <select name="kind"><option value="post_type">Post type</option><option value="taxonomy">Taxonomy</option></select></label></p>';
-  echo '<p><label>Registered slug <input name="slug" required list="mad4b-cost-source-slugs"></label><datalist id="mad4b-cost-source-slugs">';
-  foreach(get_post_types(['show_ui'=>true],'names') as $slug)if(self::eligible('post_type',$slug))echo '<option value="'.esc_attr($slug).'">Post type</option>';
-  foreach(get_taxonomies(['show_ui'=>true],'names') as $slug)echo '<option value="'.esc_attr($slug).'">Taxonomy</option>';
-  echo '</datalist></p><p><label>Numeric cost meta field <input required name="amount_field"></label></p><p><label>Related post IDs meta field (optional, post type only) <input name="relation_field"></label></p><p><label>Source currency <select name="currency">';
-  foreach(['USD','EGP','EUR','GBP'] as $cur)echo '<option>'.esc_html($cur).'</option>';
-  echo '</select></label> <label>Cost basis <select name="basis">';
-  foreach(self::BASIS as $basis)echo '<option>'.esc_html($basis).'</option>';
-  echo '</select></label></p><p><label>Currency meta field (optional) <input name="currency_field"></label></p><p><label>Cost basis meta field (optional) <input name="basis_field"></label></p>';
+  $selectedKind=isset($_GET['source_kind'])&&is_string($_GET['source_kind'])?sanitize_key($_GET['source_kind']):'post_type';
+  $selectedSlug=isset($_GET['source_slug'])&&is_string($_GET['source_slug'])?sanitize_key($_GET['source_slug']):'';
+  echo '<input type="hidden" name="action" value="mad4b_cost_source_registry_save"><p><label>Source kind <select id="mad4b-cost-kind" name="kind"><option value="post_type"'.selected('post_type',$selectedKind,false).'>Post type</option><option value="taxonomy"'.selected('taxonomy',$selectedKind,false).'>Taxonomy</option><option value="cct"'.selected('cct',$selectedKind,false).'>JetEngine CCT</option></select></label></p>';
+  echo '<p><label>Registered slug <select id="mad4b-cost-slug" name="slug">';
+  $contexts=MAD4B_Field_Mapping_Discovery_V1::contexts();foreach($contexts as $context)if($context['kind']===$selectedKind)echo '<option value="'.esc_attr($context['slug']).'"'.selected($context['slug'],$selectedSlug,false).'>'.esc_html($context['label'].' ('.$context['slug'].')').'</option>';
+  echo '</select></label> <button type="button" class="button" id="mad4b-cost-discover">Discover fields</button></p>';
+  echo '<script>(function(){var b=document.getElementById("mad4b-cost-discover");if(!b)return;b.addEventListener("click",function(){var q=new URLSearchParams({page:"'.esc_js(self::PAGE). '",source_kind:document.getElementById("mad4b-cost-kind").value,source_slug:document.getElementById("mad4b-cost-slug").value});window.location.href="'.esc_js(admin_url('admin.php')).'?"+q.toString();});})();</script>';
+  $schema=$selectedSlug?self::schema($selectedKind,$selectedSlug):new WP_Error('source_context_not_selected');
+  if(!is_wp_error($schema)){
+   echo '<input type="hidden" name="schema_fingerprint" value="'.esc_attr($schema['schema_fingerprint']).'">';
+   echo '<p><label>Cost Amount Field <select required name="field_map[amount]">';self::render_field_options($schema,'number');echo '</select></label></p>';
+   foreach(['currency'=>'Currency Field','unit'=>'Cost Unit Field','cost_role'=>'Cost Role Field','document_ref'=>'Private Supplier Evidence Reference','document_sha256'=>'Supplier Document SHA-256','document_signature'=>'Supplier Detached Signature (Base64)','document_key_id'=>'Supplier Signing Key ID','supplier_ref'=>'Supplier Identity','valid_from'=>'Evidence Valid From','valid_to'=>'Evidence Valid To','service_date'=>'Source Service Date'] as $semantic=>$label){
+    $filter=$semantic==='document_ref'?'choice':(in_array($semantic,['valid_from','valid_to','service_date'],true)?'date':'choice');
+    echo '<p><label>'.esc_html($label).' <select name="field_map['.esc_attr($semantic).']"><option value="">Not mapped</option>';self::render_field_options($schema,$filter);echo '</select></label></p>';
+   }
+  }else echo '<p>Select a source context and discover its declared fields before saving a mapping.</p>';
+  echo '<p><label>Related post IDs meta field (optional, post type only) <input name="relation_field"></label></p><p><label>Fallback currency <input name="currency" value="USD" maxlength="3" pattern="[A-Z]{3}" required></label> <label>Fallback cost basis <select name="basis">';
+  foreach(self::basisDefinitions() as $basis=>$label)echo '<option value="'.esc_attr($basis).'">'.esc_html($label).'</option>';
+  echo '</select></label></p>';
   echo '<p><label>Native source provider <select name="source_provider"><option value="">Generic reference</option><option value="company_hotel_sheet">Company hotel sheet — verified cost value only</option></select></label></p>';
   echo '<h4>Relation &amp; repeater</h4><p><label>JetEngine Relation ID <input type="number" name="relation_id" min="0" value="0" list="mad4b-cost-relations"></label> <label>Direction <select name="relation_direction"><option value="children">Parent → children</option><option value="parents">Child → parents</option></select></label></p>';
   echo '<datalist id="mad4b-cost-relations">';

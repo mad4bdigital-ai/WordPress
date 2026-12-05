@@ -1,0 +1,10 @@
+{
+  "contract": "mad4b.adaptive-document-pagination-review.v1",
+  "path": "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-presentation-discovery.php",
+  "previous_blob_sha1": "7bc78d26f619d8b84a6ca5ca419f840bb2ec65e8",
+  "candidate_blob_sha1": "7b164ab5a8e8d678cd1af2fbb870122f3c6c7498",
+  "review": "Group by document identity, reject duplicate metadata/non-monotonic pages and database errors before committing scan evidence.",
+  "regression": "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
+  "live_source_reverified": false,
+  "production_authorized": false
+}

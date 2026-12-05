@@ -124,6 +124,16 @@ require(deep_write_projection, "'live_truth_unavailable'", "deep Write projectio
 if "MAD4B_SCP_Staging_Write_Authority::status()" in deep_write_projection:
     raise SystemExit("deep Write projection may not downgrade to persisted authority when Live Truth is unavailable")
 
+# Per-Ability evidence is diagnostic only. Preserve the independent global
+# admission gate and do not infer execution authority from an observed grant.
+observation = projection.split("public static function write_ability_grant_observation(", 1)[1].split("public static function candidate_binding_bound_ready(", 1)[0]
+for marker in ("'authorizing' => false", "'mutation_performed' => false", "'exact_grant_observed' => null", "'ability_grant_conflict'"):
+    require(observation, marker, "non-authorizing per-Ability observation")
+require(write_authority_source, "MAD4B_SCP_Truth_Projection::write_ability_grant_observation( $plan, $ability_name )", "canonical observation source")
+authorization = read("includes/class-mad4b-scp-authorization.php")
+require(authorization, "'ability_grant_observation' =>", "blocked mutation diagnostic")
+require(authorization, "( $current_write['ready'] ?? null ) !== true", "independent mutation readiness guard")
+
 # 0c. Session-safe identity truth remains strict and deferred readiness stays tri-state.
 for marker in (
     "public static function session_connection_identity( array $fact )",

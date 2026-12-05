@@ -13,7 +13,7 @@ $enqueue=static function($target)use($wpdb,$journal){
     return $r;
 };
 $replay=static function($target)use($wpdb,$journal,$p2){
-    if(!\LiteSpeed\Object_Cache::cls()->usable())return 'backend_unavailable';
+    if(!fixture_native_cache_usable())return 'backend_unavailable';
     $row=$wpdb->get_row($wpdb->prepare("SELECT state,receipt FROM $journal WHERE target=%s",$target),ARRAY_A);
     if(!$row)throw new RuntimeException('journal target missing');
     if($row['state']==='confirmed')return 'confirmed';

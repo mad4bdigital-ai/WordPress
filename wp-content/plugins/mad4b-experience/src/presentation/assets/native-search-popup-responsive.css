@@ -1,0 +1,55 @@
+/* Native Elementor popup + Jet AJAX Search. No document or widget IDs. */
+@supports selector(:has(*)) {
+ @media (max-width:1024px) {
+  .elementor-popup-modal .dialog-widget-content:has(.elementor-widget-jet-ajax-search) {
+   max-width:92vw!important;
+   box-sizing:border-box;
+  }
+  .elementor-popup-modal .dialog-widget-content:has(.elementor-widget-jet-ajax-search) .dialog-message {
+   max-width:100%!important;
+   box-sizing:border-box;
+  }
+ }
+ @media (max-width:767px) {
+  .elementor-popup-modal:has(.dialog-widget-content .elementor-widget-jet-ajax-search) {
+   padding:12px!important;
+   box-sizing:border-box;
+  }
+  .elementor-popup-modal .dialog-widget-content:has(.elementor-widget-jet-ajax-search) {
+   width:calc(100vw - 24px)!important;
+   max-width:640px!important;
+   max-height:calc(100vh - 24px)!important;
+   max-height:calc(100dvh - 24px)!important;
+  }
+  .elementor-popup-modal .dialog-message:has(.elementor-widget-jet-ajax-search) {
+   width:100%!important;
+   max-width:100%!important;
+   max-height:calc(100vh - 24px)!important;
+   max-height:calc(100dvh - 24px)!important;
+   height:auto!important;
+   overflow-x:hidden!important;
+   overflow-y:auto!important;
+  }
+  .elementor-popup-modal .dialog-message :is(.elementor,.e-con,.e-con-inner):has(.elementor-widget-jet-ajax-search),
+  .elementor-popup-modal .dialog-message .elementor-widget-jet-ajax-search {
+   min-width:0!important;
+   max-width:100%!important;
+   box-sizing:border-box;
+  }
+  .elementor-popup-modal .dialog-message .elementor-widget-jet-ajax-search .jet-ajax-search__results-area {
+   position:relative!important;
+   top:auto!important;
+   left:auto!important;
+   right:auto!important;
+   width:100%!important;
+   max-width:100%!important;
+   margin-top:8px;
+   box-sizing:border-box;
+  }
+  .elementor-popup-modal .dialog-message .elementor-widget-jet-ajax-search .jet-ajax-search__results-slide {
+   max-height: min(38vh,320px)!important;
+   max-height: min(38dvh,320px)!important;
+   overflow-y:auto;
+  }
+ }
+}

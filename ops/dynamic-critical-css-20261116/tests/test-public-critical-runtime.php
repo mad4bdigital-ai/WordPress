@@ -36,7 +36,32 @@ class MAD4B_Public_Critical_CSS_Coverage_V1 {
  public static function authorized(){return true;}
  public static function allowed_path($path){return $path==='/contact-us/';}
 }
-require '/tmp/mad4b-public-css-runtime-lint-20261117.php';
+class FixtureElementor {public static $instance;}
+class FixturePoint {
+ public function __construct(private int $value,private string $direction='max'){}
+ public function get_value(){return $this->value;}
+ public function get_direction(){return $this->direction;}
+}
+function wp_json_encode($value){return json_encode($value);}
+function fixture_breakpoints($mobile,$tablet=1024){
+ FixtureElementor::$instance=(object)['breakpoints'=>new class($mobile,$tablet){
+  public function __construct(private int $mobile,private int $tablet){}
+  public function get_active_breakpoints(){return ['mobile'=>new FixturePoint($this->mobile),'tablet'=>new FixturePoint($this->tablet)];}
+ }];
+}
+class_alias('FixtureElementor','Elementor\Plugin');
+fixture_breakpoints(767);
+$root=dirname(__DIR__,3);
+require $root.'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php';
+$runtime=$root.'/wp-content/mu-plugins/422-mad4b-public-critical-css-runtime.php';
+require $runtime;
+if (in_array('--emit-boundary-markup',$_SERVER['argv']??[],true)) {
+ $method=new ReflectionMethod(MAD4B_Public_Critical_CSS_Runtime_V1::class,'single_markup');
+ $result=[];
+ foreach ([599,680,767,810,1100] as $cap) $result[$cap]=$method->invoke(null,'.fixture{display:block}','https://fixture.invalid/full.css','<link rel="stylesheet" href="https://fixture.invalid/full.css">',$cap);
+ echo json_encode($result);exit;
+}
+
 $_SERVER['MAD4B_TRUSTED_DEVICE_CLASS']='mobile';
 $_SERVER['REQUEST_METHOD']='GET';
 $_SERVER['REQUEST_URI']='/contact-us/';
@@ -52,7 +77,7 @@ $cert=[
  'contract'=>'mad4b.public-critical-css.route-certificate.v1','status'=>'certified',
  'host'=>'tours.dev.mad4b.com','path'=>'/contact-us/','language'=>'en',
  'type'=>'page','object_id'=>69520,'market_country'=>'static','currency'=>'USD',
- 'css_epoch'=>129,'runtime_sha'=>hash_file('sha256','/tmp/mad4b-public-css-runtime-lint-20261117.php'),
+ 'css_epoch'=>129,'runtime_sha'=>hash_file('sha256',$runtime),
  'critical_cap_px'=>767,'native_mobile_breakpoint'=>767,
  'css_file'=>$fname,'css_sha'=>hash('sha256',$source),
  'critical_file'=>$cs.'.css','critical_sha'=>$cs,'critical_bytes'=>strlen($critical),
@@ -90,7 +115,7 @@ check('full verified route rewrites exactly once',
  str_contains(MAD4B_Public_Critical_CSS_Runtime_V1::transform($html),'id="mad4b-public-critical-css-v1"'));
 $done=MAD4B_Public_Critical_CSS_Runtime_V1::transform($html);
 check('original CSS render blocking at 768px',
- str_contains($done,'media="(min-width:768px)"'));
+ str_contains($done,'media="not all and (max-width:767px)"'));
 check('critical stylesheet only below 768px',
  str_contains($done,'media="(max-width:767px)"'));
 check('original complete CSS fallback present',
@@ -127,7 +152,7 @@ $cert['runtime_sha']=hash('sha256','outdated-runtime');
 file_put_contents($path,json_encode($cert));
 check('stale PHP transformer version cannot inherit older browser evidence',
  MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
-$cert['runtime_sha']=hash_file('sha256','/tmp/mad4b-public-css-runtime-lint-20261117.php');
+$cert['runtime_sha']=hash_file('sha256',$runtime);
 file_put_contents($path,json_encode($cert));
 $GLOBALS['meta'][69520]['_mad4b_ccss_route_generation_v1']=3;
 check('same CSS with modified content invalidates old LCP proof',
@@ -153,4 +178,37 @@ check('verified trusted country and currency admit market-dependent listing',
 $GLOBALS['marketCountry']='FR';
 check('same currency but different country rejects German listing proof',
  MAD4B_Public_Critical_CSS_Runtime_V1::transform($dynamic)===$dynamic);
-echo "PASS 24/24 public Critical CSS content-addressed runtime safety tests\n";
+fixture_breakpoints(810);
+check('changed native mobile breakpoint denies old certificate',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+FixtureElementor::$instance=null;
+check('missing native breakpoint manager retains full CSS',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+fixture_breakpoints(767);
+$done=MAD4B_Public_Critical_CSS_Runtime_V1::transform($html);
+check('restored native edge admits exact original certificate',$done!==$html);
+fixture_breakpoints(767,1100);
+check('responsive drift before readback restores native HTML',MAD4B_Public_Critical_CSS_Runtime_V1::readback($done)===$html);
+fixture_breakpoints(767);
+$done=MAD4B_Public_Critical_CSS_Runtime_V1::transform($html);
+check('stable responsive plan retains transformed output',MAD4B_Public_Critical_CSS_Runtime_V1::readback($done)===$done && $done!==$html);
+$renderer=new ReflectionMethod(MAD4B_Public_Critical_CSS_Runtime_V1::class,'single_markup');
+$validator=new ReflectionMethod(MAD4B_Public_Critical_CSS_Runtime_V1::class,'single_markup_complete');
+foreach ([599,680,810,1100] as $cap) {
+ $markup=$renderer->invoke(null,$critical,'https://tours.dev.mad4b.com/wp-content/litespeed/css/'.$fname,'<link rel="stylesheet" href="original.css">',$cap);
+ check('render and validate custom cap '.$cap,$validator->invoke(null,$markup,$cap) && str_contains($markup,'media="not all and (max-width:'.$cap.'px)"'));
+}
+check('unsupported cap cannot render',$renderer->invoke(null,$critical,'https://fixture.invalid/a.css','<link>',479)===null);
+$markup=$renderer->invoke(null,$critical,'https://fixture.invalid/a.css','<link>',810);
+check('wrong cap cannot validate markup',$validator->invoke(null,$markup,767)===false);
+$done=MAD4B_Public_Critical_CSS_Runtime_V1::transform($html);
+$damaged=str_replace('media="not all and (max-width:767px)"','media="(min-width:900px)"',$done)."<span data-example='media=\"not all and (max-width:767px)\"'></span>";
+check('unrelated media text cannot qualify damaged stylesheet',MAD4B_Public_Critical_CSS_Runtime_V1::readback($damaged)===$html);
+$done=MAD4B_Public_Critical_CSS_Runtime_V1::transform($html);
+$damaged=str_replace('id="mad4b-public-css-rest-v1"','id="removed-rest"',$done);
+check('missing full stylesheet restores original HTML',MAD4B_Public_Critical_CSS_Runtime_V1::readback($damaged)===$html);
+fixture_breakpoints(810);
+$review=$cert;$review['contract']='mad4b.public-critical-css.route-candidate-review.v1';$review['status']='reviewed_not_certified';$review['critical_cap_px']=810;$review['native_mobile_breakpoint']=810;
+file_put_contents($path,json_encode($review));
+check('custom reviewed candidate never activates runtime',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+fixture_breakpoints(767);file_put_contents($path,json_encode($review));
+check('review contract rejected even on legacy breakpoint',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+echo "PASS 40/40 public Critical CSS content-addressed runtime safety tests\n";

@@ -111,3 +111,43 @@ $duplicate=$evidence;$duplicate['source']['references'][]=$duplicate['source']['
 $r=MAD4B_SCP_Elementor_Adapter::correlate_reference_candidates($duplicate,['query:16'=>['state'=>'unique_semantic_candidate','target_candidate_id'=>'83']]);
 if ($r['items'][0]['state']!=='ambiguous_reference_path') throw new RuntimeException('source duplicate');
 echo 'PASS ambiguous source reference path'.PHP_EOL;
+
+$optionRef=static fn($id,$name,$type,$state='definition_matched')=>['family'=>'options_page','local_id'=>$id,'path'=>['title','tag_settings','option_field'],'field_name'=>$name,'field_type'=>$type,'field_state'=>$state,'storage_mode_candidate'=>'options_default'];
+$optionMatches=['options_page:7'=>['state'=>'unique_semantic_candidate','target_candidate_id'=>'19']];
+$optionEvidence=['source'=>['references'=>[$optionRef('7','phone','text')]],'target'=>['references'=>[$optionRef('19','phone','text')]]];
+$check('option page and field candidate aligned',$optionEvidence,$optionMatches,'semantic_candidate_aligned');
+$changed=$optionEvidence;$changed['target']['references'][0]=$optionRef('19','fax','text');
+$check('option field name differs on matching page',$changed,$optionMatches,'option_field_name_differs');
+$changed['target']['references'][0]=$optionRef('19','phone','number');
+$check('option field type differs on matching page',$changed,$optionMatches,'option_field_type_differs');
+$changed['target']['references'][0]=$optionRef('19','phone',null,'unresolved');
+$check('unresolved target field not aligned',$changed,$optionMatches,'option_field_identity_unresolved');
+$changed=$optionEvidence;unset($changed['source']['references'][0]['field_state']);
+$check('older page-only evidence not treated as field match',$changed,$optionMatches,'option_field_identity_unresolved');
+$changed=$optionEvidence;$changed['target']['references'][0]=$optionRef('20','phone','text');
+$check('field match cannot replace page semantic identity',$changed,$optionMatches,'semantic_candidate_differs');
+$r=MAD4B_SCP_Elementor_Adapter::correlate_reference_candidates($optionEvidence,$optionMatches);
+if(($r['items'][0]['field_comparison']['state']??null)!=='definition_candidate_aligned'||($r['items'][0]['field_comparison']['storage_verified']??true)!==false)throw new RuntimeException('option field diagnostics');
+echo 'PASS field comparison retains storage uncertainty'.PHP_EOL;
+
+foreach(['options_default','options_separate_prefixed','options_separate_unprefixed'] as $mode){
+ $pair=$optionEvidence;
+ $pair['source']['references'][0]['storage_mode_candidate']=$mode;
+ $pair['target']['references'][0]['storage_mode_candidate']=$mode;
+ $check('same saved storage mode '.$mode,$pair,$optionMatches,'semantic_candidate_aligned');
+ $r=MAD4B_SCP_Elementor_Adapter::correlate_reference_candidates($pair,$optionMatches);
+ if(($r['items'][0]['field_comparison']['storage_comparison']['state']??null)!=='configuration_candidate_aligned'||$r['items'][0]['field_comparison']['storage_verified']!==false)throw new RuntimeException('storage observation is advisory');
+}
+$pair=$optionEvidence;
+$pair['target']['references'][0]['storage_mode_candidate']='options_separate_prefixed';
+$check('grouped and separate modes differ',$pair,$optionMatches,'option_storage_configuration_differs');
+$pair['source']['references'][0]['storage_mode_candidate']='options_separate_unprefixed';
+$check('separate prefix configuration differs',$pair,$optionMatches,'option_storage_configuration_differs');
+foreach(['unresolved','external',null,[]] as $mode){
+ $pair=$optionEvidence;$pair['target']['references'][0]['storage_mode_candidate']=$mode;
+ $check('unknown storage configuration remains unresolved',$pair,$optionMatches,'option_storage_configuration_unresolved');
+}
+$pair=$optionEvidence;unset($pair['source']['references'][0]['storage_mode_candidate']);
+$check('historical field-only evidence requires storage review',$pair,$optionMatches,'option_storage_configuration_unresolved');
+$pair['target']['references'][0]['field_type']='number';
+$check('field type mismatch remains primary',$pair,$optionMatches,'option_field_type_differs');

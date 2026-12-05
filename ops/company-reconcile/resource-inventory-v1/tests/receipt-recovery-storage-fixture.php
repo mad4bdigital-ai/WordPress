@@ -339,6 +339,12 @@ function recovery_phase($phase){
       $env.' independent user storage snapshot records missing accounts without authorization');
    try{$reviewUser->invoke(null,['user_roles'=>'fixture_user_roles'],[910001,910001]);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
    catch(RuntimeException $e){ck($e->getMessage()==='USER_AUTHORITY_SCOPE_NOT_QUALIFIED',$env.' duplicate account scope rejected');}
+   $viewUser=new ReflectionMethod(MAD4B_Original313_Dedicated_Session_Review_V1::class,'compare_user_view');
+   $userView=$viewUser->invoke(null,$userObservation,[910001,910002]);
+   ck($userView['changed_user_count']===0&&!$userView['role_view_matched']
+      &&$userView['state']==='USER_RUNTIME_VIEW_MISMATCH_HOLD'&&!$userView['authorizing'],
+      $env.' missing user runtime view matches absence but missing role storage holds');
+
 
    ck($expanded['linked_observation_state']==='LINKED_DEPENDENCIES_INCOMPLETE'
       &&count($expanded['linked_issues'])===3&&!$expanded['authority_verified']&&!$expanded['write_transaction_bound'],

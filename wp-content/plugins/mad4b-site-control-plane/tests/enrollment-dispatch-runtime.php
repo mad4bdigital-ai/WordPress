@@ -16,7 +16,7 @@ function current_user_can( $capability ) { return 'manage_options' === (string) 
 function get_current_user_id() { return 7; }
 function get_option( $name, $default = false ) {
     // Missing managed-Skills lock is an empty observation, not an authorization.
-    if ( 'mad4b_scp_remote_skills_reconciliation_lock_v1' === (string) $name ) return array();
+    if ( 'mad4b_scp_remote_skills_reconciliation_lock_v1' === (string) $name ) return $GLOBALS['fixture_lock'] ?? $default;
     return $default;
 }
 
@@ -253,6 +253,17 @@ final class MAD4B_SCP_Execution_Fence {
 
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-enrollment-dispatch.php';
 
+$lease_read=new ReflectionMethod(MAD4B_SCP_Enrollment_Dispatch::class,'live_managed_skills_preflight');
+if(PHP_VERSION_ID<80100)$lease_read->setAccessible(true);
+foreach([false, ['owner'=>'fixture','expires_at_epoch'=>time()-5],
+ ['owner'=>'fixture','expires_at_epoch'=>time()+600], ['owner'=>'fixture','expires_at_epoch'=>'corrupt']] as $lock){
+ $GLOBALS['fixture_lock']=$lock;
+ $result=$lease_read->invoke(null);
+ $expected=$lock!==false&&($lock['expires_at_epoch']==='corrupt'||$lock['expires_at_epoch']>time());
+ mad4b_assert(in_array('managed_skills_operation_in_progress',$result['blockers'],true)===$expected,'native lease projection must distinguish idle, expired, active and invalid');
+ mad4b_assert($GLOBALS['fixture_lock']===$lock&&!$result['mutation_performed']&&!$result['authorization_performed'],'preflight is read-only');
+}
+unset($GLOBALS['fixture_lock']);
 $discover = MAD4B_SCP_Enrollment_Dispatch::discover( array() );
 mad4b_assert( 1 === (int) $discover['count'], 'dispatcher discovery must expose only operator-role non-human Staging operations' );
 mad4b_assert( isset( $discover['operations']['managed_skills_reconciliation'] ), 'managed Skills reconciliation was not discoverable' );

@@ -285,7 +285,10 @@ def verify_provider_payload(
             evidence["catalog_sha256"] !=
                 plan["capability_acceptance"]["catalog_sha256"],
             "CAPABILITY_ACCEPTANCE_EVIDENCE_BINDING_INVALID")
-    observed = dt.datetime.fromisoformat(evidence["observed_at"])
+    try:
+        observed = dt.datetime.fromisoformat(evidence["observed_at"])
+    except (TypeError, ValueError) as exc:
+        raise AcceptanceDenied("CAPABILITY_ACCEPTANCE_EVIDENCE_TIME_INVALID") from exc
     deny_if(observed.tzinfo is None or observed < postimage_verified_at or
             observed > dt.datetime.now(dt.timezone.utc) +
                        dt.timedelta(seconds=60),
@@ -333,7 +336,10 @@ def verify_evidence(plan: dict, policy: dict, receipts: Path,
     deny_if(config is None or not isinstance(apply_nonce, str) or
             NONCE.fullmatch(apply_nonce) is None,
             "CAPABILITY_ACCEPTANCE_NOT_ENROLLED")
-    start = dt.datetime.fromisoformat(postimage_verified_at)
+    try:
+        start = dt.datetime.fromisoformat(postimage_verified_at)
+    except (TypeError, ValueError) as exc:
+        raise AcceptanceDenied("CAPABILITY_ACCEPTANCE_POSTIMAGE_TIME_INVALID") from exc
     deny_if(start.tzinfo is None, "CAPABILITY_ACCEPTANCE_POSTIMAGE_TIME_INVALID")
     by_provider: dict[str, list[dict]] = {}
     for item in checks:

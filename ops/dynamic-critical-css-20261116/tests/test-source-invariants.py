@@ -49,11 +49,17 @@ checks=[
  ('source preload is mobile-scoped, not tablet-wide',
   'preloadMedia' in (p.parents[1]/'wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php').read_text()
   and "ADAPTIVE_MAX?' media=" in vfy),
- ('pinned SHA matches source renderer staging exact',
-  hashlib.sha256((p.parents[1]/'wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php').read_bytes()).hexdigest() in run),
+ ('historical deployed renderer pin remains exact while local candidate stays unreleased',
+  '75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794' in run
+  and hashlib.sha256(__import__('subprocess').check_output([
+   'git','show','6c9832e9a95c8b6fd8751a2eabf70e23616f4567:wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php'],
+   cwd=p.parents[1])).hexdigest()=='75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794'
+  and hashlib.sha256((p.parents[1]/'wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php').read_bytes()).hexdigest()!='75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794'
+  and '56ba73d4d377908f6e5e898cf0987bbef392f494ae73570b8e12910d96d0b6c6' in
+   (p/'renderer-identity-review-20261204.md').read_text()),
  ('last-moment publisher refuses CPU-contested QA', 'HOLD_HIGH_VPS_LOAD_AT_PUBLISH' in pub and 'os.getloadavg()[0]' in pub),
  ('public v1 CSS assets explicitly ignore restrictive umask',
-  'os.fchmod(stream.fileno(),0o644)' in pub and 'GENERATED_PUBLIC_ASSET_NOT_READABLE' in pub),
+  'stage_file(destination.parent, payload, 0o644)' in pub and 'stat.S_IROTH' in pub),
  ('Wayfatours successful v1 publication refreshes only its home cache',
   'wayfa-home-cache-refresh.py' in run and 'wayfa_home_firstpaint_epoch' in
   (p/'wayfa-home-cache-refresh.py').read_text()),

@@ -60,26 +60,56 @@ def resources(a,b,keys):
             'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
             'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if 'kind' in keys else None,
             'semantic_equivalence_verified':False,'mutation_eligible':False}
+def field_path_inventory_valid(fields):
+    # The native reader uses JSON Pointer escaping for each path segment.
+    # A nested descriptor requires every ancestor to be a repeater.
+    if not isinstance(fields, dict):
+        return False
+    for path, field_type in fields.items():
+        if not isinstance(path, str) or not isinstance(field_type, str) or not field_type:
+            return False
+        parts = path.split('/')
+        if any(not part or re.search(r'~(?![01])', part) for part in parts):
+            return False
+        if any(fields.get('/'.join(parts[:i])) != 'repeater' for i in range(1, len(parts))):
+            return False
+    return True
+
 def field_type_drift(source, target):
     changes = []
+    unresolved = []
     compared = 0
     unavailable = 0
-    for identity in sorted(source.keys() & target.keys()):
-        left, right = source[identity], target[identity]
-        if len(left) != 1 or len(right) != 1:
-            unavailable += 1
+    for identity in sorted(source.keys() | target.keys()):
+        left, right = source.get(identity), target.get(identity)
+        matched = left is not None and right is not None
+        problems = []
+        for side, rows in (('source',left),('target',right)):
+            if rows is None:
+                continue
+            if len(rows) != 1:
+                reason = 'ambiguous_definition'
+            else:
+                fields = rows[0].get('field_types')
+                reason = ('field_inventory_unobserved' if fields is None else
+                          'field_inventory_invalid' if not field_path_inventory_valid(fields) else None)
+            if reason:
+                problems.append({'identity':identity[0],'side':side,'reason':reason})
+        if problems:
+            unresolved.extend(problems)
+            if matched:
+                unavailable += 1
             continue
-        a, b = left[0].get('field_types'), right[0].get('field_types')
-        if not isinstance(a, dict) or not isinstance(b, dict):
-            unavailable += 1
+        if not matched:
             continue
+        a, b = left[0]['field_types'], right[0]['field_types']
         compared += 1
         for name in sorted(a.keys() | b.keys()):
             if a.get(name) != b.get(name):
                 changes.append({'definition': identity[0], 'field': name,
                                 'source_type': a.get(name), 'target_type': b.get(name)})
     return {'matched_definitions_compared': compared, 'matched_definitions_unresolved': unavailable,
-            'differences': changes, 'mutation_eligible': False}
+            'differences': changes, 'unresolved_definitions': unresolved, 'mutation_eligible': False}
 
 def schema_review(differences, policy):
     """Only field descriptors were observed. Local values and overrides are unknown."""
@@ -252,6 +282,8 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
     if source.get('origin')!='https://tours.dev.mad4b.com' or source.get('enrolled') is not True or target.get('enrolled') is not True or target.get('site_uuid')!=expected_uuid or target.get('origin')!=expected_origin or target.get('environment')!=expected_environment or not isinstance(expected_environment,str) or not expected_environment or expected_uuid==source.get('site_uuid'):raise ValueError('TARGET_OR_SOURCE_IDENTITY_MISMATCH')
     observations={}
+    from native_inventory_dependencies import review as dependency_review
+    observations['native_dependency_projection']=dependency_review(source,target)
     for k in ('plugins','post_types','taxonomies','definition_tables','wpml_translation_policy','selected_definition_options'):
         observations[k]=compare_map(source[k],target[k])
     for k in ('languages','registered_widgets','definition_option_names'):
@@ -340,6 +372,28 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
                 'unresolved_tag_count':sum(r['elementor_bindings'].get('unresolved_tag_count',0) for r in bound),
                 'semantic_binding_verified':False,'mutation_eligible':False}
     observations['elementor_bindings']={'source':elementor_evidence(source),'target':elementor_evidence(target)}
+    # This is an advisory review of the VPS native inventory, not a new
+    # provider request. Keep persistent gaps visible without forcing loops.
+    field_review_items=[]
+    configured_checks={name for names in policy['stages'].values() for name in names}
+    review_scopes=[]
+    for family, owners in (('post_type',('post_taxonomy_schema','tenant_field_mapping')),
+                           ('content_type',('post_taxonomy_schema','tenant_field_mapping')),
+                           ('options_page',('tenant_field_mapping','jetengine_queries_options'))):
+        review_scopes.append((family,observations['jet_definition_families'].get(family,{}),owners))
+    review_scopes.extend([
+        ('taxonomy',observations['jet_definitions'].get('jet_taxonomies',{}),('post_taxonomy_schema','tenant_field_mapping')),
+        ('jet_meta_boxes',observations.get('jet_meta_boxes',{}),('tenant_field_mapping',)),
+        ('fluent_form_definitions',observations.get('fluent_form_definitions',{}),('fluent_form_definitions',))])
+    for family, review, owners in review_scopes:
+        for item in review.get('meta_field_types',{}).get('unresolved_definitions',[]):
+            field_review_items.append({**item,'family':family,
+                'policy_checks':[owner for owner in owners if owner in configured_checks],
+                'mutation_eligible':False})
+    field_review_items.sort(key=lambda r:(r['family'],r['identity'],r['side'],r['reason']))
+    observations['field_inventory_reinspection']={
+        'items':field_review_items,'scope':'matched_native_definition_field_maps',
+        'automatic_dispatch':False,'authorizing':False}
     observations['definition_reconciliation_review']=definition_review_candidates(source,target,policy)
     observations['database_schema_review']=table_schema_review(source,target,policy)
     # Existing policy is authoritative for scope; missing adapters are explicit.
@@ -365,13 +419,33 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
     definition_kinds={
         'post_taxonomy_schema':('post_type','content_type'),
         'tenant_field_mapping':('post_type','options_page','relation','content_type'),
-        'jetengine_queries_options':('query','options_page','relation'),
+        'jetengine_queries_options':('query','glossary','options_page','relation'),
     }
+    mapping['jetengine_queries_options'].append('jet_option_reference_inputs')
     for check in definition_kinds:
         mapping[check].append('jet_definition_families')
     for row in checks:
         row['observation_keys']=mapping.get(row['check'],[])
     def observation(inventory, field, check):
+        if field == 'jet_option_reference_inputs':
+            # Consumer option references change independently of provider rows.
+            # Preserve missing versus observed empty inventories and duplicate
+            # definitions; do not include unrelated field or presentation data.
+            families=inventory.get('jet_definition_families')
+            definitions=inventory.get('jet_definitions')
+            def consumers(rows,key):
+                if not isinstance(rows,list):return None
+                return sorted([{'identity':r.get(key),'option_sources':r.get('option_sources')}
+                               if isinstance(r,dict) else None for r in rows],key=digest)
+            return {'families':{k:consumers(families.get(k),'identity')
+                                for k in ('post_type','options_page','content_type')}
+                    if isinstance(families,dict) else None,
+                    'taxonomies':consumers(definitions.get('jet_taxonomies'),'slug')
+                    if isinstance(definitions,dict) else None,
+                    'meta_boxes':sorted([{'identity':r.get('identity'),'option_sources':r.get('option_sources'),
+                                           'coverage':r.get('coverage')} if isinstance(r,dict) else None
+                                          for r in inventory['jet_meta_boxes']],key=digest)
+                    if isinstance(inventory.get('jet_meta_boxes'),list) else None}
         if field == 'jet_definition_families':
             value=inventory.get(field)
             if not isinstance(value,dict):return None

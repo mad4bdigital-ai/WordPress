@@ -26,4 +26,19 @@ $p=$c::preview($e,$items,$idx);
 cec_check($p['observed_query_ids']===array('1','2','4','5'),'owner match plus broad predicate and transitive dependencies');
 cec_check($p['configured_cached_query_ids']===array('1','2','5'),'cached candidates only');
 cec_check(!$p['commit_verified']&&!$p['coverage_complete']&&!$p['authorizing'],'observation never confirms commit or authorizes invalidation');
+$meta=$c::object_cache_preview($e);
+cec_check($meta['object_key_candidates']===[['group'=>'post_meta','key'=>'21','scope'=>'native_metadata_object']],'post meta object candidate');
+$term=$c::observe('updated_term_meta',[10,21,'rows'],['owner_slug'=>'fixture']);
+cec_check($c::object_cache_preview($term)['object_key_candidates']===[['group'=>'term_meta','key'=>'21','scope'=>'native_metadata_object']],'term and post identity separated');
+foreach(['added_option','updated_option','deleted_option'] as $hook){
+    $opt=$c::observe($hook,['fixture_option','secret value','other secret']);
+    $p=$c::object_cache_preview($opt);
+    cec_check($opt['kind']==='option'&&$opt['key']==='fixture_option'&&!str_contains(serialize($opt),'secret'),'option event identity only '.$hook);
+    cec_check(array_column($p['object_key_candidates'],'key')===['alloptions','notoptions','fixture_option'],'option bucket and individual candidates '.$hook);
+    cec_check(!$p['coverage_complete']&&!$p['commit_verified']&&!$p['authorizing']&&!$p['mutation_performed'],'option evidence only '.$hook);
+}
+cec_check(is_wp_error($c::observe('updated_option',[''])),'missing option name refused');
+cec_check($c::object_cache_preview($x)['object_key_candidates']===[],'CCT event does not fabricate a native object cache key');
+cec_check($c::object_cache_preview($r)['object_key_candidates']===[],'relation event does not fabricate a native object cache key');
+cec_check($c::object_cache_preview(['kind'=>'option','key'=>'fixture_option'])['object_key_candidates']===[],'unnormalized event rejected');
 echo 'EVENT_CONTRACT=PASS'.PHP_EOL;

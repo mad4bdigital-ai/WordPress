@@ -1191,14 +1191,39 @@ final class MAD4B_SCP_Host_Bridge {
 		return 1 === preg_match( '/^[a-f0-9]{64}$/D', $fp ) ? $fp : '';
 	}
 
-	private static function target_identity() {
+	/**
+	 * Container-aware physical target identity for the enrolled Host signer.
+	 * The PHP-visible ABSPATH may be /var/www/html while the Host Runner's
+	 * canonical root is the bind-mount source on the host. This separate method
+	 * uses only the server-owned Host root constant; all other Host Bridge
+	 * consumers retain the original ABSPATH fingerprint.
+	 */
+	public static function target_fingerprint_enrolled_host_readonly() {
+		$target = self::target_identity( true );
+		if ( is_wp_error( $target ) || ! is_array( $target ) ) return '';
+		$fp = (string) ( $target['target_fingerprint'] ?? '' );
+		return 1 === preg_match( '/^[a-f0-9]{64}$/D', $fp ) ? $fp : '';
+	}
+
+	private static function target_identity( $use_enrolled_host_root = false ) {
 		if ( ! class_exists( 'MAD4B_SCP_Site_Profile' ) ) return new WP_Error( 'mad4b_host_site_profile_unavailable', 'Site Profile is unavailable.' );
 		$site_uuid = strtolower( trim( (string) MAD4B_SCP_Site_Profile::site_uuid() ) );
 		if ( 1 !== preg_match( '/^[a-f0-9-]{36}$/', $site_uuid ) ) return new WP_Error( 'mad4b_host_site_identity_invalid', 'Site identity is invalid.' );
 		$environment = class_exists( 'MAD4B_SCP_Environment' ) ? MAD4B_SCP_Environment::effective() : ( function_exists( 'wp_get_environment_type' ) ? sanitize_key( (string) wp_get_environment_type() ) : 'unknown' );
-		$root = defined( 'ABSPATH' ) ? realpath( ABSPATH ) : false;
-		if ( false === $root ) return new WP_Error( 'mad4b_host_wordpress_root_unavailable', 'WordPress root is unavailable.' );
-		$wp_config = self::wordpress_config_path( $root );
+		$runtime_root = defined( 'ABSPATH' ) ? realpath( ABSPATH ) : false;
+		if ( false === $runtime_root ) return new WP_Error( 'mad4b_host_wordpress_root_unavailable', 'WordPress root is unavailable.' );
+		$root = $runtime_root;
+		if ( $use_enrolled_host_root ) {
+			$host_root = defined( 'MAD4B_SCP_HOST_WORDPRESS_ROOT' ) ? trim( (string) constant( 'MAD4B_SCP_HOST_WORDPRESS_ROOT' ) ) : '';
+			$parts = '' !== $host_root ? explode( '/', trim( $host_root, '/' ) ) : array();
+			if ( '' === $host_root || '/' !== substr( $host_root, 0, 1 )
+				|| 1 !== preg_match( '#^/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+$#D', $host_root )
+				|| in_array( '.', $parts, true ) || in_array( '..', $parts, true ) ) {
+				return new WP_Error( 'mad4b_host_enrolled_root_invalid', 'Enrolled Host WordPress root mapping is unavailable or invalid.' );
+			}
+			$root = rtrim( $host_root, '/' );
+		}
+		$wp_config = self::wordpress_config_path( $runtime_root );
 		if ( is_wp_error( $wp_config ) ) return $wp_config;
 		$wp_config_sha256 = hash_file( 'sha256', $wp_config );
 		if ( ! is_string( $wp_config_sha256 ) || 1 !== preg_match( '/^[a-f0-9]{64}$/', $wp_config_sha256 ) ) {

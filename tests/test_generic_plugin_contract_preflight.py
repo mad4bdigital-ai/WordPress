@@ -73,6 +73,21 @@ class GenericContractTests(GenericSourceReviewTests):
         self.assertNotIn("versioned_component_candidate",row["atomic_source_scope"])
         self.assertFalse(row["execution_authorized"])
 
+    def test_package_target_review_is_exact_and_non_authorizing(self):
+        def make(company="sample-company",env="staging",observation=None,commit=None):
+            return contract_preflight(self.repo,"sample-plugin",commit or self.commit,None,company+":"+env,UUID,observation if observation is not None else dest(company,env))["package_target_review"]
+        original=make();self.assertEqual(original,make())
+        self.assertFalse(original["authorizing"]);self.assertFalse(original["execution_authorized"])
+        for changed in (make(company="other-company"),make(env="production"),make(observation={"state":"NO_UNIQUE_VERIFIED_INSTALL_DESTINATION"})):
+            self.assertNotEqual(original["review_sha256"],changed["review_sha256"])
+        altered=dest();altered["destination"]["binding_fingerprint"]="c"*64
+        self.assertNotEqual(original["review_sha256"],make(observation=altered)["review_sha256"])
+        altered=dest();altered["destination"]["canonical_origin"]="https://other.example.test"
+        self.assertNotEqual(original["review_sha256"],make(observation=altered)["review_sha256"])
+        (self.plugin/"part.css").write_text("b{}")
+        self.assertNotEqual(original["review_sha256"],make(commit=self.save())["review_sha256"])
+        self.assertEqual(original,make())
+
     def test_wrong_scope_rejected(self):
         with self.assertRaisesRegex(ContractError,"DESTINATION_SCOPE_MISMATCH"):
             contract_preflight(self.repo,"sample-plugin",self.commit,None,"other-company:staging",UUID,dest())

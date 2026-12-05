@@ -49,8 +49,8 @@ final class MAD4B_SCP_Agent_Registry {
     public static function grants_for_agent( $id ) {
         if ( 7 !== $id ) return array();
         return array(
-            array( 'server_id' => 'mad4b-write', 'effect' => 'allow', 'environment' => 'staging', 'ability_name' => 'mad4b/test-write', 'provider' => 'core' ),
-            array( 'server_id' => 'mad4b-write', 'effect' => 'allow', 'environment' => 'staging', 'ability_name' => 'mad4b/test-second-write', 'provider' => 'core' ),
+            array( 'server_id' => 'mad4b-write', 'effect' => 'allow', 'environment' => 'staging', 'ability_name' => 'mad4b/test-write', 'provider' => 'core', 'resource_schema_version' => 'v1', 'resource_constraints' => ! empty( $GLOBALS['fixture_constrained'] ) ? '{"post_ids":[1]}' : '[]' ),
+            array( 'server_id' => 'mad4b-write', 'effect' => 'allow', 'environment' => 'staging', 'ability_name' => 'mad4b/test-second-write', 'provider' => 'core', 'resource_schema_version' => 'v1', 'resource_constraints' => '[]' ),
         );
     }
 }
@@ -82,7 +82,7 @@ final class MAD4B_SCP_Staging_Write_Candidate_Binding { public static function a
 final class MAD4B_SCP_Staging_Write_Authority {
 	public static $plan; public static $binding; public static $calls = 0; public static $injected_drift = '';
 	public static function reconciliation_plan() { return self::$plan; }
-	public static function write_tools() { return array( 'mad4b/test-write', 'mad4b/test-second-write' ); }
+	public static function write_tools() { if ( ! empty( $GLOBALS['catalog_throws'] ) ) throw new RuntimeException( 'Private catalog path' ); if ( ! empty( $GLOBALS['catalog_duplicate'] ) ) return array( 'mad4b/test-write', 'mad4b/test-write' ); if ( ! empty( $GLOBALS['catalog_invalid'] ) ) return null; return $GLOBALS['fixture_catalog'] ?? array( 'mad4b/test-write', 'mad4b/test-second-write' ); }
 	public static function candidate_binding_status() { return self::$binding; }
 	public static function effective() { return self::$binding['match']; }
 	public static function bind_candidate_identity( $sha, $build, $context ) {
@@ -102,8 +102,9 @@ final class MAD4B_SCP_Staging_Write_Authority {
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-post-update-continuation.php';
 function check( $condition, $message ) { if ( ! $condition ) throw new RuntimeException( $message ); }
 function setup_fixture() {
+	unset( $GLOBALS['fixture_catalog'], $GLOBALS['fixture_constrained'] );
 	$GLOBALS['wpdb']->value = null; unset( $GLOBALS['baseline_option'] ); $GLOBALS['schema_changed'] = false; $GLOBALS['integrity_failed'] = false; $GLOBALS['wpdb']->reject_cas = false; $GLOBALS['actor_revoked'] = false;
-	MAD4B_SCP_Identity_Context::$cron = false; $GLOBALS['risk_changed'] = false; $GLOBALS['descriptor_throws'] = false;
+	MAD4B_SCP_Identity_Context::$cron = false; $GLOBALS['risk_changed'] = false; $GLOBALS['descriptor_throws'] = false; $GLOBALS['presentation_changed'] = false;
 	$GLOBALS['self_claim'] = false; $GLOBALS['self_owner'] = true; $GLOBALS['self_oauth'] = true; $GLOBALS['self_scope'] = true; $GLOBALS['self_client'] = true;
 	MAD4B_SCP_Runtime_Maintenance_Lease::$lost = false; MAD4B_SCP_MCP_Peer_Governance::$tools = 'stable'; MAD4B_SCP_Site_Profile::$environment = 'staging'; MAD4B_SCP_Site_Profile::$revision = 2; MAD4B_SCP_Site_Profile::$uuid = 'site'; MAD4B_SCP_Site_Profile::$environment_authoritative = true; MAD4B_SCP_Site_Profile::$environment_mismatch = false; MAD4B_SCP_Site_Profile::$origin_ok = true; MAD4B_SCP_Site_Profile::$deployment_bound = true; MAD4B_SCP_Audit::$fail_consumption = false; MAD4B_SCP_Skill_Runtime_Certification::$current = true; MAD4B_SCP_Staging_Write_Authority::$injected_drift = '';
 	$plan = array( 'eligible' => true, 'current_ready' => true, 'agent_present' => true, 'read_only' => true, 'agent_public_id' => 'agent', 'write_tool_count' => 2, 'exact_grants_existing' => 2, 'write_inventory_fingerprint' => str_repeat( 'e', 64 ), 'grant_rows_fingerprint' => str_repeat( 'f', 64 ), 'persisted_grant_records_fingerprint' => str_repeat( 'b', 64 ) );
@@ -154,11 +155,11 @@ echo "post-update continuation guards runtime: PASS\n";
 
 // Manual package replacement converges from a previous exact healthy observation.
 class FixtureWriteAbility {
- function get_meta() { if ( ! empty( $GLOBALS['descriptor_throws'] ) ) throw new RuntimeException( 'Private adapter path' ); return array( 'annotations' => array( 'readonly' => false ), 'mcp' => array( 'surface' => 'write', 'mad4b_operation_risk' => ! empty( $GLOBALS['risk_changed'] ) ? 'high_risk_write' : 'bounded_write' ) ); }
+ function get_meta() { if ( ! empty( $GLOBALS['descriptor_throws'] ) ) throw new RuntimeException( 'Private adapter path' ); return array( 'annotations' => array( 'readonly' => false ), 'mcp' => array( 'surface' => 'write', 'label' => ! empty( $GLOBALS['presentation_changed'] ) ? 'New label' : 'Old label', 'description' => ! empty( $GLOBALS['presentation_changed'] ) ? 'New description' : 'Old description', 'mad4b_operation_risk' => ! empty( $GLOBALS['risk_changed'] ) ? 'high_risk_write' : 'bounded_write' ) ); }
  function get_input_schema() { return array( 'type' => 'object', 'additionalProperties' => ! empty( $GLOBALS['schema_changed'] ) ); }
  function get_output_schema() { return array( 'type' => 'object' ); }
 }
-function wp_get_ability( $name ) { return new FixtureWriteAbility(); }
+function wp_get_ability( $name ) { if ( ! empty( $GLOBALS['lookup_throws'] ) ) throw new RuntimeException( 'Private registry path' ); return new FixtureWriteAbility(); }
 foreach ( array( 'healthy', 'schema', 'risk', 'descriptor', 'expired', 'tampered', 'missing', 'integrity', 'production', 'grant', 'actor' ) as $case ) {
  $target = setup_fixture();
  $baseline = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
@@ -186,6 +187,144 @@ foreach ( array( 'healthy', 'schema', 'risk', 'descriptor', 'expired', 'tampered
  check( is_wp_error( MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( 'lease' ) ), 'Observed update permit replayed' );
 }
 echo "Observed manual update convergence guards: PASS\n";
+
+// Presentation-only edits must preserve the exact existing contract digest;
+// unavailable or changed security evidence must still require review.
+$target = setup_fixture();
+$baseline = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
+check( is_array( $baseline ), 'Presentation baseline captured' );
+MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+$GLOBALS['presentation_changed'] = true;
+$before = $GLOBALS['baseline_option'];
+$preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+check( 'AUTO_REBIND' === $preview['disposition'], 'Labels/descriptions alone do not change delegated contract' );
+check( $before === $GLOBALS['baseline_option'] && ! $preview['mutation_performed'], 'Presentation preflight stays read-only' );
+$GLOBALS['descriptor_throws'] = true;
+$preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_evidence_unavailable', $preview['reasons'], true ), 'Unavailable descriptor is distinct from known contract change' );
+$GLOBALS['descriptor_throws'] = false;
+$GLOBALS['risk_changed'] = true;
+$preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_changed', $preview['reasons'], true ), 'Changed security classification requires review' );
+
+
+// Registry and catalog exceptions must not escape the continuation classifier.
+foreach ( array( 'lookup_throws', 'catalog_throws', 'catalog_duplicate', 'catalog_invalid' ) as $failure ) {
+ $target = setup_fixture();
+ check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Registry exception baseline' );
+ MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+ MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+ $before = $GLOBALS['baseline_option'];
+ $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+ $GLOBALS[$failure] = true;
+ try {
+  $preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+  check( 'REVIEW_REQUIRED' === $preview['disposition'] && in_array( 'write_contract_evidence_unavailable', $preview['reasons'], true ), 'Registry failure should report unavailable evidence: ' . $failure );
+  check( $before === $GLOBALS['baseline_option'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls && ! $preview['mutation_performed'], 'Registry failure must not mutate authority' );
+ } finally { $GLOBALS[$failure] = false; }
+}
+echo "Authority discovery failure isolation: PASS\n";
+
+// Sealed per-ability evidence distinguishes addition, removal and changed contracts.
+foreach ( array( 'added', 'removed', 'changed', 'reordered', 'legacy', 'unavailable' ) as $case ) {
+ $target = setup_fixture();
+ check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Member baseline: ' . $case );
+ $baseline = $GLOBALS['baseline_option'];
+ check( count( $baseline['write_contract_members'] ) === 2, 'Member evidence missing' );
+ if ( 'legacy' === $case ) {
+  unset( $baseline['write_contract_members'], $baseline['seal'] );
+  $sign = new ReflectionMethod( MAD4B_SCP_Post_Update_Continuation::class, 'baseline_seal' );
+  $sign->setAccessible( true );
+  $baseline['seal'] = $sign->invoke( null, $baseline );
+  $GLOBALS['baseline_option'] = $baseline;
+ }
+ MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+ MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+ if ( 'added' === $case ) $GLOBALS['fixture_catalog'] = array( 'mad4b/test-write', 'mad4b/test-second-write', 'mad4b/new-write' );
+ if ( 'removed' === $case ) $GLOBALS['fixture_catalog'] = array( 'mad4b/test-write' );
+ if ( 'changed' === $case ) $GLOBALS['schema_changed'] = true;
+ if ( 'reordered' === $case ) $GLOBALS['fixture_catalog'] = array( 'mad4b/test-second-write', 'mad4b/test-write' );
+ if ( 'unavailable' === $case ) $GLOBALS['lookup_throws'] = true;
+ try {
+  $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+  $preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+  $delta = $preview['write_contract_delta'];
+  check( false === $delta['authorizing'] && ! $preview['mutation_performed'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Member evidence must not authorize' );
+  check( $baseline === $GLOBALS['baseline_option'], 'Member preview must preserve baseline' );
+  if ( 'added' === $case ) check( array( 'mad4b/new-write' ) === $delta['added'] && 2 === $delta['unchanged_count'], 'Added contract' );
+  if ( 'removed' === $case ) check( array( 'mad4b/test-second-write' ) === $delta['removed'] && 1 === $delta['unchanged_count'], 'Removed contract' );
+  if ( 'changed' === $case ) check( 2 === count( $delta['changed'] ), 'Changed contracts' );
+  if ( 'reordered' === $case ) check( 2 === $delta['unchanged_count'] && empty( $delta['changed'] ), 'Reordered catalog is unchanged' );
+  if ( in_array( $case, array( 'legacy', 'unavailable' ), true ) ) check( 'not_observed' === $delta['state'], 'Unknown member evidence must not imply zero delta' );
+  $expected = in_array( $case, array( 'reordered', 'legacy' ), true ) ? 'AUTO_REBIND' : 'REVIEW_REQUIRED';
+  check( $expected === $preview['disposition'], 'Existing aggregate admission contract changed: ' . $case );
+ } finally { $GLOBALS['lookup_throws'] = false; }
+}
+echo "Dynamic write contract member evidence: PASS\n";
+
+// Worklist is complete-inventory only, and cannot restore or create authority.
+foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'provider', 'incomplete', 'revoked_actor' ) as $case ) {
+ $target = setup_fixture();
+ check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Selective baseline: ' . $case );
+ MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+ MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+ $names = array( 'mad4b/test-write', 'mad4b/test-second-write' );
+ if ( 'added' === $case ) $names[] = 'mad4b/new-write';
+ if ( 'removed' === $case ) array_pop( $names );
+ $GLOBALS['fixture_catalog'] = $names;
+ if ( 'changed' === $case ) $GLOBALS['schema_changed'] = true;
+ if ( 'revoked_actor' === $case ) $GLOBALS['actor_revoked'] = true;
+ $rows = array();
+ foreach ( $names as $name ) $rows[] = array( 'ability' => $name, 'provider' => 'core', 'mounted' => true, 'grant_state' => 'exact_current_environment', 'exact_grant_present' => true );
+ if ( 'added' === $case ) { $rows[2]['grant_state'] = 'missing_exact_grant'; $rows[2]['exact_grant_present'] = false; }
+ if ( 'missing' === $case ) { $rows[0]['grant_state'] = 'missing_exact_grant'; $rows[0]['exact_grant_present'] = false; }
+ if ( 'deny' === $case ) { $rows[0]['grant_state'] = 'explicit_deny'; $rows[0]['exact_grant_present'] = false; }
+ if ( 'provider' === $case ) $rows[0]['provider'] = 'other';
+ if ( 'incomplete' === $case ) array_pop( $rows );
+ MAD4B_SCP_Staging_Write_Authority::$plan['rows'] = $rows;
+ MAD4B_SCP_Staging_Write_Authority::$plan['write_tool_count'] = count( $names );
+ $before = $GLOBALS['baseline_option']; $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+ $preview = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+ $work = $preview['selective_reconciliation_plan'];
+ check( false === $work['authorizing'] && false === $work['automatic_execution_allowed'] && false === $work['mutation_performed'], 'Selective plan never authorizes' );
+ check( $before === $GLOBALS['baseline_option'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Selective plan never mutates' );
+ if ( 'incomplete' === $case ) { check( 'not_observed' === $work['state'] && empty( $work['rows'] ), 'Incomplete discovery must not infer removal' ); continue; }
+ check( 'observed' === $work['state'], 'Selective evidence unavailable: ' . $case );
+ $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'revoked_actor' => 'retain_existing_grant' );
+ check( ! empty( $work['counts'][$expected[$case]] ), 'Selective action: ' . $case );
+ if ( 'revoked_actor' === $case ) check( 'HARD_BLOCK' === $preview['disposition'], 'Shared actor revocation remains blocking' );
+}
+echo "Selective grant reconciliation worklist: PASS\n";
+
+// Executor-facing approval evidence must be live, unconsumed, contract-exact
+// and no broader than the constraints the native grant creator can preserve.
+foreach ( array( 'healthy', 'constrained', 'changed', 'revoked_actor', 'cancelled', 'consumed', 'transport', 'grant_removed', 'grant_changed', 'grant_unknown', 'agent_changed' ) as $case ) {
+ $target = setup_fixture();
+ if ( 'constrained' === $case ) $GLOBALS['fixture_constrained'] = true;
+ check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Reuse baseline: ' . $case );
+ check( is_array( prepare_fixture( $target ) ), 'Reuse permit: ' . $case );
+ restart_fixture( $target );
+ if ( 'changed' === $case ) $GLOBALS['schema_changed'] = true;
+ if ( 'revoked_actor' === $case ) $GLOBALS['actor_revoked'] = true;
+ if ( 'cancelled' === $case ) MAD4B_SCP_Post_Update_Continuation::cancel( 'rollback', $target );
+ if ( 'consumed' === $case ) check( is_array( MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( 'lease' ) ), 'Consume reuse permit' );
+ if ( 'transport' === $case ) MAD4B_SCP_MCP_Peer_Governance::$tools = 'changed';
+ if ( 'grant_removed' === $case ) {
+  MAD4B_SCP_Staging_Write_Authority::$plan['exact_grants_missing_count'] = 1;
+  MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = str_repeat( 'd', 64 );
+ }
+ if ( 'grant_changed' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = str_repeat( 'c', 64 );
+ if ( 'grant_unknown' === $case ) unset( MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] );
+ if ( 'agent_changed' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['agent_public_id'] = 'other';
+ $evidence = MAD4B_SCP_Post_Update_Continuation::approved_grant_baseline();
+ if ( 'healthy' === $case ) check( 2 === count( $evidence['approved_grants'] ?? array() ), 'Unchanged exact reusable evidence' );
+ elseif ( 'constrained' === $case ) check( 1 === count( $evidence['approved_grants'] ?? array() ) && 'mad4b/test-second-write' === $evidence['approved_grants'][0]['ability'], 'Constrained grant cannot be widened' );
+ else check( empty( $evidence['approved_grants'] ), 'Unsafe reuse evidence: ' . $case );
+}
+echo "Native grant reuse evidence guards: PASS\n";
+
+
 
 // Read-only auto-reconciliation preflight is centrally classified and cannot
 // create authority.  Scenario discovery may grow independently, but only an

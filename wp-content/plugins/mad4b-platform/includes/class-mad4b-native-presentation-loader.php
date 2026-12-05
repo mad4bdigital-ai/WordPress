@@ -24,6 +24,173 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         }
         return 'loaded';
     }
+    /** Each module declares every top-level function it owns, not just sentinels. */
+    private static function navigation_modules(): array {
+        return [
+            ['modules/compat/product-navigation.php',
+             ['product_navigation_registry','product_navigation_sections','product_navigation_build_native_node',
+              'product_navigation_canonical_key','product_navigation_native_node'], 'function'],
+            ['modules/presentation/product-navigation-listings.php',
+             ['product_navigation_source','product_navigation_eligible_post_ids','product_navigation_term_args',
+              'product_navigation_term_visible','product_navigation_custom_query_items'], 'function'],
+            ['modules/presentation/product-navigation-tags.php',
+             ['product_navigation_tag_value','product_navigation_tag_markup'], 'function'],
+        ];
+    }
+    /** Read-only evidence for migration; never unregister a competing owner. */
+    public static function navigation_ownership(): array {
+        $rows = [];
+        $root = realpath(dirname(__DIR__));
+        foreach (self::navigation_modules() as [$relative, $symbols]) {
+            $native = realpath($root . '/' . $relative);
+            $present = $owned = 0;
+            $sources = [];
+            foreach ($symbols as $symbol) {
+                $source = function_exists($symbol) ? (new ReflectionFunction($symbol))->getFileName() : false;
+                if (function_exists($symbol)) ++$present;
+                $isNative = $source && $native && realpath($source) === $native;
+                if ($isNative) ++$owned;
+                $sources[$symbol] = ['registered'=>function_exists($symbol), 'native_owner'=>(bool)$isNative,
+                    'source'=>$source ? (str_starts_with($source, ABSPATH) ? substr($source, strlen(ABSPATH)) : basename($source)) : null];
+            }
+            $state = !$present ? 'absent' : ($present !== count($symbols) ? 'partial' :
+                ($owned === $present ? 'native' : ($owned ? 'mixed' : 'external')));
+            $rows[$relative] = ['state'=>$state, 'symbols'=>$sources];
+        }
+        return $rows;
+    }
+    /** Independent compatibility owners, without changing runtime mode or
+     * invoking the ordered MU router. Leave any existing owner untouched. */
+    private static function compatibility_module(string $relative,array $symbols,string $event,bool $filter=false): string {
+        $present=count(array_filter($symbols,'function_exists'));
+        if($present===count($symbols))return 'existing_owner';
+        if($present!==0)return 'partial_existing_owner';
+        if(did_action($event)||($filter&&function_exists('did_filter')&&did_filter($event)))return 'registration_already_completed';
+        $path=dirname(__DIR__).'/'.$relative;
+        if(!is_file($path)||!is_readable($path))return 'file_missing';
+        require_once $path;
+        return count(array_filter($symbols,'function_exists'))===count($symbols)?'loaded':'symbol_missing_after_load';
+    }
+    public static function boot_compatibility_helpers(): void {
+        self::$results['admin_jquery_dependencies']=self::compatibility_module(
+            'modules/services/fix-jquery-ui-core-admin.php',
+            ['tk_fix_jquery_ui_core_admin_enqueue'],'admin_enqueue_scripts');
+        self::$results['term_tree_macros']=function_exists('jet_engine')?self::compatibility_module(
+            'modules/presentation/jetengine-term-tree-macros.php',
+            ['term_tree_get_queried_term','term_tree_get_ancestors','queried_term_parent_id_cb',
+             'queried_term_ancestors_ids_cb','queried_term_ancestors_names_cb','queried_term_root_id_cb'],
+            'jet-engine/listings/macros-list',true):'dependency_missing';
+    }
+    /** Preserve the original JetEngine service callbacks and their timing.
+     * Never replace a loaded owner or register a service after its first use. */
+    public static function boot_compatibility_services(): void {
+        if(!function_exists('jet_engine')){
+            self::$results['jetengine_missing_dependencies']='dependency_missing';
+            self::$results['flight_scope_helper']='dependency_missing';
+            return;
+        }
+        self::$results['jetengine_missing_dependencies']=self::compatibility_module(
+            'modules/services/je-fix-missing-deps.php',
+            ['je_register_missing_blocks_views_handle'],'init');
+        if(did_action('save_post')){
+            self::$results['flight_scope_helper']='registration_already_completed';
+        }else{
+            self::$results['flight_scope_helper']=self::compatibility_module(
+                'modules/services/flight-scope-helper.php',
+                ['tk_flight_scope_normalize_manual_value','tk_flight_scope_maybe_translate_term_id',
+                 'tk_flight_scope_term_is_country','tk_flight_scope_find_country_from_term',
+                 'tk_flight_scope_find_station_country','tk_get_flight_scope'],
+                'jet-engine/elementor-views/dynamic-tags/register');
+        }
+    }
+    /** Tags declare classes inside their registration callbacks. A class
+     * check alone cannot discover a legacy callback waiting on the event. */
+    private static function compatibility_tag(string $relative,string $class,string $event): string {
+        $path=dirname(__DIR__).'/'.$relative;
+        $included=array_filter(array_map('realpath',get_included_files()));
+        $native=realpath($path);
+        $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/'.basename($relative)):false;
+        if(($native&&in_array($native,$included,true))||($legacy&&in_array($legacy,$included,true))||class_exists($class,false))return 'existing_owner';
+        if(did_action($event))return 'registration_already_completed';
+        if(!$native||!is_file($native)||!is_readable($native))return 'file_missing';
+        require_once $native;
+        return 'loaded';
+    }
+    public static function boot_compatibility_tags(): void {
+        $ready=function_exists('jet_engine')&&(defined('ELEMENTOR_VERSION')||class_exists('Elementor\\Core\\DynamicTags\\Tag',false));
+        foreach([
+            'meta_id_label_tag'=>['je-meta-id-label-tag.php','JE_Meta_Id_Label_Tag','jet-engine/elementor-views/dynamic-tags/register'],
+            'query_id_label_tag'=>['je-query-id-label-tag.php','JE_Query_Field_Id_Label_Tag','jet-engine/elementor-views/dynamic-tags/register'],
+            'term_select_label_tag'=>['je-term-select-label-dtag.php','JE_Term_Select_Label_Tag','elementor/dynamic_tags/register'],
+        ] as $key=>[$file,$class,$event]) {
+            self::$results[$key]=$ready?self::compatibility_tag('modules/diagnostics/'.$file,$class,$event):'dependency_missing';
+        }
+        self::$results['wpml_object_id_sanitizer']=defined('ICL_SITEPRESS_VERSION')?self::compatibility_module(
+            'modules/presentation/wpml-object-id-sanitize.php',
+            ['tk_wpml_object_id_pick_first_id','tk_wpml_object_id_sanitize_log'],'wpml_object_id',true):'dependency_missing';
+    }
+    /** The probe is diagnostic opt-in, never an automatic logging switch. */
+    public static function boot_compatibility_diagnostics(): void {
+        $key='elementor_dtag_probe';
+        if (!defined('TK_ELEMENTOR_DTAG_PROBE') || !TK_ELEMENTOR_DTAG_PROBE) {
+            self::$results[$key]='module_disabled'; return;
+        }
+        if (function_exists('tk_elementor_dtag_probe_encode_for_log')) {
+            self::$results[$key]='existing_owner'; return;
+        }
+        if (class_exists('MAD4B_MU_File_Resolver_V1',false)) {
+            self::$results[$key]='legacy_router_present'; return;
+        }
+        if (!(defined('ELEMENTOR_VERSION') || class_exists('Elementor\\Plugin',false))) {
+            self::$results[$key]='dependency_missing'; return;
+        }
+        foreach (['elementor/frontend/widget/before_render','elementor/dynamic_tags/parse','elementor_pro/dynamic_tags/parse'] as $event) {
+            if (did_action($event) || (function_exists('did_filter') && did_filter($event))) {
+                self::$results[$key]='registration_already_completed'; return;
+            }
+        }
+        $path=dirname(__DIR__).'/modules/diagnostics/elementor-dtag-probe.php';
+        $included=array_filter(array_map('realpath',get_included_files()));
+        $native=realpath($path);
+        $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/elementor-dtag-probe.php'):false;
+        if (($native&&in_array($native,$included,true))||($legacy&&in_array($legacy,$included,true))) {
+            self::$results[$key]='included_owner_unavailable'; return;
+        }
+        if (!$native || !is_readable($native)) {self::$results[$key]='file_missing';return;}
+        require_once $native;
+        self::$results[$key]=function_exists('tk_elementor_dtag_probe_encode_for_log')?'loaded':'symbol_missing_after_load';
+    }
+    /** Native admin registration; preserve existing capability and nonce checks. */
+    public static function boot_compatibility_admin(): void {
+        $key='meta_admin_toolkit';
+        if (defined('TK_META_ADMIN_TOOLKIT_ENABLED') && !TK_META_ADMIN_TOOLKIT_ENABLED) {
+            self::$results[$key]='module_disabled'; return;
+        }
+        if (!is_admin()) {self::$results[$key]='not_admin';return;}
+        if (class_exists('TripKlik_MU_Meta_Admin_Toolkit_Safe',false)) {
+            self::$results[$key]='existing_owner';return;
+        }
+        if (class_exists('MAD4B_MU_File_Resolver_V1',false)) {
+            self::$results[$key]='legacy_router_present';return;
+        }
+        if (did_action('admin_menu') || did_action('admin_post_tk_mu_meta_admin_run')) {
+            self::$results[$key]='registration_already_completed';return;
+        }
+        if (has_action('admin_post_tk_mu_meta_admin_run') !== false) {
+            self::$results[$key]='existing_owner_hook_mismatch';return;
+        }
+        $path=dirname(__DIR__).'/modules/services/tripklik-mu-meta-admin-toolkit.php';
+        $included=array_filter(array_map('realpath',get_included_files()));
+        $native=realpath($path);
+        $legacy=defined('WPMU_PLUGIN_DIR')?realpath(WPMU_PLUGIN_DIR.'/tripklik-mu-meta-admin-toolkit.php'):false;
+        if (($native&&in_array($native,$included,true))||($legacy&&in_array($legacy,$included,true))) {
+            self::$results[$key]='included_owner_unavailable';return;
+        }
+        if (!$native||!is_readable($native)) {self::$results[$key]='file_missing';return;}
+        require_once $native;
+        self::$results[$key]=class_exists('TripKlik_MU_Meta_Admin_Toolkit_Safe',false)
+            && has_action('admin_post_tk_mu_meta_admin_run')!==false?'loaded':'registration_incomplete';
+    }
     private static function social_rail(): string {
         // A legacy MU owner may already have registered this same class.
         if (class_exists('MAD4B_Shared_Social_Rail', false)) return 'existing_owner';
@@ -56,14 +223,8 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             ], ['service_channel_owner','service_channel_mode','service_channel_allowed']);
         }
         // Navigation retains the existing policy owner and runtime decisions.
-        self::$results['navigation'] = self::group([
-            ['modules/compat/product-navigation.php',
-             ['product_navigation_registry','product_navigation_sections'], 'function'],
-            ['modules/presentation/product-navigation-listings.php',
-             ['product_navigation_source','product_navigation_eligible_post_ids','product_navigation_term_args','product_navigation_term_visible'], 'function'],
-            ['modules/presentation/product-navigation-tags.php',
-             ['product_navigation_tag_value','product_navigation_tag_markup'], 'function'],
-        ], ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
+        self::$results['navigation'] = self::group(self::navigation_modules(),
+            ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
         // The native menu can read explicit local activation settings without
         // installing legacy archive/write hooks. Existing providers still veto.
         self::$results['native_destinations'] = self::group([

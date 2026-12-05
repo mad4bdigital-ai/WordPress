@@ -92,4 +92,72 @@ cache_check(is_string($fp)&&strlen($fp)===64&&$fp!==$native::fingerprint($q),'na
 $before=$q->final_query;
 cache_check($native::apply($q,array('12'=>array('sha256'=>$native::fingerprint($q),'argument'=>'include','taxonomy'=>'category')))===false&&$q->final_query===$before,'untrusted query object cannot activate or mutate native query context');
 
+// New query storage and option event observations remain candidates only.
+$project=static function($type,$base,$dynamic=[])use($registry){
+ return MAD4B_SCP_Query_Cache_Dependencies::project(['id'=>'7','args'=>['query_type'=>$type,$type=>$base,'__dynamic_'.$type=>$dynamic]],$registry);
+};
+$sql=$project('sql',['table'=>'posts','use_join'=>true,'join_tables'=>[['table'=>'postmeta']]]);
+cache_check(array_column($sql['dependencies'],'key')===['posts','postmeta']&&in_array('sql_physical_table_binding_review',$sql['review'],true)&&!$sql['activation_qualified'],'SQL table candidates require physical binding');
+$sql=$project('sql',['table'=>'posts','advanced_mode'=>true]);
+cache_check(!$sql['dependencies']&&in_array('advanced_sql_dependency_review',$sql['review'],true),'advanced SQL stays opaque');
+$sql=$project('sql',['table'=>'posts','use_join'=>true,'join_tables'=>[['table'=>'postmeta']]],['table'=>'dynamic','join_tables'=>'dynamic']);
+cache_check(!$sql['dependencies']&&in_array('sql_table_unresolved',$sql['review'],true)&&in_array('sql_join_context_review',$sql['review'],true),'dynamic SQL selectors cannot qualify tables');
+$c=$project('custom-content-type',['content_type'=>'fixture']);
+cache_check(array_column($c['dependencies'],'key')===['fixture']&&in_array('cct_native_storage_review',$c['review'],true)&&!$c['coverage_complete'],'CCT is advisory');
+$c=$project('custom-content-type',['content_type'=>'fixture'],['content_type'=>'dynamic']);
+cache_check(!$c['dependencies']&&in_array('cct_source_unresolved',$c['review'],true),'dynamic CCT selector stays unresolved');
+$c=$project('repeater',['source'=>'custom_content_type_field','custom_content_type_field'=>'fixture__items']);
+cache_check(array_column($c['dependencies'],'kind')===['cct','cct_repeater_source_candidate']&&in_array('owner_context_required',$c['review'],true),'CCT repeater retains owner context');
+$c=$project('repeater',['source'=>'custom_content_type_field','custom_content_type_field'=>'fixture__items__bad']);
+cache_check(!$c['dependencies']&&in_array('cct_source_unresolved',$c['review'],true),'malformed CCT field remains unresolved');
+foreach(['added_option','updated_option','deleted_option'] as $hook){
+ $event=MAD4B_SCP_Cache_Event_Contract::observe($hook,['fixture_option','private-value']);
+ $v=MAD4B_SCP_Cache_Event_Contract::object_cache_preview($event);
+ cache_check(!str_contains(serialize($event),'private-value')&&array_column($v['object_key_candidates'],'key')===['alloptions','notoptions','fixture_option']&&!$v['authorizing']&&!$v['mutation_performed']&&!$v['commit_verified'],'option identity only '.$hook);
+}
+cache_check(MAD4B_SCP_Cache_Event_Contract::object_cache_preview($cct)['object_key_candidates']===[],'CCT does not fabricate native cache key');
+cache_check(MAD4B_SCP_Cache_Event_Contract::object_cache_preview($meta)['object_key_candidates']===[['group'=>'post_meta','key'=>'21','scope'=>'native_metadata_object']],'native metadata key candidate');
+cache_check(is_wp_error(MAD4B_SCP_Cache_Event_Contract::observe('deleted_option',[''])),'missing option identity refused');
+foreach([
+ ['custom','custom_field','rows','owner_meta_candidate'],
+ ['jet_engine','jet_engine_field','fixture::rows','repeater_source_candidate'],
+ ['jet_engine_option','jet_engine_option_field','fixture::rows','option_source_candidate']
+] as [$source,$selector,$value,$kind]){
+ $base=['source'=>$source,$selector=>$value];
+ $v=$project('repeater',$base);
+ cache_check(array_column($v['dependencies'],'kind')===[$kind]&&!$v['activation_qualified'],'literal repeater selector '.$source);
+ foreach([['source'=>'dynamic'],[$selector=>'%query_count|12%']] as $dynamic){
+  $v=$project('repeater',$base,$dynamic);
+  cache_check(!in_array($kind,array_column($v['dependencies'],'kind'),true)&&in_array('repeater_source_unresolved',$v['review'],true),'dynamic override excludes stale literal '.$source);
+ }
+}
+foreach(['fixture::','::rows','fixture::rows::','fixture::rows::user::extra'] as $selector){
+ $v=$project('repeater',['source'=>'jet_engine','jet_engine_field'=>$selector]);
+ cache_check(!$v['dependencies']&&in_array('repeater_source_unresolved',$v['review'],true),'malformed native repeater selector stays unresolved');
+}
+$v=$project('repeater',['source'=>'jet_engine','jet_engine_field'=>['fixture','rows']]);
+cache_check(!$v['dependencies']&&in_array('repeater_source_unresolved',$v['review'],true),'non-string native repeater selector rejected');
+$resolveRepeater=static function($providers,$selector='tour::rows'){
+ $index=MAD4B_SCP_Query_Cache_Source_Resolution::index($providers,[]);
+ return MAD4B_SCP_Query_Cache_Source_Resolution::resolve(['kind'=>'repeater_source_candidate','key'=>$selector],$index);
+};
+$valid=['id'=>'10','slug'=>'tour','meta_fields'=>serialize([['name'=>'rows','type'=>'repeater']])];
+$invalid=['id'=>'20','slug'=>'tour','meta_fields'=>'not-a-definition'];
+$r=$resolveRepeater(['post_type'=>[$valid],'taxonomy'=>[$invalid]]);
+cache_check($r['state']==='ambiguous_owner'&&$r['event_candidate']===null,'unreadable second owner retains identity ambiguity');
+$r=$resolveRepeater(['taxonomy'=>[$invalid]]);
+cache_check($r['state']==='owner_definition_unobserved'&&$r['event_candidate']===null,'unreadable owner distinct from absent owner');
+$empty=$valid;$empty['meta_fields']=serialize([]);
+$r=$resolveRepeater(['post_type'=>[$empty]]);
+cache_check($r['state']==='missing_field'&&$r['event_candidate']===null,'observed empty definition distinct from unreadable');
+$invalidId=$valid;unset($invalidId['id']);
+$r=$resolveRepeater(['post_type'=>[$invalidId]]);
+cache_check($r['state']==='owner_identity_unresolved'&&$r['event_candidate']===null,'owner without native identifier cannot resolve');
+$layout=$valid;$layout['meta_fields']=serialize([['name'=>'rows','type'=>'repeater','object_type'=>'section']]);
+$r=$resolveRepeater(['post_type'=>[$layout]]);
+cache_check($r['state']==='field_type_mismatch'&&$r['event_candidate']===null,'structural field not accepted as repeater');
+$r=$resolveRepeater(['post_type'=>[$valid]],'tour::rows::user');
+cache_check($r['state']==='owner_selector_review'&&$r['event_candidate']===null,'user selector remains separately scoped');
+$r=$resolveRepeater(['taxonomy'=>[$valid]]);
+cache_check($r['state']==='repeater_definition_matched'&&$r['event_candidate']['kind']==='term_meta'&&!$r['activation_qualified'],'taxonomy definition remains advisory');
 echo "CACHE_QUERY_CONTRACTS_HERMETIC: PASS" . PHP_EOL;

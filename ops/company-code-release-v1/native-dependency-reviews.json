@@ -1,0 +1,189 @@
+{
+  "365d98e9c7b4e6da46e404651987f14ea7a5e5e4e54fcda00dc7ebfd11a47395": {
+    "scope": "web_only",
+    "reason": "Frontend archive-only request-local script registry replacement. Native destination taxonomy and JetSmartFilters provider are checked; no persistent database mutation or CLI authorization is introduced.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php"
+    ]
+  },
+  "9f1d50a477d38a4a8a63787fc3b72a6dc0d19906505bef13e44d588c3b9fc22f": {
+    "scope": "web_only",
+    "reason": "Closure within persist_modes is reached through existing manage_options, exact revision, source-owned CAS lease and append-only audit checks. Remote entry retains ticket, OAuth and site binding. No userless CLI path or permission change is admitted.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+    ]
+  },
+  "72bad36048725f1a8fd592fa9480166ea6eb4d8b06bcac061ffe14e89b7dc2d0": {
+    "scope": "shared_runtime",
+    "reason": "Read-only published authored LiteSpeed flag inventory; failure is distinguished from empty results; no flag mutation or cache authorization.",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php"
+    ]
+  },
+  "aa234eededc6f234707f6c3638530497d97705cf8ec0ffd8a57569d4e7a1171d": {
+    "scope": "shared_runtime",
+    "reason": "Site-scoped planning scan persists observation only; typed document closure, dirty compare-and-set, concurrent refresh and failed read preserving prior evidence are tested. No runtime asset rewrite or production authorization.",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
+    ]
+  },
+  "e52b733bcc528f05b78d1afd295d89760a0d4c8aac626c238114686799de0f6a": {
+    "scope": "shared_runtime",
+    "reason": "Native save callback uses edit_post capability, skips autosaves and revisions, reads mapped reference-language term metadata, preserves conflicting or unresolved translated families. Fixture covers explicit and inherited origin, missing translation, invalid broad origin, and capability rejection.",
+    "tests": [
+      "tests/mad4b-tour-origin-sync-hermetic.php"
+    ]
+  },
+  "c829d3dd27390190e0511ad04c0dc2ce5a32ecb233351bde0ad0caf20723b626": {
+    "scope": "web_only",
+    "reason": "Admin toolkit lookup distinguishes WPML term taxonomy IDs from term IDs and filters wrong-taxonomy results; fixture verifies duplicate removal and admin capability and nonce rejection.",
+    "tests": [
+      "tests/mad4b-meta-admin-toolkit-hermetic.php"
+    ]
+  },
+  "4f9ce230db533646cc592ad3e33519797a75f6fb498eb9e8185b20c612878607": {
+    "scope": "web_only",
+    "reason": "Admin metadata persistence verifies exact readback and preserves existing values in missing-only mode. Fixture tests unchanged, failed and empty-value cases and rejects unauthorized or nonce-invalid requests.",
+    "tests": [
+      "tests/mad4b-meta-admin-toolkit-hermetic.php"
+    ]
+  },
+  "fb1b6bfd4747b6aab123cdedce81247dacc5f25820d66d2501133c8d97acd626": {
+    "scope": "shared_runtime",
+    "reason": "Existing observation requires lifecycle lease or verified OAuth attribution, eligible enrolled profile and current authority, exact transport and contract evidence, audit and sealed readback. Existing guard fixture exercises stale, missing, changed and revoked evidence; review is source-test evidence only, not authority or production approval.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "076bea6a79180d0c53cd27feaa53dbe640f2aa4cabbf3d0ad62dbad3e12ced42": {
+    "scope": "shared_runtime",
+    "reason": "Presentation discovery groups Elementor metadata by distinct document ID and refuses ambiguous duplicate rows, nonmonotonic pagination or database read errors before publishing a replacement observation or acknowledging dirty state. Existing site identity, planning-only semantics, compare-and-set dirty acknowledgement and refresh scheduling remain unchanged. Fixtures verify normal scan, concurrent revision, duplicate metadata and failed reads preserving prior evidence; no tenant mutation authority or runtime certification is conferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php",
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php"
+    ]
+  },
+  "4e243b2e1825f48f736d0cf5ce3c25cea09005599784a4dd894fa72aa71e607f": {
+    "scope": "web_only",
+    "reason": "Exact optional governance configuration dependency in persist_modes: administrator capability, complete validated modes, revision and catalog fingerprint, source-owned lease and requested audit precede option persistence. Exact persisted readback and applied audit are required. Compensation is fenced by owned lease and exact post-write state; concurrent newer state is preserved and outcome uncertainty reported. Expanded hermetic fixture tests requested audit failure, existing-option compensation and competing writer preservation; VPS PHP 8.5 isolated fixture exit 0 at 8b93c9bf7e5c2e8609e3ca6dc1f5a01d29fa76dd, receipt 051b31813f7e4776b677382696a98fc7. Remote admission remains separate. No execution authority or live certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+    ]
+  },
+  "428b8eebfd0458b67a9c258eb34bce52e404e402f61009fd5fceaea71d77806c": {
+    "scope": "shared_runtime",
+    "reason": "Exact bootstrap lexical dependency: native WordPress deactivation callback invalidates only the derived rewrite_rules cache. Plugin load does not delete options; the hermetic fixture invokes the registered callback and checks authored settings and repeat invalidation. No new entry point, CLI permission, runtime certification or production approval.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
+    ]
+  },
+  "d60b76968cf3108f753dede13c692eb1baa1ee4c649643270b286c48d50efe74": {
+    "scope": "shared_runtime",
+    "reason": "Hotel discovery uses validated accommodation entity map for relation, unit type and table suffix; SQL identifiers bounded and values prepared; draft editor link requires edit_post; no cost or write qualification. Exact synthetic hotel caller regression required.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-supplier.php"
+    ]
+  },
+  "8254a15344faa1451f1416135d4ce89114d8f2ca85d59976ae8f54e0c5582e9c": {
+    "scope": "shared_runtime",
+    "reason": "Native matrix preview validates exact source identity, published status, scheduling, selected property, currency, unit and traveler context; rejects guessed or overlapping tiers, unconfigured currency and invalid property/date. Output remains base-only nonfinancial preview. Exact synthetic native provider fixture required.",
+    "tests": [
+      "tests/group-plugins/integration/native-price-provider.php"
+    ]
+  },
+  "b75b963175f8677f28b41ff5ea45689c8e7f4c3aede9d6453de4d89b975bd21c": {
+    "scope": "shared_runtime",
+    "reason": "Exact mapped Property meal-base save callback: nonce, edit_post capability, autosave, mapped property type and validated meal term are checked before one scoped metadata write/delete. The native package lab executes valid save, invalid nonce, unauthorized actor, wrong post type and read-only recommendation semantics. This CI review grants no checkout or supplier-cost authority.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "f4ab9f8bf7754db86c0d97a7c4b2c2130af74d854cff9f2ac9ea3519064684eb": {
+    "scope": "shared_runtime",
+    "reason": "Hotel cost preview requires commerce_manage_pricing and edit_post, then reads only the tour source plan and verified room-program bindings. The native package lab exercises duplicate/stale plan rejection, reference-only subtotal semantics and absence of approved sale price or generated Rate. SQL observations are fixture-stubbed and read-only.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
+    "scope": "shared_runtime",
+    "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "579e3d9f574a1a02c4e6304bed68f649dfa37f4ae48e665b60a5f0cf7a0b30be": {
+    "scope": "shared_runtime",
+    "reason": "Stage hotel sourcing is a mapped, admin-scoped read-only discovery path. It filters published property records and QA fixtures, checks native taxonomy and room relations, then delegates eligibility to the existing rate guard. The native package lab verifies mapped discovery, relation binding, source checks and writes=false; no source creation or publication is performed.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "03dab12e2b966a7091723941bb1a31ef0eecd2818ea6d9d009d581d0d4b90333": {
+    "scope": "shared_runtime",
+    "reason": "Source-locale package review is non-mutating eligibility analysis over canonical tour/tier, itinerary plan, saved room bindings, Rate metadata and receipts. The native package lab exercises stale source digests, duplicate relations, receipt/source mismatch, denial of authority from an approved label, and verifies ready/checkout_ready/created_rate remain false.",
+    "tests": [
+      "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "4990f8e26518a08ef7f3d8c596e32f9b10692015c767c1a28767d37ae0e0b2d3": {
+    "scope": "shared_runtime",
+    "reason": "Component observation storage is site-scoped, bounded and non-authorizing; the existing hermetic local-import fixture validates site origin, freshness, symlink refusal, locale completeness and preservation of the last valid observation. No browser execution or production permission is introduced.",
+    "tests": [
+      "tests/presentation-browser-evidence-local-import-hermetic.php"
+    ]
+  },
+  "324f68a62fd7ab765af65ddb3fc53d5b5ca25abad3737b08bb222076a722ad94": {
+    "scope": "shared_runtime",
+    "reason": "Read-only bounded browser impact inventory with explicit manage_options admission, request-local stable snapshots, scope-digest binding, rendered-template consumer discovery and fail-closed blockers. The PHP source contract checks the inventory invariants and facade composition; the page receipt runtime fixture separately verifies exact page probe completion semantics. Neither fixture grants execution or mutation authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+    ]
+  },
+  "5161092603557549632bbc7d6dab5f285624f1da0cf5bd3a545d30974c95612f": {
+    "scope": "shared_runtime",
+    "reason": "Meta Catalog Feed Mapper discovers field metadata through the shared platform schema consumer; the existing contract fixture verifies native post type/taxonomy metadata, JetEngine field exposure and schema-bound cache behavior without changing feed data or authorizing writes.",
+    "tests": [
+      "tests/test_mcfm_platform_field_schema_contract.php"
+    ]
+  },
+  "40b9a04fecdee675b463927541c9395e43274180f7a111fff0d3f476576c1616": {
+    "scope": "shared_runtime",
+    "reason": "Tenant-scoped dynamic cost-source configuration requires both manage_options and commerce_manage_pricing; field mappings are rediscovered against the live schema fingerprint, reject incomplete or non-independent fields, and save under a per-site database lock with option readback. The fixture covers actor admission, schema drift, field type/storage constraints and non-authorizing reference semantics.",
+    "tests": [
+      "tests/cost-source-registry-mapping-contract.php"
+    ]
+  },
+  "05a6e94ed56cf55c067031b2cea2ed3186ee47a40b65aa5c38109c35ce893d57": {
+    "scope": "shared_runtime",
+    "reason": "Supplier key enrollment is tenant-bound, actor-bound and proof-of-possession verified; the registry write is serialized and read back under the shared lock. The fixture exercises valid and invalid signatures, duplicate identity, public-key-only persistence and absence of commercial authority.",
+    "tests": [
+      "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "cc423132b9a1787b629a1ae89b818939a2b9668bedeecacae338981a4aaaa1a5": {
+    "scope": "shared_runtime",
+    "reason": "Challenge issuance is a bounded, tenant- and reviewer-bound transient observation; it requires authorized pricing administration, valid key identity and current validity dates, and does not persist an enrolled key or grant authority. The fixture covers denial and proof-of-possession lifecycle.",
+    "tests": [
+      "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "6d49141f920cebf53c1bac4d96f1fd3d729317ab20fb0cc124f92728525c0373": {
+    "scope": "shared_runtime",
+    "reason": "Revocation requires the authorized current actor, a reason and the same per-tenant registry lock used by enrollment; the stored status is read back and revoked keys are excluded from resolution. The fixture covers successful revocation, lock denial and post-revocation resolution.",
+    "tests": [
+      "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "0ee8f5f63e4d669c8d7cd29b20e636a956b9094309a9a0eb4942b0c1093749c0": {
+    "scope": "shared_runtime",
+    "reason": "Signed executor CAS binds the before and after image, durable cache intent evidence and local precommit evidence to the transaction. Offline regression verifies replay fencing, stale before-image rejection, cache intent persistence and uncertain commit reconciliation without claiming Original313 authority or touching a real site.",
+    "tests": [
+      "tests/company-executor-time-cas-offline.php"
+    ]
+  }
+}

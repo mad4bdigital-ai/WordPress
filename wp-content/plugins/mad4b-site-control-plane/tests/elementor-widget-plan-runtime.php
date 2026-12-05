@@ -3,6 +3,29 @@ if ( ! defined( 'ABSPATH' ) ) exit(1);
 function ewp_check($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS ".$label.PHP_EOL;}
 $adapter_class=$adapter_class??'MAD4B_SCP_Elementor_Adapter';
 $a=new $adapter_class();
+$layer_changes_method=new ReflectionMethod($a,'layer_sensitive_changes');$layer_changes_method->setAccessible(true);
+$layer_before=[['id'=>'outer','elType'=>'container','settings'=>['z_index'=>'10','background_color'=>'#fff'],'elements'=>[
+ ['id'=>'sticky','elType'=>'container','settings'=>['position'=>'sticky','z_index'=>'20','sticky'=>'top'],'elements'=>[]]
+]]];
+$layer_after=$layer_before;$layer_after[0]['elements'][0]['settings']['z_index']='99999';
+$detected=$layer_changes_method->invoke($a,$layer_before,$layer_after);
+ewp_check(!empty($detected),'page-layer detector catches changed z-index even when high values are intentional');
+$ordinary_after=$layer_before;$ordinary_after[0]['settings']['background_color']='#000';
+ewp_check($layer_changes_method->invoke($a,$layer_before,$ordinary_after)===[],'ordinary color edits do not require page-layer baseline');
+$moved_after=$layer_before;$moved_after[0]['elements']=[];$moved_after[]=['id'=>'another-parent','elType'=>'container','settings'=>[],'elements'=>[
+ ['id'=>'sticky','elType'=>'container','settings'=>['position'=>'sticky','z_index'=>'20','sticky'=>'top'],'elements'=>[]]
+]];
+ewp_check(!empty($layer_changes_method->invoke($a,$layer_before,$moved_after)),'moving sticky layer between page containers changes its context lineage');
+$added_after=$layer_before;$added_after[0]['elements'][]=['id'=>'floating','elType'=>'widget','widgetType'=>'heading','settings'=>['z_index'=>'2147480000']];
+ewp_check(!empty($layer_changes_method->invoke($a,$layer_before,$added_after)),'new positioned or high-priority layer is detected before insertion');
+$preflight_method=new ReflectionMethod($a,'layer_stack_write_preflight');$preflight_method->setAccessible(true);
+$missing_context=$preflight_method->invoke($a,123,[],$layer_before,$layer_after);
+ewp_check(is_wp_error($missing_context)&&$missing_context->get_error_code()==='mad4b_elementor_layer_context_required','layer-sensitive write fails closed without whole-page context');
+$not_required=$preflight_method->invoke($a,123,[],$layer_before,$ordinary_after);
+ewp_check(is_array($not_required)&&empty($not_required['required']),'ordinary styling change remains outside layer gate');
+$forced=$preflight_method->invoke($a,123,[],$layer_before,$ordinary_after,true);
+ewp_check(is_wp_error($forced)&&$forced->get_error_code()==='mad4b_elementor_layer_context_required','structural mutations require full-page baseline even without explicit z-index settings');
+
 $j=jet_engine();
 $posts=get_posts(array('post_type'=>$j->listings->post_type->slug(),'post_status'=>array('publish','draft','pending','private','future'),'posts_per_page'=>-1,'suppress_filters'=>true));
 $tested=array();$responsive=false;$dynamic=false;$allowed=false;$denied=false;$nested=false;$last=null;

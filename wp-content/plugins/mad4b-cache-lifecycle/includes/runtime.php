@@ -3,9 +3,10 @@
  * Uses native LiteSpeed URL invalidation; never flushes Object Cache.
  */
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.17';
+ const VERSION='1.0.22';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -15,13 +16,17 @@ final class MAD4B_Cache_Lifecycle_V1 {
  private static $archive_types=[];
  private static bool $membership_change=false;
  private static bool $taxonomy_change=false;
+ private static ?string $observation_request=null;
  private static array $presentation_dependencies=[];
+ private static array $presentation_documents=[];
+ private static ?array $option_read_scope=null;
  public static function boot(){
   add_action('save_post',[__CLASS__,'post'],40);
   add_action('before_delete_post',[__CLASS__,'removed'],40);
   add_action('transition_post_status',static function($new,$old,$p){if($new!==$old&&($new==='publish'||$old==='publish')){self::$membership_change=true;if($old==='publish'&&$new!=='publish')self::removed($p->ID);else self::post($p->ID,true);}},40,3);
   foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)add_action($hook,static function($mid,$id,$key){
    if(self::metadata_changes_public_html($key))self::post($id);
+   self::observe_presentation_document_change($id,$key);
   },40,3);
   add_action('set_object_terms',[__CLASS__,'post_terms_changed'],40,6);
   foreach(['update_post_metadata','delete_post_metadata'] as $hook)add_filter($hook,[__CLASS__,'observe_previous_related_tour'],10,3);
@@ -30,6 +35,12 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('shutdown',[__CLASS__,'flush'],15);
   foreach(['added_option','updated_option','deleted_option'] as $hook)add_action($hook,[__CLASS__,'observe_presentation_option_change'],40,1);
   add_action('shutdown',[__CLASS__,'flush_presentation_dependencies'],16);
+  // Native metadata writes and verified reconciliation receipts share the graph lifecycle.
+  add_action('mad4b/reconciliation/presentation_changed',static function($ids){
+   foreach((array)$ids as $id){self::post($id);self::observe_presentation_document_change($id,'_elementor_data');}
+  },10,1);
+  add_action('shutdown',[__CLASS__,'flush_presentation_documents'],17);
+
   add_action('init',[__CLASS__,'register_cct'],99);
   foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after'] as $hook)add_action($hook,static function($parent,$child,$unused,$relation){if(!is_object($relation)||!method_exists($relation,'get_args'))return;$a=$relation->get_args();if(str_starts_with((string)($a['parent_object']??''),'posts::'))self::post((int)$parent);if(str_starts_with((string)($a['child_object']??''),'posts::'))self::post((int)$child);},40,4);
   add_action('template_redirect',[__CLASS__,'headers'],0);
@@ -62,6 +73,32 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(!is_array($pages))return;
    foreach(self::presentation_option_dependencies($option,$pages) as $dep)self::$presentation_dependencies[$dep]=true;
   }catch(Throwable $e){return;}
+ }
+ public static function observe_presentation_document_change($id,$key):void {
+  if(!in_array($key,['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data','litespeed_no_cache','litespeed_no_image_lazy','litespeed_no_vpi'],true))return;
+  $id=absint($id);
+  if(!$id||wp_is_post_revision($id)||get_post_status($id)!=='publish')return;
+  $type=get_post_type($id);
+  if(!$type)return;
+  if(in_array($type,['elementor_library','jet-engine'],true)){
+   self::$presentation_documents['template:'.$id]=true;
+   self::$presentation_documents['listing:'.$id]=true;
+  }else{
+   $object=get_post_type_object($type);
+   if($object&&!empty($object->public))self::$presentation_documents['post:'.$id]=true;
+  }
+ }
+ public static function flush_presentation_documents():void {
+  if(!self::$presentation_documents)return;
+  $deps=array_keys(self::$presentation_documents);
+  self::$presentation_documents=[];
+  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false]);return;
+  }
+  foreach(array_chunk($deps,120) as $batch){
+   $receipt=MAD4B_Page_Dependency_Cache::invalidate($batch,'presentation_document_change');
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$batch,'coverage_complete'=>false,'receipt'=>$receipt]);
+  }
  }
  public static function flush_presentation_dependencies():void {
   if(!self::$presentation_dependencies)return;
@@ -485,14 +522,14 @@ final class MAD4B_Cache_Lifecycle_V1 {
  /** Indexed, tenant-local head. Never consume through the options cache.
   * No public operation registration or cache-key binding is provided here.
   */
- private static function resource_generation_option(int $id):string {
-  return 'mad4b_cache_resource_generation_v1_post_meta_'.$id;
+ private static function resource_generation_option(int|string $id,string $group='post_meta'):?string {
+  return MAD4B_Cache_Generation_Identity_V1::option_name($id,$group);
  }
- private static function generation_row(int $id,bool $lock):?array {
+ private static function generation_row(int|string $id,bool $lock,string $group='post_meta'):?array {
   global $wpdb;
-  if($id<1||!is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||
+  if(!is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||
      !preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
-  $name=self::resource_generation_option($id);
+  $name=self::resource_generation_option($id,$group);if($name===null)return null;
   $rows=$wpdb->get_results($wpdb->prepare(
    "SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2".($lock?' FOR UPDATE':''),$name),ARRAY_A);
   if($wpdb->last_error||!is_array($rows)||count($rows)>1)return null;
@@ -502,15 +539,137 @@ final class MAD4B_Cache_Lifecycle_V1 {
      !is_string($r['option_value']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['option_value']))return null;
   return ['state'=>'HEAD_OBSERVED','generation'=>$r['option_value']];
  }
+ /** Candidate namespace snapshot. All three heads come from a single
+  * physical SELECT on the reader's connection, including an existing
+  * repeatable-read snapshot. A caller must bind before reading data and
+  * retain the binding through cache population. No drop-in admission.
+  */
+ private static function observe_option_namespace(string $option):?array {
+  global $wpdb;
+  if(in_array($option,['alloptions','notoptions'],true)||
+     self::resource_generation_option($option,'options')===null||
+     !is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||
+     !preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+  $active=self::ledger_connection(true)!==null;
+  $cid=self::ledger_connection($active);if($cid===null)return null;
+  $names=[];
+  foreach(['alloptions','notoptions',$option] as $key)$names[self::resource_generation_option($key,'options')]=$key;
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name IN (%s,%s,%s) LIMIT 4",...array_keys($names)),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)!==3||self::ledger_connection($active)!==$cid)return null;
+  $heads=[];
+  foreach($rows as $row){
+   $key=$names[$row['option_name']??'']??null;
+   if($key===null||isset($heads[$key])||($row['autoload']??null)!=='no'||
+      !is_string($row['option_value']??null)||!preg_match('/^[a-f0-9]{64}$/D',$row['option_value']))return null;
+   $heads[$key]=$row['option_value'];
+  }
+  ksort($heads,SORT_STRING);
+  return ['connection_id'=>$cid,'transaction_active'=>$active,'heads'=>$heads,
+   'authorizing'=>false,'cache_binding_qualified'=>false];
+ }
+ /** Candidate bounded scope on an already established repeatable-read
+  * transaction. No implicit transaction, arbitrary provider dispatch or
+  * admitted caller. An active scope never silently falls back for a bound
+  * key when the reader identity or snapshot is no longer valid.
+  */
+ private static function open_option_read_scope(string $option,array $lease):bool {
+  global $wpdb;
+  self::prune_closed_option_read_scope();
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(self::$option_read_scope!==null||!is_callable([$guard,'observe_owned_transaction']))return false;
+  // A session default does not establish the actual next-transaction
+  // isolation. Require the original owner's explicit isolation request.
+  $owned=$guard::observe_owned_transaction($lease);
+  if(!is_array($owned)||($owned['requested_isolation']??null)!=='REPEATABLE READ')return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  $snapshot=self::observe_option_namespace($option);
+  if($snapshot===null||!$snapshot['transaction_active']||$snapshot['connection_id']!==$cid)return false;
+  return self::install_option_binding_scope($option,$lease,$snapshot,'read');
+ }
+ /** Private writer binding: use only the exact locked generation preimage
+  * of the original guard. Scratch identities are never persisted as heads.
+  * This is a namespace participant, not a writer or operation grant.
+  */
+ private static function open_option_write_scope(string $option,array $lease,array $expected):bool {
+  self::prune_closed_option_read_scope();
+  if(self::$option_read_scope!==null)return false;
+  $current=self::capture_owned_option_generations($lease,$option);
+  if($current===null||$current!==$expected)return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  $heads=[];
+  try{
+   foreach($current as $key=>$head){
+    $scratch=bin2hex(random_bytes(32));
+    if($scratch===($head['head']['generation']??null))return false;
+    $heads[$key]=$scratch;
+   }
+  }catch(Throwable $e){return false;}
+  return self::install_option_binding_scope($option,$lease,['connection_id'=>$cid,'transaction_active'=>true,'heads'=>$heads],'write');
+ }
+ private static function install_option_binding_scope(string $option,array $lease,array $snapshot,string $mode):bool {
+  global $wpdb;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_lease_continuity'])||!$guard::observe_lease_continuity($lease)||
+   self::ledger_connection(true)!==$snapshot['connection_id'])return false;
+  self::$option_read_scope=['option'=>$option,'table'=>$wpdb->options,'db'=>$wpdb,'snapshot'=>$snapshot,'lease'=>$lease,'invalid'=>false,'mode'=>$mode];
+  return true;
+ }
+ /** Lazy lifetime closure uses the original owner's in-process lease.
+  * No cache hooks, no external callbacks and no additional SQL queries.
+  * Lost database continuity with a still-current lease remains a hold.
+  */
+ private static function prune_closed_option_read_scope():void {
+  if(self::$option_read_scope===null)return;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  // Uncertain termination or missing history stays fenced for this
+  // process. It cannot be converted into unbound cache access.
+  if(self::$option_read_scope['termination_unknown']??false)return;
+  if(!is_callable([$guard,'lease_termination_state'])){
+   self::$option_read_scope['termination_unknown']=true;return;
+  }
+  $state=$guard::lease_termination_state(self::$option_read_scope['lease']);
+  if(in_array($state,['COMMIT_VERIFIED','ROLLBACK_VERIFIED'],true))self::close_option_read_scope();
+  elseif($state!=='ACTIVE')self::$option_read_scope['termination_unknown']=true;
+ }
+ private static function close_option_read_scope():void {
+  // The original transaction owner releases the savepoint at commit or
+  // rollback. Never issue a rollback or commit on behalf of the reader.
+  self::$option_read_scope=null;
+ }
+ /** Verify continuity using the original guard-owned transaction marker.
+  * Release/recreate does not modify source data. A commit/rebegin,
+  * reconnect or rollback past the marker loses it, even on the same
+  * connection. No per-key requery of the generation rows.
+  */
+ private static function resolve_option_read_scope_key(string $key):array {
+  global $wpdb;
+  self::prune_closed_option_read_scope();
+  $scope=self::$option_read_scope;
+  if($scope===null||!isset($scope['snapshot']['heads'][$key]))return ['state'=>'UNBOUND','key'=>null];
+  $invalid=['state'=>'SCOPE_INVALID','key'=>null];
+  if(($scope['termination_unknown']??false)||$scope['invalid']||$wpdb!==$scope['db']||$wpdb->options!==$scope['table'])return $invalid;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  $ok=is_callable([$guard,'observe_lease_continuity'])&&$guard::observe_lease_continuity($scope['lease']);
+  if(!$ok||self::ledger_connection(true)!==$scope['snapshot']['connection_id']){self::$option_read_scope['invalid']=true;return $invalid;}
+  $encoded=MAD4B_Cache_Generation_Identity_V1::key($key,'options',$scope['snapshot']['heads'][$key]);
+  return $encoded===null?$invalid:['state'=>'BOUND','key'=>$encoded];
+ }
  /** Advisory observation outside a transaction, not a provider key epoch
   * certification. Absent is not a valid generation, and errors are distinct.
   */
  public static function observe_resource_generation(int $id):array {
-  $out=['contract'=>'mad4b.resource-cache-generation-observation.v1','post_id'=>$id,
+  return self::observe_metadata_generation($id,'post_meta');
+ }
+ public static function observe_term_generation(int $id):array {
+  return self::observe_metadata_generation($id,'term_meta');
+ }
+ private static function observe_metadata_generation(int $id,string $group):array {
+  $out=['contract'=>'mad4b.resource-cache-generation-observation.v1',(match($group){'options'=>'option_key','term_meta'=>'term_id','jet_engine_custom_tables'=>'custom_key',default=>'post_id'})=>$id,
    'authorizing'=>false,'mutation_performed'=>false,'cache_binding_qualified'=>false];
   $cid=self::ledger_connection(false);
   if($cid===null)return $out+['state'=>'HEAD_UNAVAILABLE'];
-  $row=self::generation_row($id,false);
+  $row=self::generation_row($id,false,$group);
   if($row===null||self::ledger_connection(false)!==$cid)return $out+['state'=>'HEAD_UNAVAILABLE'];
   return $out+$row;
  }
@@ -519,25 +678,30 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * The result is a preimage observation, not a write grant.
   */
  public static function capture_owned_resource_generation(array $lease,int $id):?array {
+  return self::capture_owned_metadata_generation($lease,$id,'post_meta');
+ }
+ /** Shared internal participant; term writes have no admitted caller yet. */
+ private static function capture_owned_metadata_generation(array $lease,int|string $id,string $group):?array {
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return null;
   $cid=self::ledger_connection(true);if($cid===null)return null;
-  $row=self::generation_row($id,true);
+  $row=self::generation_row($id,true,$group);
   if($row===null||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return null;
-  return ['post_id'=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row];
+  return [(match($group){'options'=>'option_key','term_meta'=>'term_id','jet_engine_custom_tables'=>'custom_key',default=>'post_id'})=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row];
  }
  /** Private participant in the same existing CAS/cache transaction.
   * A fresh opaque generation is used rather than resetting a counter.
   * Never starts or commits a transaction; false requires caller rollback.
   */
- private static function advance_owned_generation(array $lease,int $id,string $cid,array $expected):bool {
+ private static function advance_owned_generation(array $lease,int|string $id,string $cid,array $expected,string $group='post_meta',?array &$observedHead=null):bool {
+  $observedHead=null;
   global $wpdb;
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
-  $row=self::generation_row($id,true);
-  if($row===null||$expected!==['post_id'=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row])return false;
+  $row=self::generation_row($id,true,$group);
+  if($row===null||$expected!==[(match($group){'options'=>'option_key','term_meta'=>'term_id','jet_engine_custom_tables'=>'custom_key',default=>'post_id'})=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row])return false;
   try{$next=bin2hex(random_bytes(32));}catch(Throwable $e){return false;}
-  $name=self::resource_generation_option($id);
+  $name=self::resource_generation_option($id,$group);if($name===null)return false;
   if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   if($row['state']==='HEAD_ABSENT'){
    $n=$wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$name,$next));
@@ -546,15 +710,70 @@ final class MAD4B_Cache_Lifecycle_V1 {
    $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s AND autoload='no'",$next,$name,$row['generation']));
   }
   if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
-  $observed=self::generation_row($id,true);
-  return $observed===['state'=>'HEAD_OBSERVED','generation'=>$next]&&
-   self::ledger_connection(true)===$cid&&!is_wp_error($guard::observe_owned_transaction($lease));
+  $observed=self::generation_row($id,true,$group);
+  if($observed!==['state'=>'HEAD_OBSERVED','generation'=>$next]||
+   self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $observedHead=$observed;return true;
+ }
+ /** Fixed native option scopes share the same physical head participant.
+  * Sorted locks, no arbitrary scope dispatch, no admitted writer.
+  * Any failure requires the caller to roll back the entire transaction.
+  */
+ private static function capture_owned_option_generations(array $lease,string $option):?array {
+  if(in_array($option,['alloptions','notoptions'],true)||self::resource_generation_option($option,'options')===null)return null;
+  $keys=['alloptions','notoptions',$option];
+  usort($keys,static fn($a,$b)=>strcmp(self::resource_generation_option($a,'options'),self::resource_generation_option($b,'options')));
+  $heads=[];
+  foreach($keys as $key){
+   $head=self::capture_owned_metadata_generation($lease,$key,'options');
+   if($head===null)return null;
+   $heads[$key]=$head;
+  }
+  return $heads;
+ }
+ private static function advance_owned_option_generations(array $lease,string $option,array $expected):bool {
+  $current=self::capture_owned_option_generations($lease,$option);
+  if($current===null||$current!==$expected)return false;
+  foreach($current as $key=>$head)
+   if(!self::advance_owned_generation($lease,(string)$key,$head['connection_id'],$head,'options'))return false;
+  return true;
+ }
+ /** Pure projection of native object identities into the existing ledger namespace.
+  * These are candidate identities, not pending ledger rows or delivery grants.
+  * Shared option buckets are deduplicated across all affected option names.
+  */
+ public static function preview_object_dependencies(array $candidates):array {
+  $out=['contract'=>'mad4b.cache-outbox-object-plan.v1','state'=>'DEPENDENCY_REVIEW_REQUIRED',
+   'objects'=>[],'rejected'=>0,'truncated'=>false,'persist_qualified'=>false,'authorizing'=>false];
+  $out['truncated']=count($candidates)>200;
+  foreach(array_slice($candidates,0,200) as $candidate){
+   if(!is_array($candidate)||!is_string($group=$candidate['group']??null)||
+      (!is_string($key=$candidate['key']??null)&&!is_int($key))){++$out['rejected'];continue;}
+   $key=(string)$key;$scope=$candidate['scope']??null;
+   if(in_array($group,['post_meta','term_meta'],true)&&$scope==='native_metadata_object'&&
+      preg_match('/^[1-9][0-9]{0,9}$/D',$key)){
+    $identity='object:'.$group.':'.$key;
+   }elseif($group==='options'&&is_string($scope)&&
+      preg_match('/^[A-Za-z0-9_.:-]{1,191}$/D',$key)&&
+      $key!==self::OPTION&&!str_starts_with($key,'mad4b_cache_resource_generation_')&&
+      ((in_array($key,['alloptions','notoptions'],true)&&$scope==='shared_bucket')||
+       (!in_array($key,['alloptions','notoptions'],true)&&$scope==='individual_option'))){
+    $identity='object:options:'.hash('sha256',$key);
+   }elseif($group==='jet_engine_custom_tables'&&$scope==='native_custom_metadata_object'&&
+      preg_match('/^[A-Za-z0-9_]{1,64}_[1-9][0-9]{0,9}$/D',$key)){
+    $identity='object:jet_engine_custom_tables:'.hash('sha256',$key);
+   }else{++$out['rejected'];continue;}
+   $out['objects'][$identity]=['group'=>$group,'key'=>$key,'scope'=>$scope];
+  }
+  ksort($out['objects'],SORT_STRING);
+  return $out;
  }
  /** Participate in the existing guard-owned transaction. No begin, commit,
   * rollback, hooks, cache deletion or provider call. Caller must abort on
   * false. Only the original route option and READY intents are accepted.
   */
- public static function persist_owned_route_intents(array $lease,array $intents,int $postId,?array $generationBefore=null):bool {
+ public static function persist_owned_route_intents(array $lease,array $intents,int $postId,?array $generationBefore=null,?string &$intentEvidence=null):bool {
+  $intentEvidence=null;
   global $wpdb;
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(!is_callable([$guard,'observe_owned_transaction'])||
@@ -569,8 +788,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   }
   // Resource rows -> head -> route ledger. Reject an intervening
   // generation owner rather than silently rotate twice.
-  if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
-  return self::persist_owned_ledger_rows($lease,$cid,$postId,$intents);
+  $head=null;$ledgerEvidence=null;
+  if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore,'post_meta',$head))return false;
+  if(!self::persist_owned_ledger_rows($lease,$cid,$postId,$intents,null,[],$ledgerEvidence))return false;
+  $intentEvidence=hash('sha256',serialize(['mad4b.owned-cache-intent-material.v1',$postId,$generationBefore['head'],$head,$ledgerEvidence]));
+  return true;
  }
  /** Bind the existing execution context to its exact resource intent.
   * A binding is local correlation evidence, not an authorization or receipt. */
@@ -619,8 +841,187 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom))return false;
   $recorded=$custom;return true;
  }
- private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null):bool {
+ /** Typed candidate identity only; the current provider worker must not consume it. */
+ private static function typed_object_identity_matches(string $objectKey,array $identity):bool {
+  $group=$identity['group']??null;$key=$identity['key']??null;$gen=$identity['generation']??null;
+  if(!is_string($gen)||!preg_match('/^[a-f0-9]{64}$/D',$gen))return false;
+  if($group==='options')return is_string($key)&&self::resource_generation_option($key,'options')!==null&&
+   $objectKey==='object:options:'.hash('sha256',$key);
+  if($group==='term_meta')return is_int($key)&&$key>0&&$objectKey==='object:term_meta:'.$key;
+  return false;
+ }
+ private static function validate_typed_route_intents(array $intents,string $reason):bool {
+  if(!$intents||count($intents)>200)return false;
+  foreach($intents as $key=>$row){
+   if(!is_array($row)||array_keys($row)!==['url','revision','state','updated','reason','expect_absent','delivery_state']||
+      !self::safe_url($row['url'])||self::key($row['url'])!==$key||
+      !is_string($row['revision'])||!preg_match('/^[a-f0-9]{24}$/D',$row['revision'])||
+      $row['state']!=='PENDING_INVALIDATION'||$row['delivery_state']!=='READY'||
+      !is_int($row['updated'])||$row['reason']!==$reason||$row['expect_absent']!==false)return false;
+  }
+  return true;
+ }
+ /** Internal option participant. False requires rollback of the whole caller transaction.
+  * The existing delivery worker does not qualify these typed rows. */
+ private static function persist_owned_option_intents(array $lease,array $intents,string $option,array $expected):bool {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease))||
+     !self::validate_typed_route_intents($intents,'native_option_change'))return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  if(!self::advance_owned_option_generations($lease,$option,$expected))return false;
+  $objects=[];
+  foreach(['alloptions','notoptions',$option] as $key){
+   $head=self::generation_row($key,true,'options');
+   if(($head['state']??null)!=='HEAD_OBSERVED')return false;
+   $objects['object:options:'.hash('sha256',$key)]=['group'=>'options','key'=>$key,'generation'=>$head['generation']];
+  }
+  return self::persist_owned_ledger_rows($lease,$cid,0,$intents,null,$objects);
+ }
+ /** Exact physical observation in one SELECT. A digest is only a
+  * reconciliation witness; it is not a durable operation receipt.
+  * No cached values, provider calls or source replay.
+  */
+ private static function option_outcome_sample(string $option,bool $active,array $routeKeys):?array {
+  global $wpdb;
+  if(in_array($option,['alloptions','notoptions'],true)||self::resource_generation_option($option,'options')===null||
+     !is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||!preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+  $cid=self::ledger_connection($active);if($cid===null)return null;
+  if(!$routeKeys||count($routeKeys)>200)return null;
+  foreach($routeKeys as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return null;
+  $routeKeys=array_values(array_unique($routeKeys));sort($routeKeys,SORT_STRING);
+  $names=[$option,self::OPTION];
+  foreach(['alloptions','notoptions',$option] as $key)$names[]=self::resource_generation_option($key,'options');
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT option_id,option_name,CASE WHEN OCTET_LENGTH(option_value)<=4194304 THEN option_value ELSE NULL END AS option_value,autoload FROM {$wpdb->options} WHERE option_name IN (%s,%s,%s,%s,%s) LIMIT 6",...$names),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)>5||self::ledger_connection($active)!==$cid)return null;
+  $actual=[];$bytes=0;
+  foreach($rows as $r){
+   $key=$r['option_name']??null;
+   if(!is_string($key)||!in_array($key,$names,true)||isset($actual[$key])||!is_string($r['option_value']??null))return null;
+   $bytes+=strlen($r['option_value']);if($bytes>5242880)return null;
+   $actual[$key]=$r;
+  }
+  if(!isset($actual[self::OPTION])||!in_array($actual[self::OPTION]['autoload']??null,['no','off'],true))return null;
+  foreach(array_slice($names,2) as $key)
+   if(!isset($actual[$key])||$actual[$key]['autoload']!=='no'||!preg_match('/^[a-f0-9]{64}$/D',$actual[$key]['option_value']))return null;
+  $raw=$actual[self::OPTION]['option_value'];
+  if(strlen($raw)>4194304)return null;
+  $ledger=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
+  if(!is_array($ledger)||serialize($ledger)!==$raw)return null;
+  $keys=$routeKeys;
+  foreach(['alloptions','notoptions',$option] as $key)$keys[]='object:options:'.hash('sha256',$key);
+  $projection=[];
+  foreach($keys as $key){
+   if(array_key_exists($key,$ledger)&&!is_array($ledger[$key]))return null;
+   $projection[$key]=array_key_exists($key,$ledger)?['present'=>true,'row'=>$ledger[$key]]:['present'=>false];
+  }
+  ksort($projection,SORT_STRING);
+  $actual[self::OPTION]['option_value']=$projection;
+  ksort($actual,SORT_STRING);
+  return ['option'=>$option,'table'=>$wpdb->options,'connection'=>$cid,'active'=>$active,'route_keys'=>$routeKeys,
+   'sha256'=>hash('sha256',serialize($actual))];
+ }
+ /** Compare only a distinct connection's stable observation with the
+  * exact pre/post images. An old image is NOT proof of rollback, since
+  * the original writer could still be active or a later inverse applied.
+  */
+ private static function observe_option_outcome(array $before,array $after):array {
+  $out=['state'=>'OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false];
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  $topology='MAD4B_SCP_Database_Topology';
+  if(!current_user_can('manage_options')||!is_callable([$guard,'assert_no_external_transaction'])||
+     $guard::assert_no_external_transaction()!==true)return $out;
+  $writer=$topology::assert_write_ready(true);if(is_wp_error($writer))return $out;
+  if(($before['active']??null)!==true||($after['active']??null)!==true||
+     ($before['option']??null)!==($after['option']??null)||($before['table']??null)!==($after['table']??null)||
+     ($before['connection']??null)!==($after['connection']??null)||
+     !is_array($before['route_keys']??null)||$before['route_keys']!==($after['route_keys']??null)||
+     !is_string($before['option']??null)||!is_string($before['connection']??null)||!ctype_digit($before['connection'])||
+     !is_string($before['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$before['sha256'])||
+     !is_string($after['sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$after['sha256'])||
+     $before['sha256']===$after['sha256'])return $out;
+  $first=self::option_outcome_sample($before['option'],false,$before['route_keys']);
+  $second=self::option_outcome_sample($before['option'],false,$before['route_keys']);
+  if($first===null||$first!==$second||$first['table']!==$before['table']||$first['connection']===$before['connection']||is_wp_error($topology::assert_same_writer($writer))||$guard::assert_no_external_transaction()!==true)return $out;
+  $state=match($first['sha256']){
+   $after['sha256']=>'POSTIMAGE_OBSERVED',
+   $before['sha256']=>'PREIMAGE_OBSERVED',
+   default=>'DIVERGED_OBSERVED',
+  };
+  return array_replace($out,['state'=>$state]);
+ }
+ /** Advisory review binds physical evidence to an exact existing pending
+  * claim. No claim creation, completion, reclaim or profile certification.
+  * The supplied witness still requires independent operation provenance.
+  */
+ private static function observe_claim_bound_option_outcome(array $claim,array $before,array $after):array {
+  $out=['state'=>'CLAIM_OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false,'provider_postcondition_certified'=>false];
+  $class='MAD4B_SCP_Durable_Execution';
+  if(!is_callable([$class,'observe_pending_claim'])||
+     !is_string($claim['scope_key']??null)||!is_string($claim['idempotency_key']??null)||
+     !is_string($claim['request_sha256']??null)||!is_int($claim['claim_epoch']??null))return $out;
+  $read=static fn()=>$class::observe_pending_claim($claim['scope_key'],$claim['idempotency_key'],$claim['request_sha256'],$claim['claim_epoch']);
+  $first=$read();
+  if(($first['state']??null)!=='PENDING_CLAIM_OBSERVED')return $out;
+  $physical=self::observe_option_outcome($before,$after);
+  if($physical['state']==='OUTCOME_UNRESOLVED'||$first!==$read())return $out;
+  return array_replace($out,['state'=>$physical['state'],'claim_row_sha256'=>$first['claim_row_sha256'],
+   'witness_sha256'=>hash('sha256',serialize([$first,$before,$after,$physical]))]);
+ }
+ /** Epoch-bound candidate review: strict equality to an existing
+  * captured epoch. Not proof of an authorized operation or lineage
+  * across legitimate later epoch advances. No initialization. */
+ private static function observe_epoch_bound_option_outcome(array $claim,array $before,array $after,array $epoch):array {
+  $out=['state'=>'EPOCH_OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false,'provider_postcondition_certified'=>false];
+  $class='MAD4B_SCP_Restore_Epoch';
+  if(!is_callable([$class,'observe_existing_material']))return $out;
+  $current=$class::observe_existing_material();
+  if($current===null||$current!==$epoch)return $out;
+  $review=self::observe_claim_bound_option_outcome($claim,$before,$after);
+  if($review['state']==='CLAIM_OUTCOME_UNRESOLVED'||$current!==$class::observe_existing_material())return $out;
+  return array_replace($review,['epoch_material_sha256'=>hash('sha256',serialize($current)),
+   'witness_sha256'=>hash('sha256',serialize([$current,$review])),'operation_provenance_verified'=>false]);
+ }
+ /** Join the exact locally recorded checkpoint material to the current
+  * physical review. A local audit hash is not independent authority.
+  */
+ private static function observe_checkpoint_bound_option_outcome(string $attempt,string $ability,array $claim,array $before,array $after,array $epoch):array {
+  $out=['state'=>'CHECKPOINT_OUTCOME_UNRESOLVED','authorizing'=>false,'replay_allowed'=>false,'release_qualified'=>false,'provider_postcondition_certified'=>false,'operation_provenance_verified'=>false];
+  $audit='MAD4B_SCP_Audit';
+  if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{64}$/D',$attempt)||
+     !preg_match('~^[a-z0-9_-]+/[a-z0-9_-]+$~D',$ability)||strlen($ability)>191||
+     !is_callable([$audit,'observe_verified_chain_head'])||!is_callable([$audit,'execution_checkpoint_events']))return $out;
+  $head=$audit::observe_verified_chain_head();
+  if(($head['state']??null)!=='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED')return $out;
+  $lookup=$audit::execution_checkpoint_events($attempt,50);
+  if(is_wp_error($lookup)||empty($lookup['chain_valid'])||empty($lookup['head_consistent'])||($lookup['scan_bound_reached']??true)||$lookup['count']>=50)return $out;
+  $matches=array_values(array_filter($lookup['events'],static fn($event)=>($event['summary']['reason_code']??null)==='execution_checkpoint'&&($event['summary']['crash_point']??null)==='provider_returned'));
+  if(count($matches)!==1)return $out;
+  $entry=$matches[0];$summary=$entry['summary'];
+  $material=hash('sha256',serialize([$claim,$before,$after,$epoch]));
+  if($entry['ability']!=='mad4b/authorization:'.$ability||$entry['status']!=='execution_checkpoint'||
+     ($summary['ability']??null)!==$ability||($summary['native_outcome_material_sha256']??null)!==$material)return $out;
+  $review=self::observe_epoch_bound_option_outcome($claim,$before,$after,$epoch);
+  if($review['state']==='EPOCH_OUTCOME_UNRESOLVED'||$head!==$audit::observe_verified_chain_head()||
+     $lookup!==$audit::execution_checkpoint_events($attempt,50))return $out;
+  return array_replace($review,['local_checkpoint_matched'=>true,'execution_attempt_sha256'=>$attempt,'audit_event_sha256'=>$entry['entry_hash'],
+   'external_anchor_verified'=>false,'witness_sha256'=>hash('sha256',serialize([$review,$attempt,$entry['entry_hash']]))]);
+ }
+ /** Private term participant; no new native writer or delivery admission. */
+ private static function persist_owned_term_intents(array $lease,array $intents,int $termId,array $expected):bool {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if($termId<1||!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease))||
+     !self::validate_typed_route_intents($intents,'native_term_meta_change'))return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  $head=null;
+  if(!self::advance_owned_generation($lease,$termId,$cid,$expected,'term_meta',$head))return false;
+  return self::persist_owned_ledger_rows($lease,$cid,0,$intents,null,[
+   'object:term_meta:'.$termId=>['group'=>'term_meta','key'=>$termId,'generation'=>$head['generation']]]);
+ }
+ private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null,array $typed=[],?string &$ledgerEvidence=null):bool {
+  $ledgerEvidence=null;
   global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
   if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
   $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
@@ -628,7 +1029,29 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // Independent reserved key: a later URL revision cannot discard a
   // pending resource invalidation. A newer mutation of this same resource
   // supersedes the deletion intent, never a different resource.
-  if($custom!==null){
+  if($typed){
+   if($custom!==null||$postId!==0||count($typed)>3||!$intents)return false;
+   foreach($typed as $objectKey=>$identity){
+    if(!self::typed_object_identity_matches($objectKey,$identity))return false;
+    $routeKeys=array_keys($intents);
+    if(array_key_exists($objectKey,$rows)){
+     $prior=$rows[$objectKey];
+     if(!is_array($prior)||!self::typed_object_identity_matches($objectKey,$prior)||
+        (($prior['state']??null)!=='OBJECT_INVALIDATION_PENDING'&&!(($prior['state']??null)==='OBJECT_READBACK_PENDING'&&($prior['group']??null)==='options'))||
+        !is_string($prior['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$prior['revision']))return false;
+     $previous=self::object_route_keys($prior);
+     $routeKeys=$previous===null?null:array_values(array_unique(array_merge($previous,$routeKeys)));
+     $identity['superseded_revision']=$prior['revision'];
+     $identity['superseded_intent_sha256']=hash('sha256',serialize($prior));
+    }
+    if(is_array($routeKeys)&&count($routeKeys)>400)$routeKeys=null;
+    if(is_array($routeKeys))sort($routeKeys,SORT_STRING);
+    // Do not mix object IDs with route hashes for subsequent shared buckets.
+    $newObjects[$objectKey]=array_merge(['state'=>'OBJECT_INVALIDATION_PENDING'],$identity,[
+     'route_keys'=>$routeKeys,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()]);
+   }
+   $intents=array_replace($intents,$newObjects);
+  }elseif($custom!==null){
    $objectKey='object:jet_engine_custom_tables:'.$postId;
    if(isset($rows[$objectKey])){
     $previous=$rows[$objectKey];
@@ -657,6 +1080,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
   if($wpdb->last_error||$observed!==$next||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  ksort($intents,SORT_STRING);
+  $ledgerEvidence=hash('sha256',serialize($intents));
   return true;
  }
  public static function queue_urls($urls,$reason='content_change'){
@@ -683,7 +1108,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
  }
  /** A missing or malformed scope is unknown, never an empty dependency set. */
  private static function object_route_keys($row):?array {
-  if(!is_array($row)||($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+  if(!is_array($row)||(($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'&&
+     !(($row['state']??null)==='OBJECT_READBACK_PENDING'&&($row['group']??null)==='options'&&is_string($row['key']??null)&&self::typed_object_identity_matches('object:options:'.hash('sha256',$row['key']),$row)))||
      !is_array($keys=$row['route_keys']??null)||!$keys||count($keys)>400)return null;
   foreach($keys as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return null;
   return array_values(array_unique($keys));
@@ -700,6 +1126,139 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * A missing cache entry is an observation, not a backend health receipt.
   * Exact revision removal protects newer pending resource changes.
   */
+ /** Request distinction is observational, not a signed worker identity. */
+ private static function observation_request():string {
+  return self::$observation_request??=bin2hex(random_bytes(32));
+ }
+ /** Bounded native option cache parity. No value or value digest leaves
+  * this process. Unknown/missing cache entries and oversized buckets hold.
+  */
+ private static function option_cache_matches_physical(string $key):?bool {
+  global $wpdb;
+  if(self::resource_generation_option($key,'options')===null||self::ledger_connection(false)===null)return null;
+  $found=null;$cached=wp_cache_get($key,'options',true,$found);
+  if($found!==true)return null;
+  if($key==='alloptions'){
+   $autoload=wp_autoload_values_to_autoload();
+   if(!is_array($autoload)||!$autoload||count($autoload)>10||array_filter($autoload,static fn($v)=>!is_string($v)||!preg_match('/^[a-z-]{1,16}$/D',$v)))return null;
+   $marks=implode(',',array_fill(0,count($autoload),'%s'));
+   $rows=$wpdb->get_results($wpdb->prepare("SELECT option_name,option_value FROM {$wpdb->options} WHERE autoload IN ($marks) LIMIT 501",...$autoload),ARRAY_A);
+   if($wpdb->last_error||!is_array($rows)||!$rows||count($rows)>500||!is_array($cached)||count($cached)>500)return null;
+   $actual=[];$bytes=0;
+   foreach($rows as $r){$bytes+=strlen($r['option_value']);if($bytes>1048576)return null;$actual[$r['option_name']]=$r['option_value'];}
+   ksort($actual);ksort($cached);return $actual===$cached;
+  }
+  if($key==='notoptions'){
+   if(!is_array($cached)||count($cached)>500)return null;
+   foreach($cached as $name=>$value){
+    if(!is_string($name)||$name===''||strlen($name)>191||$value!==true)return null;
+    $present=$wpdb->get_var($wpdb->prepare("SELECT option_id FROM {$wpdb->options} WHERE option_name=%s LIMIT 1",$name));
+    if($wpdb->last_error)return null;
+    if($present!==null)return false;
+   }
+   return true;
+  }
+  $rows=$wpdb->get_results($wpdb->prepare("SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",$key),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)!==1||$rows[0]['option_name']!==$key||
+     in_array($rows[0]['autoload'],wp_autoload_values_to_autoload(),true)||strlen($rows[0]['option_value'])>1048576)return null;
+  return $cached===$rows[0]['option_value'];
+ }
+ /** Observe readback in a different request and writer connection. This
+  * is not provider attestation or delayed-fill exclusion, so it cannot
+  * remove a fence. Only the exact observed ledger revision is updated.
+  */
+ private static function observe_option_intent_readback(string $objectKey):array {
+  $out=['state'=>'READBACK_UNQUALIFIED','mutation_performed'=>false,'authorizing'=>false,'release_qualified'=>false];
+  $cid=self::ledger_connection(false);
+  $ledger=self::read_route_ledger();$row=$ledger[$objectKey]??null;
+  if($cid===null||!is_array($row)||($row['state']??null)!=='OBJECT_READBACK_PENDING'||($row['group']??null)!=='options')return $out;
+  $key=$row['key']??null;$generation=$row['generation']??null;$revision=$row['revision']??null;$deletion=$row['deletion_observation']??[];
+  if(!is_string($key)||self::resource_generation_option($key,'options')===null||$objectKey!=='object:options:'.hash('sha256',$key)||
+     !is_string($generation)||!preg_match('/^[a-f0-9]{64}$/D',$generation)||!is_string($revision)||!preg_match('/^[a-f0-9]{24}$/D',$revision)||
+     ($deletion['generation']??null)!==$generation||($deletion['revision']??null)!==$revision||
+     ($deletion['positive_delete_and_miss']??null)!==true||!is_string($deletion['request']??null)||!is_string($deletion['connection']??null)||
+     $deletion['request']===self::observation_request()||$deletion['connection']===$cid)return $out;
+  $expected=['state'=>'HEAD_OBSERVED','generation'=>$generation];
+  if(self::generation_row($key,false,'options')!==$expected)return $out;
+  $first=self::option_cache_matches_physical($key);
+  $second=self::option_cache_matches_physical($key);
+  if($first===null||$first!==$second||self::ledger_connection(false)!==$cid||
+     self::generation_row($key,false,'options')!==$expected||(self::read_route_ledger()[$objectKey]??null)!==$row)return $out;
+  $state=$first?'READBACK_MATCH_OBSERVED':'READBACK_DRIFT_OBSERVED';
+  $saved=self::mutate_route_ledger(static function(array $current)use($objectKey,$row,$state,$generation,$revision,$cid){
+   if(($current[$objectKey]??null)!==$row)return null;
+   $current[$objectKey]['readback_observation']=['state'=>$state,'generation'=>$generation,'revision'=>$revision,
+    'request'=>self::observation_request(),'connection'=>$cid,'observed_at'=>time(),
+    'independent_provider_receipt_verified'=>false,'delayed_fill_excluded'=>false,'release_qualified'=>false];
+   return strlen(serialize($current))<=4194304?$current:null;
+  });
+  return $saved?array_replace($out,['state'=>$state,'mutation_performed'=>true]):$out;
+ }
+ /** Recovered private option candidate. No public or scheduled caller.
+  * Retains the exact revision and route fences after a positive deletion.
+  * A forced miss alone is not a receipt, and cannot release a route.
+  */
+ private static function recover_supported_object_intents(int $limit,bool $optionCandidate):array {
+  if(!$optionCandidate)return self::recover_object_intents($limit);
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'provider_receipt_verified'=>false,'authorizing'=>false];
+  $rows=self::read_route_ledger();$cid=self::ledger_connection(false);
+  if($rows===null||$cid===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
+  $options=array_filter($pending,static fn($r)=>is_array($r)&&($r['group']??null)==='options'&&($r['state']??null)==='OBJECT_INVALIDATION_PENDING');
+  uasort($options,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
+  foreach(array_slice($options,0,max(0,min(3,$limit)),true) as $objectKey=>$row){
+   if(!self::typed_object_identity_matches($objectKey,$row)||!is_string($row['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$row['revision'])||
+      !is_int($row['updated']??null)||self::object_route_keys($row)===null||class_exists('LiteSpeed\Object_Cache',false)){
+    ++$out['failed'];continue;
+   }
+   $key=$row['key'];$generation=$row['generation'];$revision=$row['revision'];
+   $expected=['state'=>'HEAD_OBSERVED','generation'=>$generation];
+   if(self::ledger_connection(false)!==$cid||self::generation_row($key,false,'options')!==$expected||
+      (self::read_route_ledger()[$objectKey]??null)!==$row){++$out['failed'];continue;}
+   try{
+    $deleted=wp_cache_delete($key,'options');
+    $found=null;wp_cache_get($key,'options',true,$found);
+    if($deleted!==true||$found!==false){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+   }catch(Throwable $e){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+   if(self::ledger_connection(false)!==$cid||self::generation_row($key,false,'options')!==$expected){++$out['failed'];continue;}
+   $saved=self::mutate_route_ledger(static function(array $current)use($objectKey,$row,$generation,$revision,$cid){
+    if(($current[$objectKey]??null)!==$row)return null;
+    $current[$objectKey]['state']='OBJECT_READBACK_PENDING';
+    $current[$objectKey]['deletion_observation']=['generation'=>$generation,'revision'=>$revision,'positive_delete_and_miss'=>true,'observed_at'=>time(),
+      'request'=>self::observation_request(),'connection'=>$cid,'independent_readback_verified'=>false,'provider_receipt_verified'=>false];
+    return strlen(serialize($current))<=4194304?$current:null;
+   });
+   if($saved)++$out['observed_absent'];else ++$out['failed'];
+  }
+  $remaining=self::read_route_ledger();
+  if($remaining===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $out['pending']=count(array_filter(array_keys($remaining),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')));
+  return $out+['state'=>'OBJECT_CACHE_OBSERVATION'];
+ }
+ /** Delete one key through WordPress and observe absence through the same owner. */
+ private static function invalidate_object_key($key,string $group,callable $observe):?string {
+  if(!function_exists('wp_using_ext_object_cache'))return null;
+  $external=wp_using_ext_object_cache();
+  $owner=$GLOBALS['wp_object_cache']??null;
+  if(!is_object($owner))return null;
+  if(!$external&&(!defined('WP_CONTENT_DIR')||file_exists(WP_CONTENT_DIR.'/object-cache.php')||
+    is_link(WP_CONTENT_DIR.'/object-cache.php')))return null;
+
+  wp_cache_delete($key,$group);
+  if(($GLOBALS['wp_object_cache']??null)!==$owner||wp_using_ext_object_cache()!==$external)return null;
+
+  if($external){
+   // The observer owns the first forced read. A generic miss can prime a
+   // negative entry in request memory. A true delete is also insufficient.
+   $evidence=$observe();
+   $scope=($evidence['backend_absence_observed']??null)===true?'native_backend_absence':null;
+  }else{
+   $found=null;
+   wp_cache_get($key,$group,false,$found);
+   $scope=$found===false?'request_local_absence':null;
+  }
+  return ($GLOBALS['wp_object_cache']??null)===$owner&&wp_using_ext_object_cache()===$external?$scope:null;
+ }
  public static function recover_object_intents(int $limit=3,?array $exactCustom=null):array {
   $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0,'deferred_operator'=>0];
   $rows=self::read_route_ledger();
@@ -721,6 +1280,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
     unset($pending[$key]);++$out['deferred_operator'];
    }
   }
+  $out['deferred_typed']=0;
+  foreach($pending as $key=>$row)if(is_array($row)&&in_array($row['state']??null,['OBJECT_INVALIDATION_PENDING','OBJECT_READBACK_PENDING'],true)&&self::typed_object_identity_matches($key,$row)){unset($pending[$key]);++$out['deferred_typed'];}
   uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
   foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
    $id=$row['post_id']??null;$rev=$row['revision']??null;
@@ -730,37 +1291,27 @@ final class MAD4B_Cache_Lifecycle_V1 {
       !is_string($rev)||!preg_match('/^[a-f0-9]{24}$/D',$rev)){++$out['failed'];continue;}
    if(self::ledger_connection(false)===null){++$out['failed'];break;}
    try{
+    $diag='MAD4B_SCP_Object_Cache_Diagnostics';
+    $cacheOwner=$GLOBALS['wp_object_cache']??null;
+    $customScope=null;
     if($custom){
-     // Resolve only a previously committed exact intent. Existing operator
-     // capabilities still apply; no identity is synthesized for a cron request.
-     $registry='MAD4B_SCP_Resource_Registry';$diag='MAD4B_SCP_Object_Cache_Diagnostics';$owner=null;
+     // Resolve the exact committed resource under the original operator permissions.
+     $registry='MAD4B_SCP_Resource_Registry';$owner=null;
      if(!is_callable([$registry,'observe_custom_cache_intent_target'])||
         ($registry::observe_custom_cache_intent_target($row,$owner)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||!is_object($owner)){
       ++$out['failed'];continue;
      }
-     $customKey=$owner->get_cache_key($id);
      $owner->db->reset_found_items_cache();
-     wp_cache_delete($customKey,'jet_engine_custom_tables');
-     $found=null;wp_cache_get($customKey,'jet_engine_custom_tables',true,$found);
-     $local=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()&&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
-     $absence=is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[];
-     if($found!==false||(!$local&&($absence['backend_absence_observed']??null)!==true)){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+     $customScope=self::invalidate_object_key($owner->get_cache_key($id),'jet_engine_custom_tables',
+      static fn()=>is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[]);
+     if($customScope===null){++$out['unconfirmed_absence'];++$out['failed'];continue;}
     }
-    $deleted=wp_cache_delete($id,'post_meta');
-    $found=null;wp_cache_get($id,'post_meta',true,$found);
-    if($found!==false){++$out['failed'];continue;}
-    // A generic cache miss may be an outage or a fallback. Only accept
-    // a positive delete observation, or core's request-local cache with
-    // no external drop-in. Neither is an independent provider receipt.
-    $coreLocal=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()
-      &&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
-    $native=false;
-    if(class_exists('LiteSpeed\Object_Cache',false)){
-     $diag='MAD4B_SCP_Object_Cache_Diagnostics';
-     $evidence=is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[];
-     $native=($evidence['backend_absence_observed']??false)===true;
-     if(!$native){++$out['unconfirmed_absence'];++$out['failed'];continue;}
-    }elseif($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    $scope=self::invalidate_object_key($id,'post_meta',
+     static fn()=>is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[]);
+    if($scope===null||($custom&&($customScope!==$scope||($GLOBALS['wp_object_cache']??null)!==$cacheOwner))){
+     ++$out['unconfirmed_absence'];++$out['failed'];continue;
+    }
+    $native=$scope==='native_backend_absence';
     if($native)++$out['native_absence_observed'];
     if($custom){
      $rechecked=null;
@@ -780,7 +1331,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
       'journal_binding'=>$binding,'post_id'=>$id,'field'=>$row['field'],'resource_identity_sha256'=>$row['resource_identity_sha256'],
       'storage_row_identity_sha256'=>$row['storage_row_identity_sha256'],'cache_key_sha256'=>$row['cache_key_sha256'],
       'intent_revision'=>$rev,'intent_sha256'=>hash('sha256',serialize($row)),
-      'observation_scope'=>$native?'native_backend_absence':'request_local_absence','updated'=>time(),'provider_receipt_verified'=>false];
+      'observation_scope'=>$scope,'updated'=>time(),'provider_receipt_verified'=>false];
     $observation['observation_sha256']=hash('sha256',serialize($observation));
    }
    $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id,$row,$observationKey,$observation){

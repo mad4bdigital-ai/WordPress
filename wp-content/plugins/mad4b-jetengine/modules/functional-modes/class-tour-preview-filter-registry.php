@@ -26,6 +26,44 @@ final class MAD4B_JetEngine_Tour_Preview_Filter_Registry_V1 {
         return $out;
     }
 
+    /**
+     * Observe one published native taxonomy filter for the tour CPT.
+     * A definition fingerprint is not a template/provider binding or proof
+     * that two filters are interchangeable on a rendered page.
+     * Missing or conflicting native metadata has no inferred identity.
+     *
+     * @return array|null Definition observation, or null outside this scope.
+     */
+    public static function taxonomy_filter_definition(int $filter_id): ?array {
+        if ($filter_id <= 0) return null;
+        $post = get_post($filter_id);
+        if (!$post || $post->post_type !== 'jet-smart-filters'
+            || $post->post_status !== 'publish') return null;
+        $source = get_post_meta($filter_id, '_data_source', true);
+        $type = get_post_meta($filter_id, '_filter_type', true);
+        $taxonomy = get_post_meta($filter_id, '_source_taxonomy', true);
+        $query_var = get_post_meta($filter_id, '_query_var', true);
+        $operator = get_post_meta($filter_id, '_terms_relational_operator', true);
+        if ($source !== 'taxonomies' || !is_string($type) || !self::safe_key($type)
+            || !is_string($taxonomy) || !isset(self::taxonomies()[$taxonomy])
+            || !is_string($query_var)
+            || ($query_var !== '' && $query_var !== '_tax_query::'.$taxonomy)
+            || !is_string($operator) || strlen($operator) > 24
+            || ($operator !== '' && !preg_match('/^[a-zA-Z_-]+$/D', $operator))) return null;
+        $definition = [
+            'post_type'=>self::POST_TYPE, 'provider'=>'jet-smart-filters',
+            'filter_type'=>$type, 'data_source'=>$source,
+            'taxonomy'=>$taxonomy, 'query_var'=>$query_var,
+        ];
+        return [
+            'contract'=>'mad4b.tour-taxonomy-filter-definition.v1',
+            'filter_id'=>$filter_id, 'definition'=>$definition,
+            'definition_sha256'=>hash('sha256', json_encode($definition, JSON_UNESCAPED_SLASHES)),
+            'observed_operator'=>$operator,
+            'binding_verified'=>false,
+        ];
+    }
+
     private static function meta_schema(): array {
         global $wpdb;
         $table = $wpdb->prefix . 'jet_post_types';

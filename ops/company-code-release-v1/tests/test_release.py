@@ -116,6 +116,56 @@ class CodeReleaseTests(unittest.TestCase):
                                      validate_code=validator or (lambda p: None),
                                      preflight_code=preflight or (lambda p: None))
 
+    def test_target_specific_source_root_is_plan_bound_and_rechecked(self):
+        import copy
+        from unittest.mock import patch
+        alternate = Path(self.tmp.name) / "alternate-source"
+        (alternate / "ops" / "artifacts").mkdir(parents=True)
+        (alternate / "ops" / "artifacts" / "approved.php").write_text("<?php echo 'ALTERNATE';\n")
+        shell("git", "-C", str(alternate), "init", "-q")
+        shell("git", "-C", str(alternate), "-c", "user.name=Test",
+              "-c", "user.email=test@example.invalid", "add", ".")
+        shell("git", "-C", str(alternate), "-c", "user.name=Test",
+              "-c", "user.email=test@example.invalid", "commit", "-qm", "alternate source")
+        request = copy.deepcopy(self.request)
+        request["git_commit"] = shell("git", "-C", str(alternate), "rev-parse", "HEAD")
+        self.policy["targets"]["demo:staging"]["source_git_root"] = str(alternate)
+        # Test the binding contract without weakening production's root-owned
+        # source-root check for unprivileged CI temporary directories.
+        with patch.object(release, "bound_source_root",
+                          side_effect=lambda entry, policy: Path(
+                              entry.get("source_git_root", policy["source_git_root"])
+                          ).resolve()):
+            plan = release.make_plan(request, self.policy)
+            self.assertEqual(plan["git_root"], str(alternate.resolve()))
+            release.confirm_plan(plan, self.policy, expect_preimage=True)
+            self.policy["targets"]["demo:staging"]["source_git_root"] = str(self.repo)
+            with self.assertRaisesRegex(release.Denied, "PLAN_SCOPE_CHANGED"):
+                release.confirm_plan(plan, self.policy, expect_preimage=True)
+
+    def test_registered_release_catalog_reads_target_specific_source_root(self):
+        import json
+        from unittest.mock import patch
+        entry = {"allowed_targets": [],
+                 "release_catalog": "ops/company-code-release-v1/catalog/mad4b-release-components.json",
+                 "source_git_root": str(self.repo)}
+        component = {"id": "mad4b-demo",
+                     "files": ["wp-content/mu-plugins/mad4b-demo.php"]}
+        catalog = {"contract": "mad4b.company-release-components.v1",
+                   "components": [component]}
+        observed = []
+        def read_git(repo, commit, relative):
+            observed.append((Path(repo), relative))
+            self.assertEqual(relative, entry["release_catalog"])
+            return json.dumps(catalog).encode()
+        with patch.object(release, "git_bytes", side_effect=read_git), \
+             patch.object(release, "registered_component_files",
+                          return_value=["wp-content/mu-plugins/mad4b-demo.php"]):
+            targets = release.registered_release_targets(
+                self.policy, entry, self.commit, Path(self.repo))
+        self.assertIn("wp-content/mu-plugins/mad4b-demo.php", targets)
+        self.assertEqual(observed[0][0], self.repo)
+
     def test_original_receipt_guard_never_trusts_unprivileged_ci_uid(self):
         if os.geteuid() == 0:
             self.real_receipt_guard(self.policy, self.receipts)
@@ -163,6 +213,1188 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertIn('NEW', self.target.read_text())
         self.assertIn('ORIGINAL SECOND', second.read_text())
         return second
+
+    def setup_62_file_transaction(self):
+        from unittest.mock import patch
+        original = {}
+        for i in range(62):
+            source_rel = f'ops/artifacts/bulk-{i}.php'
+            target_rel = f'wp-content/mu-plugins/mad4b-bulk-{i}.php'
+            before = f'<?php echo "BEFORE-{i}";\n'.encode()
+            (self.repo / source_rel).write_bytes(f'<?php echo "AFTER-{i}";\n'.encode())
+            target = self.site / target_rel
+            target.write_bytes(before)
+            original[target_rel] = before
+            self.policy['targets']['demo:staging']['allowed_targets'].append(target_rel)
+        shell('git', '-C', str(self.repo), 'add', '.')
+        shell('git', '-C', str(self.repo), '-c', 'user.name=Test',
+              '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'bulk fixtures')
+        self.request['git_commit'] = shell('git', '-C', str(self.repo), 'rev-parse', 'HEAD')
+        self.request['files'] = [
+            {'source': f'ops/artifacts/bulk-{i}.php',
+             'target': f'wp-content/mu-plugins/mad4b-bulk-{i}.php',
+             'expected_before_sha256': release.digest(original[f'wp-content/mu-plugins/mad4b-bulk-{i}.php'])}
+            for i in range(62)]
+        self.plan = release.make_plan(self.request, self.policy)
+        self.assertEqual(len(self.plan['files']), 62)
+        return original
+
+    def test_62_file_signed_apply_and_rollback_restores_every_preimage(self):
+        from unittest.mock import patch
+        original = self.setup_62_file_transaction()
+        with patch.object(release, 'php_lint', return_value=None):
+            result = self.authorized_apply()
+        self.assertEqual(result['state'], 'APPLIED_VERIFIED', result)
+        for i in range(62):
+            self.assertIn(f'AFTER-{i}', (self.site / f'wp-content/mu-plugins/mad4b-bulk-{i}.php').read_text())
+        rollback = self.signed_grant_with_nonce('rollback', 'bulk_62_rollback_nonce_2026')
+        restored = release.rollback_release(self.plan, self.policy, rollback,
+                                            self.receipts, runtime_check=lambda p, c: None)
+        self.assertEqual(restored['state'], 'ROLLBACK_VERIFIED', restored)
+        for target, before in original.items():
+            self.assertEqual((self.site / target).read_bytes(), before)
+
+    def test_62_file_interrupted_apply_requires_signed_recovery(self):
+        from unittest.mock import patch
+        original = self.setup_62_file_transaction()
+        real_write = release.atomic_write
+        written = []
+        def interrupted_write(path, data, mode=0o644, **kwargs):
+            result = real_write(path, data, mode, **kwargs)
+            if path.parent == self.site / 'wp-content/mu-plugins':
+                written.append(path)
+                if len(written) == 31:
+                    raise KeyboardInterrupt('simulated worker crash mid-bulk-apply')
+            return result
+        with patch.object(release, 'atomic_write', side_effect=interrupted_write), \
+             patch.object(release, 'php_lint', return_value=None):
+            with self.assertRaisesRegex(KeyboardInterrupt, 'mid-bulk-apply'):
+                self.authorized_apply()
+        self.assertEqual(len(written), 31)
+        self.assertEqual(len(release.open_apply_intents(self.plan, self.receipts)), 1)
+        with self.assertRaisesRegex(release.Denied, 'GRANT_ALREADY_USED'):
+            self.authorized_apply()
+        new_grant = self.signed_grant_with_nonce('apply', 'bulk_62_new_apply_nonce_2026')
+        with self.assertRaisesRegex(release.Denied, 'UNRESOLVED_APPLY_INTENT'):
+            self.authorized_apply(grant=new_grant)
+        rollback = self.signed_grant_with_nonce('rollback', 'bulk_62_recovery_nonce_2026')
+        restored = release.rollback_release(self.plan, self.policy, rollback,
+                                            self.receipts, runtime_check=lambda p, c: None)
+        self.assertEqual(restored['state'], 'RECOVERY_ROLLBACK_VERIFIED', restored)
+        self.assertEqual(release.open_apply_intents(self.plan, self.receipts), [])
+        for target, before in original.items():
+            self.assertEqual((self.site / target).read_bytes(), before)
+
+    def test_safe_regular_rejects_oversized_file(self):
+        candidate = self.receipts / 'oversized.bin'
+        candidate.write_bytes(b'abcdef')
+        with self.assertRaisesRegex(release.Denied, 'FILE_SIZE_LIMIT'):
+            release.safe_regular(candidate, max_size=5)
+        self.assertEqual(release.safe_regular(candidate, max_size=6), b'abcdef')
+
+    def test_safe_regular_rejects_symlink(self):
+        candidate = self.receipts / 'real.bin'
+        candidate.write_bytes(b'hello')
+        link = self.receipts / 'link.bin'
+        link.symlink_to(candidate)
+        with self.assertRaisesRegex(release.Denied, 'SYMLINK_PATH_DENIED'):
+            release.safe_regular(link)
+
+    def test_journal_capacity_preflight_rejects_before_backup(self):
+        from unittest.mock import patch
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', 128):
+            with self.assertRaisesRegex(release.Denied, 'RELEASE_JOURNAL_CAPACITY_EXCEEDED'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
+    def test_journal_preflight_uses_exact_identity_size(self):
+        from unittest.mock import patch
+        plan = {"plan_sha256": "a" * 64, "company": "company-long-name",
+                "environment": "staging", "site_uuid": "site-identity",
+                "files": [{"target": "plugins/example.php"}]}
+        nonce = "b" * 32
+        intent = {"contract": "mad4b.company-code-release.intent.v1",
+                  "state": "APPLY_STARTED", "plan_sha256": plan["plan_sha256"],
+                  "company": plan["company"], "environment": plan["environment"],
+                  "site_uuid": plan["site_uuid"], "nonce": nonce,
+                  "backup_sha256": "f" * 64,
+                  "files": ["plugins/example.php"],
+                  "at": "9999-12-31T23:59:59.999999+00:00"}
+        exact = len(release.canonical(intent)) + 1
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', exact):
+            release.preflight_release_journal_capacity(plan, nonce)
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', exact - 1):
+            with self.assertRaisesRegex(release.Denied, 'RELEASE_JOURNAL_CAPACITY_EXCEEDED'):
+                release.preflight_release_journal_capacity(plan, nonce)
+
+    def test_intent_writer_rejects_unreadable_journal(self):
+        from unittest.mock import patch
+        path = self.receipts / 'oversized.intent.json'
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', 16):
+            with self.assertRaisesRegex(release.Denied, 'RELEASE_JOURNAL_CAPACITY_EXCEEDED'):
+                release.persist_release_intent(path, {'files': ['example.php']})
+        self.assertFalse(path.exists())
+
+    def test_intent_writer_persists_readable_journal(self):
+        path = self.receipts / 'bounded.intent.json'
+        value = {'files': ['example.php']}
+        release.persist_release_intent(path, value)
+        self.assertEqual(json.loads(release.safe_regular(path)), value)
+
+    def test_git_source_size_rejected_before_materializing_blob(self):
+        from unittest.mock import patch
+        original = release.run
+        calls = []
+        def checked_run(command, timeout=15):
+            calls.append(command)
+            if command[3] == 'cat-file' and command[4] == '-s':
+                return b'4000001\n'
+            return original(command, timeout=timeout)
+        with patch.object(release, 'run', side_effect=checked_run):
+            with self.assertRaisesRegex(release.Denied, 'SOURCE_ARTIFACT_TOO_LARGE'):
+                release.git_bytes(self.repo, self.commit, 'ops/artifacts/approved.php')
+        self.assertFalse(any('show' in call for call in calls))
+
+    def test_plan_above_1000_files_reaches_catalog_validation(self):
+        from unittest.mock import patch
+        request = dict(self.request)
+        request['files'] = [dict(self.request['files'][0]) for _ in range(1001)]
+        with patch.object(release, 'registered_release_targets',
+                          side_effect=release.Denied('CATALOG_VALIDATION_REACHED')):
+            with self.assertRaisesRegex(release.Denied,
+                                        'CATALOG_VALIDATION_REACHED'):
+                release.make_plan(request, self.policy)
+
+    def test_provider_postimage_digest_accepts_large_signed_target(self):
+        content = b'<?php ' + b'D' * (4_000_000 + 1)
+        self.target.write_bytes(content)
+        observed = release.verified_postimage_digests({
+            'target_root': str(self.site),
+            'files': [{'target': 'wp-content/mu-plugins/mad4b-approved.php'}]})
+        self.assertEqual(observed['wp-content/mu-plugins/mad4b-approved.php'],
+                         release.digest(content))
+
+    def test_make_plan_accepts_large_existing_target_with_bounded_reader(self):
+        before = b'<?php ' + b'C' * (4_000_000 + 1)
+        self.target.write_bytes(before)
+        self.request['files'][0]['expected_before_sha256'] = release.digest(before)
+        plan = release.make_plan(self.request, self.policy)
+        self.assertEqual(plan['files'][0]['expected_before_sha256'],
+                         release.digest(before))
+
+    def test_jit_preimage_accepts_file_larger_than_default_reader_limit(self):
+        before = b'<?php ' + b'B' * (4_000_000 + 1)
+        self.target.write_bytes(before)
+        row = {'target': 'wp-content/mu-plugins/mad4b-approved.php',
+               'expected_before_sha256': release.digest(before),
+               'expected_before_mode': self.target.stat().st_mode & 0o777,
+               'expected_before_uid': self.target.stat().st_uid,
+               'expected_before_gid': self.target.stat().st_gid}
+        release.assert_target_preimage(self.site, row)
+
+    def test_restore_accepts_preimage_larger_than_default_reader_limit(self):
+        target = 'wp-content/mu-plugins/mad4b-approved.php'
+        before = b'<?php ' + b'A' * (4_000_000 + 1)
+        after = b'<?php echo "new";'
+        self.target.write_bytes(after)
+        mode = self.target.stat().st_mode & 0o777
+        plan = {'target_root': str(self.site), 'files': [{
+            'target': target, 'source_sha256': release.digest(after),
+            'expected_before_sha256': release.digest(before),
+            'expected_before_mode': mode, 'source_mode': mode,
+            'expected_before_uid': None}]}
+        backup = {'files': [{'target': target, 'mode': mode,
+                             'bytes_b64': base64.b64encode(before).decode()}]}
+        release.restore_backup(plan, backup, workspace=self.receipts,
+                               transaction_nonce='large_restore_fixture')
+        self.assertEqual(self.target.read_bytes(), before)
+
+    def test_rollback_streaming_cas_avoids_materializing_live_target(self):
+        from unittest.mock import patch
+        before = b'<?php echo "old";'
+        after = b'<?php ' + b'X' * (4_000_000 + 1)
+        self.target.write_bytes(after)
+        mode = self.target.stat().st_mode & 0o777
+        row = {'target': 'wp-content/mu-plugins/mad4b-approved.php',
+               'source_sha256': release.digest(after),
+               'expected_before_sha256': release.digest(before),
+               'expected_before_mode': mode, 'source_mode': mode,
+               'expected_before_uid': None}
+        backup = {'files': [{'target': row['target'], 'mode': mode,
+                             'bytes_b64': base64.b64encode(before).decode()}]}
+        with patch.object(release, 'safe_regular',
+                          side_effect=AssertionError('materialized live file')):
+            release.restore_backup({'target_root': str(self.site), 'files': [row]},
+                                   backup, workspace=self.receipts,
+                                   transaction_nonce='stream_cas_fixture')
+        self.assertEqual(self.target.read_bytes(), before)
+
+    def test_streaming_backup_digest_rejects_symlink_and_growth(self):
+        from unittest.mock import patch
+        blob = b'Z' * (4_000_000 + 1)
+        target = self.receipts / 'large-backup.fixture'
+        target.write_bytes(blob)
+        self.assertEqual(release.digest_regular_stream(target, max_size=len(blob)),
+                         (release.digest(blob), len(blob)))
+        with self.assertRaisesRegex(release.Denied, 'FILE_SIZE_LIMIT'):
+            release.digest_regular_stream(target, max_size=len(blob) - 1)
+        link = self.receipts / 'linked-backup.fixture'
+        link.symlink_to(target)
+        with self.assertRaises(release.Denied):
+            release.digest_regular_stream(link, max_size=len(blob))
+
+    def test_backup_capacity_preflight_rejects_directory_target(self):
+        from unittest.mock import patch
+        self.target.unlink()
+        self.target.mkdir()
+        plan = {'target_root': str(self.site), 'files': [
+            {'target': 'wp-content/mu-plugins/mad4b-approved.php'}]}
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_TARGET_NOT_REGULAR'):
+            release.preflight_backup_capacity(plan, self.receipts)
+
+    def test_recovered_workspace_archive_streams_large_verified_bytes(self):
+        from unittest.mock import patch
+        nonce = 'large_workspace_archive_nonce_2026'
+        payload = b'Z' * 5_000_000
+        staged = self.receipts / ('.mad4b-code-release-' + nonce + '-abcdefgh')
+        staged.write_bytes(payload)
+        plan = {'plan_sha256': 'a' * 64,
+                'files': [{'source_sha256': release.digest(payload),
+                           'expected_before_sha256': None}]}
+        recovery = {'nonce': 'recovery_archive_nonce_2026'}
+        intents = [{'nonce': nonce, 'state': 'APPLY_STARTED'}]
+        with patch.object(release, 'workspace_recovery_match', return_value=recovery), \
+             patch.object(release, 'safe_regular', side_effect=AssertionError('unbounded read')):
+            release.archive_recovered_workspace(plan, self.receipts, recovery, intents)
+        self.assertFalse(staged.exists())
+        archives = list(self.receipts.glob('.workspace-archive-*'))
+        self.assertEqual(len(archives), 1)
+        self.assertEqual((archives[0] / 'staged-bytes').stat().st_size, len(payload))
+        self.assertTrue((archives[0] / 'archive-receipt.json').is_file())
+
+    def test_backup_reader_rejects_nonfinite_json_numbers(self):
+        path = release.backup_path(self.receipts, self.plan)
+        for number in ('NaN', 'Infinity', '-Infinity'):
+            with self.subTest(number=number):
+                path.write_text('{"unexpected":' + number + '}')
+                with self.assertRaisesRegex(release.Denied,
+                                            'BACKUP_JSON_NONFINITE_NUMBER'):
+                    release.load_backup(self.plan, self.receipts)
+
+    def test_backup_reader_uses_single_mutable_buffer_for_json(self):
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        buffer = release.read_stable_backup_json(path)
+        self.assertIsInstance(buffer, bytearray)
+        self.assertEqual(bytes(buffer), path.read_bytes())
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
+    def test_backup_reader_rejects_chmod_drift_after_open(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class ChmodReader:
+            def __init__(self, source):
+                self.source = source
+                self.changed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.changed:
+                    self.changed = True
+                    path.chmod(0o644)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return ChmodReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+
+    def test_backup_reader_rejects_atomic_path_replacement_during_read(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class SwappingReader:
+            def __init__(self, source):
+                self.source = source
+                self.swapped = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.swapped:
+                    self.swapped = True
+                    replacement = path.with_suffix('.replacement')
+                    replacement.write_bytes(path.read_bytes())
+                    os.replace(replacement, path)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return SwappingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
+    def test_backup_reader_accepts_short_reads_without_false_drift(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        original = os.fdopen
+        class ShortReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                return self.source.read(min(count, 7))
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return ShortReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            backup = release.load_backup(self.plan, self.receipts)
+        self.assertEqual(backup['plan_sha256'], self.plan['plan_sha256'])
+
+    def test_backup_reader_rejects_deleted_path_during_read(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class RemovingReader:
+            def __init__(self, source):
+                self.source = source
+                self.removed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.removed:
+                    self.removed = True
+                    path.unlink()
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return RemovingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
+    def test_backup_reader_rejects_concurrent_in_place_rewrite(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class MutatingReader:
+            def __init__(self, source):
+                self.source = source
+                self.mutated = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                contents = self.source.read(count)
+                if not self.mutated:
+                    self.mutated = True
+                    with open(path, 'ab') as out:
+                        out.write(b' ')
+                return contents
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return MutatingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
+    def test_exclusive_backup_retries_after_directory_sync_failure(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.fsync_parent_directory
+        calls = [0]
+        def interrupt(target):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise OSError('simulated directory sync failure')
+            return original(target)
+        with patch.object(release, 'fsync_parent_directory', side_effect=interrupt):
+            with self.assertRaisesRegex(OSError, 'directory sync failure'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertTrue(path.exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+
+    def test_exclusive_backup_retries_after_temp_cleanup_sync_failure(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.fsync_parent_directory
+        calls = [0]
+        def interrupt(target):
+            calls[0] += 1
+            if calls[0] == 2:
+                raise OSError('simulated temp cleanup sync failure')
+            return original(target)
+        with patch.object(release, 'fsync_parent_directory', side_effect=interrupt):
+            with self.assertRaisesRegex(OSError, 'temp cleanup sync failure'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertTrue(path.exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
+    def test_exclusive_backup_publish_fsyncs_temp_cleanup(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        observed = []
+        original = release.fsync_parent_directory
+        def record(target):
+            observed.append(Path(target).parent)
+            return original(target)
+        with patch.object(release, 'fsync_parent_directory', side_effect=record):
+            release.prepare_backup(self.plan, self.policy, self.receipts,
+                                   runtime_check=lambda p, c: None)
+        self.assertTrue(path.exists())
+        self.assertGreaterEqual(observed.count(self.receipts), 2)
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
+    def test_stream_digest_handles_short_reads_without_false_drift(self):
+        from unittest.mock import patch
+        target = self.receipts / 'short-read-digest.bin'
+        payload = b'checksum-data' * 1000
+        target.write_bytes(payload)
+        original = os.fdopen
+        class ShortReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                return self.source.read(min(count, 7))
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return ShortReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            digest, size = release.digest_regular_stream(target, max_size=20000)
+        self.assertEqual((digest, size),
+                         (hashlib.sha256(payload).hexdigest(), len(payload)))
+
+    def test_stream_digest_rejects_chmod_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'chmod-digest.bin'
+        target.write_bytes(b'original-digest-payload')
+        target.chmod(0o600)
+        original = os.fdopen
+        class ChmodReader:
+            def __init__(self, source):
+                self.source = source
+                self.changed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.changed:
+                    self.changed = True
+                    target.chmod(0o640)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return ChmodReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
+    def test_stream_digest_rejects_same_size_in_place_rewrite(self):
+        from unittest.mock import patch
+        target = self.receipts / 'same-size-digest.bin'
+        target.write_bytes(b'original-payload')
+        original = os.fdopen
+        class RewritingReader:
+            def __init__(self, source):
+                self.source = source
+                self.rewritten = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.rewritten:
+                    self.rewritten = True
+                    target.write_bytes(b'changed--payload')
+                    stat_info = target.stat()
+                    os.utime(target, ns=(stat_info.st_atime_ns,
+                                         stat_info.st_mtime_ns - 2_000_000_000))
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return RewritingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
+    def test_stream_digest_rejects_in_place_rewrite_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'in-place-digest.bin'
+        target.write_bytes(b'original-digest-payload')
+        original = os.fdopen
+        class MutatingReader:
+            def __init__(self, source):
+                self.source = source
+                self.mutated = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.mutated:
+                    self.mutated = True
+                    with target.open('ab') as sink:
+                        sink.write(b'!')
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return MutatingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
+    def test_stream_digest_rejects_removed_path_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'removed-digest.bin'
+        target.write_bytes(b'original-digest-payload')
+        original = os.fdopen
+        class RemovingReader:
+            def __init__(self, source):
+                self.source = source
+                self.removed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.removed:
+                    self.removed = True
+                    target.unlink()
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return RemovingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
+    def test_stream_digest_rejects_atomic_path_replacement_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'digest-source.bin'
+        target.write_bytes(b'identity-bound-data')
+        original = os.fdopen
+        class SwappingReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                replacement = target.with_suffix('.new')
+                replacement.write_bytes(target.read_bytes())
+                os.replace(replacement, target)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return SwappingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
+    def test_backup_exclusive_publish_accepts_identical_concurrent_evidence(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original_link = release.os.link
+        def competitor(source, destination, **kwargs):
+            path.write_bytes(Path(source).read_bytes())
+            return original_link(source, destination, **kwargs)
+        with patch.object(release.os, 'link', side_effect=competitor):
+            receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                             runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
+    def test_backup_exclusive_publish_never_overwrites_concurrent_evidence(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original_link = release.os.link
+        def competitor(source, destination, **kwargs):
+            path.write_bytes(b'concurrent backup evidence')
+            return original_link(source, destination, **kwargs)
+        with patch.object(release.os, 'link', side_effect=competitor):
+            with self.assertRaisesRegex(release.Denied,
+                                        'PREPARED_BACKUP_MISMATCH'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
+    def test_backup_reader_rejects_permission_change_during_read(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class PermissionChangingReader:
+            def __init__(self, source):
+                self.source = source
+                self.changed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.changed:
+                    self.changed = True
+                    path.chmod(0o644)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return PermissionChangingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
+    def test_existing_backup_removed_before_privacy_check_is_denied(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.assert_private_backup_file
+        def remove_before_check(candidate):
+            candidate.unlink()
+            return original(candidate)
+        with patch.object(release, 'assert_private_backup_file',
+                          side_effect=remove_before_check):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertFalse(path.exists())
+
+    def test_existing_backup_rejects_world_readable_permissions(self):
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        path.chmod(0o644)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_NOT_PRIVATE'):
+            release.prepare_backup(self.plan, self.policy, self.receipts,
+                                   runtime_check=lambda p, c: None)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_NOT_PRIVATE'):
+            release.load_backup(self.plan, self.receipts)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+
+    def test_exclusive_backup_retry_does_not_delete_orphan_from_crashed_writer(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        pid = os.fork()
+        if pid == 0:
+            try:
+                original = release.os.fsync
+                def terminate_before_publish(fd):
+                    if os.path.isfile(f'/proc/self/fd/{fd}'):
+                        os._exit(76)
+                    return original(fd)
+                with patch.object(release.os, 'fsync', side_effect=terminate_before_publish):
+                    release.prepare_backup(self.plan, self.policy, self.receipts,
+                                           runtime_check=lambda p, c: None)
+            except BaseException:
+                os._exit(77)
+            os._exit(78)
+        _, status = os.waitpid(pid, 0)
+        self.assertTrue(os.WIFEXITED(status))
+        self.assertEqual(os.WEXITSTATUS(status), 76)
+        self.assertFalse(path.exists())
+        orphans = list(self.receipts.glob('.mad4b-code-release-*'))
+        self.assertEqual(len(orphans), 1)
+        orphan = orphans[0]
+        self.assertTrue(orphan.is_file())
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertTrue(orphan.exists())  # Do not erase unknown crash evidence.
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
+    def test_exclusive_backup_survives_process_exit_after_publication(self):
+        # A separate interpreter exits without unwinding atomic_write's finally.
+        # The published backup must remain usable on the next invocation.
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.fsync_parent_directory
+        marker = self.receipts / 'child-exited-after-publish'
+        pid = os.fork()
+        if pid == 0:
+            try:
+                def terminate_on_first_directory_sync(target):
+                    if path.exists():
+                        marker.write_text('published')
+                        os._exit(73)
+                    return original(target)
+                with patch.object(release, 'fsync_parent_directory',
+                                  side_effect=terminate_on_first_directory_sync):
+                    release.prepare_backup(self.plan, self.policy, self.receipts,
+                                           runtime_check=lambda p, c: None)
+            except BaseException:
+                os._exit(74)
+            os._exit(75)
+        _, status = os.waitpid(pid, 0)
+        self.assertTrue(os.WIFEXITED(status))
+        self.assertEqual(os.WEXITSTATUS(status), 73)
+        self.assertEqual(marker.read_text(), 'published')
+        self.assertTrue(path.exists())
+        orphan_links = list(self.receipts.glob('.mad4b-code-release-*'))
+        self.assertEqual(len(orphan_links), 1)
+        self.assertTrue(os.path.samefile(orphan_links[0], path))
+        self.assertEqual(path.stat().st_nlink, 2)
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertTrue(os.path.samefile(orphan_links[0], path))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
+    def test_exclusive_backup_retries_after_file_sync_failure(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.os.fsync
+        interrupted = [False]
+        def fail_once(fd):
+            if not interrupted[0] and os.path.isfile(f'/proc/self/fd/{fd}'):
+                interrupted[0] = True
+                raise OSError('simulated backup file sync failure')
+            return original(fd)
+        with patch.object(release.os, 'fsync', side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, 'backup file sync failure'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertTrue(interrupted[0])
+        self.assertFalse(path.exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
+    def test_streamed_backup_recovers_after_interrupted_first_attempt(self):
+        from unittest.mock import patch
+        original = release.iter_regular_base64_chunks
+        attempts = [0]
+        def fail_once(*args, **kwargs):
+            attempts[0] += 1
+            if attempts[0] == 1:
+                yield b'partial'
+                raise OSError('simulated backup interruption')
+            yield from original(*args, **kwargs)
+        with patch.object(release, 'iter_regular_base64_chunks',
+                          side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, 'simulated backup interruption'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+            prepared = release.prepare_backup(
+                self.plan, self.policy, self.receipts,
+                runtime_check=lambda p, c: None)
+        backup = release.load_backup(self.plan, self.receipts)
+        self.assertEqual(backup['plan_sha256'], self.plan['plan_sha256'])
+        self.assertEqual(prepared['backup_sha256'], release.digest(
+            release.backup_path(self.receipts, self.plan).read_bytes()))
+        self.assertEqual(attempts[0], 2)
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
+    def test_streamed_backup_write_failure_leaves_no_partial_evidence(self):
+        from unittest.mock import patch
+        original = release.iter_regular_base64_chunks
+        def interrupted(*args, **kwargs):
+            yield from ()
+            yield b'partial'
+            raise OSError('simulated backup source read interruption')
+        with patch.object(release, 'iter_regular_base64_chunks',
+                          side_effect=interrupted):
+            with self.assertRaisesRegex(OSError, 'simulated backup source'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertFalse(release.backup_path(self.receipts, self.plan).exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        self.assertIn('OLD', self.target.read_text())
+
+    def test_prepared_streamed_backup_preserves_canonical_v1_bytes(self):
+        prepared = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                          runtime_check=lambda p, c: None)
+        raw = release.backup_path(self.receipts, self.plan).read_bytes()
+        expected = release.canonical({
+            'contract': 'mad4b.company-code-release.backup.v1',
+            'plan_sha256': self.plan['plan_sha256'],
+            'files': [{
+                'target': row['target'],
+                'sha256': row['expected_before_sha256'],
+                'mode': row['expected_before_mode'],
+                'bytes_b64': base64.b64encode(
+                    (self.site / row['target']).read_bytes()).decode()
+                if row['expected_before_sha256'] is not None else None,
+            } for row in self.plan['files']],
+        }) + b'\n'
+        self.assertEqual(raw, expected)
+        self.assertEqual(prepared['backup_sha256'], release.digest(expected))
+        again = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertEqual(again['backup_sha256'], prepared['backup_sha256'])
+
+    def test_streaming_backup_encoder_handles_short_reads(self):
+        from unittest.mock import patch
+        target = self.receipts / 'short-read-source'
+        payload = b'1234567' * 1000 + b'xy'
+        target.write_bytes(payload)
+        real_fdopen = os.fdopen
+        class ShortReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                return self.source.read(min(count, 5))
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return ShortReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            encoded = b''.join(release.iter_regular_base64_chunks(
+                target, expected_sha256=release.digest(payload),
+                max_size=len(payload)))
+        self.assertEqual(base64.b64decode(encoded, validate=True), payload)
+
+    def test_streaming_backup_encoder_rejects_permission_drift(self):
+        from unittest.mock import patch
+        target = self.receipts / 'streaming-source-chmod'
+        payload = b'verified source bytes' * 100
+        target.write_bytes(payload)
+        target.chmod(0o600)
+        real_fdopen = os.fdopen
+        class ChmodReader:
+            def __init__(self, source):
+                self.source = source
+                self.changed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                chunk = self.source.read(count)
+                if not self.changed:
+                    self.changed = True
+                    target.chmod(0o640)
+                return chunk
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return ChmodReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+                b''.join(release.iter_regular_base64_chunks(
+                    target, expected_sha256=release.digest(payload),
+                    max_size=len(payload)))
+
+    def test_streaming_backup_encoder_rejects_source_unlink_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'streaming-source-unlink'
+        payload = b'original source bytes' * 100
+        target.write_bytes(payload)
+        real_fdopen = os.fdopen
+        class UnlinkingReader:
+            def __init__(self, source):
+                self.source = source
+                self.removed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                chunk = self.source.read(count)
+                if not self.removed:
+                    self.removed = True
+                    target.unlink()
+                return chunk
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return UnlinkingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+                b''.join(release.iter_regular_base64_chunks(
+                    target, expected_sha256=release.digest(payload),
+                    max_size=len(payload)))
+
+    def test_streaming_backup_encoder_rejects_atomic_source_replacement(self):
+        from unittest.mock import patch
+        target = self.receipts / 'streaming-source-swap'
+        payload = b'verified preimage' * 100
+        target.write_bytes(payload)
+        real_fdopen = os.fdopen
+        class SwappingReader:
+            def __init__(self, source):
+                self.source = source
+                self.swapped = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                chunk = self.source.read(count)
+                if not self.swapped:
+                    self.swapped = True
+                    replacement = target.with_name(target.name + '-replacement')
+                    replacement.write_bytes(payload)
+                    os.replace(replacement, target)
+                return chunk
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return SwappingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+                b''.join(release.iter_regular_base64_chunks(
+                    target, expected_sha256=release.digest(payload),
+                    max_size=len(payload)))
+
+    def test_streaming_backup_encoder_roundtrip_and_digest_drift(self):
+        import base64
+        target = self.receipts / 'streaming-preimage'
+        payload = b'nonaligned-chunk\0' * 400_001
+        target.write_bytes(payload)
+        encoded = b''.join(release.iter_regular_base64_chunks(
+            target, expected_sha256=release.digest(payload),
+            max_size=len(payload)))
+        self.assertEqual(base64.b64decode(encoded, validate=True), payload)
+        with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+            list(release.iter_regular_base64_chunks(
+                target, expected_sha256=release.digest(b'foreign'),
+                max_size=len(payload)))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+            list(release.iter_regular_base64_chunks(
+                target, expected_sha256=release.digest(payload), max_size=2))
+
+    def test_atomic_restore_rejects_digest_drift_before_replace(self):
+        import base64
+        target = self.receipts / 'restore-digest-cas'
+        target.write_bytes(b'previous verified bytes')
+        encoded = base64.b64encode(b'foreign replacement').decode()
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_DIGEST_INVALID'):
+            release.atomic_write(target, release.iter_backup_base64_chunks(
+                encoded, expected_sha256=release.digest(b'expected original')),
+                0o600)
+        self.assertEqual(target.read_bytes(), b'previous verified bytes')
+
+    def test_atomic_restore_interrupted_stream_preserves_original(self):
+        target = self.receipts / 'interrupted-restore-target'
+        target.write_bytes(b'original verified content')
+        def interrupted_chunks():
+            yield b'replacement first chunk'
+            raise OSError('simulated interrupted restore stream')
+        with self.assertRaisesRegex(OSError, 'simulated interrupted restore stream'):
+            release.atomic_write(target, interrupted_chunks(), 0o600)
+        self.assertEqual(target.read_bytes(), b'original verified content')
+        self.assertEqual(list(self.receipts.glob('.mad4b-code-release-*')), [])
+
+    def test_restore_stream_rejects_oversized_encoded_payload(self):
+        from unittest.mock import patch
+        with patch.object(release, 'BACKUP_MAX_BYTES', 3):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+                list(release.iter_backup_base64_chunks('YWJjZA=='))
+
+    def test_atomic_restore_streams_large_base64_without_full_decode(self):
+        import base64
+        payload = b'backup-stream\0' * 400_000
+        encoded = base64.b64encode(payload).decode()
+        target = self.receipts / 'streaming-restored-file'
+        release.atomic_write(target, release.iter_backup_base64_chunks(encoded),
+                             0o600)
+        self.assertEqual(target.read_bytes(), payload)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        target.write_bytes(b'unchanged')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.atomic_write(target,
+                                 release.iter_backup_base64_chunks(encoded[:-1] + '!'),
+                                 0o600)
+        self.assertEqual(target.read_bytes(), b'unchanged')
+
+    def test_backup_base64_streaming_digest_large_and_corrupt(self):
+        payload = b'large backup preimage\0' * 300_000
+        encoded = base64.b64encode(payload).decode()
+        self.assertEqual(release.digest_backup_base64_stream(
+            encoded, max_size=len(payload)), release.digest(payload))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+            release.digest_backup_base64_stream(encoded, max_size=len(payload) - 1)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.digest_backup_base64_stream(encoded[:-1] + '!',
+                                                max_size=len(payload))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.digest_backup_base64_stream(encoded[:-1],
+                                                max_size=len(payload))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+            release.digest_backup_base64_stream(encoded, max_size=1024)
+
+    def test_backup_reader_rejects_excessive_json_nesting(self):
+        path = release.backup_path(self.receipts, self.plan)
+        path.write_text('[' * 1500 + '0' + ']' * 1500)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_INVALID'):
+            release.load_backup(self.plan, self.receipts)
+
+    def test_backup_reader_rejects_duplicate_json_keys(self):
+        path = release.backup_path(self.receipts, self.plan)
+        payload = ('{"contract":"mad4b.company-code-release.backup.v1",'
+                   '"contract":"mad4b.company-code-release.backup.v1",'
+                   '"plan_sha256":"' + self.plan['plan_sha256'] + '","files":[]}')
+        path.write_text(payload)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_DUPLICATE_KEY'):
+            release.load_backup(self.plan, self.receipts)
+
+    def test_backup_reader_rejects_invalid_json_and_nonobject_root(self):
+        path = release.backup_path(self.receipts, self.plan)
+        for payload in (b'{', b'[]', b'null', b'\xff'):
+            with self.subTest(payload=payload):
+                path.write_bytes(payload)
+                with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_INVALID'):
+                    release.load_backup(self.plan, self.receipts)
+
+    def test_backup_reader_rejects_duplicate_entries_and_invalid_mode(self):
+        plan = self.plan
+        row = plan['files'][0]
+        before = self.target.read_bytes()
+        entry = {'target': row['target'], 'sha256': row['expected_before_sha256'],
+                 'mode': self.target.stat().st_mode & 0o777,
+                 'bytes_b64': base64.b64encode(before).decode()}
+        path = release.backup_path(self.receipts, plan)
+        backup = {'contract': 'mad4b.company-code-release.backup.v1',
+                  'plan_sha256': plan['plan_sha256'], 'files': [entry, dict(entry)]}
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_SET_MISMATCH'):
+            release.load_backup(plan, self.receipts)
+        backup['files'] = [dict(entry, mode=-1)]
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_INVALID'):
+            release.load_backup(plan, self.receipts)
+        backup['files'] = [dict(entry, mode=0o777)]
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_DRIFT'):
+            release.load_backup(plan, self.receipts)
+        backup['files'] = [dict(entry, bytes_b64='invalid!')]
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.load_backup(plan, self.receipts)
+
+    def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
+        from unittest.mock import patch
+        with patch.object(release, 'BACKUP_MAX_BYTES', 1024):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
+    def test_serialized_backup_size_is_authoritative_even_if_estimate_is_low(self):
+        from unittest.mock import patch
+        with patch.object(release, 'preflight_backup_capacity', return_value=0), \
+             patch.object(release, 'BACKUP_MAX_BYTES', 50):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
+    def test_preimage_growth_after_preflight_is_bounded(self):
+        from unittest.mock import patch
+        with patch.object(release, 'preflight_backup_capacity', return_value=0), \
+             patch.object(release, 'BACKUP_MAX_BYTES', 1):
+            with self.assertRaisesRegex(release.Denied, 'FILE_SIZE_LIMIT'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+
+    def test_disk_space_drop_after_preflight_rejected_before_mutation(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(release, 'preflight_backup_capacity', return_value=0), \
+             patch('shutil.disk_usage', return_value=SimpleNamespace(free=0)):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_DISK_SPACE_INSUFFICIENT'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
+    def test_backup_disk_capacity_rejected_before_mutation(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch('shutil.disk_usage', return_value=SimpleNamespace(free=0)):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_DISK_SPACE_INSUFFICIENT'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
 
     def test_preflight_rejects_candidate_before_first_target_write(self):
         def reject(_):
@@ -1659,6 +2891,51 @@ class CodeReleaseTests(unittest.TestCase):
                                     "BROKER_GRANT_NOT_BOUND_TO_RELEASE"):
             release.verify_grant(prod, self.policy, signed_staging, "apply")
 
+    def test_shared_release_lock_denies_inode_swap_before_mutation(self):
+        from unittest.mock import patch
+        lock = self.receipts / ".company-code-release.lock"
+        original_flock = release.fcntl.flock
+        swapped = []
+        def swap_after_lock(fd, operation):
+            result = original_flock(fd, operation)
+            if not swapped:
+                swapped.append(True)
+                lock.unlink()
+                lock.write_text("replacement")
+            return result
+        with patch.object(release.fcntl, "flock", side_effect=swap_after_lock):
+            with self.assertRaisesRegex(release.Denied, "RELEASE_LOCK_INODE_CHANGED"):
+                self.authorized_apply()
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_shared_release_lock_rejects_untrusted_inode(self):
+        lock = self.receipts / ".company-code-release.lock"
+        lock.write_text("LOCK")
+        lock.chmod(0o666)
+        with self.assertRaisesRegex(release.Denied, "RELEASE_LOCK_UNTRUSTED"):
+            self.authorized_apply()
+        lock.chmod(0o600)
+        sibling = self.receipts / "hardlink"
+        sibling.hardlink_to(lock)
+        with self.assertRaisesRegex(release.Denied, "RELEASE_LOCK_UNTRUSTED"):
+            self.authorized_apply()
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_signed_apply_and_rollback_reject_symlink_release_lock(self):
+        lock = self.receipts / ".company-code-release.lock"
+        lock.unlink(missing_ok=True)
+        destination = self.receipts / "sentinel"
+        destination.write_text("SAFE")
+        lock.symlink_to(destination)
+        with self.assertRaisesRegex(release.Denied, "SYMLINK_PATH_DENIED"):
+            self.authorized_apply()
+        with self.assertRaisesRegex(release.Denied, "SYMLINK_PATH_DENIED"):
+            release.rollback_release(
+                self.plan, self.policy, self.grant("rollback"), self.receipts,
+                runtime_check=lambda plan, policy: None)
+        self.assertEqual(destination.read_text(), "SAFE")
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_separate_signed_rollback_restores_original(self):
         result = self.authorized_apply()
         self.assertEqual(result["state"], "APPLIED_VERIFIED")
@@ -1992,6 +3269,448 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(contexts["authorizing"])
         self.assertFalse(report["production_execution_authorized"])
 
+    def test_direct_preflight_cli_does_not_require_broker_grant(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        args = ["company_code_release.py", "direct-preflight", "--plan", "fixture-plan.json",
+                "--receipts", str(self.receipts)]
+        with patch("sys.argv", args), patch.object(release, "trusted_config", return_value=self.policy), \
+             patch.object(release, "parse_json", return_value=self.plan), \
+             patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "assert_runtime_binding", return_value=None), \
+             patch.object(release, "direct_host_release_preflight", return_value={"state": "PRECHECK_PASS", "operation_authorized": False}) as preflight:
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(release.main(), 0)
+            self.assertFalse(json.loads(output.getvalue())["operation_authorized"])
+            preflight.assert_called_once()
+        with patch("sys.argv", args + ["--grant", "grant.json"]), \
+             patch.object(release, "trusted_config", return_value=self.policy), \
+             patch.object(release, "parse_json", return_value=self.plan), \
+             patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_PREFLIGHT_REJECTS_BROKER_GRANT"):
+                release.main()
+
+    def test_direct_host_authority_requires_explicit_policy_scope(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_AUTHORITY_NOT_ENABLED"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+            self.policy["direct_host_release"] = {
+                "enabled": True, "targets": {"demo:staging": {
+                    "site_uuid": self.plan["site_uuid"],
+                    "target_root": self.plan["target_root"],
+                    "actions": ["apply"]}}}
+            result = release.verify_direct_host_authority(self.plan, self.policy, "apply")
+            self.assertEqual(result["state"], "HOST_POLICY_SCOPE_VERIFIED")
+            self.assertFalse(result["operation_executed"])
+            self.assertFalse(result["broker_grant_signature_verified"])
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_SCOPE_MISMATCH"):
+                release.verify_direct_host_authority(self.plan, self.policy, "rollback")
+            self.policy["direct_host_release"]["targets"]["demo:staging"]["target_root"] = "/different"
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_SCOPE_MISMATCH"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_authority_rejects_drift_even_with_explicit_scope(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        self.target.write_text("<?php echo 'FOREIGN';\n")
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied, "TARGET_CONTENT_DRIFT"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+        self.assertEqual(self.target.read_text(), "<?php echo 'FOREIGN';\n")
+
+    def test_direct_host_authority_rejects_unpinned_policy(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", return_value={"different": True}):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_POLICY_NOT_PINNED"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+
+    def test_direct_host_apply_nonce_replay_is_rejected(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostreplay123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            applied = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                preflight_code=lambda p: None, validate_code=lambda p: None)
+            self.assertEqual(applied["state"], "APPLIED_VERIFIED")
+            with self.assertRaises(release.Denied):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                    preflight_code=lambda p: None, validate_code=lambda p: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'NEW';\n")
+
+    def test_direct_host_interrupted_apply_recovers_with_fresh_rollback(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply", "rollback"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostcrash123456"}
+        original = release.atomic_write
+        def interrupted_write(path, data, mode=0o644, **kwargs):
+            result = original(path, data, mode, **kwargs)
+            if path == self.target:
+                raise KeyboardInterrupt("simulated process interruption")
+            return result
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with patch.object(release, "atomic_write", side_effect=interrupted_write):
+                with self.assertRaisesRegex(KeyboardInterrupt, "simulated process interruption"):
+                    release.apply_release(
+                        self.plan, self.policy, request, self.receipts,
+                        authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                        preflight_code=lambda p: None, validate_code=lambda p: None)
+            self.assertEqual(self.target.read_text(), "<?php echo 'NEW';\n")
+            self.assertEqual(len(release.open_apply_intents(self.plan, self.receipts)), 1)
+            with self.assertRaises(release.Denied):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                    preflight_code=lambda p: None, validate_code=lambda p: None)
+            recovery = {**request, "action": "rollback", "nonce": "directhostrecovery123456"}
+            rolled = release.rollback_release(
+                self.plan, self.policy, recovery, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None)
+            self.assertEqual(rolled["state"], "RECOVERY_ROLLBACK_VERIFIED")
+            self.assertEqual(rolled["recovered_apply_nonce"], request["nonce"])
+            self.assertFalse(rolled["broker_grant_signature_verified"])
+            self.assertEqual(release.open_apply_intents(self.plan, self.receipts), [])
+            self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_recovery_rejects_foreign_concurrent_edit(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply", "rollback"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostforeign123456"}
+        original = release.atomic_write
+        def interrupted_write(path, data, mode=0o644, **kwargs):
+            result = original(path, data, mode, **kwargs)
+            if path == self.target:
+                raise KeyboardInterrupt("simulated crash")
+            return result
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with patch.object(release, "atomic_write", side_effect=interrupted_write):
+                with self.assertRaisesRegex(KeyboardInterrupt, "simulated crash"):
+                    release.apply_release(
+                        self.plan, self.policy, request, self.receipts,
+                        authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                        preflight_code=lambda p: None, validate_code=lambda p: None)
+            self.target.write_text("<?php echo 'FOREIGN';\n")
+            recovery = {**request, "action": "rollback", "nonce": "directhostforeignrollback123456"}
+            with self.assertRaisesRegex(release.Denied, "TARGET_CONTENT_DRIFT"):
+                release.rollback_release(
+                    self.plan, self.policy, recovery, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda p, cfg: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'FOREIGN';\n")
+        self.assertEqual(len(release.open_apply_intents(self.plan, self.receipts)), 1)
+
+    def test_direct_host_rejects_unbound_capability_acceptance(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostproducer123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied,
+                                        "PLAN_TAMPERED"):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                    preflight_code=lambda p: None, validate_code=lambda p: None,
+                    producer_check=lambda p, cfg: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+        self.assertEqual(release.open_apply_intents(self.plan, self.receipts), [])
+
+    def test_direct_host_failed_validation_restores_preimage(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostfailure123456"}
+        def fail_validation(plan):
+            raise release.Denied("TEST_POSTWRITE_VALIDATION_FAILURE")
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            result = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                preflight_code=lambda p: None, validate_code=fail_validation)
+        self.assertEqual(result["state"], "ROLLED_BACK")
+        self.assertFalse(result["broker_grant_signature_verified"])
+        self.assertIn("TEST_POSTWRITE_VALIDATION_FAILURE", result["failed_reason"])
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_apply_and_rollback_hermetic_roundtrip(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply", "rollback"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostapply123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            applied = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                preflight_code=lambda p: None, validate_code=lambda p: None)
+            self.assertEqual(applied["state"], "APPLIED_VERIFIED")
+            self.assertFalse(applied["broker_grant_signature_verified"])
+            self.assertEqual(self.target.read_text(), "<?php echo 'NEW';\n")
+            recovery = {**request, "action": "rollback", "nonce": "directhostrollback123456"}
+            rolled = release.rollback_release(
+                self.plan, self.policy, recovery, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None)
+            self.assertEqual(rolled["state"], "ROLLBACK_VERIFIED")
+            self.assertFalse(rolled["broker_grant_signature_verified"])
+            self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_release_authority_routes_are_explicit_and_fail_closed(self):
+        from unittest.mock import patch
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostnonce123456"}
+        with self.assertRaises(release.Denied):
+            release.verify_release_authority(self.plan, self.policy, request, "apply")
+        with self.assertRaisesRegex(release.Denied, "RELEASE_AUTHORITY_ROUTE_INVALID"):
+            release.verify_release_authority(self.plan, self.policy, request, "apply",
+                                             route="automatic")
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_AUTHORITY_NOT_ENABLED"):
+                release.verify_release_authority(self.plan, self.policy, request, "apply",
+                                                 route="direct_host")
+            self.policy["direct_host_release"] = {
+                "enabled": True, "targets": {"demo:staging": {
+                    "site_uuid": self.plan["site_uuid"],
+                    "target_root": self.plan["target_root"],
+                    "actions": ["apply"]}}}
+            result = release.verify_release_authority(self.plan, self.policy, request,
+                                                      "apply", route="direct_host")
+            self.assertEqual(result["route"], "direct_host")
+            self.assertFalse(result["broker_grant_signature_verified"])
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_REQUEST_INVALID"):
+                release.verify_release_authority(self.plan, self.policy,
+                    {**request, "plan_sha256": "0" * 64}, "apply", route="direct_host")
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_authority_denies_nonroot(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_ROOT_REQUIRED"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+
+    def test_direct_host_preflight_is_read_only_and_non_authorizing(self):
+        from unittest.mock import patch
+        before = self.target.read_bytes()
+        with patch.object(release.os, "geteuid", return_value=0):
+            report = release.direct_host_release_preflight(
+                self.plan, self.policy, self.receipts,
+                runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
+        self.assertEqual(report["state"], "PRECHECK_PASS")
+        self.assertFalse(report["operation_authorized"])
+        self.assertFalse(report["production_mutated"])
+        self.assertGreater(report["backup_estimated_bytes"], 0)
+        self.assertFalse(report["independent_acceptance_required"])
+        self.assertIn("DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED", report["execution_blockers"])
+        self.assertFalse(report["independent_acceptance_verified"])
+        self.assertEqual(before, self.target.read_bytes())
+
+    def test_direct_host_preflight_reports_independent_acceptance_blocker(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "confirm_plan", return_value=None):
+            self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+            report = release.direct_host_release_preflight(
+                self.plan, self.policy, self.receipts,
+                runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None,
+                producer_check=lambda plan, policy: None)
+        self.assertTrue(report["independent_acceptance_required"])
+        self.assertIn("INDEPENDENT_CAPABILITY_ACCEPTANCE_NOT_VERIFIED", report["execution_blockers"])
+        self.assertFalse(report["operation_authorized"])
+
+    def test_direct_host_preflight_requires_enrolled_capability_provider(self):
+        from unittest.mock import patch
+        self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "confirm_plan", return_value=None):
+            with self.assertRaisesRegex(release.Denied, "PRODUCER_NOT_ENROLLED"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: None,
+                    producer_check=lambda plan, policy: (_ for _ in ()).throw(
+                        release.Denied("PRODUCER_NOT_ENROLLED")))
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_preflight_denies_invalid_candidate_php(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "CANDIDATE_PHP_SYNTAX_NOT_PROVEN"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: (_ for _ in ()).throw(
+                        release.Denied("CANDIDATE_PHP_SYNTAX_NOT_PROVEN")))
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_preflight_denies_incompatible_transaction_workspace(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "transaction_workspace",
+                          side_effect=release.Denied("TRANSACTION_WORKSPACE_DEVICE_MISMATCH")):
+            with self.assertRaisesRegex(release.Denied, "TRANSACTION_WORKSPACE_DEVICE_MISMATCH"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_preflight_denies_backup_capacity_failure(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "preflight_backup_capacity",
+                          side_effect=release.Denied("BACKUP_DISK_SPACE_INSUFFICIENT")):
+            with self.assertRaisesRegex(release.Denied, "BACKUP_DISK_SPACE_INSUFFICIENT"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
+    def test_direct_host_preflight_rejects_symlink_lock(self):
+        from unittest.mock import patch
+        lock = self.receipts / ".company-code-release.lock"
+        lock.unlink(missing_ok=True)
+        destination = self.receipts / "untouched-lock-target"
+        destination.write_text("SAFE")
+        lock.symlink_to(destination)
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "SYMLINK_PATH_DENIED"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: None)
+        self.assertEqual(destination.read_text(), "SAFE")
+
+    def test_direct_host_preflight_denies_concurrent_release_lock(self):
+        import fcntl
+        from unittest.mock import patch
+        lock = self.receipts / ".company-code-release.lock"
+        with open(lock, "a+") as lockfile:
+            fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with patch.object(release.os, "geteuid", return_value=0):
+                with self.assertRaisesRegex(release.Denied, "DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY"):
+                    release.direct_host_release_preflight(
+                        self.plan, self.policy, self.receipts,
+                        runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
+
+    def test_direct_host_preflight_rejects_nonroot_and_drift(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_ROOT_REQUIRED"):
+                release.direct_host_release_preflight(self.plan, self.policy, self.receipts)
+        self.target.write_text("<?php echo 'DRIFT';\n")
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaises(release.Denied):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
+
+    def test_direct_host_boot_observation_is_non_authorizing(self):
+        from unittest.mock import patch
+        self.plan["acceptance_checks"] = ["wp_boot"]
+        output = b'MAD4B_BOOT_OBSERVATION:{"home":"https://demo.example.invalid","loaded":1}\n'
+        with patch.object(release, "run", return_value=output) as mocked:
+            result = release.direct_host_wp_boot_observation(self.plan, self.policy)
+        self.assertEqual(result["state"], "OBSERVED")
+        self.assertTrue(result["observation_only"])
+        self.assertFalse(result["independent_verification"])
+        self.assertFalse(result["original_313_receipt"])
+        self.assertEqual(mocked.call_args.args[0][:5],
+                         ["docker", "exec", "-u", "www-data", "demo-php"])
+
+    def test_direct_host_boot_observation_rejects_invalid_and_unscoped_results(self):
+        from unittest.mock import patch
+        self.plan["acceptance_checks"] = ["wp_boot"]
+        for output in (b"", b'MAD4B_BOOT_OBSERVATION:{"home":"https://wrong.invalid","loaded":1}',
+                       b'MAD4B_BOOT_OBSERVATION:{"home":"https://demo.example.invalid","loaded":0}',
+                       b'MAD4B_BOOT_OBSERVATION:not-json'):
+            with self.subTest(output=output), patch.object(release, "run", return_value=output):
+                with self.assertRaises(release.Denied):
+                    release.direct_host_wp_boot_observation(self.plan, self.policy)
+        self.plan["acceptance_checks"] = ["wp_boot", "copy_coverage_readiness"]
+        with self.assertRaisesRegex(release.Denied, "DIRECT_WP_BOOT_EXACT_CHECK_REQUIRED"):
+            release.direct_host_wp_boot_observation(self.plan, self.policy)
+
+    def test_direct_host_diagnostic_separates_broker_and_acceptance(self):
+        report = release.release_admission_doctor(
+            self.plan, self.policy,
+            fixed_policy_path=self.repo / "absent-policy.json",
+            runtime_check=lambda plan, policy: None)
+        direct = report["authority_contexts"]["direct_host_release"]
+        self.assertFalse(direct["broker_grant_required_by_route"])
+        self.assertFalse(direct["operation_authorized"])
+        self.assertFalse(direct["original_313_receipt_verified"])
+        self.assertIn("DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED", direct["blockers"])
+        self.assertIn("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED", direct["blockers"])
+        self.assertFalse(report["production_execution_authorized"])
+
+    def test_direct_host_diagnostic_requires_independent_capability_acceptance(self):
+        self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+        report = release.release_admission_doctor(
+            self.plan, self.policy,
+            fixed_policy_path=self.repo / "absent-policy.json",
+            runtime_check=lambda plan, policy: None)
+        direct = report["authority_contexts"]["direct_host_release"]
+        self.assertTrue(direct["independent_acceptance_required"])
+        self.assertIn("INDEPENDENT_CAPABILITY_ACCEPTANCE_REQUIRED", direct["blockers"])
+        self.assertFalse(direct["operation_authorized"])
+
     def test_admission_doctor_exposes_preimage_drift_without_write(self):
         self.target.write_text("<?php echo 'OTHER';\n")
         report = release.release_admission_doctor(
@@ -2122,6 +3841,9 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
                          if c["id"] == "mad4b-platform-native-tour-gallery-owner")
         experience = next(c for c in catalog["components"]
                           if c["id"] == "mad4b-experience-tour-navigation-gallery-owner")
+        # Only Experience owns the published gallery asset.
+        self.assertFalse(any(f.endswith("/frames.js") for f in component["files"]))
+        self.assertEqual(sum(f.endswith("/frames.js") for f in experience["files"]), 1)
         component = {**component, "files": component["files"] + experience["files"]}
         def read(path):
             local = root / path
@@ -2130,11 +3852,12 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=root, prefix=".native-gallery-fixture-") as temporary:
             fixture = Path(temporary)
             test = "tests/mad4b-native-tour-gallery-loader-hermetic.php"
-            for path in component["files"] + [test]:
+            bridge = "wp-content/mu-plugins/mad4b-tour-gallery-popup-layout.php"
+            for path in component["files"] + [test, bridge]:
                 target = fixture / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(read(path))
-            for case in ("native", "existing", "without_layout", "late", "missing"):
+            for case in ("native", "existing", "without_layout", "late", "bridge-mu-first", "bridge-late", "missing", "bridge-missing"):
                 if case == "missing":
                     (fixture / next(f for f in component["files"] if "mad4b-experience/" in f and f.endswith("/frames.js"))).unlink()
                 result = subprocess.run(["php", str(fixture / test), case],
@@ -2154,6 +3877,29 @@ class NativeLoaderCatalogClosureTests(unittest.TestCase):
             if "/mad4b-platform/modules/presentation/tour-gallery/" in path:
                 rel = path.split("/tour-gallery/", 1)[1]
                 self.assertEqual(read(path), read("wp-content/mu-plugins/" + rel))
+
+    def test_gallery_historical_overlay_is_exact_owner_source_not_release_input(self):
+        root = MODULE.parents[2]
+        overlay = root / "ops/site-company-overlays/wayfatours/media-runtime"
+        manifest = json.loads((overlay / "manifest.json").read_text())
+        self.assertTrue(manifest["not_an_installable_mu_plugins_directory"])
+        self.assertTrue(manifest["automatic_release_blocked_until_ownership_and_signed_original_gate"])
+        rows = {row["relative_path"]: row for row in manifest["source_files"]}
+        owner = root / "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery"
+        for rel in ("mad4b-tour-gallery-popup-layout.php",
+                    "mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
+                    "mad4b-tour-gallery-popup-layout/frames.js"):
+            key = "mu-plugins/" + rel
+            historical = (overlay / "wp-content" / key).read_bytes()
+            self.assertEqual(hashlib.sha256(historical).hexdigest(), rows[key]["sha256"])
+            self.assertTrue((owner / rel).is_file())
+            self.assertTrue(rows[key]["no_implicit_activation"])
+        asset = "mad4b-tour-gallery-popup-layout/frames.js"
+        # Historical bytes remain independently pinned; the native owner
+        # may evolve without republishing compatibility assets.
+        for retired in (root / "wp-content/mu-plugins" / asset,
+                        root / "wp-content/plugins/mad4b-platform/modules/presentation/tour-gallery" / asset):
+            self.assertFalse(retired.exists() or retired.is_symlink(), str(retired))
 
     def test_native_tour_navigation_boots_from_exact_component_files(self):
         root = MODULE.parents[2]

@@ -49,8 +49,11 @@ jobs:
           for mode in legacy-first commerce-first disabled missing; do
             php tests/mad4b-rate-display-ownership-hermetic.php "$mode"
           done
-          for mode in presentation missing_asset symlink commerce already_loaded off; do
+          for mode in presentation missing_asset symlink commerce already_loaded off conflict; do
             php tests/mad4b-native-rate-runtime-owner-hermetic.php "$mode"
+          done
+          for mode in presentation commerce off conflict; do
+            php tests/mad4b-native-rate-presentation-registration-hermetic.php "$mode"
           done
           for mode in presentation commerce off missing symlink no_evidence already_loaded; do
             php tests/mad4b-native-tour-card-price-tags-hermetic.php "$mode"

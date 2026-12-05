@@ -98,6 +98,34 @@ final class MAD4B_SCP_Restore_Epoch {
 		return $status;
 	}
 
+	/** Read-only physical corroboration of an existing epoch. Never
+	 * initializes an epoch or changes the original authority contract. */
+	public static function observe_existing_material():?array {
+		global $wpdb;
+		if(!current_user_can('manage_options')||!class_exists('MAD4B_SCP_Database_Topology')||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||
+			MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return null;
+		$topology=MAD4B_SCP_Database_Topology::assert_write_ready(true);
+		if(is_wp_error($topology)||$wpdb->options!==$wpdb->prefix.'options'||!preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+		$path=self::path();if(is_wp_error($path))return null;
+		$sample=static function()use($wpdb,$path){
+			$external=self::read_external($path);
+			$rows=$wpdb->get_results($wpdb->prepare("SELECT option_name,CASE WHEN OCTET_LENGTH(option_value)<=16384 THEN option_value ELSE NULL END AS option_value FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",self::OPTION),ARRAY_A);
+			if($wpdb->last_error||!is_array($rows)||count($rows)!==1||$rows[0]['option_name']!==self::OPTION||!is_string($raw=$rows[0]['option_value']))return null;
+			$binding=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>16]);
+			if(!self::record_valid($external)||!self::binding_valid($binding)||serialize($binding)!==$raw)return null;
+			foreach(['site_uuid','epoch','nonce_sha256','external_record_sha256'] as $field)
+				if((string)$external[$field] !== (string)$binding[$field])return null;
+			return ['contract'=>self::CONTRACT,'site_uuid'=>$external['site_uuid'],'epoch'=>(int)$external['epoch'],'external_record_sha256'=>$external['external_record_sha256']];
+		};
+		$first=$sample();$status=self::status(false,true);
+		if($first===null||empty($status['ready'])||$first['site_uuid']!==$status['site_uuid']||$first['epoch']!==$status['epoch']||
+			$first['external_record_sha256']!==$status['external_record_sha256']||$first!==$sample()||
+			is_wp_error(MAD4B_SCP_Database_Topology::assert_same_writer($topology))||
+			MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return null;
+		return $first;
+	}
+
 	public static function material() {
 		$status = self::ensure_bound();
 		if ( is_wp_error( $status ) ) return $status;

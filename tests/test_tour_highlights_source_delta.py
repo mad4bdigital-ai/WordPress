@@ -91,6 +91,30 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         The prior Firecrawl, public-kernel and PR813/814 certificates remain
         immutable. Any unreviewed bootstrap mutation must fail closed.
         """
+        # Exact additive successor: make the shared native breakpoint owner
+        # available before the optional public-document kernel can early-return,
+        # and retire the old shared DFSB bootstrap in favor of the ETG adapter.
+        browser_owner=(
+            b'// Shared read-only viewport planner is required by public CSS consumers\n'
+            b'// even when the lightweight public document kernel owns the request.\n'
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-browser-context-coverage.php';\n\n"
+        )
+        legacy_dfsb=b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-dfsb-adapter.php';\n"
+        if browser_owner in actual or legacy_dfsb not in actual:
+            self.assertEqual(actual.count(browser_owner),1,'shared breakpoint owner bootstrap must be exact')
+            self.assertEqual(actual.count(legacy_dfsb),0,'retired DFSB adapter must not be bootstrapped')
+            coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+            blob=hashlib.sha1(b'blob '+str(len(actual)).encode('ascii')+b'\0'+actual).hexdigest()
+            records=[x for x in coverage['reviewed_changes'] if x['path']==MAIN and x['source_blob_sha']==blob]
+            self.assertEqual(len(records),1,'Bootstrap breakpoint/DFSB successor lacks exact-source CI review')
+            self.assertEqual(records[0]['status'],'reviewed_for_ci_only')
+            self.assertIs(records[0]['production_authorized'],False)
+            self.assertTrue(records[0]['live_evidence_required'])
+            self.assertIn('wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-source-contract.py',records[0]['regression_tests'])
+            actual=actual.replace(browser_owner,b'',1)
+            etg=b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php';\n"
+            self.assertEqual(actual.count(etg),1)
+            actual=actual.replace(etg,etg+legacy_dfsb,1)
         route=(
             b'// Register destination archive routing before foreign REST zero-touch fastpaths.\n'
             b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\n"

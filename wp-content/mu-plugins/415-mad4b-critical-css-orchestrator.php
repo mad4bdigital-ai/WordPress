@@ -70,27 +70,18 @@ final class MAD4B_Verified_Critical_CSS_V1 {
      * automatically falls back to the original render-blocking stylesheet.
      */
     private static function native_mobile_breakpoint(): ?int {
-        if (!class_exists('\Elementor\Plugin',false)) return null;
-        $instance=\Elementor\Plugin::$instance ?? null;
-        $manager=is_object($instance)?($instance->breakpoints??null):null;
-        if (!is_object($manager) || !method_exists($manager,'get_breakpoints'))
-            return null;
-        $all=$manager->get_breakpoints();
-        if (!is_array($all)) return null;
-        $mobile=$all['mobile']??null;
-        if (!is_object($mobile) || !method_exists($mobile,'get_value'))
-            return null;
-        $raw=$mobile->get_value();
-        if ((!is_int($raw) && !(is_string($raw) && ctype_digit($raw)))
-            || (int)$raw<480 || (int)$raw>1100) return null;
-        return (int)$raw;
+        $owner='MAD4B_SCP_Browser_Context_Coverage';
+        if (!is_callable([$owner,'native_mobile_critical_css_plan'])) return null;
+        $plan=$owner::native_mobile_critical_css_plan();
+        $native=$plan['native_mobile_breakpoint']??null;
+        return is_int($native) && $native>=480 && $native<=1100 ? $native : null;
     }
 
     /**
      * A performance-qualified sub-mobile first-paint cap may be narrower
      * than Elementor's actual mobile breakpoint. This is NOT a change to
      * Elementor templates, its media queries or the device classifier:
-     * >=cap+1 receives native render-blocking LiteSpeed CSS.
+     * Widths above the cap receive native render-blocking LiteSpeed CSS.
      *
      * A narrower cap requires its own complete Chromium proof at the
      * cap/cap+1 edge AND the actual Elementor mobile/mobile+1 edge.
@@ -226,7 +217,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
         $safeUrl = esc_url($url);
         $adaptive=(int)($meta['css_critical_mobile_breakpoint']??0);
         $criticalMedia=$adaptive>0?' media="(max-width:'.$adaptive.'px)"':'';
-        $fullMedia=$adaptive>0?'(min-width:'.($adaptive+1).'px)':'print';
+        $fullMedia=$adaptive>0?'not all and (max-width:'.$adaptive.'px)':'print';
         $markup = '<style id="mad4b-critical-css-v1"'.$criticalMedia.'>' . $critical . '</style>';
         if (($meta['css_full_preload']??false)===true) {
             // Only preload the full stylesheet when Critical CSS is active.
@@ -287,7 +278,8 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             if ($adaptive<480 || $adaptive>1100
                 || ($native!==$adaptive && !$requestProof)
                 || !str_contains($html,'id="mad4b-css-rest-v1"')
-                || !str_contains($html,'media="(min-width:'.($adaptive+1).'px)"')
+                || !preg_match('~<link\b[^>]*\bid="mad4b-css-rest-v1"[^>]*>~',$html,$rest)
+                || !str_contains($rest[0],'media="not all and (max-width:'.$adaptive.'px)"')
                 || str_contains($html,'data-mad4b-first-city=')) return false;
         }
         $end=strpos($html,'</style>',$start);

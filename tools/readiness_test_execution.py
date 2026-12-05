@@ -33,6 +33,15 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed hermetic fixtures: exact paths, no WordPress bootstrap or sudo.
+    'tests/authorization-recovery-bounded-audit-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php',
+    # Existing offline featured principal and journal schema fixture.
+    'wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php',
     # Reviewed source-owned, isolated PHP fixtures (no live WordPress bootstrap).
     'tests/firecrawl-control-plane-bridge-test.php',
     'tests/firecrawl-external-discovery-test.php',
@@ -53,6 +62,9 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     'wp-content/plugins/mad4b-site-control-plane/tests/capability-first-mcp-adapter-gate-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/content-job-dependency-recovery-contract.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/content-job-transaction-fault-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php',
+    # Offline audit snapshot fixture: fake SQL reads; no site or provider access.
+    'wp-content/plugins/mad4b-site-control-plane/tests/audit-checkpoint-snapshot-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/mcp-runtime-recovery-runtime.php',
@@ -84,6 +96,8 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Every path is exhaustively bounded below; arbitrary PHP still denied.
     "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-file-transfer-permission-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-company-environment-provider-parity-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-source-skills-parity-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-reviewed-inventory-runtime.php",
     # Three separately reviewed original source-only fixtures. The Operation
@@ -546,6 +560,12 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-dispatch-admission-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-adapter-bootstrap-runtime.php",
+    # Recovered local standalone cases verified against their current source owners.
+    "wp-content/plugins/mad4b-site-control-plane/tests/deferred-admin-reports-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/content-experience-recipe-scope-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/content-experience-media-validation-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/skills-list-pagination-runtime.php",
     # Exact-source service regressions; PHP 8.3/8.5 PASS in network-disabled containers.
     # These use bounded stubs/in-memory state only; no shell, network or live DB.
     "tests/company-executor-time-cas-offline.php",
@@ -722,6 +742,12 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php': ('PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection', 'Native permission contract discovery: PASS'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php': ('PASS known widget remains available without element manager', 'PASS structural element still uses native controls', 'PASS control definition exception returns explicit error'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php': ('PASS native provider states, Memcache availability and staging-only ephemeral acceptance',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php': ('SOURCE_CONVERGENCE_CONTENT_TYPE_ROLE: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php': ('write ability grant observation: PASS', 'unrelated grant coverage classification: PASS'),
     'tests/firecrawl-external-discovery-test.php': (
         'available PASS',
         'enrollment_available PASS',
@@ -1047,6 +1073,25 @@ def run_incremental_candidates(plan, head, timeout, maximum):
 
 
 def self_test():
+    for name in (
+        "deferred-admin-reports-runtime.php",
+        "content-experience-recipe-scope-runtime.php",
+        "content-experience-media-validation-runtime.php",
+        "wp-cli-readonly-contract.php",
+        "skills-list-pagination-runtime.php",
+    ):
+        exact = "wp-content/plugins/mad4b-site-control-plane/tests/" + name
+        assert command_for(exact) == ["php", str((ROOT / exact).resolve())]
+    # Historical resource fixtures require a WordPress context and must not
+    # inherit the local proposal's standalone classification.
+    for name in (
+        "resource-definition-normalization-runtime.php",
+        "resource-dependency-identity-runtime.php",
+        "resource-reference-review-runtime.php",
+        "resource-semantic-identity-runtime.php",
+    ):
+        exact = "wp-content/plugins/mad4b-site-control-plane/tests/" + name
+        assert exact not in STANDALONE_PHP_REGRESSIONS
     for test in WORDPRESS_RUNTIME_REGRESSIONS:
         assert command_for(test) == ["php", WP_CLI_PHAR, "eval-file",
                                       str((ROOT / test).resolve()),
@@ -1102,6 +1147,10 @@ def self_test():
         assert not has_assertion_pass(output.replace(receipt[-1], "PASS unrelated"), path)
         assert not has_assertion_pass("FAIL: earlier assertion\n" + output, path)
         assert not has_assertion_pass("No syntax errors detected\n", path)
+    # The expanded native-owner fixture has one exact terminal receipt.
+    cache_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
+    assert has_assertion_pass("PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n", cache_fixture)
+    assert not has_assertion_pass("PASS Memcached/LSMCD passive diagnostics and staging-only ephemeral acceptance\n", cache_fixture)
     for path in ASSERTION_REQUIRED_PHP_REGRESSIONS:
         assert path in STANDALONE_PHP_REGRESSIONS
         assert command_for(path) == ["php", "-d", "zend.assertions=1", "-d", "assert.exception=1", str((ROOT / path).resolve())]

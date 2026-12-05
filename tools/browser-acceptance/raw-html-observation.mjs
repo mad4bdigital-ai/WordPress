@@ -135,6 +135,50 @@ export function projectSourceAndDOM({html,maxNodes=2000,maxKeys=1000}){
    return {state:'present',evidence:{contract:x.contract,rendered_at:x.rendered_at,complete:x.complete,rows}};
   }catch{return {state:'invalid'};}
  };
+ const runtimeTrace=root=>{
+  const nodes=root.querySelectorAll('#mad4b-elementor-runtime-trace');
+  if(!nodes.length)return {state:'absent'};
+  if(nodes.length!==1||nodes[0].tagName!=='SCRIPT'||nodes[0].getAttribute('type')!=='application/json')return {state:'invalid'};
+  try{
+   const text=nodes[0].textContent;
+   if(typeof text!=='string'||text.length>131072)return {state:'invalid'};
+   const r=JSON.parse(text);
+   if(r?.contract!=='mad4b.elementor-runtime-document-trace.v1'||
+      !/^[a-f0-9]{64}$/.test(r.request_id_sha256||'')||
+      !/^[a-f0-9]{64}$/.test(r.route_sha256||'')||
+      typeof r.trace_complete!=='boolean'||typeof r.overflow!=='boolean'||
+      !Array.isArray(r.events)||r.events.length>200||
+      !Array.isArray(r.unclosed_sequences)||r.unclosed_sequences.length>200||
+      !Array.isArray(r.rendered_documents)||r.rendered_documents.length>200||
+      r.stack_depth<0||r.stack_depth>32||typeof r.php_callsite_verified!=='boolean'||
+      typeof r.dom_correlation_verified!=='boolean'||typeof r.coverage_complete!=='boolean'||
+      typeof r.absence_proven!=='boolean'||typeof r.authorizing!=='boolean')return {state:'invalid'};
+   const seen=new Set();
+   for(const e of r.events){
+    if(!Number.isSafeInteger(e.sequence)||e.sequence<1||seen.has(e.sequence)||
+       !Number.isSafeInteger(e.document_id)||e.document_id<1||
+       !(e.parent_sequence===null||Number.isSafeInteger(e.parent_sequence)&&e.parent_sequence>0&&e.parent_sequence<e.sequence)||
+       !(e.parent_document_id===null||Number.isSafeInteger(e.parent_document_id)&&e.parent_document_id>0)||
+       !Number.isInteger(e.depth)||e.depth<0||e.depth>31||
+       !['root_document_render','nested_document_render'].includes(e.invocation_kind)||
+       !['pending','incomplete_unclosed_nested_document','builder_content_pipeline_completed'].includes(e.state)||
+       typeof e.builder_content_pipeline_completed!=='boolean'||
+       typeof e.php_callsite!=='string'||e.php_callsite!=='not_exposed_by_native_hook'||
+       typeof e.dom_match!=='string'||e.dom_match!=='not_observed'||
+       e.builder_content_pipeline_completed!==(e.state==='builder_content_pipeline_completed'))return {state:'invalid'};
+    seen.add(e.sequence);
+   }
+   return {state:'present',evidence:r};
+  }catch{return {state:'invalid'};}
+ };
+ const alignRuntimeTrace=(source,dom)=>{
+  if(source.state==='absent'&&dom.state==='absent')return {status:'not_observed',receipt_bound:false,trace_complete:false};
+  if(source.state!=='present'||dom.state!=='present')return {status:'missing_or_invalid_copy',receipt_bound:false,trace_complete:false};
+  const bound=JSON.stringify(source.evidence)===JSON.stringify(dom.evidence);
+  return {status:bound?(source.evidence.trace_complete?'request_bound_complete':'request_bound_incomplete'):'source_dom_mismatch',
+   receipt_bound:bound,trace_complete:bound&&source.evidence.trace_complete===true,
+   event_count:source.evidence.event_count};
+ };
  const freshness=root=>{
   const nodes=root.querySelectorAll('#mad4b-origin-response-freshness');
   if(!nodes.length)return {state:'absent'};
@@ -151,7 +195,8 @@ export function projectSourceAndDOM({html,maxNodes=2000,maxKeys=1000}){
  };
  const template=document.createElement('template');
  template.innerHTML=html;
- return {source:project(template.content),dom:project(document),native_source:receipt(template.content),native_dom:receipt(document),decision_source:decisions(template.content),decision_dom:decisions(document),freshness_source:freshness(template.content),freshness_dom:freshness(document)};
+ const runtime_trace_source=runtimeTrace(template.content),runtime_trace_dom=runtimeTrace(document);
+ return {source:project(template.content),dom:project(document),native_source:receipt(template.content),native_dom:receipt(document),decision_source:decisions(template.content),decision_dom:decisions(document),freshness_source:freshness(template.content),freshness_dom:freshness(document),runtime_trace_source,runtime_trace_dom,runtime_trace_alignment:alignRuntimeTrace(runtime_trace_source,runtime_trace_dom)};
 }
 export function compareSourceMarkers(source,dom){
  const s=new Map(source.rows.map(x=>[x.key,x.count])),d=new Map(dom.rows.map(x=>[x.key,x.count]));
@@ -210,10 +255,10 @@ export async function observeRawHTML(page,capture){
  if(!capture)return base;
  if(typeof page.url==='function'&&page.url()!==capture.url)return base;
  try{
-  const {source,dom,native_source,native_dom,decision_source,decision_dom,freshness_source,freshness_dom}=await page.evaluate(projectSourceAndDOM,{html:capture.html});
+  const {source,dom,native_source,native_dom,decision_source,decision_dom,freshness_source,freshness_dom,runtime_trace_source,runtime_trace_dom,runtime_trace_alignment}=await page.evaluate(projectSourceAndDOM,{html:capture.html});
   if(typeof page.url==='function'&&page.url()!==capture.url)return base;
   return {...base,available:true,complete:source.complete&&dom.complete,
    response_sha256:capture.sha256,response_bytes:capture.bytes,source,dom,
-   comparison:compareSourceMarkers(source,dom),native_source,native_dom,decision_source,decision_dom,freshness_source,freshness_dom,location_alignment:alignNativeLocations(source,dom,native_source,native_dom)};
+   comparison:compareSourceMarkers(source,dom),native_source,native_dom,decision_source,decision_dom,freshness_source,freshness_dom,runtime_trace_source,runtime_trace_dom,runtime_trace_alignment,location_alignment:alignNativeLocations(source,dom,native_source,native_dom)};
  }catch{return base;}
 }

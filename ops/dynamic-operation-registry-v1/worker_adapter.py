@@ -59,6 +59,17 @@ def indexed_plans(index: registry.Registry, plan_store: Path) -> dict[str, dict]
         if any(m.get("command",{}).get("format")==registry.DATABASE_FORMAT
                for m in matching.values()):
             continue
+        # Original 312 Host Anchor plans belong to a separate authority lane.
+        # They must never enter the generic 306 plan-association verifier,
+        # nor prevent unrelated WordPress operations from being discovered.
+        # Mixed-format contracts are not eligible for this exception.
+        if matching and all(
+            m.get("command",{}).get("format")==registry.HOST_ANCHOR_FORMAT
+            and m.get("source_family")==registry.HOST_ANCHOR_FAMILY
+            and op in registry.HOST_ANCHOR_OPERATIONS
+            for op,m in matching.items()
+        ):
+            continue
         protected_ops={
             op:manifest for op,manifest in matching.items()
             if manifest.get("source_family") is not None

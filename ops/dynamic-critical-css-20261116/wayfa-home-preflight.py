@@ -20,7 +20,8 @@ def validate(source,manifest,consumer,site_root=None):
         raise ValueError('foreign-site-root')
     if (source.get('environment')!='production'
         or source.get('contract')!='mad4b.critical-css.site-source.v1'
-        or source.get('critical_css')!='on' or source.get('native_breakpoint')!=767
+        or source.get('critical_css')!='on' or type(source.get('native_breakpoint')) is not int
+        or not 480<=source['native_breakpoint']<=1100
         or source.get('wpml_languages')!=['en','es']
         or source.get('default_language')!='en'
         or not isinstance(source.get('css_epoch'),int)
@@ -35,6 +36,8 @@ def validate(source,manifest,consumer,site_root=None):
         'contract':'mad4b.wayfa-home.qa-source-refresh.v1',
         'host':HOST,
         'css_epoch':source['css_epoch'],
+        'elementor_mobile_breakpoint':source['native_breakpoint'],
+        'elementor_breakpoint_digest':source.get('breakpoint_digest'),
         'home_dependency':source.get('critical_css_dirty_generation',0),
         'home_impact':source.get('last_home_impact_at',0),
         'active_languages':['en','es'],

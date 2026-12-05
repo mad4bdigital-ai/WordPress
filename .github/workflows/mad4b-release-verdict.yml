@@ -622,7 +622,7 @@ jobs:
               '.github/workflows/mad4b-local-oauth-standalone.yml': [
                   'Local OAuth standalone contract',
                   'Local OAuth runtime (latest / PHP 8.3 / bundled-0.6.1)',
-                  'Local OAuth runtime (latest / PHP 8.3 / target-0.7.0)',
+                  'Local OAuth runtime (latest / PHP 8.3 / target-latest-certified)',
                   'Local OAuth runtime (6.9 / PHP 7.4 / bundled-0.6.1)',
               ],
           }
@@ -777,7 +777,7 @@ jobs:
               'OAuth bridge runtime (latest)',
               'Local OAuth standalone contract',
               'Local OAuth runtime (latest / PHP 8.3 / bundled-0.6.1)',
-              'Local OAuth runtime (latest / PHP 8.3 / target-0.7.0)',
+              'Local OAuth runtime (latest / PHP 8.3 / target-latest-certified)',
               'Local OAuth runtime (6.9 / PHP 7.4 / bundled-0.6.1)',
               schema_check,
               'Repository governance policy',
@@ -992,6 +992,8 @@ jobs:
               required = list(required) + ['Content Hub exact-head package']
               if mode == 'repository_non_runtime':
                   mode = 'content_hub_runtime_release'
+          # Every exact-head release must have shared runtime portability evidence.
+          required = list(required) + ['Shared runtime brand portability']
           required = list(dict.fromkeys(required))
 
           Path('/tmp/mad4b-critical-checks.txt').write_text('\n'.join(required) + '\n', encoding='utf-8')
@@ -1742,9 +1744,38 @@ jobs:
               raise SystemExit('MCP Adapter runtime release-set version invalid')
           if not re.fullmatch(r'[0-9a-f]{64}', adapter_sha) or adapter_bytes < 1:
               raise SystemExit('MCP Adapter runtime release-set identity invalid')
-          expected_adapter_url = f'https://github.com/WordPress/mcp-adapter/releases/download/v{adapter_version}/mcp-adapter.zip'
-          if adapter_url != expected_adapter_url:
+          # The already verified exact Control Plane ZIP binds the reviewed
+          # adapter catalog and policy. Do not accept a caller URL or assume
+          # that every certified provider version is published on GitHub.
+          import zipfile
+          with zipfile.ZipFile(control) as archive:
+              config = 'mad4b-site-control-plane/config/'
+              catalog = json.loads(archive.read(config + 'certified-provider-profiles.json'))
+              policy = json.loads(archive.read(config + 'runtime-release-policy.json'))
+          if (catalog.get('contract') != 'mad4b.site-control-plane.certified-provider-profiles.v1'
+                  or policy.get('contract') != 'mad4b.runtime-release-policy.v1'
+                  or policy.get('provider') != 'mcp_adapter'
+                  or policy.get('adapter_release_target_source') != 'certified_runtime_release_set.mcp_adapter'):
+              raise SystemExit('MCP Adapter certified source contract mismatch')
+          profile = catalog.get('providers', {}).get('mcp_adapter', {}).get(adapter_version)
+          if (not isinstance(profile, dict)
+                  or profile.get('version') != adapter_version
+                  or profile.get('archive_sha256') != adapter_sha
+                  or type(profile.get('archive_bytes')) is not int
+                  or profile.get('archive_bytes') != adapter_bytes
+                  or profile.get('package_url') != adapter_url):
+              raise SystemExit('MCP Adapter certified profile mismatch')
+          allowed_adapter_urls = {
+              f'https://github.com/WordPress/mcp-adapter/releases/download/v{adapter_version}/mcp-adapter.zip',
+              f'https://downloads.wordpress.org/plugin/mcp-adapter.{adapter_version}.zip',
+          }
+          if adapter_url not in allowed_adapter_urls:
               raise SystemExit('MCP Adapter runtime release-set URL mismatch')
+          adapter_archive = root / f'mcp-adapter-{adapter_version}.zip'
+          if (not adapter_archive.is_file() or adapter_archive.is_symlink()
+                  or adapter_archive.stat().st_size != adapter_bytes
+                  or hashlib.sha256(adapter_archive.read_bytes()).hexdigest() != adapter_sha):
+              raise SystemExit('MCP Adapter runtime release-set archive mismatch')
 
           runtime_release_set = {
               'contract': 'mad4b.runtime-release-set.v1',

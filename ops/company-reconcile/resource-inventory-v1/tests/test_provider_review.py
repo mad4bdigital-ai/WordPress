@@ -36,4 +36,37 @@ class CapabilityJoin(unittest.TestCase):
  def test_missing_check_not_equivalent_to_empty(self):
   del self.native['checks']['plugin_activation']
   with self.assertRaises(ValueError):project(self.report,self.policy,self.native)
+class FieldEvidenceJoin(CapabilityJoin):
+ def setUp(self):
+  super().setUp()
+  self.policy['stages']['functional'].append('tenant_field_mapping')
+  a=ReadonlyInventory().fixture()
+  a['jet_definition_families']={'post_type':[{'identity':'tour','field_types':{'days':'repeater'},'definition_sha256':'a'*64}]}
+  b=copy.deepcopy(a);b.update(origin='https://staging.example.test',site_uuid='target')
+  b['jet_definition_families']['post_type'][0]['field_types']=None
+  self.report=plan(a,b,self.policy,'target',b['origin'])
+  self.native['checks']['tenant_field_mapping']=dict(self.native['checks']['plugin_activation'],check='tenant_field_mapping')
+ def test_existing_review_reused_in_owner_check(self):
+  r=project(self.report,self.policy,self.native)
+  checks={row['check']:row for row in r['checks']}
+  self.assertEqual(checks['tenant_field_mapping']['field_inventory_review']['state'],'SCOPED_GAPS_OBSERVED')
+  self.assertEqual(checks['tenant_field_mapping']['field_inventory_review']['items'][0]['identity'],'tour')
+  self.assertEqual(checks['plugin_activation']['field_inventory_review']['items'],[])
+  self.assertFalse(r['authorizing'])
+ def test_historical_review_missing_is_not_empty(self):
+  del self.report['observations']['field_inventory_reinspection']
+  r=project(self.report,self.policy,self.native)
+  self.assertEqual(r['checks'][-1]['field_inventory_review']['state'],'NOT_OBSERVED')
+ def test_review_fingerprint_is_scoped_and_stable(self):
+  r=project(self.report,self.policy,self.native)
+  self.assertEqual(project(self.report,self.policy,self.native,r['baseline'])['reinspection_order'],[])
+  self.report['observations']['field_inventory_reinspection']['items'][0]['reason']='field_inventory_invalid'
+  newer=project(self.report,self.policy,self.native,r['baseline'])
+  self.assertEqual(newer['reinspection_order'],['tenant_field_mapping'])
+ def test_malformed_review_is_not_used(self):
+  self.report['observations']['field_inventory_reinspection']['items'][0]['policy_checks']='tenant_field_mapping'
+  r=project(self.report,self.policy,self.native)
+  self.assertEqual(r['checks'][-1]['field_inventory_review']['state'],'INVALID_OBSERVATION')
+  self.assertEqual(r['checks'][-1]['field_inventory_review']['items'],[])
+
 if __name__=='__main__':unittest.main()

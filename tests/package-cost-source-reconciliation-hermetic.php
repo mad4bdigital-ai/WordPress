@@ -14,8 +14,8 @@ $c='MAD4B_Package_Commercial_Cost_Preflight_V1';$h='MAD4B_Package_Hotel_Stage_Co
 ck(in_array(['mad4b/package_lab/inspected_report',[$h,'extendReport'],30,3],$GLOBALS['hooks'],true),'hotel preview registered before cost preflight');
 ck(in_array(['mad4b/package_lab/inspected_report',[$c,'extendReport'],50,3],$GLOBALS['hooks'],true),'native preflight registered');
 $plan=[['stage_key'=>'a','lodging_kind'=>'hotel','nights'=>2],['stage_key'=>'b','lodging_kind'=>'resort','nights'=>3],['stage_key'=>'c','lodging_kind'=>'cruise','nights'=>3]];
-$a=['stage_key'=>'a','kind'=>'hotel','nights'=>2,'preliminary_cost'=>100,'pricing_property_id'=>1,'rate_id'=>2,'currency'=>'USD'];
-$b=['stage_key'=>'b','kind'=>'resort','nights'=>3,'preliminary_cost'=>200,'pricing_property_id'=>3,'rate_id'=>4,'currency'=>'USD'];
+$a=['stage_key'=>'a','kind'=>'hotel','nights'=>2,'preliminary_cost'=>100,'pricing_property_id'=>1,'rate_id'=>2,'currency'=>'USD','commercially_approved'=>false];
+$b=['stage_key'=>'b','kind'=>'resort','nights'=>3,'preliminary_cost'=>200,'pricing_property_id'=>3,'rate_id'=>4,'currency'=>'USD','commercially_approved'=>false];
 $v=$c::join($plan,['currency'=>'USD','stages'=>[$a,$b]]);
 ck($v['preliminary_hotel_reference_subtotal']===300.0&&$v['hotel_costed_stage_count']===2,'same currency references summed once');
 ck($v['complete_qualified_stage_cost_minor']===null&&!$v['all_supplier_receipts_qualified'],'hotel references never qualify entire package');

@@ -64,7 +64,7 @@ function mad4b_unified_date_request_v1(): array {
             : (is_array($normalized) ? ['status'=>'valid','intent'=>$normalized] : ['status'=>'absent']);
     }
     if (isset($_GET['travel_date']) && is_scalar($_GET['travel_date'])) {
-        $legacyDate=mad4b_shared_travel_date_parse_v1(wp_unslash((string)$_GET['travel_date']));
+        $legacyDate=MAD4B_Unified_Date_Intent_V1::parse_legacy_date(wp_unslash((string)$_GET['travel_date']));
         if ($legacyDate) {
             $candidate=MAD4B_Unified_Date_Intent_V1::normalize(['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$legacyDate],true,is_singular('tours-and-activities')?(int)get_queried_object_id():0);
             if(is_array($candidate))return ['status'=>'valid','intent'=>$candidate];

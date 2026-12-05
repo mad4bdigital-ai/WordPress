@@ -8,6 +8,8 @@ or promotes the local source snapshot to a commercial release.
 import hashlib
 import json
 from pathlib import Path
+import re
+import shlex
 import subprocess
 
 CONTRACT = "mad4b.etg-staging-central-release-observer.v1"
@@ -31,7 +33,7 @@ SSH = [
 DOMAINS = ("transport", "identity", "authority", "admin_shell", "execution_route",
            "full_authority", "agent", "package", "workflow", "central_source",
            "central_authority", "central_execution", "authentication_routes",
-           "operation_admission")
+           "operation_admission", "candidate_staging")
 
 def row(state, reason, evidence=None):
     return {"state": state, "reason": reason, "evidence": evidence or {}}
@@ -60,6 +62,27 @@ def candidate_check():
     return plan
 
 def wpcli_read(operation):
+    if operation == "candidate manifest verify":
+        plan = candidate_check()
+        path = Path(plan.get("candidate_manifest_staging_path", ""))
+        if (not path.is_absolute() or ".." in path.parts
+            or path.name != "MAD4B-BUILD-PROVENANCE.json"
+            or ".mad4b-control-plane-updates" not in path.parts):
+            raise ValueError("candidate_manifest_path_not_registered")
+        quoted = shlex.quote(str(path))
+        command = "if test -f " + quoted + "; then sha256sum -- " + quoted + "; else echo MISSING; fi"
+        p = subprocess.run(SSH + [command], capture_output=True, text=True,
+                           timeout=30, check=False)
+        if p.returncode:
+            raise RuntimeError("candidate_manifest_readback_failed")
+        if p.stdout.strip() == "MISSING":
+            return {"present":False,"sha256":None,"matches_plan":False,"path":str(path)}
+        match = re.fullmatch(r"([0-9a-f]{64})\s+\*?(.+)", p.stdout.strip())
+        if not match or Path(match.group(2)).name != path.name:
+            raise ValueError("candidate_manifest_readback_invalid")
+        observed = match.group(1)
+        return {"present":True,"sha256":observed,
+                "matches_plan":observed == plan["candidate_manifest_sha256"],"path":str(path)}
     if operation not in ("status", "package verify"):
         raise ValueError("unsupported_read_operation")
     command = "cd " + TARGET_ROOT + " && wp mad4b " + operation + " --skip-themes --format=json"
@@ -102,6 +125,7 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
     out["agent"] = row("awaiting_provider","broker_exact_target_enrollment_not_verified")
     out["authentication_routes"] = row("awaiting_provider","mcp_authenticated_session_not_verified")
     out["package"] = row("blocked_dependency","candidate_not_yet_applied")
+    out["candidate_staging"] = row("blocked_dependency","candidate_manifest_readback_pending")
     out["transport"] = row("awaiting_provider","pinned_ssh_readback_pending")
     out["identity"] = row("blocked_dependency","site_identity_readback_pending")
     out["admin_shell"] = row("awaiting_provider","diagnostic_ssh_readback_pending")
@@ -115,6 +139,22 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
     except (AssertionError, ValueError, KeyError, OSError, TypeError, json.JSONDecodeError):
         out["package"] = row("review_required","candidate_archive_or_plan_invalid")
         return out
+    try:
+        staged_manifest = read("candidate manifest verify")
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+        staged_manifest = None
+    if not isinstance(staged_manifest,dict):
+        out["candidate_staging"] = row("retry","candidate_manifest_readback_unavailable")
+    elif staged_manifest.get("present") is not True:
+        out["candidate_staging"] = row("blocked_dependency","candidate_manifest_not_staged_on_target",
+            {"path":staged_manifest.get("path"),"expected_sha256":plan["candidate_manifest_sha256"],"present":False})
+    elif staged_manifest.get("matches_plan") is not True:
+        out["candidate_staging"] = row("blocked_dependency","candidate_manifest_digest_mismatch",
+            {"path":staged_manifest.get("path"),"expected_sha256":plan["candidate_manifest_sha256"],
+             "observed_sha256":staged_manifest.get("sha256"),"present":True})
+    else:
+        out["candidate_staging"] = row("verified","candidate_manifest_matches_registered_plan",
+            {"path":staged_manifest.get("path"),"sha256":staged_manifest.get("sha256"),"present":True})
     try:
         status = read("status")
         package = read("package verify")
@@ -133,27 +173,18 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
         return out
     out["identity"] = row("verified","exact_etg_staging_profile_verified",
                           {"site_uuid":UUID,"read_only":True})
-    # Display unresolved prerequisites from the exact release contract.
-    # An unsigned plan or local Git snapshot NEVER becomes a native grant.
-    from control_plane_release_preflight import preflight
-    review = preflight(
-        plan,
-        {"site_uuid":profile.get("site_uuid"),
-         "canonical_origin":profile.get("canonical_origin"),
-         "environment":profile.get("environment"),
-         "origin_match":profile.get("origin_match"),
-         "deployment_binding_match":profile.get("deployment_binding_match")},
-        {"source_commit_sha":plan["source_commit_sha"],
-         "archive_sha256":plan.get("candidate_archive_sha256"),
-         "manifest_digest":plan.get("manifest_digest"),
-         "independent_repository_verified":False,
-         "git_source_registered":False,
-         "local_snapshot_only":True},
-        {}, {})
+    # Keep the observer independent from optional preflight packages. The
+    # registered read lane can report source identity, but it cannot create
+    # repository trust, a native grant, or release-apply authority.
     out["operation_admission"] = row(
         "blocked_authority", "exact_release_apply_not_authorized",
-        {"preflight_contract":review["contract"],
-         "preflight_blockers":review["blockers"],
+        {"site_identity_verified":True,
+         "candidate_source_commit_sha":plan["source_commit_sha"],
+         "candidate_manifest_digest":plan["manifest_digest"],
+         "candidate_manifest_staged":out["candidate_staging"]["state"]=="verified",
+         "independent_repository_verified":False,
+         "git_source_registered":False,
+         "local_snapshot_only":True,
          "native_operation_authorized":False,
          "execution_performed":False})
     http_code, http_body=edge()
@@ -178,6 +209,10 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
               "observed_source":runtime.get("source_commit_sha"),
               "candidate_digest":plan["manifest_digest"],
               "observed_digest":runtime.get("package_manifest_digest"),
+              "runtime_version":runtime.get("version"),
+              "manifest_present":runtime.get("manifest_present"),
+              "manifest_valid":runtime.get("manifest_valid"),
+              "provenance_mismatch":runtime.get("provenance_mismatch",[]),
               "runtime_manifest_match":runtime.get("runtime_manifest_match"),
               "stale":runtime.get("stale"), "release_apply_authorized":False}
     if (package.get("verified") is True
@@ -187,6 +222,10 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
         and runtime.get("package_manifest_digest")==plan["manifest_digest"]):
         out["package"] = row("verified","exact_runtime_matches_local_candidate_not_commercial_approval",evidence)
         out["workflow"] = row("blocked_authority","authenticated_mcp_and_release_receipt_unverified")
+    elif runtime.get("manifest_present") is False or runtime.get("manifest_valid") is False:
+        out["package"]=row("blocked_dependency","installed_release_manifest_missing_or_invalid",evidence)
+        if out["candidate_staging"]["state"] != "verified":
+            out["workflow"]=row("blocked_dependency","candidate_not_staged_and_installed_manifest_missing")
     elif runtime.get("manifest_valid") is True and runtime.get("runtime_manifest_match") is False:
         out["package"]=row("blocked_dependency","installed_files_differ_from_declared_release",evidence)
     else:

@@ -97,3 +97,56 @@ $actual=array_map(static fn($r)=>$r['target_family'].':'.$r['reference'],$refs);
 dependency_check($actual===['elementor_template:45','elementor_template:78','elementor_template:79','elementor_template:80','listing:45'],'public document graph uses only typed native template and listing controls');
 dependency_check($c::authored_document_references([])===[],'empty definition has no invented references');
 echo "RESOURCE_DEPENDENCY_ORDER_HERMETIC: PASS".PHP_EOL;
+
+$conditionalTree=[
+ $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>true,'custom_query_id'=>47,'__dynamic__'=>['custom_query'=>'native-tag']]),
+ $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>false,'custom_query_id'=>48]),
+ $widget('jet-listing-grid',['lisitng_id'=>'45','custom_query'=>true,'custom_query_id'=>49]),
+ $widget('jet-smart-filters-select',['filter_id'=>50,'content_provider'=>'jet-engine','__dynamic__'=>['content_provider'=>'native-tag']]),
+];
+$conditionalEdges=[];$conditionalSignals=['dynamic_bindings'=>0,'provider_references'=>[]];
+$parser->invokeArgs(null,[&$conditionalEdges,'elementor_template:101',$conditionalTree,$contracts,&$conditionalSignals]);
+$queries=array_values(array_filter($conditionalEdges,static fn($e)=>$e['target_family']==='query'));
+dependency_check(array_column($queries,'reference')===['49'],'dynamic or disabled query activation does not certify stored query ID');
+dependency_check($conditionalSignals['provider_references']===[]&&$conditionalSignals['dynamic_bindings']===2,'dynamic filter provider not counted as a literal provider');
+dependency_check(count(array_filter($conditionalEdges,static fn($e)=>$e['target_family']==='smart_filter'))===1,'independent literal filter reference retained');
+
+// The observed Elementor Pro shortcode owner exposes id and optional css.
+class Fixture_Template_Shortcode_Owner {
+ public function shortcode($attrs=[]){throw new RuntimeException('shortcode must not execute');}
+}
+class_alias('Fixture_Template_Shortcode_Owner','ElementorPro\\Modules\\Library\\Classes\\Shortcode');
+$GLOBALS['shortcode_tags']['elementor-template']=[new Fixture_Template_Shortcode_Owner,'shortcode'];
+$shortcodeTree=[
+ $widget('shortcode',['shortcode'=>'[elementor-template id="91" css="true"] [elementor-template css="false" id=92]']),
+ $widget('text-editor',['editor'=>'<p>[elementor-template id="93"]</p>']),
+ $widget('text-editor',['editor'=>'[[elementor-template id="94"]] [elementor-template id=95 id=96] [elementor-template id=97 other=1]']),
+ $widget('text-editor',['editor'=>'[elementor-template id="98"]','__dynamic__'=>['editor'=>'dynamic']]),
+ $widget('text-editor',['editor'=>'[elementor-template id=099] [elementor-template id=999999999999999999999999]']),
+];
+$found=$c::authored_document_references($shortcodeTree);
+dependency_check(array_column($found,'reference')===['91','92','93'],'registered native shortcode supports composite literal references and css attribute');
+dependency_check($found[0]['path']!==$found[1]['path'],'composite shortcode occurrence paths distinct');
+$GLOBALS['shortcode_tags']['elementor-template']=static function(){throw new RuntimeException('foreign callback must not execute');};
+dependency_check($c::authored_document_references($shortcodeTree)===[],'replaced callback does not qualify extended shortcode contract');
+unset($GLOBALS['shortcode_tags']['elementor-template']);
+dependency_check($c::authored_document_references($shortcodeTree)===[],'absent callback does not qualify extended shortcode contract');
+
+$GLOBALS['shortcode_tags']['elementor-template']=[new Fixture_Template_Shortcode_Owner,'shortcode'];
+$nestedTree=[
+ $widget('accordion',['items'=>[
+  ['content'=>'[elementor-template id=201]'],
+  ['content'=>'[elementor-template id=202]','__dynamic__'=>['content'=>'dynamic']],
+  ['nested'=>['editor'=>'[elementor-template id=203]']],
+  ['css_class'=>'[elementor-template id=204]'],
+ ],'hidden_items'=>[['content'=>'[elementor-template id=205]']],'__dynamic__'=>['hidden_items'=>'dynamic']]),
+ $widget('text-editor',['editor'=>'[elementor-template id=206]']),
+ $widget('shortcode',['shortcode'=>'[elementor-template id=207]']),
+ $widget('html',['html'=>'<p>[elementor-template id=208]</p>']),
+];
+$found=$c::authored_document_references($nestedTree);
+dependency_check(array_column($found,'reference')===['201','203','206','207','208'],'nested content and repeater references discovered without dynamic or unrelated values');
+dependency_check(count(array_unique(array_column($found,'path')))===5,'nested references have unique paths without duplicate direct controls');
+dependency_check(str_contains($found[0]['path'],'items.0.content'),'repeater reference retains authored path');
+unset($GLOBALS['shortcode_tags']['elementor-template']);
+dependency_check(array_column($c::authored_document_references($nestedTree),'reference')===['207'],'unavailable native contract preserves only prior exact shortcode behavior');

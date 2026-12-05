@@ -13,6 +13,7 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
  // Multiple content/template hooks often fire for one editorial transaction.
  // A single epoch increment invalidates all affected certified route variants.
  private static bool $epochBumpedThisRequest = false;
+ private static array $changedPresentationDocuments = [];
  const MANIFEST = WP_CONTENT_DIR . '/mu-plugins/mad4b-css-autonomous-policy.json';
  /**
   * Resolve the installed company's own identity. The WordPress home and site
@@ -48,6 +49,13 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
   add_action('rest_api_init',[__CLASS__,'rest']);
   // Only authoring or source changes invalidate. No front-end polling or scanning.
   add_action('elementor/document/after_save',[__CLASS__,'elementor_saved'],10,2);
+  add_action('mad4b/reconciliation/presentation_changed',static function($ids){
+   if(!is_array($ids)||!array_filter(array_map('absint',$ids)))return;
+   // A shared template/listing may affect more than one public route.
+   // Existing queue and CSS epoch rules own the refresh; no visitor scan.
+   self::mark_dirty('reconciled_presentation','/',true);
+  },10,1);
+
   // WP Core fires this after the post, its meta and taxonomy assignments
   // have been persisted; graph impact is more accurate than early save_post.
   // Also covers a directly-published new post, not only subsequent updates.
@@ -56,16 +64,45 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
   add_action('updated_option',[__CLASS__,'option_changed'],10,3);
   add_action('wp_update_nav_menu',[__CLASS__,'menu_changed']);
   foreach (['added_post_meta','updated_post_meta','deleted_post_meta'] as $meta_hook) {
-   add_action($meta_hook,static function($meta_id,$post_id,$key){
-    if (in_array($key,['_elementor_data','_elementor_page_settings'],true)
-        && class_exists('MAD4B_SCP_Adaptive_Presentation_Discovery',false))
-     MAD4B_SCP_Adaptive_Presentation_Discovery::queue_refresh();
-   },40,3);
+   add_action($meta_hook,[__CLASS__,'presentation_meta_changed'],40,3);
   }
+  add_action('transition_post_status',[__CLASS__,'presentation_status_changed'],40,3);
+  add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);
 
   add_action('admin_post_mad4b_adaptive_presentation_scan',[__CLASS__,'handle_presentation_scan']);
   add_action('mad4b_adaptive_presentation_scan',[__CLASS__,'run_presentation_scan']);
 
+ }
+ /** Native authored LiteSpeed metabox controls, never generated VPI artifacts. */
+ public static function cache_exclusion_keys(): array {
+  return ['litespeed_no_cache','litespeed_no_image_lazy','litespeed_no_vpi'];
+ }
+ public static function authored_presentation_key($key): bool {
+  return in_array($key,array_merge(['_elementor_data','_elementor_page_settings','_elementor_conditions','_elementor_template_type','_listing_data','_elementor_edit_mode'],self::cache_exclusion_keys()),true);
+ }
+ private static function presentation_post_type($type): bool {
+  if(in_array($type,['elementor_library','jet-engine','jet-smart-filters'],true))return true;
+  $object=$type?get_post_type_object($type):null;
+  return $object&&!empty($object->public);
+ }
+ public static function presentation_meta_changed($meta_id,$post_id,$key): void {
+  if(!self::authored_presentation_key($key))return;
+  $id=(int)$post_id;
+  if($id<=0||wp_is_post_revision($id)||wp_is_post_autosave($id)||get_post_status($id)!=='publish'||!self::presentation_post_type(get_post_type($id)))return;
+  self::$changedPresentationDocuments[$id]=true;
+ }
+ public static function presentation_status_changed($new,$old,$post): void {
+  if($new===$old||($new!=='publish'&&$old!=='publish')||!($post instanceof WP_Post)||!self::presentation_post_type($post->post_type))return;
+  if(wp_is_post_revision($post->ID)||wp_is_post_autosave($post->ID))return;
+  self::$changedPresentationDocuments[(int)$post->ID]=true;
+ }
+ public static function flush_presentation_changes(): array {
+  $ids=array_keys(self::$changedPresentationDocuments);
+  self::$changedPresentationDocuments=[];
+  if(!$ids)return ['queued'=>false,'documents'=>[]];
+  // Shared documents and condition changes can affect routes not yet in the graph.
+  $receipt=self::mark_dirty('authored_presentation_changed','/',true);
+  return $receipt+['documents'=>$ids];
  }
  private static function path($raw): string {
   if (!is_string($raw) || strlen($raw)>240 || !preg_match('#^/[A-Za-z0-9/_~.\-]*$#D',$raw)

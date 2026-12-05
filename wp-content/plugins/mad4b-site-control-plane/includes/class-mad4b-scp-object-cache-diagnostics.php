@@ -32,6 +32,8 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
             'litespeed_cache_detected'=>(bool)$ls,'object_cache_dropin_present'=>(bool)$dropin,
             'persistent_object_cache_reported'=>$persistent,
             'memcached_php_extension_available'=>extension_loaded('memcached')||class_exists('Memcached',false),
+            'memcache_php_extension_available'=>extension_loaded('memcache')||class_exists('Memcache',false),
+            'redis_cluster_class_available'=>class_exists('RedisCluster',false),
             'redis_php_extension_available'=>extension_loaded('redis')||class_exists('Redis',false),
             'implementation_hint'=>$hint,'wp_cache_api'=>$api,
             'ajax_rate_limit_mode'=>$persistent&&$api['add']&&$api['increment']?'persistent_object_cache':
@@ -63,11 +65,43 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
         $out=['contract'=>'mad4b.native-object-cache-absence.v1',
             'state'=>'UNQUALIFIED_PROVIDER','backend_absence_observed'=>false,
             'authorizing'=>false,'provider_receipt_verified'=>false];
-        if(!$valid||!function_exists('wp_using_ext_object_cache')||
-           !wp_using_ext_object_cache()||!class_exists('LiteSpeed\Object_Cache',false))return $out;
+        if(!$valid||!function_exists('wp_using_ext_object_cache')||!wp_using_ext_object_cache())return $out;
         try{
             $cache=$GLOBALS['wp_object_cache']??null;
-            if(!is_object($cache)||get_class($cache)!=='WP_Object_Cache')return $out;
+            if(!is_object($cache))return $out;
+
+            // The active drop-in owns key mapping and the native read. This
+            // method is a read-only contract: no cache values, local misses or
+            // inferred success from extension availability.
+            $method='mad4b_observe_backend_key_v1';
+            if(method_exists($cache,$method)){
+                if(!is_callable([$cache,$method]))return $out;
+                $state=$cache->$method($key,$group);
+                if(($GLOBALS['wp_object_cache']??null)!==$cache||!wp_using_ext_object_cache())return $out;
+                $states=[
+                    'absent'=>'NATIVE_ABSENCE_OBSERVED',
+                    'present'=>'KEY_PRESENT',
+                    'unavailable'=>'BACKEND_UNAVAILABLE_OR_BYPASSED',
+                    'request_local'=>'REQUEST_LOCAL_GROUP',
+                ];
+                $out['state']=is_string($state)?($states[$state]??'PROVIDER_MISS_SEMANTICS_UNQUALIFIED'):'PROVIDER_MISS_SEMANTICS_UNQUALIFIED';
+                $out['backend_absence_observed']=$state==='absent';
+                return $out;
+            }
+
+            // Compatibility for reviewed LiteSpeed wrappers without the
+            // explicit method. The wrapper's native semantics apply both to
+            // its Redis path and to its Memcached RES_NOTFOUND path.
+            if(!class_exists('LiteSpeed\Object_Cache',false)||get_class($cache)!=='WP_Object_Cache')return $out;
+            // Discover the observation contract before checking its reviewed source.
+            // A generic false result or connectivity API is not a miss receipt.
+            $required=['usable','can_read','last_get_missed','is_non_persistent'];
+            $missing=array_values(array_filter($required,static fn($method)=>!method_exists('LiteSpeed\\Object_Cache',$method)));
+            if($missing){
+                $out['state']='PROVIDER_MISS_SEMANTICS_UNQUALIFIED';
+                $out['missing_observation_methods']=$missing;
+                return $out;
+            }
             // Exact reviewed implementations, not an assertion based on class names.
             $pins=[
                 'LiteSpeed\Object_Cache'=>['1ce8de683382a35231194285c48abf7bebb6d0d9e0812937fe005ed279de9da5'],
@@ -114,7 +148,7 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
         if(!$status['persistent_object_cache_reported']||in_array(false,$status['wp_cache_api'],true)){
             return self::error('mad4b_cache_probe_backend_unavailable');
         }
-        if('seed'===$phase) {
+        if(in_array($phase,['seed','invalidation-seed'],true)) {
             try{$token=bin2hex(random_bytes(16));}
             catch(\Throwable$e){return self::error('mad4b_cache_probe_random_failed');}
         }
@@ -122,6 +156,9 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
             return self::error('mad4b_cache_probe_invalid_token');
         }
         $key='mad4b_ocp_'.hash('sha256',$token);
+        if(in_array($phase,['invalidation-seed','invalidation-delete','invalidation-verify'],true)){
+            return self::invalidation_probe($phase,$token,$key);
+        }
         if('seed'===$phase) {
             if(true!==wp_cache_add($key,1,self::GROUP,self::TTL)){
                 return self::error('mad4b_cache_probe_add_failed');
@@ -156,6 +193,36 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
                 'atomic_increment_proven'=>false,'parallel_worker_reconciliation_required'=>true);
         }
         return self::error('mad4b_cache_probe_action_unsupported');
+    }
+
+    /** Bounded staging-only test of targeted deletion; not provider admission. */
+    private static function invalidation_probe($phase,$token,$key) {
+        $target=$key.'_target';$control=$key.'_control';$ttl=90;
+        $out=['contract'=>self::CONTRACT,'phase'=>$phase,'token'=>$token,
+            'provider_receipt_verified'=>false,'execution_ready'=>false,
+            'authorizing'=>false,'ttl_seconds'=>$ttl];
+        if($phase==='invalidation-seed'){
+            $stamp=time();
+            if(wp_cache_add($control,$stamp,self::GROUP,$ttl)!==true||
+               wp_cache_add($target,$stamp,self::GROUP,$ttl)!==true)
+                return self::error('mad4b_cache_probe_add_failed');
+            return $out+['seeded'=>true];
+        }
+        $controlFound=null;$stamp=wp_cache_get($control,self::GROUP,true,$controlFound);
+        if($controlFound!==true||!is_int($stamp)||$stamp>time()||time()-$stamp>30)
+            return self::error('mad4b_cache_probe_control_unconfirmed');
+        $found=null;$value=wp_cache_get($target,self::GROUP,true,$found);
+        if($phase==='invalidation-delete'){
+            if($found!==true||$value!==$stamp)
+                return self::error('mad4b_cache_probe_target_unconfirmed');
+            if(wp_cache_delete($target,self::GROUP)!==true)
+                return self::error('mad4b_cache_probe_delete_failed');
+            return $out+['target_delete_reported'=>true,'control_present'=>true];
+        }
+        if($found!==false||$value!==false)
+            return self::error('mad4b_cache_probe_target_still_present');
+        return $out+['target_absence_observed'=>true,'control_present'=>true,
+            'independent_process_required'=>true,'eviction_not_excluded'=>true];
     }
 
     private static function error($code) {

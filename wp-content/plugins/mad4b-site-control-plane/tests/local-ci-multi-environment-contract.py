@@ -219,6 +219,43 @@ class MultiEnvironmentCITest(unittest.TestCase):
             self.assertIn("explicit expected site origin", report["blocker"])
             self.assertFalse(report["checks"])
 
+    def test_complete_gate_stream_identity(self):
+        import hashlib
+        import sys
+        code = "import sys; sys.stdout.buffer.write(b'A'*4000+b'end'); sys.stderr.buffer.write(b'warning')"
+        result = runner.observe_gate_command([sys.executable, "-c", code], ROOT, 10)
+        self.assertEqual(result["state"], "PASS")
+        e = result["execution_evidence"]
+        self.assertTrue(e["complete"])
+        self.assertFalse(e["authorizing"])
+        self.assertEqual(e["stdout"]["bytes"], 4003)
+        self.assertEqual(e["stdout"]["sha256"], hashlib.sha256(b"A"*4000+b"end").hexdigest())
+        self.assertEqual(e["stderr"]["sha256"], hashlib.sha256(b"warning").hexdigest())
+        self.assertLessEqual(len(result["output_tail"]), 1000)
+        self.assertEqual(result["output_digest_scope"], "legacy_tail_2500_chars")
+
+    def test_gate_failure_retains_complete_evidence(self):
+        import sys
+        result = runner.observe_gate_command([sys.executable, "-c", "raise SystemExit(7)"], ROOT, 10)
+        self.assertEqual(result["state"], "FAIL")
+        self.assertEqual(result["exit_code"], 7)
+        self.assertTrue(result["execution_evidence"]["complete"])
+
+    def test_gate_timeout_not_complete(self):
+        from unittest.mock import patch
+        with patch.object(runner.subprocess, "run", side_effect=runner.subprocess.TimeoutExpired(["fixture"], 1)):
+            result = runner.observe_gate_command(["fixture"], ROOT, 1)
+        self.assertEqual(result["state"], "FAIL")
+        self.assertFalse(result["execution_evidence"]["complete"])
+        self.assertNotIn("stdout", result["execution_evidence"])
+
+    def test_gate_runtime_missing_not_complete(self):
+        from unittest.mock import patch
+        with patch.object(runner.subprocess, "run", side_effect=FileNotFoundError("fixture")):
+            result = runner.observe_gate_command(["fixture"], ROOT, 1)
+        self.assertEqual(result["state"], "FAIL")
+        self.assertFalse(result["execution_evidence"]["complete"])
+
     def test_core_is_subset_of_extended(self):
         core, core_sha = runner.load_manifest(ROOT, "core")
         expanded, expanded_sha = runner.load_manifest(ROOT, "extended")

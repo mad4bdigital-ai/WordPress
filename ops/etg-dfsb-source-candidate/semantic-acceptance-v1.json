@@ -1,6 +1,6 @@
 {
   "contract": "etg.dfsb.source-candidate.v1",
-  "source_head": "020178c163d7e11c36ba106a22303d54ccd1547b",
+  "source_head": "aabe97b05908517651ae94335f34edcd689c1086",
   "historical_manifest_commit": "32f44922ac07443cbfaa2a67a32d38608381ade7",
   "historical_manifest_sha256": "bb7d9cebfc9803076e1a7610fa60751738d8faa3a6ed5dfdc09512722bc1ab2f",
   "source_only": true,
@@ -37,6 +37,11 @@
       "path": "includes/Diagnostics/InventoryProfilePlanner.php",
       "previous_sha256": "ffddcc373e4decec3c70cdca9c65a7a1bcdedd9581c307c25c23778e9efed1a4",
       "sha256": "515c570aebde2af89b141c502ce6a44518239f5da1962ab44672afd1131588fc"
+    },
+    {
+      "path": "assets/js/ajax-filter-state.js",
+      "previous_sha256": "1908b2d631c7c3cd87a6666d58ae251ff9bee81da8106c8ede3d3bdeb631b970",
+      "sha256": "f85c5712deff427ab3369589a09904f2f94b9407bb2eb42c57bb9f12eb219a15"
     }
   ],
   "files": {
@@ -49,7 +54,7 @@
     "assets/css/media-lab.css": "3b2f77a6f498cb31e8e75a67e68df7515abdb9668dc6ab7f35560463b3695f52",
     "assets/js/admin-discovery.js": "2b3ec1c0445cb235c6cc022cb509a5e7766e849f779e5a697c07f80b1604c4ba",
     "assets/js/admin-shell.js": "9772ac26c9c7437396441fd1ac665607e76828bcfa88e0ccb0c43ef0d6843f6c",
-    "assets/js/ajax-filter-state.js": "1908b2d631c7c3cd87a6666d58ae251ff9bee81da8106c8ede3d3bdeb631b970",
+    "assets/js/ajax-filter-state.js": "f85c5712deff427ab3369589a09904f2f94b9407bb2eb42c57bb9f12eb219a15",
     "assets/js/ajax-taxonomy-reconcile.js": "32ed4c4b64c100a536905c460e2155acb3f60e5cf7e6f5856dd15f0523d9dfed",
     "assets/js/browser-acceptance-observer.js": "73c8f7152f280eeeba4e2b27ed7439db9e3bb2cfacd56ef8847cb128e34f5452",
     "assets/js/container-dynamic-background.js": "e17a984cdbcde3fc7ce60fffb13f433c98c54c16c604de32101fa2cd6b6e36f4",
@@ -193,6 +198,6 @@
     "readme.md": "7343dc24e186caf43eefff620d474a56204513ca4fe373aa0e01fcaa2a9a0e72",
     "uninstall.php": "987e15977bf0eeeb170161e86d90f8876371de773715dbd1b9ab8edf9b3a1848"
   },
-  "prior_source_candidate_sha256": "d1574fd286739262efeb61cdcc6137e931e645fd947949727569b926520143c4",
-  "prior_source_candidate_commit": "020178c163d7e11c36ba106a22303d54ccd1547b"
+  "prior_source_candidate_sha256": "a313907ab8484a56e7e6b59527e56568c7c39d44dfcdcbbbbe5c5d21cde533ec",
+  "prior_source_candidate_commit": "aabe97b05908517651ae94335f34edcd689c1086"
 }

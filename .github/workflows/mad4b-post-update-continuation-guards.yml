@@ -13,6 +13,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Latest-head verification: supersede obsolete runs to conserve CI resources.
   group: mad4b-post-update-continuation-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
@@ -41,6 +42,8 @@ jobs:
         run: php wp-content/plugins/mad4b-site-control-plane/tests/self-update-continuation-policy-runtime.php
       - name: Verify candidate-drift bootstrap remains authority-quarantined
         run: php wp-content/plugins/mad4b-site-control-plane/tests/self-update-candidate-drift-bootstrap-runtime.php
+      - name: Verify per-Ability grant evidence remains non-authorizing
+        run: php wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php
       - name: Verify runtime maintenance preflight classifications
         run: php wp-content/plugins/mad4b-site-control-plane/tests/runtime-maintenance-lease-runtime.php
       - name: Verify migrated superseded checkpoint never bypasses active runtime gates

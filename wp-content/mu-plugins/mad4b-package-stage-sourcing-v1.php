@@ -1,6 +1,7 @@
 <?php
 /**
  * MAD4B Package Stage Sourcing — source-backed editorial discovery only.
+ * Version: 1.0.2
  * NOT an authoring store, supplier tariff, Rate selector or booking authority.
  */
 defined('ABSPATH') || exit;
@@ -10,18 +11,20 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
     private static function edit(int $id):string {
         return (string) get_edit_post_link($id,'raw');
     }
-    private static function relationStatusCounts(int $property):array {
+    private static function relationStatusCounts(int $property,array $map):array {
         global $wpdb;
-        $name=$wpdb->prefix.'jet_rel_default';
+
         $zero=['publish'=>0,'draft'=>0,'other'=>0];
+        if(empty($map['relation_id'])||empty($map['unit_post_type']))return $zero;
+        $name=$wpdb->prefix.$map['relation_table_suffix'];
         if(!preg_match('/^[A-Za-z0-9_]+$/D',$name))return $zero;
         $rows=$wpdb->get_results($wpdb->prepare(
             "SELECT p.post_status,COUNT(DISTINCT r.child_object_id) count_units
              FROM {$name} r JOIN {$wpdb->posts} p
-               ON p.ID=r.child_object_id AND p.post_type='units'
+               ON p.ID=r.child_object_id AND p.post_type=%s
              WHERE r.rel_id=%d AND r.parent_object_id=%d
              GROUP BY p.post_status",
-             223,$property),ARRAY_A);
+             $map['unit_post_type'],(int)$map['relation_id'],$property),ARRAY_A);
         foreach((array)$rows as $row){
             $k=$row['post_status']==='publish'?'publish':
                ($row['post_status']==='draft'?'draft':'other');
@@ -33,21 +36,23 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
         $scope=class_exists('MAD4B_Package_Stage_Rate_Guard_V1',false)
             ?MAD4B_Package_Stage_Rate_Guard_V1::stageScope($tour,$stage)
             :['status'=>'unmapped','accepted_term_ids'=>[],'destination'=>''];
-        $key=$tour.'|'.($scope['destination']??'').'|'.$tier;
-        if(isset(self::$hotelCache[$key]))return self::$hotelCache[$key];
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
         $out=['type'=>'published_hotel_property_pool','status'=>'editorial_discovery_only',
             'destination'=>$scope['destination']??'','tier_id'=>$tier,
-            'source'=>'native_properties_destinations_stars_package_levels_and_relation_223',
+            'source'=>'native_properties_destinations_stars_package_levels_and_entity_map',
             'properties'=>[],'source_property_count'=>0,
             'tier_matched_count'=>0,'tier_unclassified_count'=>0,
             'missing_native_units_count'=>0,'draft_native_units_discovered'=>0,
             'published_native_units_discovered'=>0,'excluded_wrong_locality'=>0,
             'city_location_unverified_count'=>0,
             'supplier_cost_total'=>null,'ready'=>false,'writes'=>false];
+        if(!is_array($map)){$out['status']='native_entity_map_unavailable';return $out;}
         $terms=array_map('absint',(array)($scope['accepted_term_ids']??[]));
+        $key=hash('sha256',wp_json_encode([get_current_blog_id(),$tour,$tier,$scope,$stage['lodging_kind']??'',$map]));
+        if(isset(self::$hotelCache[$key]))return self::$hotelCache[$key];
         if(($scope['status']??'unmapped')!=='mapped'||!$terms)
             return self::$hotelCache[$key]=$out;
-        $ids=get_posts(['post_type'=>'properties','post_status'=>'publish',
+        $ids=get_posts(['post_type'=>$map['property_post_type'],'post_status'=>'publish',
             'fields'=>'ids','posts_per_page'=>250,'orderby'=>'ID','order'=>'ASC',
             'suppress_filters'=>true,'tax_query'=>[[
                 'taxonomy'=>'destinations','field'=>'term_id',
@@ -55,6 +60,7 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
             ]]]);
         foreach($ids as $id){
             $id=(int)$id;
+            if(get_post_type($id)!==$map['property_post_type']||get_post_status($id)!=='publish')continue;
             if(get_post_meta($id,'_booking_experience_qa_pricing_fixture',true)!=='')continue;
             $kind=wp_get_object_terms($id,'property-types',['fields'=>'slugs']);
             if(is_wp_error($kind)||!array_intersect((array)$kind,['hotel','resort']))continue;
@@ -73,7 +79,7 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
                 ? MAD4B_Package_Stage_Rate_Guard_V1::propertyEligibility($id,$tier,$scope,
                     (string)($stage['lodging_kind']??'hotel'))
                 : ['eligible'=>false,'reason'=>'generator_guard_unavailable'];
-            $unitStatus=self::relationStatusCounts($id);
+            $unitStatus=self::relationStatusCounts($id,$map);
             $unitCount=array_sum($unitStatus);
             $cityVerified=($scope['destination']??'')!=='aswan' ||
                 in_array('aswan-city',(array)$dest,true);
@@ -87,14 +93,14 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
             $draftEditors=[];
             if($unitStatus['draft']>0){
                 global $wpdb;
-                $relationTable=$wpdb->prefix.'jet_rel_default';
-                if(preg_match('/^[A-Za-z0-9_]+$/D',$relationTable)){
+                $relationTable=$wpdb->prefix.$map['relation_table_suffix'];
+                if(!empty($map['relation_id'])&&!empty($map['unit_post_type'])&&preg_match('/^[A-Za-z0-9_]+$/D',$relationTable)){
                     $draftIds=$wpdb->get_col($wpdb->prepare(
                        "SELECT DISTINCT p.ID FROM {$relationTable} r
                         JOIN {$wpdb->posts} p ON p.ID=r.child_object_id
                         WHERE r.rel_id=%d AND r.parent_object_id=%d
-                          AND p.post_type='units' AND p.post_status='draft'
-                        ORDER BY p.ID ASC LIMIT 40",223,$id));
+                          AND p.post_type=%s AND p.post_status='draft'
+                        ORDER BY p.ID ASC LIMIT 40",(int)$map['relation_id'],$id,$map['unit_post_type']));
                     foreach((array)$draftIds as $uid){
                         $uid=(int)$uid;
                         $r=get_post_meta($uid,'_mad4b_room_source_receipt_v1',true);
@@ -429,5 +435,3 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
     }
 }
 }
-
-

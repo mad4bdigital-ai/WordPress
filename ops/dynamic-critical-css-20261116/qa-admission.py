@@ -14,9 +14,13 @@ from pathlib import Path
 CAPTURE_VIEWPORTS={320,390,414,768}
 VIEWPORTS={'source':{320,390,414,767,768},'wayfa':{320,390,414,768}}
 SITE_HOST={'source':'tours.dev.mad4b.com','wayfa':'wayfatours.com'}
-def evaluate(site,batch,inventory,qa,selection):
+def evaluate(site,batch,inventory,qa,selection,wayfa_cap=0):
     if site not in VIEWPORTS:raise ValueError('Invalid site')
     valid=VIEWPORTS[site]
+    if wayfa_cap:
+        if site!='wayfa' or type(wayfa_cap) is not int or not 480<=wayfa_cap<=1100:
+            raise ValueError('Unsupported native Wayfa viewport')
+        valid=valid|{wayfa_cap,wayfa_cap+1}
     if not batch or len(batch)>2 or len(set(batch))!=len(batch) or any(not re.fullmatch(r'[a-z]{2}',x) for x in batch):
         raise ValueError('Invalid WPML QA batch')
     if (inventory.get('contract')!='mad4b.mobile-critical.candidates.v1'
@@ -51,6 +55,7 @@ def evaluate(site,batch,inventory,qa,selection):
             if site=='source' and gate.get('adaptiveMaxWidth')==599 else valid)
         measured=[v for v in qa['results'] if v.get('lang')==lang]
         good=(gate.get('decision')=='passed_evidence'
+             and (not wayfa_cap or gate.get('adaptiveMaxWidth')==wayfa_cap)
              and set(gate.get('widths',[]))==measured_widths
              and len(gate.get('widths',[]))==len(measured_widths)
              and {v.get('width') for v in measured}==measured_widths
@@ -67,12 +72,13 @@ def evaluate(site,batch,inventory,qa,selection):
     return report,subset
 
 def main():
-    site,batchfile,candidatefile,qafile,selectionfile,reportfile,subsetfile=sys.argv[1:]
+    site,batchfile,candidatefile,qafile,selectionfile,reportfile,subsetfile,*cap=sys.argv[1:]
+    if len(cap)>1:raise ValueError('Expected at most one native viewport')
     batch=[x for x in Path(batchfile).read_text().strip().split(',') if x]
     c=json.loads(Path(candidatefile).read_text())
     q=json.loads(Path(qafile).read_text())
     s=json.loads(Path(selectionfile).read_text())
-    report,subset=evaluate(site,batch,c,q,s)
+    report,subset=evaluate(site,batch,c,q,s,int(cap[0]) if cap else 0)
     Path(reportfile).write_text(json.dumps(report,sort_keys=True,indent=2)+'\n')
     Path(subsetfile).write_text(json.dumps(subset,sort_keys=True,indent=2)+'\n')
     print('PER_LOCALE_QA_ADMISSION',json.dumps(report,sort_keys=True))

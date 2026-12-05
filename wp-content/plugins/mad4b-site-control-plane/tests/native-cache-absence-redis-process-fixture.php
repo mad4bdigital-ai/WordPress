@@ -15,6 +15,7 @@ require_once '/package/includes/class-mad4b-scp-object-cache-diagnostics.php';
 require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
 $d=MAD4B_SCP_Object_Cache_Diagnostics::class;$c=MAD4B_Cache_Lifecycle_V1::class;
 $phase=$argv[1]??'';
+$unqualified=($argv[2]??'')==='native-absence-unqualified';
 $id=101;$url='https://fixture.invalid/tour/';$key=$c::key($url);$object='object:post_meta:101';
 if($phase==='seed'){
  make_db_current_silent('all');update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
@@ -30,13 +31,21 @@ if($phase==='seed'){
 wp_installing(false);
 if($phase==='warm'){
  $out=$d::observe_native_post_meta_absence($id);
- ck($out['state']==='KEY_PRESENT'&&!$out['backend_absence_observed'],'native cross-request hit not absence');
+ if($unqualified){
+  $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
+  ck($found===true&&$value===['rate_title'=>['old']],'actual cross-request hit');
+  ck($out['state']==='PROVIDER_MISS_SEMANTICS_UNQUALIFIED'&&!$out['backend_absence_observed']&&!empty($out['missing_observation_methods']),'missing provider semantics reported without false absence');
+ }else ck($out['state']==='KEY_PRESENT'&&!$out['backend_absence_observed'],'native cross-request hit not absence');
  ck(wp_cache_delete($id,'post_meta')===true,'simulate completed deletion before acknowledgement');
  return;
 }
 if($phase==='absent'){
  $out=$d::observe_native_post_meta_absence($id);
- ck($out['backend_absence_observed']&&!$out['provider_receipt_verified'],'native already absent key confirmed');
+ if($unqualified){
+  $found=null;wp_cache_get($id,'post_meta',true,$found);
+  ck($found===false,'actual native key absent');
+  ck(!$out['backend_absence_observed']&&!$out['provider_receipt_verified'],'generic miss is not certified absence');
+ }else ck($out['backend_absence_observed']&&!$out['provider_receipt_verified'],'native already absent key confirmed');
  // Leave durable event pending, simulating lost acknowledgement.
  return;
 }
@@ -49,7 +58,8 @@ if($phase==='outage'){
 }
 if($phase==='recover'){
  $out=$c::recover_object_intents();
- ck($out['native_absence_observed']===1&&$out['pending']===0,'native recovered absence closes lost acknowledgement');
+ if($unqualified)ck($out['native_absence_observed']===0&&$out['pending']===1&&$out['unconfirmed_absence']===1,'unqualified restored provider retains pending intent');
+ else ck($out['native_absence_observed']===1&&$out['pending']===0,'native recovered absence closes lost acknowledgement');
  $found=null;$v=wp_cache_get(202,'post_meta',true,$found);
  ck($found&&$v===['unrelated'=>['warm']],'unrelated key preserved');
  return;

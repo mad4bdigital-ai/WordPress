@@ -79,6 +79,7 @@ def digest(state,manifest,consumer,site):
        "home_impact":state.get("last_home_impact_at",0),
        "dependency_generation":int(state.get("critical_css_dirty_generation",0)),
        "native_mobile_breakpoint":state.get("native_breakpoint"),
+       "elementor_breakpoint_digest":state.get("breakpoint_digest"),
        "manifest_sha":hashlib.sha256(manifest.read_bytes()).hexdigest(),
        "source_css_files":bundle_fingerprint,
        "runtime_versions":state.get("runtime_versions",{}),

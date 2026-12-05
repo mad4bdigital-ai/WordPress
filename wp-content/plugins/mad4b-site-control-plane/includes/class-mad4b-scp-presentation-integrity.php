@@ -7,6 +7,7 @@
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-scp-presentation-browser-evidence.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-runtime-behavior.php';
+require_once __DIR__.'/class-mad4b-scp-elementor-runtime-trace.php';
 require_once __DIR__.'/class-mad4b-scp-native-presentation-adapters.php';
 require_once __DIR__.'/class-mad4b-scp-native-index-calculation.php';
 require_once __DIR__.'/class-mad4b-scp-native-index-reconciliation.php';

@@ -3,6 +3,9 @@
 import argparse
 import hashlib
 import json
+import re
+import stat
+import subprocess
 from pathlib import Path
 import zipfile
 
@@ -38,15 +41,96 @@ def verify(root, archive, slug, exclude_tests=False):
         raise ValueError(f"RECONCILIATION_PACKAGE_DRIFT missing={missing} extra={extra} changed={changed}")
     return {"contract": "mad4b.reconcile.package-parity.v1", "slug": slug, "verified_files": len(expected), "valid": True, "write_admitted": False}
 
+def verify_exact_git_package(root, archive, slug, head, *, candidate=False):
+    """Compare every archived regular file to its exact Git blob.
+    Candidate exclusions mirror the existing ZIP builder. Build provenance
+    is the only generated member allowed and is verified separately.
+    """
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ValueError("EXACT_PACKAGE_SOURCE_REQUIRED")
+    root=Path(root)
+    def git(*args):
+        return subprocess.check_output(["git","-C",str(root),*args])
+    if git("rev-parse",head+"^{commit}").decode().strip()!=head:
+        raise ValueError("EXACT_PACKAGE_COMMIT_REQUIRED")
+    prefix="wp-content/plugins/"+slug+"/"
+    expected={}
+    for entry in git("ls-tree","-r","-z",head,"--",prefix).split(b"\0"):
+        if not entry:continue
+        meta,raw=entry.split(b"\t",1)
+        mode,kind,oid=meta.decode("ascii").split()
+        path=raw.decode("utf-8")
+        if not path.startswith(prefix):
+            raise ValueError("UNEXPECTED_GIT_SOURCE_PATH")
+        rel=path[len(prefix):]
+        if candidate and any(part in {".git","node_modules","tests"} for part in rel.split("/")[:-1]):
+            continue
+        if kind!="blob" or mode not in {"100644","100755"}:
+            raise ValueError("UNSUPPORTED_PACKAGE_SOURCE_MODE:"+rel)
+        expected[slug+"/"+rel]=oid
+    if not expected:
+        raise ValueError("EMPTY_PACKAGE_SOURCE")
+    generated=slug+"/MAD4B-BUILD-PROVENANCE.json"
+    if candidate and slug=="mad4b-site-control-plane" and generated in expected:
+        raise ValueError("GENERATED_PROVENANCE_COLLIDES_WITH_SOURCE")
+    actual={};provenance=None;members=set()
+    with zipfile.ZipFile(archive) as z:
+        for item in z.infolist():
+            name=item.filename
+            parts=name.rstrip("/").split("/")
+            if (not name or name.startswith("/") or "\\" in name or any(part in {"",".",".."} for part in parts)
+                or parts[0]!=slug or name in members or stat.S_IFMT(item.external_attr>>16)==stat.S_IFLNK):
+                raise ValueError("UNSAFE_OR_DUPLICATE_PACKAGE_MEMBER:"+name)
+            members.add(name)
+            if item.is_dir():continue
+            data=z.read(item)
+            if candidate and slug=="mad4b-site-control-plane" and name==generated:
+                provenance=json.loads(data)
+                continue
+            # Repository is SHA-1 Git; hash original blob framing, not a
+            # mutable working tree or the ZIP's metadata.
+            actual[name]=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+        missing=sorted(expected.keys()-actual.keys())
+        extra=sorted(actual.keys()-expected.keys())
+        changed=sorted(k for k in expected.keys()&actual.keys() if expected[k]!=actual[k])
+        if missing or extra or changed:
+            raise ValueError(f"EXACT_PACKAGE_DRIFT missing={missing} extra={extra} changed={changed}")
+        if candidate and slug=="mad4b-site-control-plane":
+            if not isinstance(provenance,dict) or provenance.get("source_commit_sha")!=head:
+                raise ValueError("PACKAGE_PROVENANCE_SOURCE_MISMATCH")
+            rows=provenance.get("package_files")
+            if not isinstance(rows,list):
+                raise ValueError("PACKAGE_PROVENANCE_INVENTORY_INVALID")
+            declared={}
+            for row in rows:
+                if not isinstance(row,dict) or not isinstance(row.get("path"),str) or row["path"] in declared:
+                    raise ValueError("PACKAGE_PROVENANCE_INVENTORY_INVALID")
+                declared[row["path"]]=row
+            if set(declared)!={k[len(slug)+1:] for k in actual}:
+                raise ValueError("PACKAGE_PROVENANCE_INVENTORY_MISMATCH")
+            for name in actual:
+                data=z.read(name);row=declared[name[len(slug)+1:]]
+                if row.get("bytes")!=len(data) or row.get("sha256")!=hashlib.sha256(data).hexdigest():
+                    raise ValueError("PACKAGE_PROVENANCE_BYTES_MISMATCH:"+name)
+    return {"contract":"mad4b.exact-plugin-package-parity.v1","slug":slug,"source_commit_sha":head,
+            "verified_files":len(actual),"generated_provenance_verified":provenance is not None,
+            "valid":True,"write_admitted":False}
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--root", default=".")
     p.add_argument("--archive", required=True)
     p.add_argument("--slug", required=True)
     p.add_argument("--exclude-tests", action="store_true")
+    p.add_argument("--exact-source-head")
+    p.add_argument("--candidate", action="store_true")
     args = p.parse_args()
     try:
-        print(json.dumps(verify(args.root, args.archive, args.slug, args.exclude_tests), sort_keys=True))
+        if args.exact_source_head:
+            result=verify_exact_git_package(args.root,args.archive,args.slug,args.exact_source_head,candidate=args.candidate)
+        else:
+            result=verify(args.root,args.archive,args.slug,args.exclude_tests)
+        print(json.dumps(result, sort_keys=True))
     except (ValueError, OSError, zipfile.BadZipFile) as exc:
         print(json.dumps({"valid": False, "error": str(exc), "write_admitted": False}))
         raise SystemExit(2)

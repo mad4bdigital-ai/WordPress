@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Package Supplier Identity — Company Self Default
- * Version: 1.0.1
+ * Version: 1.0.2
  * Description: Resolve the original tenant company as default package component supplier unless an explicit external supplier is assigned; never approves cost/price.
  */
 defined('ABSPATH') || exit;
@@ -15,14 +15,16 @@ final class MAD4B_Package_Company_Supplier_V1 {
    return $en>0&&get_post_type($en)==='tours-and-activities'?$en:$tour;
  }
  private static function selection(array $source):?array{
-   $mode='';
+   $mode='';$modes=[];$ids=[];
    foreach(self::MODE_FIELDS as $key)if(array_key_exists($key,$source)){
      $value=$source[$key];
      if(!is_scalar($value)||is_bool($value))return ['state'=>'unresolved_external','value'=>'','field'=>$key];
      $mode=strtolower(trim((string)$value));
      if(in_array($mode,['0','none','unassigned'],true))$mode='';
-     if($mode!=='')break;
+     if($mode!==''&&!in_array($mode,['auto','inherit','default'],true))$modes[$mode]=true;
    }
+   if(count($modes)>1)return ['state'=>'conflicting_assignment','value'=>'','field'=>'supplier_mode'];
+   $mode=$modes?array_key_first($modes):'';
    foreach(self::ID_FIELDS as $field)if(array_key_exists($field,$source)){
      $value=$source[$field];
      if(!is_scalar($value)||is_bool($value))return ['state'=>'unresolved_external','value'=>'','field'=>$field];
@@ -31,8 +33,10 @@ final class MAD4B_Package_Company_Supplier_V1 {
      $self=in_array(strtolower($value),['self','company','internal'],true);
      if($mode==='external'&&$self)return ['state'=>'conflicting_assignment','value'=>$value,'field'=>$field];
      if($mode==='self'&&!$self)return ['state'=>'conflicting_assignment','value'=>$value,'field'=>$field];
-     return ['state'=>$self?'self':'external','value'=>$self?'self':$value,'field'=>$field];
+     $ids[$self?'self':$value]=['state'=>$self?'self':'external','value'=>$self?'self':$value,'field'=>$field];
    }
+   if(count($ids)>1)return ['state'=>'conflicting_assignment','value'=>'','field'=>'supplier_id'];
+   if($ids){if($mode!==''&&!in_array($mode,['self','external'],true))return ['state'=>'unresolved_external','value'=>'','field'=>'supplier_mode'];return reset($ids);}
    if($mode==='external'){
       $ref=$source['supplier_ref']??null;
       if(is_scalar($ref)&&!is_bool($ref)&&trim((string)$ref)!=='')
@@ -75,11 +79,9 @@ final class MAD4B_Package_Company_Supplier_V1 {
          'selected_daily_service'=>(string)($binding['selected_daily_service_type']??''),
          'selected_cost_rate'=>in_array($kind,['sleeper_train','road_transport'],true)?'transport-rates':'property-rates'][$name];
       if($id<1||get_post_type($id)!==$valid)continue;
-      $sources[$name.'_meta']=[
-       'supplier_id'=>get_post_meta($id,'supplier_id',true),
-       'provider_id'=>get_post_meta($id,'provider_id',true),
-       '_mad4b_provider_id'=>get_post_meta($id,'_mad4b_provider_id',true)
-      ];
+      $sources[$name.'_meta']=[];
+      foreach(array_merge(self::ID_FIELDS,self::MODE_FIELDS,['supplier_ref']) as $field)
+       $sources[$name.'_meta'][$field]=get_post_meta($id,$field,true);
    }
    // Tour-wide assignment is deliberately below explicit stage/property.
    if($original>0&&get_post_type($original)==='tours-and-activities')$sources['original_tour_meta']=[
@@ -87,6 +89,18 @@ final class MAD4B_Package_Company_Supplier_V1 {
      'supplier_id'=>get_post_meta($original,'supplier_id',true),
      'provider_id'=>get_post_meta($original,'provider_id',true)
    ];
+   if(count($units)>1){
+      $selected=[];
+      foreach($units as $uid){
+       if((!is_int($uid)&&!is_string($uid))||!($uid=filter_var($uid,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]))||get_post_type($uid)!=='units'){$selected['invalid']=['state'=>'unresolved_external','value'=>'','field'=>'bookable_unit_ids'];continue;}
+       $fields=[];foreach(array_merge(self::ID_FIELDS,self::MODE_FIELDS,['supplier_ref']) as $field)$fields[$field]=get_post_meta($uid,$field,true);
+       $candidate=self::selection($fields);if($candidate!==null)$selected[$candidate['state'].'|'.$candidate['value']]=$candidate;
+      }
+      // All explicit selected-unit identities must agree. Do not drop a
+      // multi-unit supplier assignment and silently fall back to the company.
+      if(count($selected)>1||isset($selected['invalid']))$sources=['selected_units_conflict'=>['supplier_mode'=>'external']]+$sources;
+      elseif($selected){$v=reset($selected);$sources=array_slice($sources,0,2,true)+['selected_units_meta'=>in_array($v['state'],['self','external'],true)?['supplier_mode'=>$v['state'],'supplier_id'=>$v['value']]:['supplier_mode'=>'external']]+array_slice($sources,2,null,true);}
+   }
    $chosen=null;$source='company_default_no_explicit_external_assignment';
    foreach($sources as $name=>$record){
      $candidate=self::selection($record);

@@ -21,24 +21,33 @@ tour-story)
   wait_sec=90
   cmd=(/opt/mad4b-company-provisioning/reports/story-observability-v2-20261111/bin/run-browser-qa.sh);;
 manual)
+  wait_sec=45
   (( $# >= 1 && $# <= 20 )) || exit 64
   [[ "$1" == /usr/bin/timeout || "$1" == timeout ]] || { echo "MANUAL_REQUIRES_TIMEOUT" >&2; exit 64; }
   cmd=("$@");;
 *) echo "UNKNOWN_JOB:$job" >&2; exit 64;;
 esac
-# 199 deliberately avoids the original jobs' fd8 and fd9 locks.
-exec 199>/run/lock/mad4b-native-lazy-browser-global.lock
-if ! flock -w "$wait_sec" 199; then
- echo "MAD4B_BROWSER_QA_DEFERRED_LOCK job=$job"
- if [[ "$job" == manual ]]; then exit 75; fi
- exit 0
+# Keep the lock in the flock supervisor. A worker or its children never
+# inherit the descriptor, so a detached child cannot retain the slot.
+lock_busy=215
+rc=0
+/usr/bin/flock --close -w "$wait_sec" -E "$lock_busy" /run/lock/mad4b-native-lazy-browser-global.lock \
+  /usr/bin/bash -c '
+    set -Eeuo pipefail
+    job="$1"; shift
+    if [[ "$job" == manual ]]; then
+      load="$(cut -d" " -f1 /proc/loadavg)"
+      if awk -v l="$load" "BEGIN{exit !(l>=5.6)}"; then
+        echo "MAD4B_BROWSER_QA_DEFERRED_CPU job=$job"
+        exit 75
+      fi
+    fi
+    echo "MAD4B_BROWSER_QA_ADMITTED job=$job"
+    exec "$@"
+  ' mad4b-browser-qa "$job" "${cmd[@]}" || rc=$?
+if (( rc == lock_busy )); then
+  echo "MAD4B_BROWSER_QA_DEFERRED_LOCK job=$job"
+  if [[ "$job" == manual ]]; then exit 75; fi
+  exit 0
 fi
-if [[ "$job" == manual ]]; then
- load="$(cut -d' ' -f1 /proc/loadavg)"
- if awk -v l="$load" 'BEGIN{exit !(l>=5.6)}'; then
-   echo "MAD4B_BROWSER_QA_DEFERRED_CPU job=$job"
-   exit 75
- fi
-fi
-echo "MAD4B_BROWSER_QA_ADMITTED job=$job"
-exec "${cmd[@]}"
+exit "$rc"

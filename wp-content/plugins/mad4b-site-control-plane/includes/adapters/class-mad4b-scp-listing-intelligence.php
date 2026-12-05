@@ -1,5 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/../class-mad4b-scp-elementor-control-discovery.php';
 
 /** Read-only discovery of listing design definitions, never renders a listing or executes a query. */
 final class MAD4B_SCP_Listing_Intelligence {
@@ -26,15 +27,34 @@ final class MAD4B_SCP_Listing_Intelligence {
 		if ( ! self::permitted() ) return new WP_Error( 'listing_access_denied', 'Native listing administrator required.' );
 		$type = $input['widget_type'] ?? '';
 		if ( ! is_string( $type ) || ! class_exists( '\\Elementor\\Plugin', false ) ) return new WP_Error( 'listing_widget_unavailable', 'Native widget registry unavailable.' );
-		$widgets = \Elementor\Plugin::$instance->widgets_manager->get_widget_types();
-		$widget = $widgets[$type] ?? null;
+		$plugin = \Elementor\Plugin::$instance;
+		$widget = null;
 		$kind = 'widget';
-		if ( ! $widget ) { $elements = \Elementor\Plugin::$instance->elements_manager->get_element_types(); $widget = $elements[$type] ?? null; $kind = 'structural_element'; }
+		try {
+			$manager = $plugin->widgets_manager ?? null;
+			$widgets = is_callable( array( $manager, 'get_widget_types' ) ) ? $manager->get_widget_types() : null;
+			if ( ! is_array( $widgets ) ) return new WP_Error( 'listing_widget_unavailable', 'Native widget registry unavailable.' );
+			$widget = $widgets[$type] ?? null;
+			if ( ! $widget ) {
+				$manager = $plugin->elements_manager ?? null;
+				$elements = is_callable( array( $manager, 'get_element_types' ) ) ? $manager->get_element_types() : null;
+				if ( ! is_array( $elements ) ) return new WP_Error( 'listing_widget_unavailable', 'Native element registry unavailable.' );
+				$widget = $elements[$type] ?? null;
+				$kind = 'structural_element';
+			}
+		} catch ( Throwable $e ) {
+			return new WP_Error( 'listing_widget_unavailable', 'Native widget or element registry could not be read.' );
+		}
 		if ( ! is_object( $widget ) || ! is_callable( array( $widget, 'get_controls' ) ) ) return new WP_Error( 'listing_widget_unavailable', 'Exact registered widget required.' );
 		$items = array();
-		foreach ( $widget->get_controls() as $key => $control ) {
+		try {
+			$definitions = MAD4B_SCP_Elementor_Control_Discovery::definitions($widget);
+		} catch ( Throwable $e ) {
+			return new WP_Error( 'listing_widget_unavailable', 'Native control definitions could not be read.' );
+		}
+		foreach ( $definitions as $key => $control ) {
 			if ( ! is_array( $control ) || ! in_array( $key, self::key_names( array( $key => true ) ), true ) ) continue;
-			$items[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => ! empty( $control['responsive'] ), 'dynamic' => ! empty( $control['dynamic']['active'] ), 'has_default' => array_key_exists( 'default', $control ) );
+			$items[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => MAD4B_SCP_Elementor_Control_Discovery::responsive($control), 'dynamic' => ! empty( $control['dynamic']['active'] ), 'has_default' => array_key_exists( 'default', $control ) );
 		}
 		ksort( $items, SORT_STRING );
 		return array( 'widget_type' => $type, 'kind' => $kind, 'controls' => $items, 'schema_sha256' => self::hash_value( array( $type, $kind, $items ) ), 'write_qualified' => false );

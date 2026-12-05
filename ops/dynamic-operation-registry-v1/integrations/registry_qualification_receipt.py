@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Create a signed qualification receipt only after checking a staged candidate.
+
+The signing key is injected by the caller and is never created or stored here.
+This helper does not authorize deployment or perform a directory exchange.
+"""
+import base64
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import stat
+
+BASE=Path(__file__).resolve().parent
+NAMES=('index.json','registry.py','admission.py','worker_adapter.py')
+
+def issue(candidate,enrolled,private_key,plan_store):
+    candidate=Path(candidate)
+    enrolled=Path(enrolled)
+    if candidate.is_symlink() or not candidate.is_dir():
+        raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_UNTRUSTED')
+    root_info=candidate.lstat()
+    parent=candidate.parent.lstat()
+    if (not stat.S_ISDIR(root_info.st_mode) or root_info.st_uid!=0 or root_info.st_mode&0o077
+        or not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022):
+        raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_UNTRUSTED')
+    if enrolled.is_symlink() or not enrolled.is_dir():
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_UNTRUSTED')
+    baseline_info=enrolled.lstat()
+    baseline_parent=enrolled.parent.lstat()
+    if (not stat.S_ISDIR(baseline_info.st_mode) or baseline_info.st_uid!=0
+        or baseline_info.st_mode&0o077 or not stat.S_ISDIR(baseline_parent.st_mode)
+        or baseline_parent.st_uid!=0 or baseline_parent.st_mode&0o022):
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_UNTRUSTED')
+    for name in NAMES:
+        baseline_file=(enrolled/name).lstat()
+        if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
+            or baseline_file.st_mode&0o022):
+            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_UNTRUSTED')
+    for name in NAMES:
+        item=candidate/name
+        info=item.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_UNTRUSTED')
+    spec=importlib.util.spec_from_file_location('_registry_receipt_loader',BASE/'registry_pinned_import.py')
+    loader=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loader)
+    with loader.RegistrySession(candidate) as (index,digest_table,_):
+        digests=digest_table(index,Path(plan_store))
+        if not isinstance(digests,dict) or not all(
+            isinstance(key,str) and isinstance(value,str)
+            for key,value in digests.items()
+        ):
+            raise RuntimeError('REGISTRY_QUALIFIER_DISCOVERY_INVALID')
+    current=json.loads((enrolled/'index.json').read_bytes())
+    staged=json.loads((candidate/'index.json').read_bytes())
+    if current!=staged:
+        raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
+    # The qualifier must not sign a generation that changed after discovery.
+    # A publisher independently rechecks the same hashes under its swap fence.
+    receipt={'contract':'mad4b.registry.candidate.v2',
+             'candidate_path':str(candidate),
+             'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in NAMES},
+             'enrolled_sha256':{name:hashlib.sha256((enrolled/name).read_bytes()).hexdigest() for name in NAMES}}
+    # Revalidate directory identity and component bytes before signing.
+    updated=candidate.lstat()
+    if ((updated.st_dev,updated.st_ino)!=(root_info.st_dev,root_info.st_ino)
+        or updated.st_uid!=0 or updated.st_mode&0o077):
+        raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
+    for name in NAMES:
+        info=(candidate/name).lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
+        if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
+            raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
+    current_baseline=enrolled.lstat()
+    if ((current_baseline.st_dev,current_baseline.st_ino)!=(baseline_info.st_dev,baseline_info.st_ino)
+        or current_baseline.st_uid!=0 or current_baseline.st_mode&0o077):
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+    for name in NAMES:
+        baseline_file=(enrolled/name).lstat()
+        if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
+            or baseline_file.st_mode&0o022):
+            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+        if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
+            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+    canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+    receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
+    return receipt

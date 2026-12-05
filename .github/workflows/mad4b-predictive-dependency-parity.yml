@@ -2,25 +2,9 @@ name: MAD4B Predictive Dependency and PHP Parity
 
 on:
   pull_request:
-    paths:
-      - 'wp-content/plugins/mad4b-site-control-plane/**'
-      - 'wp-content/plugins/mcp-adapter.zip'
-      - 'tools/mad4b_predictive_dependency_gate.py'
-      - 'tools/mad4b_live_remediation_simulator.py'
-      - '.github/workflows/mad4b-predictive-dependency-parity.yml'
-      - '.github/workflows/feature-007-pre-staging-hybrid-audit.yml'
-      - '.github/workflows/mad4b-control-plane-package.yml'
   push:
     branches:
       - master
-    paths:
-      - 'wp-content/plugins/mad4b-site-control-plane/**'
-      - 'wp-content/plugins/mcp-adapter.zip'
-      - 'tools/mad4b_predictive_dependency_gate.py'
-      - 'tools/mad4b_live_remediation_simulator.py'
-      - '.github/workflows/mad4b-predictive-dependency-parity.yml'
-      - '.github/workflows/feature-007-pre-staging-hybrid-audit.yml'
-      - '.github/workflows/mad4b-control-plane-package.yml'
   workflow_dispatch:
 
 permissions:
@@ -103,5 +87,56 @@ jobs:
           path: |
             dist/mad4b-predictive-parity-php-${{ matrix.php }}.json
             dist/mad4b-live-remediation-php-${{ matrix.php }}.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  native-dependency-contract:
+    name: Native dependency contract review
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Verify generated reconciliation source parity
+        run: |
+          python3 ops/company-reconcile/resource-inventory-v1/router-integration/build_single_router.py --check
+          python3 tests/destination-demand-ranking/test_navigation_immutable_contract.py
+      - name: Native dependency source regressions
+        run: |
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_source_inventory.py -v
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_receipt_review.py -v
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_receipt_catalog.py -v
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_environment.py -v
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_module_observation.py -v
+          python3 -m unittest discover -s ops/company-reconcile -p test_runtime_test_execution_bundle.py -v
+          python3 -m unittest discover -s ops/company-code-release-v1/tests -p test_native_dependency_contract_gate.py -v
+      - name: Full resource inventory regressions
+        run: |
+          python3 -m unittest discover -s ops/company-reconcile/resource-inventory-v1/tests -p 'test_*.py' -v
+      - name: Inventory and enforce new dependency review
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA="$(git rev-parse "$HEAD_SHA^")"
+          fi
+          python3 ops/company-code-release-v1/native_dependency_contract_gate.py \
+            --repo . --base "$BASE_SHA" --head "$HEAD_SHA" --enforce \
+            --output dist/native-dependency-contract-review.json
+      - name: Preserve exact source dependency review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-dependency-contract-review
+          path: dist/native-dependency-contract-review.json
           if-no-files-found: ignore
           retention-days: 14

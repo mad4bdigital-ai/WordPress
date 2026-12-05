@@ -235,6 +235,8 @@ namespace {
  $descriptor_sha=hash('sha256',json_encode($descriptor_snapshot,JSON_UNESCAPED_SLASHES));
  echo json_encode(['contract'=>'mad4b.dfsb.capability-classification-proposal.v1','scope'=>'isolated_fixture_only','state'=>'REVIEW_REQUIRED','descriptor_sha256'=>$descriptor_sha,'proposed_capabilities'=>$proposed,'capability_count'=>count($proposed),'covered_names'=>$review_graph['candidate_count'],'unclassified_names'=>$review_graph['unclassified_count'],'native_policy_changed'=>false,'runtime_admission_verified'=>false,'authorizing'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
  echo json_encode(['contract'=>'mad4b.dfsb.native-qualification-review.v1','scope'=>'isolated_adapter_declaration_fixture','provider'=>'etg-dfsb','candidate_count'=>$graph['candidate_count'],'unclassified_count'=>$graph['unclassified_count'],'provider_policy_registered'=>MAD4B_SCP_Provider_Compatibility_Certification::supports_provider('etg-dfsb'),'neutral_class_in_approved_manifest'=>in_array(get_class($a),$owner_policy['approved_classes'],true),'actual_runtime_admission_verified'=>false,'authorizing'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
+ $bootstrap=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php');
+ dfsb_check(is_string($bootstrap)&&strpos($bootstrap,'class-mad4b-scp-ai-only-early-auth-guard.php')!==false&&strpos($bootstrap,'class-mad4b-scp-private-operations-boundary.php')!==false,'bootstrap preserves early credentials and privacy fences');
  echo 'PASS: DFSB_READ_ADAPTER_ORIGINAL '.($GLOBALS['checks']??0).
   ' native ETG version, projection and no-provider-write cases'.PHP_EOL;
 }

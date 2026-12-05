@@ -679,17 +679,18 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 	}
 
 	private static function skills_identity_matches( array $left, array $right ) {
-		foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest' ) as $key ) {
+		foreach ( array( 'source_commit_sha' => 40, 'build_fingerprint' => 64, 'package_manifest_digest' => 64 ) as $key => $length ) {
+			if ( ! is_string( $left[ $key ] ?? null ) || ! is_string( $right[ $key ] ?? null ) ) return false;
 			$a = strtolower( trim( (string) ( isset( $left[ $key ] ) ? $left[ $key ] : '' ) ) );
 			$b = strtolower( trim( (string) ( isset( $right[ $key ] ) ? $right[ $key ] : '' ) ) );
-			if ( '' === $a || '' === $b || ! hash_equals( $a, $b ) ) return false;
+			if ( strlen( $a ) !== $length || ! ctype_xdigit( $a ) || ! hash_equals( $a, $b ) ) return false;
 		}
 		return true;
 	}
 
 	private static function refresh_skills_lock( $owner ) { return MAD4B_SCP_Managed_Skills_Lease::refresh( self::SKILLS_LOCK_OPTION, self::SKILLS_LOCK_TTL, $owner ); }
 	private static function acquire_skills_lock() { return MAD4B_SCP_Managed_Skills_Lease::acquire( self::SKILLS_LOCK_OPTION, self::SKILLS_LOCK_TTL ); }
-	private static function release_skills_lock( $owner ) { MAD4B_SCP_Managed_Skills_Lease::release( self::SKILLS_LOCK_OPTION, $owner ); }
+	private static function release_skills_lock( $owner ) { return MAD4B_SCP_Managed_Skills_Lease::release( self::SKILLS_LOCK_OPTION, $owner ); }
 
 	private static function skills_job_status() {
 		$state = get_option( self::SKILLS_STATE_OPTION, array() );
@@ -721,8 +722,8 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			'preflight', 'seed_reconciliation', 'seed_ready',
 			'provider_reconciliation', 'provider_ready', 'runtime_certification',
 		), true );
-		$resumable = 'running' === $status && ! $lock_active
-			&& $identity_current && $valid_id && $valid_stage;
+		$resumable = 'running' === $status && false === $lock_active
+			&& true === $identity_current && $valid_id && $valid_stage;
 		$state = 'running' === $status && ! $lock_active
 			? ( $resumable ? 'awaiting_exact_resume' : 'checkpoint_resume_unverified' )
 			: $status;
@@ -745,10 +746,9 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 
 	public static function managed_skills_reconciliation_status() {
 		$checkpoint = self::skills_job_status();
-		$lock = get_option( self::SKILLS_LOCK_OPTION, array() );
 		$now = time();
-		$expires = is_array( $lock ) && isset( $lock['expires_at_epoch'] ) ? (int) $lock['expires_at_epoch'] : 0;
-        $lease = MAD4B_SCP_Managed_Skills_Lease::status( self::SKILLS_LOCK_OPTION );
+        $lease = MAD4B_SCP_Managed_Skills_Lease::status( self::SKILLS_LOCK_OPTION, true );
+        $expires = $lease['expires_at_epoch'] ?? 0;
         $lock_invalid = 'INVALID_LEASE_REVIEW_REQUIRED' === $lease['state'];
         $lock_active = false !== $lease['active'];
 		$checkpoint_state = isset( $checkpoint['status'] ) ? sanitize_key( (string) $checkpoint['status'] ) : 'idle';
@@ -769,7 +769,7 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 		$policy = self::skills_checkpoint_resume_policy( $checkpoint, $checkpoint_identity_current, $lock_active );
 		$state = $lock_invalid ? 'invalid_lease_review_required' : $policy['state'];
 		$ready = ! $lock_invalid && 'completed' === $checkpoint_state
-			&& ! empty( $checkpoint['certification_ready'] )
+			&& true === ( $checkpoint['certification_ready'] ?? null )
 			&& $checkpoint_identity_current;
 		return array(
 			'contract' => 'mad4b.remote-managed-skills-reconciliation-status.v1',
@@ -783,9 +783,9 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			'lock' => array(
 				'active' => $lease['active'],
                 'state' => $lease['state'],
-				'lease_remaining_seconds' => $lock_active ? max( 0, $expires - $now ) : 0,
-				'acquired_at' => is_array( $lock ) && isset( $lock['acquired_at'] ) ? (string) $lock['acquired_at'] : '',
-				'heartbeat_at' => is_array( $lock ) && isset( $lock['heartbeat_at'] ) ? (string) $lock['heartbeat_at'] : '',
+				'lease_remaining_seconds' => $lock_invalid ? null : ( $lock_active ? max( 0, $expires - $now ) : 0 ),
+				'acquired_at' => $lease['acquired_at'] ?? '',
+				'heartbeat_at' => $lease['heartbeat_at'] ?? '',
 			),
 			'reconciliation_required' => ! $ready,
 			'resume_eligible_after_fresh_permission' => ! $lock_invalid && $policy['resume_eligible_after_fresh_permission'],
@@ -1558,37 +1558,37 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 			return $skills_lock;
 		}
 
-		$identity = array(
-			'source_commit_sha' => strtolower( (string) $input['expected_source_commit_sha'] ),
-			'build_fingerprint' => strtolower( (string) $input['expected_build_fingerprint'] ),
-			'package_manifest_digest' => strtolower( (string) $input['expected_package_manifest_digest'] ),
-		);
-		$previous = self::skills_job_status();
-		$same_identity = isset( $previous['expected_identity'] ) && is_array( $previous['expected_identity'] ) && self::skills_identity_matches( $previous['expected_identity'], $identity );
-		$attempt = $same_identity && isset( $previous['attempt'] ) ? max( 0, (int) $previous['attempt'] ) + 1 : 1;
-		$state = array(
-			'contract' => 'mad4b.remote-managed-skills-reconciliation-state.v1',
-			'operation_id' => $same_identity && ! empty( $previous['operation_id'] ) ? (string) $previous['operation_id'] : strtolower( wp_generate_uuid4() ),
-			'expected_identity' => $identity,
-			'attempt' => $attempt,
-			'status' => 'running',
-			'stage' => 'preflight',
-			'last_error_code' => '',
-			'updated_at' => gmdate( 'c' ),
-			'production_mutation' => false,
-			'resumed' => $same_identity,
-			'resumed_from_stage' => $same_identity && isset( $previous['stage'] ) ? (string) $previous['stage'] : '',
-			'seed_cursor' => $same_identity && isset( $previous['seed_cursor'] ) ? max( 0, (int) $previous['seed_cursor'] ) : 0,
-			'seed_accumulator' => $same_identity && isset( $previous['seed_accumulator'] ) && is_array( $previous['seed_accumulator'] ) ? $previous['seed_accumulator'] : array( 'created' => array(), 'refreshed_managed' => array(), 'skipped_existing' => array() ),
-		);
-		$persisted = self::persist_skills_job( $state );
-		if ( is_wp_error( $persisted ) ) {
-			self::release_skills_lock( $skills_lock );
-			self::leave( 'skills' );
-			return $persisted;
-		}
-
 		try {
+			$result = ( static function () use ( $input, $provenance, $skills_lock ) {
+
+			$identity = array(
+				'source_commit_sha' => strtolower( (string) $input['expected_source_commit_sha'] ),
+				'build_fingerprint' => strtolower( (string) $input['expected_build_fingerprint'] ),
+				'package_manifest_digest' => strtolower( (string) $input['expected_package_manifest_digest'] ),
+			);
+			$previous = self::skills_job_status();
+			$same_identity = isset( $previous['expected_identity'] ) && is_array( $previous['expected_identity'] ) && self::skills_identity_matches( $previous['expected_identity'], $identity );
+			$attempt = $same_identity && isset( $previous['attempt'] ) ? max( 0, (int) $previous['attempt'] ) + 1 : 1;
+			$state = array(
+				'contract' => 'mad4b.remote-managed-skills-reconciliation-state.v1',
+				'operation_id' => $same_identity && ! empty( $previous['operation_id'] ) ? (string) $previous['operation_id'] : strtolower( wp_generate_uuid4() ),
+				'expected_identity' => $identity,
+				'attempt' => $attempt,
+				'status' => 'running',
+				'stage' => 'preflight',
+				'last_error_code' => '',
+				'updated_at' => gmdate( 'c' ),
+				'production_mutation' => false,
+				'resumed' => $same_identity,
+				'resumed_from_stage' => $same_identity && isset( $previous['stage'] ) ? (string) $previous['stage'] : '',
+				'seed_cursor' => $same_identity && isset( $previous['seed_cursor'] ) ? max( 0, (int) $previous['seed_cursor'] ) : 0,
+				'seed_accumulator' => $same_identity && isset( $previous['seed_accumulator'] ) && is_array( $previous['seed_accumulator'] ) ? $previous['seed_accumulator'] : array( 'created' => array(), 'refreshed_managed' => array(), 'skipped_existing' => array() ),
+			);
+			$persisted = self::persist_skills_job( $state );
+			if ( is_wp_error( $persisted ) ) {
+				return $persisted;
+			}
+
 			$heartbeat = self::refresh_skills_lock( $skills_lock );
 			if ( is_wp_error( $heartbeat ) ) return self::block_skills_job( $state, $heartbeat );
 			$seed_before = MAD4B_SCP_Skill_Seeder::inspect();
@@ -1754,11 +1754,15 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 				'remote_operation' => true,
 				'production_mutation' => false,
 			);
+
+			} )();
 		} finally {
-			self::release_skills_lock( $skills_lock );
-			self::leave( 'skills' );
+			try { $lease_release = self::release_skills_lock( $skills_lock ); }
+			finally { self::leave( 'skills' ); }
 		}
+		return MAD4B_SCP_Managed_Skills_Lease::attach_release_evidence( $result, $lease_release );
 	}
+
 
 	public static function collect_frontend_samples( $input ) {
 		if ( self::FRONTEND_CONFIRMATION !== ( isset( $input['confirmation'] ) ? (string) $input['confirmation'] : '' ) ) return new WP_Error( 'mad4b_frontend_sample_confirmation_required', 'Exact Frontend sampling confirmation is required.' );

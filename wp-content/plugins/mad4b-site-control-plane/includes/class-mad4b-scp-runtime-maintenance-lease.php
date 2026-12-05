@@ -202,15 +202,48 @@ final class MAD4B_SCP_Runtime_Maintenance_Lease {
         return self::read_option_strong( self::OPTION ) === $shared;
 	}
 
+	/** Release only the supplied generation. A lease receipt is not proof
+	 * that the underlying worker terminated or that its effects settled. */
 	public static function release( $token, $owner = '' ) {
 		$token = (string) $token;
 		$owner = sanitize_key( (string) $owner );
+		$out = array(
+			'contract' => 'mad4b.runtime-maintenance-release.v1',
+			'state' => 'LEASE_RELEASE_UNVERIFIED',
+			'sources' => array(),
+			'worker_termination_verified' => false,
+			'operation_effect_verified' => false,
+			'authorizing' => false,
+			'automatic_retry_allowed' => false,
+		);
+		if ( '' === $token ) return $out;
 		foreach ( array_merge( array( self::OPTION ), self::legacy_options() ) as $option ) {
 			$current = self::read_option_strong( $option );
-			if ( ! self::valid_fence( $current ) || ! hash_equals( (string) $current['token'], $token ) ) continue;
-			if ( '' !== $owner && isset( $current['owner'] ) && ! hash_equals( sanitize_key( (string) $current['owner'] ), $owner ) ) continue;
-			self::compare_and_swap_option( $option, $current, null );
+			if ( array() === $current ) {
+				$out['sources'][$option] = 'NO_RECORD_OBSERVED';
+				continue;
+			}
+			if ( ! self::valid_fence( $current ) ) {
+				$out['sources'][$option] = 'UNQUALIFIED_RECORD';
+				continue;
+			}
+			if ( ! hash_equals( (string) $current['token'], $token )
+				|| ( '' !== $owner && ! hash_equals( sanitize_key( (string) $current['owner'] ), $owner ) ) ) {
+				$out['sources'][$option] = 'FOREIGN_GENERATION_PRESERVED';
+				continue;
+			}
+			$out['sources'][$option] = self::compare_and_swap_option( $option, $current, null )
+				? 'CAS_DELETE_READBACK_MATCHED' : 'CAS_DELETE_UNCONFIRMED';
 		}
+		$states = array_values( $out['sources'] );
+		if ( ! array_diff( $states, array( 'CAS_DELETE_READBACK_MATCHED' ) ) ) {
+			$out['state'] = 'LEASE_RELEASE_REPORTED';
+		} elseif ( ! array_diff( $states, array( 'NO_RECORD_OBSERVED' ) ) ) {
+			$out['state'] = 'NO_LEASE_RECORD_OBSERVED';
+		} elseif ( ! array_diff( $states, array( 'FOREIGN_GENERATION_PRESERVED', 'NO_RECORD_OBSERVED' ) ) ) {
+			$out['state'] = 'FOREIGN_GENERATION_PRESERVED';
+		}
+		return $out;
 	}
 
 	public static function status() {
