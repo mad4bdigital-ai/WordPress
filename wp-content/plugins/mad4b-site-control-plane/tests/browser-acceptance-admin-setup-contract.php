@@ -103,7 +103,7 @@ class MAD4B_Test_Browser_Option_DB {
 }
 $GLOBALS['wpdb'] = new MAD4B_Test_Browser_Option_DB();
 $cas = new ReflectionMethod( $c, 'persist_if_unchanged' );
-$cas->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) { $cas->setAccessible( true ); }
 unset( $GLOBALS['browser_setting'][$c::OPTION] );
 $first = array( 'executor' => 'auto', 'profile_id' => 'royal', 'site_provider_id' => '', 'configuration_revision' => str_repeat('a',32) );
 check_browser( true === $cas->invoke( null, false, $first ), 'pristine preferences created with exact readback' );
