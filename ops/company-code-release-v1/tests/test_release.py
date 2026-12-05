@@ -214,6 +214,41 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertIn('ORIGINAL SECOND', second.read_text())
         return second
 
+    def test_62_file_signed_apply_and_rollback_restores_every_preimage(self):
+        from unittest.mock import patch
+        original = {}
+        for i in range(62):
+            source_rel = f'ops/artifacts/bulk-{i}.php'
+            target_rel = f'wp-content/mu-plugins/mad4b-bulk-{i}.php'
+            before = f'<?php echo "BEFORE-{i}";\n'.encode()
+            (self.repo / source_rel).write_bytes(f'<?php echo "AFTER-{i}";\n'.encode())
+            target = self.site / target_rel
+            target.write_bytes(before)
+            original[target_rel] = before
+            self.policy['targets']['demo:staging']['allowed_targets'].append(target_rel)
+        shell('git', '-C', str(self.repo), 'add', '.')
+        shell('git', '-C', str(self.repo), '-c', 'user.name=Test',
+              '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'bulk fixtures')
+        self.request['git_commit'] = shell('git', '-C', str(self.repo), 'rev-parse', 'HEAD')
+        self.request['files'] = [
+            {'source': f'ops/artifacts/bulk-{i}.php',
+             'target': f'wp-content/mu-plugins/mad4b-bulk-{i}.php',
+             'expected_before_sha256': release.digest(original[f'wp-content/mu-plugins/mad4b-bulk-{i}.php'])}
+            for i in range(62)]
+        self.plan = release.make_plan(self.request, self.policy)
+        self.assertEqual(len(self.plan['files']), 62)
+        with patch.object(release, 'php_lint', return_value=None):
+            result = self.authorized_apply()
+        self.assertEqual(result['state'], 'APPLIED_VERIFIED', result)
+        for i in range(62):
+            self.assertIn(f'AFTER-{i}', (self.site / f'wp-content/mu-plugins/mad4b-bulk-{i}.php').read_text())
+        rollback = self.signed_grant_with_nonce('rollback', 'bulk_62_rollback_nonce_2026')
+        restored = release.rollback_release(self.plan, self.policy, rollback,
+                                            self.receipts, runtime_check=lambda p, c: None)
+        self.assertEqual(restored['state'], 'ROLLBACK_VERIFIED', restored)
+        for target, before in original.items():
+            self.assertEqual((self.site / target).read_bytes(), before)
+
     def test_preflight_rejects_candidate_before_first_target_write(self):
         def reject(_):
             raise release.Denied('CANDIDATE_PHP_SYNTAX_NOT_PROVEN')
