@@ -2486,6 +2486,29 @@ class CodeReleaseTests(unittest.TestCase):
                     preflight_code=lambda p: None, validate_code=lambda p: None)
         self.assertEqual(self.target.read_text(), "<?php echo 'NEW';\n")
 
+    def test_direct_host_failed_validation_restores_preimage(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostfailure123456"}
+        def fail_validation(plan):
+            raise release.Denied("TEST_POSTWRITE_VALIDATION_FAILURE")
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            result = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda p, cfg: None,
+                preflight_code=lambda p: None, validate_code=fail_validation)
+        self.assertEqual(result["state"], "ROLLED_BACK")
+        self.assertFalse(result["broker_grant_signature_verified"])
+        self.assertIn("TEST_POSTWRITE_VALIDATION_FAILURE", result["failed_reason"])
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_direct_host_apply_and_rollback_hermetic_roundtrip(self):
         from unittest.mock import patch
         self.policy["direct_host_release"] = {
