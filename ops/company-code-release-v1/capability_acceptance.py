@@ -285,7 +285,10 @@ def verify_provider_payload(
             evidence["catalog_sha256"] !=
                 plan["capability_acceptance"]["catalog_sha256"],
             "CAPABILITY_ACCEPTANCE_EVIDENCE_BINDING_INVALID")
-    observed = dt.datetime.fromisoformat(evidence["observed_at"])
+    try:
+        observed = dt.datetime.fromisoformat(evidence["observed_at"])
+    except (TypeError, ValueError) as exc:
+        raise AcceptanceDenied("CAPABILITY_ACCEPTANCE_EVIDENCE_TIME_INVALID") from exc
     deny_if(observed.tzinfo is None or observed < postimage_verified_at or
             observed > dt.datetime.now(dt.timezone.utc) +
                        dt.timedelta(seconds=60),

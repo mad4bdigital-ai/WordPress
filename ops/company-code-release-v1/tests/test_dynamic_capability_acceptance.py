@@ -171,6 +171,12 @@ class DynamicAcceptanceTest(unittest.TestCase):
             "postimage_sha256":payload["postimage_sha256"],
         }
         cap.verify_provider_payload(signed(payload),**kwargs)
+        for malformed_time in (None, 42, "not-a-timestamp", "2026-99-99T00:00:00Z"):
+            malformed=dict(payload, observed_at=malformed_time)
+            with self.subTest(observed_at=malformed_time):
+                with self.assertRaisesRegex(cap.AcceptanceDenied,
+                                            "EVIDENCE_TIME_INVALID"):
+                    cap.verify_provider_payload(signed(malformed), **kwargs)
         tampered=signed(payload)
         tampered["results"][0]["passed"]=False
         with self.assertRaisesRegex(cap.AcceptanceDenied,"CHECKS_NOT_PROVEN"):
