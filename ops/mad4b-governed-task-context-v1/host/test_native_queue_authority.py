@@ -31,22 +31,36 @@ QUEUE = {
     'mcp_client_task_claim_allowed': False,
 }
 
-def fake_runner(identity=None, queue=None, first_exit=0, corrupt=False, expected_actor=7):
+
+def fake_runner(identity=None, queue=None, first_exit=0, corrupt=False,
+                expected_actor=7, container='php-dynamic-name'):
     values = [dict(ID if identity is None else identity),
               dict(QUEUE if queue is None else queue)]
     called = []
     def run(argv, **kwargs):
-        assert argv[:6] == ['/usr/bin/docker','exec','-u','www-data',
-                            'etg-commerce-staging-php','wp']
-        assert '--user=' + str(expected_actor) in argv
-        assert '--path=/var/www/html' in argv
+        assert kwargs.get('capture_output') is True
+        assert kwargs.get('text') is True
         assert kwargs.get('check') is False
-        assert kwargs.get('timeout') == 15
-        called.append(argv[-2:])
-        answer = values[len(called)-1]
-        return SimpleNamespace(returncode=first_exit if len(called)==1 else 0,
-                               stdout='broken' if corrupt else json.dumps(answer))
+        if argv[:2] == ['/usr/bin/docker', 'ps']:
+            assert 'label=coolify.resourceName=tours-dev-central-staging' in argv
+            assert 'label=coolify.environmentName=staging' in argv
+            return SimpleNamespace(returncode=0, stdout=container + '\n')
+        if argv[:5] == ['/usr/bin/docker', 'exec', '-u', 'www-data', container]:
+            if 'option' in argv:
+                assert '--skip-plugins' in argv and '--skip-themes' in argv
+                return SimpleNamespace(returncode=0,
+                    stdout='https://tours.dev.mad4b.com\n')
+            assert '--user=' + str(expected_actor) in argv
+            assert '--path=/var/www/html' in argv
+            assert kwargs.get('timeout') == 15
+            called.append(argv[-2:])
+            answer = values[len(called)-1]
+            return SimpleNamespace(
+                returncode=first_exit if len(called)==1 else 0,
+                stdout='broken' if corrupt else json.dumps(answer))
+        raise AssertionError('unexpected command: ' + repr(argv))
     return run, called
+
 
 class NativeWordpressQueueAuthorityTest(unittest.TestCase):
     def test_verified_vps_lane_is_admitted_as_diagnostic_only(self):
@@ -56,19 +70,48 @@ class NativeWordpressQueueAuthorityTest(unittest.TestCase):
         self.assertFalse(state['mcp_client_claim_allowed'])
         self.assertFalse(state['execution_performed'])
         self.assertEqual(state['state'], 'VERIFIED_VPS_ASSIGNED_QUEUE_LANE')
+        self.assertEqual(state['container_discovered_by'], 'coolify_resource_identity')
         self.assertEqual(calls, [['fallback','queue-list'],['bulk','status']])
 
+    def test_container_name_is_discovered_not_hardcoded(self):
+        runner, _ = fake_runner(container='php-new-random-suffix')
+        self.assertEqual(probe(POLICY, runner=runner)['state'],
+                         'VERIFIED_VPS_ASSIGNED_QUEUE_LANE')
+
+    def test_no_matching_container_fails_closed(self):
+        runner, _ = fake_runner(container='')
+        self.assertEqual(probe(POLICY, runner=runner)['state'],
+                         'WORDPRESS_QUEUE_CONTAINER_NOT_FOUND')
+
+    def test_ambiguous_container_candidates_fail_closed(self):
+        runner, _ = fake_runner()
+        def duplicate(argv, **kwargs):
+            if argv[:2] == ['/usr/bin/docker', 'ps']:
+                return SimpleNamespace(returncode=0, stdout='php-one\nphp-two\n')
+            return runner(argv, **kwargs)
+        self.assertEqual(probe(POLICY, runner=duplicate)['state'],
+                         'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS')
+
+    def test_wrong_site_origin_fails_before_queue_commands(self):
+        runner, _ = fake_runner()
+        def wrong_origin(argv, **kwargs):
+            result = runner(argv, **kwargs)
+            if 'option' in argv:
+                result.stdout = 'https://wrong.example\n'
+            return result
+        self.assertEqual(probe(POLICY, runner=wrong_origin)['state'],
+                         'WORDPRESS_QUEUE_TARGET_ORIGIN_MISMATCH')
+
     def test_revoked_host_denied_before_wordpress(self):
-        runner, calls = fake_runner()
-        state = probe(dict(POLICY, revoked=True), runner=runner)
+        def forbidden(*_args, **_kwargs):
+            raise AssertionError('must not inspect Docker after revocation')
+        state = probe(dict(POLICY, revoked=True), runner=forbidden)
         self.assertEqual(state['state'], 'HOST_SCOPE_NOT_GRANTED')
-        self.assertFalse(calls)
 
     def test_unenrolled_tenant_denied_before_wordpress(self):
-        runner, calls = fake_runner()
+        runner, _ = fake_runner()
         state = probe(POLICY, company='unknown', runner=runner)
         self.assertEqual(state['state'], 'HOST_SCOPE_NOT_GRANTED')
-        self.assertFalse(calls)
 
     def test_unenrolled_environment_fail_closed(self):
         p = {'scopes': {'tours-central:production': {
@@ -94,46 +137,43 @@ class NativeWordpressQueueAuthorityTest(unittest.TestCase):
 
     def test_site_specific_actor_not_one_is_verified(self):
         runner, calls = fake_runner(expected_actor=7)
-        state = probe(POLICY, runner=runner)
-        self.assertTrue(state['wordpress_queue_execution_allowed'])
+        self.assertTrue(probe(POLICY, runner=runner)['wordpress_queue_execution_allowed'])
         self.assertEqual(calls, [['fallback','queue-list'], ['bulk','status']])
 
     def test_second_enrolled_actor_uses_distinct_site_id(self):
         local = {'scopes': {'tours-central:staging': dict(
-            POLICY['scopes']['tours-central:staging'],
-            wordpress_actor_user_id=43)}}
+            POLICY['scopes']['tours-central:staging'], wordpress_actor_user_id=43)}}
         identity = dict(ID, actor_wp_user_id=43)
         runner, _ = fake_runner(identity=identity, expected_actor=43)
-        state = probe(local, runner=runner)
-        self.assertTrue(state['wordpress_queue_execution_allowed'])
+        self.assertTrue(probe(local, runner=runner)['wordpress_queue_execution_allowed'])
 
     def test_actor_missing_from_policy_denied_without_wpcli(self):
         policy = {'scopes': {'tours-central:staging': {
             'allow_operator': True, 'allow_mutation': True,
             'canonical_origin': 'https://tours.dev.mad4b.com'}}}
-        runner, calls = fake_runner()
-        state = probe(policy, runner=runner)
-        self.assertEqual(state['state'], 'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED')
-        self.assertEqual(calls, [])
+        def forbidden(*_args, **_kwargs):
+            raise AssertionError('must not inspect Docker without actor')
+        self.assertEqual(probe(policy, runner=forbidden)['state'],
+                         'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED')
 
     def test_invalid_actor_ids_denied(self):
         for bad in (0, -1, '1', True, 2147483648):
             policy = {'scopes': {'tours-central:staging': dict(
                 POLICY['scopes']['tours-central:staging'],
                 wordpress_actor_user_id=bad)}}
-            runner, calls = fake_runner()
-            state = probe(policy, runner=runner)
-            self.assertEqual(state['state'], 'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED')
-            self.assertFalse(calls)
+            def forbidden(*_args, **_kwargs):
+                raise AssertionError('invalid actor must fail before Docker')
+            self.assertEqual(probe(policy, runner=forbidden)['state'],
+                             'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED')
 
     def test_policy_origin_mismatch_denied(self):
         policy = {'scopes': {'tours-central:staging': dict(
             POLICY['scopes']['tours-central:staging'],
             canonical_origin='https://different.example')}}
-        runner, calls = fake_runner()
-        state = probe(policy, runner=runner)
-        self.assertEqual(state['state'], 'WORDPRESS_TARGET_ORIGIN_NOT_ENROLLED')
-        self.assertFalse(calls)
+        def forbidden(*_args, **_kwargs):
+            raise AssertionError('wrong origin must fail before Docker')
+        self.assertEqual(probe(policy, runner=forbidden)['state'],
+                         'WORDPRESS_TARGET_ORIGIN_NOT_ENROLLED')
 
     def test_oauth_impersonation_denied(self):
         identity = dict(ID, chatgpt_oauth_verified=True)
@@ -167,7 +207,8 @@ class NativeWordpressQueueAuthorityTest(unittest.TestCase):
         def raise_timeout(*_args, **_kwargs):
             raise subprocess.TimeoutExpired('wp', 15)
         self.assertEqual(probe(POLICY,runner=raise_timeout)['state'],
-                         'WORDPRESS_QUEUE_PROBE_UNAVAILABLE')
+                         'WORDPRESS_QUEUE_CONTAINER_DISCOVERY_UNAVAILABLE')
+
 
 if __name__ == '__main__':
     unittest.main()
