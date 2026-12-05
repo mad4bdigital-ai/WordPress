@@ -32,6 +32,7 @@ DYNAMIC_PLAN_STORE=Path('/var/lib/mad4b/dynamic-operation-registry/plans')
 # before this source revision is eligible for the original worker release.
 DYNAMIC_DIGEST_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_digest_subprocess.py'
 DYNAMIC_SWAP_LOCK=Path('/run/lock/mad4b-dynamic-registry-swap.lock')
+DYNAMIC_EXECUTION_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_claimed_execution_subprocess.py'
 
 def dynamic_provider_registry():
     if not (DYNAMIC_REGISTRY_ROOT/'index.json').is_file():
@@ -193,9 +194,8 @@ def dynamic_execute_original_claimed(job,actor):
     # self-created request. All fields are fetched from original WP options.
     if not isinstance(job,str) or not HEX32.fullmatch(job):
         raise RuntimeError('DYNAMIC_JOB_ID_INVALID')
-    provider=dynamic_provider_registry()
-    if provider is None:raise RuntimeError('DYNAMIC_FIRST_PARTY_REGISTRY_MISSING')
-    _index,_digest,execute_claimed=provider
+    if not DYNAMIC_EXECUTION_HELPER.is_file():
+        raise RuntimeError('DYNAMIC_FENCED_EXECUTION_HELPER_MISSING')
     code=('$id="'+job+'";'
           '$j=get_option(MAD4B_Central_VPS_Broker_V1::JOB.$id,false);'
           '$c=get_option(MAD4B_Central_VPS_Broker_V1::CLAIM.$id,false);'
@@ -213,7 +213,15 @@ def dynamic_execute_original_claimed(job,actor):
     j['origin']=j.get('canonical_origin')
     # Do not synthesize missing identity, host or expiry fields: the
     # first-party original 306/312 authority must provide them.
-    out=execute_claimed(j,p)
+    result=subprocess.run([sys.executable,'-I',str(DYNAMIC_EXECUTION_HELPER),
+        str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK)],
+        input=json.dumps({'job':j,'claim':p}),capture_output=True,text=True,
+        timeout=320,check=False)
+    if result.returncode:
+        # Never retry uncertain side effects automatically.
+        raise RuntimeError('DYNAMIC_FENCED_EXECUTION_UNCERTAIN_RECONCILE_RECEIPT')
+    out=json.loads(result.stdout)
+    if not isinstance(out,dict):raise RuntimeError('DYNAMIC_FENCED_EXECUTION_RESPONSE_INVALID')
     if out.get('state')!='HOST_EXECUTED_PENDING_INDEPENDENT_ORIGINAL_313' or (
         out.get('original_313_certified') is not False):
         raise RuntimeError('DYNAMIC_ORIGINAL_313_READBACK_PENDING')

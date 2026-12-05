@@ -16,7 +16,7 @@ guard.REPORT=Path("/opt/mad4b-company-provisioning/reports/original-313-worker-s
 guard.BACKUPS=Path("/opt/mad4b-company-provisioning/backups/original-313-worker-signed-preclaim-source-release")
 guard.LOCK=Path("/run/lock/mad4b-original-313-worker-signed-preclaim-source-release.lock")
 guard.EXPECTED_OLD="9ec8a84a2ea3a6e4ddea258ca7443ecb041fafd3711af427fd860d17de07750c"
-guard.EXPECTED_NEW="7b046efad3db851f6a301136c09e4c758154b4ae1cb2fed11f292094c9fd2485"
+guard.EXPECTED_NEW="b65ea0850156ef1e8ef1cf7161a3b1e5c5063979eabf471f405b2a6efbbcb54d"
 guard.KNOWN_OLD=('665c3db7521d429ab9db15a502597f9769225a77fbc21d58330ec7cafcaede76', '9ec8a84a2ea3a6e4ddea258ca7443ecb041fafd3711af427fd860d17de07750c', 'f75b5849de8838e67bd89f72375dbb90c9e4b596b6fb8b088828283e4fb8e45c', 'f9828ce5e744f114b7a057fe8ca41634176b1a3b1ee7c4b012370dec80ebd4f6', '6dada34c918e677660c4bccf94e677295b93d6c31928f5fcf3a1aed448a5b01c')
 
 if __name__=="__main__":
