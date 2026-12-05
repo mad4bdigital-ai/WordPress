@@ -1869,10 +1869,12 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   validate_capabilities: Callable =
                       capability_checks.verify_evidence,
                   producer_check: Callable = capability_checks.verify_producer_enrollment,
-                  produce_capabilities: Callable | None = None
+                  produce_capabilities: Callable | None = None,
+                  authority_route: str = "broker"
                   ) -> dict:
-    """Apply only after external authority. Roll back automatically on any failure."""
-    authority = verify_release_authority(plan, policy, grant, "apply")
+    """Apply only after explicit authority. Roll back automatically on failure."""
+    authority = verify_release_authority(plan, policy, grant, "apply",
+                                         route=authority_route)
     assert_pinned_receipt_directory(policy, receipt_dir)
     with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
@@ -2083,9 +2085,11 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
 
 
 def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
-                     *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
-    """Separate signed Broker rollback. Reject a conflicting live edit."""
-    authority = verify_release_authority(plan, policy, grant, "rollback")
+                     *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
+                     authority_route: str = "broker") -> dict:
+    """Explicitly authorized rollback; reject a conflicting live edit."""
+    authority = verify_release_authority(plan, policy, grant, "rollback",
+                                         route=authority_route)
     assert_pinned_receipt_directory(policy, receipt_dir)
     with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
@@ -2153,6 +2157,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   "git_commit": plan["git_commit"],
                   "plan_sha256": plan["plan_sha256"], "nonce": grant["nonce"],
                   "files": [x["target"] for x in plan["files"]],
+                  "broker_grant_signature_verified": authority["broker_grant_signature_verified"],
                   "original_313_receipt": False,
                   "at": dt.datetime.now(dt.timezone.utc).isoformat()}
         atomic_write(nonce_path, canonical(result) + b"\n", 0o600)
