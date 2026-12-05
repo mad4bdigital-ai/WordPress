@@ -987,7 +987,7 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
         fail_if(digest(fresh) != row["source_sha256"], "SOURCE_COMMIT_DRIFT")
         target_file = Path(plan["target_root"]) / target
         no_link(target_file)
-        actual = digest(safe_regular(target_file, max_size=BACKUP_MAX_BYTES)) if target_file.is_file() else None
+        actual = digest_regular_stream(target_file, max_size=BACKUP_MAX_BYTES)[0] if target_file.is_file() else None
         if expect_preimage is None:
             # Only a separately signed rollback may inspect a mixed state
             # recorded by a durable interrupted-apply intent.
@@ -1857,8 +1857,8 @@ def verify_release_authority(plan: dict, policy: dict, authority: dict,
 def verified_postimage_digests(plan: dict) -> dict[str, str]:
     """Bound provider evidence reads by the signed release byte contract."""
     root = Path(plan["target_root"])
-    return {row["target"]: digest(safe_regular(
-        root / row["target"], max_size=BACKUP_MAX_BYTES))
+    return {row["target"]: digest_regular_stream(
+        root / row["target"], max_size=BACKUP_MAX_BYTES)[0]
         for row in plan["files"]}
 
 
@@ -2520,7 +2520,7 @@ def main() -> int:
         meta=module_path.lstat()
         fail_if(not stat.S_ISREG(meta.st_mode) or meta.st_uid != 0 or
                 stat.S_IMODE(meta.st_mode) & 0o022 or
-                hashlib.sha256(module_path.read_bytes()).hexdigest() != "fae30fd53b945663c28c421b8e1956a8266964116fe7101b13b49d6173295e76",
+                digest_regular_stream(module_path, max_size=2_000_000)[0] != "fae30fd53b945663c28c421b8e1956a8266964116fe7101b13b49d6173295e76",
                 "LIVE_SOURCE_PREVIEW_HELPER_NOT_PINNED")
         spec=importlib.util.spec_from_file_location("_mad4b_live_staging_preview",module_path)
         fail_if(spec is None or spec.loader is None, "LIVE_SOURCE_PREVIEW_UNAVAILABLE")
