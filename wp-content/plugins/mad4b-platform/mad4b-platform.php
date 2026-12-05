@@ -170,6 +170,30 @@ final class MAD4B_Platform_Event_Delivery_V1 {
  }
 }
 
+/** Provider-owned persistence boundary. No implicit retries or dispatch. */
+interface MAD4B_Platform_Event_Delivery_Store_V1 {
+ public function read(string $deliveryId);
+ /** Return true only for one durably applied atomic transition, false for conflict, or WP_Error for failure/uncertainty. */
+ public function compare_and_swap(string $deliveryId,array $expected,array $next);
+}
+
+final class MAD4B_Platform_Event_Delivery_Coordinator_V1 {
+ public static function advance(MAD4B_Platform_Event_Delivery_Store_V1 $store,string $deliveryId,string $operation,string $worker,int $fence,int $now,int $delay=30){
+  if($deliveryId===''||strlen($deliveryId)>191)return new WP_Error('mad4b_delivery_invalid_id','Invalid delivery identity.');
+  $transaction=MAD4B_Platform_Event_Transaction_V1::verify(false);
+  if(is_wp_error($transaction))return $transaction;
+  $row=$store->read($deliveryId);
+  if(is_wp_error($row))return $row;
+  if(!is_array($row))return new WP_Error('mad4b_delivery_missing','Delivery record unavailable.');
+  $transition=MAD4B_Platform_Event_Delivery_V1::transition($row,$operation,$worker,$fence,$now,$delay);
+  if(is_wp_error($transition))return $transition;
+  $result=$store->compare_and_swap($deliveryId,$transition['expected'],$transition['next']);
+  if(is_wp_error($result))return $result;
+  if($result!==true)return new WP_Error($result===false?'mad4b_delivery_conflict':'mad4b_delivery_outcome_unknown','Delivery transition not confirmed.');
+  return ['delivery_id'=>$deliveryId,'state'=>$transition['next']['state'],'fence'=>$transition['next']['fence'],'effect_verified'=>false];
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
