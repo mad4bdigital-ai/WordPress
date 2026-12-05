@@ -30,5 +30,16 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
             candidate=Path(td)
             receipt={'contract':'mad4b.registry.candidate.v1',
                      'candidate_path':str(candidate),'candidate_sha256':{}}
-            with self.assertRaisesRegex(RuntimeError,'COMPONENT_SET_INVALID'):
+            with self.assertRaisesRegex(RuntimeError,'SIGNATURE_REQUIRED'):
+                m.verify_candidate_receipt(candidate,receipt)
+
+    def test_unsigned_digest_table_never_authorizes_exchange(self):
+        with tempfile.TemporaryDirectory() as td:
+            candidate=Path(td)
+            receipt={'contract':'mad4b.registry.candidate.v1',
+                     'candidate_path':str(candidate),
+                     'candidate_sha256':{'index.json':'0'*64,'registry.py':'0'*64,
+                                         'admission.py':'0'*64,'worker_adapter.py':'0'*64},
+                     'enrolled_index_sha256':'0'*64}
+            with self.assertRaisesRegex(RuntimeError,'SIGNATURE_REQUIRED'):
                 m.verify_candidate_receipt(candidate,receipt)

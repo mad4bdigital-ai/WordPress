@@ -9,10 +9,12 @@ import hashlib
 import json
 import os
 import stat
+import base64
 from pathlib import Path
 
 BASE=Path(__file__).resolve().parent
 ENROLLED=Path('/opt/mad4b-company-transport/native-313-independent/dynamic-operation-registry-v1/enrolled')
+QUALIFIER_PUBLIC_KEY=Path('/etc/mad4b/registry-qualification-ed25519.pub')
 
 def _load(filename, name):
     spec=importlib.util.spec_from_file_location(name,BASE/filename)
@@ -25,6 +27,25 @@ def verify_candidate_receipt(candidate, receipt):
     candidate=Path(candidate)
     if not isinstance(receipt,dict) or receipt.get('contract')!='mad4b.registry.candidate.v1':
         raise RuntimeError('REGISTRY_QUALIFICATION_RECEIPT_INVALID')
+    # A digest table supplied by the caller is not an authorization. Only
+    # receipts signed by a separately provisioned qualification authority
+    # may authorize exchange. No key is generated or installed here.
+    signature=receipt.get('signature_ed25519')
+    if not isinstance(signature,str):
+        raise RuntimeError('REGISTRY_QUALIFICATION_SIGNATURE_REQUIRED')
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        info=QUALIFIER_PUBLIC_KEY.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFICATION_KEY_UNTRUSTED')
+        key_bytes=QUALIFIER_PUBLIC_KEY.read_bytes()
+        if len(key_bytes)!=32:raise RuntimeError('REGISTRY_QUALIFICATION_KEY_INVALID')
+        body={key:value for key,value in receipt.items() if key!='signature_ed25519'}
+        canonical=json.dumps(body,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+        Ed25519PublicKey.from_public_bytes(key_bytes).verify(
+            base64.b64decode(signature,validate=True),canonical)
+    except Exception as exc:
+        raise RuntimeError('REGISTRY_QUALIFICATION_SIGNATURE_UNVERIFIED') from exc
     if receipt.get('candidate_path')!=str(candidate):
         raise RuntimeError('REGISTRY_QUALIFICATION_CANDIDATE_MISMATCH')
     names=('index.json','registry.py','admission.py','worker_adapter.py')
