@@ -454,6 +454,28 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'BACKUP_TARGET_NOT_REGULAR'):
             release.preflight_backup_capacity(plan, self.receipts)
 
+    def test_backup_reader_rejects_duplicate_entries_and_invalid_mode(self):
+        plan = self.plan
+        row = plan['files'][0]
+        before = self.target.read_bytes()
+        entry = {'target': row['target'], 'sha256': row['expected_before_sha256'],
+                 'mode': self.target.stat().st_mode & 0o777,
+                 'bytes_b64': base64.b64encode(before).decode()}
+        path = release.backup_path(self.receipts, plan)
+        backup = {'contract': 'mad4b.company-code-release.backup.v1',
+                  'plan_sha256': plan['plan_sha256'], 'files': [entry, dict(entry)]}
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_SET_MISMATCH'):
+            release.load_backup(plan, self.receipts)
+        backup['files'] = [dict(entry, mode=-1)]
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_INVALID'):
+            release.load_backup(plan, self.receipts)
+        backup['files'] = [dict(entry, bytes_b64='invalid!')]
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.load_backup(plan, self.receipts)
+
     def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
         from unittest.mock import patch
         with patch.object(release, 'BACKUP_MAX_BYTES', 1024):

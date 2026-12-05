@@ -1400,14 +1400,33 @@ def load_backup(plan: dict, receipt_dir: Path) -> dict:
     fail_if(backup.get("contract") != "mad4b.company-code-release.backup.v1" or
             backup.get("plan_sha256") != plan["plan_sha256"],
             "BACKUP_PLAN_MISMATCH")
-    found = {item["target"]: item for item in backup["files"]}
-    fail_if(len(found) != len(plan["files"]) or
+    entries = backup.get("files")
+    fail_if(not isinstance(entries, list) or
+            any(not isinstance(item, dict) or
+                not isinstance(item.get("target"), str) for item in entries),
+            "BACKUP_FILE_SET_MISMATCH")
+    found = {item["target"]: item for item in entries}
+    fail_if(len(found) != len(entries) or
+            len(found) != len(plan["files"]) or
             set(found) != {x["target"] for x in plan["files"]},
             "BACKUP_FILE_SET_MISMATCH")
     for row in plan["files"]:
         b = found[row["target"]]
-        original = (base64.b64decode(b["bytes_b64"], validate=True)
-                    if b["bytes_b64"] is not None else None)
+        fail_if(b.get("sha256") != row["expected_before_sha256"] or
+                (b.get("bytes_b64") is None) !=
+                (row["expected_before_sha256"] is None),
+                "BACKUP_DIGEST_INVALID")
+        fail_if((b.get("mode") is None) != (b.get("bytes_b64") is None) or
+                (b.get("mode") is not None and
+                 (not isinstance(b["mode"], int) or
+                  isinstance(b["mode"], bool) or
+                  not 0 <= b["mode"] <= 0o7777)),
+                "BACKUP_MODE_INVALID")
+        try:
+            original = (base64.b64decode(b["bytes_b64"], validate=True)
+                        if b["bytes_b64"] is not None else None)
+        except (ValueError, TypeError, base64.binascii.Error) as exc:
+            raise Denied("BACKUP_ENCODING_INVALID") from exc
         fail_if((digest(original) if original is not None else None) !=
                 row["expected_before_sha256"], "BACKUP_DIGEST_INVALID")
     return backup
