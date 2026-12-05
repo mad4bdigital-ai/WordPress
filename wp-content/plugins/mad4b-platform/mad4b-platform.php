@@ -63,6 +63,26 @@ final class MAD4B_Platform_Event_Registry_V1 {
 }
 
 
+/** Validate the shared event envelope without granting publishing authority. */
+final class MAD4B_Platform_Event_Contract_V1 {
+ public const CONTRACT='mad4b.event.v1';
+ public static function validate(array $event){
+  foreach(['event_id','type','producer','subject_id','idempotency_key'] as $key){
+   if(!isset($event[$key])||!is_string($event[$key])||trim($event[$key])!==$event[$key]||$event[$key]===''||strlen($event[$key])>191)
+    return new WP_Error('mad4b_event_invalid_identity','Invalid event identity.', ['field'=>$key]);
+  }
+  if(($event['contract']??null)!==self::CONTRACT
+   ||!preg_match('/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/D',$event['type'])
+   ||!isset($event['schema_version'])||!is_int($event['schema_version'])||$event['schema_version']<1
+   ||!isset($event['payload'])||!is_array($event['payload']))
+   return new WP_Error('mad4b_event_invalid_contract','Invalid event envelope.');
+  $json=wp_json_encode($event);
+  if(!is_string($json)||strlen($json)>65536)
+   return new WP_Error('mad4b_event_payload_invalid','Event envelope exceeds encoding or size limits.');
+  return true;
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
