@@ -483,6 +483,23 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_streaming_backup_encoder_roundtrip_and_digest_drift(self):
+        import base64
+        target = self.receipts / 'streaming-preimage'
+        payload = b'nonaligned-chunk\0' * 400_001
+        target.write_bytes(payload)
+        encoded = b''.join(release.iter_regular_base64_chunks(
+            target, expected_sha256=release.digest(payload),
+            max_size=len(payload)))
+        self.assertEqual(base64.b64decode(encoded, validate=True), payload)
+        with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+            list(release.iter_regular_base64_chunks(
+                target, expected_sha256=release.digest(b'foreign'),
+                max_size=len(payload)))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+            list(release.iter_regular_base64_chunks(
+                target, expected_sha256=release.digest(payload), max_size=2))
+
     def test_atomic_restore_rejects_digest_drift_before_replace(self):
         import base64
         target = self.receipts / 'restore-digest-cas'

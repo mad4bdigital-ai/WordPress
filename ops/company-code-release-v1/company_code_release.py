@@ -1352,6 +1352,36 @@ def preflight_backup_capacity(plan: dict, receipt_dir: Path) -> int:
     return estimate
 
 
+def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
+                               max_size: int) -> Iterable[bytes]:
+    """Encode a pinned regular preimage in 3-byte-aligned bounded chunks."""
+    no_link(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        metadata = os.fstat(fd)
+        fail_if(not stat.S_ISREG(metadata.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(metadata.st_size > max_size, "BACKUP_CAPACITY_EXCEEDED")
+        total = 0
+        hasher = hashlib.sha256()
+        with os.fdopen(fd, "rb", closefd=False) as source:
+            while True:
+                chunk = source.read(786_432)  # divisible by 3
+                if not chunk:
+                    break
+                total += len(chunk)
+                fail_if(total > max_size, "BACKUP_CAPACITY_EXCEEDED")
+                hasher.update(chunk)
+                yield base64.b64encode(chunk)
+        fail_if(total != metadata.st_size or
+                hasher.hexdigest() != expected_sha256,
+                "PREPARE_PREIMAGE_CHANGED")
+    finally:
+        os.close(fd)
+
+
 def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                    *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
     """Private durable recovery evidence, before any target changes."""
