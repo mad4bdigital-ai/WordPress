@@ -1,4 +1,7 @@
 import importlib.util
+import json
+import subprocess
+import sys
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -42,3 +45,21 @@ class WorkerGrantBridgeTests(unittest.TestCase):
         with patch.object(worker,'DYNAMIC_GRANT_HELPER',Path('/absent/grant-helper')):
             with patch.object(Path,'is_file',return_value=True),patch.object(worker.subprocess,'run',side_effect=AssertionError('SUBPROCESS_STARTED')):
                 self.assertFalse(worker.dynamic_release_grant_ready('a'*32,'b'*64))
+
+class LiveRegistryGrantNegativeIntegrationTests(unittest.TestCase):
+    """Read-only subprocess check; no Broker Job, Grant or reservation is created."""
+    ENROLLED=Path('/opt/mad4b-company-transport/native-313-independent/dynamic-operation-registry-v1/enrolled')
+    PLANS=Path('/var/lib/mad4b/dynamic-operation-registry/plans')
+    LOCK=Path('/var/lib/mad4b/dynamic-operation-registry/swap.lock')
+    RELEASE_PLANS=Path('/var/lib/mad4b/company-code-release/plans')
+    GRANTS=Path('/var/lib/mad4b/company-code-release/grants')
+
+    @unittest.skipUnless(ENROLLED.is_dir() and PLANS.is_dir(), 'VPS enrolled Registry not mounted')
+    def test_missing_exact_signed_grant_denied_in_real_fenced_interpreter(self):
+        job='f'*32
+        self.assertFalse((self.GRANTS/(job+'.json')).exists())
+        proc=subprocess.run([sys.executable,'-I',str(SOURCE),str(self.ENROLLED),
+            str(self.LOCK),str(self.PLANS),str(self.RELEASE_PLANS),str(self.GRANTS),
+            job,'a'*64],capture_output=True,text=True,timeout=30)
+        self.assertEqual(proc.returncode,0,proc.stderr)
+        self.assertEqual(json.loads(proc.stdout),{'approved':False})
