@@ -121,7 +121,7 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
     &&!empty($identity['canonical_post_id'])){
     $type=get_post_type($rate);
     $members=apply_filters('wpml_get_element_translations',null,
-     ['trid'=>$identity['translation_group_id'],'element_type'=>'post_'.$type]);
+     (int)$identity['translation_group_id'],'post_'.$type);
     if(is_array($members)){
      foreach($members as $member){
       if(!is_object($member)||!isset($member->element_id))continue;
@@ -183,7 +183,7 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   // WPML source_language_code is empty for the original translation.
   // Resolve the source via the translation group, not the current locale.
   $translations=apply_filters('wpml_get_element_translations',null,
-   ['trid'=>(int)$trid,'element_type'=>$elementType]);
+   (int)$trid,$elementType);
   $sourceIds=[];$memberVerified=false;
   if(is_array($translations)){
    foreach($translations as $translation){
