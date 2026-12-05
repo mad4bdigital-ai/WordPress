@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Own a single pinned Registry module graph without leaking sys.modules."""
+import importlib
+import os
+from pathlib import Path
+import stat
+import sys
+import threading
+
+_LOCK=threading.RLock()
+_NAMES=('registry','admission','worker_adapter')
+
+def load(root):
+    """Load the Registry graph from one directory inode, fail closed on conflicts."""
+    with _LOCK:
+        fd=os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        pinned='/proc/self/fd/'+str(fd)
+        old_path=list(sys.path)
+        previous={name:sys.modules.get(name) for name in _NAMES}
+        try:
+            info=os.fstat(fd)
+            if info.st_uid!=0 or info.st_mode&0o077 or not stat.S_ISDIR(info.st_mode):
+                raise ValueError('REGISTRY_ROOT_NOT_PRIVATE')
+            # Never override unrelated pre-existing modules. The caller must
+            # use a fresh dedicated worker interpreter when this is true.
+            if any(value is not None for value in previous.values()):
+                raise ValueError('REGISTRY_MODULE_NAMESPACE_OCCUPIED')
+            sys.path.insert(0,pinned)
+            registry=importlib.import_module('registry')
+            admission=importlib.import_module('admission')
+            adapter=importlib.import_module('worker_adapter')
+            if admission.registry is not registry or adapter.registry is not registry or adapter.admission is not admission:
+                raise ValueError('REGISTRY_MODULE_GRAPH_MISMATCH')
+            # Registry explicitly rejects proc-fd symlink roots. Use its trusted
+            # canonical root only if it still resolves to our pinned inode.
+            root_info=os.stat(root,follow_symlinks=False)
+            if (root_info.st_dev,root_info.st_ino)!=(info.st_dev,info.st_ino):
+                raise ValueError('REGISTRY_DIRECTORY_EXCHANGED_DURING_LOAD')
+            index=registry.Registry(Path(root))
+            root_info=os.stat(root,follow_symlinks=False)
+            if (root_info.st_dev,root_info.st_ino)!=(info.st_dev,info.st_ino):
+                raise ValueError('REGISTRY_DIRECTORY_EXCHANGED_DURING_VALIDATION')
+            # Leave the fd and modules owned by this interpreter for its whole
+            # lifetime; the caller must close the fd at process termination.
+            return index,adapter.digest_table,adapter.execute_claimed,fd
+        except BaseException:
+            for name in _NAMES:
+                if previous[name] is None:sys.modules.pop(name,None)
+            os.close(fd)
+            raise
+        finally:
+            sys.path[:]=old_path
