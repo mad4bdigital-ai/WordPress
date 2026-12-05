@@ -31,7 +31,7 @@ DYNAMIC_PLAN_STORE=Path('/var/lib/mad4b/dynamic-operation-registry/plans')
 # Candidate integration must be installed alongside the enrolled Registry
 # before this source revision is eligible for the original worker release.
 DYNAMIC_DIGEST_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_digest_subprocess.py'
-DYNAMIC_SWAP_LOCK=Path('/run/lock/mad4b-dynamic-registry-swap.lock')
+DYNAMIC_SWAP_LOCK=Path('/var/lib/mad4b/dynamic-operation-registry/swap.lock')
 DYNAMIC_EXECUTION_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_claimed_execution_subprocess.py'
 
 def dynamic_provider_registry():

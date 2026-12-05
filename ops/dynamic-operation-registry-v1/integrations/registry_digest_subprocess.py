@@ -7,7 +7,14 @@ import sys
 
 BASE=Path(__file__).resolve().parent
 
+def enforce_lock_namespace(lock_path):
+    spec=importlib.util.spec_from_file_location('_registry_fence_policy',BASE/'registry_fence_policy.py')
+    policy=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(policy)
+    return policy.assert_enrolled_lock(lock_path)
+
 def discover(root,plan_store,lock_path):
+    enforce_lock_namespace(lock_path)
     spec=importlib.util.spec_from_file_location('_registry_pinned_worker',BASE/'registry_pinned_import.py')
     module=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
