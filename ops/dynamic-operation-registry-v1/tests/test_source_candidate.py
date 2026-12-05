@@ -3,6 +3,7 @@ import hashlib
 import json
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -27,7 +28,15 @@ class SourceCandidateTests(unittest.TestCase):
                           *m.get("dependencies",[])):
                 dest=target/value["path"]
                 dest.parent.mkdir(parents=True,exist_ok=True)
-                shutil.copy2(OPS/value["path"],dest)
+                # Immutable candidate must be tested against the reviewed
+                # source snapshot, not newer unreviewed working-tree bytes.
+                if mpath.name == 'manifest.v13.CANDIDATE.json':
+                    raw=subprocess.check_output(['git','-C',str(OPS.parent),'show',
+                        '05a76ebd95c40ffa152835fcf98dd7e28b3c0ac2:ops/'+value['path']])
+                    self.assertEqual(hashlib.sha256(raw).hexdigest(),value['sha256'])
+                    dest.write_bytes(raw)
+                else:
+                    shutil.copy2(OPS/value['path'],dest)
             destination=target/preview["providers"][0]["manifest"]
             destination.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(mpath,destination)
