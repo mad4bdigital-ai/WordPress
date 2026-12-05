@@ -25,3 +25,21 @@ class ReceiptIssuerTests(unittest.TestCase):
             (root/'candidate').symlink_to(root/'real',target_is_directory=True)
             with self.assertRaisesRegex(RuntimeError,'CANDIDATE_UNTRUSTED'):
                 m.issue(root/'candidate',root/'enrolled',object(),root/'plans')
+
+    def test_rejects_group_readable_candidate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            candidate.chmod(0o750)
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_UNTRUSTED'):
+                m.issue(candidate,root/'enrolled',object(),root/'plans')
+
+    def test_rejects_writable_candidate_parent(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            root.chmod(0o777)
+            try:
+                with self.assertRaisesRegex(RuntimeError,'CANDIDATE_UNTRUSTED'):
+                    m.issue(candidate,root/'enrolled',object(),root/'plans')
+            finally:root.chmod(0o700)

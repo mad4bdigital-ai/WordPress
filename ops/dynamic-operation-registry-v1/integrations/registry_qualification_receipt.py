@@ -10,7 +10,6 @@ import importlib.util
 import json
 from pathlib import Path
 import stat
-import os
 
 BASE=Path(__file__).resolve().parent
 NAMES=('index.json','registry.py','admission.py','worker_adapter.py')
@@ -20,8 +19,10 @@ def issue(candidate,enrolled,private_key,plan_store):
     enrolled=Path(enrolled)
     if candidate.is_symlink() or not candidate.is_dir():
         raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_UNTRUSTED')
-    info=candidate.stat()
-    if info.st_uid!=0 or info.st_mode&0o022:
+    root_info=candidate.lstat()
+    parent=candidate.parent.lstat()
+    if (not stat.S_ISDIR(root_info.st_mode) or root_info.st_uid!=0 or root_info.st_mode&0o077
+        or not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022):
         raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_UNTRUSTED')
     for name in NAMES:
         item=candidate/name
@@ -48,7 +49,11 @@ def issue(candidate,enrolled,private_key,plan_store):
              'candidate_path':str(candidate),
              'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in NAMES},
              'enrolled_index_sha256':hashlib.sha256((enrolled/'index.json').read_bytes()).hexdigest()}
-    # The index and all component files are read again before signing.
+    # Revalidate directory identity and component bytes before signing.
+    updated=candidate.lstat()
+    if ((updated.st_dev,updated.st_ino)!=(root_info.st_dev,root_info.st_ino)
+        or updated.st_uid!=0 or updated.st_mode&0o077):
+        raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
     for name in NAMES:
         info=(candidate/name).lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
