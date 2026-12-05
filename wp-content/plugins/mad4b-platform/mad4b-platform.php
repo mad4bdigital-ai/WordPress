@@ -85,6 +85,19 @@ final class MAD4B_Platform_Event_Contract_V1 {
  }
 }
 
+/** Inspect the current database session; never start or terminate a transaction. */
+final class MAD4B_Platform_Event_Transaction_V1 {
+ public static function verify(bool $join){
+  global $wpdb;
+  $state=$wpdb->get_var('SELECT @@in_transaction');
+  if($wpdb->last_error||!in_array($state,[0,1,'0','1'],true))
+   return new WP_Error('mad4b_event_transaction_unknown','Cannot establish database transaction state.');
+  if(((int)$state===1)!==$join)
+   return new WP_Error('mad4b_event_transaction_mismatch','Requested publishing mode does not match the database transaction.');
+  return true;
+ }
+}
+
 /** Internal publishing boundary. Producers retain authorization responsibility. */
 final class MAD4B_Platform_Event_Publisher_V1 {
  public static function publish(array $event,string $providerId,bool $joinTransaction){
@@ -96,6 +109,8 @@ final class MAD4B_Platform_Event_Publisher_V1 {
   if(is_wp_error($provider))return $provider;
   $handler=apply_filters('mad4b/platform/event_publisher/'.$provider['id'],null);
   if(!is_callable($handler))return new WP_Error('mad4b_event_publisher_missing','Qualified provider has no publisher.');
+  $transaction=MAD4B_Platform_Event_Transaction_V1::verify($joinTransaction);
+  if(is_wp_error($transaction))return $transaction;
   // Do not retry or fall back after an uncertain write.
   return $handler($event,$joinTransaction);
  }
