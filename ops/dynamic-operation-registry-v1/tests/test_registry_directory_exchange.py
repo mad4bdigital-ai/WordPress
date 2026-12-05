@@ -26,3 +26,22 @@ class RegistryDirectoryExchangeTests(unittest.TestCase):
                 m.rehearse()
 
 if __name__=='__main__':unittest.main()
+
+class RegistryExchangeFenceIntegrationTests(unittest.TestCase):
+    def test_rehearsal_uses_exclusive_fence_for_swap_and_rollback(self):
+        from contextlib import contextmanager
+        observed=[]
+        original=m.exchange
+        @contextmanager
+        def tracked(path,exclusive=False):
+            self.assertTrue(exclusive)
+            observed.append(('enter',Path(path).name))
+            yield
+            observed.append(('exit',Path(path).name))
+        def guarded_exchange(first,second):
+            self.assertTrue(observed and observed[-1][0]=='enter',observed)
+            return original(first,second)
+        with patch.object(m.fence_module,'fence',tracked),patch.object(m,'exchange',guarded_exchange):
+            result=m.rehearse()
+        self.assertEqual(result['state'],'ISOLATED_DIRECTORY_EXCHANGE_REHEARSAL_PASSED')
+        self.assertEqual(observed,[('enter','registry-swap.lock'),('exit','registry-swap.lock')]*2)

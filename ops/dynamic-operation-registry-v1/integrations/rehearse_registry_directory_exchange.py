@@ -9,6 +9,11 @@ from pathlib import Path
 import shutil
 import tempfile
 
+FENCE_SOURCE=Path(__file__).with_name('registry_swap_fence.py')
+fence_spec=importlib.util.spec_from_file_location('registry_exchange_fence',FENCE_SOURCE)
+fence_module=importlib.util.module_from_spec(fence_spec)
+fence_spec.loader.exec_module(fence_module)
+
 BASE=Path(__file__).with_name('qualify_runtime_component_candidate.py')
 spec=importlib.util.spec_from_file_location('registry_exchange_qualifier',BASE)
 qualifier=importlib.util.module_from_spec(spec)
@@ -41,12 +46,14 @@ def rehearse(source=qualifier.parity.SOURCE,installed=qualifier.parity.INSTALLED
         for name,blob in desired.items():
             (staged/name).write_bytes(blob)
         baseline=(active/'index.json').read_bytes()
-        exchange(active,staged)
+        with fence_module.fence(root/'registry-swap.lock',exclusive=True):
+            exchange(active,staged)
         if any((active/name).read_bytes()!=blob for name,blob in desired.items()):
             raise ValueError('EXCHANGED_COMPONENT_MISMATCH')
         if any((staged/name).read_bytes()!=blob for name,blob in originals.items()):
             raise ValueError('EXCHANGED_BACKUP_MISMATCH')
-        exchange(active,staged)
+        with fence_module.fence(root/'registry-swap.lock',exclusive=True):
+            exchange(active,staged)
         if any((active/name).read_bytes()!=blob for name,blob in originals.items()):
             raise ValueError('ROLLBACK_COMPONENT_MISMATCH')
         if (active/'index.json').read_bytes()!=baseline:
