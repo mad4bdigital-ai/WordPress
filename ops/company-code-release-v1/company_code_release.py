@@ -1599,6 +1599,41 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
     return conflicts
 
 
+def direct_host_wp_boot_observation(plan: dict, policy: dict) -> dict:
+    """Read-only native WP bootstrap observation; never an independent 313 proof."""
+    checks = plan.get("acceptance_checks", [])
+    fail_if(not isinstance(checks, list) or checks != ["wp_boot"],
+            "DIRECT_WP_BOOT_EXACT_CHECK_REQUIRED")
+    binding = target_binding(policy, plan["company"], plan["environment"])
+    fail_if(binding["site_uuid"] != plan["site_uuid"] or
+            binding["root"] != plan["target_root"],
+            "DIRECT_WP_BOOT_TARGET_BINDING_MISMATCH")
+    # The PHP expression is fixed first-party code; no plan-provided code is run.
+    php = ("echo 'MAD4B_BOOT_OBSERVATION:'.wp_json_encode(array("
+           "'home'=>(string)get_option('home'),"
+           "'loaded'=>did_action('wp_loaded')));")
+    output = run(["docker", "exec", "-u", "www-data", binding["container"],
+                  "wp", "--path=/var/www/html", "--skip-themes", "eval", php],
+                 timeout=60)
+    prefix = b"MAD4B_BOOT_OBSERVATION:"
+    rows = [line[len(prefix):] for line in output.splitlines()
+            if line.startswith(prefix)]
+    fail_if(len(rows) != 1, "DIRECT_WP_BOOT_OBSERVATION_MISSING")
+    try:
+        observed = json.loads(rows[0])
+    except (ValueError, TypeError) as exc:
+        raise Denied("DIRECT_WP_BOOT_OBSERVATION_INVALID") from exc
+    fail_if(not isinstance(observed, dict) or
+            observed.get("home", "").rstrip("/") != binding["origin"].rstrip("/") or
+            type(observed.get("loaded")) is not int or observed["loaded"] < 1,
+            "DIRECT_WP_BOOT_OBSERVATION_MISMATCH")
+    return {"contract": "mad4b.company-code-release.direct-boot-observation.v1",
+            "state": "OBSERVED", "observation_only": True,
+            "independent_verification": False,
+            "original_313_receipt": False,
+            "evidence_sha256": digest(canonical(observed))}
+
+
 def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
                   validate_code: Callable[[dict], None] = php_lint,

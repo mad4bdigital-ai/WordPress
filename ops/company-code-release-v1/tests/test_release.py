@@ -2161,6 +2161,32 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(contexts["authorizing"])
         self.assertFalse(report["production_execution_authorized"])
 
+    def test_direct_host_boot_observation_is_non_authorizing(self):
+        from unittest.mock import patch
+        self.plan["acceptance_checks"] = ["wp_boot"]
+        output = b'MAD4B_BOOT_OBSERVATION:{"home":"https://demo.example.invalid","loaded":1}\n'
+        with patch.object(release, "run", return_value=output) as mocked:
+            result = release.direct_host_wp_boot_observation(self.plan, self.policy)
+        self.assertEqual(result["state"], "OBSERVED")
+        self.assertTrue(result["observation_only"])
+        self.assertFalse(result["independent_verification"])
+        self.assertFalse(result["original_313_receipt"])
+        self.assertEqual(mocked.call_args.args[0][:5],
+                         ["docker", "exec", "-u", "www-data", "demo-php"])
+
+    def test_direct_host_boot_observation_rejects_invalid_and_unscoped_results(self):
+        from unittest.mock import patch
+        self.plan["acceptance_checks"] = ["wp_boot"]
+        for output in (b"", b'MAD4B_BOOT_OBSERVATION:{"home":"https://wrong.invalid","loaded":1}',
+                       b'MAD4B_BOOT_OBSERVATION:{"home":"https://demo.example.invalid","loaded":0}',
+                       b'MAD4B_BOOT_OBSERVATION:not-json'):
+            with self.subTest(output=output), patch.object(release, "run", return_value=output):
+                with self.assertRaises(release.Denied):
+                    release.direct_host_wp_boot_observation(self.plan, self.policy)
+        self.plan["acceptance_checks"] = ["wp_boot", "copy_coverage_readiness"]
+        with self.assertRaisesRegex(release.Denied, "DIRECT_WP_BOOT_EXACT_CHECK_REQUIRED"):
+            release.direct_host_wp_boot_observation(self.plan, self.policy)
+
     def test_direct_host_diagnostic_separates_broker_and_acceptance(self):
         report = release.release_admission_doctor(
             self.plan, self.policy,
