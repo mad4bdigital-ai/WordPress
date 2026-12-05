@@ -2375,6 +2375,21 @@ class CodeReleaseTests(unittest.TestCase):
                 preflight_code=lambda plan: None)
         self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
+    def test_direct_host_preflight_rejects_symlink_lock(self):
+        from unittest.mock import patch
+        lock = self.receipts / ".company-code-release.lock"
+        lock.unlink(missing_ok=True)
+        destination = self.receipts / "untouched-lock-target"
+        destination.write_text("SAFE")
+        lock.symlink_to(destination)
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "SYMLINK_PATH_DENIED"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: None)
+        self.assertEqual(destination.read_text(), "SAFE")
+
     def test_direct_host_preflight_denies_concurrent_release_lock(self):
         import fcntl
         from unittest.mock import patch

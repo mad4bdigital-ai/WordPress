@@ -1690,6 +1690,8 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
     # Share the exact transaction lock used by Apply and Rollback. Without it,
     # a preflight can report a clean plan during another writer's mutation.
     lock = receipt_dir / ".company-code-release.lock"
+    # A pre-existing symlink must never be followed by the root operator.
+    no_link(lock)
     with open(lock, "a+") as lockfile:
         try:
             fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
