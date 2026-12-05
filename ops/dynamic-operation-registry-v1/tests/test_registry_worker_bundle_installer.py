@@ -103,3 +103,17 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             lock.chmod(0o666)
             with self.assertRaisesRegex(m.InstallDenied,'LOCK_UNTRUSTED'):
                 with m._installation_fence(parent):pass
+
+    def test_worker_install_qualification_reports_missing_bundle_without_writes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);(root/'dynamic-operation-registry-v1').mkdir()
+            report=m.qualify_worker_install(BASE,root)
+            self.assertTrue(report['source_qualified'])
+            self.assertFalse(report['installed_ready'])
+            self.assertTrue(report['read_only'])
+            self.assertFalse((root/'dynamic-operation-registry-v1'/'integrations').exists())
+
+    def test_worker_install_qualification_denies_missing_parent(self):
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaisesRegex(m.InstallDenied,'INSTALL_PARENT_MISSING'):
+                m.qualify_worker_install(BASE,td)

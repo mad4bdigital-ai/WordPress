@@ -7,6 +7,7 @@ import importlib.util
 import ctypes
 import errno
 import hashlib
+import json
 import fcntl
 import contextlib
 import os
@@ -19,6 +20,7 @@ BASE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('registry_worker_bundle_preflight',BASE/'registry_worker_bundle_preflight.py')
 check=importlib.util.module_from_spec(spec);spec.loader.exec_module(check)
 FILES=(*check.HELPERS,*check.DEPENDENCIES)
+WORKER_ROOT=Path('/opt/mad4b-company-transport/native-313-independent')
 
 class InstallDenied(RuntimeError):pass
 
@@ -64,6 +66,26 @@ def _installation_fence(parent):
         yield
     finally:
         os.close(fd)
+
+def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT):
+    """Read-only original-worker path qualification; never installs or starts worker."""
+    source=Path(source);root=Path(worker_root)
+    inventory=check.preflight(source)
+    worker=(source/check.WORKER).read_text()
+    target=root/'dynamic-operation-registry-v1'/'integrations'
+    expected=str(target)
+    for name in check.HELPERS:
+        if name not in worker:
+            raise InstallDenied('BUNDLE_WORKER_HELPER_UNREFERENCED:'+name)
+    if "ROOT=Path('/opt/mad4b-company-transport/native-313-independent')" not in worker:
+        raise InstallDenied('BUNDLE_WORKER_ROOT_UNRECOGNIZED')
+    if target.parent.is_symlink() or not target.parent.is_dir():
+        raise InstallDenied('BUNDLE_WORKER_INSTALL_PARENT_MISSING')
+    readiness=check.installed_readiness(target,source)
+    return {'contract':'mad4b.registry.original-worker-install-qualification.v1',
+            'target':expected,'source_qualified':inventory['ready_for_candidate_qualification'],
+            'installed_ready':readiness['ready'],'installed_files':readiness['files'],
+            'read_only':True}
 
 def install(source,destination):
     """Root-only, same-parent atomic rename; existing installation retained for rollback."""
