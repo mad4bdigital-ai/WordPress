@@ -116,6 +116,30 @@ final class MAD4B_Platform_Event_Publisher_V1 {
  }
 }
 
+/** Discover subscriptions without executing consumers or granting authority. */
+final class MAD4B_Platform_Event_Consumers_V1 {
+ public static function discover(string $type):array {
+  if(!preg_match('/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/D',$type))return [];
+  $entries=apply_filters('mad4b/platform/event_consumers',[]);
+  if(!is_array($entries))return [];
+  $out=[];$seen=[];
+  foreach($entries as $entry){
+   if(!is_array($entry)||!isset($entry['id'],$entry['owner'],$entry['types'])
+    ||!is_string($entry['id'])||!preg_match('/^[a-z][a-z0-9_-]{1,127}$/D',$entry['id'])
+    ||!is_string($entry['owner'])||trim($entry['owner'])===''
+    ||!is_array($entry['types']))continue;
+   $id=$entry['id'];
+   if(isset($seen[$id])){unset($out[$id]);continue;}
+   $seen[$id]=true;
+   if(!in_array($type,$entry['types'],true))continue;
+   $out[$id]=['id'=>$id,'owner'=>$entry['owner'],'type'=>$type,
+    'ready'=>($entry['ready']??false)===true];
+  }
+  ksort($out,SORT_STRING);
+  return array_values($out);
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
