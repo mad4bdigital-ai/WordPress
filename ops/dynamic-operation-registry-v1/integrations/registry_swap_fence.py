@@ -19,7 +19,12 @@ def fence(lock_path,exclusive=False):
         info=os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o077 or info.st_nlink!=1:
             raise RuntimeError('REGISTRY_LOCK_FILE_UNTRUSTED')
+        # Verify the lock pathname still names this inode. An unlink/recreate
+        # would otherwise create two independent lock domains.
         fcntl.flock(fd,fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        named=os.stat(path,follow_symlinks=False)
+        if (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino):
+            raise RuntimeError('REGISTRY_LOCK_PATH_REPLACED')
         try:yield
         finally:fcntl.flock(fd,fcntl.LOCK_UN)
     finally:os.close(fd)

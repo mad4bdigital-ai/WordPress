@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Own a single pinned Registry module graph without leaking sys.modules."""
 import importlib
+import contextlib
+import importlib.util
 import os
 from pathlib import Path
 import stat
@@ -112,3 +114,22 @@ class RegistrySession:
         self.provider=None
         self.identity=None
         return False
+
+
+@contextlib.contextmanager
+def fenced_session(root,lock_path):
+    """Pin the Registry while holding the cooperative shared swap fence.
+
+    Swap publishers MUST take the same exclusive fence; otherwise no
+    cross-process consistency guarantee is possible.
+    """
+    source=Path(__file__).with_name('registry_swap_fence.py')
+    spec=importlib.util.spec_from_file_location('_mad4b_registry_swap_fence',source)
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with module.fence(lock_path):
+        session=RegistrySession(root)
+        with session as provider:
+            session.verify_active()
+            yield session,provider
+            session.verify_active()
