@@ -1415,9 +1415,14 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                 fail_if(row["expected_before_sha256"] is not None,
                         "PREPARE_PREIMAGE_CHANGED")
                 yield b'null'
-            mode = stat.S_IMODE(target.stat().st_mode) if present else None
+            metadata = target.stat() if present else None
+            mode = stat.S_IMODE(metadata.st_mode) if metadata is not None else None
             fail_if(mode != row["expected_before_mode"],
                     "PREPARE_PREIMAGE_CHANGED")
+            if metadata is not None and row.get("expected_before_uid") is not None:
+                fail_if((metadata.st_uid, metadata.st_gid) !=
+                        (row["expected_before_uid"], row["expected_before_gid"]),
+                        "PREPARE_PREIMAGE_CHANGED")
             yield b',"mode":' + canonical(mode)
             yield b',"sha256":' + canonical(row["expected_before_sha256"])
             yield b',"target":' + canonical(row["target"]) + b'}'

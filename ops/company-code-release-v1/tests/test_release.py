@@ -483,6 +483,22 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_streamed_backup_write_failure_leaves_no_partial_evidence(self):
+        from unittest.mock import patch
+        original = release.iter_regular_base64_chunks
+        def interrupted(*args, **kwargs):
+            yield from ()
+            yield b'partial'
+            raise OSError('simulated backup source read interruption')
+        with patch.object(release, 'iter_regular_base64_chunks',
+                          side_effect=interrupted):
+            with self.assertRaisesRegex(OSError, 'simulated backup source'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertFalse(release.backup_path(self.receipts, self.plan).exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        self.assertIn('OLD', self.target.read_text())
+
     def test_prepared_streamed_backup_preserves_canonical_v1_bytes(self):
         prepared = release.prepare_backup(self.plan, self.policy, self.receipts,
                                           runtime_check=lambda p, c: None)
