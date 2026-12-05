@@ -214,7 +214,7 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertIn('ORIGINAL SECOND', second.read_text())
         return second
 
-    def test_62_file_signed_apply_and_rollback_restores_every_preimage(self):
+    def setup_62_file_transaction(self):
         from unittest.mock import patch
         original = {}
         for i in range(62):
@@ -237,6 +237,11 @@ class CodeReleaseTests(unittest.TestCase):
             for i in range(62)]
         self.plan = release.make_plan(self.request, self.policy)
         self.assertEqual(len(self.plan['files']), 62)
+        return original
+
+    def test_62_file_signed_apply_and_rollback_restores_every_preimage(self):
+        from unittest.mock import patch
+        original = self.setup_62_file_transaction()
         with patch.object(release, 'php_lint', return_value=None):
             result = self.authorized_apply()
         self.assertEqual(result['state'], 'APPLIED_VERIFIED', result)
@@ -246,6 +251,37 @@ class CodeReleaseTests(unittest.TestCase):
         restored = release.rollback_release(self.plan, self.policy, rollback,
                                             self.receipts, runtime_check=lambda p, c: None)
         self.assertEqual(restored['state'], 'ROLLBACK_VERIFIED', restored)
+        for target, before in original.items():
+            self.assertEqual((self.site / target).read_bytes(), before)
+
+    def test_62_file_interrupted_apply_requires_signed_recovery(self):
+        from unittest.mock import patch
+        original = self.setup_62_file_transaction()
+        real_write = release.atomic_write
+        written = []
+        def interrupted_write(path, data, mode=0o644, **kwargs):
+            result = real_write(path, data, mode, **kwargs)
+            if path.parent == self.site / 'wp-content/mu-plugins':
+                written.append(path)
+                if len(written) == 31:
+                    raise KeyboardInterrupt('simulated worker crash mid-bulk-apply')
+            return result
+        with patch.object(release, 'atomic_write', side_effect=interrupted_write), \
+             patch.object(release, 'php_lint', return_value=None):
+            with self.assertRaisesRegex(KeyboardInterrupt, 'mid-bulk-apply'):
+                self.authorized_apply()
+        self.assertEqual(len(written), 31)
+        self.assertEqual(len(release.open_apply_intents(self.plan, self.receipts)), 1)
+        with self.assertRaisesRegex(release.Denied, 'GRANT_ALREADY_USED'):
+            self.authorized_apply()
+        new_grant = self.signed_grant_with_nonce('apply', 'bulk_62_new_apply_nonce_2026')
+        with self.assertRaisesRegex(release.Denied, 'UNRESOLVED_APPLY_INTENT'):
+            self.authorized_apply(grant=new_grant)
+        rollback = self.signed_grant_with_nonce('rollback', 'bulk_62_recovery_nonce_2026')
+        restored = release.rollback_release(self.plan, self.policy, rollback,
+                                            self.receipts, runtime_check=lambda p, c: None)
+        self.assertEqual(restored['state'], 'RECOVERY_ROLLBACK_VERIFIED', restored)
+        self.assertEqual(release.open_apply_intents(self.plan, self.receipts), [])
         for target, before in original.items():
             self.assertEqual((self.site / target).read_bytes(), before)
 
