@@ -8,6 +8,14 @@
 defined('ABSPATH')||exit;
 // Read-only company capability inventory; never a booking/payment grant.
 require_once __DIR__.'/modules/presentation/company-runtime-capability-contract-v1.php';
+// Commercial qualification and decisions are owned by MAD4B Commerce.
+add_action('plugins_loaded', static function (): void {
+    if (MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
+    foreach (['company-source-semantic-map-v1.php','company-commercial-automation-v1.php','company-commercial-admin-rest-v1.php','company-commercial-ability-v1.php'] as $file) {
+        require_once __DIR__.'/modules/compat/'.$file;
+    }
+}, 10);
+
 // Native plugin lane: preserve the original early MU owner if present.
 // All regular plugins are available at plugins_loaded, before the later
 // presentation and pricing fallback callbacks. No mode is selected here.
