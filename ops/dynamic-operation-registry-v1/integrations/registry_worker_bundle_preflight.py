@@ -23,25 +23,38 @@ def preflight(base=BASE):
     if base.is_symlink() or not base.is_dir():raise RuntimeError('REGISTRY_BUNDLE_DIRECTORY_INVALID')
     inventory={}
     contents={}
-    for name in (WORKER,*HELPERS,*DEPENDENCIES,GUARD):
-        path=base/name
-        try:
-            fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        directory_fd=os.open(base,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    except OSError as exc:
+        raise RuntimeError('REGISTRY_BUNDLE_DIRECTORY_INVALID') from exc
+    try:
+        directory=os.fstat(directory_fd)
+        named=base.lstat()
+        if (directory.st_dev,directory.st_ino)!=(named.st_dev,named.st_ino):
+            raise RuntimeError('REGISTRY_BUNDLE_DIRECTORY_CHANGED')
+        for name in (WORKER,*HELPERS,*DEPENDENCIES,GUARD):
             try:
-                pinned=os.fstat(fd)
-                named=path.lstat()
-                if (not stat.S_ISREG(pinned.st_mode) or pinned.st_nlink!=1
-                    or (pinned.st_dev,pinned.st_ino)!=(named.st_dev,named.st_ino)):
-                    raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name)
-                with os.fdopen(os.dup(fd),'rb') as stream:
-                    data=stream.read()
-            finally:
-                os.close(fd)
-        except OSError as exc:
-            raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name) from exc
-        ast.parse(data,filename=name)
-        contents[name]=data
-        inventory[name]=hashlib.sha256(data).hexdigest()
+                fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=directory_fd)
+                try:
+                    pinned=os.fstat(fd)
+                    named=os.stat(name,dir_fd=directory_fd,follow_symlinks=False)
+                    if (not stat.S_ISREG(pinned.st_mode) or pinned.st_nlink!=1
+                        or (pinned.st_dev,pinned.st_ino)!=(named.st_dev,named.st_ino)):
+                        raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name)
+                    with os.fdopen(os.dup(fd),'rb') as stream:
+                        data=stream.read()
+                finally:
+                    os.close(fd)
+            except OSError as exc:
+                raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name) from exc
+            ast.parse(data,filename=name)
+            contents[name]=data
+            inventory[name]=hashlib.sha256(data).hexdigest()
+        named=base.lstat()
+        if (directory.st_dev,directory.st_ino)!=(named.st_dev,named.st_ino):
+            raise RuntimeError('REGISTRY_BUNDLE_DIRECTORY_CHANGED')
+    finally:
+        os.close(directory_fd)
     source=contents[WORKER].decode('utf-8')
     for name in HELPERS:
         if source.count("'"+name+"'")!=1:

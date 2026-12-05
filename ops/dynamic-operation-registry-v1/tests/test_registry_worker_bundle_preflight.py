@@ -37,14 +37,32 @@ class RegistryWorkerBundlePreflightTests(unittest.TestCase):
             original=os.open
             swapped=[False]
             def swap(path,*args,**kwargs):
-                if Path(path)==target/m.HELPERS[0] and not swapped[0]:
+                if path==m.HELPERS[0] and kwargs.get('dir_fd') is not None and not swapped[0]:
                     swapped[0]=True
-                    path=Path(path)
-                    path.rename(target/'original')
-                    path.symlink_to(target/'original')
+                    victim=target/m.HELPERS[0]
+                    victim.rename(target/'original')
+                    victim.symlink_to(target/'original')
                 return original(path,*args,**kwargs)
             with patch.object(m.os,'open',side_effect=swap):
                 with self.assertRaisesRegex(RuntimeError,'FILE_MISSING_OR_LINKED'):
+                    m.preflight(target)
+
+    def test_preflight_rejects_directory_namespace_replacement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent=Path(temp);target=parent/'source';target.mkdir()
+            for name in (m.WORKER,*m.HELPERS,*m.DEPENDENCIES,m.GUARD):
+                shutil.copy2(BASE/name,target/name)
+            real_open=os.open
+            swapped=[False]
+            def replace(path,*args,**kwargs):
+                fd=real_open(path,*args,**kwargs)
+                if Path(path)==target and not swapped[0]:
+                    swapped[0]=True
+                    target.rename(parent/'old-source')
+                    target.mkdir()
+                return fd
+            with patch.object(m.os,'open',side_effect=replace):
+                with self.assertRaisesRegex(RuntimeError,'DIRECTORY_CHANGED'):
                     m.preflight(target)
 
     def test_missing_helper_denied(self):
