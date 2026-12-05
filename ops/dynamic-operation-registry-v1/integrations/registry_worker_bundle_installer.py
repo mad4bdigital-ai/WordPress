@@ -69,15 +69,25 @@ def _installation_fence(parent):
         os.close(fd)
 
 def _trust_key_ready(path):
+    """Match the exchange verifier: pinned raw 32-byte Ed25519 key, no links."""
     path=Path(path)
-    if path.is_symlink() or not path.is_file():return False
-    info=path.stat()
-    if info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode):return False
     try:
-        data=path.read_bytes().strip()
-    except OSError:return False
-    # Ed25519 public key may be stored as raw 32 bytes or lowercase hex.
-    return len(data)==32 or (len(data)==64 and all(c in b'0123456789abcdef' for c in data))
+        parent=path.parent.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:
+            return False
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            info=os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022 or info.st_nlink!=1:
+                return False
+            data=os.read(fd,33)
+            named=path.lstat()
+            if (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino):return False
+            return len(data)==32
+        finally:
+            os.close(fd)
+    except (OSError,ValueError):
+        return False
 
 def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_KEY):
     """Read-only original-worker path qualification; never installs or starts worker."""

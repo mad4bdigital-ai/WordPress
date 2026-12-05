@@ -141,3 +141,16 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             key.chmod(0o600)
             (root/'link').symlink_to(key)
             self.assertFalse(m._trust_key_ready(root/'link'))
+
+    def test_trust_key_rejects_hex_and_wrong_length(self):
+        with tempfile.TemporaryDirectory() as td:
+            key=Path(td)/'key';key.write_bytes(b'a'*64);key.chmod(0o600)
+            self.assertFalse(m._trust_key_ready(key))
+            key.write_bytes(b'a'*33)
+            self.assertFalse(m._trust_key_ready(key))
+
+    def test_trust_key_rejects_hardlinked_key(self):
+        with tempfile.TemporaryDirectory() as td:
+            key=Path(td)/'key';key.write_bytes(b'a'*32);key.chmod(0o600)
+            (Path(td)/'linked').hardlink_to(key)
+            self.assertFalse(m._trust_key_ready(key))
