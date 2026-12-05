@@ -40,6 +40,12 @@ def _publish_no_replace(stage,destination):
         raise InstallDenied('BUNDLE_ATOMIC_NOREPLACE_FAILED:'+str(code))
 
 
+def _sync_directory(path):
+    """Persist directory entries after publication; never silently ignore errors."""
+    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
 def _trusted_directory(path):
     if path.is_symlink() or not path.is_dir():raise InstallDenied('BUNDLE_PARENT_NOT_DIRECTORY')
     info=path.stat()
@@ -164,12 +170,14 @@ def _install_locked(source,destination,parent,expected):
                 out.write(data);out.flush();os.fsync(out.fileno())
         if not _matches_snapshot(stage,expected):
             raise InstallDenied('BUNDLE_STAGE_INTEGRITY_FAILED')
+        _sync_directory(stage)
         stage_inode=stage.stat().st_ino
         # Refuse a concurrent publisher creating the destination after precheck.
         if destination.exists() or destination.is_symlink():
             raise InstallDenied('BUNDLE_TARGET_APPEARED_DURING_STAGE')
         _publish_no_replace(stage,destination)
         stage=None
+        _sync_directory(parent)
         installed_inode=stage_inode
         if not _matches_snapshot(destination,expected):
             if destination.is_dir() and not destination.is_symlink() and destination.stat().st_ino==installed_inode:
@@ -179,9 +187,11 @@ def _install_locked(source,destination,parent,expected):
                 # inode, not just the path before rename: a foreign publisher
                 # may have replaced the destination between those operations.
                 _publish_no_replace(destination,rollback)
+                _sync_directory(parent)
                 if rollback.stat().st_ino!=installed_inode:
                     raise InstallDenied('BUNDLE_ROLLBACK_FOREIGN_INODE_QUARANTINED')
                 shutil.rmtree(rollback)
+                _sync_directory(parent)
             raise InstallDenied('BUNDLE_POST_INSTALL_MISMATCH')
         return {'state':'INSTALLED','ready':True,'helper_files':len(FILES)}
     finally:

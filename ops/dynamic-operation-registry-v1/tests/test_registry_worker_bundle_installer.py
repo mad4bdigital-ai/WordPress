@@ -238,3 +238,26 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             with patch.object(m.os,'stat',side_effect=swapped):
                 with self.assertRaisesRegex(m.InstallDenied,'LOCK_NAMESPACE_CHANGED'):
                     with m._installation_fence(parent):pass
+
+    def test_install_syncs_stage_before_publish_and_parent_after(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td);target=parent/'integrations';events=[]
+            publish=m._publish_no_replace
+            sync=m._sync_directory
+            def recording_publish(stage,dest):
+                events.append('publish');return publish(stage,dest)
+            def recording_sync(path):
+                events.append('parent' if Path(path)==parent else 'stage')
+                return sync(path)
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m,'_publish_no_replace',side_effect=recording_publish),patch.object(m,'_sync_directory',side_effect=recording_sync):
+                self.assertEqual(m.install(BASE,target)['state'],'INSTALLED')
+            self.assertEqual(events,['stage','publish','parent'])
+
+    def test_stage_directory_sync_failure_never_publishes(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td);target=parent/'integrations'
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m,'_sync_directory',side_effect=OSError('sync denied')):
+                with self.assertRaisesRegex(OSError,'sync denied'):
+                    m.install(BASE,target)
+            self.assertFalse(target.exists())
+            self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))
