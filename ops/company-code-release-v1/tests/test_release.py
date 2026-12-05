@@ -831,6 +831,39 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_exclusive_backup_survives_process_exit_after_publication(self):
+        # A separate interpreter exits without unwinding atomic_write's finally.
+        # The published backup must remain usable on the next invocation.
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.fsync_parent_directory
+        marker = self.receipts / 'child-exited-after-publish'
+        pid = os.fork()
+        if pid == 0:
+            try:
+                def terminate_on_first_directory_sync(target):
+                    if path.exists():
+                        marker.write_text('published')
+                        os._exit(73)
+                    return original(target)
+                with patch.object(release, 'fsync_parent_directory',
+                                  side_effect=terminate_on_first_directory_sync):
+                    release.prepare_backup(self.plan, self.policy, self.receipts,
+                                           runtime_check=lambda p, c: None)
+            except BaseException:
+                os._exit(74)
+            os._exit(75)
+        _, status = os.waitpid(pid, 0)
+        self.assertTrue(os.WIFEXITED(status))
+        self.assertEqual(os.WEXITSTATUS(status), 73)
+        self.assertEqual(marker.read_text(), 'published')
+        self.assertTrue(path.exists())
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+
     def test_exclusive_backup_retries_after_file_sync_failure(self):
         from unittest.mock import patch
         path = release.backup_path(self.receipts, self.plan)
