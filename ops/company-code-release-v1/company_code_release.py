@@ -1675,12 +1675,20 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
     """
     fail_if(os.geteuid() != 0, "DIRECT_HOST_ROOT_REQUIRED")
     assert_pinned_receipt_directory(policy, receipt_dir)
-    confirm_plan(plan, policy, expect_preimage=True)
-    runtime_check(plan, policy)
-    fail_if(bool(open_apply_intents(plan, receipt_dir)), "UNRESOLVED_APPLY_INTENT")
-    fail_if(bool(open_rollback_intents(plan, receipt_dir)), "UNRESOLVED_ROLLBACK_INTENT")
-    fail_if(bool(overlapping_unresolved_transactions(plan, receipt_dir)),
-            "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
+    # Share the exact transaction lock used by Apply and Rollback. Without it,
+    # a preflight can report a clean plan during another writer's mutation.
+    lock = receipt_dir / ".company-code-release.lock"
+    with open(lock, "a+") as lockfile:
+        try:
+            fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Denied("DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY") from exc
+        confirm_plan(plan, policy, expect_preimage=True)
+        runtime_check(plan, policy)
+        fail_if(bool(open_apply_intents(plan, receipt_dir)), "UNRESOLVED_APPLY_INTENT")
+        fail_if(bool(open_rollback_intents(plan, receipt_dir)), "UNRESOLVED_ROLLBACK_INTENT")
+        fail_if(bool(overlapping_unresolved_transactions(plan, receipt_dir)),
+                "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
     return {"contract": "mad4b.company-code-release.direct-host-preflight.v1",
             "state": "PRECHECK_PASS", "plan_sha256": plan["plan_sha256"],
             "operation_authorized": False, "production_mutated": False,
