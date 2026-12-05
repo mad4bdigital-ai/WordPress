@@ -10,6 +10,7 @@ import importlib.util
 import json
 from pathlib import Path
 import stat
+import os
 
 BASE=Path(__file__).resolve().parent
 NAMES=('index.json','registry.py','admission.py','worker_adapter.py')
@@ -32,16 +33,30 @@ def issue(candidate,enrolled,private_key,plan_store):
     spec.loader.exec_module(loader)
     with loader.RegistrySession(candidate) as (index,digest_table,_):
         digests=digest_table(index,Path(plan_store))
-        if not isinstance(digests,dict):
+        if not isinstance(digests,dict) or not all(
+            isinstance(key,str) and isinstance(value,str)
+            for key,value in digests.items()
+        ):
             raise RuntimeError('REGISTRY_QUALIFIER_DISCOVERY_INVALID')
     current=json.loads((enrolled/'index.json').read_bytes())
     staged=json.loads((candidate/'index.json').read_bytes())
     if current!=staged:
         raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
+    # The qualifier must not sign a generation that changed after discovery.
+    # A publisher independently rechecks the same hashes under its swap fence.
     receipt={'contract':'mad4b.registry.candidate.v1',
              'candidate_path':str(candidate),
              'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in NAMES},
              'enrolled_index_sha256':hashlib.sha256((enrolled/'index.json').read_bytes()).hexdigest()}
+    # The index and all component files are read again before signing.
+    for name in NAMES:
+        info=(candidate/name).lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
+        if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
+            raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
+    if hashlib.sha256((enrolled/'index.json').read_bytes()).hexdigest()!=receipt['enrolled_index_sha256']:
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
     canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
     receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
     return receipt
