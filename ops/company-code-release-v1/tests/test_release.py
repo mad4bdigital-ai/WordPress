@@ -300,6 +300,15 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'SYMLINK_PATH_DENIED'):
             release.safe_regular(link)
 
+    def test_journal_capacity_preflight_rejects_before_backup(self):
+        from unittest.mock import patch
+        with patch.object(release, 'RELEASE_JOURNAL_MAX_BYTES', 2048):
+            with self.assertRaisesRegex(release.Denied, 'RELEASE_JOURNAL_CAPACITY_EXCEEDED'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+        self.assertFalse(list(self.receipts.glob('*.intent.json')))
+
     def test_intent_writer_rejects_unreadable_journal(self):
         from unittest.mock import patch
         path = self.receipts / 'oversized.intent.json'

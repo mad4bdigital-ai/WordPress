@@ -1416,6 +1416,17 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
 RELEASE_JOURNAL_MAX_BYTES = 2_000_000
 
 
+def preflight_release_journal_capacity(plan: dict) -> None:
+    """Reject unjournalable releases before creating durable backup evidence.
+
+    Allow 2048 bytes for identity, hashes, nonce and timestamps in addition
+    to the exact serialized target list. The final writer still checks bytes.
+    """
+    targets = [row["target"] for row in plan["files"]]
+    fail_if(len(canonical(targets)) + 2048 > RELEASE_JOURNAL_MAX_BYTES,
+            "RELEASE_JOURNAL_CAPACITY_EXCEEDED")
+
+
 def persist_release_intent(path: Path, intent: dict) -> None:
     """Never persist a journal that the recovery scanner cannot read."""
     blob = canonical(intent) + b"\n"
@@ -1703,6 +1714,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                 "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
         confirm_plan(plan, policy, expect_preimage=True)
         runtime_check(plan, policy)
+        preflight_release_journal_capacity(plan)
         prepared = prepare_backup(plan, policy, receipt_dir,
                                   runtime_check=runtime_check)
         backup = load_backup(plan, receipt_dir)
