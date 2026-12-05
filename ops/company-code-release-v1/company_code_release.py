@@ -166,6 +166,32 @@ def safe_regular(path: Path, *, max_size: int = 4_000_000) -> bytes:
         os.close(fd)
 
 
+def digest_regular_stream(path: Path, *, max_size: int) -> tuple[str, int]:
+    """Hash a bounded regular file without materializing its full contents."""
+    no_link(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        opened = os.fstat(fd)
+        fail_if(not stat.S_ISREG(opened.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(opened.st_size > max_size, "FILE_SIZE_LIMIT")
+        h = hashlib.sha256()
+        total = 0
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            while True:
+                chunk = stream.read(min(1_048_576, max_size - total + 1))
+                if not chunk:
+                    break
+                total += len(chunk)
+                fail_if(total > max_size, "FILE_SIZE_LIMIT")
+                h.update(chunk)
+        return h.hexdigest(), total
+    finally:
+        os.close(fd)
+
+
 def trusted_config(path: Path) -> dict:
     # The running executor can only read this fixed policy file.
     fail_if(path.resolve() != POLICY_PATH, "POLICY_LOCATION_NOT_PINNED")
@@ -1348,7 +1374,9 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
             "BACKUP_DISK_SPACE_INSUFFICIENT")
     path = backup_path(receipt_dir, plan)
     if path.exists():
-        fail_if(safe_regular(path, max_size=100_000_000) != blob,
+        stored_sha, stored_size = digest_regular_stream(
+            path, max_size=BACKUP_MAX_BYTES)
+        fail_if(stored_size != len(blob) or stored_sha != digest(blob),
                 "PREPARED_BACKUP_MISMATCH")
     else:
         atomic_write(path, blob, 0o600)

@@ -411,6 +411,20 @@ class CodeReleaseTests(unittest.TestCase):
                                transaction_nonce='large_restore_fixture')
         self.assertEqual(self.target.read_bytes(), before)
 
+    def test_streaming_backup_digest_rejects_symlink_and_growth(self):
+        from unittest.mock import patch
+        blob = b'Z' * (4_000_000 + 1)
+        target = self.receipts / 'large-backup.fixture'
+        target.write_bytes(blob)
+        self.assertEqual(release.digest_regular_stream(target, max_size=len(blob)),
+                         (release.digest(blob), len(blob)))
+        with self.assertRaisesRegex(release.Denied, 'FILE_SIZE_LIMIT'):
+            release.digest_regular_stream(target, max_size=len(blob) - 1)
+        link = self.receipts / 'linked-backup.fixture'
+        link.symlink_to(target)
+        with self.assertRaises(release.Denied):
+            release.digest_regular_stream(link, max_size=len(blob))
+
     def test_backup_capacity_rejected_before_receipt_or_target_mutation(self):
         from unittest.mock import patch
         with patch.object(release, 'BACKUP_MAX_BYTES', 1024):
