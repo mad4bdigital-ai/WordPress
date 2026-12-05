@@ -1760,6 +1760,9 @@ def verify_direct_host_authority(plan: dict, policy: dict, action: str) -> dict:
             policy["targets"][target_key].get("site_uuid") != plan.get("site_uuid") or
             policy["targets"][target_key].get("root") != plan.get("target_root"),
             "DIRECT_HOST_REGISTRY_BINDING_MISMATCH")
+    # Policy scope is necessary but never sufficient: bind the authority
+    # observation to the immutable Git plan and current target CAS state.
+    confirm_plan(plan, policy, expect_preimage=(action == "apply"))
     return {"contract": "mad4b.company-code-release.direct-authority.v1",
             "state": "HOST_POLICY_SCOPE_VERIFIED", "action": action,
             "plan_sha256": plan["plan_sha256"],

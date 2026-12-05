@@ -2345,6 +2345,19 @@ class CodeReleaseTests(unittest.TestCase):
                 release.verify_direct_host_authority(self.plan, self.policy, "apply")
         self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
+    def test_direct_host_authority_rejects_drift_even_with_explicit_scope(self):
+        from unittest.mock import patch
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        self.target.write_text("<?php echo 'FOREIGN';\n")
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "TARGET_CONTENT_DRIFT"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
+        self.assertEqual(self.target.read_text(), "<?php echo 'FOREIGN';\n")
+
     def test_direct_host_authority_denies_nonroot(self):
         from unittest.mock import patch
         with patch.object(release.os, "geteuid", return_value=1000):
