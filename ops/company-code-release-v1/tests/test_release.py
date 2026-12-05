@@ -1129,6 +1129,37 @@ class CodeReleaseTests(unittest.TestCase):
                 max_size=len(payload)))
         self.assertEqual(base64.b64decode(encoded, validate=True), payload)
 
+    def test_streaming_backup_encoder_rejects_permission_drift(self):
+        from unittest.mock import patch
+        target = self.receipts / 'streaming-source-chmod'
+        payload = b'verified source bytes' * 100
+        target.write_bytes(payload)
+        target.chmod(0o600)
+        real_fdopen = os.fdopen
+        class ChmodReader:
+            def __init__(self, source):
+                self.source = source
+                self.changed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                chunk = self.source.read(count)
+                if not self.changed:
+                    self.changed = True
+                    target.chmod(0o640)
+                return chunk
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return ChmodReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied, 'PREPARE_PREIMAGE_CHANGED'):
+                b''.join(release.iter_regular_base64_chunks(
+                    target, expected_sha256=release.digest(payload),
+                    max_size=len(payload)))
+
     def test_streaming_backup_encoder_rejects_source_unlink_during_read(self):
         from unittest.mock import patch
         target = self.receipts / 'streaming-source-unlink'

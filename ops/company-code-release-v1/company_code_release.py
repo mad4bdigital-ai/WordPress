@@ -1412,12 +1412,16 @@ def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
         except FileNotFoundError as exc:
             raise Denied("PREPARE_PREIMAGE_CHANGED") from exc
         fail_if(total != metadata.st_size or
-                (current.st_dev, current.st_ino) !=
-                (metadata.st_dev, metadata.st_ino) or
+                (current.st_dev, current.st_ino, current.st_mode,
+                 current.st_uid, current.st_gid) !=
+                (metadata.st_dev, metadata.st_ino, metadata.st_mode,
+                 metadata.st_uid, metadata.st_gid) or
                 (final_meta.st_dev, final_meta.st_ino, final_meta.st_size,
-                 final_meta.st_mtime_ns, final_meta.st_ctime_ns) !=
+                 final_meta.st_mtime_ns, final_meta.st_ctime_ns,
+                 final_meta.st_mode, final_meta.st_uid, final_meta.st_gid) !=
                 (metadata.st_dev, metadata.st_ino, metadata.st_size,
-                 metadata.st_mtime_ns, metadata.st_ctime_ns) or
+                 metadata.st_mtime_ns, metadata.st_ctime_ns,
+                 metadata.st_mode, metadata.st_uid, metadata.st_gid) or
                 hasher.hexdigest() != expected_sha256,
                 "PREPARE_PREIMAGE_CHANGED")
     finally:
