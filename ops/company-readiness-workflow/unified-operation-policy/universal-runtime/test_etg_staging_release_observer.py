@@ -51,4 +51,32 @@ class TestEtgReleaseObserver(unittest.TestCase):
         self.assertEqual(r["transport"]["state"],"retry")
         self.assertNotEqual(r["package"]["state"],"verified")
 
+
+    def test_observer_does_not_depend_on_optional_preflight_module(self):
+        plan=m.candidate_check()
+        calls={"status":IDENTITY,"package verify":{"verified":True,
+            "runtime":{"runtime_manifest_match":True,"stale":False,
+                       "source_commit_sha":plan["source_commit_sha"],
+                       "package_manifest_digest":plan["manifest_digest"]}}}
+        result=m.inspect(SCOPE,read=calls.get,edge=lambda:(401,b""))
+        evidence=result["operation_admission"]["evidence"]
+        self.assertEqual(result["operation_admission"]["state"],"blocked_authority")
+        self.assertFalse(evidence["independent_repository_verified"])
+        self.assertFalse(evidence["native_operation_authorized"])
+        self.assertFalse(evidence["execution_performed"])
+
+
+    def test_missing_runtime_manifest_is_blocked_dependency(self):
+        plan=m.candidate_check()
+        calls={"status":IDENTITY,"package verify":{"verified":False,
+            "runtime":{"manifest_present":False,"manifest_valid":False,
+                       "runtime_manifest_match":False,"stale":True,
+                       "version":"0.4.130","provenance_mismatch":["manifest_missing"],
+                       "source_commit_sha":"","package_manifest_digest":""}}}
+        result=m.inspect(SCOPE,read=calls.get,edge=lambda:(401,b""))
+        self.assertEqual(result["package"]["state"],"blocked_dependency")
+        self.assertEqual(result["package"]["reason"],"installed_release_manifest_missing_or_invalid")
+        self.assertEqual(result["package"]["evidence"]["runtime_version"],"0.4.130")
+        self.assertFalse(result["package"]["evidence"]["release_apply_authorized"])
+
 if __name__=="__main__":unittest.main()

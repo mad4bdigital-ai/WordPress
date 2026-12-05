@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from release_source_qualification import qualify_git_paths
 
 VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\s*$")
 RAW_VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*(\S+)\s*$")
@@ -141,9 +142,21 @@ def release_file_plan(base, head, slug, old, current, target, main, read_current
             changes.append((path,revised))
     return changes
 
+def qualify_python_sources(base, head, slugs):
+    """Qualify exact changed Python blobs without executing project code."""
+    if not slugs:
+        return qualify_git_paths(Path.cwd(), head, [])
+    changed = git("diff", "--name-only", "--diff-filter=ACMRT", base, head,
+                  "--", *(str(ROOT / slug) for slug in slugs)).splitlines()
+    return qualify_git_paths(Path.cwd(), head, changed)
+
 def assess(base, head):
     rows, failures, legacy = [], [], []
-    for slug in changed_plugins(base, head):
+    slugs = changed_plugins(base, head)
+    source_qualification = qualify_python_sources(base, head, slugs)
+    if source_qualification.get("state") != "PASS":
+        failures.append("changed plugin Python source qualification: " + source_qualification.get("reason", "not passed"))
+    for slug in slugs:
         directory = str(ROOT / slug)
         old, _ = version(base, directory)
         new, main = version(head, directory)
@@ -158,7 +171,9 @@ def assess(base, head):
         elif old and (historical_parts(old) is None or historical_parts(new) <= historical_parts(old)):
             failures.append(f"{slug}: version must increase ({old} -> {new})")
         rows.append({"slug": slug, "previous": old, "version": new, "main_file": main})
-    return {"schema_version": 1, "base": base, "head": head, "plugins": rows, "legacy_compatibility": legacy, "failures": failures, "passed": not failures}
+    return {"schema_version": 1, "base": base, "head": head, "plugins": rows,
+            "legacy_compatibility": legacy, "source_qualification": source_qualification,
+            "failures": failures, "passed": not failures}
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--base", required=True)

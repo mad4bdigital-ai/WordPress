@@ -133,27 +133,17 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
         return out
     out["identity"] = row("verified","exact_etg_staging_profile_verified",
                           {"site_uuid":UUID,"read_only":True})
-    # Display unresolved prerequisites from the exact release contract.
-    # An unsigned plan or local Git snapshot NEVER becomes a native grant.
-    from control_plane_release_preflight import preflight
-    review = preflight(
-        plan,
-        {"site_uuid":profile.get("site_uuid"),
-         "canonical_origin":profile.get("canonical_origin"),
-         "environment":profile.get("environment"),
-         "origin_match":profile.get("origin_match"),
-         "deployment_binding_match":profile.get("deployment_binding_match")},
-        {"source_commit_sha":plan["source_commit_sha"],
-         "archive_sha256":plan.get("candidate_archive_sha256"),
-         "manifest_digest":plan.get("manifest_digest"),
-         "independent_repository_verified":False,
-         "git_source_registered":False,
-         "local_snapshot_only":True},
-        {}, {})
+    # Keep the observer independent from optional preflight packages. The
+    # registered read lane can report source identity, but it cannot create
+    # repository trust, a native grant, or release-apply authority.
     out["operation_admission"] = row(
         "blocked_authority", "exact_release_apply_not_authorized",
-        {"preflight_contract":review["contract"],
-         "preflight_blockers":review["blockers"],
+        {"site_identity_verified":True,
+         "candidate_source_commit_sha":plan["source_commit_sha"],
+         "candidate_manifest_digest":plan["manifest_digest"],
+         "independent_repository_verified":False,
+         "git_source_registered":False,
+         "local_snapshot_only":True,
          "native_operation_authorized":False,
          "execution_performed":False})
     http_code, http_body=edge()
@@ -178,6 +168,10 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
               "observed_source":runtime.get("source_commit_sha"),
               "candidate_digest":plan["manifest_digest"],
               "observed_digest":runtime.get("package_manifest_digest"),
+              "runtime_version":runtime.get("version"),
+              "manifest_present":runtime.get("manifest_present"),
+              "manifest_valid":runtime.get("manifest_valid"),
+              "provenance_mismatch":runtime.get("provenance_mismatch",[]),
               "runtime_manifest_match":runtime.get("runtime_manifest_match"),
               "stale":runtime.get("stale"), "release_apply_authorized":False}
     if (package.get("verified") is True
@@ -187,6 +181,8 @@ def inspect(scope, read=wpcli_read, edge=mcp_edge_read):
         and runtime.get("package_manifest_digest")==plan["manifest_digest"]):
         out["package"] = row("verified","exact_runtime_matches_local_candidate_not_commercial_approval",evidence)
         out["workflow"] = row("blocked_authority","authenticated_mcp_and_release_receipt_unverified")
+    elif runtime.get("manifest_present") is False or runtime.get("manifest_valid") is False:
+        out["package"]=row("blocked_dependency","installed_release_manifest_missing_or_invalid",evidence)
     elif runtime.get("manifest_valid") is True and runtime.get("runtime_manifest_match") is False:
         out["package"]=row("blocked_dependency","installed_files_differ_from_declared_release",evidence)
     else:

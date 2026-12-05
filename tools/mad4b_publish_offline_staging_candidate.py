@@ -17,6 +17,8 @@ import re
 import subprocess
 import sys
 import time
+import zipfile
+from release_source_qualification import qualify_zip_path
 from urllib.parse import urlparse
 
 REPO = "mad4bdigital-ai/WordPress"
@@ -38,6 +40,14 @@ def sha(path: Path) -> str:
         for block in iter(lambda: reader.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def qualify_archive_python_sources(path: Path) -> dict:
+    """Use the shared bounded, non-executing release source qualifier."""
+    result = qualify_zip_path(path)
+    if result.get("state") != "PASS":
+        fail("Python source qualification failed: " + str(result.get("reason", "unknown")))
+    return result
 
 
 def read_json(path: Path) -> dict:
@@ -99,6 +109,7 @@ def main() -> None:
     if receipt.get("source_commit_sha") != source:
         fail("Canonical package receipt does not match exact reviewed PR SHA.")
     ziphash = sha(args.zip)
+    source_qualification = qualify_archive_python_sources(args.zip)
     if (receipt.get("archive_sha256") != ziphash or
             receipt.get("archive_bytes") != zipsize or
             receipt.get("archive_compression") != "stored"):
@@ -135,6 +146,8 @@ def main() -> None:
         size_bytes=zipsize, site_uuid=args.site_uuid, site_origin=origin,
         environment="staging", issued_at=issued, expires_at=issued + 86400,
         evidence_bundle_sha256=evidencehash, test_gates={k: "PASS" for k in GATES},
+        source_qualification=source_qualification,
+        source_qualification_sha256=hashlib.sha256(json.dumps(source_qualification, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         owner_reviewed=True,
     )
     raw = json.dumps(claims, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

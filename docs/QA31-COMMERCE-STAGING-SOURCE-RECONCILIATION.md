@@ -56,3 +56,27 @@ Its 679 PHP files passed syntax checks, not behavioral or live-site certificatio
 The evidence is deliberately non-authorizing and contains no source bodies,
 SMTP credentials, user data or company database records. The live site,
 Production, and `master` remain unchanged during reconciliation review.
+
+## Live readback update — 2026-12-05
+
+The earlier RC118 runtime statement above is a historical observation, not the current live state. A fresh read-only readback against the exact ETG Staging site UUID now reports **Control Plane 0.4.130**, with `manifest_present=false`, `manifest_valid=false`, empty runtime source SHA and package-manifest digest, `runtime_manifest_match=false`, and `stale=true`. The registered SSH/WP-CLI transport and exact site identity both verified. The MCP edge returned HTTP 401, so no authenticated MCP session was claimed. No remote write or release apply occurred.
+
+A SHA-256 inventory of the live plugin directory contains 2,307 regular files and no symlinks. Compared with the locally retained 0.4.130 reference package (`882499a`, 1,045 manifest files), 1,043 files match exactly; the main loader differs and `includes/mad4b-destination-taxonomy-query-fix.php` is absent. The main-loader difference is specifically the removal of the `require_once` for that file. The remaining 1,263 remote-only files are all under `tests/`, outside the reference package manifest. This is source drift, not a certified package identity.
+
+The RC118 candidate held locally is a separate snapshot: source `ab3298c2...`, manifest digest `c2cf66a0...`, 890 manifest files. Its source SHA does not equal the historical QA31 Staging build SHA `0e83ec7...`; the candidate remains local-snapshot-only with no independent repository verification or Git source registration. It must not be described as the installed runtime or as the original RC118 build.
+
+### QA31 gate correction — pinned evidence versus moving HEAD
+
+The 97 historical source records were all verified against their exact pinned GitHub baseline commit `86f0b4f4...`: 48 divergent, 46 Staging-only and 3 GitHub-only. The former gate incorrectly compared that historical evidence against the moving current checkout (`a54a268b`, version `0.4.131`), making later source evolution appear as 70 unexplained historical mismatches. The gate now validates the evidence against the exact pinned Git commit and reports current-HEAD drift separately. Current result: 97 source decisions remain pending, zero evidence-integrity surprises, three reviewed CI-only successors, 94 paths differ from the historical baseline in the current HEAD, including 70 unreviewed current-HEAD changes. Version parity remains false (`0.4.0-rc.104` baseline versus historical `0.4.0-rc.118` Staging evidence).
+
+The non-authorizing live readback is recorded in `governance/release-parity/qa31-live-etg-staging-readback.json`. The gate remains blocked until the live installed package identity is reconstructed from an independently verifiable source/artifact and the 97 historical decisions are reconciled against the correct target build. No historical ledger was overwritten, and no release, Staging or Production mutation was authorized.
+
+The 0.4.130 reference itself was independently checked against Git commit `882499a14f95ce6e1499d7db9c5a7bfcf62a079e`: all **1,045/1,045** package manifest entries resolve to exact Git blobs, with zero missing or differing blobs. This establishes the reference package's source identity. It does not repair the live installation's missing manifest or the two coordinated runtime removals.
+
+The verified 0.4.130 source commit is present in the local Git object database but is **not an ancestor** of the selected current HEAD `a54a268b` (0.4.131). A direct plugin-tree comparison reports 66 changed paths. The exact 0.4.130 package-to-commit match therefore proves that reference artifact's own source identity, not a continuous ancestry or automatic upgrade path to the selected HEAD.
+
+### Alignment to the current PR #1113 head
+
+The source-qualification changes were carried onto the actual PR #1113 head `102671b73f3504eabbf0eb103a266b2223630379` (`integration/unified-closure-1107-20261202`), rather than remaining on the earlier detached inspection checkout. The current head declares Control Plane `0.4.144`. Re-running the pinned-baseline gate on this exact PR head preserves the same historical result: 97 pending, zero unexpected evidence records, three reviewed CI-only successors, 94 post-baseline path changes and 70 unreviewed current-head changes. Strict mode exits 4, correctly keeping release qualification blocked.
+
+The PR head advanced during this work and was refreshed before final qualification. All changes were reapplied to the latest branch head `723a2c31521601bdab3e237378cd48086d1b6e19`; the complete targeted suite was rerun there. The head remains `0.4.144`, and the pinned QA31 verdict remains 97 pending / 0 unexpected / 3 reviewed successors / 94 post-baseline drift / 70 unreviewed drift. The live ETG readback remains `0.4.130` with no valid manifest. No remote deployment action was performed.

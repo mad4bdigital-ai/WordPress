@@ -28,10 +28,10 @@ class PluginReleaseGateTests(unittest.TestCase):
         with patch.object(module, "git", return_value="wp-content/plugins/one/main.php\nwp-content/plugins/two/inc/a.php\nwp-content/plugins/archive.zip"):
             self.assertEqual(module.changed_plugins("base", "head"), ["one", "two"])
     def test_reject_same_version(self):
-        with patch.object(module, "legacy_compatibility", return_value=None), patch.object(module, "changed_plugins", return_value=["demo"]), patch.object(module, "version", side_effect=[("1.0.0", "a.php"), ("1.0.0", "a.php")]):
+        with patch.object(module, "legacy_compatibility", return_value=None), patch.object(module, "changed_plugins", return_value=["demo"]), patch.object(module, "version", side_effect=[("1.0.0", "a.php"), ("1.0.0", "a.php")]), patch.object(module, "qualify_python_sources", return_value={"state":"PASS","files":[]}):
             self.assertFalse(module.assess("base", "head")["passed"])
     def test_accept_increased_version(self):
-        with patch.object(module, "legacy_compatibility", return_value=None), patch.object(module, "changed_plugins", return_value=["demo"]), patch.object(module, "version", side_effect=[("1.0.0", "a.php"), ("1.0.1", "a.php")]):
+        with patch.object(module, "legacy_compatibility", return_value=None), patch.object(module, "changed_plugins", return_value=["demo"]), patch.object(module, "version", side_effect=[("1.0.0", "a.php"), ("1.0.1", "a.php")]), patch.object(module, "qualify_python_sources", return_value={"state":"PASS","files":[]}):
             self.assertTrue(module.assess("base", "head")["passed"])
 
     def test_preexisting_legacy_source_is_not_packaged(self):
@@ -41,7 +41,7 @@ class PluginReleaseGateTests(unittest.TestCase):
         successor = {"id":"neutral","plugin_subdirectory":"wp-content/plugins/neutral",
                      "review_state":"source_reviewed_artifact_pending"}
         raw = {"contract":"mad4b.cross-plugin-sources.v1","sources":[row,successor]}
-        with patch.object(module,"git",return_value=json.dumps(raw)), patch.object(module,"changed_plugins",return_value=["old"]), patch.object(module,"version",return_value=("0.4.0-alpha.13","old.php")):
+        with patch.object(module,"git",return_value=json.dumps(raw)), patch.object(module,"changed_plugins",return_value=["old"]), patch.object(module,"version",return_value=("0.4.0-alpha.13","old.php")), patch.object(module,"qualify_python_sources",return_value={"state":"PASS","files":[]}):
             report = module.assess("base","head")
             self.assertTrue(report["passed"])
             self.assertEqual(report["plugins"],[])
@@ -59,7 +59,7 @@ class PluginReleaseGateTests(unittest.TestCase):
             self.assertIsNone(module.legacy_compatibility("base","head","old"))
 
     def test_legacy_version_change_is_not_exempt(self):
-        with patch.object(module,"changed_plugins",return_value=["old"]), patch.object(module,"version",side_effect=[("1.0.0","a.php"),("1.0.1","a.php")]), patch.object(module,"legacy_compatibility",return_value={"state":"legacy_compatibility_only"}):
+        with patch.object(module,"changed_plugins",return_value=["old"]), patch.object(module,"version",side_effect=[("1.0.0","a.php"),("1.0.1","a.php")]), patch.object(module,"legacy_compatibility",return_value={"state":"legacy_compatibility_only"}), patch.object(module,"qualify_python_sources",return_value={"state":"PASS","files":[]}):
             self.assertFalse(module.assess("base","head")["passed"])
 
     def test_sync_owned_versions_not_dependencies(self):
@@ -180,7 +180,7 @@ class PluginReleaseGateTests(unittest.TestCase):
             asset=plugin/"asset.js"
             asset.write_text("const value = 1;\n")
             (root/"tools").mkdir()
-            for name in ("plugin_auto_version.py","plugin_release_gate.py"):
+            for name in ("plugin_auto_version.py","plugin_release_gate.py","release_source_qualification.py"):
                 shutil.copy2(source/"tools"/name,root/"tools"/name)
             (root/".githooks").mkdir()
             shutil.copy2(source/".githooks/pre-commit",root/".githooks/pre-commit")
@@ -227,6 +227,26 @@ class PluginReleaseGateTests(unittest.TestCase):
             self.assertEqual(before,{name:(metadata/name).read_bytes() for name in before})
             self.assertEqual(ref,fixture_run(outer,"git","rev-parse","HEAD").stdout)
             self.assertEqual((outer/"sentinel.txt").read_text(),"preserve")
+
+
+    def test_python_source_qualification_uses_exact_changed_blobs(self):
+        import hashlib
+        source = b'value = 1\n'
+        with patch.object(module, 'git', return_value='wp-content/plugins/demo/src.py'), \
+             patch.object(module.subprocess, 'run', return_value=type('R', (), {'returncode': 0})()), \
+             patch.object(module.subprocess, 'check_output', return_value=source):
+            result = module.qualify_python_sources('base', 'head', ['demo'])
+        self.assertEqual(result['state'], 'PASS')
+        self.assertEqual(result['files'][0]['sha256'], hashlib.sha256(source).hexdigest())
+        self.assertFalse(result['execution_authorized'])
+
+    def test_python_syntax_failure_blocks_source_qualification(self):
+        with patch.object(module, 'git', return_value='wp-content/plugins/demo/src.py'), \
+             patch.object(module.subprocess, 'run', return_value=type('R', (), {'returncode': 0})()), \
+             patch.object(module.subprocess, 'check_output', return_value=b'def broken(:\n'):
+            result = module.qualify_python_sources('base', 'head', ['demo'])
+        self.assertEqual(result['state'], 'FAIL')
+        self.assertEqual(result['failed_file'], 'wp-content/plugins/demo/src.py')
 
 if __name__ == "__main__":
     unittest.main()

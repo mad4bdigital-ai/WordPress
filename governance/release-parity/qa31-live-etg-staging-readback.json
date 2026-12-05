@@ -1,0 +1,115 @@
+{
+  "authorizing": false,
+  "contract": "mad4b.qa31.live-staging-source-readback.v1",
+  "decision": "BLOCKED_LIVE_PACKAGE_IDENTITY_AND_QA31_SOURCE_RECONCILIATION",
+  "external_write_performed": false,
+  "git_commit_presence": {
+    "0e83ec7ecfdb02ff2f946753721921e4e45523c7": false,
+    "76cc5d4429c7eb0f0be4c76862622f975864100a": false,
+    "882499a14f95ce6e1499d7db9c5a7bfcf62a079e": true,
+    "ab3298c2bacb7881f06885eea982b9ba95fdc265": false
+  },
+  "installed_0_4_130_reference_comparison": {
+    "archive_crc_error": null,
+    "archive_manifest_mismatch_count": 0,
+    "extra_remote_files_all_tests": true,
+    "git_source_commit_comparison": {
+      "different_git_blobs": 0,
+      "exact_git_blob_matches": 1045,
+      "manifest_entries": 1045,
+      "missing_git_blobs": 0,
+      "result": "EXACT_SOURCE_MATCH",
+      "source_commit_sha": "882499a14f95ce6e1499d7db9c5a7bfcf62a079e"
+    },
+    "main_loader_diff": "Removed require_once for includes/mad4b-destination-taxonomy-query-fix.php",
+    "missing_source_file": "includes/mad4b-destination-taxonomy-query-fix.php",
+    "reference_archive_sha256": "d25f0acf352b79720cc9f69edeec01ff5aeed9b7db86f11c601ef6772e486b6f",
+    "reference_files_missing_on_remote": [
+      "includes/mad4b-destination-taxonomy-query-fix.php"
+    ],
+    "reference_manifest_file_count": 1045,
+    "reference_package_manifest_digest": "6be388ced9673e405237a12ec366ad59e44f55e638e681ef6f2284344160db36",
+    "reference_source_commit_sha": "882499a14f95ce6e1499d7db9c5a7bfcf62a079e",
+    "reference_version": "0.4.130",
+    "relation_to_current_head": {
+      "current_head_sha": "a54a268b814a5a551852c06d11e6d31fdef5533b",
+      "current_head_version": "0.4.131",
+      "interpretation": "exact package source verified at its own Git commit; no ancestry claim to current HEAD",
+      "reference_commit_is_ancestor_of_current_head": false,
+      "tree_delta_paths": 66
+    },
+    "remote_extra_paths_by_top_level": {
+      "tests": 1263
+    },
+    "remote_files_different_hash": [
+      "mad4b-site-control-plane.php"
+    ],
+    "remote_files_matching_reference_hash": 1043,
+    "remote_files_outside_reference_package": 1263,
+    "remote_regular_file_count": 2307,
+    "remote_symlink_count": 0
+  },
+  "installed_runtime": {
+    "manifest_present": false,
+    "manifest_valid": false,
+    "package_manifest_digest": "",
+    "package_verify_verified": false,
+    "provenance_mismatch": [
+      "manifest_missing"
+    ],
+    "runtime_manifest_match": false,
+    "source_commit_sha": "",
+    "stale": true,
+    "version": "0.4.130"
+  },
+  "observed_at": "2026-12-05T03:12:52.624761+00:00",
+  "production_authorized": false,
+  "qa31_historical_baseline": {
+    "current_head_file_classification": {
+      "baseline": 3,
+      "github": 0,
+      "missing": 0,
+      "other": 73,
+      "staging": 21
+    },
+    "current_head_sha": "723a2c31521601bdab3e237378cd48086d1b6e19",
+    "current_head_version": "0.4.144",
+    "decision": "BLOCKED_SOURCE_RECONCILIATION",
+    "evidence_source_sha": "86f0b4f40ea86dbc714c89f32d9d94cc8a2b2da7",
+    "github_baseline_version": "0.4.0-rc.104",
+    "historical_staging_version": "0.4.0-rc.118",
+    "pending_source_records": 97,
+    "post_baseline_drift_count": 94,
+    "reviewed_ci_only_successors": 3,
+    "source_records": 97,
+    "unexpected_source_records": 0,
+    "unreviewed_current_head_drift_count": 70
+  },
+  "rc118_candidate": {
+    "authorization": "NOT_GRANTED_BY_THIS_PLAN",
+    "candidate_archive_sha256": "a93875a58695070ff026f027b8cfa4eb3ca3a71fdad9ec45ed2da87a75deb447",
+    "candidate_manifest_sha256": "38dc13767caa55379bd1265dfcba03f36df6b31204695bfcfd0812842632afdc",
+    "git_source_registered": false,
+    "historical_staging_build_source_sha": "0e83ec7ecfdb02ff2f946753721921e4e45523c7",
+    "independent_repository_verified": false,
+    "local_snapshot_only": true,
+    "manifest_digest": "c2cf66a06237b8d25335e403340a0797be5b3260bf569350404ecd46cbe3afe7",
+    "manifest_file_count": 890,
+    "source_commit_sha": "ab3298c2bacb7881f06885eea982b9ba95fdc265",
+    "source_sha_matches_historical_evidence": false,
+    "version": "0.4.0-rc.118"
+  },
+  "readback": {
+    "mcp_authenticated_session_verified": false,
+    "mcp_http_status": 401,
+    "transport": "registered_pinned_ssh_wpcli_read_only",
+    "transport_verified": true
+  },
+  "release_apply_authorized": false,
+  "target": {
+    "environment": "staging",
+    "identity_verified": true,
+    "site": "https://staging.egypttourgates.com",
+    "site_uuid": "d745d81f-6fc4-5c6a-99dd-d953c92137bf"
+  }
+}
