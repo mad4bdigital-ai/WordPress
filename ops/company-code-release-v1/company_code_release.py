@@ -1713,6 +1713,11 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
             "state": "PRECHECK_PASS", "plan_sha256": plan["plan_sha256"],
             "operation_authorized": False, "production_mutated": False,
             "backup_estimated_bytes": backup_estimated_bytes,
+            "independent_acceptance_required": bool(
+                plan.get("capability_acceptance", {}).get("checks")),
+            "execution_blockers": (["DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED"] +
+                (["INDEPENDENT_CAPABILITY_ACCEPTANCE_NOT_VERIFIED"]
+                 if plan.get("capability_acceptance", {}).get("checks") else [])),
             "independent_acceptance_verified": False}
 
 

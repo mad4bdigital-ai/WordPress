@@ -2297,8 +2297,24 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(report["operation_authorized"])
         self.assertFalse(report["production_mutated"])
         self.assertGreater(report["backup_estimated_bytes"], 0)
+        self.assertFalse(report["independent_acceptance_required"])
+        self.assertIn("DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED", report["execution_blockers"])
         self.assertFalse(report["independent_acceptance_verified"])
         self.assertEqual(before, self.target.read_bytes())
+
+    def test_direct_host_preflight_reports_independent_acceptance_blocker(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "confirm_plan", return_value=None):
+            self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+            report = release.direct_host_release_preflight(
+                self.plan, self.policy, self.receipts,
+                runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None,
+                producer_check=lambda plan, policy: None)
+        self.assertTrue(report["independent_acceptance_required"])
+        self.assertIn("INDEPENDENT_CAPABILITY_ACCEPTANCE_NOT_VERIFIED", report["execution_blockers"])
+        self.assertFalse(report["operation_authorized"])
 
     def test_direct_host_preflight_requires_enrolled_capability_provider(self):
         from unittest.mock import patch
