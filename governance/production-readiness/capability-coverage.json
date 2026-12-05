@@ -10437,6 +10437,42 @@
       ],
       "review_rationale": "Byte-exact extraction of existing discovery and inventory functions, preserving read permission, bounded pagination, independent observation for large families, source drift rejection, and false write qualification. No new ability or public transport added. This is a discovered internal service identity for relocated existing behavior, not a new public capability.",
       "execution_note": "Exact source in isolated detached worktree 500a6e0cb533002bb6f20038f83a001b2b87ba09; PHP 8.5.12 / Python; exit 0: source contract 55f143d5ecf143e089a73793d16907fe; projection c45004e99ad44d2a8e068a08b8fd871f. Final CI must independently execute mapped regressions. No live database/provider qualification."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-claim-observation.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Repository source reviewer; independent production authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover the read-only observation and non-authorizing runtime trace. No new production permission is granted.",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pending-claim-observation-hermetic.php"
+      ],
+      "review_rationale": "Read-only claim observation validates actor authorization, exact claim identity, row digest and stable readback; failures remain unavailable and do not grant replay, execution or production certification."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-runtime-trace.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "owner_role": "Repository source reviewer; independent production authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover the read-only observation and non-authorizing runtime trace. No new production permission is granted.",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php"
+      ],
+      "review_rationale": "Request-local Elementor hook tracing records nested document invocation and bounded evidence while explicitly avoiding claims about DOM visibility, complete consumer discovery, PHP call sites or execution authority."
     }
   ],
   "lifecycle": [],
