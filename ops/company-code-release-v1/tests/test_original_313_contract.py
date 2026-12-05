@@ -51,6 +51,19 @@ class Original313ContractTests(unittest.TestCase):
             "command_sha256":self.command,"operation":"company.remote.wpcli.full",
             "target_scope":"wordpress","expires_epoch":int(time.time())+800}
 
+    def test_large_plan_62_files_preserves_signed_identity(self):
+        import copy
+        large = copy.deepcopy(self.plan)
+        large["files"] = [dict(large["files"][0], target=f"wp-content/mu-plugins/mad4b-file-{i}.php") for i in range(62)]
+        large.pop("plan_sha256")
+        large.pop("changed_count")
+        large["plan_sha256"] = m.sha256(m.canonical(large))
+        large["changed_count"] = 62
+        self.assertEqual(m.require_plan(large)["plan_sha256"], large["plan_sha256"])
+        large["files"][0]["target"] = "tampered.php"
+        with self.assertRaisesRegex(m.GateDenied, "RELEASE_PLAN_CHANGED"):
+            m.require_plan(large)
+
     def test_plan_command_hash_fixed_to_full_git_plan(self):
         candidate=m.candidate_original_operation(self.plan)
         self.assertEqual(candidate["command_sha256"], self.command)

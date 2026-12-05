@@ -219,7 +219,7 @@ def registered_component_files(component: dict) -> list[str]:
             not re.fullmatch(r"mad4b-[a-z0-9-]{3,90}", component["id"]),
             "RELEASE_COMPONENT_INVALID")
     files = component["files"]
-    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24 or
+    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 1000 or
             any(not isinstance(x, str) for x in files),
             "RELEASE_COMPONENT_FILES_INVALID")
     files = [exact_relative(x) for x in files]
@@ -317,7 +317,7 @@ def registered_release_targets(policy: dict, entry: dict, commit: str,
                 "DUPLICATE_RELEASE_COMPONENT")
         registered_components.add(component["id"])
         files = component.get("files")
-        fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24,
+        fail_if(not isinstance(files, list) or not 1 <= len(files) <= 1000,
                 "RELEASE_COMPONENT_FILES_INVALID")
         # First-party registered MU components may own direct child JS/CSS,
         # but only after checking an exact matching root PHP loader inside the
@@ -790,7 +790,7 @@ def make_plan(spec: dict, policy: dict) -> dict:
     fail_if(not root.is_dir() or not repo.is_dir(), "ROOT_NOT_AVAILABLE")
     no_link(root)
     files = spec.get("files")
-    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24,
+    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 1000,
             "INVALID_RELEASE_FILE_COUNT")
     allowlist = registered_release_targets(policy, entry, spec["git_commit"], repo)
     checks = spec.get("acceptance_checks", ["wp_boot"])
@@ -1529,7 +1529,7 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
                     not isinstance(sha, str) or not HEX_SHA.fullmatch(sha) or
                     path.name != nonce + suffix or
                     not isinstance(files, list) or
-                    not 1 <= len(files) <= 24 or
+                    not 1 <= len(files) <= 1000 or
                     len(files) != len(set(files)) or
                     any(not isinstance(f, str) or exact_relative(f) != f
                         for f in files),
@@ -1985,7 +1985,7 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                         or not HEX_SHA.fullmatch(intent["plan_sha256"])
                         or any(not isinstance(intent.get(key), str) or not intent[key]
                                for key in ("company", "environment", "site_uuid"))
-                        or not isinstance(files, list) or not 1 <= len(files) <= 24
+                        or not isinstance(files, list) or not 1 <= len(files) <= 1000
                         or any(not isinstance(f, str) or exact_relative(f) != f for f in files)
                         or len(set(files)) != len(files), "RESIDUE_INTENT_INVALID")
                 row["plan_sha256"] = intent["plan_sha256"]
