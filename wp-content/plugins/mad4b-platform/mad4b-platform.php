@@ -423,6 +423,31 @@ final class MAD4B_Platform_Event_Schema_V1 {
  }
 }
 
+/** Discover explicitly advertised storage; never infer ownership from table names. */
+final class MAD4B_Platform_Event_Storage_Discovery_V1 {
+ public static function discover(){
+  global $wpdb;
+  $entries=apply_filters('mad4b/platform/event_delivery_storage',[]);
+  if(!is_array($entries))return new WP_Error('mad4b_event_discovery_invalid','Invalid storage registry.');
+  $providers=MAD4B_Platform_Event_Registry_V1::providers();
+  $owners=[];
+  foreach($providers as $provider)$owners[$provider['id']]=$provider['owner'];
+  $results=[];$seen=[];
+  foreach($entries as $entry){
+   if(!is_array($entry)||!isset($entry['provider_id'],$entry['owner'],$entry['table'])||!is_string($entry['provider_id'])||!is_string($entry['owner'])||!is_string($entry['table']))continue;
+   $id=$entry['provider_id'];$table=$entry['table'];
+   if(!isset($owners[$id])||$owners[$id]!==$entry['owner'])continue;
+   if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||strpos($table,$wpdb->prefix)!==0)continue;
+   if(isset($seen[$id])){unset($results[$id]);continue;}
+   $seen[$id]=true;
+   $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
+   $results[$id]=['provider_id'=>$id,'owner'=>$entry['owner'],'table'=>$table,'exists'=>!$wpdb->last_error&&is_string($engine),'engine'=>$wpdb->last_error?null:$engine,'inspection_failed'=>(bool)$wpdb->last_error,'qualified'=>false];
+  }
+  ksort($results);
+  return array_values($results);
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
