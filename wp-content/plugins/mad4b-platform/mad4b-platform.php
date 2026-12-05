@@ -194,6 +194,52 @@ final class MAD4B_Platform_Event_Delivery_Coordinator_V1 {
  }
 }
 
+/** SQL adapter for an explicitly provisioned, provider-owned delivery table.
+ * Provisioning and topology qualification remain the owner's responsibility.
+ */
+final class MAD4B_Platform_Event_SQL_Store_V1 implements MAD4B_Platform_Event_Delivery_Store_V1 {
+ private $db;
+ private string $table;
+ private const FIELDS=['state','owner','fence','lease_until','attempts','next_attempt'];
+ public function __construct(string $table){
+  global $wpdb;
+  if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||strpos($table,$wpdb->prefix)!==0)
+   throw new InvalidArgumentException('Invalid delivery table.');
+  $this->db=$wpdb;$this->table=$table;
+ }
+ public function read(string $deliveryId){
+  $row=$this->db->get_row($this->db->prepare("SELECT state,owner,fence,lease_until,attempts,next_attempt FROM `{$this->table}` WHERE delivery_id=%s",$deliveryId),ARRAY_A);
+  if($this->db->last_error)return new WP_Error('mad4b_delivery_read_failed','Delivery read failed.');
+  if(!$row)return null;
+  foreach(['fence','lease_until','attempts','next_attempt'] as $key){
+   $v=filter_var($row[$key],FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+   if($v===false)return new WP_Error('mad4b_delivery_invalid_counter','Invalid persisted counter.');
+   $row[$key]=$v;
+  }
+  return $row;
+ }
+ public function compare_and_swap(string $deliveryId,array $expected,array $next){
+  $tx=MAD4B_Platform_Event_Transaction_V1::verify(false);
+  if(is_wp_error($tx))return $tx;
+  $set=[];$where=[];$values=[];$prior=[];
+  foreach(self::FIELDS as $key){
+   $numeric=!in_array($key,['state','owner'],true);
+   foreach([$expected,$next] as $row){
+    if(!isset($row[$key])||($numeric?(!is_int($row[$key])||$row[$key]<0):!is_string($row[$key])))
+     return new WP_Error('mad4b_delivery_invalid_state','Invalid CAS state.');
+   }
+   $format=$numeric?'%d':'%s';
+   $set[]="`$key`=$format";$where[]=$numeric?"`$key`=$format":"BINARY `$key`=BINARY $format";
+   $values[]=$next[$key];$prior[]=$expected[$key];
+  }
+  $sql="UPDATE `{$this->table}` SET ".implode(',',$set)." WHERE BINARY delivery_id=BINARY %s AND ".implode(' AND ',$where);
+  $count=$this->db->query($this->db->prepare($sql,array_merge($values,[$deliveryId],$prior)));
+  if($count===1)return true;
+  if($count===0)return false;
+  return new WP_Error('mad4b_delivery_outcome_unknown','CAS outcome not confirmed.');
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
