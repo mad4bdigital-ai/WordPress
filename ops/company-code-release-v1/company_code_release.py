@@ -1422,6 +1422,10 @@ def load_backup(plan: dict, receipt_dir: Path) -> dict:
                   isinstance(b["mode"], bool) or
                   not 0 <= b["mode"] <= 0o7777)),
                 "BACKUP_MODE_INVALID")
+        # The signed plan pins the preimage mode as well as its bytes.
+        # A backup with a different valid mode must not silently restore it.
+        fail_if(b.get("mode") != row.get("expected_before_mode"),
+                "BACKUP_MODE_DRIFT")
         try:
             original = (base64.b64decode(b["bytes_b64"], validate=True)
                         if b["bytes_b64"] is not None else None)

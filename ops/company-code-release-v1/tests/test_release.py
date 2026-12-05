@@ -471,6 +471,10 @@ class CodeReleaseTests(unittest.TestCase):
         path.write_bytes(release.canonical(backup) + b'\n')
         with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_INVALID'):
             release.load_backup(plan, self.receipts)
+        backup['files'] = [dict(entry, mode=0o777)]
+        path.write_bytes(release.canonical(backup) + b'\n')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_DRIFT'):
+            release.load_backup(plan, self.receipts)
         backup['files'] = [dict(entry, bytes_b64='invalid!')]
         path.write_bytes(release.canonical(backup) + b'\n')
         with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
