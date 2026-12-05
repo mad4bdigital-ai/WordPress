@@ -1396,8 +1396,15 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
 def load_backup(plan: dict, receipt_dir: Path) -> dict:
     path = backup_path(receipt_dir, plan)
     contents = safe_regular(path, max_size=100_000_000)
+    def reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict:
+        result = {}
+        for key, value in pairs:
+            fail_if(key in result, "BACKUP_JSON_DUPLICATE_KEY")
+            result[key] = value
+        return result
+
     try:
-        backup = json.loads(contents)
+        backup = json.loads(contents, object_pairs_hook=reject_duplicate_json_keys)
     except (ValueError, UnicodeDecodeError) as exc:
         raise Denied("BACKUP_JSON_INVALID") from exc
     fail_if(not isinstance(backup, dict), "BACKUP_JSON_INVALID")

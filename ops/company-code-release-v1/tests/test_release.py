@@ -454,6 +454,15 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, 'BACKUP_TARGET_NOT_REGULAR'):
             release.preflight_backup_capacity(plan, self.receipts)
 
+    def test_backup_reader_rejects_duplicate_json_keys(self):
+        path = release.backup_path(self.receipts, self.plan)
+        payload = ('{"contract":"mad4b.company-code-release.backup.v1",'
+                   '"contract":"mad4b.company-code-release.backup.v1",'
+                   '"plan_sha256":"' + self.plan['plan_sha256'] + '","files":[]}')
+        path.write_text(payload)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_DUPLICATE_KEY'):
+            release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_rejects_invalid_json_and_nonobject_root(self):
         path = release.backup_path(self.receipts, self.plan)
         for payload in (b'{', b'[]', b'null', b'\xff'):
