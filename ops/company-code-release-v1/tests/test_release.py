@@ -1968,6 +1968,19 @@ class CodeReleaseTests(unittest.TestCase):
                                     "BROKER_GRANT_NOT_BOUND_TO_RELEASE"):
             release.verify_grant(prod, self.policy, signed_staging, "apply")
 
+    def test_shared_release_lock_rejects_untrusted_inode(self):
+        lock = self.receipts / ".company-code-release.lock"
+        lock.write_text("LOCK")
+        lock.chmod(0o666)
+        with self.assertRaisesRegex(release.Denied, "RELEASE_LOCK_UNTRUSTED"):
+            self.authorized_apply()
+        lock.chmod(0o600)
+        sibling = self.receipts / "hardlink"
+        sibling.hardlink_to(lock)
+        with self.assertRaisesRegex(release.Denied, "RELEASE_LOCK_UNTRUSTED"):
+            self.authorized_apply()
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_signed_apply_and_rollback_reject_symlink_release_lock(self):
         lock = self.receipts / ".company-code-release.lock"
         lock.unlink(missing_ok=True)

@@ -8,6 +8,7 @@ grant bound to the company, environment, site UUID and immutable release plan.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import base64
 import datetime as dt
 import fcntl
@@ -1708,6 +1709,34 @@ def direct_host_wp_boot_observation(plan: dict, policy: dict) -> dict:
             "evidence_sha256": digest(canonical(observed))}
 
 
+@contextmanager
+def exclusive_release_lock(receipt_dir: Path, *, busy_reason: str = "RELEASE_LOCK_BUSY"):
+    """Use the same verified inode for every release admission and mutation."""
+    lock = receipt_dir / ".company-code-release.lock"
+    no_link(lock)
+    try:
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     0o600)
+    except OSError as exc:
+        raise Denied("RELEASE_LOCK_OPEN_DENIED") from exc
+    try:
+        opened = os.fstat(fd)
+        fail_if(not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1 or
+                opened.st_uid != os.geteuid() or
+                stat.S_IMODE(opened.st_mode) & 0o022,
+                "RELEASE_LOCK_UNTRUSTED")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Denied(busy_reason) from exc
+        current = lock.lstat()
+        fail_if((current.st_dev, current.st_ino) !=
+                (opened.st_dev, opened.st_ino), "RELEASE_LOCK_INODE_CHANGED")
+        yield
+    finally:
+        os.close(fd)
+
+
 def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
                                   *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
                                   preflight_code: Callable[[dict], None] = preflight_candidate_php,
@@ -1721,14 +1750,7 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
     assert_pinned_receipt_directory(policy, receipt_dir)
     # Share the exact transaction lock used by Apply and Rollback. Without it,
     # a preflight can report a clean plan during another writer's mutation.
-    lock = receipt_dir / ".company-code-release.lock"
-    # A pre-existing symlink must never be followed by the root operator.
-    no_link(lock)
-    with open(lock, "a+") as lockfile:
-        try:
-            fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise Denied("DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY") from exc
+    with exclusive_release_lock(receipt_dir, busy_reason="DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY"):
         confirm_plan(plan, policy, expect_preimage=True)
         runtime_check(plan, policy)
         # Mirror Apply's backup feasibility checks before advertising readiness.
@@ -1822,10 +1844,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
     """Apply only after external authority. Roll back automatically on any failure."""
     verify_grant(plan, policy, grant, "apply")
     assert_pinned_receipt_directory(policy, receipt_dir)
-    lock = receipt_dir / ".company-code-release.lock"
-    no_link(lock)
-    with open(lock, "a+") as lockfile:
-        fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
         intent_path = apply_intent_path(receipt_dir, grant["nonce"])
         fail_if(nonce_path.exists() or intent_path.exists(),
@@ -2038,10 +2057,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
     """Separate signed Broker rollback. Reject a conflicting live edit."""
     verify_grant(plan, policy, grant, "rollback")
     assert_pinned_receipt_directory(policy, receipt_dir)
-    lock = receipt_dir / ".company-code-release.lock"
-    no_link(lock)
-    with open(lock, "a+") as lockfile:
-        fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
         intent_path = rollback_intent_path(receipt_dir, grant["nonce"])
         fail_if(nonce_path.exists() or intent_path.exists(), "GRANT_ALREADY_USED")
