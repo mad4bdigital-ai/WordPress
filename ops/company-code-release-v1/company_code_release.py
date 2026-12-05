@@ -2516,6 +2516,9 @@ def main() -> int:
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--policy", type=Path, default=POLICY_PATH)
     parser.add_argument("--grant", type=Path)
+    parser.add_argument("--direct-request", type=Path)
+    parser.add_argument("--authority-route", choices=("broker", "direct_host"),
+                        default="broker")
     parser.add_argument("--receipts", type=Path)
     args = parser.parse_args()
 
@@ -2578,11 +2581,19 @@ def main() -> int:
         result = prepare_backup(plan, policy, args.receipts)
         print(json.dumps(result))
         return 0
-    fail_if(args.grant is None, "BROKER_GRANT_REQUIRED")
-    grant = parse_json(args.grant)
-    result = (apply_release(plan, policy, grant, args.receipts)
+    if args.authority_route == "direct_host":
+        fail_if(args.grant is not None or args.direct_request is None,
+                "DIRECT_HOST_EXCLUSIVE_REQUEST_REQUIRED")
+        grant = parse_json(args.direct_request)
+    else:
+        fail_if(args.direct_request is not None, "BROKER_REJECTS_DIRECT_REQUEST")
+        fail_if(args.grant is None, "BROKER_GRANT_REQUIRED")
+        grant = parse_json(args.grant)
+    result = (apply_release(plan, policy, grant, args.receipts,
+                            authority_route=args.authority_route)
               if args.action == "apply" else
-              rollback_release(plan, policy, grant, args.receipts))
+              rollback_release(plan, policy, grant, args.receipts,
+                               authority_route=args.authority_route))
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["state"] in ("APPLIED_VERIFIED", "ROLLBACK_VERIFIED") else 3
 
