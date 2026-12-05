@@ -32565,6 +32565,43 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing platform governance and security controls apply to this observational service without granting runtime execution authority.",
       "review_rationale": "Exact new runtime trace observes native Elementor document lifecycle hooks on eligible anonymous GET requests. It bounds event count and nesting depth, hashes route identity, avoids raw URL leakage, tracks nested parent identity and refuses to infer DOM visibility, callsite identity or complete consumers. The source contract regression checks nesting, ordering, bounded evidence and URL privacy; runtime production qualification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-object-cache-diagnostics.php",
+      "source_blob_sha": "bd49b79a98f3d7708ac24d5b33b2c6e2860a93ba",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer; separate production owner approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, platform, database and performance controls apply without changing authorization.",
+      "review_rationale": "Reviewed native cache extension detection, backend-specific read-only miss evidence, and staging-scoped invalidation probe; no provider authority or live cache certification is inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+      "source_blob_sha": "6976eac31e36332f7b3926d0b896b7cd251daa71",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; separate production owner approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, platform, database and performance controls apply without changing authorization.",
+      "review_rationale": "Reviewed bounded Elementor shortcode literal references and direct invocation tokenization without execution, including fail-closed callback identity checks and nested authored dependency paths."
     }
   ],
   "code_change_rules": {
