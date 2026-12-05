@@ -32737,6 +32737,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped browser, admin and localization governance controls apply to observational evidence without certifying complete consumers.",
       "review_rationale": "Reviewed exact browser impact trait adding direct PHP invocation candidates and source-inventory completeness blockers, dynamic ID blockers and immutable candidate-scope digest before browser evidence joins. The regression verifies browser impact source contracts and no route or consumer completeness inference from partial observations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "2116f14f80ab9e33c130f4bdebd11abbefd20d26",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-cross-site-reconciliation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-settings-comparison-contract.php"
+      ],
+      "owner_role": "Repository source reviewer; production approval remains separate",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing Elementor provider, MCP and execution controls apply to read-only layer baseline inspection and guarded native control writes.",
+      "review_rationale": "Reviewed exact Elementor adapter source adding read-only page layer baseline inspection, explicit page language and viewport scope, expected layer stack and candidate digest parameters on widget mutation contracts, and native observed control storage reconciliation. Cross-site runtime and native settings comparison regressions exercise responsive aliases, unknown breakpoints, cache failure, unregistered writes and storage mismatch rejection."
     }
   ],
   "code_change_rules": {
