@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Fail-closed source bundle preflight before original worker release.
+
+This is an inventory and integrity check, not an installer or publisher.
+"""
+import ast
+import hashlib
+import json
+from pathlib import Path
+import re
+
+BASE=Path(__file__).resolve().parent
+WORKER='claimed-job-worker-private-v5-hostreadiness.py'
+HELPERS=('registry_digest_subprocess.py','registry_claimed_execution_subprocess.py',
+         'registry_metadata_subprocess.py','registry_grant_preclaim_subprocess.py')
+DEPENDENCIES=('registry_fence_policy.py','registry_pinned_import.py','registry_swap_fence.py')
+GUARD='guard_original_313_worker_hostreadiness_release.py'
+
+def preflight(base=BASE):
+    base=Path(base)
+    if base.is_symlink() or not base.is_dir():raise RuntimeError('REGISTRY_BUNDLE_DIRECTORY_INVALID')
+    inventory={}
+    for name in (WORKER,*HELPERS,*DEPENDENCIES,GUARD):
+        path=base/name
+        if path.is_symlink() or not path.is_file():raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name)
+        data=path.read_bytes()
+        ast.parse(data,filename=name)
+        inventory[name]=hashlib.sha256(data).hexdigest()
+    source=(base/WORKER).read_text()
+    for name in HELPERS:
+        if source.count("'"+name+"'")!=1:
+            raise RuntimeError('REGISTRY_BUNDLE_WORKER_HELPER_REFERENCE_INVALID:'+name)
+    guard=(base/GUARD).read_text()
+    if 'guard.EXPECTED_NEW="'+inventory[WORKER]+'"' not in guard:
+        raise RuntimeError('REGISTRY_BUNDLE_WORKER_GUARD_DIGEST_MISMATCH')
+    for name in HELPERS:
+        helper=(base/name).read_text()
+        if 'registry_pinned_import.py' not in helper:
+            raise RuntimeError('REGISTRY_BUNDLE_FENCED_IMPORT_MISSING:'+name)
+        if 'registry_fence_policy.py' not in helper:
+            raise RuntimeError('REGISTRY_BUNDLE_LOCK_POLICY_MISSING:'+name)
+    return {'contract':'mad4b.registry.worker-bundle-preflight.v1',
+            'files':inventory,'ready_for_candidate_qualification':True}
+
+if __name__=='__main__':
+    print(json.dumps(preflight(),sort_keys=True))
