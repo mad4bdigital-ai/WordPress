@@ -46,18 +46,23 @@ def rehearse(source=qualifier.parity.SOURCE,installed=qualifier.parity.INSTALLED
         for name,blob in desired.items():
             (staged/name).write_bytes(blob)
         baseline=(active/'index.json').read_bytes()
+        # One exclusive lease covers exchange, verification and rollback.
+        # Releasing it between steps would let a new worker load the
+        # candidate before rollback, creating an inconsistent generation.
         with fence_module.fence(root/'registry-swap.lock',exclusive=True):
             exchange(active,staged)
-        if any((active/name).read_bytes()!=blob for name,blob in desired.items()):
-            raise ValueError('EXCHANGED_COMPONENT_MISMATCH')
-        if any((staged/name).read_bytes()!=blob for name,blob in originals.items()):
-            raise ValueError('EXCHANGED_BACKUP_MISMATCH')
-        with fence_module.fence(root/'registry-swap.lock',exclusive=True):
-            exchange(active,staged)
-        if any((active/name).read_bytes()!=blob for name,blob in originals.items()):
-            raise ValueError('ROLLBACK_COMPONENT_MISMATCH')
-        if (active/'index.json').read_bytes()!=baseline:
-            raise ValueError('ROLLBACK_INDEX_MISMATCH')
+            try:
+                if any((active/name).read_bytes()!=blob for name,blob in desired.items()):
+                    raise ValueError('EXCHANGED_COMPONENT_MISMATCH')
+                if any((staged/name).read_bytes()!=blob for name,blob in originals.items()):
+                    raise ValueError('EXCHANGED_BACKUP_MISMATCH')
+            finally:
+                # Always attempt rollback while still holding the fence.
+                exchange(active,staged)
+            if any((active/name).read_bytes()!=blob for name,blob in originals.items()):
+                raise ValueError('ROLLBACK_COMPONENT_MISMATCH')
+            if (active/'index.json').read_bytes()!=baseline:
+                raise ValueError('ROLLBACK_INDEX_MISMATCH')
         if any((installed/name).read_bytes()!=blob for name,blob in originals.items()):
             raise ValueError('LIVE_COMPONENT_CHANGED')
     return {'state':'ISOLATED_DIRECTORY_EXCHANGE_REHEARSAL_PASSED',

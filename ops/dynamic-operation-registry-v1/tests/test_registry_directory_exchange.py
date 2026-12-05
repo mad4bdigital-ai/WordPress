@@ -44,4 +44,23 @@ class RegistryExchangeFenceIntegrationTests(unittest.TestCase):
         with patch.object(m.fence_module,'fence',tracked),patch.object(m,'exchange',guarded_exchange):
             result=m.rehearse()
         self.assertEqual(result['state'],'ISOLATED_DIRECTORY_EXCHANGE_REHEARSAL_PASSED')
-        self.assertEqual(observed,[('enter','registry-swap.lock'),('exit','registry-swap.lock')]*2)
+        self.assertEqual(observed,[('enter','registry-swap.lock'),('exit','registry-swap.lock')])
+
+    def test_failed_candidate_verification_rolls_back_inside_same_fence(self):
+        from contextlib import contextmanager
+        events=[]
+        original=m.exchange
+        @contextmanager
+        def tracked(path,exclusive=False):
+            events.append('locked')
+            try:yield
+            finally:events.append('unlocked')
+        def corrupting_exchange(first,second):
+            events.append('exchange')
+            original(first,second)
+            if events.count('exchange')==1:
+                (first/'registry.py').write_bytes(b'bad candidate')
+        with patch.object(m.fence_module,'fence',tracked),patch.object(m,'exchange',corrupting_exchange):
+            with self.assertRaisesRegex(ValueError,'EXCHANGED_COMPONENT_MISMATCH'):
+                m.rehearse()
+        self.assertEqual(events,['locked','exchange','exchange','unlocked'])
