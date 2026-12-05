@@ -745,7 +745,7 @@ def canonical_source_module(name):
             info=item.stat()
             fail_if(info.st_uid!=0 or info.st_mode&0o022,'CANONICAL_SOURCE_MODULE_UNTRUSTED')
         fail_if(not path.is_file() or path.stat().st_size>2_000_000,'CANONICAL_SOURCE_MODULE_UNTRUSTED')
-        raw=path.read_bytes()
+        raw=safe_regular(path, max_size=2_000_000)
         fail_if(digest(raw)!=expected,'CANONICAL_SOURCE_DEPENDENCY_DRIFT:'+filename)
         sources[filename]=raw
     modules={}
@@ -834,7 +834,7 @@ def make_plan(spec: dict, policy: dict) -> dict:
         dest = root / target
         no_link(dest)
         fail_if(dest.exists() and not dest.is_file(), "NON_FILE_TARGET")
-        old = dest.read_bytes() if dest.exists() else None
+        old = safe_regular(dest, max_size=BACKUP_MAX_BYTES) if dest.exists() else None
         old_digest = digest(old) if old is not None else None
         fail_if(before != old_digest, "TARGET_PREIMAGE_MISMATCH:" + target)
         baseline = dest.stat() if old is not None else None

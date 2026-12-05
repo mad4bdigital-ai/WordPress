@@ -343,6 +343,14 @@ class CodeReleaseTests(unittest.TestCase):
         release.persist_release_intent(path, value)
         self.assertEqual(json.loads(release.safe_regular(path)), value)
 
+    def test_make_plan_accepts_large_existing_target_with_bounded_reader(self):
+        before = b'<?php ' + b'C' * (4_000_000 + 1)
+        self.target.write_bytes(before)
+        self.request['files'][0]['expected_before_sha256'] = release.digest(before)
+        plan = release.make_plan(self.request, self.policy)
+        self.assertEqual(plan['files'][0]['expected_before_sha256'],
+                         release.digest(before))
+
     def test_jit_preimage_accepts_file_larger_than_default_reader_limit(self):
         before = b'<?php ' + b'B' * (4_000_000 + 1)
         self.target.write_bytes(before)
