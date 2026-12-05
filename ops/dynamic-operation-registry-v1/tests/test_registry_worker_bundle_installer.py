@@ -11,6 +11,19 @@ spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BAS
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_qualification_rejects_worker_changed_after_preflight(self):
+        with tempfile.TemporaryDirectory() as td:
+            source=Path(td)/'source';shutil.copytree(BASE,source)
+            root=Path(td)/'worker';(root/'dynamic-operation-registry-v1').mkdir(parents=True)
+            original=m.check.preflight
+            def mutate_after_preflight(path):
+                result=original(path)
+                with (source/m.check.WORKER).open('a') as f:f.write('\n# changed after preflight\n')
+                return result
+            with patch.object(m.check,'preflight',side_effect=mutate_after_preflight):
+                with self.assertRaisesRegex(m.InstallDenied,'WORKER_CHANGED_AFTER_PREFLIGHT'):
+                    m.qualify_worker_install(source,root)
+
     def test_atomic_install_and_idempotence_in_isolated_parent(self):
         with tempfile.TemporaryDirectory() as td:
             target=Path(td)/'integrations'

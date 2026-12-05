@@ -138,7 +138,24 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
     """Read-only original-worker path qualification; never installs or starts worker."""
     source=Path(source);root=Path(worker_root)
     inventory=check.preflight(source)
-    worker=(source/check.WORKER).read_text()
+    # Reopen only through a pinned descriptor and verify the exact preflight digest.
+    try:
+        fd=os.open(source/check.WORKER,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            info=os.fstat(fd)
+            named=(source/check.WORKER).lstat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1
+                or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)):
+                raise InstallDenied('BUNDLE_WORKER_CHANGED_AFTER_PREFLIGHT')
+            with os.fdopen(os.dup(fd),'rb') as stream:
+                data=stream.read()
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        raise InstallDenied('BUNDLE_WORKER_CHANGED_AFTER_PREFLIGHT') from exc
+    if hashlib.sha256(data).hexdigest()!=inventory['files'][check.WORKER]:
+        raise InstallDenied('BUNDLE_WORKER_CHANGED_AFTER_PREFLIGHT')
+    worker=data.decode('utf-8')
     target=root/'dynamic-operation-registry-v1'/'integrations'
     expected=str(target)
     for name in check.HELPERS:
