@@ -32508,6 +32508,25 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing managed Skills lifecycle and WordPress site-profile controls apply; this record does not authorize mutations or production promotion.",
       "review_rationale": "Exact current source reviewed: manifest seed_version 34 with 21 unique skill names; seeder declares SEED_VERSION 34 and retains exact_enrolled_site and origin_enrolled checks. Source identity pinned to the inspected Git blob; downstream CI regressions and site authorization remain independently required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php",
+      "source_blob_sha": "789a83bc2e603b0c17f064c91a44c55b863e6ac6",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/browser-context-coverage-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; independent owner and production release approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing browser evidence and security controls cover the viewport and receipt logic; this review cannot certify performance or authorize site writes.",
+      "review_rationale": "Reviewed exact source diff against PR base: native responsive_limits requires ordered named breakpoints; mobile_critical_css_plan restricts width to the native mobile envelope, hashes the native breakpoint plan, and returns planning-only non-authorizing evidence. Existing receipt validation still binds page, viewport digest, status and freshness. Hermetic browser-context regression exercises responsive limits, critical CSS viewport bounds, stale receipts and scope invalidation."
     }
   ],
   "code_change_rules": {
