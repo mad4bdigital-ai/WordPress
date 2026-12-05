@@ -34,6 +34,7 @@ DYNAMIC_DIGEST_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'regis
 DYNAMIC_SWAP_LOCK=Path('/var/lib/mad4b/dynamic-operation-registry/swap.lock')
 DYNAMIC_EXECUTION_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_claimed_execution_subprocess.py'
 DYNAMIC_METADATA_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_metadata_subprocess.py'
+DYNAMIC_GRANT_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_grant_preclaim_subprocess.py'
 
 def dynamic_provider_registry():
     if not (DYNAMIC_REGISTRY_ROOT/'index.json').is_file():
@@ -167,38 +168,15 @@ def dynamic_release_grant_ready(job,command_sha):
     grant_path=DYNAMIC_RELEASE_GRANTS/(job+'.json')
     if not grant_path.is_file():return False
     try:
-        provider=dynamic_provider_registry()
-        if provider is None:return False
-        index,_,_=provider
-        from worker_adapter import indexed_plans
-        rows=indexed_plans(index,DYNAMIC_PLAN_STORE)
-        entry=rows.get(command_sha)
-        if not isinstance(entry,dict) or entry.get('operation')!='company.code.release':
-            return False
-        plan=entry['plan']
-        root=index.root/'company-code-release-v1'
-        if str(root) not in sys.path:sys.path.insert(0,str(root))
-        import company_code_release as release
-        import original_313_host_handler as host_handler
-        # Prevent a previously loaded same-named module from a different
-        # company or source worktree from becoming the execution authority.
-        if (Path(getattr(release,'__file__','')) != root/'company_code_release.py'
-            or Path(getattr(host_handler,'__file__','')) !=
-                root/'original_313_host_handler.py'):
-            return False
-        m=index.resolve('company.code.release')
-        if not (m.get('version',0)>=3 and
-                len(m.get('dependencies',[]))>=3):
-            return False
-        pinned=DYNAMIC_RELEASE_PLANS/(plan['plan_sha256']+'.json')
-        if host_handler.trusted_load(pinned)!=plan:return False
-        policy=release.trusted_config(release.POLICY_PATH)
-        release.confirm_plan(plan,policy,expect_preimage=True)
-        release.assert_runtime_binding(plan,policy)
-        release_grant=host_handler.trusted_load(grant_path)
-        if release_grant.get('original_job_id')!=job:return False
-        release.verify_grant(plan,policy,release_grant,'apply')
-        return True
+        if not DYNAMIC_GRANT_HELPER.is_file():return False
+        result=subprocess.run([sys.executable,'-I',str(DYNAMIC_GRANT_HELPER),
+            str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK),str(DYNAMIC_PLAN_STORE),
+            str(DYNAMIC_RELEASE_PLANS),str(DYNAMIC_RELEASE_GRANTS),job,command_sha],
+            capture_output=True,text=True,timeout=30,check=False)
+        if result.returncode:return False
+        response=json.loads(result.stdout)
+        return (isinstance(response,dict) and set(response)=={'approved'}
+                and response['approved'] is True)
     except Exception as exc:
         # A failed/expired/missing grant can never reserve or claim a Job.
         print('DYNAMIC_ORIGINAL_305_312_SIGNED_GRANT_NOT_READY:'+
