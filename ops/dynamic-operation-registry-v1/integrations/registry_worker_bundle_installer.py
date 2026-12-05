@@ -52,20 +52,33 @@ def _trusted_directory(path):
     if info.st_uid!=0 or info.st_mode&0o022:raise InstallDenied('BUNDLE_PARENT_NOT_TRUSTED')
 
 def _matches_snapshot(directory,expected):
-    """Require the exact trusted file set, not merely matching known names."""
+    """Pin directory and file inodes for the complete trusted bundle snapshot."""
     try:
-        if directory.is_symlink() or not directory.is_dir():return False
-        root=directory.stat()
-        if root.st_uid!=0 or root.st_mode&0o022:return False
-        if {entry.name for entry in directory.iterdir()}!=set(FILES):return False
-        for name in FILES:
-            path=directory/name
-            if path.is_symlink() or not path.is_file():return False
-            info=path.stat()
-            if (info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode)
-                or info.st_nlink!=1):return False
-            if hashlib.sha256(path.read_bytes()).hexdigest()!=expected[name]:return False
-        return True
+        directory=Path(directory)
+        root_fd=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            root=os.fstat(root_fd)
+            named=directory.lstat()
+            if (root.st_uid!=0 or root.st_mode&0o022
+                or (root.st_dev,root.st_ino)!=(named.st_dev,named.st_ino)
+                or set(os.listdir(root_fd))!=set(FILES)):
+                return False
+            for name in FILES:
+                fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=root_fd)
+                try:
+                    info=os.fstat(fd)
+                    named=os.stat(name,dir_fd=root_fd,follow_symlinks=False)
+                    if (info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode)
+                        or info.st_nlink!=1 or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)):
+                        return False
+                    with os.fdopen(os.dup(fd),'rb') as stream:
+                        if hashlib.file_digest(stream,'sha256').hexdigest()!=expected[name]:return False
+                finally:
+                    os.close(fd)
+            named=directory.lstat()
+            return (root.st_dev,root.st_ino)==(named.st_dev,named.st_ino) and set(os.listdir(root_fd))==set(FILES)
+        finally:
+            os.close(root_fd)
     except OSError:
         return False
 

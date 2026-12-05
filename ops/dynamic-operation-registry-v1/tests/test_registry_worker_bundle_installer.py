@@ -323,3 +323,20 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             external=Path(td)/'hardlink'
             external.hardlink_to(target/m.FILES[0])
             self.assertFalse(m._matches_snapshot(target,m.check.preflight(BASE)['files']))
+
+    def test_snapshot_rejects_symlink_swap_during_pinned_file_open(self):
+        with tempfile.TemporaryDirectory() as td:
+            target=Path(td)/'integrations'
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
+                m.install(BASE,target)
+            real_open=os.open
+            swapped=[False]
+            def swap(path,*args,**kwargs):
+                if path==m.FILES[0] and kwargs.get('dir_fd') is not None and not swapped[0]:
+                    swapped[0]=True
+                    original=target/m.FILES[0]
+                    original.rename(target/'saved')
+                    original.symlink_to(target/'saved')
+                return real_open(path,*args,**kwargs)
+            with patch.object(m.os,'open',side_effect=swap):
+                self.assertFalse(m._matches_snapshot(target,m.check.preflight(BASE)['files']))
