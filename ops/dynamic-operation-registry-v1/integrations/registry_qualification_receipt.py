@@ -24,6 +24,19 @@ def issue(candidate,enrolled,private_key,plan_store):
     if (not stat.S_ISDIR(root_info.st_mode) or root_info.st_uid!=0 or root_info.st_mode&0o077
         or not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022):
         raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_UNTRUSTED')
+    if enrolled.is_symlink() or not enrolled.is_dir():
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_UNTRUSTED')
+    baseline_info=enrolled.lstat()
+    baseline_parent=enrolled.parent.lstat()
+    if (not stat.S_ISDIR(baseline_info.st_mode) or baseline_info.st_uid!=0
+        or baseline_info.st_mode&0o077 or not stat.S_ISDIR(baseline_parent.st_mode)
+        or baseline_parent.st_uid!=0 or baseline_parent.st_mode&0o022):
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_UNTRUSTED')
+    for name in NAMES:
+        baseline_file=(enrolled/name).lstat()
+        if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
+            or baseline_file.st_mode&0o022):
+            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_UNTRUSTED')
     for name in NAMES:
         item=candidate/name
         info=item.lstat()
@@ -60,7 +73,15 @@ def issue(candidate,enrolled,private_key,plan_store):
             raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
+    current_baseline=enrolled.lstat()
+    if ((current_baseline.st_dev,current_baseline.st_ino)!=(baseline_info.st_dev,baseline_info.st_ino)
+        or current_baseline.st_uid!=0 or current_baseline.st_mode&0o077):
+        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
     for name in NAMES:
+        baseline_file=(enrolled/name).lstat()
+        if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
+            or baseline_file.st_mode&0o022):
+            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
         if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
     canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()

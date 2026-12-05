@@ -43,3 +43,21 @@ class ReceiptIssuerTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'CANDIDATE_UNTRUSTED'):
                     m.issue(candidate,root/'enrolled',object(),root/'plans')
             finally:root.chmod(0o700)
+
+    def test_rejects_symlink_baseline_before_import(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            real=root/'real';real.mkdir(mode=0o700)
+            baseline=root/'enrolled';baseline.symlink_to(real,target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError,'BASELINE_UNTRUSTED'):
+                m.issue(candidate,baseline,object(),root/'plans')
+
+    def test_rejects_group_readable_baseline_before_import(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            baseline=root/'enrolled';baseline.mkdir(mode=0o700)
+            baseline.chmod(0o750)
+            with self.assertRaisesRegex(RuntimeError,'BASELINE_UNTRUSTED'):
+                m.issue(candidate,baseline,object(),root/'plans')
