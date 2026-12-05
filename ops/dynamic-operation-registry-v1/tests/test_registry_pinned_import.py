@@ -102,3 +102,26 @@ with tempfile.TemporaryDirectory() as tmp:
         result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('POST_VALIDATION_RACE_DENIED',result.stdout)
+
+class PinnedImportLifecycleTests(unittest.TestCase):
+    def test_successful_load_keeps_fd_until_explicit_close(self):
+        code='''import importlib.util,os,sys
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('pinned_lifecycle',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+old=list(sys.path)
+index,digest,execute,fd=m.load(Path(sys.argv[2]))
+assert sys.path==old
+assert os.fstat(fd).st_ino>0
+assert callable(digest) and callable(execute)
+assert sys.modules['worker_adapter'].registry is sys.modules['registry']
+assert sys.modules['worker_adapter'].admission is sys.modules['admission']
+os.close(fd)
+try:os.fstat(fd)
+except OSError:pass
+else:raise AssertionError('fd_not_closed')
+print('LIFECYCLE_PASS')
+'''
+        result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('LIFECYCLE_PASS',result.stdout)
