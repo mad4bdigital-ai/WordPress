@@ -10,7 +10,7 @@
   },
   "verifier": {
     "path": "company-code-release-v1/original_313_independent_readback.py",
-    "sha256": "ccdd0aa3fabe7a1096a85c46bc1d3214e6e9658599a4cb41345c2fd182751c02"
+    "sha256": "7ae284c6090d8a1c3bdb9fc437dea61dfbc92cc6862b2e2afbf798f2bfc5e6f5"
   },
   "evidence_schema": "code_release.v2",
   "evidence": {
