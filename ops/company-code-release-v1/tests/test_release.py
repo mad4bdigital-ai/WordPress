@@ -611,6 +611,30 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertGreaterEqual(observed.count(self.receipts), 2)
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_stream_digest_handles_short_reads_without_false_drift(self):
+        from unittest.mock import patch
+        target = self.receipts / 'short-read-digest.bin'
+        payload = b'checksum-data' * 1000
+        target.write_bytes(payload)
+        original = os.fdopen
+        class ShortReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                return self.source.read(min(count, 7))
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return ShortReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            digest, size = release.digest_regular_stream(target, max_size=20000)
+        self.assertEqual((digest, size),
+                         (hashlib.sha256(payload).hexdigest(), len(payload)))
+
     def test_stream_digest_rejects_in_place_rewrite_during_read(self):
         from unittest.mock import patch
         target = self.receipts / 'in-place-digest.bin'
