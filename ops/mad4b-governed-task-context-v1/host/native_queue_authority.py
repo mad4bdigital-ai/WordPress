@@ -1,19 +1,62 @@
 #!/usr/bin/env python3
 """Read-only native WordPress Queue admission probe for MAD4B's SSH operator.
 
-This reports the *current* exact VPS Runner eligibility, not a new grant.
-Never claims an mcp_client task or derives WordPress authority from root alone.
+Resolve the central WordPress container from its current Coolify identity labels.
+Never assumes a generated container name, claims an mcp_client task, or derives
+WordPress authority from root alone.
 """
 import json
+import re
 import subprocess
 
 CONTRACT = 'mad4b.native-wordpress-queue-authority.v1'
 TARGETS = {
     ('tours-central', 'staging'): {
-        'container': 'etg-commerce-staging-php',
+        'resource_name': 'tours-dev-central-staging',
+        'environment': 'staging',
         'origin': 'https://tours.dev.mad4b.com',
     },
 }
+CONTAINER_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$')
+
+
+def _run(runner, argv, timeout):
+    return runner(argv, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def _resolve_container(target, runner):
+    """Find one live PHP service by Coolify resource identity, then bind siteurl."""
+    filters = [
+        '/usr/bin/docker', 'ps',
+        '--filter', 'label=coolify.resourceName=' + target['resource_name'],
+        '--filter', 'label=coolify.environmentName=' + target['environment'],
+        '--filter', 'label=coolify.service.subType=application',
+        '--filter', 'label=com.docker.compose.service=php',
+        '--format', '{{.Names}}',
+    ]
+    try:
+        listing = _run(runner, filters, 12)
+        if listing.returncode != 0 or len(listing.stdout) > 32768:
+            return None, 'WORDPRESS_QUEUE_CONTAINER_DISCOVERY_FAILED'
+        names = [line.strip() for line in listing.stdout.splitlines() if line.strip()]
+        if not names:
+            return None, 'WORDPRESS_QUEUE_CONTAINER_NOT_FOUND'
+        if len(names) != 1 or not CONTAINER_RE.fullmatch(names[0]):
+            return None, 'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS'
+        container = names[0]
+        identity = _run(runner, [
+            '/usr/bin/docker', 'exec', '-u', 'www-data', container,
+            'wp', '--path=/var/www/html', '--skip-plugins', '--skip-themes',
+            'option', 'get', 'siteurl',
+        ], 18)
+        if identity.returncode != 0 or len(identity.stdout) > 4096:
+            return None, 'WORDPRESS_QUEUE_CONTAINER_IDENTITY_UNAVAILABLE'
+        if identity.stdout.strip().rstrip('/') != target['origin'].rstrip('/'):
+            return None, 'WORDPRESS_QUEUE_TARGET_ORIGIN_MISMATCH'
+        return container, ''
+    except (OSError, subprocess.TimeoutExpired, TypeError, ValueError):
+        return None, 'WORDPRESS_QUEUE_CONTAINER_DISCOVERY_UNAVAILABLE'
+
 
 def probe(policy, company='tours-central', environment='staging', runner=subprocess.run):
     result = {
@@ -36,8 +79,6 @@ def probe(policy, company='tours-central', environment='staging', runner=subproc
     if target is None:
         result['state'] = 'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED'
         return result
-    # Per-site, enrolled principal; WordPress user IDs are not portable between
-    # databases. Neither the SSH root actor nor the ID '1' confers WP authority.
     actor = scope.get('wordpress_actor_user_id')
     if type(actor) is not int or actor < 1 or actor > 2147483647:
         result['state'] = 'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED'
@@ -45,14 +86,16 @@ def probe(policy, company='tours-central', environment='staging', runner=subproc
     if scope.get('canonical_origin') != target['origin']:
         result['state'] = 'WORDPRESS_TARGET_ORIGIN_NOT_ENROLLED'
         return result
-    base = ['/usr/bin/docker', 'exec', '-u', 'www-data', target['container'],
-            'wp', '--path=/var/www/html', '--user=' + str(actor),
-            'mad4b', 'hub']
+    container, reason = _resolve_container(target, runner)
+    if not container:
+        result['state'] = reason
+        return result
+    base = ['/usr/bin/docker', 'exec', '-u', 'www-data', container,
+            'wp', '--path=/var/www/html', '--user=' + str(actor), 'mad4b', 'hub']
     try:
         checks = []
         for command in (['fallback', 'queue-list'], ['bulk', 'status']):
-            call = runner(base + command, capture_output=True, text=True,
-                          timeout=15, check=False)
+            call = _run(runner, base + command, 15)
             if call.returncode != 0 or len(call.stdout) > 2_000_000:
                 result['state'] = 'WORDPRESS_QUEUE_PROBE_FAILED'
                 return result
@@ -80,4 +123,5 @@ def probe(policy, company='tours-central', environment='staging', runner=subproc
         return result
     result['wordpress_queue_execution_allowed'] = True
     result['state'] = 'VERIFIED_VPS_ASSIGNED_QUEUE_LANE'
+    result['container_discovered_by'] = 'coolify_resource_identity'
     return result
