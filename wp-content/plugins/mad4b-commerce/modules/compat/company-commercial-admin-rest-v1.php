@@ -250,10 +250,14 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   global $wpdb;
   $meta='_mad4b_commercial_approval_mode_v1';
   $auditKey='mad4b_commercial_admin_audit_v1';
+  $subject=self::commercial_subject_identity($id);
+  if(is_wp_error($subject))return $subject;
   $event=['event_id'=>wp_generate_uuid4(),'rate_id'=>$id,'before'=>$before,'after'=>$after,
    'reason'=>$reason,'actor'=>get_current_user_id(),
    'timestamp'=>gmdate('c'),
-   'translation_identity'=>self::translation_identity($id)];
+   'translation_identity'=>$subject['translation_identity'],
+   'commercial_subject_id'=>$subject['subject_id'],
+   'commercial_subject_scope'=>$subject['scope']];
   // START TRANSACTION implicitly commits an existing MySQL transaction.
   // Never take ownership of a transaction started by another caller.
   $transactionActive=$wpdb->get_var('SELECT @@in_transaction');
