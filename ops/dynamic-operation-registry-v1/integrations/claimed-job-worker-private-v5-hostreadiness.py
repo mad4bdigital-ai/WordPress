@@ -28,6 +28,10 @@ HOST_REGISTRY=Path('/opt/mad4b-company-transport/native-operator-v1/target-runti
 # Live root-enrolled operations may be discovered without replacing legacy 306.
 DYNAMIC_REGISTRY_ROOT=ROOT/'dynamic-operation-registry-v1'/'enrolled'
 DYNAMIC_PLAN_STORE=Path('/var/lib/mad4b/dynamic-operation-registry/plans')
+# Candidate integration must be installed alongside the enrolled Registry
+# before this source revision is eligible for the original worker release.
+DYNAMIC_DIGEST_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_digest_subprocess.py'
+DYNAMIC_SWAP_LOCK=Path('/run/lock/mad4b-dynamic-registry-swap.lock')
 
 def dynamic_provider_registry():
     if not (DYNAMIC_REGISTRY_ROOT/'index.json').is_file():
@@ -40,11 +44,22 @@ def dynamic_provider_registry():
     return index,digest_table,execute_claimed
 
 def dynamic_operation_digests():
-    provider=dynamic_provider_registry()
-    if provider is None:return {}
-    index,digests,_=provider
-    return {d:'dynamic:'+operation for d,operation
-            in digests(index,DYNAMIC_PLAN_STORE).items()}
+    if not (DYNAMIC_REGISTRY_ROOT/'index.json').is_file():return {}
+    # A fresh interpreter avoids module-name collisions with legacy worker
+    # imports. Failure must defer dynamic operations, not load unfenced code.
+    if not DYNAMIC_DIGEST_HELPER.is_file():
+        raise RuntimeError('DYNAMIC_FENCED_DIGEST_HELPER_MISSING')
+    result=subprocess.run([sys.executable,'-I',str(DYNAMIC_DIGEST_HELPER),
+        str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_PLAN_STORE),str(DYNAMIC_SWAP_LOCK)],
+        capture_output=True,text=True,timeout=30,check=False)
+    if result.returncode:
+        raise RuntimeError('DYNAMIC_FENCED_DIGEST_DISCOVERY_FAILED')
+    rows=json.loads(result.stdout)
+    if not isinstance(rows,dict) or not all(
+        isinstance(d,str) and re.fullmatch(r'[a-f0-9]{64}',d)
+        and isinstance(op,str) and op for d,op in rows.items()):
+        raise RuntimeError('DYNAMIC_FENCED_DIGEST_RESPONSE_INVALID')
+    return {d:'dynamic:'+operation for d,operation in rows.items()}
 
 DYNAMIC_313_SIGNER=ROOT/'root-only-verifier-ed25519.key'
 DYNAMIC_313_FINALIZER=BRIDGE_SCRIPTS/'original_dynamic_313_finalizer.py'

@@ -28,7 +28,7 @@ class HostDynamic313ReadinessTest(unittest.TestCase):
             self.assertGreaterEqual(len(ops),6)
         else:
             self.assertEqual(set(ops.values()),legacy)
-            with self.assertRaisesRegex(Exception,'ORIGINAL306_SOURCE_ASSOCIATION_HOOK_REQUIRED'):
+            with self.assertRaisesRegex(Exception,'DYNAMIC_FENCED_DIGEST_HELPER_MISSING|ORIGINAL306_SOURCE_ASSOCIATION_HOOK_REQUIRED'):
                 self.mod.dynamic_operation_digests()
         self.assertTrue(callable(self.mod.private_draft_original_313_v5_ready))
 
