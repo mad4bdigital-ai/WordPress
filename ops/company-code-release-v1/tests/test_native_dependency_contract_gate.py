@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from native_dependency_contract_gate import profile, classify, verify_review_tests
+from native_dependency_contract_gate import profile, classify, verify_review_tests, fixture_diagnostics
 
 def extract(source):
     return json.loads(subprocess.check_output(
@@ -58,6 +58,14 @@ class DependencyGateTests(unittest.TestCase):
         p = packet("<?php function f($id){ if(current_user_can('edit_post',$id)) update_post_meta($id,'x',1); }",
                    "wp-content/plugins/example/tests/fixture.php")
         self.assertFalse(classify({"profiles":[]},p,{},set()))
+
+    def test_diagnostics_preserve_failure_without_raw_secrets(self):
+        d = fixture_diagnostics(b"secret-token", b"PHP Parse error: unexpected token", 255, 0.125)
+        self.assertEqual(d["classification"], "SYNTAX_ERROR")
+        self.assertEqual(d["duration_ms"], 125)
+        self.assertEqual(d["stdout"]["bytes"], 12)
+        self.assertNotIn("secret-token", json.dumps(d))
+        self.assertEqual(fixture_diagnostics(None, b"partial", None, 1, "TIMEOUT")["classification"], "TIMEOUT")
 
     def test_declared_fixture_execution_is_required(self):
         from tempfile import TemporaryDirectory
