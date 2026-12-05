@@ -32660,6 +32660,45 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing Host trust-root, governance and security controls remain binding. This CI-only source review grants no signing or execution authority.",
       "review_rationale": "Exact source change switches Host identity challenge fingerprint to enrolled Host physical-root mapping, retaining the existing site UUID, canonical origin, staging environment, revision, digest, nonce, signed proof and pinned-key verification. Native runtime regression checks 13 signed identity and replay-denial cases; socket denial regression proves no alternative trust-source fallback."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-browser-evidence.php",
+      "source_blob_sha": "a2850407059e0f80e82d9a0e38c93f9a05e42b66",
+      "control_ids": [
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-component-observation-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; independent production owner approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped browser, governance, security and provider controls apply to diagnostic read-only source behavior without live authorization.",
+      "review_rationale": "Reviewed exact source introducing bounded page-wide stacking observation, strict layer and relation shape validation, document SHA256 snapshots, trusted origin checks, fresh exact route/language/viewport baseline and nonauthorizing lifecycle evidence. Hermetic presentation observation checks exact source-to-DOM binding and stale/invalid evidence rejection."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-field-intelligence.php",
+      "source_blob_sha": "4e00b8ee8bd5dae93ea42b57f4364bfe46d9b757",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/provider-field-intelligence-site-readonly-php74-hermetic.php"
+      ],
+      "owner_role": "Repository source reviewer; independent production owner approval required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped browser, governance, security and provider controls apply to diagnostic read-only source behavior without live authorization.",
+      "review_rationale": "Reviewed exact source migration of field schema discovery ownership into central Platform service, preserving SCP read-only observed inventory and WPML enrichment. Nested fields are not treated as independent storage and partial discovery is reported. Hermetic regression validates shared Platform adapter, field limits and response caps."
     }
   ],
   "code_change_rules": {
