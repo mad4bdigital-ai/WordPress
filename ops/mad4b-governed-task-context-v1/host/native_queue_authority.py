@@ -119,7 +119,7 @@ def _ssh_command(provider, binding, host, actor, command):
         raise ValueError('SSH_HOST_OR_SITE_SCOPE_DRIFT')
     provider.guard(route)
     return provider.remote(route, shlex.join([
-        'wp', '--path=' + binding['wp_root'], '--skip-plugins', '--skip-themes',
+        'wp', '--path=' + binding['wp_root'], '--skip-themes',
         '--user=' + str(actor), 'mad4b', 'hub', *command,
     ]), timeout=18)
 

@@ -127,7 +127,11 @@ class NativeWordpressQueueAuthorityTest(unittest.TestCase):
             def remote(route, command, timeout=45):
                 calls.append(('remote', route, command))
                 if ' eval ' in (' ' + command + ' '):
+                    if '--skip-plugins' not in command:
+                        raise AssertionError('identity must skip plugins')
                     return json.dumps(profile)
+                if '--skip-plugins' in command:
+                    raise AssertionError('native Hub commands require active plugins')
                 if 'fallback queue-list' in command:
                     return json.dumps(dict(ID,
                         site_origin=binding['canonical_origin'],
