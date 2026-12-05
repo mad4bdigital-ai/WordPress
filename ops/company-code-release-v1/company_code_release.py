@@ -1770,6 +1770,10 @@ def verify_direct_host_authority(plan: dict, policy: dict, action: str) -> dict:
     fail_if(os.geteuid() != 0, "DIRECT_HOST_ROOT_REQUIRED")
     fail_if(action not in ("apply", "rollback"), "DIRECT_HOST_ACTION_INVALID")
     checked_policy(policy)
+    # A caller-supplied policy object cannot authorize a root-host operation.
+    # The fixed root-owned policy is the sole source of direct authority.
+    fail_if(policy != trusted_config(POLICY_PATH),
+            "DIRECT_HOST_POLICY_NOT_PINNED")
     scope = policy.get("direct_host_release")
     fail_if(not isinstance(scope, dict) or scope.get("enabled") is not True,
             "DIRECT_HOST_AUTHORITY_NOT_ENABLED")

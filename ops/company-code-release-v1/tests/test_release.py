@@ -2340,7 +2340,8 @@ class CodeReleaseTests(unittest.TestCase):
 
     def test_direct_host_authority_requires_explicit_policy_scope(self):
         from unittest.mock import patch
-        with patch.object(release.os, "geteuid", return_value=0):
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
             with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_AUTHORITY_NOT_ENABLED"):
                 release.verify_direct_host_authority(self.plan, self.policy, "apply")
             self.policy["direct_host_release"] = {
@@ -2367,10 +2368,18 @@ class CodeReleaseTests(unittest.TestCase):
                 "target_root": self.plan["target_root"],
                 "actions": ["apply"]}}}
         self.target.write_text("<?php echo 'FOREIGN';\n")
-        with patch.object(release.os, "geteuid", return_value=0):
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
             with self.assertRaisesRegex(release.Denied, "TARGET_CONTENT_DRIFT"):
                 release.verify_direct_host_authority(self.plan, self.policy, "apply")
         self.assertEqual(self.target.read_text(), "<?php echo 'FOREIGN';\n")
+
+    def test_direct_host_authority_rejects_unpinned_policy(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", return_value={"different": True}):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_POLICY_NOT_PINNED"):
+                release.verify_direct_host_authority(self.plan, self.policy, "apply")
 
     def test_direct_host_authority_denies_nonroot(self):
         from unittest.mock import patch
