@@ -61,3 +61,26 @@ class OriginalFencedClaimTests(unittest.TestCase):
                 self.assertEqual(helper.execute(Path('/fake'),Path('/fake.lock'),{},{}),{'state':'complete'})
         self.assertEqual(stdout.getvalue(),'')
         self.assertIn('provider diagnostic',stderr.getvalue())
+
+    def test_digest_helper_redirects_provider_stdout_to_stderr(self):
+        import contextlib
+        import io
+        digest_helper=SOURCE.with_name('registry_digest_subprocess.py')
+        spec=importlib.util.spec_from_file_location('digest_stdout_isolation',digest_helper)
+        helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
+        class Session:
+            def run_checked(self,fn,*args):return fn(*args)
+        class Fence:
+            def __enter__(self):
+                def provider(index,store):
+                    print('digest provider diagnostic')
+                    return {'a'*64:'company.code.release'}
+                return Session(),(object(),provider,None)
+            def __exit__(self,*args):pass
+        fake=SimpleNamespace(fenced_session=lambda root,lock:Fence())
+        stdout,stderr=io.StringIO(),io.StringIO()
+        with patch.object(helper,'enforce_lock_namespace'),patch.object(helper.importlib.util,'module_from_spec',return_value=fake),patch.object(helper.importlib.util,'spec_from_file_location',return_value=SimpleNamespace(loader=SimpleNamespace(exec_module=lambda module:None))):
+            with contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(stderr):
+                self.assertEqual(helper.discover(Path('/fake'),Path('/plans'),Path('/lock')),{'a'*64:'company.code.release'})
+        self.assertEqual(stdout.getvalue(),'')
+        self.assertIn('digest provider diagnostic',stderr.getvalue())
