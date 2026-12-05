@@ -32699,6 +32699,44 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped browser, governance, security and provider controls apply to diagnostic read-only source behavior without live authorization.",
       "review_rationale": "Reviewed exact source migration of field schema discovery ownership into central Platform service, preserving SCP read-only observed inventory and WPML enrichment. Nested fields are not treated as independent storage and partial discovery is reported. Hermetic regression validates shared Platform adapter, field limits and response caps."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "738fbd3a4c210734f2ad44ff19aadd43efa345e0",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php"
+      ],
+      "owner_role": "Repository source reviewer; separate production authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped browser, admin and localization governance controls apply to observational evidence without certifying complete consumers.",
+      "review_rationale": "Reviewed exact registration of Elementor runtime trace at WordPress wp hook, retaining native render binding, query consumers and existing browser hooks. The regression verifies trace is bounded, route-private and observational rather than authorizing."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php",
+      "source_blob_sha": "2fb7cd54611dd15f46de5499b9c0f9355b96d0a5",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Repository source reviewer; separate production authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped browser, admin and localization governance controls apply to observational evidence without certifying complete consumers.",
+      "review_rationale": "Reviewed exact browser impact trait adding direct PHP invocation candidates and source-inventory completeness blockers, dynamic ID blockers and immutable candidate-scope digest before browser evidence joins. The regression verifies browser impact source contracts and no route or consumer completeness inference from partial observations."
     }
   ],
   "code_change_rules": {
