@@ -2291,6 +2291,20 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(report["independent_acceptance_verified"])
         self.assertEqual(before, self.target.read_bytes())
 
+    def test_direct_host_preflight_requires_enrolled_capability_provider(self):
+        from unittest.mock import patch
+        self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "confirm_plan", return_value=None):
+            with self.assertRaisesRegex(release.Denied, "PRODUCER_NOT_ENROLLED"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: None,
+                    producer_check=lambda plan, policy: (_ for _ in ()).throw(
+                        release.Denied("PRODUCER_NOT_ENROLLED")))
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_direct_host_preflight_denies_invalid_candidate_php(self):
         from unittest.mock import patch
         with patch.object(release.os, "geteuid", return_value=0):
