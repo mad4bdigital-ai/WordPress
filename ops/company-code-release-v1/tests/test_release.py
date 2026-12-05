@@ -2190,6 +2190,31 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(contexts["authorizing"])
         self.assertFalse(report["production_execution_authorized"])
 
+    def test_direct_host_preflight_is_read_only_and_non_authorizing(self):
+        from unittest.mock import patch
+        before = self.target.read_bytes()
+        with patch.object(release.os, "geteuid", return_value=0):
+            report = release.direct_host_release_preflight(
+                self.plan, self.policy, self.receipts,
+                runtime_check=lambda plan, policy: None)
+        self.assertEqual(report["state"], "PRECHECK_PASS")
+        self.assertFalse(report["operation_authorized"])
+        self.assertFalse(report["production_mutated"])
+        self.assertFalse(report["independent_acceptance_verified"])
+        self.assertEqual(before, self.target.read_bytes())
+
+    def test_direct_host_preflight_rejects_nonroot_and_drift(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(release.Denied, "DIRECT_HOST_ROOT_REQUIRED"):
+                release.direct_host_release_preflight(self.plan, self.policy, self.receipts)
+        self.target.write_text("<?php echo 'DRIFT';\n")
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaises(release.Denied):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None)
+
     def test_direct_host_boot_observation_is_non_authorizing(self):
         from unittest.mock import patch
         self.plan["acceptance_checks"] = ["wp_boot"]

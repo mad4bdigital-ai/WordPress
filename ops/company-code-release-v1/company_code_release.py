@@ -1655,6 +1655,27 @@ def direct_host_wp_boot_observation(plan: dict, policy: dict) -> dict:
             "evidence_sha256": digest(canonical(observed))}
 
 
+def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
+                                  *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
+    """Host-side read-only admission, never an Apply grant or 313 receipt.
+
+    An explicit direct executor must still establish operator authority,
+    lock ownership, independent evidence and the original rollback contract.
+    """
+    fail_if(os.geteuid() != 0, "DIRECT_HOST_ROOT_REQUIRED")
+    assert_pinned_receipt_directory(policy, receipt_dir)
+    confirm_plan(plan, policy, expect_preimage=True)
+    runtime_check(plan, policy)
+    fail_if(bool(open_apply_intents(plan, receipt_dir)), "UNRESOLVED_APPLY_INTENT")
+    fail_if(bool(open_rollback_intents(plan, receipt_dir)), "UNRESOLVED_ROLLBACK_INTENT")
+    fail_if(bool(overlapping_unresolved_transactions(plan, receipt_dir)),
+            "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
+    return {"contract": "mad4b.company-code-release.direct-host-preflight.v1",
+            "state": "PRECHECK_PASS", "plan_sha256": plan["plan_sha256"],
+            "operation_authorized": False, "production_mutated": False,
+            "independent_acceptance_verified": False}
+
+
 def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
                   validate_code: Callable[[dict], None] = php_lint,
