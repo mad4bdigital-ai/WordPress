@@ -11,16 +11,24 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class RegistryEnrolledExchangeTests(unittest.TestCase):
     def test_requires_explicit_qualification_and_apply(self):
         with tempfile.TemporaryDirectory() as td:
-            for kwargs in ({},{'qualified':True},{'apply':True}):
+            for kwargs in ({},{'receipt':{}},{'apply':True}):
                 with self.assertRaisesRegex(RuntimeError,'NOT_AUTHORIZED'):
                     m.exchange_qualified(Path(td),**kwargs)
 
     def test_rejects_noncanonical_enrolled_root(self):
         with tempfile.TemporaryDirectory() as td:
             with self.assertRaisesRegex(RuntimeError,'ROOT_MISMATCH'):
-                m.exchange_qualified(Path(td),qualified=True,apply=True,enrolled=Path(td))
+                m.exchange_qualified(Path(td),receipt={},apply=True,enrolled=Path(td))
 
     def test_rejects_candidate_outside_enrolled_parent(self):
         with tempfile.TemporaryDirectory() as td:
             with self.assertRaisesRegex(RuntimeError,'CANDIDATE_PATH_UNTRUSTED'):
-                m.exchange_qualified(Path(td),qualified=True,apply=True)
+                m.exchange_qualified(Path(td),receipt={},apply=True)
+
+    def test_receipt_requires_exact_component_set(self):
+        with tempfile.TemporaryDirectory() as td:
+            candidate=Path(td)
+            receipt={'contract':'mad4b.registry.candidate.v1',
+                     'candidate_path':str(candidate),'candidate_sha256':{}}
+            with self.assertRaisesRegex(RuntimeError,'COMPONENT_SET_INVALID'):
+                m.verify_candidate_receipt(candidate,receipt)

@@ -5,6 +5,10 @@ Caller must have already staged and qualified a private candidate. This
 module does not create plans, jobs, grants or a deployment scheduler.
 """
 import importlib.util
+import hashlib
+import json
+import os
+import stat
 from pathlib import Path
 
 BASE=Path(__file__).resolve().parent
@@ -16,13 +20,36 @@ def _load(filename, name):
     spec.loader.exec_module(module)
     return module
 
-def exchange_qualified(candidate, *, qualified=False, apply=False, enrolled=ENROLLED):
+def verify_candidate_receipt(candidate, receipt):
+    """Bind approval to exact candidate bytes and enrolled baseline."""
+    candidate=Path(candidate)
+    if not isinstance(receipt,dict) or receipt.get('contract')!='mad4b.registry.candidate.v1':
+        raise RuntimeError('REGISTRY_QUALIFICATION_RECEIPT_INVALID')
+    if receipt.get('candidate_path')!=str(candidate):
+        raise RuntimeError('REGISTRY_QUALIFICATION_CANDIDATE_MISMATCH')
+    names=('index.json','registry.py','admission.py','worker_adapter.py')
+    expected=receipt.get('candidate_sha256')
+    if not isinstance(expected,dict) or set(expected)!=set(names):
+        raise RuntimeError('REGISTRY_QUALIFICATION_COMPONENT_SET_INVALID')
+    for name in names:
+        path=candidate/name
+        info=path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError('REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
+        digest=hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest!=expected[name]:
+            raise RuntimeError('REGISTRY_QUALIFICATION_DIGEST_MISMATCH')
+    if hashlib.sha256((ENROLLED/'index.json').read_bytes()).hexdigest()!=receipt.get('enrolled_index_sha256'):
+        raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_CHANGED')
+    return True
+
+def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLED):
     """Exchange a qualified candidate under the same exclusive worker fence.
 
     This is a primitive for a separately approved publisher, not a publisher
     itself. The exchanged-out generation stays at candidate for recovery.
     """
-    if not qualified or not apply:
+    if not apply or receipt is None:
         raise RuntimeError('REGISTRY_ENROLLED_EXCHANGE_NOT_AUTHORIZED')
     if Path(enrolled)!=ENROLLED:
         raise RuntimeError('REGISTRY_ENROLLED_ROOT_MISMATCH')
@@ -38,5 +65,6 @@ def exchange_qualified(candidate, *, qualified=False, apply=False, enrolled=ENRO
         # Reject changed path targets after acquiring the exclusive lease.
         if candidate.is_symlink() or not candidate.is_dir() or not (candidate/'index.json').is_file():
             raise RuntimeError('REGISTRY_CANDIDATE_CHANGED_UNDER_LOCK')
+        verify_candidate_receipt(candidate,receipt)
         exchange.exchange(ENROLLED,candidate)
     return {'state':'ENROLLED_EXCHANGE_COMPLETED','rollback_directory':str(candidate)}
