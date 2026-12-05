@@ -151,3 +151,30 @@ print('SESSION_CLEANUP_PASS')
         result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('SESSION_CLEANUP_PASS',result.stdout)
+
+class RegistrySessionExceptionTests(unittest.TestCase):
+    def test_exception_closes_fd_and_session_cannot_reenter(self):
+        code='''import importlib.util,os,sys
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('pinned_exception',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+session=m.RegistrySession(Path(sys.argv[2]));fd=None
+try:
+ with session:
+  fd=session.fd
+  raise RuntimeError('WORKER_FAILED')
+except RuntimeError as exc:assert str(exc)=='WORKER_FAILED'
+else:raise AssertionError('worker error swallowed')
+assert session.fd is None and session.provider is None
+try:os.fstat(fd)
+except OSError:pass
+else:raise AssertionError('fd leaked')
+try:
+ with session:pass
+except RuntimeError as exc:assert str(exc)=='REGISTRY_SESSION_ALREADY_USED'
+else:raise AssertionError('session reused')
+print('EXCEPTION_CLEANUP_PASS')
+'''
+        result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('EXCEPTION_CLEANUP_PASS',result.stdout)

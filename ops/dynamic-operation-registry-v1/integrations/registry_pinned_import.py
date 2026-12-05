@@ -61,10 +61,12 @@ class RegistrySession:
         self.root=Path(root)
         self.fd=None
         self.provider=None
+        self._used=False
 
     def __enter__(self):
-        if self.fd is not None:
-            raise RuntimeError('REGISTRY_SESSION_ALREADY_ENTERED')
+        if self._used:
+            raise RuntimeError('REGISTRY_SESSION_ALREADY_USED')
+        self._used=True
         index,digest,execute,fd=load(self.root)
         self.fd=fd
         self.provider=(index,digest,execute)
