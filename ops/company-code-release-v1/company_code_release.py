@@ -1396,7 +1396,11 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
 def load_backup(plan: dict, receipt_dir: Path) -> dict:
     path = backup_path(receipt_dir, plan)
     contents = safe_regular(path, max_size=100_000_000)
-    backup = json.loads(contents)
+    try:
+        backup = json.loads(contents)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise Denied("BACKUP_JSON_INVALID") from exc
+    fail_if(not isinstance(backup, dict), "BACKUP_JSON_INVALID")
     fail_if(backup.get("contract") != "mad4b.company-code-release.backup.v1" or
             backup.get("plan_sha256") != plan["plan_sha256"],
             "BACKUP_PLAN_MISMATCH")
