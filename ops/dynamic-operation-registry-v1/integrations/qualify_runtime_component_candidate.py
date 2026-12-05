@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 
 AUDIT=Path(__file__).with_name('audit_runtime_component_parity.py')
@@ -38,6 +40,23 @@ def qualify(source=parity.SOURCE, installed=parity.INSTALLED, repo=parity.REPO):
             raise ValueError('DUPLICATE_ENROLLED_PROVIDER')
         if len(index.manifests)!=len(expected):
             raise ValueError('CANDIDATE_PROVIDER_COUNT_CHANGED')
+        # Exercise the exact candidate adapter against the existing plan store
+        # in a fresh interpreter. No imported live registry module can leak in.
+        probe = """import json,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import registry,worker_adapter
+index=registry.Registry(Path(sys.argv[1]))
+rows=worker_adapter.digest_table(index,Path(sys.argv[2]))
+print(json.dumps({'discovered':len(rows),'operations':sorted(set(rows.values()))}))
+"""
+        proc=subprocess.run([sys.executable,'-I','-c',probe,str(candidate),
+            str(parity.INSTALLED_PLANS) if hasattr(parity,'INSTALLED_PLANS')
+            else '/var/lib/mad4b/dynamic-operation-registry/plans'],
+            capture_output=True,text=True,timeout=30,check=True)
+        discovered=json.loads(proc.stdout)
+        result.update(plan_discovery_count=discovered['discovered'],
+                      discovered_operations=discovered['operations'])
         result.update(state='ISOLATED_RUNTIME_CANDIDATE_VALIDATED',
                       candidate_provider_count=len(index.manifests),
                       index_unchanged=True,rollback_required_before_apply=True,

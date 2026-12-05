@@ -14,6 +14,10 @@ class RuntimeCandidateTests(unittest.TestCase):
         self.assertEqual(result['state'],'ISOLATED_RUNTIME_CANDIDATE_VALIDATED')
         self.assertEqual(result['candidate_provider_count'],result['provider_count'])
         self.assertTrue(result['index_unchanged'])
+        self.assertEqual(result['plan_discovery_count'],19)
+        self.assertEqual(result['discovered_operations'],[
+            'company.code.release',
+            'company.code.release.receipt.reconcile'])
         self.assertFalse(result['deployment_authorized'])
         self.assertFalse(result['production_mutated'])
 
