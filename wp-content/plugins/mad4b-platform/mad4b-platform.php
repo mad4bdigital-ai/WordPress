@@ -486,6 +486,23 @@ final class MAD4B_Platform_Event_Schema_Qualification_V1 {
  }
 }
 
+/** Read-only lifecycle planning; never alter an existing provider table implicitly. */
+final class MAD4B_Platform_Event_Schema_Lifecycle_V1 {
+ public static function plan(string $providerId){
+  $entries=MAD4B_Platform_Event_Storage_Discovery_V1::discover();
+  if(is_wp_error($entries))return $entries;
+  foreach($entries as $entry){
+   if($entry['provider_id']!==$providerId)continue;
+   if($entry['inspection_failed'])return new WP_Error('mad4b_event_schema_inspection_failed','Storage inspection failed.');
+   $action=$entry['exists']?($entry['qualified']?'reuse':'migration_review'):'provision_review';
+   return ['provider_id'=>$providerId,'owner'=>$entry['owner'],'table'=>$entry['table'],
+    'schema_version'=>MAD4B_Platform_Event_Schema_V1::VERSION,'action'=>$action,
+    'gaps'=>$entry['gaps'],'runtime_qualified'=>false,'writes_performed'=>false];
+  }
+  return new WP_Error('mad4b_event_storage_unavailable','No unambiguous provider storage declaration.');
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
