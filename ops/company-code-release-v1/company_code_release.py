@@ -1306,9 +1306,14 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
     backup = {"contract": "mad4b.company-code-release.backup.v1",
               "plan_sha256": plan["plan_sha256"], "files": []}
     root = Path(plan["target_root"])
+    remaining = BACKUP_MAX_BYTES
     for row in plan["files"]:
         target = root / row["target"]
-        old = target.read_bytes() if target.is_file() else None
+        no_link(target)
+        old = safe_regular(target, max_size=remaining) if target.is_file() else None
+        if old is not None:
+            remaining -= 4 * ((len(old) + 2) // 3) + 1024 + len(row["target"].encode())
+            fail_if(remaining < 0, "BACKUP_CAPACITY_EXCEEDED")
         entry = {"target": row["target"], "sha256": row["expected_before_sha256"],
                  "mode": stat.S_IMODE(target.stat().st_mode) if old is not None else None,
                  "bytes_b64": base64.b64encode(old).decode() if old is not None else None}

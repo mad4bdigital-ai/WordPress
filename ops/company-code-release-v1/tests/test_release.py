@@ -304,6 +304,15 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(list(self.receipts.glob('*.backup.json')))
         self.assertFalse(list(self.receipts.glob('*.intent.json')))
 
+    def test_preimage_growth_after_preflight_is_bounded(self):
+        from unittest.mock import patch
+        with patch.object(release, 'preflight_backup_capacity', return_value=0), \
+             patch.object(release, 'BACKUP_MAX_BYTES', 1):
+            with self.assertRaisesRegex(release.Denied, 'FILE_SIZE_LIMIT'):
+                self.authorized_apply()
+        self.assertIn('OLD', self.target.read_text())
+        self.assertFalse(list(self.receipts.glob('*.backup.json')))
+
     def test_disk_space_drop_after_preflight_rejected_before_mutation(self):
         from unittest.mock import patch
         from types import SimpleNamespace
