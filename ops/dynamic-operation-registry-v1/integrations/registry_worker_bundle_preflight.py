@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import stat
 
 BASE=Path(__file__).resolve().parent
 WORKER='claimed-job-worker-private-v5-hostreadiness.py'
@@ -41,6 +42,25 @@ def preflight(base=BASE):
             raise RuntimeError('REGISTRY_BUNDLE_LOCK_POLICY_MISSING:'+name)
     return {'contract':'mad4b.registry.worker-bundle-preflight.v1',
             'files':inventory,'ready_for_candidate_qualification':True}
+
+def installed_readiness(installed,source=BASE):
+    """Read-only compare of installed helper graph; never deploy or mutate."""
+    expected=preflight(source)['files']
+    target=Path(installed)
+    rows={}
+    for name in (*HELPERS,*DEPENDENCIES):
+        path=target/name
+        if path.is_symlink() or not path.is_file():
+            rows[name]='MISSING_OR_SYMLINK'
+            continue
+        info=path.stat()
+        if info.st_uid!=0 or info.st_mode&0o022 or not stat.S_ISREG(info.st_mode):
+            rows[name]='UNTRUSTED_PERMISSIONS'
+            continue
+        rows[name]='MATCH' if hashlib.sha256(path.read_bytes()).hexdigest()==expected[name] else 'DIGEST_MISMATCH'
+    return {'contract':'mad4b.registry.worker-install-readiness.v1',
+            'ready':all(value=='MATCH' for value in rows.values()),
+            'files':rows,'read_only':True}
 
 if __name__=='__main__':
     print(json.dumps(preflight(),sort_keys=True))

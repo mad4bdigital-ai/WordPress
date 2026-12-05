@@ -31,3 +31,26 @@ class RegistryWorkerBundlePreflightTests(unittest.TestCase):
             with (target/m.WORKER).open('a') as f:f.write('\n# modified after qualification\n')
             with self.assertRaisesRegex(RuntimeError,'GUARD_DIGEST_MISMATCH'):
                 m.preflight(target)
+
+class RegistryInstalledBundleReadinessTests(unittest.TestCase):
+    def test_missing_installed_helpers_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result=m.installed_readiness(Path(temp))
+            self.assertFalse(result['ready'])
+            self.assertTrue(all(v=='MISSING_OR_SYMLINK' for v in result['files'].values()))
+
+    def test_exact_helper_bundle_readiness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            result=m.installed_readiness(target)
+            self.assertTrue(result['ready'])
+
+    def test_modified_installed_helper_denied(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            with (target/m.HELPERS[0]).open('a') as f:f.write('\n# unexpected modification\n')
+            result=m.installed_readiness(target)
+            self.assertFalse(result['ready'])
+            self.assertEqual(result['files'][m.HELPERS[0]],'DIGEST_MISMATCH')
