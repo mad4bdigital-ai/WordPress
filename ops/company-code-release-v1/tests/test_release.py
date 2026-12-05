@@ -546,6 +546,35 @@ class CodeReleaseTests(unittest.TestCase):
             backup = release.load_backup(self.plan, self.receipts)
         self.assertEqual(backup['plan_sha256'], self.plan['plan_sha256'])
 
+    def test_backup_reader_rejects_deleted_path_during_read(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class RemovingReader:
+            def __init__(self, source):
+                self.source = source
+                self.removed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.removed:
+                    self.removed = True
+                    path.unlink()
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return RemovingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_rejects_concurrent_in_place_rewrite(self):
         from unittest.mock import patch
         release.prepare_backup(self.plan, self.policy, self.receipts,
