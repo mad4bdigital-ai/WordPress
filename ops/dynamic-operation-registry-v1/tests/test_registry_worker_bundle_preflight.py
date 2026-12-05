@@ -84,6 +84,24 @@ class RegistryWorkerBundlePreflightTests(unittest.TestCase):
                 m.preflight(target)
 
 class RegistryInstalledBundleReadinessTests(unittest.TestCase):
+    def test_installed_readiness_rejects_directory_swap(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent=Path(temp);target=parent/'installed';target.mkdir()
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            real_open=os.open
+            swapped=[False]
+            def swap(path,*args,**kwargs):
+                fd=real_open(path,*args,**kwargs)
+                if Path(path)==target and not swapped[0]:
+                    swapped[0]=True
+                    target.rename(parent/'old-installed')
+                    target.mkdir()
+                return fd
+            with patch.object(m.os,'open',side_effect=swap):
+                report=m.installed_readiness(target)
+            self.assertFalse(report['ready'])
+            self.assertFalse(report['directory_trusted'])
+
     def test_missing_installed_helpers_fail_closed(self):
         with tempfile.TemporaryDirectory() as temp:
             result=m.installed_readiness(Path(temp))
@@ -133,7 +151,7 @@ class RegistryInstalledBundleReadinessTests(unittest.TestCase):
             for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
             real_open=os.open
             def swap(path,*args,**kwargs):
-                if Path(path)==target/m.HELPERS[0]:
+                if path==m.HELPERS[0] and kwargs.get('dir_fd') is not None:
                     original=target/m.HELPERS[0]
                     original.rename(target/'saved')
                     original.symlink_to(target/'saved')
@@ -149,7 +167,9 @@ class RegistryInstalledBundleReadinessTests(unittest.TestCase):
             for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
             original=os.open
             def blocked(path,*args,**kwargs):
-                if Path(path)==target/m.HELPERS[0]:raise PermissionError('blocked')
+                if (path==m.HELPERS[0] and kwargs.get('dir_fd') is not None
+                    and os.fstat(kwargs['dir_fd']).st_ino==target.stat().st_ino):
+                    raise PermissionError('blocked')
                 return original(path,*args,**kwargs)
             with patch.object(m.os,'open',side_effect=blocked):
                 report=m.installed_readiness(target)

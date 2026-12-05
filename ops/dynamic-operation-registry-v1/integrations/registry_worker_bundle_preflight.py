@@ -77,41 +77,58 @@ def installed_readiness(installed,source=BASE):
     target=Path(installed)
     names=(*HELPERS,*DEPENDENCIES)
     rows={}
+    directory_fd=None
+    directory_trusted=False
+    present=set()
     try:
-        directory=target.lstat()
+        directory_fd=os.open(target,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        directory=os.fstat(directory_fd)
+        named=target.lstat()
         directory_trusted=(stat.S_ISDIR(directory.st_mode) and directory.st_uid==0
-                           and not directory.st_mode&0o022)
-        present={entry.name for entry in target.iterdir()} if directory_trusted else set()
+                           and not directory.st_mode&0o022
+                           and (directory.st_dev,directory.st_ino)==(named.st_dev,named.st_ino))
+        if directory_trusted:
+            present=set(os.listdir(directory_fd))
     except OSError:
         directory_trusted=False
-        present=set()
-    for name in names:
-        path=target/name
-        try:
-            info=path.lstat()
-            if not stat.S_ISREG(info.st_mode):
+    try:
+        for name in names:
+            if not directory_trusted:
                 rows[name]='MISSING_OR_SYMLINK'
-            elif (not directory_trusted or info.st_uid!=0 or info.st_mode&0o022
-                  or info.st_nlink!=1):
-                rows[name]='UNTRUSTED_PERMISSIONS'
-            else:
-                fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
-                try:
-                    pinned=os.fstat(fd)
-                    named=path.lstat()
-                    if (not stat.S_ISREG(pinned.st_mode) or pinned.st_nlink!=1
-                        or pinned.st_uid!=0 or pinned.st_mode&0o022
-                        or (pinned.st_dev,pinned.st_ino)!=(info.st_dev,info.st_ino)
-                        or (named.st_dev,named.st_ino)!=(pinned.st_dev,pinned.st_ino)):
-                        rows[name]='UNTRUSTED_PERMISSIONS'
-                    else:
-                        with os.fdopen(os.dup(fd),'rb') as stream:
-                            digest=hashlib.file_digest(stream,'sha256').hexdigest()
-                        rows[name]='MATCH' if digest==expected[name] else 'DIGEST_MISMATCH'
-                finally:
-                    os.close(fd)
-        except OSError:
-            rows[name]='MISSING_OR_SYMLINK'
+                continue
+            try:
+                info=os.stat(name,dir_fd=directory_fd,follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode):
+                    rows[name]='MISSING_OR_SYMLINK'
+                elif info.st_uid!=0 or info.st_mode&0o022 or info.st_nlink!=1:
+                    rows[name]='UNTRUSTED_PERMISSIONS'
+                else:
+                    fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=directory_fd)
+                    try:
+                        pinned=os.fstat(fd)
+                        named=os.stat(name,dir_fd=directory_fd,follow_symlinks=False)
+                        if (not stat.S_ISREG(pinned.st_mode) or pinned.st_nlink!=1
+                            or pinned.st_uid!=0 or pinned.st_mode&0o022
+                            or (pinned.st_dev,pinned.st_ino)!=(info.st_dev,info.st_ino)
+                            or (named.st_dev,named.st_ino)!=(pinned.st_dev,pinned.st_ino)):
+                            rows[name]='UNTRUSTED_PERMISSIONS'
+                        else:
+                            with os.fdopen(os.dup(fd),'rb') as stream:
+                                digest=hashlib.file_digest(stream,'sha256').hexdigest()
+                            rows[name]='MATCH' if digest==expected[name] else 'DIGEST_MISMATCH'
+                    finally:
+                        os.close(fd)
+            except OSError:
+                rows[name]='MISSING_OR_SYMLINK'
+        if directory_trusted:
+            try:
+                named=target.lstat()
+                directory_trusted=((directory.st_dev,directory.st_ino)==(named.st_dev,named.st_ino)
+                                   and set(os.listdir(directory_fd))==present)
+            except OSError:
+                directory_trusted=False
+    finally:
+        if directory_fd is not None:os.close(directory_fd)
     unexpected=sorted(present-set(names))
     return {'contract':'mad4b.registry.worker-install-readiness.v1',
             'ready':directory_trusted and not unexpected and all(value=='MATCH' for value in rows.values()),
