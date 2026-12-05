@@ -159,12 +159,27 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   $identity['translation_provider']='wpml';
   $identity['translation_group_id']=(int)$trid;
   $identity['source_language']=(string)$details->language_code;
-  $original=apply_filters('wpml_object_id',$postId,$type,false,
-   isset($details->source_language_code)&&$details->source_language_code
-    ?(string)$details->source_language_code:(string)$details->language_code);
-  if(is_numeric($original)&&(int)$original>0
-   &&get_post_type((int)$original)===$type)
-   $identity['canonical_post_id']=(int)$original;
+  // WPML source_language_code is empty for the original translation.
+  // Resolve the source via the translation group, not the current locale.
+  $translations=apply_filters('wpml_get_element_translations',null,
+   ['trid'=>(int)$trid,'element_type'=>$elementType]);
+  if(is_array($translations)){
+   foreach($translations as $translation){
+    if(!is_object($translation)||empty($translation->original)
+     ||!isset($translation->element_id))continue;
+    $original=(int)$translation->element_id;
+    if($original>0&&get_post_type($original)===$type){
+     $identity['canonical_post_id']=$original;
+     break;
+    }
+   }
+  }
+  // Missing or inconsistent translation group: do not assert a canonical ID.
+  if($identity['canonical_post_id']===$postId
+   &&isset($details->source_language_code)
+   &&(string)$details->source_language_code!==''
+   &&(!is_array($translations)||!count($translations)))
+   $identity['canonical_post_id']=null;
   return $identity;
  }
  public static function decision(WP_REST_Request $request) {
