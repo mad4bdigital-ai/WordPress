@@ -1388,41 +1388,66 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
     assert_pinned_receipt_directory(policy, receipt_dir)
     confirm_plan(plan, policy, expect_preimage=True)
     runtime_check(plan, policy)
-    preflight_backup_capacity(plan, receipt_dir)
-    backup = {"contract": "mad4b.company-code-release.backup.v1",
-              "plan_sha256": plan["plan_sha256"], "files": []}
-    root = Path(plan["target_root"])
-    remaining = BACKUP_MAX_BYTES
-    for row in plan["files"]:
-        target = root / row["target"]
-        no_link(target)
-        old = safe_regular(target, max_size=remaining) if target.is_file() else None
-        if old is not None:
-            remaining -= 4 * ((len(old) + 2) // 3) + 1024 + len(row["target"].encode())
-            fail_if(remaining < 0, "BACKUP_CAPACITY_EXCEEDED")
-        entry = {"target": row["target"], "sha256": row["expected_before_sha256"],
-                 "mode": stat.S_IMODE(target.stat().st_mode) if old is not None else None,
-                 "bytes_b64": base64.b64encode(old).decode() if old is not None else None}
-        fail_if((digest(old) if old is not None else None) != entry["sha256"],
-                "PREPARE_PREIMAGE_CHANGED")
-        backup["files"].append(entry)
-    blob = canonical(backup) + b"\n"
-    # The estimate is conservative, but the actual serialized recovery payload
-    # is authoritative before persisting any evidence or mutating targets.
-    fail_if(len(blob) > BACKUP_MAX_BYTES, "BACKUP_CAPACITY_EXCEEDED")
+    estimated_backup_bytes = preflight_backup_capacity(plan, receipt_dir)
     from shutil import disk_usage
-    fail_if(disk_usage(receipt_dir).free < len(blob) * 2,
+    fail_if(disk_usage(receipt_dir).free < max(estimated_backup_bytes * 2, 1),
             "BACKUP_DISK_SPACE_INSUFFICIENT")
+    root = Path(plan["target_root"])
     path = backup_path(receipt_dir, plan)
+    # Keep the canonical v1 JSON wire format without materializing source bytes,
+    # encoded payloads, or the complete backup document in memory.
+    def backup_chunks() -> Iterable[bytes]:
+        yield b'{"contract":"mad4b.company-code-release.backup.v1","files":['
+        for index, row in enumerate(plan["files"]):
+            if index:
+                yield b','
+            target = root / row["target"]
+            no_link(target)
+            present = target.is_file()
+            yield b'{"bytes_b64":'
+            if present:
+                yield b'"'
+                yield from iter_regular_base64_chunks(
+                    target, expected_sha256=row["expected_before_sha256"],
+                    max_size=BACKUP_MAX_BYTES)
+                yield b'"'
+            else:
+                fail_if(row["expected_before_sha256"] is not None,
+                        "PREPARE_PREIMAGE_CHANGED")
+                yield b'null'
+            mode = stat.S_IMODE(target.stat().st_mode) if present else None
+            fail_if(mode != row["expected_before_mode"],
+                    "PREPARE_PREIMAGE_CHANGED")
+            yield b',"mode":' + canonical(mode)
+            yield b',"sha256":' + canonical(row["expected_before_sha256"])
+            yield b',"target":' + canonical(row["target"]) + b'}'
+        yield b'],"plan_sha256":' + canonical(plan["plan_sha256"]) + b'}\n'
+
+    backup_hasher = hashlib.sha256()
+    backup_size = 0
+    def checked_chunks() -> Iterable[bytes]:
+        nonlocal backup_size
+        for chunk in backup_chunks():
+            backup_size += len(chunk)
+            fail_if(backup_size > BACKUP_MAX_BYTES,
+                    "BACKUP_CAPACITY_EXCEEDED")
+            backup_hasher.update(chunk)
+            yield chunk
+
     if path.exists():
+        # Validate the would-be backup even when a prior durable copy exists.
+        for _ in checked_chunks():
+            pass
         stored_sha, stored_size = digest_regular_stream(
             path, max_size=BACKUP_MAX_BYTES)
-        fail_if(stored_size != len(blob) or stored_sha != digest(blob),
+        fail_if(stored_size != backup_size or
+                stored_sha != backup_hasher.hexdigest(),
                 "PREPARED_BACKUP_MISMATCH")
     else:
-        atomic_write(path, blob, 0o600)
+        atomic_write(path, checked_chunks(), 0o600)
     return {"contract": RECEIPT_CONTRACT, "state": "PREPARED",
-            "plan_sha256": plan["plan_sha256"], "backup_sha256": digest(blob),
+            "plan_sha256": plan["plan_sha256"],
+            "backup_sha256": backup_hasher.hexdigest(),
             "files": len(plan["files"]), "target_mutated": False}
 
 

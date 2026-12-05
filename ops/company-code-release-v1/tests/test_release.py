@@ -483,6 +483,28 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_prepared_streamed_backup_preserves_canonical_v1_bytes(self):
+        prepared = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                          runtime_check=lambda p, c: None)
+        raw = release.backup_path(self.receipts, self.plan).read_bytes()
+        expected = release.canonical({
+            'contract': 'mad4b.company-code-release.backup.v1',
+            'plan_sha256': self.plan['plan_sha256'],
+            'files': [{
+                'target': row['target'],
+                'sha256': row['expected_before_sha256'],
+                'mode': row['expected_before_mode'],
+                'bytes_b64': base64.b64encode(
+                    (self.site / row['target']).read_bytes()).decode()
+                if row['expected_before_sha256'] is not None else None,
+            } for row in self.plan['files']],
+        }) + b'\n'
+        self.assertEqual(raw, expected)
+        self.assertEqual(prepared['backup_sha256'], release.digest(expected))
+        again = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertEqual(again['backup_sha256'], prepared['backup_sha256'])
+
     def test_streaming_backup_encoder_roundtrip_and_digest_drift(self):
         import base64
         target = self.receipts / 'streaming-preimage'
