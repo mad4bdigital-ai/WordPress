@@ -72,7 +72,7 @@
       "other": 73,
       "staging": 21
     },
-    "current_head_sha": "723a2c31521601bdab3e237378cd48086d1b6e19",
+    "current_head_sha": "7095b40a7394c7c981fb5b66cdf8919267e250fd",
     "current_head_version": "0.4.144",
     "decision": "BLOCKED_SOURCE_RECONCILIATION",
     "evidence_source_sha": "86f0b4f40ea86dbc714c89f32d9d94cc8a2b2da7",
@@ -95,6 +95,20 @@
     "local_snapshot_only": true,
     "manifest_digest": "c2cf66a06237b8d25335e403340a0797be5b3260bf569350404ecd46cbe3afe7",
     "manifest_file_count": 890,
+    "remote_staging_readback": {
+      "candidate_directory_present": false,
+      "expected_manifest_sha256": "38dc13767caa55379bd1265dfcba03f36df6b31204695bfcfd0812842632afdc",
+      "manifest_path": "/home/u783534439/.mad4b-control-plane-updates/etg-staging-rc118-20261030/new/MAD4B-BUILD-PROVENANCE.json",
+      "manifest_present": false,
+      "manifest_sha256": null,
+      "state": "BLOCKED_DEPENDENCY",
+      "update_root_present": false
+    },
+    "source_commit_lookup": {
+      "github_org_commit_search_results": 0,
+      "github_wordpress_commit_lookup_found": false,
+      "local_wordpress_git_object_present": false
+    },
     "source_commit_sha": "ab3298c2bacb7881f06885eea982b9ba95fdc265",
     "source_sha_matches_historical_evidence": false,
     "version": "0.4.0-rc.118"
