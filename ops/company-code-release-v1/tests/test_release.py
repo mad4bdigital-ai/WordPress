@@ -411,6 +411,26 @@ class CodeReleaseTests(unittest.TestCase):
                                transaction_nonce='large_restore_fixture')
         self.assertEqual(self.target.read_bytes(), before)
 
+    def test_rollback_streaming_cas_avoids_materializing_live_target(self):
+        from unittest.mock import patch
+        before = b'<?php echo "old";'
+        after = b'<?php ' + b'X' * (4_000_000 + 1)
+        self.target.write_bytes(after)
+        mode = self.target.stat().st_mode & 0o777
+        row = {'target': 'wp-content/mu-plugins/mad4b-approved.php',
+               'source_sha256': release.digest(after),
+               'expected_before_sha256': release.digest(before),
+               'expected_before_mode': mode, 'source_mode': mode,
+               'expected_before_uid': None}
+        backup = {'files': [{'target': row['target'], 'mode': mode,
+                             'bytes_b64': base64.b64encode(before).decode()}]}
+        with patch.object(release, 'safe_regular',
+                          side_effect=AssertionError('materialized live file')):
+            release.restore_backup({'target_root': str(self.site), 'files': [row]},
+                                   backup, workspace=self.receipts,
+                                   transaction_nonce='stream_cas_fixture')
+        self.assertEqual(self.target.read_bytes(), before)
+
     def test_streaming_backup_digest_rejects_symlink_and_growth(self):
         from unittest.mock import patch
         blob = b'Z' * (4_000_000 + 1)

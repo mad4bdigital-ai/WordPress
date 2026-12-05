@@ -1238,7 +1238,7 @@ def assert_target_preimage(root: Path, row: dict) -> None:
     path = root / row["target"]
     no_link(path)
     fail_if(path.exists() and not path.is_file(), "JIT_TARGET_NOT_REGULAR")
-    actual = digest(safe_regular(path, max_size=BACKUP_MAX_BYTES)) if path.is_file() else None
+    actual = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0] if path.is_file() else None
     fail_if(actual != row["expected_before_sha256"],
             "TARGET_JIT_PREIMAGE_DRIFT:" + row["target"])
     if row.get("expected_before_mode") is not None and path.is_file():
@@ -1413,7 +1413,7 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
     for row in plan["files"]:
         path = root / row["target"]
         no_link(path)
-        actual = digest(safe_regular(path, max_size=BACKUP_MAX_BYTES)) if path.is_file() else None
+        actual = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0] if path.is_file() else None
         fail_if(actual not in (row["source_sha256"],
                                row["expected_before_sha256"]),
                 "ROLLBACK_CONCURRENT_DRIFT:" + row["target"])
@@ -1421,7 +1421,7 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
         backup_item = records[row["target"]]
         path = root / row["target"]
         no_link(path)
-        current = digest(safe_regular(path, max_size=BACKUP_MAX_BYTES)) if path.is_file() else None
+        current = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0] if path.is_file() else None
         fail_if(current not in (row["source_sha256"],
                                 row["expected_before_sha256"]),
                 "ROLLBACK_JIT_CONCURRENT_DRIFT:" + row["target"])
