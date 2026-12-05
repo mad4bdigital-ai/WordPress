@@ -635,6 +635,34 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual((digest, size),
                          (hashlib.sha256(payload).hexdigest(), len(payload)))
 
+    def test_stream_digest_rejects_same_size_in_place_rewrite(self):
+        from unittest.mock import patch
+        target = self.receipts / 'same-size-digest.bin'
+        target.write_bytes(b'original-payload')
+        original = os.fdopen
+        class RewritingReader:
+            def __init__(self, source):
+                self.source = source
+                self.rewritten = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.rewritten:
+                    self.rewritten = True
+                    target.write_bytes(b'changed--payload')
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return RewritingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
     def test_stream_digest_rejects_in_place_rewrite_during_read(self):
         from unittest.mock import patch
         target = self.receipts / 'in-place-digest.bin'
