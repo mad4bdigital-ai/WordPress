@@ -7,6 +7,8 @@ import importlib.util
 import ctypes
 import errno
 import hashlib
+import fcntl
+import contextlib
 import os
 from pathlib import Path
 import shutil
@@ -49,6 +51,20 @@ def _matches_snapshot(directory,expected):
         if hashlib.sha256(path.read_bytes()).hexdigest()!=expected[name]:return False
     return True
 
+@contextlib.contextmanager
+def _installation_fence(parent):
+    """Serialize cooperating helper publishers without touching Registry swap lock."""
+    lock=parent/'.registry-helpers-install.lock'
+    fd=os.open(lock,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        info=os.fstat(fd)
+        if info.st_uid!=0 or info.st_mode&0o077 or not stat.S_ISREG(info.st_mode):
+            raise InstallDenied('BUNDLE_INSTALL_LOCK_UNTRUSTED')
+        fcntl.flock(fd,fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
 def install(source,destination):
     """Root-only, same-parent atomic rename; existing installation retained for rollback."""
     if os.geteuid()!=0:raise InstallDenied('BUNDLE_INSTALL_ROOT_ONLY')
@@ -56,6 +72,13 @@ def install(source,destination):
     expected=check.preflight(source)['files']
     parent=destination.parent
     _trusted_directory(parent)
+    return _install_fenced(source,destination,parent,expected)
+
+def _install_fenced(source,destination,parent,expected):
+    with _installation_fence(parent):
+        return _install_locked(source,destination,parent,expected)
+
+def _install_locked(source,destination,parent,expected):
     if destination.is_symlink():raise InstallDenied('BUNDLE_TARGET_SYMLINK')
     if destination.exists() and not destination.is_dir():raise InstallDenied('BUNDLE_TARGET_NOT_DIRECTORY')
     if destination.exists():

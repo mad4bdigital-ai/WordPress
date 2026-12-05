@@ -14,7 +14,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
     def test_atomic_install_and_idempotence_in_isolated_parent(self):
         with tempfile.TemporaryDirectory() as td:
             target=Path(td)/'integrations'
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'):
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
                 self.assertEqual(m.install(BASE,target)['state'],'INSTALLED')
                 self.assertEqual(m.install(BASE,target)['state'],'ALREADY_INSTALLED')
             self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
@@ -23,7 +23,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             target=Path(td)/'integrations';target.mkdir()
             (target/'unrelated').write_text('preserve')
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'):
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
                 with self.assertRaisesRegex(m.InstallDenied,'EXISTING_INSTALL_UNKNOWN'):
                     m.install(BASE,target)
             self.assertEqual((target/'unrelated').read_text(),'preserve')
@@ -43,7 +43,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             def staged_then_corrupted(path,expected):
                 if Path(path)==target:return False
                 return real(path,expected)
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_matches_snapshot',side_effect=staged_then_corrupted):
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m,'_matches_snapshot',side_effect=staged_then_corrupted):
                 with self.assertRaisesRegex(m.InstallDenied,'POST_INSTALL_MISMATCH'):
                     m.install(BASE,target)
             self.assertFalse(target.exists())
@@ -58,7 +58,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                     target.mkdir()
                     (target/'owner.txt').write_text('other publisher')
                 return original(path,source)
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_matches_snapshot',side_effect=appear):
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m,'_matches_snapshot',side_effect=appear):
                 with self.assertRaisesRegex(m.InstallDenied,'TARGET_APPEARED_DURING_STAGE'):
                     m.install(BASE,target)
             self.assertEqual((target/'owner.txt').read_text(),'other publisher')
@@ -90,7 +90,16 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                 result=original(source)
                 result['files'][m.check.HELPERS[0]]='0'*64
                 return result
-            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m.check,'preflight',side_effect=changed_after_preflight):
+            with patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()),patch.object(m.check,'preflight',side_effect=changed_after_preflight):
                 with self.assertRaisesRegex(m.InstallDenied,'SOURCE_CHANGED_DURING_STAGE'):
                     m.install(BASE,target)
             self.assertFalse(target.exists())
+
+    def test_lock_refuses_untrusted_existing_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td)
+            lock=parent/'.registry-helpers-install.lock'
+            lock.write_text('existing')
+            lock.chmod(0o666)
+            with self.assertRaisesRegex(m.InstallDenied,'LOCK_UNTRUSTED'):
+                with m._installation_fence(parent):pass
