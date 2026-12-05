@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from architecture_inventory import InventoryWorkers
@@ -201,6 +202,24 @@ def classify(base, head, reviews, tracked_tests):
     return rows
 
 
+def fixture_diagnostics(stdout, stderr, exit_code, elapsed, reason=None):
+    """Bound diagnostic evidence; never use output to authorize a fixture."""
+    def stream(value):
+        raw = value if isinstance(value, bytes) else (value or "").encode("utf-8", errors="replace")
+        # Keep structural evidence without persisting arbitrary fixture secrets.
+        return {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    combined = b" ".join(v if isinstance(v, bytes) else (v or "").encode("utf-8", errors="replace")
+                         for v in (stdout, stderr)).lower()
+    category = reason or ("PASS" if exit_code == 0 else "SYNTAX_ERROR" if b"parse error" in combined
+                          else "DEPENDENCY_MISSING" if any(x in combined for x in
+                          (b"undefined function", b"class not found", b"failed opening required"))
+                          else "ASSERTION_FAILED" if b"assertionerror" in combined
+                          else "RUNTIME_ERROR" if b"fatal error" in combined
+                          else "NONZERO_EXIT")
+    return {"classification": category, "duration_ms": round(elapsed * 1000),
+            "stdout": stream(stdout), "stderr": stream(stderr)}
+
+
 def verify_review_tests(repo, head, rows, reviews, runner=subprocess.run):
     """Execute declared hermetic PHP fixtures on the exact checked-out source.
 
@@ -223,14 +242,21 @@ def verify_review_tests(repo, head, rows, reviews, runner=subprocess.run):
                     or not fixture.is_file() or fixture.read_bytes() != expected):
                 results[path] = {"passed": False, "reason": "UNSUPPORTED_OR_CHANGED_FIXTURE"}
                 continue
+            started = time.monotonic()
             try:
                 result = runner(["php", str(fixture)], cwd=repo, capture_output=True,
                                 timeout=120, check=False)
                 results[path] = {"passed": result.returncode == 0,
                                  "fixture_sha256": hashlib.sha256(expected).hexdigest(),
-                                 "exit_code": result.returncode}
+                                 "exit_code": result.returncode,
+                                 "diagnostics": fixture_diagnostics(getattr(result, "stdout", None),
+                                     getattr(result, "stderr", None), result.returncode, time.monotonic()-started)}
             except (OSError, subprocess.SubprocessError) as exc:
-                results[path] = {"passed": False, "reason": type(exc).__name__}
+                results[path] = {"passed": False, "reason": type(exc).__name__,
+                                 "fixture_sha256": hashlib.sha256(expected).hexdigest(),
+                                 "diagnostics": fixture_diagnostics(getattr(exc, "stdout", None),
+                                     getattr(exc, "stderr", None), None, time.monotonic()-started,
+                                     "TIMEOUT" if isinstance(exc, subprocess.TimeoutExpired) else "EXECUTION_ERROR")}
     for row in rows:
         if row["state"] == "declared_review_evidence":
             required = reviews[row["signature"]]["tests"]
