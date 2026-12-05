@@ -184,22 +184,20 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   // Resolve the source via the translation group, not the current locale.
   $translations=apply_filters('wpml_get_element_translations',null,
    ['trid'=>(int)$trid,'element_type'=>$elementType]);
+  $sourceIds=[];$memberVerified=false;
   if(is_array($translations)){
    foreach($translations as $translation){
-    if(!is_object($translation)||empty($translation->original)
-     ||!isset($translation->element_id))continue;
-    $original=(int)$translation->element_id;
-    if($original>0&&get_post_type($original)===$type){
-     $identity['canonical_post_id']=$original;
-     break;
-    }
+    if(!is_object($translation)||!isset($translation->element_id))continue;
+    $memberId=(int)$translation->element_id;
+    if($memberId<1||get_post_type($memberId)!==$type)continue;
+    if($memberId===$postId)$memberVerified=true;
+    if(!empty($translation->original))$sourceIds[$memberId]=true;
    }
   }
-  // Missing or inconsistent translation group: do not assert a canonical ID.
-  if($identity['canonical_post_id']===$postId
-   &&isset($details->source_language_code)
-   &&(string)$details->source_language_code!=='')
-   $identity['canonical_post_id']=null;
+  // A group must contain this post and exactly one verified original.
+  // Otherwise do not expose a canonical identity or cross-language audit.
+  $identity['canonical_post_id']=($memberVerified&&count($sourceIds)===1)
+   ?(int)array_key_first($sourceIds):null;
   return $identity;
  }
  public static function decision(WP_REST_Request $request) {
