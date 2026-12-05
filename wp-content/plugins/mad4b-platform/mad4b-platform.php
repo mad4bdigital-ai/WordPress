@@ -503,6 +503,34 @@ final class MAD4B_Platform_Event_Schema_Lifecycle_V1 {
  }
 }
 
+/** Explicit provisioning only. Existing incompatible tables require a separate migration. */
+final class MAD4B_Platform_Event_Schema_Executor_V1 {
+ public static function provision(string $providerId,string $expectedTable){
+  global $wpdb;
+  if(!current_user_can('manage_options'))return new WP_Error('mad4b_event_schema_forbidden','Schema provisioning requires administrative authority.');
+  $plan=MAD4B_Platform_Event_Schema_Lifecycle_V1::plan($providerId);
+  if(is_wp_error($plan))return $plan;
+  if($plan['table']!==$expectedTable)return new WP_Error('mad4b_event_schema_plan_changed','Storage declaration changed.');
+  if($plan['action']==='reuse')return $plan;
+  if($plan['action']!=='provision_review')return new WP_Error('mad4b_event_schema_migration_required','Existing storage requires explicit migration.');
+  $tx=MAD4B_Platform_Event_Transaction_V1::verify(false);
+  if(is_wp_error($tx))return $tx;
+  $autocommit=$wpdb->get_var('SELECT @@autocommit');
+  if($wpdb->last_error||(string)$autocommit!=='1')return new WP_Error('mad4b_event_schema_session_invalid','Autocommit required for provisioning.');
+  $ddl=MAD4B_Platform_Event_Schema_V1::definition($expectedTable);
+  if(is_wp_error($ddl))return $ddl;
+  $ddl=preg_replace('/^CREATE TABLE /','CREATE TABLE IF NOT EXISTS ',$ddl,1);
+  $result=$wpdb->query($ddl);
+  if($result===false||$wpdb->last_error)return new WP_Error('mad4b_event_schema_provision_unknown','Provisioning failed or outcome uncertain.');
+  $verified=MAD4B_Platform_Event_Schema_Lifecycle_V1::plan($providerId);
+  if(is_wp_error($verified))return $verified;
+  if($verified['table']!==$expectedTable||$verified['action']!=='reuse')return new WP_Error('mad4b_event_schema_verification_failed','Provisioned schema not qualified.');
+  $verified['ddl_executed']=true;
+  $verified['writes_performed']=true;
+  return $verified;
+ }
+}
+
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
 require_once __DIR__.'/includes/class-mad4b-field-mapping-discovery-v1.php';
