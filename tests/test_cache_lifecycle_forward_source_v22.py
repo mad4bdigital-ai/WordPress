@@ -44,7 +44,12 @@ class CacheForwardParity(unittest.TestCase):
                          'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
         # 1.0.22 requires the active owner to observe absence after targeted
         # deletion. This is a source identity, separate from provider proof.
-        self.assertEqual(actual_blob,'c8486fdc870099ed5474725cbdabd5e63fc169e8')
+        # Historical 1.0.22 receipt stays immutable; current CAS readback
+        # recovery is an independently reviewed exact source successor.
+        self.assertEqual(subprocess.check_output(['git','rev-parse',
+                         '3f24a05cfba:{}'.format(REL)],cwd=ROOT,text=True).strip(),
+                         'c8486fdc870099ed5474725cbdabd5e63fc169e8')
+        self.assertEqual(actual_blob,'4b156da9e4e7521d5460c1935290618ce8e83dd1')
         self.assertIn(b'private static function invalidate_object_key(',raw)
         # Observations stay private, bounded, revision-bound and non-authorizing.
         # The separate real WordPress/MariaDB/Memcached fixture exercised the
