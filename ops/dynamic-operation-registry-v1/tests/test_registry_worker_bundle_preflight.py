@@ -93,3 +93,16 @@ class RegistryInstalledBundleReadinessTests(unittest.TestCase):
                 report=m.installed_readiness(target)
             self.assertFalse(report['ready'])
             self.assertEqual(report['files'][m.HELPERS[0]],'MISSING_OR_SYMLINK')
+
+    def test_installed_readiness_handles_unreadable_helper_without_crashing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (*m.HELPERS,*m.DEPENDENCIES):shutil.copy2(BASE/name,target/name)
+            original=os.open
+            def blocked(path,*args,**kwargs):
+                if Path(path)==target/m.HELPERS[0]:raise PermissionError('blocked')
+                return original(path,*args,**kwargs)
+            with patch.object(m.os,'open',side_effect=blocked):
+                report=m.installed_readiness(target)
+            self.assertFalse(report['ready'])
+            self.assertEqual(report['files'][m.HELPERS[0]],'MISSING_OR_SYMLINK')
