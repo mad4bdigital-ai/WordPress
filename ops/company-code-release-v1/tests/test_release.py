@@ -483,6 +483,17 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_backup_base64_streaming_digest_large_and_corrupt(self):
+        payload = b'large backup preimage\0' * 300_000
+        encoded = base64.b64encode(payload).decode()
+        self.assertEqual(release.digest_backup_base64_stream(
+            encoded, max_size=len(payload)), release.digest(payload))
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+            release.digest_backup_base64_stream(encoded, max_size=len(payload) - 1)
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.digest_backup_base64_stream(encoded[:-1] + '!',
+                                                max_size=len(payload))
+
     def test_backup_reader_rejects_excessive_json_nesting(self):
         path = release.backup_path(self.receipts, self.plan)
         path.write_text('[' * 1500 + '0' + ']' * 1500)

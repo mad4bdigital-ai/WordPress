@@ -1393,6 +1393,24 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
             "files": len(plan["files"]), "target_mutated": False}
 
 
+def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
+    """Validate and hash a v1 backup payload without decoding it all at once."""
+    fail_if(not isinstance(encoded, str), "BACKUP_ENCODING_INVALID")
+    hasher = hashlib.sha256()
+    total = 0
+    # Four-character alignment ensures each chunk can be decoded separately.
+    for offset in range(0, len(encoded), 1_048_576):
+        try:
+            decoded = base64.b64decode(encoded[offset:offset + 1_048_576],
+                                       validate=True)
+        except (ValueError, TypeError, base64.binascii.Error) as exc:
+            raise Denied("BACKUP_ENCODING_INVALID") from exc
+        total += len(decoded)
+        fail_if(total > max_size, "BACKUP_CAPACITY_EXCEEDED")
+        hasher.update(decoded)
+    return hasher.hexdigest()
+
+
 def load_backup(plan: dict, receipt_dir: Path) -> dict:
     path = backup_path(receipt_dir, plan)
     contents = safe_regular(path, max_size=100_000_000)
@@ -1442,13 +1460,11 @@ def load_backup(plan: dict, receipt_dir: Path) -> dict:
         # A backup with a different valid mode must not silently restore it.
         fail_if(b.get("mode") != row.get("expected_before_mode"),
                 "BACKUP_MODE_DRIFT")
-        try:
-            original = (base64.b64decode(b["bytes_b64"], validate=True)
-                        if b["bytes_b64"] is not None else None)
-        except (ValueError, TypeError, base64.binascii.Error) as exc:
-            raise Denied("BACKUP_ENCODING_INVALID") from exc
-        fail_if((digest(original) if original is not None else None) !=
-                row["expected_before_sha256"], "BACKUP_DIGEST_INVALID")
+        observed = (digest_backup_base64_stream(b["bytes_b64"],
+                                                max_size=BACKUP_MAX_BYTES)
+                    if b["bytes_b64"] is not None else None)
+        fail_if(observed != row["expected_before_sha256"],
+                "BACKUP_DIGEST_INVALID")
     return backup
 
 
