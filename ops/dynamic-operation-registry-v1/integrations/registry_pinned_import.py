@@ -50,3 +50,31 @@ def load(root):
             raise
         finally:
             sys.path[:]=old_path
+
+class RegistrySession:
+    """Single-use context for a dedicated, short-lived worker interpreter.
+
+    A successful load owns process-global module names. Do not create another
+    session in the same interpreter; use a fresh process for the next version.
+    """
+    def __init__(self,root):
+        self.root=Path(root)
+        self.fd=None
+        self.provider=None
+
+    def __enter__(self):
+        if self.fd is not None:
+            raise RuntimeError('REGISTRY_SESSION_ALREADY_ENTERED')
+        index,digest,execute,fd=load(self.root)
+        self.fd=fd
+        self.provider=(index,digest,execute)
+        return self.provider
+
+    def __exit__(self,exc_type,exc,tb):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd=None
+        # Deliberately retain sys.modules. Removing modules would leave
+        # references held by provider functions and other imports dangling.
+        self.provider=None
+        return False

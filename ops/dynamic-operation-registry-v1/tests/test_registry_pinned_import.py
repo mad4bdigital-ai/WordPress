@@ -125,3 +125,29 @@ print('LIFECYCLE_PASS')
         result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('LIFECYCLE_PASS',result.stdout)
+
+class RegistrySessionTests(unittest.TestCase):
+    def test_session_closes_fd_on_success_and_failure(self):
+        code='''import importlib.util,os,sys
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('pinned_session',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+session=m.RegistrySession(Path(sys.argv[2]))
+with session as provider:
+ fd=session.fd
+ assert os.fstat(fd).st_ino>0
+ assert len(provider)==3
+assert session.fd is None
+try:os.fstat(fd)
+except OSError:pass
+else:raise AssertionError('fd_leak')
+try:
+ with m.RegistrySession(Path(sys.argv[2])) as provider:pass
+except ValueError as exc:
+ assert str(exc)=='REGISTRY_MODULE_NAMESPACE_OCCUPIED'
+else:raise AssertionError('reentry_not_denied')
+print('SESSION_CLEANUP_PASS')
+'''
+        result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('SESSION_CLEANUP_PASS',result.stdout)
