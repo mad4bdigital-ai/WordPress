@@ -1472,7 +1472,18 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                 stored_sha != backup_hasher.hexdigest(),
                 "PREPARED_BACKUP_MISMATCH")
     else:
-        atomic_write(path, checked_chunks(), 0o600, exclusive_create=True)
+        try:
+            atomic_write(path, checked_chunks(), 0o600, exclusive_create=True)
+        except Denied as exc:
+            if str(exc) != "ATOMIC_TARGET_ALREADY_EXISTS":
+                raise
+            # A competing publisher may have won the atomic link race.
+            # Admit only byte-identical, bounded evidence; never overwrite it.
+            stored_sha, stored_size = digest_regular_stream(
+                path, max_size=BACKUP_MAX_BYTES)
+            fail_if(stored_size != backup_size or
+                    stored_sha != backup_hasher.hexdigest(),
+                    "PREPARED_BACKUP_MISMATCH")
     return {"contract": RECEIPT_CONTRACT, "state": "PREPARED",
             "plan_sha256": plan["plan_sha256"],
             "backup_sha256": backup_hasher.hexdigest(),

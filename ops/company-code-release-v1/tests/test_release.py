@@ -611,6 +611,21 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertGreaterEqual(observed.count(self.receipts), 2)
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_backup_exclusive_publish_accepts_identical_concurrent_evidence(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original_link = release.os.link
+        def competitor(source, destination, **kwargs):
+            path.write_bytes(Path(source).read_bytes())
+            return original_link(source, destination, **kwargs)
+        with patch.object(release.os, 'link', side_effect=competitor):
+            receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                             runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
     def test_backup_exclusive_publish_never_overwrites_concurrent_evidence(self):
         from unittest.mock import patch
         path = release.backup_path(self.receipts, self.plan)
@@ -620,7 +635,7 @@ class CodeReleaseTests(unittest.TestCase):
             return original_link(source, destination, **kwargs)
         with patch.object(release.os, 'link', side_effect=competitor):
             with self.assertRaisesRegex(release.Denied,
-                                        'ATOMIC_TARGET_ALREADY_EXISTS'):
+                                        'PREPARED_BACKUP_MISMATCH'):
                 release.prepare_backup(self.plan, self.policy, self.receipts,
                                        runtime_check=lambda p, c: None)
         self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
