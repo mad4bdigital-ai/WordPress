@@ -111,7 +111,7 @@ class Independent313Tests(unittest.TestCase):
                 "files":["wp-content/plugins/demo/module.php"],
                 "action":{"status":"ROTATED_VERIFIED"}}
         mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
-        independent.require_html_cache_reconciled(p,receipt_path,receipt,marker_root=marker_root)
+        self.require_with_test_owned_marker(p,receipt_path,receipt,marker_root)
 
     def test_tours_css_only_release_does_not_wait_for_html_epoch(self):
         import json
@@ -131,7 +131,7 @@ class Independent313Tests(unittest.TestCase):
                 "action":{"status":"ROTATED_VERIFIED"}}
         mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
         with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_NOT_VERIFIED"):
-            independent.require_html_cache_reconciled(p,receipt_path,self.receipt,marker_root=marker_root)
+            self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
 
     def test_tours_release_rejects_marker_with_incomplete_file_coverage(self):
         import json,hashlib
@@ -144,7 +144,7 @@ class Independent313Tests(unittest.TestCase):
                 "action":{"status":"ROTATED_VERIFIED"}}
         mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
         with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_NOT_VERIFIED"):
-            independent.require_html_cache_reconciled(p,receipt_path,self.receipt,marker_root=marker_root)
+            self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
 
     def test_tours_release_rejects_marker_for_different_receipt(self):
         import json
@@ -155,7 +155,7 @@ class Independent313Tests(unittest.TestCase):
                 "action":{"status":"ROTATED_VERIFIED"}}
         mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
         with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_NOT_VERIFIED"):
-            independent.require_html_cache_reconciled(p,receipt_path,self.receipt,marker_root=marker_root)
+            self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
 
     def test_valid_independent_readback_still_waits_for_original_313(self):
         result=self.call()
