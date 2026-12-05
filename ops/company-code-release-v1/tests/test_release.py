@@ -483,6 +483,22 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_atomic_restore_streams_large_base64_without_full_decode(self):
+        import base64
+        payload = b'backup-stream\0' * 400_000
+        encoded = base64.b64encode(payload).decode()
+        target = self.receipts / 'streaming-restored-file'
+        release.atomic_write(target, release.iter_backup_base64_chunks(encoded),
+                             0o600)
+        self.assertEqual(target.read_bytes(), payload)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        target.write_bytes(b'unchanged')
+        with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
+            release.atomic_write(target,
+                                 release.iter_backup_base64_chunks(encoded[:-1] + '!'),
+                                 0o600)
+        self.assertEqual(target.read_bytes(), b'unchanged')
+
     def test_backup_base64_streaming_digest_large_and_corrupt(self):
         payload = b'large backup preimage\0' * 300_000
         encoded = base64.b64encode(payload).decode()

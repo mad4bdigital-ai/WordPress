@@ -1062,7 +1062,7 @@ def transaction_workspace(plan: dict, receipt_dir: Path) -> Path:
     return workspace
 
 
-def atomic_write(path: Path, data: bytes, mode: int = 0o644,
+def atomic_write(path: Path, data: bytes | Iterable[bytes], mode: int = 0o644,
                  *, preserve_existing_mode: bool = False,
                  workspace: Path | None = None,
                  transaction_nonce: str | None = None) -> None:
@@ -1102,7 +1102,10 @@ def atomic_write(path: Path, data: bytes, mode: int = 0o644,
                         temporary.st_gid != previous.st_gid):
                     os.fchown(stream.fileno(), previous.st_uid, previous.st_gid)
             os.fchmod(stream.fileno(), desired_mode)
-            stream.write(data)
+            chunks = (data,) if isinstance(data, bytes) else data
+            for chunk in chunks:
+                fail_if(not isinstance(chunk, bytes), "ATOMIC_WRITE_CHUNK_INVALID")
+                stream.write(chunk)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(name, path)
@@ -1393,6 +1396,18 @@ def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
             "files": len(plan["files"]), "target_mutated": False}
 
 
+def iter_backup_base64_chunks(encoded: str) -> Iterable[bytes]:
+    """Yield bounded decoded v1 backup chunks for atomic recovery writes."""
+    fail_if(not isinstance(encoded, str) or len(encoded) % 4,
+            "BACKUP_ENCODING_INVALID")
+    for offset in range(0, len(encoded), 1_048_576):
+        try:
+            yield base64.b64decode(encoded[offset:offset + 1_048_576],
+                                   validate=True)
+        except (ValueError, TypeError, base64.binascii.Error) as exc:
+            raise Denied("BACKUP_ENCODING_INVALID") from exc
+
+
 def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
     """Validate and hash a v1 backup payload without decoding it all at once."""
     fail_if(not isinstance(encoded, str), "BACKUP_ENCODING_INVALID")
@@ -1502,14 +1517,14 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
                 fail_if((current_meta.st_uid, current_meta.st_gid) !=
                         (row["expected_before_uid"], row["expected_before_gid"]),
                         "ROLLBACK_JIT_OWNER_DRIFT:" + row["target"])
-        content = (base64.b64decode(backup_item["bytes_b64"], validate=True)
-                   if backup_item["bytes_b64"] is not None else None)
-        if content is None:
+        encoded = backup_item["bytes_b64"]
+        if encoded is None:
             if path.is_file():
                 path.unlink()
                 fsync_parent_directory(path)
         else:
-            atomic_write(path, content, backup_item["mode"], workspace=workspace,
+            atomic_write(path, iter_backup_base64_chunks(encoded),
+                         backup_item["mode"], workspace=workspace,
                          transaction_nonce=transaction_nonce)
 
 # Journals can contain every target path of a large signed release.
