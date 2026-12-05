@@ -10,7 +10,7 @@ from pathlib import Path
 
 OPS=Path(__file__).resolve().parents[2]
 REPO=OPS.parent
-REGISTRY_SOURCE=OPS
+REGISTRY_SOURCE=OPS/'dynamic-operation-registry-v1'
 sys.path.insert(0,str(REGISTRY_SOURCE))
 import registry
 import first_party_install
