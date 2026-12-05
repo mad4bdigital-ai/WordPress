@@ -162,6 +162,8 @@ class UnifiedSourceNonRegression(unittest.TestCase):
                                   {d['path'] for d in manifest['dependencies']})
                 if op=='company.code.release':
                     self.assertGreaterEqual(manifest['version'],4)
+                    self.assertEqual(manifest['version'], 13)
+                    self.assertTrue(rel.endswith('manifest.v13.CANDIDATE.json'))
                 for row in [manifest['handler'],manifest['verifier'],
                             manifest['evidence'],*manifest['dependencies']]:
                     dep=ROOT/'ops'/row['path']
