@@ -2341,6 +2341,18 @@ class CodeReleaseTests(unittest.TestCase):
                         release.Denied("CANDIDATE_PHP_SYNTAX_NOT_PROVEN")))
         self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
+    def test_direct_host_preflight_denies_incompatible_transaction_workspace(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "transaction_workspace",
+                          side_effect=release.Denied("TRANSACTION_WORKSPACE_DEVICE_MISMATCH")):
+            with self.assertRaisesRegex(release.Denied, "TRANSACTION_WORKSPACE_DEVICE_MISMATCH"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: None)
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
+
     def test_direct_host_preflight_denies_backup_capacity_failure(self):
         from unittest.mock import patch
         with patch.object(release.os, "geteuid", return_value=0), \

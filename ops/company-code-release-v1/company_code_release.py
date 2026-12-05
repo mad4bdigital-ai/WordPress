@@ -1698,6 +1698,9 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
         # Mirror Apply's backup feasibility checks before advertising readiness.
         # No backup bytes are written by this read-only preflight.
         backup_estimated_bytes = preflight_backup_capacity(plan, receipt_dir)
+        # Apply uses atomic same-device renames from this private workspace.
+        # Reject incompatible mount layouts before promising preflight readiness.
+        transaction_workspace(plan, receipt_dir)
         # Validate immutable candidate PHP in the tenant's PHP runtime before
         # reporting preflight success, exactly as the Apply path does.
         preflight_code(plan)
