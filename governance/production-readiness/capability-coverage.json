@@ -32640,6 +32640,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform and security controls cover read-only identity and observation behavior without granting Host execution.",
       "review_rationale": "Reviewed container-aware Host target fingerprint derived only from the enrolled server-owned Host root constant. The existing ABSPATH identity path remains unchanged for other callers. The mapped Host identity regression verifies exact non-root signer trust, signed challenge parity and privilege separation; this review does not authorize remote commands."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-host-identity-live.php",
+      "source_blob_sha": "1de7f0ada02445390b4a99e22af4a992be024412",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/host-identity-live-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/host-identity-socket-denial-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer; independent Host owner authorization required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing Host trust-root, governance and security controls remain binding. This CI-only source review grants no signing or execution authority.",
+      "review_rationale": "Exact source change switches Host identity challenge fingerprint to enrolled Host physical-root mapping, retaining the existing site UUID, canonical origin, staging environment, revision, digest, nonce, signed proof and pinned-key verification. Native runtime regression checks 13 signed identity and replay-denial cases; socket denial regression proves no alternative trust-source fallback."
     }
   ],
   "code_change_rules": {
