@@ -4,7 +4,9 @@ import subprocess
 import sys
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
+import types
 
 SOURCE=Path(__file__).resolve().parents[1]/'integrations/registry_grant_preclaim_subprocess.py'
 spec=importlib.util.spec_from_file_location('registry_grant_preclaim_test',SOURCE)
@@ -63,3 +65,33 @@ class LiveRegistryGrantNegativeIntegrationTests(unittest.TestCase):
             job,'a'*64],capture_output=True,text=True,timeout=30)
         self.assertEqual(proc.returncode,0,proc.stderr)
         self.assertEqual(json.loads(proc.stdout),{'approved':False})
+
+class FencedGrantVerificationTests(unittest.TestCase):
+    """Exercise real verifier logic with an isolated, non-executing provider fixture."""
+    def test_matching_signed_grant_is_verified_under_fence(self):
+        job='a'*32;digest='b'*64;plan_sha='c'*64
+        plan={'plan_sha256':plan_sha,'company':'wayfatours'}
+        root=Path('/fixture/enrolled');company_root=root/'company-code-release-v1'
+        index=SimpleNamespace(root=root,resolve=lambda op:{'version':12,'dependencies':[1,2,3]})
+        class Session:
+            def run_checked(self,fn,*args):return fn(*args)
+            def verify_active(self):self.checked=True
+        session=Session();session.checked=False
+        class Fence:
+            def __enter__(self):return session,(index,None,None)
+            def __exit__(self,*args):pass
+        provider=SimpleNamespace(fenced_session=lambda root,lock:Fence(),assert_enrolled_lock=lambda lock:None)
+        adapter=types.ModuleType('worker_adapter')
+        adapter.indexed_plans=lambda index,store:{digest:{'operation':'company.code.release','plan':plan}}
+        release=types.ModuleType('company_code_release');release.__file__=str(company_root/'company_code_release.py')
+        release.POLICY_PATH=Path('/fixture/policy.json');release.trusted_config=lambda path:{'policy':True}
+        release.confirm_plan=Mock();release.assert_runtime_binding=Mock();release.verify_grant=Mock()
+        host=types.ModuleType('original_313_host_handler');host.__file__=str(company_root/'original_313_host_handler.py')
+        host.trusted_load=lambda path:({'original_job_id':job} if path.name==job+'.json' else plan)
+        with patch.dict(sys.modules,{'worker_adapter':adapter,'company_code_release':release,'original_313_host_handler':host}):
+            with patch.object(m.importlib.util,'module_from_spec',return_value=provider),patch.object(m.importlib.util,'spec_from_file_location',return_value=SimpleNamespace(loader=SimpleNamespace(exec_module=lambda obj:None))):
+                approved=m.verify(root,Path('/lock'),Path('/plans'),Path('/release-plans'),Path('/grants'),job,digest)
+        self.assertTrue(approved)
+        self.assertTrue(session.checked)
+        release.verify_grant.assert_called_once_with(plan,{'policy':True},{'original_job_id':job},'apply')
+        release.confirm_plan.assert_called_once_with(plan,{'policy':True},expect_preimage=True)
