@@ -105,3 +105,27 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                         m.exchange_qualified(candidate,receipt={},apply=True,enrolled=active)
             finally:
                 root.chmod(0o700)
+
+    def test_rejects_symlink_active_generation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            actual=root/'actual';actual.mkdir(mode=0o700)
+            active=root/'enrolled';active.symlink_to(actual,target_is_directory=True)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            (candidate/'index.json').write_text('{}')
+            with patch.object(m,'ENROLLED',active):
+                with self.assertRaisesRegex(RuntimeError,'ACTIVE_DIRECTORY_UNTRUSTED'):
+                    m.exchange_qualified(candidate,receipt={},apply=True,enrolled=active)
+
+    def test_rejects_world_writable_active_generation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            active=root/'enrolled';active.mkdir(mode=0o700)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            (candidate/'index.json').write_text('{}')
+            active.chmod(0o777)
+            try:
+                with patch.object(m,'ENROLLED',active):
+                    with self.assertRaisesRegex(RuntimeError,'ACTIVE_DIRECTORY_UNTRUSTED'):
+                        m.exchange_qualified(candidate,receipt={},apply=True,enrolled=active)
+            finally:active.chmod(0o700)

@@ -87,6 +87,10 @@ def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLE
         or not stat.S_ISDIR(candidate_info.st_mode) or candidate_info.st_uid!=0
         or candidate_info.st_mode&0o077):
         raise RuntimeError('REGISTRY_CANDIDATE_DIRECTORY_UNTRUSTED')
+    active_info=ENROLLED.lstat()
+    if (not stat.S_ISDIR(active_info.st_mode) or active_info.st_uid!=0
+        or active_info.st_mode&0o077):
+        raise RuntimeError('REGISTRY_ACTIVE_DIRECTORY_UNTRUSTED')
     policy=_load('registry_fence_policy.py','_registry_exchange_policy')
     fence=_load('registry_swap_fence.py','_registry_exchange_fence')
     exchange=_load('rehearse_registry_directory_exchange.py','_registry_exchange_primitive')
@@ -101,6 +105,14 @@ def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLE
             or candidate_locked.st_uid!=0 or candidate_locked.st_mode&0o077
             or (candidate_locked.st_dev,candidate_locked.st_ino)!=(candidate_info.st_dev,candidate_info.st_ino)):
             raise RuntimeError('REGISTRY_CANDIDATE_CHANGED_UNDER_LOCK')
+        active_locked=ENROLLED.lstat()
+        parent_active=ENROLLED.parent.lstat()
+        if (not stat.S_ISDIR(active_locked.st_mode) or active_locked.st_uid!=0
+            or active_locked.st_mode&0o077
+            or (active_locked.st_dev,active_locked.st_ino)!=(active_info.st_dev,active_info.st_ino)
+            or not stat.S_ISDIR(parent_active.st_mode) or parent_active.st_uid!=0
+            or parent_active.st_mode&0o022):
+            raise RuntimeError('REGISTRY_ACTIVE_CHANGED_UNDER_LOCK')
         verify_candidate_receipt(candidate,receipt)
         exchange.exchange(ENROLLED,candidate)
     return {'state':'ENROLLED_EXCHANGE_COMPLETED','rollback_directory':str(candidate)}
