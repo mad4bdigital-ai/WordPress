@@ -1122,6 +1122,10 @@ def atomic_write(path: Path, data: bytes | Iterable[bytes], mode: int = 0o644,
     finally:
         if os.path.exists(name):
             os.unlink(name)
+            # An exclusive publish creates and removes a second hard link.
+            # Persist its removal too, not just the destination publication.
+            if exclusive_create:
+                fsync_parent_directory(Path(name))
 
 
 def native_target_readback(company: str, environment: str) -> dict:

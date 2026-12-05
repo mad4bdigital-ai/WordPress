@@ -576,6 +576,21 @@ class CodeReleaseTests(unittest.TestCase):
                                         'BACKUP_READ_CONCURRENT_DRIFT'):
                 release.load_backup(self.plan, self.receipts)
 
+    def test_exclusive_backup_publish_fsyncs_temp_cleanup(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        observed = []
+        original = release.fsync_parent_directory
+        def record(target):
+            observed.append(Path(target).parent)
+            return original(target)
+        with patch.object(release, 'fsync_parent_directory', side_effect=record):
+            release.prepare_backup(self.plan, self.policy, self.receipts,
+                                   runtime_check=lambda p, c: None)
+        self.assertTrue(path.exists())
+        self.assertGreaterEqual(observed.count(self.receipts), 2)
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
     def test_backup_exclusive_publish_never_overwrites_concurrent_evidence(self):
         from unittest.mock import patch
         path = release.backup_path(self.receipts, self.plan)
