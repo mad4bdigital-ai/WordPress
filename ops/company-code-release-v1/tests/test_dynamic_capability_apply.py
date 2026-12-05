@@ -92,6 +92,30 @@ class DynamicCapabilityApplyTests(unittest.TestCase):
         self.assertIn("OLD",self.target.read_text())
         self.assertFalse(list(self.receipts.glob("*.intent.json")))
 
+    def test_direct_host_valid_enrolled_plan_denies_missing_dispatch_before_write(self):
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostvalidproducer123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied,
+                                        "CAPABILITY_ACCEPTANCE_PRODUCER_DISPATCH_NOT_ENROLLED"):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda *_: None,
+                    preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                    producer_check=lambda *_: {"producer_operations": [
+                        self.producer_manifest["operation_id"]]})
+        self.assertIn("OLD", self.target.read_text())
+        self.assertFalse(list(self.receipts.glob("*.intent.json")))
+
     def test_missing_provider_evidence_rolls_back_without_success(self):
         self.enroll()
         result = self.apply()
