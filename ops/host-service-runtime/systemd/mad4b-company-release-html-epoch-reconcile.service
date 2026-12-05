@@ -1,0 +1,20 @@
+[Unit]
+Description=MAD4B reconcile Tours.dev HTML cache epoch from verified company release receipts
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/lock/mad4b-company-release-html-epoch.lock /usr/bin/python3 /opt/mad4b-company-provisioning/bin/company-release-html-epoch-reconcile-v1.py --apply
+TimeoutStartSec=90
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/mad4b/company-release-html-epoch /opt/hostinger-migrations/hosting-3/etg-commerce-staging/stack/nginx.conf
+StandardOutput=journal
+StandardError=journal
