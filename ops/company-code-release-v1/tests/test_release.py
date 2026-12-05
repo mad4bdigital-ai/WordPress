@@ -2161,6 +2161,30 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertFalse(contexts["authorizing"])
         self.assertFalse(report["production_execution_authorized"])
 
+    def test_direct_host_diagnostic_separates_broker_and_acceptance(self):
+        report = release.release_admission_doctor(
+            self.plan, self.policy,
+            fixed_policy_path=self.repo / "absent-policy.json",
+            runtime_check=lambda plan, policy: None)
+        direct = report["authority_contexts"]["direct_host_release"]
+        self.assertFalse(direct["broker_grant_required_by_route"])
+        self.assertFalse(direct["operation_authorized"])
+        self.assertFalse(direct["original_313_receipt_verified"])
+        self.assertIn("DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED", direct["blockers"])
+        self.assertIn("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED", direct["blockers"])
+        self.assertFalse(report["production_execution_authorized"])
+
+    def test_direct_host_diagnostic_requires_independent_capability_acceptance(self):
+        self.plan["capability_acceptance"] = {"checks": ["wp_boot"]}
+        report = release.release_admission_doctor(
+            self.plan, self.policy,
+            fixed_policy_path=self.repo / "absent-policy.json",
+            runtime_check=lambda plan, policy: None)
+        direct = report["authority_contexts"]["direct_host_release"]
+        self.assertTrue(direct["independent_acceptance_required"])
+        self.assertIn("INDEPENDENT_CAPABILITY_ACCEPTANCE_REQUIRED", direct["blockers"])
+        self.assertFalse(direct["operation_authorized"])
+
     def test_admission_doctor_exposes_preimage_drift_without_write(self):
         self.target.write_text("<?php echo 'OTHER';\n")
         report = release.release_admission_doctor(

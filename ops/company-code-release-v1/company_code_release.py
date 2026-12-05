@@ -2190,7 +2190,30 @@ def release_admission_doctor(
     # Scope the legacy HOLD and its prerequisites to the actual release
     # executor. A native user session is a separate authority context, not
     # evidence of a signed Broker grant or of a supported deployment route.
+    # Direct host authority is a distinct prospective execution route, not
+    # an implicit Broker grant or an Original 313 completion receipt.
+    # Diagnostics never authorize or mutate; signed capability acceptance
+    # remains a separate requirement when present in the immutable plan.
+    direct_blockers = []
+    if not state["git_plan_verified"]:
+        direct_blockers.append("GIT_PLAN_OR_TARGET_PREIMAGE_UNVERIFIED")
+    if not state["original_runtime_binding_verified"]:
+        direct_blockers.append("RUNTIME_BINDING_UNVERIFIED")
+    if not state["host_policy_installed_and_pinned"]:
+        direct_blockers.append("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED")
+    if plan.get("capability_acceptance", {}).get("checks"):
+        direct_blockers.append("INDEPENDENT_CAPABILITY_ACCEPTANCE_REQUIRED")
+    direct_blockers.append("DIRECT_HOST_APPLY_EXECUTOR_NOT_IMPLEMENTED")
     state["authority_contexts"] = {
+        "direct_host_release": {
+            "state": "HOLD_DIRECT_HOST_AUTHORITY",
+            "blockers": direct_blockers,
+            "broker_grant_required_by_route": False,
+            "independent_acceptance_required": bool(
+                plan.get("capability_acceptance", {}).get("checks")),
+            "operation_authorized": False,
+            "original_313_receipt_verified": False,
+        },
         "native_user_release": {
             "state": "EXECUTION_PROVIDER_NOT_VERIFIED",
             "user_session_verified": False,
