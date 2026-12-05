@@ -45,6 +45,17 @@ class SignedExchangeIsolatedTests(unittest.TestCase):
                 self.assertEqual(result['state'],'ENROLLED_EXCHANGE_COMPLETED')
                 self.assertEqual({name:(active/name).read_bytes() for name in names},new)
                 self.assertEqual({name:(candidate/name).read_bytes() for name in names},old)
+                # A receipt is tied to the pre-exchange baseline, so it must
+                # not authorize another exchange after the first swap.
+                with self.assertRaisesRegex(RuntimeError,'DIGEST_MISMATCH|BASELINE_CHANGED'):
+                    exchange.exchange_qualified(candidate,receipt=receipt,apply=True,enrolled=active)
+                self.assertEqual({name:(active/name).read_bytes() for name in names},new)
+                # Even if a candidate is restored byte-for-byte, a changed
+                # enrolled generation invalidates the signed baseline.
+                for name in names:(candidate/name).write_bytes(new[name])
+                with self.assertRaisesRegex(RuntimeError,'BASELINE_CHANGED'):
+                    exchange.exchange_qualified(candidate,receipt=receipt,apply=True,enrolled=active)
+                for name in names:(candidate/name).write_bytes(old[name])
                 primitive=original_load('rehearse_registry_directory_exchange.py','rollback_primitive')
                 fence=original_load('registry_swap_fence.py','rollback_fence')
                 with fence.fence(root/'swap.lock',exclusive=True):
