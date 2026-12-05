@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Execute an existing original claim in a fresh Registry interpreter under shared fence."""
 import importlib.util
+import contextlib
 import json
 from pathlib import Path
 import sys
@@ -24,7 +25,10 @@ def execute(root,lock_path,job,claim):
         _,_,execute_claimed=provider
         session.verify_active()
         # The shared fence stays held through every external side effect.
-        result=execute_claimed(job,claim)
+        # Keep the stdout protocol strictly JSON even if a provider logs.
+        # Diagnostics remain on stderr; never interpret provider output as a receipt.
+        with contextlib.redirect_stdout(sys.stderr):
+            result=execute_claimed(job,claim)
         session.verify_active()
         if not isinstance(result,dict):
             raise RuntimeError('REGISTRY_CLAIM_RESULT_INVALID')

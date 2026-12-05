@@ -38,3 +38,26 @@ class OriginalFencedClaimTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'UNCERTAIN_RECONCILE_RECEIPT'):
                     self.worker.dynamic_execute_original_claimed(job,1)
                 self.assertEqual(run.call_count,1)
+
+    def test_claim_helper_redirects_provider_stdout_to_stderr(self):
+        import contextlib
+        import io
+        from types import SimpleNamespace
+        spec=importlib.util.spec_from_file_location('claim_stdout_isolation',HELPER)
+        helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
+        class Session:
+            def verify_active(self):pass
+        class Fence:
+            def __enter__(self):
+                def provider(job,claim):
+                    print('provider diagnostic')
+                    return {'state':'complete'}
+                return Session(),(None,None,provider)
+            def __exit__(self,*args):pass
+        fake=SimpleNamespace(fenced_session=lambda root,lock:Fence())
+        stdout,stderr=io.StringIO(),io.StringIO()
+        with patch.object(helper,'enforce_lock_namespace'),patch.object(helper.importlib.util,'module_from_spec',return_value=fake),patch.object(helper.importlib.util,'spec_from_file_location',return_value=SimpleNamespace(loader=SimpleNamespace(exec_module=lambda module:None))):
+            with contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(stderr):
+                self.assertEqual(helper.execute(Path('/fake'),Path('/fake.lock'),{},{}),{'state':'complete'})
+        self.assertEqual(stdout.getvalue(),'')
+        self.assertIn('provider diagnostic',stderr.getvalue())
