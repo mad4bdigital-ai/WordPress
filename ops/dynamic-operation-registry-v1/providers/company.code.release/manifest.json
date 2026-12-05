@@ -2,7 +2,7 @@
   "contract": "mad4b.dynamic-operation-provider.v1",
   "operation_id": "company.code.release",
   "provider": "mad4b-company-release",
-  "version": 12,
+  "version": 14,
   "plan_contract": "mad4b.company-code-release.plan.v1",
   "handler": {
     "path": "company-code-release-v1/original_313_host_handler.py",
@@ -31,11 +31,11 @@
   "dependencies": [
     {
       "path": "company-code-release-v1/capability_acceptance.py",
-      "sha256": "f22bb14fdfb7ae57f39e86f7154d80d4727bbcf1f950a4a70edd92fe3594b994"
+      "sha256": "c58053361c5e4c1544bcf27bdcb511307bb77593cb97340dd835697763f81c7f"
     },
     {
       "path": "company-code-release-v1/company_code_release.py",
-      "sha256": "2fafd8a76b44d18b4a0056c0e2f2dc4bfb7803511fdc7fe5d8af53969feca59f"
+      "sha256": "663e5462d825bc6ac931b784ca0bcd349704f37eb1f1ac355d5db0cabd99aeca"
     },
     {
       "path": "company-code-release-v1/company_lifecycle_broker.py",
@@ -43,7 +43,7 @@
     },
     {
       "path": "company-code-release-v1/original_313_code_release_contract.py",
-      "sha256": "28174f5f93c04873f12fc52e4b8245d16f57bb932a2fcb472c352c5dcb3d7725"
+      "sha256": "b064546459bc7402a9a90b0d2c8112a42d00eb794fbf351c3a951dc74b67f8f1"
     },
     {
       "path": "release-source-host-v1/canonical_source_read.py",
