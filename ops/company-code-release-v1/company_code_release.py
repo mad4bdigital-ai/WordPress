@@ -1607,10 +1607,10 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
                     not isinstance(sha, str) or not HEX_SHA.fullmatch(sha) or
                     path.name != nonce + suffix or
                     not isinstance(files, list) or
-                    not 1 <= len(files) <= 1000 or
+                    not files or
+                    any(not isinstance(f, str) for f in files) or
                     len(files) != len(set(files)) or
-                    any(not isinstance(f, str) or exact_relative(f) != f
-                        for f in files),
+                    any(exact_relative(f) != f for f in files),
                     "RELEASE_JOURNAL_INTENT_INVALID")
             key = (sha, nonce)
             terminal = receipts.get(key)
@@ -2152,9 +2152,10 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                         or not HEX_SHA.fullmatch(intent["plan_sha256"])
                         or any(not isinstance(intent.get(key), str) or not intent[key]
                                for key in ("company", "environment", "site_uuid"))
-                        or not isinstance(files, list) or not 1 <= len(files) <= 1000
-                        or any(not isinstance(f, str) or exact_relative(f) != f for f in files)
-                        or len(set(files)) != len(files), "RESIDUE_INTENT_INVALID")
+                        or not isinstance(files, list) or not files
+                        or any(not isinstance(f, str) for f in files)
+                        or len(set(files)) != len(files)
+                        or any(exact_relative(f) != f for f in files), "RESIDUE_INTENT_INVALID")
                 row["plan_sha256"] = intent["plan_sha256"]
                 row["operation"] = "apply" if start == "APPLY_STARTED" else "rollback"
                 row["state"] = "INTERRUPTED_TRANSACTION_REVIEW"
