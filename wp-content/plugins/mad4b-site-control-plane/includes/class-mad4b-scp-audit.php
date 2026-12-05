@@ -875,3 +875,13 @@ final class MAD4B_SCP_Audit {
 		}
 	}
 }
+
+// Register the native storage provider from its owning plugin.
+add_filter('mad4b/platform/event_storage_providers',static function($entries){
+ if(!is_array($entries)||!class_exists('MAD4B_SCP_Audit',false))return $entries;
+ $status=MAD4B_SCP_Audit::storage_status();
+ $entries[]=['id'=>'scp_audit','owner'=>'mad4b-site-control-plane',
+  'append_only'=>true,'join_transaction'=>true,
+  'ready'=>is_array($status)&&!empty($status['ready'])&&!empty($status['head_initialized'])];
+ return $entries;
+});

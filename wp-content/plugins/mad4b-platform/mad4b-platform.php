@@ -40,14 +40,7 @@ final class MAD4B_Platform_Event_Registry_V1 {
   return array_values($out);
  }
 }
-add_filter('mad4b/platform/event_storage_providers',static function($entries){
- if(!is_array($entries)||!class_exists('MAD4B_SCP_Audit',false))return $entries;
- $status=MAD4B_SCP_Audit::storage_status();
- $entries[]=['id'=>'scp_audit','owner'=>'mad4b-site-control-plane',
-  'append_only'=>true,'join_transaction'=>true,
-  'ready'=>is_array($status)&&!empty($status['ready'])&&!empty($status['head_initialized'])];
- return $entries;
-});
+
 
 // Central, read-only WordPress / JetEngine field schema service. Other MAD4B
 // plugins consume this public contract; ownership and lifecycle stay here.
