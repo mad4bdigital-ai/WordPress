@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from types import SimpleNamespace
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -72,6 +73,85 @@ class NativeWordpressQueueAuthorityTest(unittest.TestCase):
         self.assertEqual(state['state'], 'VERIFIED_VPS_ASSIGNED_QUEUE_LANE')
         self.assertEqual(state['container_discovered_by'], 'coolify_resource_identity')
         self.assertEqual(calls, [['fallback','queue-list'],['bulk','status']])
+
+    def test_registered_ssh_provider_admits_exact_staging_queue_lane(self):
+        import native_queue_authority as authority
+        binding = {
+            'company_id': 'egypt-tour-gates', 'site_id': 'primary',
+            'environment': 'staging',
+            'canonical_origin': 'https://staging.egypttourgates.com',
+            'site_uuid': 'd745d81f-6fc4-5c6a-99dd-d953c92137bf',
+            'wp_root': '/home/site/public_html/staging',
+            'provider': 'registry_ssh_wpcli',
+            'provider_locator': 'hosting-3:staging',
+        }
+        host = {'registry_module': '/root/registered-provider.py'}
+        policy = {'scopes': {'egypt-tour-gates:staging': {
+            'allow_operator': True, 'allow_mutation': True,
+            'canonical_origin': binding['canonical_origin'],
+            'site_id': 'primary', 'wordpress_actor_user_id': 91}}}
+        profile = {'siteurl': binding['canonical_origin'],
+                   'home': binding['canonical_origin'],
+                   'site_uuid': binding['site_uuid'],
+                   'environment': 'staging', 'wp_environment': 'staging'}
+        calls = []
+        class Provider:
+            TARGETS = {'hosting-3:staging': {
+                'root': binding['wp_root'], 'site_uuid': binding['site_uuid']}}
+            ORIGINS = {'hosting-3:staging': binding['canonical_origin']}
+            @staticmethod
+            def guard(route):
+                calls.append(('guard', route))
+            @staticmethod
+            def remote(route, command, timeout=45):
+                calls.append(('remote', route, command))
+                if ' eval ' in (' ' + command + ' '):
+                    return json.dumps(profile)
+                if 'fallback queue-list' in command:
+                    return json.dumps(dict(ID,
+                        site_origin=binding['canonical_origin'],
+                        site_environment='staging', actor_wp_user_id=91))
+                if 'bulk status' in command:
+                    return json.dumps(QUEUE)
+                raise AssertionError('unexpected SSH command: ' + command)
+        with mock.patch.object(authority, '_registered_target',
+                               return_value=((binding, host), '')):
+            state = probe(policy, company='egypt-tour-gates',
+                          ssh_provider_loader=lambda _host: Provider)
+        self.assertEqual(state['state'], 'VERIFIED_VPS_ASSIGNED_QUEUE_LANE')
+        self.assertEqual(state['provider_route'], 'registered_pinned_ssh')
+        self.assertFalse(state['execution_performed'])
+        self.assertFalse(state['mcp_client_claim_allowed'])
+        self.assertEqual([x[2].split()[-2:] for x in calls if x[0] == 'remote'],
+                         [['fallback', 'queue-list'], ['bulk', 'status']])
+
+    def test_observed_production_binding_never_reaches_provider(self):
+        import native_queue_authority as authority
+        policy = {'scopes': {'wayfatours:production': {
+            'allow_operator': True, 'allow_mutation': True,
+            'canonical_origin': 'https://wayfatours.com',
+            'site_id': 'primary', 'wordpress_actor_user_id': 91}}}
+        def forbidden(_host):
+            raise AssertionError('unenrolled Production must not load provider')
+        with mock.patch.object(authority, '_registered_target',
+                               return_value=(None, 'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED')):
+            state = probe(policy, company='wayfatours',
+                          environment='production',
+                          ssh_provider_loader=forbidden)
+        self.assertEqual(state['state'], 'WORDPRESS_TARGET_PRINCIPAL_NOT_ENROLLED')
+        self.assertFalse(state['wordpress_queue_execution_allowed'])
+
+    def test_ambiguous_site_binding_fails_closed_before_provider(self):
+        import native_queue_authority as authority
+        policy = {'scopes': {'wayfatours:staging': {
+            'allow_operator': True, 'allow_mutation': True,
+            'canonical_origin': 'https://staging.wayfatours.com',
+            'wordpress_actor_user_id': 91}}}
+        with mock.patch.object(authority, '_registered_target',
+                               return_value=(None, 'WORDPRESS_SITE_BINDING_AMBIGUOUS')):
+            state = probe(policy, company='wayfatours',
+                          ssh_provider_loader=lambda _host: self.fail('provider must not load'))
+        self.assertEqual(state['state'], 'WORDPRESS_SITE_BINDING_AMBIGUOUS')
 
     def test_container_name_is_discovered_not_hardcoded(self):
         runner, _ = fake_runner(container='php-new-random-suffix')
