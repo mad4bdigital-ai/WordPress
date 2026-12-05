@@ -29,6 +29,24 @@ class RegistryWorkerBundlePreflightTests(unittest.TestCase):
             with patch.object(Path,'read_text',denied):
                 self.assertTrue(m.preflight(target)['ready_for_candidate_qualification'])
 
+    def test_preflight_rejects_symlink_swap_during_open(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=Path(temp)
+            for name in (m.WORKER,*m.HELPERS,*m.DEPENDENCIES,m.GUARD):
+                shutil.copy2(BASE/name,target/name)
+            original=os.open
+            swapped=[False]
+            def swap(path,*args,**kwargs):
+                if Path(path)==target/m.HELPERS[0] and not swapped[0]:
+                    swapped[0]=True
+                    path=Path(path)
+                    path.rename(target/'original')
+                    path.symlink_to(target/'original')
+                return original(path,*args,**kwargs)
+            with patch.object(m.os,'open',side_effect=swap):
+                with self.assertRaisesRegex(RuntimeError,'FILE_MISSING_OR_LINKED'):
+                    m.preflight(target)
+
     def test_missing_helper_denied(self):
         with tempfile.TemporaryDirectory() as temp:
             target=Path(temp)

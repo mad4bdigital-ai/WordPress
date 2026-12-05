@@ -25,8 +25,20 @@ def preflight(base=BASE):
     contents={}
     for name in (WORKER,*HELPERS,*DEPENDENCIES,GUARD):
         path=base/name
-        if path.is_symlink() or not path.is_file():raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name)
-        data=path.read_bytes()
+        try:
+            fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+            try:
+                pinned=os.fstat(fd)
+                named=path.lstat()
+                if (not stat.S_ISREG(pinned.st_mode) or pinned.st_nlink!=1
+                    or (pinned.st_dev,pinned.st_ino)!=(named.st_dev,named.st_ino)):
+                    raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name)
+                with os.fdopen(os.dup(fd),'rb') as stream:
+                    data=stream.read()
+            finally:
+                os.close(fd)
+        except OSError as exc:
+            raise RuntimeError('REGISTRY_BUNDLE_FILE_MISSING_OR_LINKED:'+name) from exc
         ast.parse(data,filename=name)
         contents[name]=data
         inventory[name]=hashlib.sha256(data).hexdigest()
