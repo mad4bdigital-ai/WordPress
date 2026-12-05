@@ -119,6 +119,20 @@ class DynamicAcceptanceTest(unittest.TestCase):
             cap.verify_producer_enrollment(
                 plan,self.policy,registry_factory=lambda:Registry(fake))
 
+    def test_producer_manifest_digest_drift_denied_before_execution(self):
+        class Registry:
+            def resolve(self, operation):
+                return self.manifest
+
+        registry = Registry()
+        registry.manifest = dict(self.manifest)
+        registry.manifest["version"] = "unexpected-upgrade"
+        plan = {"capability_acceptance": self.snapshot}
+        with self.assertRaisesRegex(cap.AcceptanceDenied,
+                                    "PRODUCER_MANIFEST_DRIFT"):
+            cap.verify_producer_enrollment(
+                plan, self.policy, registry_factory=lambda: registry)
+
     def test_signed_provider_payload_runs_in_unprivileged_ci(self):
         now=dt.datetime.now(dt.timezone.utc)
         payload={
