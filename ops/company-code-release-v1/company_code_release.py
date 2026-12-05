@@ -188,6 +188,16 @@ def digest_regular_stream(path: Path, *, max_size: int) -> tuple[str, int]:
                 total += len(chunk)
                 fail_if(total > max_size, "FILE_SIZE_LIMIT")
                 h.update(chunk)
+        after = os.fstat(fd)
+        try:
+            current = path.lstat()
+        except FileNotFoundError as exc:
+            raise Denied("FILE_READ_CONCURRENT_DRIFT") from exc
+        identity = lambda st: (st.st_dev, st.st_ino, st.st_size,
+                               st.st_mtime_ns, st.st_ctime_ns)
+        fail_if(total != opened.st_size or identity(opened) != identity(after)
+                or (current.st_dev, current.st_ino) !=
+                (opened.st_dev, opened.st_ino), "FILE_READ_CONCURRENT_DRIFT")
         return h.hexdigest(), total
     finally:
         os.close(fd)

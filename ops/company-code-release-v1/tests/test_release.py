@@ -611,6 +611,33 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertGreaterEqual(observed.count(self.receipts), 2)
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_stream_digest_rejects_atomic_path_replacement_during_read(self):
+        from unittest.mock import patch
+        target = self.receipts / 'digest-source.bin'
+        target.write_bytes(b'identity-bound-data')
+        original = os.fdopen
+        class SwappingReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                replacement = target.with_suffix('.new')
+                replacement.write_bytes(target.read_bytes())
+                os.replace(replacement, target)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return SwappingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'FILE_READ_CONCURRENT_DRIFT'):
+                release.digest_regular_stream(target, max_size=1024)
+
     def test_backup_exclusive_publish_accepts_identical_concurrent_evidence(self):
         from unittest.mock import patch
         path = release.backup_path(self.receipts, self.plan)
