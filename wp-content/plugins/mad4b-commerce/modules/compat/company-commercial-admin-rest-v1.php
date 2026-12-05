@@ -140,6 +140,33 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   }
   return false;
  }
+ /**
+  * Read-only WPML identity evidence. Never use a translated post ID as
+  * authorization to mutate another language's commercial record.
+  */
+ public static function translation_identity(int $postId):array {
+  $identity=['source_post_id'=>$postId,'translation_provider'=>'none',
+   'translation_group_id'=>null,'source_language'=>null,'canonical_post_id'=>$postId];
+  if(!has_filter('wpml_element_trid')||!has_filter('wpml_element_language_details'))return $identity;
+  $type=get_post_type($postId);
+  if(!is_string($type)||$type==='')return $identity;
+  $elementType='post_'.$type;
+  $trid=apply_filters('wpml_element_trid',null,$postId,$elementType);
+  $details=apply_filters('wpml_element_language_details',null,
+   ['element_id'=>$postId,'element_type'=>$elementType]);
+  if(!is_numeric($trid)||(int)$trid<1||!is_object($details)
+   ||!isset($details->language_code))return $identity;
+  $identity['translation_provider']='wpml';
+  $identity['translation_group_id']=(int)$trid;
+  $identity['source_language']=(string)$details->language_code;
+  $original=apply_filters('wpml_object_id',$postId,$type,false,
+   isset($details->source_language_code)&&$details->source_language_code
+    ?(string)$details->source_language_code:(string)$details->language_code);
+  if(is_numeric($original)&&(int)$original>0
+   &&get_post_type((int)$original)===$type)
+   $identity['canonical_post_id']=(int)$original;
+  return $identity;
+ }
  public static function decision(WP_REST_Request $request) {
   if(!self::permission())
    return new WP_Error('mad4b_pricing_permission_denied','Pricing management permission required',['status'=>403]);
@@ -173,7 +200,8 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   $auditKey='mad4b_commercial_admin_audit_v1';
   $event=['event_id'=>wp_generate_uuid4(),'rate_id'=>$id,'before'=>$before,'after'=>$after,
    'reason'=>$reason,'actor'=>get_current_user_id(),
-   'timestamp'=>gmdate('c')];
+   'timestamp'=>gmdate('c'),
+   'translation_identity'=>self::translation_identity($id)];
   // START TRANSACTION implicitly commits an existing MySQL transaction.
   // Never take ownership of a transaction started by another caller.
   $transactionActive=$wpdb->get_var('SELECT @@in_transaction');
