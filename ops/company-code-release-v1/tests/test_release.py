@@ -931,9 +931,14 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(os.WEXITSTATUS(status), 73)
         self.assertEqual(marker.read_text(), 'published')
         self.assertTrue(path.exists())
+        orphan_links = list(self.receipts.glob('.mad4b-code-release-*'))
+        self.assertEqual(len(orphan_links), 1)
+        self.assertTrue(os.path.samefile(orphan_links[0], path))
+        self.assertEqual(path.stat().st_nlink, 2)
         receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
                                          runtime_check=lambda p, c: None)
         self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertTrue(os.path.samefile(orphan_links[0], path))
         self.assertEqual(release.load_backup(self.plan, self.receipts)[
             'plan_sha256'], self.plan['plan_sha256'])
 
