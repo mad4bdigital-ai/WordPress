@@ -546,6 +546,31 @@ class CodeReleaseTests(unittest.TestCase):
                                        runtime_check=lambda p, c: None)
         self.assertEqual(again['backup_sha256'], prepared['backup_sha256'])
 
+    def test_streaming_backup_encoder_handles_short_reads(self):
+        from unittest.mock import patch
+        target = self.receipts / 'short-read-source'
+        payload = b'1234567' * 1000 + b'xy'
+        target.write_bytes(payload)
+        real_fdopen = os.fdopen
+        class ShortReader:
+            def __init__(self, source):
+                self.source = source
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                return self.source.read(min(count, 5))
+        def fdopen(fd, mode, *args, **kwargs):
+            source = real_fdopen(fd, mode, *args, **kwargs)
+            return ShortReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            encoded = b''.join(release.iter_regular_base64_chunks(
+                target, expected_sha256=release.digest(payload),
+                max_size=len(payload)))
+        self.assertEqual(base64.b64decode(encoded, validate=True), payload)
+
     def test_streaming_backup_encoder_roundtrip_and_digest_drift(self):
         import base64
         target = self.receipts / 'streaming-preimage'

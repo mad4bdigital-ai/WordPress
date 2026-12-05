@@ -1366,16 +1366,28 @@ def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
         fail_if(metadata.st_size > max_size, "BACKUP_CAPACITY_EXCEEDED")
         total = 0
         hasher = hashlib.sha256()
+        pending = b""
         with os.fdopen(fd, "rb", closefd=False) as source:
             while True:
-                chunk = source.read(786_432)  # divisible by 3
+                chunk = source.read(786_432)
                 if not chunk:
                     break
                 total += len(chunk)
                 fail_if(total > max_size, "BACKUP_CAPACITY_EXCEEDED")
                 hasher.update(chunk)
-                yield base64.b64encode(chunk)
+                aligned = pending + chunk
+                complete = len(aligned) - len(aligned) % 3
+                if complete:
+                    yield base64.b64encode(aligned[:complete])
+                pending = aligned[complete:]
+        if pending:
+            yield base64.b64encode(pending)
+        final_meta = os.fstat(fd)
         fail_if(total != metadata.st_size or
+                (final_meta.st_dev, final_meta.st_ino, final_meta.st_size,
+                 final_meta.st_mtime_ns, final_meta.st_ctime_ns) !=
+                (metadata.st_dev, metadata.st_ino, metadata.st_size,
+                 metadata.st_mtime_ns, metadata.st_ctime_ns) or
                 hasher.hexdigest() != expected_sha256,
                 "PREPARE_PREIMAGE_CHANGED")
     finally:
