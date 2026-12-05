@@ -831,6 +831,35 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
 
+    def test_backup_reader_rejects_permission_change_during_read(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class PermissionChangingReader:
+            def __init__(self, source):
+                self.source = source
+                self.changed = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.changed:
+                    self.changed = True
+                    path.chmod(0o644)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return PermissionChangingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
     def test_existing_backup_rejects_world_readable_permissions(self):
         release.prepare_backup(self.plan, self.policy, self.receipts,
                                runtime_check=lambda p, c: None)
