@@ -16,9 +16,6 @@ CONTRACT = 'mad4b.native-wordpress-queue-authority.v1'
 BASE = Path('/opt/mad4b-company-transport')
 BINDING_REGISTRY = BASE / 'dynamic-site-binding-v1/registry.json'
 CONTAINER_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$')
-CENTRAL_RESOURCE = {
-    ('tours-central', 'staging', 'control-plane'): 'tours-dev-central-staging',
-}
 
 
 def _run(runner, argv, timeout):
@@ -59,14 +56,9 @@ def _registered_target(company, environment, site_id=None, registry_path=BINDING
 
 
 def _resolve_container(binding, runner):
-    """Discover one live PHP container using the registered Coolify identity."""
-    resource = CENTRAL_RESOURCE.get((binding['company_id'], binding['environment'], binding['site_id']))
-    if not resource:
-        # Other Coolify candidates require an exact enrolled resource identity.
-        return None, 'WORDPRESS_QUEUE_CONTAINER_RESOURCE_IDENTITY_MISSING'
+    """Discover PHP app containers dynamically, then select by exact siteurl."""
     filters = [
         '/usr/bin/docker', 'ps',
-        '--filter', 'label=coolify.resourceName=' + resource,
         '--filter', 'label=coolify.environmentName=' + binding['environment'],
         '--filter', 'label=coolify.service.subType=application',
         '--filter', 'label=com.docker.compose.service=php',
@@ -79,19 +71,23 @@ def _resolve_container(binding, runner):
         names = [line.strip() for line in listing.stdout.splitlines() if line.strip()]
         if not names:
             return None, 'WORDPRESS_QUEUE_CONTAINER_NOT_FOUND'
-        if len(names) != 1 or not CONTAINER_RE.fullmatch(names[0]):
+        if len(names) > 64 or any(not CONTAINER_RE.fullmatch(name) for name in names):
             return None, 'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS'
-        container = names[0]
-        identity = _run(runner, [
-            '/usr/bin/docker', 'exec', '-u', 'www-data', container,
-            'wp', '--path=' + binding['wp_root'], '--skip-plugins', '--skip-themes',
-            'option', 'get', 'siteurl',
-        ], 18)
-        if identity.returncode != 0 or len(identity.stdout) > 4096:
-            return None, 'WORDPRESS_QUEUE_CONTAINER_IDENTITY_UNAVAILABLE'
-        if identity.stdout.strip().rstrip('/') != binding['canonical_origin'].rstrip('/'):
-            return None, 'WORDPRESS_QUEUE_TARGET_ORIGIN_MISMATCH'
-        return container, ''
+        matched = []
+        for container in names:
+            identity = _run(runner, [
+                '/usr/bin/docker', 'exec', '-u', 'www-data', container,
+                'wp', '--path=' + binding['wp_root'], '--skip-plugins', '--skip-themes',
+                'option', 'get', 'siteurl',
+            ], 18)
+            if identity.returncode != 0 or len(identity.stdout) > 4096:
+                continue
+            if identity.stdout.strip().rstrip('/') == binding['canonical_origin'].rstrip('/'):
+                matched.append(container)
+        if len(matched) != 1:
+            return None, ('WORDPRESS_QUEUE_CONTAINER_NOT_FOUND' if not matched
+                          else 'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS')
+        return matched[0], ''
     except (OSError, subprocess.TimeoutExpired, TypeError, ValueError):
         return None, 'WORDPRESS_QUEUE_CONTAINER_DISCOVERY_UNAVAILABLE'
 
@@ -229,9 +225,6 @@ def probe(policy, company='tours-central', environment='staging', runner=subproc
         return result
     except (ValueError, TypeError, KeyError, RuntimeError):
         result['state'] = 'WORDPRESS_QUEUE_PROVIDER_UNAVAILABLE'
-        return result
-    except json.JSONDecodeError:
-        result['state'] = 'WORDPRESS_QUEUE_PROBE_UNAVAILABLE'
         return result
     identity, queue = checks
     if (identity.get('authenticated_via') != 'verified_wordpress_wpcli' or
