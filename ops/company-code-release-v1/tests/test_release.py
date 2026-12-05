@@ -705,6 +705,9 @@ class CodeReleaseTests(unittest.TestCase):
                 if not self.rewritten:
                     self.rewritten = True
                     target.write_bytes(b'changed--payload')
+                    stat_info = target.stat()
+                    os.utime(target, ns=(stat_info.st_atime_ns,
+                                         stat_info.st_mtime_ns - 2_000_000_000))
                 return data
         def fdopen(fd, mode, *args, **kwargs):
             source = original(fd, mode, *args, **kwargs)
@@ -827,6 +830,29 @@ class CodeReleaseTests(unittest.TestCase):
                                        runtime_check=lambda p, c: None)
         self.assertEqual(path.read_bytes(), b'concurrent backup evidence')
         self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+
+    def test_exclusive_backup_retries_after_file_sync_failure(self):
+        from unittest.mock import patch
+        path = release.backup_path(self.receipts, self.plan)
+        original = release.os.fsync
+        interrupted = [False]
+        def fail_once(fd):
+            if not interrupted[0] and os.path.isfile(f'/proc/self/fd/{fd}'):
+                interrupted[0] = True
+                raise OSError('simulated backup file sync failure')
+            return original(fd)
+        with patch.object(release.os, 'fsync', side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, 'backup file sync failure'):
+                release.prepare_backup(self.plan, self.policy, self.receipts,
+                                       runtime_check=lambda p, c: None)
+        self.assertTrue(interrupted[0])
+        self.assertFalse(path.exists())
+        self.assertFalse(list(self.receipts.glob('.mad4b-code-release-*')))
+        receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
+                                         runtime_check=lambda p, c: None)
+        self.assertEqual(receipt['backup_sha256'], release.digest(path.read_bytes()))
+        self.assertEqual(release.load_backup(self.plan, self.receipts)[
+            'plan_sha256'], self.plan['plan_sha256'])
 
     def test_streamed_backup_recovers_after_interrupted_first_attempt(self):
         from unittest.mock import patch
