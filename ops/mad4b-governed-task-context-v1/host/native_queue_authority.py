@@ -74,6 +74,7 @@ def _resolve_container(binding, runner):
         if len(names) > 64 or any(not CONTAINER_RE.fullmatch(name) for name in names):
             return None, 'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS'
         matched = []
+        readable_sites = 0
         for container in names:
             identity = _run(runner, [
                 '/usr/bin/docker', 'exec', '-u', 'www-data', container,
@@ -82,11 +83,15 @@ def _resolve_container(binding, runner):
             ], 18)
             if identity.returncode != 0 or len(identity.stdout) > 4096:
                 continue
+            readable_sites += 1
             if identity.stdout.strip().rstrip('/') == binding['canonical_origin'].rstrip('/'):
                 matched.append(container)
         if len(matched) != 1:
-            return None, ('WORDPRESS_QUEUE_CONTAINER_NOT_FOUND' if not matched
-                          else 'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS')
+            if len(matched) > 1:
+                return None, 'WORDPRESS_QUEUE_CONTAINER_AMBIGUOUS'
+            if readable_sites:
+                return None, 'WORDPRESS_QUEUE_TARGET_ORIGIN_MISMATCH'
+            return None, 'WORDPRESS_QUEUE_CONTAINER_NOT_FOUND'
         return matched[0], ''
     except (OSError, subprocess.TimeoutExpired, TypeError, ValueError):
         return None, 'WORDPRESS_QUEUE_CONTAINER_DISCOVERY_UNAVAILABLE'
