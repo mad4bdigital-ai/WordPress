@@ -1400,10 +1400,17 @@ def iter_backup_base64_chunks(encoded: str) -> Iterable[bytes]:
     """Yield bounded decoded v1 backup chunks for atomic recovery writes."""
     fail_if(not isinstance(encoded, str) or len(encoded) % 4,
             "BACKUP_ENCODING_INVALID")
+    fail_if(len(encoded) > 4 * ((BACKUP_MAX_BYTES + 2) // 3),
+            "BACKUP_CAPACITY_EXCEEDED")
+    decoded_total = 0
     for offset in range(0, len(encoded), 1_048_576):
         try:
-            yield base64.b64decode(encoded[offset:offset + 1_048_576],
-                                   validate=True)
+            chunk = base64.b64decode(encoded[offset:offset + 1_048_576],
+                                     validate=True)
+            decoded_total += len(chunk)
+            fail_if(decoded_total > BACKUP_MAX_BYTES,
+                    "BACKUP_CAPACITY_EXCEEDED")
+            yield chunk
         except (ValueError, TypeError, base64.binascii.Error) as exc:
             raise Denied("BACKUP_ENCODING_INVALID") from exc
 

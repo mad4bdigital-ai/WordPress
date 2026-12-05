@@ -483,6 +483,23 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_atomic_restore_interrupted_stream_preserves_original(self):
+        target = self.receipts / 'interrupted-restore-target'
+        target.write_bytes(b'original verified content')
+        def interrupted_chunks():
+            yield b'replacement first chunk'
+            raise OSError('simulated interrupted restore stream')
+        with self.assertRaisesRegex(OSError, 'simulated interrupted restore stream'):
+            release.atomic_write(target, interrupted_chunks(), 0o600)
+        self.assertEqual(target.read_bytes(), b'original verified content')
+        self.assertEqual(list(self.receipts.glob('.mad4b-code-release-*')), [])
+
+    def test_restore_stream_rejects_oversized_encoded_payload(self):
+        from unittest.mock import patch
+        with patch.object(release, 'BACKUP_MAX_BYTES', 3):
+            with self.assertRaisesRegex(release.Denied, 'BACKUP_CAPACITY_EXCEEDED'):
+                list(release.iter_backup_base64_chunks('YWJjZA=='))
+
     def test_atomic_restore_streams_large_base64_without_full_decode(self):
         import base64
         payload = b'backup-stream\0' * 400_000
