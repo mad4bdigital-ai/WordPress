@@ -186,6 +186,30 @@ class DynamicCapabilityApplyTests(unittest.TestCase):
         self.assertIsNone(result["acceptance_challenge"])
         self.assertIn("TARGET_CONTENT_DRIFT",result["failed_reason"])
 
+    def test_direct_host_revoked_provider_blocks_before_write(self):
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        self.policy["capability_acceptance"]["providers"]["demo.capability"]["enabled"] = False
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostrevokedprovider123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(Exception, "PROVIDER_NOT_ENROLLED"):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda *_: None,
+                    preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                    producer_check=lambda *_: None,
+                    produce_capabilities=lambda *_: None)
+        self.assertIn("OLD", self.target.read_text())
+        self.assertFalse(list(self.receipts.glob("*.intent.json")))
+
     def test_registered_provider_revocation_invalidates_plan(self):
         self.enroll()
         self.policy["capability_acceptance"]["providers"][
