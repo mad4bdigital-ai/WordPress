@@ -483,6 +483,37 @@ class CodeReleaseTests(unittest.TestCase):
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
 
+    def test_backup_reader_rejects_atomic_path_replacement_during_read(self):
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = os.fdopen
+        class SwappingReader:
+            def __init__(self, source):
+                self.source = source
+                self.swapped = False
+            def __enter__(self):
+                self.source.__enter__()
+                return self
+            def __exit__(self, *args):
+                return self.source.__exit__(*args)
+            def read(self, count):
+                data = self.source.read(count)
+                if not self.swapped:
+                    self.swapped = True
+                    replacement = path.with_suffix('.replacement')
+                    replacement.write_bytes(path.read_bytes())
+                    os.replace(replacement, path)
+                return data
+        def fdopen(fd, mode, *args, **kwargs):
+            source = original(fd, mode, *args, **kwargs)
+            return SwappingReader(source) if mode == 'rb' else source
+        with patch.object(release.os, 'fdopen', side_effect=fdopen):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_accepts_short_reads_without_false_drift(self):
         from unittest.mock import patch
         release.prepare_backup(self.plan, self.policy, self.receipts,

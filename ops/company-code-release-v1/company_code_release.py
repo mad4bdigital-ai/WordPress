@@ -1537,11 +1537,17 @@ def read_stable_backup_json(path: Path) -> bytes:
                 fail_if(total > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
                 chunks.append(chunk)
         after = os.fstat(fd)
+        try:
+            current = path.lstat()
+        except FileNotFoundError as exc:
+            raise Denied("BACKUP_READ_CONCURRENT_DRIFT") from exc
         fail_if(total != before.st_size or
                 (before.st_dev, before.st_ino, before.st_size,
                  before.st_mtime_ns, before.st_ctime_ns) !=
                 (after.st_dev, after.st_ino, after.st_size,
-                 after.st_mtime_ns, after.st_ctime_ns),
+                 after.st_mtime_ns, after.st_ctime_ns) or
+                (current.st_dev, current.st_ino) !=
+                (before.st_dev, before.st_ino),
                 "BACKUP_READ_CONCURRENT_DRIFT")
         return b"".join(chunks)
     finally:
