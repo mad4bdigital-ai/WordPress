@@ -49,6 +49,59 @@ class HostIdentitySocketPrivilegeSplitTests(unittest.TestCase):
         public.verify(base64.b64decode(proof["signature_b64"]), runner.canonical_json(proof["payload"]))
         self.assertEqual(proof["payload"]["runner_profile_id"], profile["profile_id"])
 
+    def test_verifier_attestation_binds_kernel_peer_and_exact_readback(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        private = Ed25519PrivateKey.generate()
+        profile = {
+            "environment": "staging",
+            "site_uuid": "e5e64bca-ed62-48d2-b2b3-dff693cd702a",
+            "profile_id": "existing-staging-runner",
+            "target_fingerprint": "f" * 64,
+        }
+        challenge = {
+            "contract": "mad4b.integrity-verifier-process-challenge.v1",
+            "nonce": "a" * 64, "site_uuid": profile["site_uuid"],
+            "origin": "https://staging.example.test", "environment": "staging",
+            "runner_profile_id": profile["profile_id"],
+            "target_fingerprint": profile["target_fingerprint"],
+            "plan_sha256": "b" * 64, "before_snapshot_sha256": "c" * 64,
+            "after_snapshot_sha256": "d" * 64, "readback_sha256": "e" * 64,
+            "verifier_program_sha256": "9" * 64, "executor_uid": 0,
+        }
+        raw = (json.dumps(challenge, separators=(",", ":")) + "\n").encode()
+        proof = socket_service.sign_request(
+            raw, profile, peer_pid=1234, peer_uid=33, peer_gid=33,
+            expected_uid=33, expected_gid=33,
+            expected_program_sha256="9" * 64, private_key=private)
+        payload = proof["payload"]
+        self.assertEqual(payload["peer_pid"], 1234)
+        self.assertEqual(payload["peer_uid"], 33)
+        self.assertEqual(payload["peer_gid"], 33)
+        self.assertEqual(payload["executor_uid"], 0)
+        private.public_key().verify(
+            base64.b64decode(proof["signature_b64"]), runner.canonical_json(payload))
+
+    def test_verifier_attestation_rejects_same_executor_uid(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        challenge = {
+            "contract": "mad4b.integrity-verifier-process-challenge.v1",
+            "nonce": "a" * 64, "site_uuid": "uuid",
+            "origin": "https://staging.example.test", "environment": "staging",
+            "runner_profile_id": "runner", "target_fingerprint": "f" * 64,
+            "plan_sha256": "b" * 64, "before_snapshot_sha256": "c" * 64,
+            "after_snapshot_sha256": "d" * 64, "readback_sha256": "e" * 64,
+            "verifier_program_sha256": "9" * 64, "executor_uid": 33,
+        }
+        raw = (json.dumps(challenge, separators=(",", ":")) + "\n").encode()
+        with self.assertRaisesRegex(ValueError, "Unix process identity is not distinct"):
+            socket_service.sign_request(
+                raw, {"environment": "staging", "site_uuid": "uuid",
+                      "profile_id": "runner", "target_fingerprint": "f" * 64},
+                peer_pid=1234, peer_uid=33, peer_gid=33,
+                expected_uid=33, expected_gid=33,
+                expected_program_sha256="9" * 64,
+                private_key=Ed25519PrivateKey.generate())
+
     def test_root_and_foreign_peers_are_rejected(self):
         challenge = {"contract": "mad4b.host-identity-challenge.v1"}
         raw = (json.dumps(challenge) + "\n").encode()

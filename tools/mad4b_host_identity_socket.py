@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import pwd
@@ -88,7 +89,66 @@ def sign_challenge_with_preloaded_key(profile, challenge, private_key, *, now=No
     }
 
 
-def sign_request(raw, profile, *, peer_uid, expected_uid, private_key=None):
+def sign_verifier_process_attestation(profile, challenge, private_key, *,
+                                       peer_pid, peer_uid, peer_gid,
+                                       expected_uid, expected_gid,
+                                       expected_program_sha256, now=None):
+    expected = {
+        "contract", "nonce", "site_uuid", "origin", "environment",
+        "runner_profile_id", "target_fingerprint", "plan_sha256",
+        "before_snapshot_sha256", "after_snapshot_sha256", "readback_sha256",
+        "verifier_program_sha256", "executor_uid",
+    }
+    if not isinstance(challenge, dict) or set(challenge) != expected:
+        raise ValueError("Exact independent verifier challenge shape required")
+    if profile.get("environment") != "staging" or challenge["environment"] != "staging":
+        raise ValueError("Independent verifier attestation is Staging-only")
+    if challenge["contract"] != "mad4b.integrity-verifier-process-challenge.v1":
+        raise ValueError("Independent verifier challenge protocol mismatch")
+    if challenge["site_uuid"] != profile.get("site_uuid") or challenge["runner_profile_id"] != profile.get("profile_id"):
+        raise ValueError("Independent verifier enrollment mismatch")
+    if challenge["target_fingerprint"] != profile.get("target_fingerprint"):
+        raise ValueError("Independent verifier target fingerprint mismatch")
+    if (not isinstance(peer_pid, int) or peer_pid <= 1 or peer_uid != expected_uid
+            or peer_gid != expected_gid or peer_uid == 0
+            or not isinstance(expected_program_sha256, str)
+            or challenge["verifier_program_sha256"] != expected_program_sha256
+            or not isinstance(challenge["executor_uid"], int)
+            or challenge["executor_uid"] == peer_uid):
+        raise ValueError("Independent verifier Unix process identity is not distinct")
+    for field in ("nonce", "target_fingerprint", "plan_sha256",
+                  "before_snapshot_sha256", "after_snapshot_sha256", "readback_sha256",
+                  "verifier_program_sha256"):
+        if not isinstance(challenge[field], str) or not re.fullmatch(r"[a-f0-9]{64}", challenge[field]):
+            raise ValueError("Independent verifier digest/nonce invalid: " + field)
+    if not isinstance(challenge["origin"], str) or not challenge["origin"].startswith("https://"):
+        raise ValueError("Independent verifier origin invalid")
+    issued = int(datetime.now(timezone.utc).timestamp()) if now is None else int(now)
+    payload = {
+        "contract": "mad4b.integrity-verifier-process-proof.v1",
+        "nonce_sha256": sha256_bytes(challenge["nonce"].encode("ascii")),
+        "site_uuid": profile["site_uuid"], "origin": challenge["origin"],
+        "environment": "staging", "runner_profile_id": profile["profile_id"],
+        "target_fingerprint": profile["target_fingerprint"],
+        "plan_sha256": challenge["plan_sha256"],
+        "before_snapshot_sha256": challenge["before_snapshot_sha256"],
+        "after_snapshot_sha256": challenge["after_snapshot_sha256"],
+        "readback_sha256": challenge["readback_sha256"],
+        "verifier_program_sha256": challenge["verifier_program_sha256"],
+        "executor_uid": challenge["executor_uid"],
+        "peer_pid": peer_pid, "peer_uid": peer_uid, "peer_gid": peer_gid,
+        "issued_at": issued, "expires_at": issued + 30,
+    }
+    return {
+        "contract": "mad4b.integrity-verifier-process-proof.v1",
+        "algorithm": "Ed25519", "payload": payload,
+        "signature_b64": base64.b64encode(private_key.sign(canonical_json(payload))).decode("ascii"),
+    }
+
+
+def sign_request(raw, profile, *, peer_uid, expected_uid, private_key=None,
+                 peer_pid=2, peer_gid=0, expected_gid=0,
+                 expected_program_sha256=None):
     if not isinstance(peer_uid, int) or not isinstance(expected_uid, int) or peer_uid == 0 or peer_uid != expected_uid:
         raise ValueError("Host identity requires the exact non-root site worker Unix peer")
     if not isinstance(raw, bytes) or not raw or len(raw) > MAX_REQUEST or not raw.endswith(b"\n"):
@@ -101,6 +161,12 @@ def sign_request(raw, profile, *, peer_uid, expected_uid, private_key=None):
         raise ValueError("Host identity accepts a single challenge object only")
     if private_key is None:
         raise ValueError("Host signer private key was not preloaded from enrolled profile")
+    if challenge.get("contract") == "mad4b.integrity-verifier-process-challenge.v1":
+        return sign_verifier_process_attestation(
+            profile, challenge, private_key, peer_pid=peer_pid,
+            peer_uid=peer_uid, peer_gid=peer_gid,
+            expected_uid=expected_uid, expected_gid=expected_gid,
+            expected_program_sha256=expected_program_sha256)
     return sign_challenge_with_preloaded_key(profile, challenge, private_key)
 
 
@@ -178,6 +244,16 @@ def serve(profile_path, socket_path, *, service_uid):
         raise ValueError("Host signer and non-root WordPress worker must use distinct Unix UIDs")
     if not SOCKET_PATTERN.fullmatch(str(socket_path)):
         raise ValueError("Only private MAD4B Host Runner run-directory sockets are supported")
+    # Pin the read-only verifier program while root can inspect the protected
+    # enrollment directory. The signer later compares the caller's digest to
+    # this preloaded value; it never opens caller-selected paths after drop.
+    verifier_program_path = profile_path.parent / "verifier" / "mad4b-integrity-readback-probe.php"
+    if verifier_program_path.is_symlink() or not verifier_program_path.is_file():
+        raise ValueError("Independent verifier program is unavailable")
+    verifier_program_stat = verifier_program_path.stat()
+    if verifier_program_stat.st_uid != 0 or stat.S_IMODE(verifier_program_stat.st_mode) & 0o022:
+        raise ValueError("Independent verifier program must be root-owned and non-writable")
+    verifier_program_sha256 = hashlib.sha256(verifier_program_path.read_bytes()).hexdigest()
     # Load the existing root-owned private key once, before permanently
     # dropping privileges. No key copy, second enrollment or root listener.
     from mad4b_host_runner import _wp_environment_receipt_signing_key
@@ -208,7 +284,7 @@ def serve(profile_path, socket_path, *, service_uid):
                 conn.settimeout(1.0)
                 try:
                     credentials = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
-                    _, peer_uid, _ = struct.unpack("3i", credentials)
+                    peer_pid, peer_uid, peer_gid = struct.unpack("3i", credentials)
                     raw = bytearray()
                     while len(raw) <= MAX_REQUEST:
                         part = conn.recv(1)
@@ -217,8 +293,11 @@ def serve(profile_path, socket_path, *, service_uid):
                         raw.extend(part)
                         if part == b"\n":
                             break
-                    proof = sign_request(bytes(raw), profile, peer_uid=peer_uid,
-                                         expected_uid=expected_uid, private_key=private_key)
+                    proof = sign_request(bytes(raw), profile, peer_pid=peer_pid,
+                                         peer_uid=peer_uid, peer_gid=peer_gid,
+                                         expected_uid=expected_uid, expected_gid=worker_gid,
+                                         expected_program_sha256=verifier_program_sha256,
+                                         private_key=private_key)
                     reply = (json.dumps(proof, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
                     if len(reply) > MAX_REPLY:
                         raise ValueError("Host signed reply size over budget")

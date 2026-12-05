@@ -136,6 +136,30 @@ final class MAD4B_SCP_Host_Identity_Live {
 		return is_array( $result ) ? $result : null;
 	}
 
+	/** Return a fresh signed Host challenge/proof pair for a durable receipt. */
+	public static function attest_host_identity( array $site ) {
+		if ( ! function_exists( 'random_bytes' ) || ! defined( 'MAD4B_SCP_HOST_IDENTITY_SOCKET' ) ) return null;
+		try { $nonce = bin2hex( random_bytes( 32 ) ); }
+		catch ( Exception $e ) { return null; }
+		$challenge = self::challenge( $site, $nonce );
+		if ( empty( $challenge ) ) return null;
+		$proof = self::local_host_transport( $challenge );
+		if ( ! self::verify( $challenge, $proof ) ) return null;
+		return array( 'challenge' => $challenge, 'proof' => $proof );
+	}
+
+	/**
+	 * Attest a read-only verifier process through the same enrolled Host socket.
+	 * The Host signer binds the proof to kernel SO_PEERCRED; callers cannot
+	 * supply their own PID, UID, GID, key or alternative trust source.
+	 */
+	public static function attest_verifier_process( array $challenge ) {
+		if ( 'mad4b.integrity-verifier-process-challenge.v1' !== (string) ( $challenge['contract'] ?? '' )
+			|| ! defined( 'MAD4B_SCP_HOST_IDENTITY_SOCKET' )
+			|| '' === self::pinned_public() ) return null;
+		return self::local_host_transport( $challenge );
+	}
+
 	/** Read-only dynamic capture. A missing signed response is not enrollment. */
 	public static function observe( array $site ) {
 		$out = array(
