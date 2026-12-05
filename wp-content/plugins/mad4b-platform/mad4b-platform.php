@@ -207,6 +207,24 @@ final class MAD4B_Platform_Event_SQL_Store_V1 implements MAD4B_Platform_Event_De
    throw new InvalidArgumentException('Invalid delivery table.');
   $this->db=$wpdb;$this->table=$table;
  }
+ public function qualify_storage(){
+  $db=$this->db;
+  if($db!==$GLOBALS['wpdb'])return new WP_Error('mad4b_delivery_connection_changed','Database adapter changed.');
+  $session=$db->get_row('SELECT @@autocommit AS autocommit, @@in_transaction AS in_transaction',ARRAY_A);
+  if($db->last_error||!is_array($session)||(string)$session['autocommit']!=='1'||(string)$session['in_transaction']!=='0')
+   return new WP_Error('mad4b_delivery_session_unqualified','Autocommit session required.');
+  $engine=$db->get_var($db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$this->table));
+  if($db->last_error||strcasecmp((string)$engine,'InnoDB')!==0)
+   return new WP_Error('mad4b_delivery_engine_unqualified','InnoDB delivery table required.');
+  $indexes=$db->get_results($db->prepare('SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$this->table),ARRAY_A);
+  if($db->last_error||!is_array($indexes))return new WP_Error('mad4b_delivery_index_unknown','Cannot inspect delivery indexes.');
+  $groups=[];
+  foreach($indexes as $index)$groups[$index['INDEX_NAME']][]=$index;
+  foreach($groups as $group){
+   if(count($group)===1&&(string)$group[0]['NON_UNIQUE']==='0'&&(string)$group[0]['SEQ_IN_INDEX']==='1'&&$group[0]['COLUMN_NAME']==='delivery_id'&&$group[0]['SUB_PART']===null)return true;
+  }
+  return new WP_Error('mad4b_delivery_identity_unqualified','Full unique delivery identity required.');
+ }
  public function read(string $deliveryId){
   $row=$this->db->get_row($this->db->prepare("SELECT state,owner,fence,lease_until,attempts,next_attempt FROM `{$this->table}` WHERE delivery_id=%s",$deliveryId),ARRAY_A);
   if($this->db->last_error)return new WP_Error('mad4b_delivery_read_failed','Delivery read failed.');
@@ -221,6 +239,8 @@ final class MAD4B_Platform_Event_SQL_Store_V1 implements MAD4B_Platform_Event_De
  public function compare_and_swap(string $deliveryId,array $expected,array $next){
   $tx=MAD4B_Platform_Event_Transaction_V1::verify(false);
   if(is_wp_error($tx))return $tx;
+  $qualified=$this->qualify_storage();
+  if(is_wp_error($qualified))return $qualified;
   $set=[];$where=[];$values=[];$prior=[];
   foreach(self::FIELDS as $key){
    $numeric=!in_array($key,['state','owner'],true);
