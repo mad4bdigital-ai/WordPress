@@ -1675,7 +1675,8 @@ def direct_host_wp_boot_observation(plan: dict, policy: dict) -> dict:
 
 
 def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
-                                  *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
+                                  *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
+                                  preflight_code: Callable[[dict], None] = preflight_candidate_php) -> dict:
     """Host-side read-only admission, never an Apply grant or 313 receipt.
 
     An explicit direct executor must still establish operator authority,
@@ -1696,6 +1697,9 @@ def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
         # Mirror Apply's backup feasibility checks before advertising readiness.
         # No backup bytes are written by this read-only preflight.
         backup_estimated_bytes = preflight_backup_capacity(plan, receipt_dir)
+        # Validate immutable candidate PHP in the tenant's PHP runtime before
+        # reporting preflight success, exactly as the Apply path does.
+        preflight_code(plan)
         fail_if(bool(open_apply_intents(plan, receipt_dir)), "UNRESOLVED_APPLY_INTENT")
         fail_if(bool(open_rollback_intents(plan, receipt_dir)), "UNRESOLVED_ROLLBACK_INTENT")
         fail_if(bool(overlapping_unresolved_transactions(plan, receipt_dir)),

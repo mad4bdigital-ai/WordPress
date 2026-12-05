@@ -2264,13 +2264,25 @@ class CodeReleaseTests(unittest.TestCase):
         with patch.object(release.os, "geteuid", return_value=0):
             report = release.direct_host_release_preflight(
                 self.plan, self.policy, self.receipts,
-                runtime_check=lambda plan, policy: None)
+                runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
         self.assertEqual(report["state"], "PRECHECK_PASS")
         self.assertFalse(report["operation_authorized"])
         self.assertFalse(report["production_mutated"])
         self.assertGreater(report["backup_estimated_bytes"], 0)
         self.assertFalse(report["independent_acceptance_verified"])
         self.assertEqual(before, self.target.read_bytes())
+
+    def test_direct_host_preflight_denies_invalid_candidate_php(self):
+        from unittest.mock import patch
+        with patch.object(release.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(release.Denied, "CANDIDATE_PHP_SYNTAX_NOT_PROVEN"):
+                release.direct_host_release_preflight(
+                    self.plan, self.policy, self.receipts,
+                    runtime_check=lambda plan, policy: None,
+                    preflight_code=lambda plan: (_ for _ in ()).throw(
+                        release.Denied("CANDIDATE_PHP_SYNTAX_NOT_PROVEN")))
+        self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
     def test_direct_host_preflight_denies_backup_capacity_failure(self):
         from unittest.mock import patch
@@ -2280,7 +2292,8 @@ class CodeReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(release.Denied, "BACKUP_DISK_SPACE_INSUFFICIENT"):
                 release.direct_host_release_preflight(
                     self.plan, self.policy, self.receipts,
-                    runtime_check=lambda plan, policy: None)
+                    runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
         self.assertEqual(self.target.read_text(), "<?php echo 'OLD';\n")
 
     def test_direct_host_preflight_denies_concurrent_release_lock(self):
@@ -2293,7 +2306,8 @@ class CodeReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(release.Denied, "DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY"):
                     release.direct_host_release_preflight(
                         self.plan, self.policy, self.receipts,
-                        runtime_check=lambda plan, policy: None)
+                        runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
 
     def test_direct_host_preflight_rejects_nonroot_and_drift(self):
         from unittest.mock import patch
@@ -2305,7 +2319,8 @@ class CodeReleaseTests(unittest.TestCase):
             with self.assertRaises(release.Denied):
                 release.direct_host_release_preflight(
                     self.plan, self.policy, self.receipts,
-                    runtime_check=lambda plan, policy: None)
+                    runtime_check=lambda plan, policy: None,
+                preflight_code=lambda plan: None)
 
     def test_direct_host_boot_observation_is_non_authorizing(self):
         from unittest.mock import patch
