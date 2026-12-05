@@ -22,6 +22,36 @@ class WorkerAdapterTests(unittest.TestCase):
 
     def tearDown(self):self.fx.tearDown()
 
+    def test_host_anchor_plan_is_not_a_generic_306_operation(self):
+        from unittest import mock
+        contract='mad4b.host-authority.anchor-issue.plan.v2'
+        plan=dict(self.fx.plan,contract=contract)
+        self.path.write_text(json.dumps(plan)+'\n')
+        anchor={'plan_contract':contract,
+                'source_family':r.HOST_ANCHOR_FAMILY,
+                'command':{'format':r.HOST_ANCHOR_FORMAT}}
+        with mock.patch.object(self.idx,'manifests',{
+            'company.host-authority.anchor.issue':anchor}):
+            self.assertEqual(w.indexed_plans(self.idx,self.store),{})
+
+    def test_mixed_anchor_contract_cannot_bypass_source_association(self):
+        from unittest import mock
+        contract='mad4b.host-authority.anchor-issue.plan.v2'
+        plan=dict(self.fx.plan,contract=contract)
+        self.path.write_text(json.dumps(plan)+'\n')
+        anchor={'plan_contract':contract,
+                'source_family':r.HOST_ANCHOR_FAMILY,
+                'command':{'format':r.HOST_ANCHOR_FORMAT}}
+        protected={'plan_contract':contract,
+                   'source_family':'mad4b.other-protected-source.v1',
+                   'command':{'format':'wpcli.argv.json.v1'}}
+        with mock.patch.object(self.idx,'manifests',{
+            'company.host-authority.anchor.issue':anchor,
+            'other.protected.source':protected}):
+            with self.assertRaisesRegex(r.RegistryDenied,
+                                        'ORIGINAL306_SOURCE_ASSOCIATION_HOOK_REQUIRED'):
+                w.indexed_plans(self.idx,self.store)
+
     def test_new_provider_resolves_per_plan_without_worker_digest_hardcode(self):
         mapping=w.digest_table(self.idx,self.store)
         self.assertEqual(mapping[self.fx.job["command_sha256"]],
