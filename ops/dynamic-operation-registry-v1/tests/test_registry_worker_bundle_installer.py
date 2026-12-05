@@ -177,3 +177,39 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             quarantines=list(Path(td).glob('.registry-helpers-rollback-*'))
             self.assertEqual(len(quarantines),1)
             self.assertEqual((quarantines[0]/'owner.txt').read_text(),'foreign publisher')
+
+    @unittest.skipUnless(os.geteuid()==0,'root-only isolated lifecycle rehearsal')
+    def test_real_root_isolated_install_lock_readiness_and_recovery(self):
+        """Exercise real filesystem/lock/syscall, never the live Registry root."""
+        with tempfile.TemporaryDirectory(prefix='mad4b-bundle-rehearsal-') as td:
+            parent=Path(td);parent.chmod(0o700)
+            target=parent/'integrations'
+            first=m.install(BASE,target)
+            self.assertEqual(first['state'],'INSTALLED')
+            self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
+            self.assertEqual(m.install(BASE,target)['state'],'ALREADY_INSTALLED')
+            self.assertEqual((parent/'.registry-helpers-install.lock').stat().st_mode&0o777,0o600)
+            self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))
+            # A recovery rehearsal only removes the known, verified rehearsal
+            # target. No live worker or enrolled Registry path is touched.
+            self.assertEqual(set(p.name for p in target.iterdir()),set(m.FILES))
+            shutil.rmtree(target)
+            self.assertFalse(target.exists())
+            self.assertEqual(m.install(BASE,target)['state'],'INSTALLED')
+            self.assertTrue(m.check.installed_readiness(target,BASE)['ready'])
+
+    @unittest.skipUnless(os.geteuid()==0,'root-only isolated lifecycle rehearsal')
+    def test_real_root_isolated_rollback_after_post_publish_mismatch(self):
+        with tempfile.TemporaryDirectory(prefix='mad4b-bundle-rehearsal-') as td:
+            parent=Path(td);parent.chmod(0o700)
+            target=parent/'integrations'
+            real=m._matches_snapshot
+            def mismatch(path,expected):
+                if Path(path)==target:return False
+                return real(path,expected)
+            with patch.object(m,'_matches_snapshot',side_effect=mismatch):
+                with self.assertRaisesRegex(m.InstallDenied,'POST_INSTALL_MISMATCH'):
+                    m.install(BASE,target)
+            self.assertFalse(target.exists())
+            self.assertFalse(list(parent.glob('.registry-helpers-stage-*')))
+            self.assertFalse(list(parent.glob('.registry-helpers-rollback-*')))
