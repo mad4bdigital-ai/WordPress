@@ -40,3 +40,35 @@ else:raise AssertionError('namespace not denied')
         self.assertIn('PASS',result.stdout)
 
 if __name__=='__main__':unittest.main()
+
+class PinnedImportRaceTests(unittest.TestCase):
+    def test_exchange_before_validation_fails_closed_and_releases_fd(self):
+        code='''import importlib.util,os,shutil,sys,tempfile
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('pinned_race',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+ root=Path(tmp);active=root/'enrolled';staged=root/'candidate'
+ shutil.copytree(sys.argv[2],active);shutil.copytree(sys.argv[2],staged)
+ before=len(os.listdir('/proc/self/fd'))
+ original=m.os.stat;switched=[False]
+ def racing_stat(path,*args,**kwargs):
+  if str(path)==str(active) and not switched[0]:
+   switched[0]=True
+   os.rename(active,root/'previous');os.rename(staged,active)
+  return original(path,*args,**kwargs)
+ m.os.stat=racing_stat
+ try:
+  m.load(active)
+ except ValueError as exc:
+  assert str(exc)=='REGISTRY_DIRECTORY_EXCHANGED_DURING_LOAD',str(exc)
+ else:raise AssertionError('race not rejected')
+ finally:m.os.stat=original
+ assert switched[0]
+ assert len(os.listdir('/proc/self/fd'))==before
+ assert not any(x in sys.modules for x in ('registry','admission','worker_adapter'))
+ print('RACE_DENIED_AND_CLEANED')
+'''
+        result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('RACE_DENIED_AND_CLEANED',result.stdout)
