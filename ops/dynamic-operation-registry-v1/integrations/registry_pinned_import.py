@@ -62,6 +62,7 @@ class RegistrySession:
         self.fd=None
         self.provider=None
         self._used=False
+        self.identity=None
 
     def __enter__(self):
         if self._used:
@@ -70,7 +71,24 @@ class RegistrySession:
         index,digest,execute,fd=load(self.root)
         self.fd=fd
         self.provider=(index,digest,execute)
+        info=os.fstat(fd)
+        self.identity=(info.st_dev,info.st_ino)
         return self.provider
+
+    def verify_active(self):
+        """Reject an exchanged live root before any external worker action."""
+        if self.fd is None or self.provider is None:
+            raise RuntimeError('REGISTRY_SESSION_NOT_ACTIVE')
+        pinned=os.fstat(self.fd)
+        if (pinned.st_dev,pinned.st_ino)!=self.identity:
+            raise RuntimeError('REGISTRY_PINNED_INODE_CHANGED')
+        try:
+            active=os.stat(self.root,follow_symlinks=False)
+        except OSError as exc:
+            raise RuntimeError('REGISTRY_ACTIVE_ROOT_UNAVAILABLE') from exc
+        if (active.st_dev,active.st_ino)!=self.identity:
+            raise RuntimeError('REGISTRY_ACTIVE_ROOT_EXCHANGED')
+        return True
 
     def __exit__(self,exc_type,exc,tb):
         if self.fd is not None:
@@ -79,4 +97,5 @@ class RegistrySession:
         # Deliberately retain sys.modules. Removing modules would leave
         # references held by provider functions and other imports dangling.
         self.provider=None
+        self.identity=None
         return False

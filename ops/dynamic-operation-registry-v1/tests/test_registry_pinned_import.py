@@ -178,3 +178,28 @@ print('EXCEPTION_CLEANUP_PASS')
         result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('EXCEPTION_CLEANUP_PASS',result.stdout)
+
+class RegistrySessionActiveRootTests(unittest.TestCase):
+    def test_session_detects_exchange_before_worker_action(self):
+        code='''import importlib.util,os,shutil,sys,tempfile
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('pinned_active',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+with tempfile.TemporaryDirectory() as tmp:
+ root=Path(tmp);active=root/'enrolled';candidate=root/'candidate'
+ shutil.copytree(sys.argv[2],active);shutil.copytree(sys.argv[2],candidate)
+ with m.RegistrySession(active) as provider:
+  session=sys.modules['pinned_active'] if 'pinned_active' in sys.modules else None
+'''
+        code=code.replace(" with m.RegistrySession(active) as provider:\n  session=sys.modules['pinned_active'] if 'pinned_active' in sys.modules else None",''' session=m.RegistrySession(active)
+ with session as provider:
+  assert session.verify_active()
+  os.rename(active,root/'old');os.rename(candidate,active)
+  try:session.verify_active()
+  except RuntimeError as exc:assert str(exc)=='REGISTRY_ACTIVE_ROOT_EXCHANGED'
+  else:raise AssertionError('exchange not denied')
+ assert session.fd is None
+ print('ACTIVE_ROOT_EXCHANGE_DENIED')''')
+        result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('ACTIVE_ROOT_EXCHANGE_DENIED',result.stdout)
