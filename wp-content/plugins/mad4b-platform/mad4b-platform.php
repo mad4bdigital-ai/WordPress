@@ -39,6 +39,27 @@ final class MAD4B_Platform_Event_Registry_V1 {
   ksort($out,SORT_STRING);
   return array_values($out);
  }
+ /** Select only a uniquely qualified provider; never silently switch stores. */
+ public static function select(array $required=[],?string $providerId=null){
+  $allowed=['append_only','join_transaction'];
+  foreach($required as $capability){
+   if(!is_string($capability)||!in_array($capability,$allowed,true))
+    return new WP_Error('mad4b_event_capability_unknown','Unknown event storage capability.');
+  }
+  $matches=[];
+  foreach(self::providers() as $provider){
+   if(!$provider['ready']||($providerId!==null&&$provider['id']!==$providerId))continue;
+   foreach($required as $capability){
+    if(!$provider[$capability])continue 2;
+   }
+   $matches[]=$provider;
+  }
+  if(count($matches)!==1)return new WP_Error(
+   $matches?'mad4b_event_provider_ambiguous':'mad4b_event_provider_unavailable',
+   $matches?'Select an explicit event storage provider.':'No qualified event storage provider is available.'
+  );
+  return $matches[0];
+ }
 }
 
 
