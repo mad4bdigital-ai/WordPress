@@ -33,6 +33,7 @@ DYNAMIC_PLAN_STORE=Path('/var/lib/mad4b/dynamic-operation-registry/plans')
 DYNAMIC_DIGEST_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_digest_subprocess.py'
 DYNAMIC_SWAP_LOCK=Path('/var/lib/mad4b/dynamic-operation-registry/swap.lock')
 DYNAMIC_EXECUTION_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_claimed_execution_subprocess.py'
+DYNAMIC_METADATA_HELPER=ROOT/'dynamic-operation-registry-v1'/'integrations'/'registry_metadata_subprocess.py'
 
 def dynamic_provider_registry():
     if not (DYNAMIC_REGISTRY_ROOT/'index.json').is_file():
@@ -43,6 +44,24 @@ def dynamic_provider_registry():
     from worker_adapter import digest_table,execute_claimed
     index=Registry(DYNAMIC_REGISTRY_ROOT)
     return index,digest_table,execute_claimed
+
+def dynamic_release_metadata():
+    if not DYNAMIC_METADATA_HELPER.is_file():
+        raise RuntimeError('DYNAMIC_FENCED_METADATA_HELPER_MISSING')
+    result=subprocess.run([sys.executable,'-I',str(DYNAMIC_METADATA_HELPER),
+        str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK),'company.code.release'],
+        capture_output=True,text=True,timeout=30,check=False)
+    if result.returncode:
+        raise RuntimeError('DYNAMIC_FENCED_METADATA_DISCOVERY_FAILED')
+    row=json.loads(result.stdout)
+    if (not isinstance(row,dict) or not isinstance(row.get('version'),int)
+        or isinstance(row.get('version'),bool)
+        or not isinstance(row.get('dependencies_count'),int)
+        or not isinstance(row.get('evidence_schema'),str)
+        or not isinstance(row.get('verifier_public_key_hex'),str)
+        or not re.fullmatch(r'[a-f0-9]{64}',row['verifier_public_key_hex'])):
+        raise RuntimeError('DYNAMIC_FENCED_METADATA_RESPONSE_INVALID')
+    return row
 
 def dynamic_operation_digests():
     if not (DYNAMIC_REGISTRY_ROOT/'index.json').is_file():return {}
@@ -76,11 +95,8 @@ def dynamic_host_313_components_ready():
         import stat
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
-        provider=dynamic_provider_registry()
-        if provider is None:return False
-        index,_,_=provider
-        m=index.resolve('company.code.release')
-        if m.get('version',0)<3 or m.get('evidence_schema')!='code_release.v2':
+        m=dynamic_release_metadata()
+        if m['version']<3 or m['evidence_schema']!='code_release.v2':
             return False
         for path in (DYNAMIC_313_FINALIZER,DYNAMIC_313_RESUMER):
             info=path.lstat()
@@ -94,7 +110,7 @@ def dynamic_host_313_components_ready():
             return False
         key=Ed25519PrivateKey.from_private_bytes(DYNAMIC_313_SIGNER.read_bytes())
         if (key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)!=
-            index.independent_verifier_public_key):
+            bytes.fromhex(m['verifier_public_key_hex'])):
             return False
         for path in (DYNAMIC_RELEASE_PLANS,DYNAMIC_RELEASE_GRANTS,
                      ROOT/'receipts',ROOT/'reserved',DYNAMIC_PLAN_STORE):

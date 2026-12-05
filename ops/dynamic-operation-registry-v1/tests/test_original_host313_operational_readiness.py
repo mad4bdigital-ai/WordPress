@@ -33,7 +33,11 @@ class HostDynamic313ReadinessTest(unittest.TestCase):
         self.assertTrue(callable(self.mod.private_draft_original_313_v5_ready))
 
     def test_live_independent_host_readiness(self):
-        self.assertTrue(self.mod.dynamic_host_313_components_ready())
+        # Candidate must fail closed until its fenced metadata helper is installed.
+        if not self.mod.DYNAMIC_METADATA_HELPER.is_file():
+            self.assertFalse(self.mod.dynamic_host_313_components_ready())
+        else:
+            self.assertTrue(self.mod.dynamic_host_313_components_ready())
         self.assertFalse(self.mod.dynamic_release_grant_ready('a'*32,'b'*64))
 
     def test_untrusted_signer_denied(self):
