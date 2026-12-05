@@ -1515,9 +1515,35 @@ def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
     return hasher.hexdigest()
 
 
+def read_stable_backup_json(path: Path) -> bytes:
+    """Read bounded v1 JSON, refusing concurrent inode modification."""
+    no_link(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        before = os.fstat(fd)
+        fail_if(not stat.S_ISREG(before.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(before.st_size > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
+        with os.fdopen(fd, "rb", closefd=False) as source:
+            contents = source.read(BACKUP_MAX_BYTES + 1)
+        after = os.fstat(fd)
+        fail_if(len(contents) > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
+        fail_if(len(contents) != before.st_size or
+                (before.st_dev, before.st_ino, before.st_size,
+                 before.st_mtime_ns, before.st_ctime_ns) !=
+                (after.st_dev, after.st_ino, after.st_size,
+                 after.st_mtime_ns, after.st_ctime_ns),
+                "BACKUP_READ_CONCURRENT_DRIFT")
+        return contents
+    finally:
+        os.close(fd)
+
+
 def load_backup(plan: dict, receipt_dir: Path) -> dict:
     path = backup_path(receipt_dir, plan)
-    contents = safe_regular(path, max_size=100_000_000)
+    contents = read_stable_backup_json(path)
     def reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict:
         result = {}
         for key, value in pairs:
