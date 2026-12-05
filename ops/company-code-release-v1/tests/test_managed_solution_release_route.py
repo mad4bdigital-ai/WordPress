@@ -44,6 +44,22 @@ class NativeSolutionTransaction(unittest.TestCase):
             dest=self.f.repo/path
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(BASE/path,dest)
+        # The immutable release catalog is global to the source tree. Copy every
+        # referenced plugin portability manifest into the hermetic Git fixture;
+        # a partial hand-picked subset creates false missing-dependency failures.
+        catalog_data=json.loads((self.f.repo/self.rel).read_text())
+        plugin_ids={Path(source).parts[2] for component in catalog_data.get('components',[])
+                    for source in component.get('files',[])
+                    if isinstance(source,str) and len(Path(source).parts)>2
+                    and Path(source).parts[1]=='plugins'}
+        for plugin in sorted(plugin_ids):
+            profile_rel=f'wp-content/plugins/{plugin}/mad4b-portability.json'
+            source_profile=BASE/profile_rel
+            if not source_profile.is_file():
+                raise AssertionError(f'catalog plugin portability manifest missing: {profile_rel}')
+            dest=self.f.repo/profile_rel
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(source_profile,dest)
         self.target=self.f.site/self.source
         self.target.parent.mkdir(parents=True,exist_ok=True)
         self.before=b"<?php /* Previous native compatibility module fixture. */\n"

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from types import SimpleNamespace
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 import company_code_release as release
 import original_313_host_handler as handler
@@ -77,6 +78,22 @@ class Independent313Tests(unittest.TestCase):
                 fields[4] = 0  # st_uid
                 return os.stat_result(fields)
             return result
+        with mock.patch.object(pathlib.Path, "stat", autospec=True,
+                               side_effect=root_owned_stat):
+            return independent.require_html_cache_reconciled(
+                plan, receipt_path, receipt, marker_root=marker_root)
+
+    def require_with_root_owned_marker_store(self, plan, receipt_path, receipt, marker_root):
+        """Model root-owned production evidence without weakening the production check."""
+        real_stat = pathlib.Path.stat
+
+        def root_owned_stat(path, *args, **kwargs):
+            observed = real_stat(path)
+            if path == marker_root or path.parent == marker_root:
+                return SimpleNamespace(st_uid=0, st_mode=observed.st_mode,
+                                       st_size=observed.st_size)
+            return observed
+
         with mock.patch.object(pathlib.Path, "stat", autospec=True,
                                side_effect=root_owned_stat):
             return independent.require_html_cache_reconciled(
