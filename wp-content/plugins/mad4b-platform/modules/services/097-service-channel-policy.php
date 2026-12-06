@@ -59,6 +59,17 @@ function service_channel_mode($key){
  // Backward-compatible: absent mode never silently activates a disabled service.
  return in_array($owner,(array)($settings['active_services']??[]),true)?'standalone_and_tour':'disabled';
 }
+/** Read-only service policy contract. No implicit activation or writes. */
+function service_policy_read($key){
+ $owner=service_channel_owner($key);
+ if(!$owner)return ['recognized'=>false,'owner'=>null,'mode'=>'disabled','channels'=>[]];
+ $mode=service_channel_mode($owner);
+ return ['recognized'=>true,'owner'=>$owner,'mode'=>$mode,'channels'=>[
+  'standalone'=>$mode==='standalone_and_tour',
+  'tour_component'=>$mode==='standalone_and_tour'||$mode==='tour_only',
+  'destination_discovery'=>$mode==='standalone_and_tour'||$mode==='tour_only',
+ ]];
+}
 function service_channel_allowed($key,$channel){
  if(!in_array($channel,['standalone','tour_component','destination_discovery'],true))return false;
  $mode=service_channel_mode($key);
