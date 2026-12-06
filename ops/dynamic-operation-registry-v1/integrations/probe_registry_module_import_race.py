@@ -44,6 +44,8 @@ print(json.dumps({'registry':registry.VERSION,'worker_adapter':worker_adapter.VE
                 raise ValueError('EXPECTED_MIXED_VERSION_NOT_REPRODUCED:'+repr(observed))
         finally:
             if process.poll() is None:process.kill();process.wait()
+            for stream in (process.stdin, process.stdout, process.stderr):
+                if stream is not None:stream.close()
     return {'state':'MIXED_PYTHON_IMPORT_VERSION_RACE_REPRODUCED',
             'registry_version':observed['registry'],
             'worker_adapter_version':observed['worker_adapter'],

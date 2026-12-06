@@ -57,6 +57,9 @@ def probe(source=base.qualifier.parity.SOURCE,installed=base.qualifier.parity.IN
                 raise ValueError('SNAPSHOT_MODULE_LOADED_FROM_NEW_VERSION')
         finally:
             if process is not None and process.poll() is None:process.kill();process.wait()
+            if process is not None:
+                for stream in (process.stdin, process.stdout, process.stderr):
+                    if stream is not None:stream.close()
             os.close(fd)
     return {'state':'ISOLATED_WORKER_MODULE_GRAPH_SNAPSHOT_PASS',
         'module_count':3,'module_graph_consistent':True,

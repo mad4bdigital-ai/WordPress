@@ -42,6 +42,8 @@ print(json.dumps({'registry':registry.VERSION,'worker_adapter':worker_adapter.VE
                 raise ValueError('PINNED_READER_MIXED_VERSION:'+repr(observed))
         finally:
             if process.poll() is None:process.kill();process.wait()
+            for stream in (process.stdin, process.stdout, process.stderr):
+                if stream is not None:stream.close()
     return {'state':'PINNED_DIRECTORY_IMPORT_ISOLATION_PASSED',
             'registry_version':observed['registry'],
             'worker_adapter_version':observed['worker_adapter'],
