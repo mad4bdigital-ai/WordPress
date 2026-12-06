@@ -14,6 +14,9 @@ import stat
 BASE=Path(__file__).resolve().parent
 NAMES=('index.json','registry.py','admission.py','worker_adapter.py')
 
+def _file_identity(info):
+    return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+
 def issue(candidate,enrolled,private_key,plan_store):
     candidate=Path(candidate)
     enrolled=Path(enrolled)
@@ -75,7 +78,7 @@ def issue(candidate,enrolled,private_key,plan_store):
         info=(candidate/name).lstat()
         original=component_identities[name]
         if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
-            or (info.st_dev,info.st_ino)!=(original.st_dev,original.st_ino)):
+            or _file_identity(info)!=_file_identity(original)):
             raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
@@ -88,7 +91,7 @@ def issue(candidate,enrolled,private_key,plan_store):
         original=baseline_identities[name]
         if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
             or baseline_file.st_mode&0o022
-            or (baseline_file.st_dev,baseline_file.st_ino)!=(original.st_dev,original.st_ino)):
+            or _file_identity(baseline_file)!=_file_identity(original)):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
         if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')

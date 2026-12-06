@@ -163,6 +163,42 @@ class ReceiptIssuerTests(unittest.TestCase):
                     target.unlink(missing_ok=True)
                     (directory/'old-admission.py').rename(target)
 
+    def test_issuer_rejects_in_place_component_write_even_if_bytes_restored(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            baseline=root/'baseline';baseline.mkdir(mode=0o700)
+            for name in m.NAMES:
+                (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
+                (baseline/name).write_bytes((candidate/name).read_bytes())
+            for directory,expected in ((candidate,'COMPONENT_CHANGED'),(baseline,'BASELINE_CHANGED')):
+                target=directory/'admission.py'
+                class Session:
+                    def __init__(self,*args): pass
+                    def __enter__(self): return ({},lambda index,plans:{},None)
+                    def __exit__(self,*args): return False
+                original_read=Path.read_bytes
+                changed=[]
+                def mutate_after_hash_read(path):
+                    data=original_read(path)
+                    if path==target and not changed:
+                        target.write_bytes(b'changed')
+                        target.write_bytes(data)
+                        os.utime(target,ns=(1_700_000_000_000_000_000,1_700_000_000_000_000_000))
+                        changed.append(True)
+                    return data
+                signer=Mock()
+                with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory,patch.object(Path,'read_bytes',mutate_after_hash_read):
+                    fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                    module_factory.return_value=fake
+                    spec_factory.return_value.loader.exec_module.return_value=None
+                    with self.assertRaisesRegex(RuntimeError,expected):
+                        m.issue(candidate,baseline,signer,root)
+                self.assertEqual(changed,[True])
+                signer.sign.assert_not_called()
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
