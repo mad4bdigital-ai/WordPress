@@ -39,6 +39,17 @@ if($unknown['recognized']||$unknown['owner']!==null||$unknown['mode']!=='disable
 $dynamic=service_policy_read('activities');
 if(!$dynamic['recognized']||$dynamic['mode']!=='disabled')throw new RuntimeException('dynamic read contract drift');
 echo 'PASS read-only service policy contract'.PHP_EOL;
+$valid=service_policy_validate('properties','tour_only');
+if(!$valid['valid']||$valid['owner']!=='properties')throw new RuntimeException('valid mode rejected');
+if(service_policy_validate('properties','invalid')['reason']!=='invalid_mode')throw new RuntimeException('invalid mode accepted');
+if(service_policy_validate('unregistered','tour_only')['reason']!=='unknown_service')throw new RuntimeException('unknown service accepted');
+$unchanged=service_policy_plan('properties','tour_only');
+if(!$unchanged['valid']||$unchanged['changed']||$unchanged['field']!=='properties_channel_mode')throw new RuntimeException('idempotent plan drift');
+$changed=service_policy_plan('properties','disabled');
+if(!$changed['changed']||$changed['before']!=='tour_only'||$changed['after']!=='disabled')throw new RuntimeException('plan diff drift');
+if(service_channel_mode('properties')!=='tour_only')throw new RuntimeException('planning mutated storage');
+echo 'PASS service policy validation and read-only planning'.PHP_EOL;
+
 
 
 
