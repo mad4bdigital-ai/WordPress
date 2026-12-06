@@ -22,6 +22,43 @@ def _load(filename, name):
     spec.loader.exec_module(module)
     return module
 
+def _verified_component_digest(path, error):
+    """Hash one component from a pinned parent and file descriptor."""
+    path=Path(path)
+    parent_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        parent=os.fstat(parent_fd)
+        named_parent=path.parent.lstat()
+        if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022
+            or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)):
+            raise RuntimeError(error)
+        fd=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK,dir_fd=parent_fd)
+        try:
+            before=os.fstat(fd)
+            named=os.stat(path.name,dir_fd=parent_fd,follow_symlinks=False)
+            fingerprint=lambda info:(info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid!=0 or before.st_mode&0o022
+                or fingerprint(before)!=fingerprint(named)):
+                raise RuntimeError(error)
+            digest=hashlib.sha256()
+            while True:
+                chunk=os.read(fd,65536)
+                if not chunk:break
+                digest.update(chunk)
+            after=os.fstat(fd)
+            named=os.stat(path.name,dir_fd=parent_fd,follow_symlinks=False)
+            after_parent=os.fstat(parent_fd)
+            named_parent=path.parent.lstat()
+            if (fingerprint(before)!=fingerprint(after) or fingerprint(before)!=fingerprint(named)
+                or named.st_uid!=0 or named.st_mode&0o022
+                or (parent.st_dev,parent.st_ino)!=(after_parent.st_dev,after_parent.st_ino)
+                or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)
+                or after_parent.st_uid!=0 or after_parent.st_mode&0o022):
+                raise RuntimeError(error)
+            return digest.hexdigest()
+        finally:os.close(fd)
+    finally:os.close(parent_fd)
+
 def verify_candidate_receipt(candidate, receipt):
     """Bind approval to exact candidate bytes and enrolled baseline."""
     candidate=Path(candidate)
@@ -83,7 +120,7 @@ def verify_candidate_receipt(candidate, receipt):
         info=path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
             raise RuntimeError('REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
-        digest=hashlib.sha256(path.read_bytes()).hexdigest()
+        digest=_verified_component_digest(path,'REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
         if digest!=expected[name]:
             raise RuntimeError('REGISTRY_QUALIFICATION_DIGEST_MISMATCH')
     baseline=receipt.get('enrolled_sha256')
@@ -94,7 +131,7 @@ def verify_candidate_receipt(candidate, receipt):
         info=path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
             raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED')
-        if hashlib.sha256(path.read_bytes()).hexdigest()!=baseline[name]:
+        if _verified_component_digest(path,'REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED')!=baseline[name]:
             raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_CHANGED')
     return True
 

@@ -10,6 +10,41 @@ spec=importlib.util.spec_from_file_location('registry_enrolled_exchange_test',SO
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryEnrolledExchangeTests(unittest.TestCase):
+    def test_component_digest_rejects_in_place_write_during_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'admission.py';path.write_bytes(b'original')
+            original=m.os.read
+            changed=[]
+            def mutate(fd,size):
+                data=original(fd,size)
+                if data and not changed:
+                    path.write_bytes(b'mutated!')
+                    os.utime(path,ns=(1000000000,1000000000))
+                    changed.append(True)
+                return data
+            with patch.object(m.os,'read',side_effect=mutate):
+                with self.assertRaisesRegex(RuntimeError,'COMPONENT_UNTRUSTED'):
+                    m._verified_component_digest(path,'REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
+            self.assertEqual(changed,[True])
+
+    def test_component_digest_rejects_same_content_inode_swap(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'admission.py';path.write_bytes(b'original')
+            original=m.os.read
+            changed=[]
+            def replace(fd,size):
+                data=original(fd,size)
+                if data and not changed:
+                    moved=path.with_name('old-admission.py')
+                    path.rename(moved)
+                    path.write_bytes(b'original')
+                    changed.append(True)
+                return data
+            with patch.object(m.os,'read',side_effect=replace):
+                with self.assertRaisesRegex(RuntimeError,'BASELINE_UNTRUSTED'):
+                    m._verified_component_digest(path,'REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED')
+            self.assertEqual(changed,[True])
+
     def test_requires_explicit_qualification_and_apply(self):
         with tempfile.TemporaryDirectory() as td:
             for kwargs in ({},{'receipt':{}},{'apply':True}):
