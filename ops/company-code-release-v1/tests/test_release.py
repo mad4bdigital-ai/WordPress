@@ -517,6 +517,27 @@ class CodeReleaseTests(unittest.TestCase):
                 release.load_backup(self.plan, self.receipts)
         self.assertGreaterEqual(calls, 2)
 
+    def test_backup_reader_rejects_path_timestamp_drift(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = Path.lstat
+        def changed_path_timestamp(candidate, *args, **kwargs):
+            metadata = original(candidate, *args, **kwargs)
+            if candidate == path:
+                fields = {name: getattr(metadata, name) for name in
+                          ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns',
+                           'st_ctime_ns', 'st_mode', 'st_uid', 'st_gid')}
+                fields['st_mtime_ns'] += 1
+                return SimpleNamespace(**fields)
+            return metadata
+        with patch.object(Path, 'lstat', changed_path_timestamp):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_rejects_path_group_identity_drift(self):
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -528,7 +549,8 @@ class CodeReleaseTests(unittest.TestCase):
             metadata = original(candidate, *args, **kwargs)
             if candidate == path:
                 fields = {name: getattr(metadata, name) for name in
-                          ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_gid')}
+                          ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns',
+                           'st_ctime_ns', 'st_mode', 'st_uid', 'st_gid')}
                 fields['st_gid'] += 1
                 return SimpleNamespace(**fields)
             return metadata
