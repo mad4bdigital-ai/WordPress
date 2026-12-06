@@ -4,9 +4,13 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+import tempfile
+
 
 SOURCE=Path(__file__).resolve().parents[1]/'integrations/registry_pinned_import.py'
 ROOT=Path('/opt/mad4b-company-transport/native-313-independent/dynamic-operation-registry-v1/enrolled')
+_spec=importlib.util.spec_from_file_location("registry_pinned_import_test_module",SOURCE)
+m=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(m)
 
 class PinnedImportTests(unittest.TestCase):
     def test_load_real_enrolled_graph_in_fresh_interpreter(self):
@@ -228,3 +232,15 @@ with tempfile.TemporaryDirectory() as tmp:
         result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('CHECKED_READ_DENIED',result.stdout)
+
+
+class RegistryRecoveryStartupGateTests(unittest.TestCase):
+ def test_worker_startup_rejects_pending_recovery_journal(self):
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td)/'enrolled';root.mkdir();(root.parent/'registry-recovery.json').write_text('{}')
+   with self.assertRaisesRegex(RuntimeError,'RECOVERY_PENDING_WORKERS_BLOCKED'):
+    m.assert_recovery_clear(root)
+ def test_worker_startup_allows_clean_generation_without_journal(self):
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td)/'enrolled';root.mkdir()
+   self.assertTrue(m.assert_recovery_clear(root))

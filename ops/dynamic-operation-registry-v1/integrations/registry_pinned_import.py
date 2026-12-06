@@ -116,6 +116,13 @@ class RegistrySession:
         return False
 
 
+def assert_recovery_clear(root):
+    """Block worker startup until the publisher resolves any durable journal."""
+    recovery_record=Path(root).parent/'registry-recovery.json'
+    try:recovery_record.lstat()
+    except FileNotFoundError:return True
+    raise RuntimeError('REGISTRY_RECOVERY_PENDING_WORKERS_BLOCKED')
+
 @contextlib.contextmanager
 def fenced_session(root,lock_path):
     """Pin the Registry while holding the cooperative shared swap fence.
@@ -128,6 +135,10 @@ def fenced_session(root,lock_path):
     module=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     with module.fence(lock_path):
+        # Startup is fail-closed while a durable exchange journal exists.
+        # The publisher/recovery path must resolve it under the exclusive
+        # fence before any worker can import a Registry generation.
+        assert_recovery_clear(root)
         session=RegistrySession(root)
         with session as provider:
             session.verify_active()
