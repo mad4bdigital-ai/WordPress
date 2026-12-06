@@ -185,5 +185,63 @@
     "tests": [
       "tests/company-executor-time-cas-offline.php"
     ]
+  },
+  "192aca3a6236a493a3bc333dfffa7e4485fe832de7b2ee199ee3ca49706dc86f": {
+    "scope": "shared_runtime",
+    "reason": "Append-only commercial audit uses bounded 200-entry history and exact serialized-value compare-and-swap; failed reads or CAS conflicts do not overwrite concurrent writers. The hermetic regression covers first insertion and subsequent append readback.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "9f6a7a801b72ae8fac76c6d4676ae72f0f92a4636d28cc330968c870361c2da4": {
+    "scope": "shared_runtime",
+    "reason": "Commercial pilot configuration rechecks the pricing capability at the method boundary, atomically materializes a missing option row with INSERT IGNORE, flushes option caches, validates persisted revision shape, and retains policy/pilot revision CAS. Observe/draft remain non-publishing and non-checkout modes.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "6950debe2af94669ceaf1dd4fd4139c334721ce98f6d44a74e0e362635186a1e": {
+    "scope": "shared_runtime",
+    "reason": "Commercial decisions require pricing and post-edit capabilities, a supported rate/status, exact expected mode and bounded reason; they reject caller-owned transactions and commit decision, publication-receipt invalidation and audit together. Ambiguous commit is reconciled by unique event readback, never retried or treated as checkout authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
+    ]
+  },
+  "a9a586f272b98fdae5c521296133cb6c68228cc4d618e2012ca46dc97533b580": {
+    "scope": "shared_runtime",
+    "reason": "Admin notices are limited to the pricing-capable admin screen and exact editable post, with a short-lived user/post-scoped token consumed once; output is escaped and does not alter commercial state.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "8c8a6912c8a67486af2a7be823309d8895facdb89105bfd0e5b7adc3e6fc430d": {
+    "scope": "shared_runtime",
+    "reason": "Decision notice creation uses a random one-time transient bound to the current user and rate; redirect carries only the opaque token and exact post identity, not the decision payload.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "7d51c3163c40f25ac129063cc72005a50a7c1f9233d79b15ba01b4c66028bbff": {
+    "scope": "shared_runtime",
+    "reason": "Qualification scanning is bounded to 50 keyset pages of 100 records, records unresolved translation identities and publication blockers, and writes only a scan receipt. It does not publish rates, alter prices or authorize checkout.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php",
+      "wp-content/plugins/mad4b-commerce/tests/rate-planner-cost-coverage-contract.php"
+    ]
+  },
+  "a7b3d6ea7bca815cbcf4322f6480fd1aaf059e6979e684ba7e6a5fa230ac24eb": {
+    "scope": "shared_runtime",
+    "reason": "Legacy migration is restricted to the exact missing admission_nonce column on the exact declared provider table; it requires manage_options, an autocommit non-transactional session, a fresh schema plan and post-DDL structural readback. Other gaps remain review-only.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
+    ]
+  },
+  "c7d3c45d822e6aee78c5f9b62417a8b82453a059ee2c58098ff00796ad1f1fab": {
+    "scope": "shared_runtime",
+    "reason": "Provisioning only proceeds for a missing exact provider-owned table; existing incompatible tables are routed to migration review. It requires manage_options, an autocommit non-transactional session, and full schema/index readback after DDL; uncertain outcomes fail closed.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
+    ]
   }
 }
