@@ -58,6 +58,26 @@ class RegistryExchangeFenceIntegrationTests(unittest.TestCase):
             self.assertTrue(publisher_entered.is_set())
             self.assertEqual(errors,[])
 
+    def test_sigkill_worker_releases_shared_fence_for_publisher(self):
+        import subprocess,sys,time
+        with tempfile.TemporaryDirectory() as td:
+            lock=Path(td)/'registry-swap.lock'
+            code="""import importlib.util,os,signal,sys,time
+from pathlib import Path
+p=Path(sys.argv[1]);s=importlib.util.spec_from_file_location('worker_fence_crash',p)
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+with m.fence(Path(sys.argv[2]),exclusive=False):
+ print('WORKER_LOCKED',flush=True)
+ os.kill(os.getpid(),signal.SIGKILL)
+"""
+            script=Path(m.__file__).with_name('registry_swap_fence.py')
+            worker=subprocess.Popen([sys.executable,'-I','-c',code,str(script),str(lock)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            self.assertEqual(worker.stdout.readline().strip(),'WORKER_LOCKED')
+            self.assertEqual(worker.wait(timeout=3),-9)
+            worker.communicate(timeout=2)
+            with m.fence_module.fence(lock,exclusive=True):
+                self.assertTrue(lock.exists())
+
     def test_rehearsal_uses_exclusive_fence_for_swap_and_rollback(self):
         from contextlib import contextmanager
         observed=[]
