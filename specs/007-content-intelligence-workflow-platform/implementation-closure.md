@@ -316,4 +316,4 @@ The next release handoff must read this matrix together with the exact-head CI s
 
 ## Derived reviewed repository parent
 
-Git-reviewed PR base (not runtime deployment authorization): `0ea378f2b5874a4681d009adde38b895c0b6da58`
+Git-reviewed PR base (not runtime deployment authorization): `f6c385e8806b52b970894cd46e12e005a75f4fc3`

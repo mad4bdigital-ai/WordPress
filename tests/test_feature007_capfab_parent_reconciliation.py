@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "specs/007-content-intelligence-workflow-platform"
-EXPECTED = "5b4f38895bf03ead4525e542d553d7e9ff5e39dd"
+EXPECTED = "f6c385e8806b52b970894cd46e12e005a75f4fc3"
 NOV18 = "c934e0a5a3ddc924db2c7adc2dc1241785ab49ee"
 ARCHIVED = "3785892316d3c395ad144500fdecc6836ed2c176"
 
