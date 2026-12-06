@@ -119,7 +119,35 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
   else {
    $subject=MAD4B_Commerce_Commercial_Admin_REST_V1::commercial_subject_identity($id);
    if(is_wp_error($subject))$blockers[]='publication_subject_unresolved';
-   else $subjectId=$subject['subject_id'];
+   else {
+    $subjectId=$subject['subject_id'];
+    $identity=$subject['translation_identity'];
+    if($identity['translation_provider']==='wpml'){
+     $members=apply_filters('wpml_get_element_translations',null,
+      $identity['translation_group_id'],'post_'.$subject['entity_type']);
+     $modes=[];$seen=[];
+     if(!is_array($members)||!$members)$blockers[]='publication_translation_group_unresolved';
+     else foreach($members as $member){
+      $memberId=is_object($member)?(int)($member->element_id??0):0;
+      if($memberId<1||get_post_type($memberId)!==$subject['entity_type']){
+       $blockers[]='publication_translation_member_invalid';continue;
+      }
+      $resolved=MAD4B_Commerce_Commercial_Admin_REST_V1::commercial_subject_identity($memberId);
+      if(is_wp_error($resolved)||$resolved['subject_id']!==$subjectId){
+       $blockers[]='publication_translation_member_unresolved';continue;
+      }
+      $seen[$memberId]=true;
+      $mode=get_post_meta($memberId,self::META,true);
+      if($mode==='')$mode='auto';
+      if(!in_array($mode,['auto','approved','hold','rejected'],true))
+       $blockers[]='publication_translation_mode_invalid';
+      else $modes[$mode]=true;
+     }
+     if(!isset($seen[$id],$seen[$subject['canonical_post_id']]))
+      $blockers[]='publication_translation_group_incomplete';
+     if(count($modes)>1)$blockers[]='publication_translation_mode_conflict';
+    }
+   }
   }
   if(get_post_status($id)!=='draft')$blockers[]='not_a_draft';
   if(!$q['publish_candidate'])$blockers[]='candidate_not_admitted';
