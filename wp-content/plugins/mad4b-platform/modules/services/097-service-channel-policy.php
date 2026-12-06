@@ -70,6 +70,24 @@ function service_policy_read($key){
   'destination_discovery'=>$mode==='standalone_and_tour'||$mode==='tour_only',
  ]];
 }
+/** Validate an explicit owner/mode change without persisting it. */
+function service_policy_validate($key,$mode){
+ $owner=service_channel_owner($key);
+ if(!$owner)return ['valid'=>false,'reason'=>'unknown_service','owner'=>null];
+ if(!is_string($mode)||!in_array($mode,['standalone_and_tour','tour_only','disabled'],true))
+  return ['valid'=>false,'reason'=>'invalid_mode','owner'=>$owner];
+ return ['valid'=>true,'reason'=>null,'owner'=>$owner,'mode'=>$mode];
+}
+/** A read-only plan. Execution authority and persistence belong to the owner. */
+function service_policy_plan($key,$mode){
+ $validation=service_policy_validate($key,$mode);
+ if(!$validation['valid'])return $validation;
+ $owner=$validation['owner'];
+ $current=service_channel_mode($owner);
+ return ['valid'=>true,'owner'=>$owner,'before'=>$current,'after'=>$mode,
+  'changed'=>$current!==$mode,'option'=>'service-activation',
+  'field'=>$owner.'_channel_mode'];
+}
 function service_channel_allowed($key,$channel){
  if(!in_array($channel,['standalone','tour_component','destination_discovery'],true))return false;
  $mode=service_channel_mode($key);
