@@ -240,6 +240,14 @@ class RegistryRecoveryStartupGateTests(unittest.TestCase):
    root=Path(td)/'enrolled';root.mkdir();(root.parent/'registry-recovery.json').write_text('{}')
    with self.assertRaisesRegex(RuntimeError,'RECOVERY_PENDING_WORKERS_BLOCKED'):
     m.assert_recovery_clear(root)
+ def test_fenced_worker_entrypoint_blocks_before_registry_import(self):
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td)/'enrolled';root.mkdir(mode=0o700)
+   (root.parent/'registry-recovery.json').write_text('{}')
+   lock=Path(td)/'swap.lock'
+   with self.assertRaisesRegex(RuntimeError,'RECOVERY_PENDING_WORKERS_BLOCKED'):
+    with m.fenced_session(root,lock):pass
+   self.assertTrue(lock.exists())
  def test_worker_startup_allows_clean_generation_without_journal(self):
   with tempfile.TemporaryDirectory() as td:
    root=Path(td)/'enrolled';root.mkdir()
