@@ -372,24 +372,28 @@ final class MAD4B_Platform_Event_SQL_Admission_V1 implements MAD4B_Platform_Even
   if($db->last_error||strcasecmp((string)$engine,'InnoDB')!==0)return new WP_Error('mad4b_event_storage_unqualified','InnoDB event storage required.');
   $keys=$db->get_col($db->prepare("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX",$table));
   if($db->last_error||$keys!==['delivery_id'])return new WP_Error('mad4b_event_storage_unqualified','Unique delivery primary key required.');
+  $qualified=MAD4B_Platform_Event_Schema_Qualification_V1::inspect($table);
+  if(is_wp_error($qualified))return $qualified;
+  if(empty($qualified['schema_qualified']))return new WP_Error('mad4b_event_storage_unqualified','Event schema qualification required.');
+  $nonce=bin2hex(random_bytes(32));
   $payload=wp_json_encode($event);
   if(!is_string($payload))return new WP_Error('mad4b_event_encoding_failed','Event encoding failed.');
-  $sql=$db->prepare("INSERT INTO `$table` (delivery_id,payload_sha256,payload,event_id,producer_id,consumer_id,state,owner,fence,lease_until,attempts,next_attempt) VALUES (%s,%s,%s,%s,%s,%s,'pending','',0,0,0,0) ON DUPLICATE KEY UPDATE delivery_id=delivery_id",$identity['delivery_id'],$identity['payload_sha256'],$payload,$event['event_id'],$event['producer'],$consumer);
+  $sql=$db->prepare("INSERT INTO `$table` (delivery_id,payload_sha256,admission_nonce,payload,event_id,producer_id,consumer_id,state,owner,fence,lease_until,attempts,next_attempt) VALUES (%s,%s,%s,%s,%s,%s,%s,'pending','',0,0,0,0) ON DUPLICATE KEY UPDATE delivery_id=delivery_id",$identity['delivery_id'],$identity['payload_sha256'],$nonce,$payload,$event['event_id'],$event['producer'],$consumer);
   $affected=$db->query($sql);
   if($affected===false||$db->last_error)return new WP_Error('mad4b_event_admission_unknown','Insert outcome not established.');
-  $rowCount=$db->get_var('SELECT ROW_COUNT()');
-  if($db->last_error||!in_array((string)$rowCount,['0','1','2'],true))
-   return new WP_Error('mad4b_event_admission_unknown','Insert row count unavailable.');
-  $row=$db->get_row($db->prepare("SELECT delivery_id,payload_sha256 FROM `$table` WHERE delivery_id=%s".($joinTransaction?' FOR UPDATE':''),$identity['delivery_id']),ARRAY_A);
+  $row=$db->get_row($db->prepare("SELECT delivery_id,payload_sha256,admission_nonce FROM `$table` WHERE delivery_id=%s".($joinTransaction?' FOR UPDATE':''),$identity['delivery_id']),ARRAY_A);
   if($db->last_error||!is_array($row))return new WP_Error('mad4b_event_admission_unknown','Admission readback unavailable.');
-  $row['inserted']=(int)$rowCount===1;
+  if(!isset($row['admission_nonce'])||!is_string($row['admission_nonce'])||!preg_match('/^[a-f0-9]{64}$/D',$row['admission_nonce']))
+   return new WP_Error('mad4b_event_admission_unknown','Admission nonce unavailable.');
+  $row['inserted']=hash_equals($nonce,$row['admission_nonce']);
+  unset($row['admission_nonce']);
   return $row;
  }
 }
 
 /** Schema definition only; provisioning belongs to an explicit lifecycle operation. */
 final class MAD4B_Platform_Event_Schema_V1 {
- public const VERSION=1;
+ public const VERSION=2;
  public static function definition(string $table){
   global $wpdb;
   if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||strpos($table,$wpdb->prefix)!==0)
@@ -397,6 +401,7 @@ final class MAD4B_Platform_Event_Schema_V1 {
   return "CREATE TABLE `$table` (
  delivery_id char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  payload_sha256 char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ admission_nonce char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  payload longtext NOT NULL,
  event_id varbinary(191) NOT NULL,
  producer_id varbinary(191) NOT NULL,
@@ -456,7 +461,7 @@ final class MAD4B_Platform_Event_Schema_Qualification_V1 {
   if($wpdb->last_error||!is_array($rows))return new WP_Error('mad4b_event_schema_inspection_failed','Column inspection failed.');
   $columns=array_column($rows,null,'COLUMN_NAME');$gaps=[];
   if(strcasecmp((string)$engine,'InnoDB')!==0)$gaps[]='engine';
-  $required=['delivery_id'=>['char',64,'ascii_bin'],'payload_sha256'=>['char',64,'ascii_bin'],'payload'=>['longtext',null,null],'event_id'=>['varbinary',191,null],'producer_id'=>['varbinary',191,null],'consumer_id'=>['varbinary',128,null],'state'=>['varchar',24,'ascii_bin'],'owner'=>['varbinary',128,null],'fence'=>['bigint',null,null],'lease_until'=>['bigint',null,null],'attempts'=>['bigint',null,null],'next_attempt'=>['bigint',null,null]];
+  $required=['delivery_id'=>['char',64,'ascii_bin'],'payload_sha256'=>['char',64,'ascii_bin'],'admission_nonce'=>['char',64,'ascii_bin'],'payload'=>['longtext',null,null],'event_id'=>['varbinary',191,null],'producer_id'=>['varbinary',191,null],'consumer_id'=>['varbinary',128,null],'state'=>['varchar',24,'ascii_bin'],'owner'=>['varbinary',128,null],'fence'=>['bigint',null,null],'lease_until'=>['bigint',null,null],'attempts'=>['bigint',null,null],'next_attempt'=>['bigint',null,null]];
   foreach($required as $name=>$spec){
    $c=$columns[$name]??[];
    if(($c['DATA_TYPE']??null)!==$spec[0]||($c['IS_NULLABLE']??null)!=='NO'||($spec[1]!==null&&(int)($c['CHARACTER_MAXIMUM_LENGTH']??0)!==$spec[1])||($spec[2]!==null&&($c['COLLATION_NAME']??null)!==$spec[2])||($spec[0]==='bigint'&&strpos((string)($c['COLUMN_TYPE']??''),'unsigned')===false)||($name==='payload'&&strpos((string)($c['COLLATION_NAME']??''),'utf8mb4_')!==0))$gaps[]='column:'.$name;
