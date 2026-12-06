@@ -932,6 +932,7 @@ class CodeReleaseTests(unittest.TestCase):
         original_link = release.os.link
         def competitor(source, destination, **kwargs):
             path.write_bytes(Path(source).read_bytes())
+            path.chmod(0o600)
             return original_link(source, destination, **kwargs)
         with patch.object(release.os, 'link', side_effect=competitor):
             receipt = release.prepare_backup(self.plan, self.policy, self.receipts,
@@ -947,6 +948,7 @@ class CodeReleaseTests(unittest.TestCase):
         original_link = release.os.link
         def competitor(source, destination, **kwargs):
             path.write_bytes(b'concurrent backup evidence')
+            path.chmod(0o600)
             return original_link(source, destination, **kwargs)
         with patch.object(release.os, 'link', side_effect=competitor):
             with self.assertRaisesRegex(release.Denied,
@@ -1368,6 +1370,7 @@ class CodeReleaseTests(unittest.TestCase):
     def test_backup_reader_rejects_excessive_json_nesting(self):
         path = release.backup_path(self.receipts, self.plan)
         path.write_text('[' * 1500 + '0' + ']' * 1500)
+        path.chmod(0o600)
         with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_INVALID'):
             release.load_backup(self.plan, self.receipts)
 
@@ -1377,6 +1380,7 @@ class CodeReleaseTests(unittest.TestCase):
                    '"contract":"mad4b.company-code-release.backup.v1",'
                    '"plan_sha256":"' + self.plan['plan_sha256'] + '","files":[]}')
         path.write_text(payload)
+        path.chmod(0o600)
         with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_DUPLICATE_KEY'):
             release.load_backup(self.plan, self.receipts)
 
@@ -1385,6 +1389,7 @@ class CodeReleaseTests(unittest.TestCase):
         for payload in (b'{', b'[]', b'null', b'\xff'):
             with self.subTest(payload=payload):
                 path.write_bytes(payload)
+                path.chmod(0o600)
                 with self.assertRaisesRegex(release.Denied, 'BACKUP_JSON_INVALID'):
                     release.load_backup(self.plan, self.receipts)
 
@@ -1399,18 +1404,22 @@ class CodeReleaseTests(unittest.TestCase):
         backup = {'contract': 'mad4b.company-code-release.backup.v1',
                   'plan_sha256': plan['plan_sha256'], 'files': [entry, dict(entry)]}
         path.write_bytes(release.canonical(backup) + b'\n')
+        path.chmod(0o600)
         with self.assertRaisesRegex(release.Denied, 'BACKUP_FILE_SET_MISMATCH'):
             release.load_backup(plan, self.receipts)
         backup['files'] = [dict(entry, mode=-1)]
         path.write_bytes(release.canonical(backup) + b'\n')
+        path.chmod(0o600)
         with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_INVALID'):
             release.load_backup(plan, self.receipts)
         backup['files'] = [dict(entry, mode=0o777)]
         path.write_bytes(release.canonical(backup) + b'\n')
+        path.chmod(0o600)
         with self.assertRaisesRegex(release.Denied, 'BACKUP_MODE_DRIFT'):
             release.load_backup(plan, self.receipts)
         backup['files'] = [dict(entry, bytes_b64='invalid!')]
         path.write_bytes(release.canonical(backup) + b'\n')
+        path.chmod(0o600)
         with self.assertRaisesRegex(release.Denied, 'BACKUP_ENCODING_INVALID'):
             release.load_backup(plan, self.receipts)
 
