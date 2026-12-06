@@ -6,6 +6,7 @@ $GLOBALS['writes']=0;
 $GLOBALS['throw_on_write']=false;
 $GLOBALS['lock_available']=true;
 $GLOBALS['lock_held']=false;
+$GLOBALS['cache_clears']=[];
 class ServicePolicyTestDb {
  public string $prefix='wp_';
  public function prepare($query,...$args){return json_encode([$query,$args]);}
@@ -20,6 +21,7 @@ class ServicePolicyTestDb {
  }
 }
 $GLOBALS['wpdb']=new ServicePolicyTestDb();
+function wp_cache_delete($key,$group){$GLOBALS['cache_clears'][]=$group.':'.$key;return true;}
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
 function get_option($key,$default=[]){return $key==='service-activation'?$GLOBALS['settings']:$default;}
 function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
@@ -39,6 +41,7 @@ check(!$GLOBALS['lock_held']&&$GLOBALS['writes']===0,'lock failure mutated');
 $result=service_policy_apply('properties','disabled','tour_only');
 check($result['applied']&&$result['verified']&&$result['changed'],'apply readback');
 check($GLOBALS['writes']===1&&service_channel_mode('properties')==='disabled','persisted value');
+check(in_array('options:service-activation',$GLOBALS['cache_clears'],true)&&in_array('options:alloptions',$GLOBALS['cache_clears'],true)&&in_array('options:notoptions',$GLOBALS['cache_clears'],true),'stale option cache not invalidated');
 $result=service_policy_apply('properties','disabled','disabled');
 check($result['applied']&&!$result['changed']&&$GLOBALS['writes']===1,'idempotency');
 $GLOBALS['throw_on_write']=true;
