@@ -11,6 +11,18 @@ spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BAS
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_isolated_helper_import_does_not_create_bytecode(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            (root/'helper_dependency.py').write_text('VALUE=42\n')
+            (root/'helper.py').write_text('import sys\nsys.path.insert(0, '+repr(str(root))+')\nimport helper_dependency\nassert helper_dependency.VALUE==42\n')
+            result=subprocess.run([sys.executable,'-I','-B',str(root/'helper.py')],
+                                  cwd=root,capture_output=True,text=True,timeout=10)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertFalse((root/'__pycache__').exists())
+
     def test_original_worker_fenced_helpers_disable_bytecode_writes(self):
         source=(BASE/m.check.WORKER).read_text()
         for helper in ('DYNAMIC_METADATA_HELPER','DYNAMIC_DIGEST_HELPER',
