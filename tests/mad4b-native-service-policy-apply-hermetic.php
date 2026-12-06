@@ -11,12 +11,15 @@ $GLOBALS['lock_held']=false;
 $GLOBALS['cache_clears']=[];
 $GLOBALS['option_cache']=null;
 $GLOBALS['on_lock_acquired']=null;
+$GLOBALS['lock_names']=[];
+$GLOBALS['blog_id']=1;
 class ServicePolicyTestDb {
  public string $prefix='wp_';
  public function prepare($query,...$args){return json_encode([$query,$args]);}
  public function get_var($prepared){
   [$sql,$args]=json_decode($prepared,true);
   if(str_contains($sql,'GET_LOCK')){
+   $GLOBALS['lock_names'][]=$args[0];
    if(!$GLOBALS['lock_available']||$GLOBALS['lock_held'])return '0';
    $GLOBALS['lock_held']=true;
    if(is_callable($GLOBALS['on_lock_acquired']))($GLOBALS['on_lock_acquired'])();
@@ -28,6 +31,7 @@ class ServicePolicyTestDb {
 }
 $GLOBALS['wpdb']=new ServicePolicyTestDb();
 function wp_cache_delete($key,$group){$GLOBALS['cache_clears'][]=$group.':'.$key;if($group==='options')$GLOBALS['option_cache']=null;return true;}
+function get_current_blog_id(){return $GLOBALS['blog_id'];}
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
 function get_option($key,$default=[]){if($key!=='service-activation')return $default;if($GLOBALS['option_cache']===null)$GLOBALS['option_cache']=$GLOBALS['settings'];return $GLOBALS['option_cache'];}
 function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($GLOBALS['fail_write'])return false;if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='disabled';$GLOBALS['settings']=$value;$GLOBALS['option_cache']=$value;$GLOBALS['writes']++;return true;}
@@ -94,5 +98,21 @@ $invalidNoop=service_policy_apply('properties','disabled','disabled');
 check($invalidNoop['reason']==='invalid_storage','malformed option accepted as idempotent success');
 check($GLOBALS['settings']==='malformed_option_payload','malformed option overwritten');
 check(!$GLOBALS['lock_held'],'invalid storage leaked lock');
+// The advisory lock must be scoped by blog and table prefix, not service name.
+$GLOBALS['settings']=['properties_channel_mode'=>'disabled'];
+$GLOBALS['option_cache']=null;
+$GLOBALS['blog_id']=1;
+$GLOBALS['wpdb']->prefix='wp_';
+check(service_policy_apply('properties','disabled','disabled')['applied'],'baseline lock');
+$baseLock=end($GLOBALS['lock_names']);
+$GLOBALS['blog_id']=2;
+check(service_policy_apply('properties','disabled','disabled')['applied'],'second blog lock');
+$blogLock=end($GLOBALS['lock_names']);
+$GLOBALS['blog_id']=1;
+$GLOBALS['wpdb']->prefix='other_';
+check(service_policy_apply('properties','disabled','disabled')['applied'],'alternate prefix lock');
+$prefixLock=end($GLOBALS['lock_names']);
+check(count(array_unique([$baseLock,$blogLock,$prefixLock]))===3,'lock identity collided across sites');
+check(!$GLOBALS['lock_held'],'scoped lock leaked');
 check(!$GLOBALS['lock_held'],'lock leaked');
 echo "PASS guarded service apply, authorization, stale-plan rejection and readback\n";
