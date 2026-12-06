@@ -1264,7 +1264,7 @@
   "repository_baseline": {
     "contract": "mad4b.reviewed-repository-parent.v1",
     "branch": "master",
-    "last_reviewed_parent_sha": "f6c385e8806b52b970894cd46e12e005a75f4fc3",
+    "last_reviewed_parent_sha": "0ea378f2b5874a4681d009adde38b895c0b6da58",
     "current_head_is_external_evidence": true,
     "self_referential_current_head_forbidden": true
   },
