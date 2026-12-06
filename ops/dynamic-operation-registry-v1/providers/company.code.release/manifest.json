@@ -2,7 +2,7 @@
   "contract": "mad4b.dynamic-operation-provider.v1",
   "operation_id": "company.code.release",
   "provider": "mad4b-company-release",
-  "version": 15,
+  "version": 16,
   "plan_contract": "mad4b.company-code-release.plan.v1",
   "handler": {
     "path": "company-code-release-v1/original_313_host_handler.py",
@@ -35,7 +35,7 @@
     },
     {
       "path": "company-code-release-v1/company_code_release.py",
-      "sha256": "b9ae133c0648ce8db855a17a740a78d6aba5a1a01014ee1aaf6615b71530a86f"
+      "sha256": "1885c4c35a3a84690f11150770a3c1b6e3e60de98a3d6797d961b581068be4e1"
     },
     {
       "path": "company-code-release-v1/company_lifecycle_broker.py",
