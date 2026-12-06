@@ -345,6 +345,24 @@ class ReceiptIssuerTests(unittest.TestCase):
                 with m._pinned_parent(parent,old,'REGISTRY_QUALIFIER_BASELINE_CHANGED'):
                     parent.chmod(0o777)
 
+    def test_child_directory_is_opened_relative_to_pinned_parent(self):
+        import os
+        import shutil
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);parent=root/'parent';parent.mkdir(mode=0o700)
+            child=parent/'candidate';child.mkdir(mode=0o700)
+            original=child.lstat();moved=root/'old-parent'
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_CHANGED'):
+                with m._pinned_parent(parent,parent.lstat(),'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as parent_fd:
+                    parent.rename(moved)
+                    parent.mkdir(mode=0o700)
+                    (parent/'candidate').mkdir(mode=0o700)
+                    with m._pinned_directory(child,original,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',parent_fd) as child_fd:
+                        self.assertEqual(os.fstat(child_fd).st_ino,(moved/'candidate').lstat().st_ino)
+                        self.assertNotEqual(os.fstat(child_fd).st_ino,(parent/'candidate').lstat().st_ino)
+            shutil.rmtree(parent)
+            moved.rename(parent)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)

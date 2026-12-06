@@ -42,11 +42,11 @@ def _read_verified_component(path,expected,error,dir_fd=None):
         os.close(fd)
 
 @contextlib.contextmanager
-def _pinned_directory(path,expected,error):
-    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+def _pinned_directory(path,expected,error,parent_fd=None):
+    fd=os.open(path.name if parent_fd is not None else path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent_fd)
     try:
         current=os.fstat(fd)
-        named=path.lstat()
+        named=os.stat(path.name,dir_fd=parent_fd,follow_symlinks=False) if parent_fd is not None else path.lstat()
         if (not stat.S_ISDIR(current.st_mode) or current.st_uid!=0
             or current.st_mode&0o077
             or (current.st_dev,current.st_ino)!=(expected.st_dev,expected.st_ino)
@@ -54,7 +54,7 @@ def _pinned_directory(path,expected,error):
             raise RuntimeError(error)
         yield fd
         current=os.fstat(fd)
-        named=path.lstat()
+        named=os.stat(path.name,dir_fd=parent_fd,follow_symlinks=False) if parent_fd is not None else path.lstat()
         if (current.st_uid!=0 or current.st_mode&0o077
             or (current.st_dev,current.st_ino)!=(expected.st_dev,expected.st_ino)
             or (named.st_dev,named.st_ino)!=(current.st_dev,current.st_ino)):
@@ -118,8 +118,8 @@ def issue(candidate,enrolled,private_key,plan_store):
             raise RuntimeError('REGISTRY_QUALIFIER_DISCOVERY_INVALID')
     with _pinned_parent(candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as candidate_parent_fd, \
          _pinned_parent(enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_parent_fd, \
-         _pinned_directory(candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as candidate_fd, \
-         _pinned_directory(enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_fd:
+         _pinned_directory(candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',candidate_parent_fd) as candidate_fd, \
+         _pinned_directory(enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED',baseline_parent_fd) as baseline_fd:
         # Pin index snapshots before comparing; a direct Path.read_bytes() here
         # could observe a different inode than the one later qualified.
         component_identities={name:os.stat(name,dir_fd=candidate_fd,follow_symlinks=False) for name in NAMES}
