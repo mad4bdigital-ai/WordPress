@@ -30,6 +30,50 @@ class FencedWorkerBehaviorTests(unittest.TestCase):
         self.assertFalse(grant('a'*32,'invalid'))
         run.assert_not_called()
 
+    def test_valid_grant_uses_isolated_helper_and_exact_approval(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);job='a'*32;digest='b'*64
+            helper=root/'grant.py';helper.write_text('# mock helper\n')
+            grants=root/'grants';grants.mkdir();(grants/(job+'.json')).write_text('{}')
+            plans=root/'plans';plans.mkdir();release=root/'release';release.mkdir()
+            run=Mock(return_value=types.SimpleNamespace(returncode=0,
+                stdout=json.dumps({'approved':True})))
+            grant=isolated('dynamic_release_grant_ready',{
+                'HEX32':re.compile('^[a-f0-9]{32}$'),'re':re,'ROOT':root,
+                'DYNAMIC_RELEASE_GRANTS':grants,'DYNAMIC_RELEASE_PLANS':release,
+                'DYNAMIC_GRANT_HELPER':helper,'DYNAMIC_REGISTRY_ROOT':root,
+                'DYNAMIC_SWAP_LOCK':root/'lock','DYNAMIC_PLAN_STORE':plans,
+                'subprocess':types.SimpleNamespace(run=run),'sys':sys,'json':json})
+            self.assertTrue(grant(job,digest))
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-2:],[job,digest])
+            self.assertEqual(run.call_args.args[0][1:3],['-I','-B'])
+            run.reset_mock()
+            run.return_value=types.SimpleNamespace(returncode=0,stdout=json.dumps({'approved':True,'extra':1}))
+            self.assertFalse(grant(job,digest))
+            run.assert_called_once()
+
+    def test_valid_execution_returns_only_uncertified_pending_result(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);job='a'*32
+            helper=root/'executor.py';helper.write_text('# mock helper\n')
+            row={'state':'HOST_EXECUTED_PENDING_INDEPENDENT_ORIGINAL_313',
+                 'original_313_certified':False,'job_id':job}
+            run=Mock(return_value=types.SimpleNamespace(returncode=0,stdout=json.dumps(row)))
+            execute=isolated('dynamic_execute_original_claimed',{
+                'HEX32':re.compile('^[a-f0-9]{32}$'),
+                'DYNAMIC_EXECUTION_HELPER':helper,'DYNAMIC_REGISTRY_ROOT':root,
+                'DYNAMIC_SWAP_LOCK':root/'lock',
+                'cli_json':lambda *a,**kw:{'job':{'job_id':job},'claim':{'job_id':job}},
+                'subprocess':types.SimpleNamespace(run=run),'sys':sys,'json':json})
+            self.assertEqual(execute(job,1),row)
+            self.assertEqual(json.loads(run.call_args.kwargs['input'])['job']['origin'],None)
+            run.reset_mock()
+            run.return_value=types.SimpleNamespace(returncode=0,stdout=json.dumps({**row,'original_313_certified':True}))
+            with self.assertRaisesRegex(RuntimeError,'DYNAMIC_ORIGINAL_313_READBACK_PENDING'):
+                execute(job,1)
+            run.assert_called_once()
+
     def test_invalid_claim_identity_never_reads_original(self):
         read=Mock(side_effect=AssertionError('original read must not run'))
         execute=isolated('dynamic_execute_original_claimed',{
