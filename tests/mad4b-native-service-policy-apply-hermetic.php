@@ -3,6 +3,22 @@ define('ABSPATH',__DIR__.'/');
 $GLOBALS['settings']=['properties_channel_mode'=>'tour_only'];
 $GLOBALS['authorized']=false;
 $GLOBALS['writes']=0;
+$GLOBALS['lock_available']=true;
+$GLOBALS['lock_held']=false;
+class ServicePolicyTestDb {
+ public string $prefix='wp_';
+ public function prepare($query,...$args){return json_encode([$query,$args]);}
+ public function get_var($prepared){
+  [$sql,$args]=json_decode($prepared,true);
+  if(str_contains($sql,'GET_LOCK')){
+   if(!$GLOBALS['lock_available']||$GLOBALS['lock_held'])return '0';
+   $GLOBALS['lock_held']=true;return '1';
+  }
+  if(str_contains($sql,'RELEASE_LOCK')){$GLOBALS['lock_held']=false;return '1';}
+  throw new RuntimeException('unexpected sql');
+ }
+}
+$GLOBALS['wpdb']=new ServicePolicyTestDb();
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
 function get_option($key,$default=[]){return $key==='service-activation'?$GLOBALS['settings']:$default;}
 function update_option($key,$value){if($key!=='service-activation')throw new RuntimeException('wrong option');$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
@@ -15,9 +31,14 @@ check(service_policy_apply('unknown','disabled','tour_only')['reason']==='unknow
 check(service_policy_apply('properties','invalid','tour_only')['reason']==='invalid_mode','invalid mode');
 check(service_policy_apply('properties','disabled','standalone_and_tour')['reason']==='stale_plan','stale plan');
 check($GLOBALS['writes']===0,'precondition mutated');
+$GLOBALS['lock_available']=false;
+check(service_policy_apply('properties','disabled','tour_only')['reason']==='lock_unavailable','lock failure not closed');
+$GLOBALS['lock_available']=true;
+check(!$GLOBALS['lock_held']&&$GLOBALS['writes']===0,'lock failure mutated');
 $result=service_policy_apply('properties','disabled','tour_only');
 check($result['applied']&&$result['verified']&&$result['changed'],'apply readback');
 check($GLOBALS['writes']===1&&service_channel_mode('properties')==='disabled','persisted value');
 $result=service_policy_apply('properties','disabled','disabled');
 check($result['applied']&&!$result['changed']&&$GLOBALS['writes']===1,'idempotency');
+check(!$GLOBALS['lock_held'],'lock leaked');
 echo "PASS guarded service apply, authorization, stale-plan rejection and readback\n";
