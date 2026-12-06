@@ -1,3 +1,4 @@
+import os
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -143,6 +144,24 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',link):
                 with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
                     m.verify_candidate_receipt(root,receipt)
+
+    def test_rejects_qualification_key_parent_swap(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);parent=root/'trusted';parent.mkdir(mode=0o700)
+            key=parent/'qualifier.pub';key.write_bytes(b'x'*32)
+            receipt={'contract':'mad4b.registry.candidate.v2','signature_ed25519':'AA=='}
+            real_open=os.open;swapped=[False]
+            def replace(path,*args,**kwargs):
+                fd=real_open(path,*args,**kwargs)
+                if Path(path)==parent and not swapped[0]:
+                    swapped[0]=True
+                    parent.rename(root/'old-trusted')
+                    parent.mkdir(mode=0o700)
+                return fd
+            with patch.object(m,'QUALIFIER_PUBLIC_KEY',key),patch.object(m.os,'open',side_effect=replace):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                    m.verify_candidate_receipt(root,receipt)
+            self.assertTrue(swapped[0])
 
     def test_rejects_writable_qualification_key_parent(self):
         with tempfile.TemporaryDirectory() as td:
