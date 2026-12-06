@@ -210,7 +210,10 @@ def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLE
     policy=_load('registry_fence_policy.py','_registry_exchange_policy')
     fence=_load('registry_swap_fence.py','_registry_exchange_fence')
     exchange=_load('rehearse_registry_directory_exchange.py','_registry_exchange_primitive')
+    journal=_load('registry_recovery_journal.py','_registry_recovery_journal')
     with fence.fence(policy.ENROLLED_SWAP_LOCK,exclusive=True):
+        journal_path=ENROLLED.parent/'registry-recovery.json'
+        journal.recover_exchange(journal_path,ENROLLED,candidate,exchange.exchange)
         # Reject changed path targets after acquiring the exclusive lease.
         if candidate.is_symlink() or not candidate.is_dir() or not (candidate/'index.json').is_file():
             raise RuntimeError('REGISTRY_CANDIDATE_CHANGED_UNDER_LOCK')
@@ -248,7 +251,9 @@ def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLE
                     if ((pinned.st_dev,pinned.st_ino)!=(expected.st_dev,expected.st_ino)
                         or (linked.st_dev,linked.st_ino)!=(expected.st_dev,expected.st_ino)):
                         raise RuntimeError('REGISTRY_GENERATION_CHANGED_BEFORE_EXCHANGE')
+                journal.write_journal(journal_path,ENROLLED,candidate)
                 exchange.exchange_at(parent_fd,ENROLLED.name,candidate.name)
+                journal.clear_journal(journal_path)
             finally:
                 os.close(active_fd);os.close(candidate_fd)
         finally:os.close(parent_fd)
