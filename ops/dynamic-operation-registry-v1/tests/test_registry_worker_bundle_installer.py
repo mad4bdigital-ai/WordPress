@@ -11,6 +11,21 @@ spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BAS
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_active_worker_capability_inventory_blocks_unreviewed_replacement(self):
+        import ast
+        active=m.WORKER_ROOT/'claimed-job-worker.py'
+        if not active.is_file():self.skipTest('No first-party active worker')
+        def functions(path):
+            return {node.name for node in ast.parse(path.read_bytes()).body
+                    if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef))}
+        active_funcs=functions(active)
+        candidate_funcs=functions(BASE/m.check.WORKER)
+        missing=active_funcs-candidate_funcs
+        if missing:
+            self.assertGreater(len(missing),0)
+            self.assertNotEqual(active_funcs,candidate_funcs)
+            self.assertIn('firstparty_host_source_claimed_execution',missing)
+
     def test_preflight_rejects_worker_without_bytecode_protection(self):
         with tempfile.TemporaryDirectory() as td:
             source=Path(td)/'source';shutil.copytree(BASE,source)
