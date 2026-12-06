@@ -32819,6 +32819,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped governance, platform and security controls remain authoritative; this review grants no live-site or Production authority.",
       "review_rationale": "Host identity review: the fingerprint comes from the enrolled Host readonly identity; fresh attestation uses a cryptographic nonce and pinned Ed25519 proof. Verifier-process challenges are contract-gated and transported only through the enrolled socket; the Host signer binds peer credentials. Both exact-head runtime regressions passed, including replay/cloning and no-fallback denial cases. The companion Host signer suite passed all seven tests, including kernel peer PID/UID/GID binding, exact readback digests, distinct executor identity, and permanent privilege drop."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
+      "source_blob_sha": "9e30245925092f6010656999da1d0953a0a92dcc",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_purpose_specific_environment_operations.py"
+      ],
+      "owner_role": "Repository source reviewer; Production authorization remains separate",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance and security controls remain applicable; source inventory discovery does not authorize write grants.",
+      "review_rationale": "Reviewed exact source change: purpose-specific ability provider inventory was extracted into a non-authorizing discovery method, while Staging-only grant admission remains guarded by the existing environment branch. The same-PR regression tests passed (2/2), including source-mapped fail-closed exceptions and no fabricated Production grants; PHP syntax passed. This is CI source coverage only, not Production authorization."
     }
   ],
   "code_change_rules": {
