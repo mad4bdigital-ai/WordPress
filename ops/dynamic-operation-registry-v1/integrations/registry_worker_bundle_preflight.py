@@ -15,7 +15,8 @@ BASE=Path(__file__).resolve().parent
 WORKER='claimed-job-worker-private-v5-hostreadiness.py'
 HELPERS=('registry_digest_subprocess.py','registry_claimed_execution_subprocess.py',
          'registry_metadata_subprocess.py','registry_grant_preclaim_subprocess.py')
-DEPENDENCIES=('registry_fence_policy.py','registry_pinned_import.py','registry_swap_fence.py')
+DEPENDENCIES=('registry_fence_policy.py','registry_pinned_import.py','registry_swap_fence.py',
+             'registry_recovery_journal.py','rehearse_registry_directory_exchange.py')
 GUARD='guard_original_313_worker_hostreadiness_release.py'
 
 def preflight(base=BASE):

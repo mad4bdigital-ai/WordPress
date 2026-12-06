@@ -17,7 +17,11 @@ def write_journal(path,active,candidate):
     try:
         pinfo=os.fstat(pfd)
         if pinfo.st_uid!=0 or pinfo.st_mode&0o022:raise RuntimeError('REGISTRY_RECOVERY_PARENT_UNTRUSTED')
-        payload={'contract':CONTRACT,'state':'PREPARED','active':_identity(active),'candidate':_identity(candidate)}
+        candidate_name=Path(candidate).name
+        if not candidate_name or candidate_name in ('.','..') or '/' in candidate_name:
+            raise RuntimeError('REGISTRY_RECOVERY_CANDIDATE_NAME_INVALID')
+        payload={'contract':CONTRACT,'state':'PREPARED','active':_identity(active),
+                 'candidate':_identity(candidate),'candidate_name':candidate_name}
         data=(json.dumps(payload,sort_keys=True,separators=(',',':'))+'\n').encode()
         fd,name=tempfile.mkstemp(prefix='.registry-recovery-',dir=parent)
         try:
@@ -47,6 +51,8 @@ def load_journal(path):
         payload=json.loads(raw)
         if payload.get('contract')!=CONTRACT or payload.get('state')!='PREPARED':
             raise RuntimeError('REGISTRY_RECOVERY_JOURNAL_INVALID')
+        if not isinstance(payload.get('candidate_name'),str) or payload['candidate_name'] in ('','.','..') or '/' in payload['candidate_name']:
+            raise RuntimeError('REGISTRY_RECOVERY_JOURNAL_INVALID')
         for key in ('active','candidate'):
             item=payload.get(key)
             if not isinstance(item,dict) or set(item)!={'dev','ino'} or not all(type(item[x]) is int and item[x]>=0 for x in item):
@@ -54,7 +60,7 @@ def load_journal(path):
         return payload
     finally:os.close(fd)
 
-def recover_exchange(path,active,candidate,exchange_at):
+def recover_exchange(path,active,candidate=None,exchange_at=None):
     """Under the caller's exclusive fence, restore original active inode.
 
     If the active name already points to the pre-exchange inode, recovery is
@@ -64,6 +70,9 @@ def recover_exchange(path,active,candidate,exchange_at):
     path=Path(path)
     if not path.exists():return {'state':'NO_RECOVERY_REQUIRED'}
     payload=load_journal(path);old=payload['active'];new=payload['candidate']
+    candidate=Path(active).parent/payload['candidate_name'] if candidate is None else Path(candidate)
+    if candidate.parent!=Path(active).parent or exchange_at is None:
+        raise RuntimeError('REGISTRY_RECOVERY_CANDIDATE_PATH_INVALID')
     a=_identity(active);c=_identity(candidate)
     if a==old and c==new:state='ALREADY_ACTIVE'
     elif a==new and c==old:

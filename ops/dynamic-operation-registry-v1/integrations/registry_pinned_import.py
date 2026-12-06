@@ -134,10 +134,23 @@ def fenced_session(root,lock_path):
     spec=importlib.util.spec_from_file_location('_mad4b_registry_swap_fence',source)
     module=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    recovery_record=Path(root).parent/'registry-recovery.json'
+    # Startup recovery runs before importing any Registry provider. It uses
+    # the same exclusive fence as publishers; ambiguity is fail-closed.
+    with module.fence(lock_path,exclusive=True):
+        try:recovery_record.lstat()
+        except FileNotFoundError:pending_recovery=False
+        else:pending_recovery=True
+        if pending_recovery:
+            base=Path(__file__).resolve().parent
+            journal_spec=importlib.util.spec_from_file_location('_registry_startup_recovery',base/'registry_recovery_journal.py')
+            journal=importlib.util.module_from_spec(journal_spec);journal_spec.loader.exec_module(journal)
+            exchange_spec=importlib.util.spec_from_file_location('_registry_startup_exchange',base/'rehearse_registry_directory_exchange.py')
+            exchange=importlib.util.module_from_spec(exchange_spec);exchange_spec.loader.exec_module(exchange)
+            journal.recover_exchange(recovery_record,Path(root),None,exchange.exchange)
     with module.fence(lock_path):
-        # Startup is fail-closed while a durable exchange journal exists.
-        # The publisher/recovery path must resolve it under the exclusive
-        # fence before any worker can import a Registry generation.
+        # A publisher may have started between the exclusive recovery lease
+        # and this shared lease. Recheck after acquiring the worker lease.
         assert_recovery_clear(root)
         session=RegistrySession(root)
         with session as provider:

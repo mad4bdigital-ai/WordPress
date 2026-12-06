@@ -13,7 +13,7 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class RegistryWorkerBundlePreflightTests(unittest.TestCase):
     def test_candidate_inventory_contains_worker_and_all_fenced_helpers(self):
         report=m.preflight()
-        self.assertEqual(len(report['files']),9)
+        self.assertEqual(len(report['files']),11)
         self.assertTrue(report['ready_for_candidate_qualification'])
 
     def test_preflight_does_not_reopen_files_after_hashing(self):

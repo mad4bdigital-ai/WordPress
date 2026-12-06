@@ -240,14 +240,26 @@ class RegistryRecoveryStartupGateTests(unittest.TestCase):
    root=Path(td)/'enrolled';root.mkdir();(root.parent/'registry-recovery.json').write_text('{}')
    with self.assertRaisesRegex(RuntimeError,'RECOVERY_PENDING_WORKERS_BLOCKED'):
     m.assert_recovery_clear(root)
- def test_fenced_worker_entrypoint_blocks_before_registry_import(self):
-  with tempfile.TemporaryDirectory() as td:
-   root=Path(td)/'enrolled';root.mkdir(mode=0o700)
-   (root.parent/'registry-recovery.json').write_text('{}')
-   lock=Path(td)/'swap.lock'
-   with self.assertRaisesRegex(RuntimeError,'RECOVERY_PENDING_WORKERS_BLOCKED'):
-    with m.fenced_session(root,lock):pass
-   self.assertTrue(lock.exists())
+ def test_fenced_worker_entrypoint_recovers_interrupted_exchange_before_import(self):
+  code='''import importlib.util,shutil,sys,tempfile
+from pathlib import Path
+source=Path(sys.argv[1]);real=Path(sys.argv[2])
+def load(name,path):
+ spec=importlib.util.spec_from_file_location(name,path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+with tempfile.TemporaryDirectory() as td:
+ root=Path(td);active=root/'enrolled';candidate=root/'candidate'
+ shutil.copytree(real,active);shutil.copytree(real,candidate)
+ journal=load('startup_journal',source.parent/'registry_recovery_journal.py')
+ exchange=load('startup_exchange',source.parent/'rehearse_registry_directory_exchange.py')
+ record=root/'registry-recovery.json';journal.write_journal(record,active,candidate);exchange.exchange(active,candidate)
+ pinned=load('startup_pinned',source)
+ with pinned.fenced_session(active,root/'swap.lock'):
+  assert (active/'registry.py').is_file()
+ assert not record.exists()
+ print('STARTUP_RECOVERED')
+'''
+  result=subprocess.run([sys.executable,'-I','-c',code,str(SOURCE),str(ROOT)],capture_output=True,text=True,timeout=30)
+  self.assertEqual(result.returncode,0,result.stderr);self.assertIn('STARTUP_RECOVERED',result.stdout)
  def test_worker_startup_allows_clean_generation_without_journal(self):
   with tempfile.TemporaryDirectory() as td:
    root=Path(td)/'enrolled';root.mkdir()
