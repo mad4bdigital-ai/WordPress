@@ -78,6 +78,33 @@ with m.fence(Path(sys.argv[2]),exclusive=False):
             with m.fence_module.fence(lock,exclusive=True):
                 self.assertTrue(lock.exists())
 
+    def test_sigkill_publisher_after_exchange_allows_fenced_recovery(self):
+        import subprocess,sys
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active';candidate=root/'candidate'
+            active.mkdir();candidate.mkdir()
+            (active/'generation').write_text('old');(candidate/'generation').write_text('new')
+            lock=root/'registry-swap.lock';script=Path(m.__file__).with_name('rehearse_registry_directory_exchange.py')
+            code="""import importlib.util,os,signal,sys
+from pathlib import Path
+base=Path(sys.argv[1]);spec=importlib.util.spec_from_file_location('publisher_crash',base)
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+with m.fence_module.fence(Path(sys.argv[2]),exclusive=True):
+ m.exchange(Path(sys.argv[3]),Path(sys.argv[4]))
+ print('EXCHANGED',flush=True)
+ os.kill(os.getpid(),signal.SIGKILL)
+"""
+            proc=subprocess.Popen([sys.executable,'-I','-c',code,str(script),str(lock),str(active),str(candidate)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            self.assertEqual(proc.stdout.readline().strip(),'EXCHANGED')
+            self.assertEqual(proc.wait(timeout=3),-9);proc.communicate(timeout=2)
+            self.assertEqual((active/'generation').read_text(),'new')
+            self.assertEqual((candidate/'generation').read_text(),'old')
+            # Recovery is serialized with workers/publishers by the same fence.
+            with m.fence_module.fence(lock,exclusive=True):
+                m.exchange(active,candidate)
+                self.assertEqual((active/'generation').read_text(),'old')
+                self.assertEqual((candidate/'generation').read_text(),'new')
+
     def test_rehearsal_uses_exclusive_fence_for_swap_and_rollback(self):
         from contextlib import contextmanager
         observed=[]
