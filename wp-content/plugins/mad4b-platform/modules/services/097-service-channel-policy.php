@@ -96,8 +96,9 @@ function service_policy_apply($key,$mode,$expectedBefore){
   return ['applied'=>false,'reason'=>'forbidden'];
  if(!is_string($expectedBefore)||!in_array($expectedBefore,['standalone_and_tour','tour_only','disabled'],true))
   return ['applied'=>false,'reason'=>'stale_plan'];
- // Serialize writers on the same database connection. Never fall back to
- // an unguarded read/modify/write when locking is unavailable.
+ // Serialize cooperating writers across database connections sharing this MySQL server.
+ // JetEngine or other writers bypassing this lock are not covered.
+ // Never fall back to an unguarded read/modify/write when locking is unavailable.
  global $wpdb;
  if(!is_object($wpdb)||!method_exists($wpdb,'get_var')||!method_exists($wpdb,'prepare'))
   return ['applied'=>false,'reason'=>'lock_unavailable'];
