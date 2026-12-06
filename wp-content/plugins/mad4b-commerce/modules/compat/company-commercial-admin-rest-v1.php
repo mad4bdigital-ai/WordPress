@@ -62,6 +62,8 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
    'last_scan'=>get_option('mad4b_commercial_qualification_scan_receipt_v1',[])];
  }
  public static function configure(WP_REST_Request $request) {
+  if(!self::permission())
+   return new WP_Error('mad4b_pricing_permission_denied','Pricing management permission required',['status'=>403]);
   $current=get_option(self::POLICY,[]);
   $expected=$request->get_param('expected_policy_revision');
   if(!is_numeric($expected)||(int)$expected!==(int)($current['revision']??0))
@@ -72,11 +74,28 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
   $scope=$request->get_param('scope');
   if(!is_array($scope)||!$scope||array_diff($scope,['property-rates','tour-rates','transport-rates']))
    return new WP_Error('mad4b_pilot_scope_invalid','Explicit native rate scope required',['status'=>400]);
-  $pilotCurrent=get_option(self::PILOT,[]);
+  // Materialize the default row atomically before optimistic CAS. A missing
+  // option is not an empty row: UPDATE alone cannot initialize first-time setup.
+  global $wpdb;
+  if(!is_object($wpdb)||empty($wpdb->options))
+   return new WP_Error('mad4b_pilot_storage_unavailable','Pilot storage unavailable',['status'=>503]);
+  $initialized=$wpdb->query($wpdb->prepare(
+   "INSERT IGNORE INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,%s)",
+   self::PILOT,maybe_serialize([]),'no'));
+  if($initialized===false||$wpdb->last_error!=='')
+   return new WP_Error('mad4b_pilot_storage_unavailable','Pilot storage initialization failed',['status'=>503]);
+  wp_cache_delete(self::PILOT,'options');
+  wp_cache_delete('alloptions','options');
+  $pilotCurrent=get_option(self::PILOT,null);
+  if(!is_array($pilotCurrent))
+   return new WP_Error('mad4b_pilot_state_invalid','Pilot state is unavailable or invalid',['status'=>503]);
   $pilotExpected=$request->get_param('expected_pilot_updated_at');
-  if(is_array($pilotCurrent)&&!empty($pilotCurrent['updated_at'])&&(!is_string($pilotExpected)||$pilotExpected!==$pilotCurrent['updated_at']))
+  if(!empty($pilotCurrent['updated_at'])&&(!is_string($pilotExpected)||$pilotExpected!==$pilotCurrent['updated_at']))
    return new WP_Error('mad4b_pilot_concurrent_update','Pilot revision changed',['status'=>409]);
-  $pilotRevision=(int)($pilotCurrent['revision']??0);
+  $storedPilotRevision=$pilotCurrent['revision']??0;
+  if(!is_int($storedPilotRevision)&&!(is_string($storedPilotRevision)&&preg_match('/^[0-9]+$/D',$storedPilotRevision)))
+   return new WP_Error('mad4b_pilot_state_invalid','Pilot revision is invalid',['status'=>503]);
+  $pilotRevision=(int)$storedPilotRevision;
   $pilotRevisionExpected=$request->get_param('expected_pilot_revision');
   if(!is_numeric($pilotRevisionExpected)||(int)$pilotRevisionExpected!==$pilotRevision)
    return new WP_Error('mad4b_pilot_revision_conflict','Pilot revision mismatch',['status'=>409]);
@@ -85,7 +104,6 @@ final class MAD4B_Commerce_Commercial_Admin_REST_V1 {
    'policy_revision'=>(int)$expected,'revision'=>$pilotRevision+1,'updated_at'=>gmdate('c'),
    'updated_by'=>get_current_user_id(),'publication_enabled'=>false,
    'checkout_enabled'=>false];
-  global $wpdb;
   $table=$wpdb->options;
   $oldSerialized=maybe_serialize($pilotCurrent);
   $newSerialized=maybe_serialize($state);
