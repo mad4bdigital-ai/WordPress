@@ -138,6 +138,38 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
                     m.verify_candidate_receipt(candidate,receipt)
 
+    def test_receipt_verification_rejects_candidate_directory_swap_during_digest(self):
+        import base64,hashlib,json,shutil
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);candidate=root/'candidate';candidate.mkdir();baseline=root/'enrolled';baseline.mkdir()
+            names=('index.json','registry.py','admission.py','worker_adapter.py')
+            for name in names:
+                (candidate/name).write_bytes(name.encode());(baseline/name).write_bytes(('base-'+name).encode())
+            key=Ed25519PrivateKey.generate();pub=root/'qualifier.pub'
+            pub.write_bytes(key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
+            receipt={'contract':'mad4b.registry.candidate.v2','candidate_path':str(candidate),
+                'candidate_sha256':{n:hashlib.sha256((candidate/n).read_bytes()).hexdigest() for n in names},
+                'enrolled_sha256':{n:hashlib.sha256((baseline/n).read_bytes()).hexdigest() for n in names}}
+            receipt['signature_ed25519']=base64.b64encode(key.sign(json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode())).decode()
+            original=m._verified_component_digest;moved=root/'old-candidate';swapped=[]
+            def swap(path,error,dir_fd=None):
+                result=original(path,error,dir_fd)
+                if dir_fd is not None and path.parent==candidate and not swapped:
+                    candidate.rename(moved);candidate.mkdir()
+                    for n in names:(candidate/n).write_bytes((moved/n).read_bytes())
+                    swapped.append(True)
+                return result
+            try:
+                with patch.object(m,'QUALIFIER_PUBLIC_KEY',pub),patch.object(m,'ENROLLED',baseline),patch.object(m,'_verified_component_digest',swap):
+                    with self.assertRaisesRegex(RuntimeError,'DIRECTORY_CHANGED'):
+                        m.verify_candidate_receipt(candidate,receipt)
+                self.assertEqual(swapped,[True])
+            finally:
+                if candidate.exists():shutil.rmtree(candidate)
+                if moved.exists():moved.rename(candidate)
+
     def test_signed_receipt_rejects_unrelated_authority_key(self):
         import base64
         import hashlib

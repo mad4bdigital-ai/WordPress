@@ -22,13 +22,15 @@ def _load(filename, name):
     spec.loader.exec_module(module)
     return module
 
-def _verified_component_digest(path, error):
+def _verified_component_digest(path, error, directory_fd=None):
     """Hash one component from a pinned parent and file descriptor."""
     path=Path(path)
-    parent_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    owned_parent_fd=directory_fd is None
+    parent_fd=(os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+               if owned_parent_fd else directory_fd)
     try:
         parent=os.fstat(parent_fd)
-        named_parent=path.parent.lstat()
+        named_parent=path.parent.lstat() if owned_parent_fd else parent
         if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022
             or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)):
             raise RuntimeError(error)
@@ -48,18 +50,19 @@ def _verified_component_digest(path, error):
             after=os.fstat(fd)
             named=os.stat(path.name,dir_fd=parent_fd,follow_symlinks=False)
             after_parent=os.fstat(parent_fd)
-            named_parent=path.parent.lstat()
+            named_parent=path.parent.lstat() if owned_parent_fd else after_parent
             if (fingerprint(before)!=fingerprint(after) or fingerprint(before)!=fingerprint(named)
                 or named.st_uid!=0 or named.st_mode&0o022
                 or (parent.st_dev,parent.st_ino)!=(after_parent.st_dev,after_parent.st_ino)
-                or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)
+                or (owned_parent_fd and (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino))
                 or after_parent.st_uid!=0 or after_parent.st_mode&0o022
                 or named_parent.st_uid!=0 or named_parent.st_mode&0o022
                 or not stat.S_ISDIR(named_parent.st_mode)):
                 raise RuntimeError(error)
             return digest.hexdigest()
         finally:os.close(fd)
-    finally:os.close(parent_fd)
+    finally:
+        if owned_parent_fd:os.close(parent_fd)
 
 def verify_candidate_receipt(candidate, receipt):
     """Bind approval to exact candidate bytes and enrolled baseline."""
@@ -117,24 +120,64 @@ def verify_candidate_receipt(candidate, receipt):
     expected=receipt.get('candidate_sha256')
     if not isinstance(expected,dict) or set(expected)!=set(names):
         raise RuntimeError('REGISTRY_QUALIFICATION_COMPONENT_SET_INVALID')
-    for name in names:
-        path=candidate/name
-        info=path.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
-            raise RuntimeError('REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
-        digest=_verified_component_digest(path,'REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
-        if digest!=expected[name]:
-            raise RuntimeError('REGISTRY_QUALIFICATION_DIGEST_MISMATCH')
     baseline=receipt.get('enrolled_sha256')
     if not isinstance(baseline,dict) or set(baseline)!=set(names):
         raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_COMPONENT_SET_INVALID')
-    for name in names:
-        path=ENROLLED/name
-        info=path.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
-            raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED')
-        if _verified_component_digest(path,'REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED')!=baseline[name]:
-            raise RuntimeError('REGISTRY_QUALIFICATION_BASELINE_CHANGED')
+    # Pin both generation directories once; all component metadata and reads
+    # are then relative to those descriptors, never re-resolved by pathname.
+    candidate_parent_fd=os.open(candidate.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    baseline_parent_fd=os.open(ENROLLED.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    candidate_fd=baseline_fd=None
+    try:
+        candidate_parent=os.fstat(candidate_parent_fd)
+        baseline_parent=os.fstat(baseline_parent_fd)
+        if (candidate_parent.st_uid!=0 or candidate_parent.st_mode&0o022
+            or baseline_parent.st_uid!=0 or baseline_parent.st_mode&0o022):
+            raise RuntimeError('REGISTRY_QUALIFICATION_PARENT_UNTRUSTED')
+        candidate_fd=os.open(candidate.name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=candidate_parent_fd)
+        baseline_fd=os.open(ENROLLED.name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=baseline_parent_fd)
+        candidate_info=os.fstat(candidate_fd);baseline_info=os.fstat(baseline_fd)
+        for info in (candidate_info,baseline_info):
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid!=0 or info.st_mode&0o077:
+                raise RuntimeError('REGISTRY_QUALIFICATION_DIRECTORY_UNTRUSTED')
+        if ((os.stat(candidate.name,dir_fd=candidate_parent_fd,follow_symlinks=False).st_ino!=candidate_info.st_ino)
+            or (os.stat(ENROLLED.name,dir_fd=baseline_parent_fd,follow_symlinks=False).st_ino!=baseline_info.st_ino)):
+            raise RuntimeError('REGISTRY_QUALIFICATION_DIRECTORY_CHANGED')
+        for directory_fd,component_root,error in (
+            (candidate_fd,candidate,'REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED'),
+            (baseline_fd,ENROLLED,'REGISTRY_QUALIFICATION_BASELINE_UNTRUSTED'),
+        ):
+            expected_map=expected if component_root==candidate else baseline
+            for name in names:
+                info=os.stat(name,dir_fd=directory_fd,follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+                    raise RuntimeError(error)
+                digest=_verified_component_digest(component_root/name,error,directory_fd)
+                if digest!=expected_map[name]:
+                    raise RuntimeError('REGISTRY_QUALIFICATION_DIGEST_MISMATCH' if component_root==candidate else 'REGISTRY_QUALIFICATION_BASELINE_CHANGED')
+        for parent_fd,parent_path,parent_original,error in (
+            (candidate_parent_fd,candidate.parent,candidate_parent,'REGISTRY_QUALIFICATION_PARENT_CHANGED'),
+            (baseline_parent_fd,ENROLLED.parent,baseline_parent,'REGISTRY_QUALIFICATION_BASELINE_CHANGED'),
+        ):
+            pinned=os.fstat(parent_fd);named=parent_path.lstat()
+            if ((pinned.st_dev,pinned.st_ino)!=(parent_original.st_dev,parent_original.st_ino)
+                or (named.st_dev,named.st_ino)!=(parent_original.st_dev,parent_original.st_ino)
+                or pinned.st_uid!=0 or pinned.st_mode&0o022
+                or named.st_uid!=0 or named.st_mode&0o022):
+                raise RuntimeError(error)
+        for fd,original,parent_fd,name,error in (
+            (candidate_fd,candidate_info,candidate_parent_fd,candidate.name,'REGISTRY_QUALIFICATION_DIRECTORY_CHANGED'),
+            (baseline_fd,baseline_info,baseline_parent_fd,ENROLLED.name,'REGISTRY_QUALIFICATION_BASELINE_CHANGED'),
+        ):
+            pinned=os.fstat(fd);linked=os.stat(name,dir_fd=parent_fd,follow_symlinks=False)
+            if ((pinned.st_dev,pinned.st_ino)!=(original.st_dev,original.st_ino)
+                or (linked.st_dev,linked.st_ino)!=(original.st_dev,original.st_ino)
+                or pinned.st_uid!=0 or pinned.st_mode&0o077):
+                raise RuntimeError(error)
+    finally:
+        if candidate_fd is not None:os.close(candidate_fd)
+        if baseline_fd is not None:os.close(baseline_fd)
+        os.close(candidate_parent_fd);os.close(baseline_parent_fd)
     return True
 
 def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLED):
