@@ -4,6 +4,7 @@ $GLOBALS['settings']=['properties_channel_mode'=>'tour_only','visas_channel_mode
 $GLOBALS['authorized']=false;
 $GLOBALS['writes']=0;
 $GLOBALS['throw_on_write']=false;
+$GLOBALS['fail_write']=false;
 $GLOBALS['rewrite_on_write']=false;
 $GLOBALS['lock_available']=true;
 $GLOBALS['lock_held']=false;
@@ -29,7 +30,7 @@ $GLOBALS['wpdb']=new ServicePolicyTestDb();
 function wp_cache_delete($key,$group){$GLOBALS['cache_clears'][]=$group.':'.$key;if($group==='options')$GLOBALS['option_cache']=null;return true;}
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
 function get_option($key,$default=[]){if($key!=='service-activation')return $default;if($GLOBALS['option_cache']===null)$GLOBALS['option_cache']=$GLOBALS['settings'];return $GLOBALS['option_cache'];}
-function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='disabled';$GLOBALS['settings']=$value;$GLOBALS['option_cache']=$value;$GLOBALS['writes']++;return true;}
+function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($GLOBALS['fail_write'])return false;if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='disabled';$GLOBALS['settings']=$value;$GLOBALS['option_cache']=$value;$GLOBALS['writes']++;return true;}
 require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php';
 function check($condition,$label){if(!$condition)throw new RuntimeException($label);}
 check(service_policy_apply('properties','disabled','tour_only')['reason']==='forbidden','unauthorized write');
@@ -53,6 +54,11 @@ check(count(array_filter($GLOBALS['cache_clears'],static fn($v)=>$v==='options:s
 check(in_array('options:service-activation',$GLOBALS['cache_clears'],true)&&in_array('options:alloptions',$GLOBALS['cache_clears'],true)&&in_array('options:notoptions',$GLOBALS['cache_clears'],true),'stale option cache not invalidated');
 $result=service_policy_apply('properties','disabled','disabled');
 check($result['applied']&&!$result['changed']&&$GLOBALS['writes']===1,'idempotency');
+$GLOBALS['fail_write']=true;
+$failed=service_policy_apply('properties','tour_only','disabled');
+check($failed['applied']===false&&$failed['reason']==='write_failed','false update_option result accepted');
+check(!$GLOBALS['lock_held']&&$GLOBALS['writes']===1,'failed update_option leaked lock or wrote');
+$GLOBALS['fail_write']=false;
 $GLOBALS['throw_on_write']=true;
 try{
  service_policy_apply('properties','tour_only','disabled');
