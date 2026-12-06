@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',__DIR__.'/');
-$GLOBALS['settings']=['properties_channel_mode'=>'tour_only'];
+$GLOBALS['settings']=['properties_channel_mode'=>'tour_only','visas_channel_mode'=>'disabled','custom_provider_setting'=>['enabled'=>true]];
 $GLOBALS['authorized']=false;
 $GLOBALS['writes']=0;
 $GLOBALS['throw_on_write']=false;
@@ -46,6 +46,8 @@ check(!$GLOBALS['lock_held']&&$GLOBALS['writes']===0,'lock failure mutated');
 $result=service_policy_apply('properties','disabled','tour_only');
 check($result['applied']&&$result['verified']&&$result['changed'],'apply readback');
 check($GLOBALS['writes']===1&&service_channel_mode('properties')==='disabled','persisted value');
+check(($GLOBALS['settings']['visas_channel_mode']??null)==='disabled' && ($GLOBALS['settings']['custom_provider_setting']['enabled']??null)===true,'unrelated settings overwritten');
+
 check(count(array_filter($GLOBALS['cache_clears'],static fn($v)=>$v==='options:service-activation'))>=2,'post-write cache not invalidated');
 
 check(in_array('options:service-activation',$GLOBALS['cache_clears'],true)&&in_array('options:alloptions',$GLOBALS['cache_clears'],true)&&in_array('options:notoptions',$GLOBALS['cache_clears'],true),'stale option cache not invalidated');
