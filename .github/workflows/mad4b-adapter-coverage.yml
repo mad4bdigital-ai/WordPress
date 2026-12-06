@@ -515,6 +515,12 @@ jobs:
           php /tmp/wp-cli.phar config create --path="$WP_PATH" --dbname=abk_admin_fixture --dbuser=wordpress --dbpass=wordpress --dbhost=127.0.0.1:3306 --skip-check
           php /tmp/wp-cli.phar config set WP_ENVIRONMENT_TYPE local --type=constant --path="$WP_PATH"
           php /tmp/wp-cli.phar core install --path="$WP_PATH" --url='http://127.0.0.1:8080' --title='MAD4B Isolated Sharing Fixture' --admin_user=fixture-admin --admin_password='Fixture-only-Admin-2026!' --admin_email='fixture@example.invalid' --skip-email
+          # Keep generated WordPress URLs independent of the runner's /tmp directory.
+          # The isolated PHP document root is /tmp/mad4b-sharing-fixture, but its HTTP root is /.
+          php /tmp/wp-cli.phar config set WP_HOME 'http://127.0.0.1:8080' --type=constant --path="$WP_PATH"
+          php /tmp/wp-cli.phar config set WP_SITEURL 'http://127.0.0.1:8080' --type=constant --path="$WP_PATH"
+          test "$(php /tmp/wp-cli.phar eval 'echo home_url();' --path="$WP_PATH")" = 'http://127.0.0.1:8080'
+          test "$(php /tmp/wp-cli.phar eval 'echo site_url();' --path="$WP_PATH")" = 'http://127.0.0.1:8080'
           mkdir -p "$WP_PATH/wp-content/plugins" "$WP_PATH/wp-content/mu-plugins"
           cp -R wp-content/plugins/accommodation-booking-core "$WP_PATH/wp-content/plugins/accommodation-booking-core"
           cp tests/group-plugins/integration/sharing-admin-sandbox/guard.php "$WP_PATH/wp-content/mu-plugins/000-sharing-admin-fixture-guard.php"
