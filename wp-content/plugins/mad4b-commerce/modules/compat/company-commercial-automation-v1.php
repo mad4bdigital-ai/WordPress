@@ -153,6 +153,7 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
   if(!class_exists('MAD4B_Commerce_Commercial_Qualification_V1',false))return $out;
   // Stable keyset pagination; bounded pages prevent runaway cron workloads.
   $subjects=[];
+  $subjectModes=[];
   $out['unique_commercial_subjects']=0;
   $out['unresolved_commercial_records']=0;
   $out['commercial_subject_identity_available']=class_exists('MAD4B_Commerce_Commercial_Admin_REST_V1',false);
@@ -171,7 +172,14 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
     if($out['commercial_subject_identity_available']){
      $subject=MAD4B_Commerce_Commercial_Admin_REST_V1::commercial_subject_identity((int)$id);
      if(is_wp_error($subject))$out['unresolved_commercial_records']++;
-     else $subjects[$subject['subject_id']]=true;
+     else {
+      $key=$subject['subject_id'];
+      $subjects[$key]=true;
+      $mode=get_post_meta((int)$id,self::META,true);
+      if($mode==='')$mode='auto';
+      if(!in_array($mode,['auto','approved','hold','rejected'],true))$mode='invalid';
+      $subjectModes[$key][$mode]=($subjectModes[$key][$mode]??0)+1;
+     }
     }else $out['unresolved_commercial_records']++;
     if($q['publish_candidate']){
      $out['draft_candidates']++;
@@ -193,6 +201,12 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
   // No publication, pricing mutation, or checkout grants without a verified
   // native publishing authority and independently validated commercial policy.
   $out['unique_commercial_subjects']=count($subjects);
+  $out['commercial_subject_state_conflicts']=0;
+  $out['commercial_subject_invalid_modes']=0;
+  foreach($subjectModes as $modes){
+   if(count($modes)>1)$out['commercial_subject_state_conflicts']++;
+   if(isset($modes['invalid']))$out['commercial_subject_invalid_modes']++;
+  }
   $out['commercial_subject_counts_complete']=$out['complete']&&$out['commercial_subject_identity_available']&&$out['unresolved_commercial_records']===0;
   update_option('mad4b_commercial_qualification_scan_receipt_v1',$out,false);
   return $out;
