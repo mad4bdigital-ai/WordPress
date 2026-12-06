@@ -145,7 +145,7 @@ def _trust_key_ready(path):
     except (OSError,ValueError):
         return False
 
-def _pinned_worker_functions(path):
+def _pinned_worker_functions(path,include_classes=False):
     """Read a worker through pinned directory/file descriptors, not a raced path."""
     path=Path(path)
     directory_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
@@ -175,7 +175,11 @@ def _pinned_worker_functions(path):
     finally:
         os.close(directory_fd)
     tree=ast.parse(data)
-    return {n.name for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
+    return {n.name for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef) if include_classes else (ast.FunctionDef,ast.AsyncFunctionDef))}
+
+def worker_entrypoint_gap(active,candidate):
+    """Pinned inventory including classes and functions."""
+    return sorted(_pinned_worker_functions(active,True)-_pinned_worker_functions(candidate,True))
 
 def worker_capability_gap(active,candidate):
     """Reject a replacement which drops any top-level callable entrypoint."""
@@ -229,13 +233,17 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
         missing=worker_capability_gap(active,source/check.WORKER)
     except (OSError,SyntaxError,ValueError) as exc:
         raise InstallDenied('BUNDLE_WORKER_CAPABILITY_INVENTORY_UNAVAILABLE') from exc
+    # This structural gate is necessary but not sufficient: behavioral parity
+    # must be separately qualified before any production replacement.
+    missing_entrypoints=worker_entrypoint_gap(active,source/check.WORKER)
     trusted=_trust_key_ready(trust_key)
     return {'contract':'mad4b.registry.original-worker-install-qualification.v1',
             'target':expected,'source_qualified':inventory['ready_for_candidate_qualification'],
             'installed_ready':readiness['ready'],'installed_files':readiness['files'],
             'trust_key_ready':trusted,'worker_capabilities_preserved':not missing,
             'missing_worker_functions':missing,
-            'activation_ready':readiness['ready'] and trusted and not missing,
+            'missing_worker_entrypoints':missing_entrypoints,
+            'activation_ready':readiness['ready'] and trusted and not missing and not missing_entrypoints,
             'read_only':True}
 
 def recover_uncertain_publication(source,destination):

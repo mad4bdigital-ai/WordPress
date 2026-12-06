@@ -20,6 +20,13 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             candidate.write_text(active.read_text())
             self.assertEqual(m.worker_capability_gap(active,candidate),[])
 
+    def test_entrypoint_gap_includes_removed_classes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
+            active.write_text('class AuthorizationGate: pass\ndef run(): pass\n')
+            candidate.write_text('def run(): pass\n')
+            self.assertEqual(m.worker_entrypoint_gap(active,candidate),['AuthorizationGate'])
+
     def test_capability_inventory_rejects_symlink_worker(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);real=root/'real.py';link=root/'link.py'
