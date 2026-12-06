@@ -325,6 +325,26 @@ class ReceiptIssuerTests(unittest.TestCase):
             shutil.rmtree(directory)
             moved.rename(directory)
 
+    def test_pinned_parent_rejects_inode_exchange_on_exit(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);parent=root/'parent';parent.mkdir(mode=0o700)
+            old=parent.lstat();moved=root/'old-parent'
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_CHANGED'):
+                with m._pinned_parent(parent,old,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'):
+                    parent.rename(moved)
+                    parent.mkdir(mode=0o700)
+            shutil.rmtree(parent)
+            moved.rename(parent)
+
+    def test_pinned_parent_rejects_permission_change_on_exit(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td)/'parent';parent.mkdir(mode=0o700)
+            old=parent.lstat()
+            with self.assertRaisesRegex(RuntimeError,'BASELINE_CHANGED'):
+                with m._pinned_parent(parent,old,'REGISTRY_QUALIFIER_BASELINE_CHANGED'):
+                    parent.chmod(0o777)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)

@@ -62,6 +62,22 @@ def _pinned_directory(path,expected,error):
     finally:
         os.close(fd)
 
+@contextlib.contextmanager
+def _pinned_parent(path,expected,error):
+    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        for phase in (0,1):
+            if phase: yield fd
+            current=os.fstat(fd)
+            named=path.lstat()
+            if (not stat.S_ISDIR(current.st_mode) or current.st_uid!=0
+                or current.st_mode&0o022
+                or (current.st_dev,current.st_ino)!=(expected.st_dev,expected.st_ino)
+                or (named.st_dev,named.st_ino)!=(current.st_dev,current.st_ino)):
+                raise RuntimeError(error)
+    finally:
+        os.close(fd)
+
 def issue(candidate,enrolled,private_key,plan_store):
     candidate=Path(candidate)
     enrolled=Path(enrolled)
@@ -100,7 +116,9 @@ def issue(candidate,enrolled,private_key,plan_store):
             for key,value in digests.items()
         ):
             raise RuntimeError('REGISTRY_QUALIFIER_DISCOVERY_INVALID')
-    with _pinned_directory(candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as candidate_fd, \
+    with _pinned_parent(candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as candidate_parent_fd, \
+         _pinned_parent(enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_parent_fd, \
+         _pinned_directory(candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as candidate_fd, \
          _pinned_directory(enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_fd:
         # Pin index snapshots before comparing; a direct Path.read_bytes() here
         # could observe a different inode than the one later qualified.
