@@ -84,6 +84,8 @@ $GLOBALS['settings']='malformed_option_payload';
 $GLOBALS['option_cache']=null;
 $invalid=service_policy_apply('properties','tour_only','disabled');
 check($invalid['reason']==='invalid_storage','malformed option payload accepted');
+$invalidNoop=service_policy_apply('properties','disabled','disabled');
+check($invalidNoop['reason']==='invalid_storage','malformed option accepted as idempotent success');
 check($GLOBALS['settings']==='malformed_option_payload','malformed option overwritten');
 check(!$GLOBALS['lock_held'],'invalid storage leaked lock');
 check(!$GLOBALS['lock_held'],'lock leaked');
