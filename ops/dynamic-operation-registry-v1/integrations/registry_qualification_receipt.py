@@ -5,6 +5,7 @@ The signing key is injected by the caller and is never created or stored here.
 This helper does not authorize deployment or perform a directory exchange.
 """
 import base64
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -18,12 +19,12 @@ NAMES=('index.json','registry.py','admission.py','worker_adapter.py')
 def _file_identity(info):
     return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
 
-def _read_verified_component(path,expected,error):
+def _read_verified_component(path,expected,error,dir_fd=None):
     """Read a regular root-owned component through a pinned descriptor."""
-    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+    fd=os.open(path.name if dir_fd is not None else path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK,dir_fd=dir_fd)
     try:
         before=os.fstat(fd)
-        named=path.lstat()
+        named=os.stat(path.name,dir_fd=dir_fd,follow_symlinks=False) if dir_fd is not None else path.lstat()
         if (not stat.S_ISREG(before.st_mode) or before.st_uid!=0 or before.st_mode&0o022
             or _file_identity(before)!=_file_identity(expected)
             or _file_identity(named)!=_file_identity(before)):
@@ -31,12 +32,33 @@ def _read_verified_component(path,expected,error):
         with os.fdopen(os.dup(fd),'rb') as stream:
             data=stream.read()
         after=os.fstat(fd)
-        named=path.lstat()
+        named=os.stat(path.name,dir_fd=dir_fd,follow_symlinks=False) if dir_fd is not None else path.lstat()
         if (_file_identity(before)!=_file_identity(after)
             or _file_identity(before)!=_file_identity(named)
             or named.st_uid!=0 or named.st_mode&0o022):
             raise RuntimeError(error)
         return data
+    finally:
+        os.close(fd)
+
+@contextlib.contextmanager
+def _pinned_directory(path,expected,error):
+    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        current=os.fstat(fd)
+        named=path.lstat()
+        if (not stat.S_ISDIR(current.st_mode) or current.st_uid!=0
+            or current.st_mode&0o077
+            or (current.st_dev,current.st_ino)!=(expected.st_dev,expected.st_ino)
+            or (named.st_dev,named.st_ino)!=(current.st_dev,current.st_ino)):
+            raise RuntimeError(error)
+        yield fd
+        current=os.fstat(fd)
+        named=path.lstat()
+        if (current.st_uid!=0 or current.st_mode&0o077
+            or (current.st_dev,current.st_ino)!=(expected.st_dev,expected.st_ino)
+            or (named.st_dev,named.st_ino)!=(current.st_dev,current.st_ino)):
+            raise RuntimeError(error)
     finally:
         os.close(fd)
 
@@ -78,70 +100,72 @@ def issue(candidate,enrolled,private_key,plan_store):
             for key,value in digests.items()
         ):
             raise RuntimeError('REGISTRY_QUALIFIER_DISCOVERY_INVALID')
-    # Pin index snapshots before comparing; a direct Path.read_bytes() here
-    # could observe a different inode than the one later qualified.
-    component_identities={name:(candidate/name).lstat() for name in NAMES}
-    baseline_identities={name:(enrolled/name).lstat() for name in NAMES}
-    current=json.loads(_read_verified_component(enrolled/'index.json',baseline_identities['index.json'],'REGISTRY_QUALIFIER_BASELINE_CHANGED'))
-    staged=json.loads(_read_verified_component(candidate/'index.json',component_identities['index.json'],'REGISTRY_QUALIFIER_COMPONENT_CHANGED'))
-    if current!=staged:
-        raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
-    # The qualifier must not sign a generation that changed after discovery.
-    # A publisher independently rechecks the same hashes under its swap fence.
-    receipt={'contract':'mad4b.registry.candidate.v2',
-             'candidate_path':str(candidate),
-             'candidate_sha256':{name:hashlib.sha256(_read_verified_component(candidate/name,component_identities[name],'REGISTRY_QUALIFIER_COMPONENT_CHANGED')).hexdigest() for name in NAMES},
-             'enrolled_sha256':{name:hashlib.sha256(_read_verified_component(enrolled/name,baseline_identities[name],'REGISTRY_QUALIFIER_BASELINE_CHANGED')).hexdigest() for name in NAMES}}
-    # Revalidate directory identity and component bytes before signing.
-    updated=candidate.lstat()
-    if ((updated.st_dev,updated.st_ino)!=(root_info.st_dev,root_info.st_ino)
-        or updated.st_uid!=0 or updated.st_mode&0o077):
-        raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
-    for name in NAMES:
-        info=(candidate/name).lstat()
-        original=component_identities[name]
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
-            or _file_identity(info)!=_file_identity(original)):
-            raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
-        if hashlib.sha256(_read_verified_component(candidate/name,original,'REGISTRY_QUALIFIER_COMPONENT_CHANGED')).hexdigest()!=receipt['candidate_sha256'][name]:
+    with _pinned_directory(candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as candidate_fd, \
+         _pinned_directory(enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_fd:
+        # Pin index snapshots before comparing; a direct Path.read_bytes() here
+        # could observe a different inode than the one later qualified.
+        component_identities={name:(candidate/name).lstat() for name in NAMES}
+        baseline_identities={name:(enrolled/name).lstat() for name in NAMES}
+        current=json.loads(_read_verified_component(enrolled/'index.json',baseline_identities['index.json'],'REGISTRY_QUALIFIER_BASELINE_CHANGED',baseline_fd))
+        staged=json.loads(_read_verified_component(candidate/'index.json',component_identities['index.json'],'REGISTRY_QUALIFIER_COMPONENT_CHANGED',candidate_fd))
+        if current!=staged:
+            raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
+        # The qualifier must not sign a generation that changed after discovery.
+        # A publisher independently rechecks the same hashes under its swap fence.
+        receipt={'contract':'mad4b.registry.candidate.v2',
+                 'candidate_path':str(candidate),
+                 'candidate_sha256':{name:hashlib.sha256(_read_verified_component(candidate/name,component_identities[name],'REGISTRY_QUALIFIER_COMPONENT_CHANGED',candidate_fd)).hexdigest() for name in NAMES},
+                 'enrolled_sha256':{name:hashlib.sha256(_read_verified_component(enrolled/name,baseline_identities[name],'REGISTRY_QUALIFIER_BASELINE_CHANGED',baseline_fd)).hexdigest() for name in NAMES}}
+        # Revalidate directory identity and component bytes before signing.
+        updated=candidate.lstat()
+        if ((updated.st_dev,updated.st_ino)!=(root_info.st_dev,root_info.st_ino)
+            or updated.st_uid!=0 or updated.st_mode&0o077):
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
-    current_baseline=enrolled.lstat()
-    if ((current_baseline.st_dev,current_baseline.st_ino)!=(baseline_info.st_dev,baseline_info.st_ino)
-        or current_baseline.st_uid!=0 or current_baseline.st_mode&0o077):
-        raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
-    for name in NAMES:
-        baseline_file=(enrolled/name).lstat()
-        original=baseline_identities[name]
-        if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
-            or baseline_file.st_mode&0o022
-            or _file_identity(baseline_file)!=_file_identity(original)):
+        for name in NAMES:
+            info=(candidate/name).lstat()
+            original=component_identities[name]
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
+                or _file_identity(info)!=_file_identity(original)):
+                raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
+            if hashlib.sha256(_read_verified_component(candidate/name,original,'REGISTRY_QUALIFIER_COMPONENT_CHANGED',candidate_fd)).hexdigest()!=receipt['candidate_sha256'][name]:
+                raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
+        current_baseline=enrolled.lstat()
+        if ((current_baseline.st_dev,current_baseline.st_ino)!=(baseline_info.st_dev,baseline_info.st_ino)
+            or current_baseline.st_uid!=0 or current_baseline.st_mode&0o077):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
-        if hashlib.sha256(_read_verified_component(enrolled/name,original,'REGISTRY_QUALIFIER_BASELINE_CHANGED')).hexdigest()!=receipt['enrolled_sha256'][name]:
-            raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
-    # Recheck the complete directory chain after all component reads.
-    # A root or parent exchanged while snapshots were collected must not sign.
-    for directory,original,error,private in (
-        (candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',True),
-        (enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED',True),
-        (candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',False),
-        (enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED',False),
-    ):
-        current=directory.lstat()
-        if (not stat.S_ISDIR(current.st_mode) or current.st_uid!=0
-            or current.st_mode&(0o077 if private else 0o022)
-            or (current.st_dev,current.st_ino)!=(original.st_dev,original.st_ino)):
-            raise RuntimeError(error)
-    # Recheck both parent directories immediately before signing. A parent
-    # that became writable or was exchanged after discovery is not trusted.
-    for directory,original,error in (
-        (candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'),
-        (enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
-    ):
-        current_parent=directory.lstat()
-        if (not stat.S_ISDIR(current_parent.st_mode) or current_parent.st_uid!=0
-            or current_parent.st_mode&0o022
-            or (current_parent.st_dev,current_parent.st_ino)!=(original.st_dev,original.st_ino)):
-            raise RuntimeError(error)
-    canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
-    receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
-    return receipt
+        for name in NAMES:
+            baseline_file=(enrolled/name).lstat()
+            original=baseline_identities[name]
+            if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
+                or baseline_file.st_mode&0o022
+                or _file_identity(baseline_file)!=_file_identity(original)):
+                raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+            if hashlib.sha256(_read_verified_component(enrolled/name,original,'REGISTRY_QUALIFIER_BASELINE_CHANGED',baseline_fd)).hexdigest()!=receipt['enrolled_sha256'][name]:
+                raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+        # Recheck the complete directory chain after all component reads.
+        # A root or parent exchanged while snapshots were collected must not sign.
+        for directory,original,error,private in (
+            (candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',True),
+            (enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED',True),
+            (candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',False),
+            (enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED',False),
+        ):
+            current=directory.lstat()
+            if (not stat.S_ISDIR(current.st_mode) or current.st_uid!=0
+                or current.st_mode&(0o077 if private else 0o022)
+                or (current.st_dev,current.st_ino)!=(original.st_dev,original.st_ino)):
+                raise RuntimeError(error)
+        # Recheck both parent directories immediately before signing. A parent
+        # that became writable or was exchanged after discovery is not trusted.
+        for directory,original,error in (
+            (candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'),
+            (enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
+        ):
+            current_parent=directory.lstat()
+            if (not stat.S_ISDIR(current_parent.st_mode) or current_parent.st_uid!=0
+                or current_parent.st_mode&0o022
+                or (current_parent.st_dev,current_parent.st_ino)!=(original.st_dev,original.st_ino)):
+                raise RuntimeError(error)
+        canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+        receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
+        return receipt

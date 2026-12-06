@@ -142,8 +142,8 @@ class ReceiptIssuerTests(unittest.TestCase):
             original_read=m._read_verified_component
             for directory,expected in ((candidate,'COMPONENT_CHANGED'),(baseline,'BASELINE_CHANGED')):
                 replaced=[];target=directory/'admission.py'
-                def swap_after_read(path,expected,error):
-                    data=original_read(path,expected,error)
+                def swap_after_read(path,expected,error,dir_fd=None):
+                    data=original_read(path,expected,error,dir_fd)
                     if path==target and not replaced:
                         target.rename(directory/'old-admission.py')
                         target.write_bytes(data)
@@ -180,8 +180,8 @@ class ReceiptIssuerTests(unittest.TestCase):
                     def __exit__(self,*args): return False
                 original_read=m._read_verified_component
                 changed=[]
-                def mutate_after_hash_read(path,expected,error):
-                    data=original_read(path,expected,error)
+                def mutate_after_hash_read(path,expected,error,dir_fd=None):
+                    data=original_read(path,expected,error,dir_fd)
                     if path==target and not changed:
                         target.write_bytes(b'changed')
                         target.write_bytes(data)
@@ -233,8 +233,8 @@ class ReceiptIssuerTests(unittest.TestCase):
             original=m._read_verified_component
             for directory,expected in ((candidate,'COMPONENT_CHANGED'),(baseline,'BASELINE_CHANGED')):
                 target=directory/'index.json';changed=[]
-                def swap_index(path,identity,error):
-                    data=original(path,identity,error)
+                def swap_index(path,identity,error,dir_fd=None):
+                    data=original(path,identity,error,dir_fd)
                     if path==target and not changed:
                         target.rename(directory/'old-index.json')
                         target.write_bytes(data)
@@ -270,8 +270,8 @@ class ReceiptIssuerTests(unittest.TestCase):
             original=m._read_verified_component
             for directory,expected in ((candidate,'CANDIDATE_CHANGED'),(baseline,'BASELINE_CHANGED')):
                 moved=root/('old-'+directory.name);changed=[]
-                def swap_on_last_read(path,identity,error):
-                    data=original(path,identity,error)
+                def swap_on_last_read(path,identity,error,dir_fd=None):
+                    data=original(path,identity,error,dir_fd)
                     if path==directory/m.NAMES[-1] and not changed:
                         directory.rename(moved)
                         directory.mkdir(mode=0o700)
@@ -291,6 +291,22 @@ class ReceiptIssuerTests(unittest.TestCase):
                 finally:
                     if directory.exists(): shutil.rmtree(directory)
                     moved.rename(directory)
+
+    def test_pinned_directory_rejects_same_content_directory_exchange(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);directory=root/'candidate';directory.mkdir(mode=0o700)
+            component=directory/'index.json';component.write_bytes(b'{}')
+            original=directory.lstat()
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_CHANGED'):
+                with m._pinned_directory(directory,original,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as fd:
+                    before=component.lstat()
+                    moved=root/'old-candidate';directory.rename(moved)
+                    directory.mkdir(mode=0o700)
+                    component.write_bytes(b'{}')
+                    self.assertEqual(m._read_verified_component(component,before,'REGISTRY_QUALIFIER_COMPONENT_CHANGED',fd),b'{}')
+            shutil.rmtree(directory)
+            moved.rename(directory)
 
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
