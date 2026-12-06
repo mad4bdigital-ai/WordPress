@@ -44,9 +44,19 @@ with tempfile.TemporaryDirectory(prefix='mad4b-registry-e2e-') as td:
         try:verifier.verify_candidate_receipt(candidate,receipt)
         except RuntimeError as exc:assert 'DIGEST_MISMATCH' in str(exc)
         else:raise AssertionError('tampered candidate accepted')
-    print(json.dumps({'verified':True,'tampering_rejected':True}))
+    # Restore the candidate: isolate authority mismatch from content tampering.
+    shutil.copy2(baseline/'admission.py',candidate/'admission.py')
+    assert hashlib.sha256((candidate/'admission.py').read_bytes()).hexdigest()==receipt['candidate_sha256']['admission.py']
+    # An otherwise valid receipt must not be accepted under another authority.
+    other=Ed25519PrivateKey.generate()
+    pub.write_bytes(other.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
+    try:verifier.verify_candidate_receipt(candidate,receipt)
+    except RuntimeError as exc:assert 'SIGNATURE_UNVERIFIED' in str(exc)
+    else:raise AssertionError('unrelated qualification authority accepted')
+    print(json.dumps({'verified':True,'tampering_rejected':True,'wrong_authority_rejected':True}))
 '''
         proc=subprocess.run([sys.executable,'-I','-c',script,str(BASE),str(ENROLLED),str(PLANS)],
                             capture_output=True,text=True,timeout=45)
         self.assertEqual(proc.returncode,0,proc.stderr)
         self.assertTrue(json.loads(proc.stdout)['tampering_rejected'])
+        self.assertTrue(json.loads(proc.stdout)['wrong_authority_rejected'])
