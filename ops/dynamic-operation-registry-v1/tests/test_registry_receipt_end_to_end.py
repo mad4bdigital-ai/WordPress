@@ -50,9 +50,10 @@ with tempfile.TemporaryDirectory(prefix='mad4b-registry-e2e-') as td:
     # An otherwise valid receipt must not be accepted under another authority.
     other=Ed25519PrivateKey.generate()
     pub.write_bytes(other.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
-    try:verifier.verify_candidate_receipt(candidate,receipt)
-    except RuntimeError as exc:assert 'SIGNATURE_UNVERIFIED' in str(exc)
-    else:raise AssertionError('unrelated qualification authority accepted')
+    with patch.object(verifier,'QUALIFIER_PUBLIC_KEY',pub),patch.object(verifier,'ENROLLED',baseline):
+        try:verifier.verify_candidate_receipt(candidate,receipt)
+        except RuntimeError as exc:assert 'SIGNATURE_UNVERIFIED' in str(exc)
+        else:raise AssertionError('unrelated qualification authority accepted')
     print(json.dumps({'verified':True,'tampering_rejected':True,'wrong_authority_rejected':True}))
 '''
         proc=subprocess.run([sys.executable,'-I','-c',script,str(BASE),str(ENROLLED),str(PLANS)],
