@@ -120,6 +120,15 @@ def issue(candidate,enrolled,private_key,plan_store):
          _pinned_parent(enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_parent_fd, \
          _pinned_directory(candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',candidate_parent_fd) as candidate_fd, \
          _pinned_directory(enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED',baseline_parent_fd) as baseline_fd:
+        # Verify the parent-to-child binding before snapshotting any components.
+        for directory,expected,fd,error in (
+            (candidate,root_info,candidate_parent_fd,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'),
+            (enrolled,baseline_info,baseline_parent_fd,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
+        ):
+            child=os.stat(directory.name,dir_fd=fd,follow_symlinks=False)
+            if (not stat.S_ISDIR(child.st_mode) or child.st_uid!=0 or child.st_mode&0o077
+                or (child.st_dev,child.st_ino)!=(expected.st_dev,expected.st_ino)):
+                raise RuntimeError(error)
         # Pin index snapshots before comparing; a direct Path.read_bytes() here
         # could observe a different inode than the one later qualified.
         component_identities={name:os.stat(name,dir_fd=candidate_fd,follow_symlinks=False) for name in NAMES}
