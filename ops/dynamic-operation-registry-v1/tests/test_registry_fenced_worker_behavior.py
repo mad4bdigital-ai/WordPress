@@ -70,7 +70,7 @@ class FencedWorkerBehaviorTests(unittest.TestCase):
             self.assertEqual(json.loads(run.call_args.kwargs['input'])['job']['origin'],None)
             run.reset_mock()
             run.return_value=types.SimpleNamespace(returncode=0,stdout=json.dumps({**row,'original_313_certified':True}))
-            with self.assertRaisesRegex(RuntimeError,'DYNAMIC_ORIGINAL_313_READBACK_PENDING'):
+            with self.assertRaisesRegex(RuntimeError,'UNCERTAIN_RECONCILE_RECEIPT'):
                 execute(job,1)
             run.assert_called_once()
 
@@ -94,6 +94,25 @@ class FencedWorkerBehaviorTests(unittest.TestCase):
             run.side_effect=TimeoutError('simulated helper timeout')
             self.assertFalse(grant(job,digest))
             run.assert_called_once()
+
+    def test_malformed_execution_output_requires_receipt_reconciliation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);job='a'*32
+            helper=root/'executor.py';helper.write_text('# mock helper\n')
+            run=Mock()
+            execute=isolated('dynamic_execute_original_claimed',{
+                'HEX32':re.compile('^[a-f0-9]{32}$'),
+                'DYNAMIC_EXECUTION_HELPER':helper,'DYNAMIC_REGISTRY_ROOT':root,
+                'DYNAMIC_SWAP_LOCK':root/'lock',
+                'cli_json':lambda *a,**kw:{'job':{'job_id':job},'claim':{'job_id':job}},
+                'subprocess':types.SimpleNamespace(run=run),'sys':sys,'json':json})
+            for output in ('not-json','[]','{}'):
+                with self.subTest(output=output):
+                    run.reset_mock()
+                    run.return_value=types.SimpleNamespace(returncode=0,stdout=output)
+                    with self.assertRaisesRegex(RuntimeError,'UNCERTAIN_RECONCILE_RECEIPT'):
+                        execute(job,1)
+                    run.assert_called_once()
 
     def test_execution_timeout_propagates_without_retry(self):
         with tempfile.TemporaryDirectory() as td:

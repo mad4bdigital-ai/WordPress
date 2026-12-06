@@ -221,11 +221,16 @@ def dynamic_execute_original_claimed(job,actor):
     if result.returncode:
         # Never retry uncertain side effects automatically.
         raise RuntimeError('DYNAMIC_FENCED_EXECUTION_UNCERTAIN_RECONCILE_RECEIPT')
-    out=json.loads(result.stdout)
-    if not isinstance(out,dict):raise RuntimeError('DYNAMIC_FENCED_EXECUTION_RESPONSE_INVALID')
-    if out.get('state')!='HOST_EXECUTED_PENDING_INDEPENDENT_ORIGINAL_313' or (
+    # A helper may have written to the target even if its output is invalid.
+    # Reconcile the independent receipt rather than execute the Job again.
+    try:
+        out=json.loads(result.stdout)
+    except (ValueError,TypeError) as exc:
+        raise RuntimeError('DYNAMIC_FENCED_EXECUTION_UNCERTAIN_RECONCILE_RECEIPT') from exc
+    if (not isinstance(out,dict) or
+        out.get('state')!='HOST_EXECUTED_PENDING_INDEPENDENT_ORIGINAL_313' or
         out.get('original_313_certified') is not False):
-        raise RuntimeError('DYNAMIC_ORIGINAL_313_READBACK_PENDING')
+        raise RuntimeError('DYNAMIC_FENCED_EXECUTION_UNCERTAIN_RECONCILE_RECEIPT')
     return out
 # MAD4B_DYNAMIC_PROVIDER_V1_END
 
