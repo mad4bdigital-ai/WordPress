@@ -10663,7 +10663,9 @@
         "ops/site-runtime/form6-native-rate-stay-20261118/native-integration-candidate-v2.json",
         "ops/site-runtime/tour-mobile-canonical-source-20261119/README.md",
         "ops/site-runtime/tour-mobile-canonical-source-20261119/archive/407-mad4b-elementor-sticky-lifecycle-guard.php",
-        "ops/site-runtime/tour-mobile-canonical-source-20261119/verify-source.py"
+        "ops/site-runtime/tour-mobile-canonical-source-20261119/verify-source.py",
+        "wp-content/mu-plugins/listing-option-selection-assets/options.js",
+        "wp-content/mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css"
       ]
     },
     {
