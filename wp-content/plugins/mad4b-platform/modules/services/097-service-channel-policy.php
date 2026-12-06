@@ -120,6 +120,12 @@ function service_policy_apply($key,$mode,$expectedBefore){
   if(!is_array($settings))return ['applied'=>false,'reason'=>'invalid_storage'];
   $settings[$plan['field']]=$mode;
   if(!update_option('service-activation',$settings))return ['applied'=>false,'reason'=>'write_failed'];
+  // Verify against a fresh option read, not a potentially stale in-request cache.
+  if(function_exists('wp_cache_delete')){
+   wp_cache_delete('service-activation','options');
+   wp_cache_delete('alloptions','options');
+   wp_cache_delete('notoptions','options');
+  }
   $actual=service_channel_mode($plan['owner']);
   return ['applied'=>$actual===$mode,'changed'=>true,'verified'=>$actual===$mode,
    'mode'=>$actual,'reason'=>$actual===$mode?null:'readback_mismatch'];
