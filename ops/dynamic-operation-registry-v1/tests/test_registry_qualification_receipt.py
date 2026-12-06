@@ -53,6 +53,36 @@ class ReceiptIssuerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'BASELINE_UNTRUSTED'):
                 m.issue(candidate,baseline,object(),root/'plans')
 
+    def test_issuer_rechecks_both_parents_before_signing(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate_parent=root/'candidate-parent';candidate_parent.mkdir(mode=0o700)
+            baseline_parent=root/'baseline-parent';baseline_parent.mkdir(mode=0o700)
+            candidate=candidate_parent/'candidate';candidate.mkdir(mode=0o700)
+            baseline=baseline_parent/'baseline';baseline.mkdir(mode=0o700)
+            for name in m.NAMES:
+                (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
+                (baseline/name).write_bytes((candidate/name).read_bytes())
+            class Session:
+                def __init__(self,*args): pass
+                def __enter__(self):
+                    baseline_parent.chmod(0o777)
+                    return ({},lambda index,plans:{},None)
+                def __exit__(self,*args): return False
+            signer=Mock()
+            try:
+                from types import ModuleType
+                with patch.object(m.importlib.util,'module_from_spec') as loader_module,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory:
+                    fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                    loader_module.return_value=fake
+                    spec_factory.return_value.loader.exec_module.return_value=None
+                    with self.assertRaisesRegex(RuntimeError,'BASELINE_CHANGED'):
+                        m.issue(candidate,baseline,signer,root)
+                signer.sign.assert_not_called()
+            finally:
+                baseline_parent.chmod(0o700)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)

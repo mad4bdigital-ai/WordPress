@@ -84,6 +84,17 @@ def issue(candidate,enrolled,private_key,plan_store):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
         if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+    # Recheck both parent directories immediately before signing. A parent
+    # that became writable or was exchanged after discovery is not trusted.
+    for directory,original,error in (
+        (candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'),
+        (enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
+    ):
+        current_parent=directory.lstat()
+        if (not stat.S_ISDIR(current_parent.st_mode) or current_parent.st_uid!=0
+            or current_parent.st_mode&0o022
+            or (current_parent.st_dev,current_parent.st_ino)!=(original.st_dev,original.st_ino)):
+            raise RuntimeError(error)
     canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
     receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
     return receipt
