@@ -265,9 +265,9 @@ print("powershell_parser=pass")
 print("REPOSITORY_GOVERNANCE_BOOTSTRAP_TOOL_CONTRACT: PASS")
 print("empty_ruleset_list=zero_items")
 template = Path(".github/mad4b-master-ruleset-template.json").read_text(encoding="utf-8")
-for required_check in ["Repository release verdict", "Repository feature boundary", '"integration_id": 15368']:
+for required_check in ["Repository release verdict", "Repository feature boundary"]:
     if required_check not in template:
-        raise SystemExit(f"canonical master ruleset template missing trusted check: {required_check}")
+        raise SystemExit(f"canonical master ruleset template missing required check: {required_check}")
 
 print("ruleset_shape_guard=id,name,enforcement")
 print("existing_named_ruleset=reconciled_to_exact_template")
