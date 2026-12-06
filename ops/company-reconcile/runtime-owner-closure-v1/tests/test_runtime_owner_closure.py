@@ -107,7 +107,10 @@ class CompanyRuntimeOwnerClosureTests(unittest.TestCase):
             self.assertIn(tree[path][0],['100644','100755'],path)
 
     def test_commerce_deps_recursive_closure_and_pickup(self):
-        pat=re.compile(r"""(?:require_once|require|include_once|include)\s*\(?\s*__DIR__\s*\.\s*['"]/?([^'"]+)['"]""")
+        # Only complete literal PHP filenames belong to the static include graph.
+        # Prefixes followed by a variable are resolved by their runtime owner,
+        # not mistaken for a file named after the containing directory.
+        pat=re.compile(r"""(?:require_once|require|include_once|include)\s*\(?\s*__DIR__\s*\.\s*['"]/?([^'"]+\.php)['"]""")
         seen=set();queue=[COM/'mad4b-commerce.php']
         while queue:
             f=queue.pop().resolve()
