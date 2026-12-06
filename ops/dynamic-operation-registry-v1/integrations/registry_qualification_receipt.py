@@ -104,8 +104,8 @@ def issue(candidate,enrolled,private_key,plan_store):
          _pinned_directory(enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED') as baseline_fd:
         # Pin index snapshots before comparing; a direct Path.read_bytes() here
         # could observe a different inode than the one later qualified.
-        component_identities={name:(candidate/name).lstat() for name in NAMES}
-        baseline_identities={name:(enrolled/name).lstat() for name in NAMES}
+        component_identities={name:os.stat(name,dir_fd=candidate_fd,follow_symlinks=False) for name in NAMES}
+        baseline_identities={name:os.stat(name,dir_fd=baseline_fd,follow_symlinks=False) for name in NAMES}
         current=json.loads(_read_verified_component(enrolled/'index.json',baseline_identities['index.json'],'REGISTRY_QUALIFIER_BASELINE_CHANGED',baseline_fd))
         staged=json.loads(_read_verified_component(candidate/'index.json',component_identities['index.json'],'REGISTRY_QUALIFIER_COMPONENT_CHANGED',candidate_fd))
         if current!=staged:
@@ -122,7 +122,7 @@ def issue(candidate,enrolled,private_key,plan_store):
             or updated.st_uid!=0 or updated.st_mode&0o077):
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
         for name in NAMES:
-            info=(candidate/name).lstat()
+            info=os.stat(name,dir_fd=candidate_fd,follow_symlinks=False)
             original=component_identities[name]
             if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
                 or _file_identity(info)!=_file_identity(original)):
@@ -134,7 +134,7 @@ def issue(candidate,enrolled,private_key,plan_store):
             or current_baseline.st_uid!=0 or current_baseline.st_mode&0o077):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
         for name in NAMES:
-            baseline_file=(enrolled/name).lstat()
+            baseline_file=os.stat(name,dir_fd=baseline_fd,follow_symlinks=False)
             original=baseline_identities[name]
             if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
                 or baseline_file.st_mode&0o022

@@ -308,6 +308,23 @@ class ReceiptIssuerTests(unittest.TestCase):
             shutil.rmtree(directory)
             moved.rename(directory)
 
+    def test_pinned_component_identity_survives_path_exchange(self):
+        import os
+        import shutil
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);directory=root/'candidate';directory.mkdir(mode=0o700)
+            (directory/'index.json').write_bytes(b'old')
+            with self.assertRaisesRegex(RuntimeError,'CANDIDATE_CHANGED'):
+                with m._pinned_directory(directory,directory.lstat(),'REGISTRY_QUALIFIER_CANDIDATE_CHANGED') as fd:
+                    original=os.stat('index.json',dir_fd=fd,follow_symlinks=False)
+                    moved=root/'old-candidate';directory.rename(moved)
+                    directory.mkdir(mode=0o700)
+                    (directory/'index.json').write_bytes(b'new')
+                    self.assertEqual(m._read_verified_component(directory/'index.json',original,'REGISTRY_QUALIFIER_COMPONENT_CHANGED',fd),b'old')
+                    self.assertNotEqual(os.stat('index.json',dir_fd=fd,follow_symlinks=False).st_ino,(directory/'index.json').lstat().st_ino)
+            shutil.rmtree(directory)
+            moved.rename(directory)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
