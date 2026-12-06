@@ -8,6 +8,7 @@ import base64
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import stat
 
@@ -16,6 +17,28 @@ NAMES=('index.json','registry.py','admission.py','worker_adapter.py')
 
 def _file_identity(info):
     return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+
+def _read_verified_component(path,expected,error):
+    """Read a regular root-owned component through a pinned descriptor."""
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+    try:
+        before=os.fstat(fd)
+        named=path.lstat()
+        if (not stat.S_ISREG(before.st_mode) or before.st_uid!=0 or before.st_mode&0o022
+            or _file_identity(before)!=_file_identity(expected)
+            or _file_identity(named)!=_file_identity(before)):
+            raise RuntimeError(error)
+        with os.fdopen(os.dup(fd),'rb') as stream:
+            data=stream.read()
+        after=os.fstat(fd)
+        named=path.lstat()
+        if (_file_identity(before)!=_file_identity(after)
+            or _file_identity(before)!=_file_identity(named)
+            or named.st_uid!=0 or named.st_mode&0o022):
+            raise RuntimeError(error)
+        return data
+    finally:
+        os.close(fd)
 
 def issue(candidate,enrolled,private_key,plan_store):
     candidate=Path(candidate)
@@ -67,8 +90,8 @@ def issue(candidate,enrolled,private_key,plan_store):
     # A publisher independently rechecks the same hashes under its swap fence.
     receipt={'contract':'mad4b.registry.candidate.v2',
              'candidate_path':str(candidate),
-             'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in NAMES},
-             'enrolled_sha256':{name:hashlib.sha256((enrolled/name).read_bytes()).hexdigest() for name in NAMES}}
+             'candidate_sha256':{name:hashlib.sha256(_read_verified_component(candidate/name,component_identities[name],'REGISTRY_QUALIFIER_COMPONENT_CHANGED')).hexdigest() for name in NAMES},
+             'enrolled_sha256':{name:hashlib.sha256(_read_verified_component(enrolled/name,baseline_identities[name],'REGISTRY_QUALIFIER_BASELINE_CHANGED')).hexdigest() for name in NAMES}}
     # Revalidate directory identity and component bytes before signing.
     updated=candidate.lstat()
     if ((updated.st_dev,updated.st_ino)!=(root_info.st_dev,root_info.st_ino)
@@ -80,7 +103,7 @@ def issue(candidate,enrolled,private_key,plan_store):
         if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
             or _file_identity(info)!=_file_identity(original)):
             raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
-        if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
+        if hashlib.sha256(_read_verified_component(candidate/name,original,'REGISTRY_QUALIFIER_COMPONENT_CHANGED')).hexdigest()!=receipt['candidate_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
     current_baseline=enrolled.lstat()
     if ((current_baseline.st_dev,current_baseline.st_ino)!=(baseline_info.st_dev,baseline_info.st_ino)
@@ -93,7 +116,7 @@ def issue(candidate,enrolled,private_key,plan_store):
             or baseline_file.st_mode&0o022
             or _file_identity(baseline_file)!=_file_identity(original)):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
-        if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
+        if hashlib.sha256(_read_verified_component(enrolled/name,original,'REGISTRY_QUALIFIER_BASELINE_CHANGED')).hexdigest()!=receipt['enrolled_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
     # Recheck both parent directories immediately before signing. A parent
     # that became writable or was exchanged after discovery is not trusted.

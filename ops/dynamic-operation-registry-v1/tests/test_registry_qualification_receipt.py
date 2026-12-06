@@ -139,12 +139,11 @@ class ReceiptIssuerTests(unittest.TestCase):
                 def __init__(self,*args): pass
                 def __enter__(self): return ({},lambda index,plans:{},None)
                 def __exit__(self,*args): return False
-            from pathlib import Path as PathClass
-            original_read=PathClass.read_bytes
+            original_read=m._read_verified_component
             for directory,expected in ((candidate,'COMPONENT_CHANGED'),(baseline,'BASELINE_CHANGED')):
                 replaced=[];target=directory/'admission.py'
-                def swap_after_read(path):
-                    data=original_read(path)
+                def swap_after_read(path,expected,error):
+                    data=original_read(path,expected,error)
                     if path==target and not replaced:
                         target.rename(directory/'old-admission.py')
                         target.write_bytes(data)
@@ -152,7 +151,7 @@ class ReceiptIssuerTests(unittest.TestCase):
                     return data
                 signer=Mock()
                 try:
-                    with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory,patch.object(PathClass,'read_bytes',swap_after_read):
+                    with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory,patch.object(m,'_read_verified_component',swap_after_read):
                         fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
                         module_factory.return_value=fake
                         spec_factory.return_value.loader.exec_module.return_value=None
@@ -179,10 +178,10 @@ class ReceiptIssuerTests(unittest.TestCase):
                     def __init__(self,*args): pass
                     def __enter__(self): return ({},lambda index,plans:{},None)
                     def __exit__(self,*args): return False
-                original_read=Path.read_bytes
+                original_read=m._read_verified_component
                 changed=[]
-                def mutate_after_hash_read(path):
-                    data=original_read(path)
+                def mutate_after_hash_read(path,expected,error):
+                    data=original_read(path,expected,error)
                     if path==target and not changed:
                         target.write_bytes(b'changed')
                         target.write_bytes(data)
@@ -190,7 +189,7 @@ class ReceiptIssuerTests(unittest.TestCase):
                         changed.append(True)
                     return data
                 signer=Mock()
-                with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory,patch.object(Path,'read_bytes',mutate_after_hash_read):
+                with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory,patch.object(m,'_read_verified_component',mutate_after_hash_read):
                     fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
                     module_factory.return_value=fake
                     spec_factory.return_value.loader.exec_module.return_value=None
@@ -198,6 +197,25 @@ class ReceiptIssuerTests(unittest.TestCase):
                         m.issue(candidate,baseline,signer,root)
                 self.assertEqual(changed,[True])
                 signer.sign.assert_not_called()
+
+    def test_pinned_component_reader_rejects_in_place_write_during_read(self):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'component.py';path.write_bytes(b'original')
+            expected=path.lstat()
+            original=os.fdopen
+            changed=[]
+            def mutate(fd,*args,**kwargs):
+                stream=original(fd,*args,**kwargs)
+                if not changed:
+                    path.write_bytes(b'mutated!')
+                    os.utime(path,ns=(1_700_000_000_000_000_000,1_700_000_000_000_000_000))
+                    changed.append(True)
+                return stream
+            with patch.object(m.os,'fdopen',side_effect=mutate):
+                with self.assertRaisesRegex(RuntimeError,'COMPONENT_CHANGED'):
+                    m._read_verified_component(path,expected,'REGISTRY_QUALIFIER_COMPONENT_CHANGED')
+            self.assertEqual(changed,[True])
 
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
