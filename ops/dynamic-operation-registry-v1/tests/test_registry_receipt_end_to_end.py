@@ -13,6 +13,7 @@ class RegistryReceiptEndToEndTests(unittest.TestCase):
     def test_qualified_candidate_signed_and_verified_in_isolated_interpreter(self):
         script=r'''
 import importlib.util,json,hashlib,shutil,tempfile
+from cryptography.exceptions import InvalidSignature
 from pathlib import Path
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -52,7 +53,9 @@ with tempfile.TemporaryDirectory(prefix='mad4b-registry-e2e-') as td:
     pub.write_bytes(other.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
     with patch.object(verifier,'QUALIFIER_PUBLIC_KEY',pub),patch.object(verifier,'ENROLLED',baseline):
         try:verifier.verify_candidate_receipt(candidate,receipt)
-        except RuntimeError as exc:assert 'SIGNATURE_UNVERIFIED' in str(exc)
+        except RuntimeError as exc:
+            assert 'SIGNATURE_UNVERIFIED' in str(exc)
+            assert isinstance(exc.__cause__,InvalidSignature)
         else:raise AssertionError('unrelated qualification authority accepted')
     print(json.dumps({'verified':True,'tampering_rejected':True,'wrong_authority_rejected':True}))
 '''

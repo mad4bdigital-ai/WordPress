@@ -107,9 +107,11 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                      'enrolled_sha256':{name:hashlib.sha256((baseline/name).read_bytes()).hexdigest() for name in names}}
             canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
             receipt['signature_ed25519']=base64.b64encode(issuer.sign(canonical)).decode()
+            from cryptography.exceptions import InvalidSignature
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',public),patch.object(m,'ENROLLED',baseline):
-                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED') as failure:
                     m.verify_candidate_receipt(candidate,receipt)
+                self.assertIsInstance(failure.exception.__cause__,InvalidSignature)
 
     def test_rejects_writable_candidate_directory(self):
         with tempfile.TemporaryDirectory() as td:
