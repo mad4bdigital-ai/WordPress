@@ -72,6 +72,25 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                 with self.assertRaisesRegex(m.InstallDenied,'FILE_CHANGED'):
                     m._pinned_worker_snapshot(worker)
 
+    def test_pinned_reader_rejects_actual_in_place_file_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            worker=Path(td)/'worker.py'
+            worker.write_text('def main(): pass\n')
+            original=m.os.fdopen
+            changed=[]
+            def mutate_before_read(fd,*args,**kwargs):
+                if not changed:
+                    # Actual isolated filesystem mutation while the pinned FD
+                    # remains open; never touch the live original worker.
+                    with worker.open('ab') as output:
+                        output.write(b'# changed during read\n')
+                    changed.append(True)
+                return original(fd,*args,**kwargs)
+            with patch.object(m.os,'fdopen',side_effect=mutate_before_read):
+                with self.assertRaisesRegex(m.InstallDenied,'FILE_CHANGED'):
+                    m._pinned_worker_snapshot(worker)
+            self.assertEqual(changed,[True])
+
     def test_dispatch_inventory_rejects_symlink_worker(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);active=root/'active.py';link=root/'linked.py'
