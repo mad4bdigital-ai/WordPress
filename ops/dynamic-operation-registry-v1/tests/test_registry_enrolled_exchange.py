@@ -250,6 +250,27 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                 self.assertIn(str(failure.exception.__cause__),('REGISTRY_QUALIFICATION_KEY_PARENT_CHANGED','REGISTRY_QUALIFICATION_KEY_PARENT_UNTRUSTED'))
             self.assertTrue(swapped[0])
 
+    def test_rejects_qualification_key_parent_permission_change_during_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);parent=root/'trusted';parent.mkdir(mode=0o700)
+            key=parent/'qualifier.pub';key.write_bytes(b'x'*32)
+            receipt={'contract':'mad4b.registry.candidate.v2','signature_ed25519':'AA=='}
+            original=os.read;changed=[]
+            def mutate(fd,count):
+                data=original(fd,count)
+                if count==33 and not changed:
+                    parent.chmod(0o777)
+                    changed.append(True)
+                return data
+            try:
+                with patch.object(m,'QUALIFIER_PUBLIC_KEY',key),patch.object(m.os,'read',side_effect=mutate):
+                    with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED') as failure:
+                        m.verify_candidate_receipt(root,receipt)
+                    self.assertIn('REGISTRY_QUALIFICATION_KEY_PARENT_CHANGED',str(failure.exception.__cause__))
+                self.assertEqual(changed,[True])
+            finally:
+                parent.chmod(0o700)
+
     def test_rejects_writable_qualification_key_parent(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
