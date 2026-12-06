@@ -53,7 +53,9 @@ def _verified_component_digest(path, error):
                 or named.st_uid!=0 or named.st_mode&0o022
                 or (parent.st_dev,parent.st_ino)!=(after_parent.st_dev,after_parent.st_ino)
                 or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)
-                or after_parent.st_uid!=0 or after_parent.st_mode&0o022):
+                or after_parent.st_uid!=0 or after_parent.st_mode&0o022
+                or named_parent.st_uid!=0 or named_parent.st_mode&0o022
+                or not stat.S_ISDIR(named_parent.st_mode)):
                 raise RuntimeError(error)
             return digest.hexdigest()
         finally:os.close(fd)

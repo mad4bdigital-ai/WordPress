@@ -27,6 +27,26 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                     m._verified_component_digest(path,'REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
             self.assertEqual(changed,[True])
 
+    def test_component_digest_rejects_parent_permission_change_during_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td)/'parent';parent.mkdir(mode=0o700)
+            path=parent/'admission.py';path.write_bytes(b'original')
+            original=m.os.read
+            changed=[]
+            def mutate(fd,size):
+                data=original(fd,size)
+                if data and not changed:
+                    parent.chmod(0o777)
+                    changed.append(True)
+                return data
+            try:
+                with patch.object(m.os,'read',side_effect=mutate):
+                    with self.assertRaisesRegex(RuntimeError,'COMPONENT_UNTRUSTED'):
+                        m._verified_component_digest(path,'REGISTRY_QUALIFICATION_COMPONENT_UNTRUSTED')
+                self.assertEqual(changed,[True])
+            finally:
+                parent.chmod(0o700)
+
     def test_component_digest_rejects_same_content_inode_swap(self):
         with tempfile.TemporaryDirectory() as td:
             path=Path(td)/'admission.py';path.write_bytes(b'original')
