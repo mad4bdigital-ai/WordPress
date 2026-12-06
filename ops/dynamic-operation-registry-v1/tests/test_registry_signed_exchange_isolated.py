@@ -15,6 +15,26 @@ spec=importlib.util.spec_from_file_location('signed_exchange_under_test',BASE/'r
 exchange=importlib.util.module_from_spec(spec);spec.loader.exec_module(exchange)
 
 class SignedExchangeIsolatedTests(unittest.TestCase):
+    def test_exchange_at_uses_pinned_parent_descriptor(self):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);left=root/'left';right=root/'right'
+            left.mkdir();right.mkdir();(left/'value').write_text('left');(right/'value').write_text('right')
+            fd=os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_CLOEXEC)
+            moved=root.with_name(root.name+'-moved')
+            try:
+                root.rename(moved)
+                exchange._load('rehearse_registry_directory_exchange.py','unused') if False else None
+                primitive_spec=importlib.util.spec_from_file_location('renameat2_test',BASE/'rehearse_registry_directory_exchange.py')
+                primitive=importlib.util.module_from_spec(primitive_spec);primitive_spec.loader.exec_module(primitive)
+                primitive.exchange_at(fd,'left','right')
+                self.assertEqual((moved/'left'/'value').read_text(),'right')
+                self.assertEqual((moved/'right'/'value').read_text(),'left')
+                self.assertFalse(root.exists())
+            finally:
+                os.close(fd)
+                if moved.exists():moved.rename(root)
+
     def test_exchange_and_rollback_preserve_both_generations(self):
         with tempfile.TemporaryDirectory(prefix='mad4b-signed-exchange-') as td:
             root=Path(td)

@@ -21,6 +21,16 @@ spec.loader.exec_module(qualifier)
 AT_FDCWD=-100
 RENAME_EXCHANGE=2
 
+def exchange_at(parent_fd,first_name,second_name):
+    """Atomically exchange two sibling names relative to one pinned parent."""
+    libc=ctypes.CDLL(None,use_errno=True)
+    func=getattr(libc,'renameat2',None)
+    if func is None:raise OSError(errno.ENOSYS,'renameat2 unavailable')
+    func.argtypes=(ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint)
+    func.restype=ctypes.c_int
+    if func(parent_fd,os.fsencode(first_name),parent_fd,os.fsencode(second_name),RENAME_EXCHANGE)!=0:
+        code=ctypes.get_errno();raise OSError(code,os.strerror(code))
+
 def exchange(first,second):
     libc=ctypes.CDLL(None,use_errno=True)
     func=getattr(libc,'renameat2',None)

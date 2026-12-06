@@ -229,6 +229,27 @@ def exchange_qualified(candidate, *, receipt=None, apply=False, enrolled=ENROLLE
             or not stat.S_ISDIR(parent_active.st_mode) or parent_active.st_uid!=0
             or parent_active.st_mode&0o022):
             raise RuntimeError('REGISTRY_ACTIVE_CHANGED_UNDER_LOCK')
-        verify_candidate_receipt(candidate,receipt)
-        exchange.exchange(ENROLLED,candidate)
+        # Keep the shared parent pinned from the final identity check through
+        # the atomic exchange; renameat2 operates on sibling names via dir_fd.
+        parent_fd=os.open(ENROLLED.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            parent_before=os.fstat(parent_fd)
+            named_parent=ENROLLED.parent.lstat()
+            if ((parent_before.st_dev,parent_before.st_ino)!=(named_parent.st_dev,named_parent.st_ino)
+                or parent_before.st_uid!=0 or parent_before.st_mode&0o022):
+                raise RuntimeError('REGISTRY_ACTIVE_PARENT_CHANGED_UNDER_LOCK')
+            active_fd=os.open(ENROLLED.name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent_fd)
+            candidate_fd=os.open(candidate.name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent_fd)
+            try:
+                active_pinned=os.fstat(active_fd);candidate_pinned=os.fstat(candidate_fd)
+                verify_candidate_receipt(candidate,receipt)
+                for name,fd,expected in ((ENROLLED.name,active_fd,active_info),(candidate.name,candidate_fd,candidate_info)):
+                    pinned=os.fstat(fd);linked=os.stat(name,dir_fd=parent_fd,follow_symlinks=False)
+                    if ((pinned.st_dev,pinned.st_ino)!=(expected.st_dev,expected.st_ino)
+                        or (linked.st_dev,linked.st_ino)!=(expected.st_dev,expected.st_ino)):
+                        raise RuntimeError('REGISTRY_GENERATION_CHANGED_BEFORE_EXCHANGE')
+                exchange.exchange_at(parent_fd,ENROLLED.name,candidate.name)
+            finally:
+                os.close(active_fd);os.close(candidate_fd)
+        finally:os.close(parent_fd)
     return {'state':'ENROLLED_EXCHANGE_COMPLETED','rollback_directory':str(candidate)}
