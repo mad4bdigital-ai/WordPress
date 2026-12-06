@@ -190,6 +190,22 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                     m.verify_candidate_receipt(root,receipt)
             self.assertTrue(swapped[0])
 
+    def test_rejects_in_place_qualification_key_write_during_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);key=root/'qualifier.pub';key.write_bytes(b'x'*32)
+            receipt={'contract':'mad4b.registry.candidate.v2','signature_ed25519':'AA=='}
+            original=os.read;changed=[]
+            def mutate(fd,count):
+                data=original(fd,count)
+                if count==33 and not changed:
+                    key.write_bytes(b'y'*32)
+                    changed.append(True)
+                return data
+            with patch.object(m,'QUALIFIER_PUBLIC_KEY',key),patch.object(m.os,'read',side_effect=mutate):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                    m.verify_candidate_receipt(root,receipt)
+            self.assertEqual(changed,[True])
+
     def test_rejects_qualification_key_parent_swap(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);parent=root/'trusted';parent.mkdir(mode=0o700)

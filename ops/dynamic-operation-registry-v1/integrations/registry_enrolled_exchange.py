@@ -52,7 +52,10 @@ def verify_candidate_receipt(candidate, receipt):
                 key_bytes=os.read(fd,33)
                 if len(key_bytes)!=32:raise RuntimeError('REGISTRY_QUALIFICATION_KEY_INVALID')
                 named=os.stat(QUALIFIER_PUBLIC_KEY.name,dir_fd=parent_fd,follow_symlinks=False)
-                if (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino):
+                after=os.fstat(fd)
+                fingerprint=lambda item:(item.st_dev,item.st_ino,item.st_size,item.st_mtime_ns,item.st_ctime_ns)
+                if (fingerprint(info)!=fingerprint(after) or fingerprint(info)!=fingerprint(named)
+                    or named.st_uid!=0 or named.st_mode&0o022):
                     raise RuntimeError('REGISTRY_QUALIFICATION_KEY_CHANGED')
                 named_parent=QUALIFIER_PUBLIC_KEY.parent.lstat()
                 if (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino):
