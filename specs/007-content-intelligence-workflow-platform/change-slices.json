@@ -9844,7 +9844,6 @@
         "tests/mad4b-native-contact-presentation-loader-hermetic.php",
         "tests/mad4b-native-destination-activity-loader-hermetic.php",
         "tests/mad4b-native-presentation-loader-hermetic.php",
-        "tests/mad4b-native-service-policy-apply-hermetic.php",
         "tests/mad4b-native-service-policy-hermetic.php",
         "tests/mad4b-native-tour-gallery-loader-hermetic.php",
         "tests/mad4b-native-tour-layout-loader-hermetic.php",
@@ -11053,6 +11052,17 @@
       "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-native-service-policy-apply-hermetic-regression",
+      "semantic_unit": "Isolated regression coverage for guarded native service policy apply without granting production authority.",
+      "revert_boundary": "Revert this hermetic regression and its guarded service policy apply implementation as a reviewed unit.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/mad4b-native-service-policy-apply-hermetic.php"
       ]
     }
   ],
