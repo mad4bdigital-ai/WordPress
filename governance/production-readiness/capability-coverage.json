@@ -32777,6 +32777,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing platform presentation, governance and security controls cover request-local Elementor lifecycle tracing without authorizing page mutations.",
       "review_rationale": "Exact presentation integrity source only adds a required Elementor runtime trace class to the native presentation bootstrap. The trace contract regression checks nested lifecycle, bounded evidence, ordering and URL privacy, while presentation component observation checks native source-to-DOM binding. No complete consumer coverage or live behavior certification is inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit.php",
+      "source_blob_sha": "9e4d7cb01f8cdae10b1bb1e46c5a414872521453",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/audit-checkpoint-snapshot-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer; Production authorization remains separate",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, platform and security controls remain authoritative; this review grants no live-site or Production authority.",
+      "review_rationale": "Audit review: external transactions are rejected before standalone writes; joined callers retain transaction ownership. Readback errors fail closed, and the audit head is rechecked after lookup to reject stale concurrent snapshots. The exact-head hermetic regression passed all ten cases. The exact-head database transaction guard regression also passed its replacement-commit and replacement-rollback denial checks."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-host-identity-live.php",
+      "source_blob_sha": "21217bf6da007ffccd3b488913a522b3b068ac07",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/host-identity-live-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/host-identity-socket-denial-runtime.php",
+        "tests/test_host_identity_socket_privilege_split.py"
+      ],
+      "owner_role": "Repository source reviewer; Production authorization remains separate",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, platform and security controls remain authoritative; this review grants no live-site or Production authority.",
+      "review_rationale": "Host identity review: the fingerprint comes from the enrolled Host readonly identity; fresh attestation uses a cryptographic nonce and pinned Ed25519 proof. Verifier-process challenges are contract-gated and transported only through the enrolled socket; the Host signer binds peer credentials. Both exact-head runtime regressions passed, including replay/cloning and no-fallback denial cases. The companion Host signer suite passed all seven tests, including kernel peer PID/UID/GID binding, exact readback digests, distinct executor identity, and permanent privilege drop."
     }
   ],
   "code_change_rules": {
