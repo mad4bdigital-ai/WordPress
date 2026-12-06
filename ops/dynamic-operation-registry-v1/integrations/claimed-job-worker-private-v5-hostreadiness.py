@@ -209,10 +209,15 @@ def dynamic_execute_original_claimed(job,actor):
     j['origin']=j.get('canonical_origin')
     # Do not synthesize missing identity, host or expiry fields: the
     # first-party original 306/312 authority must provide them.
-    result=subprocess.run([sys.executable,'-I','-B',str(DYNAMIC_EXECUTION_HELPER),
-        str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK)],
-        input=json.dumps({'job':j,'claim':p}),capture_output=True,text=True,
-        timeout=320,check=False)
+    try:
+        result=subprocess.run([sys.executable,'-I','-B',str(DYNAMIC_EXECUTION_HELPER),
+            str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK)],
+            input=json.dumps({'job':j,'claim':p}),capture_output=True,text=True,
+            timeout=320,check=False)
+    except subprocess.TimeoutExpired as exc:
+        # A timed-out helper may have already written to the target.
+        # Reconcile the independent receipt; never reexecute this Job.
+        raise RuntimeError('DYNAMIC_FENCED_EXECUTION_UNCERTAIN_RECONCILE_RECEIPT') from exc
     if result.returncode:
         # Never retry uncertain side effects automatically.
         raise RuntimeError('DYNAMIC_FENCED_EXECUTION_UNCERTAIN_RECONCILE_RECEIPT')
