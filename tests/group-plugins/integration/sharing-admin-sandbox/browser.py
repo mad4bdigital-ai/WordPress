@@ -22,7 +22,16 @@ with sync_playwright() as p:
  ctx.route('**/*',route)
  page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(origin+'/wp-login.php');assert page.url.startswith(origin+'/wp-login.php');page.locator('#user_login').fill('fixture-admin');page.locator('#user_pass').fill('Fixture-only-Admin-2026!');page.locator('#wp-submit').click()
- page.wait_for_url('**/wp-admin/**')
+ try:
+  page.wait_for_url('**/wp-admin/**',wait_until='domcontentloaded',timeout=30000)
+ except Exception as exc:
+  # Preserve the real login failure instead of reporting only a navigation timeout.
+  # Never include credentials, cookies, or full HTML in CI diagnostics.
+  login_error=page.locator('#login_error').all_inner_texts()
+  message={'current_path':urlparse(page.url).path,'login_error':login_error[:2],
+           'http_status':page.locator('body').count()>0,'page_errors':errors[:3]}
+  (out/'admin-login-failure.json').write_text(json.dumps(message,ensure_ascii=False))
+  raise AssertionError('ISOLATED_WORDPRESS_LOGIN_FAILED: '+json.dumps(message,ensure_ascii=False)) from exc
  path=origin+'/wp-admin/tools.php?page=abk-sharing-simulator'
  page.goto(path);page.locator('.abk-sim h1').wait_for()
  assert page.locator('#menu-tools a').filter(has_text='Accommodation Sharing Simulator').count()==1
