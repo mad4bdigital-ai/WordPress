@@ -101,7 +101,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             real_open=os.open
             swapped=[False]
             def swap(path,*args,**kwargs):
-                if Path(path)==BASE/m.FILES[0] and not swapped[0]:
+                if path==m.FILES[0] and kwargs.get('dir_fd') is not None and not swapped[0]:
                     swapped[0]=True
                     raise OSError('source replaced before stage open')
                 return real_open(path,*args,**kwargs)
@@ -111,6 +111,26 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                     with patch.object(m.os,'open',side_effect=swap):
                         with self.assertRaisesRegex(m.InstallDenied,'SOURCE_CHANGED_DURING_STAGE'):
                             m.install(BASE,target)
+            self.assertFalse(target.exists())
+
+    def test_source_directory_replaced_during_stage_denied(self):
+        with tempfile.TemporaryDirectory() as td:
+            source=Path(td)/'source';shutil.copytree(BASE,source)
+            target=Path(td)/'integrations'
+            real_open=os.open
+            swapped=[False]
+            def replace(path,*args,**kwargs):
+                fd=real_open(path,*args,**kwargs)
+                if Path(path)==source and not swapped[0]:
+                    swapped[0]=True
+                    source.rename(Path(td)/'old-source')
+                    source.mkdir()
+                return fd
+            expected=m.check.preflight(source)
+            with patch.object(m.check,'preflight',return_value=expected),patch.object(m.os,'geteuid',return_value=0),patch.object(m,'_trusted_directory'),patch.object(m,'_installation_fence',return_value=__import__('contextlib').nullcontext()):
+                with patch.object(m.os,'open',side_effect=replace):
+                    with self.assertRaisesRegex(m.InstallDenied,'SOURCE_DIRECTORY_CHANGED_DURING_STAGE'):
+                        m.install(source,target)
             self.assertFalse(target.exists())
 
     def test_source_change_after_preflight_denied_without_install(self):
