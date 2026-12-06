@@ -13,6 +13,9 @@ on:
       - 'tests/uael-stage-gallery/**'
       - 'tests/native-visibility-preview/**'
       - 'tests/test_uael_existing_gallery_release_catalog.py'
+      - 'tests/group-plugins/integration/native-package-supplier.php'
+      - 'tests/group-plugins/integration/sharing-admin-sandbox/**'
+      - 'tests/test_mad4b_platform_cct_field_adapter.php'
       - 'ops/company-code-release-v1/**'
       - 'wp-content/themes/**'
       - 'wp-content/*.php'
@@ -35,6 +38,9 @@ on:
       - 'tests/uael-stage-gallery/**'
       - 'tests/native-visibility-preview/**'
       - 'tests/test_uael_existing_gallery_release_catalog.py'
+      - 'tests/group-plugins/integration/native-package-supplier.php'
+      - 'tests/group-plugins/integration/sharing-admin-sandbox/**'
+      - 'tests/test_mad4b_platform_cct_field_adapter.php'
       - 'ops/company-code-release-v1/**'
       - 'wp-content/themes/**'
       - 'wp-content/*.php'
@@ -442,3 +448,25 @@ jobs:
         run: |
           set -euo pipefail
           php /tmp/wp-cli.phar eval-file             "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/runtime-wp-import-export-exact-packages.php"             --path=/tmp/mad4b-wp-import-export-runtime --user=mad4b-ci-admin
+  native-commercial-contracts:
+    name: Native commercial evidence contracts (PHP 8.5)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Setup PHP with currency precision and signature extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: intl, mbstring
+          coverage: none
+      - name: Run native package supplier and CCT evidence contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l tests/group-plugins/integration/native-package-supplier.php
+          php tests/group-plugins/integration/native-package-supplier.php
+          php -l tests/test_mad4b_platform_cct_field_adapter.php
+          php tests/test_mad4b_platform_cct_field_adapter.php

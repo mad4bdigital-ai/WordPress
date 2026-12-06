@@ -33,7 +33,7 @@ $GLOBALS['meta'][11]['_mad4b_package_accommodation_source_plan_v1']['editor_revi
 $q=$ad::inspect(11,'2027-08-15','USD',2,0,0);
 ck(in_array('stay_source_plan_binding_stale',$q['blockers'],true)&&$q['components']['accommodation']['binding_count']===0,'changed plan digest refuses stale binding');
 $m=new ReflectionMethod(MAD4B_Package_Stage_Sourcing_V1::class,'relationStatusCounts');
-$v=$m->invoke(null,61);ck($v['publish']===2&&str_contains($GLOBALS['last_query'][0],'test_fixture_rel')&&$GLOBALS['last_query'][1]===['fixture-units',987,61],'original discovery uses native mapped table type and relation ID');
+$v=$m->invoke(null,61,abk_entity_map());ck($v['publish']===2&&str_contains($GLOBALS['last_query'][0],'test_fixture_rel')&&$GLOBALS['last_query'][1]===['fixture-units',987,61],'original discovery uses native mapped table type and relation ID');
 // Exercise the actual hotel() caller, including mapped draft lookup and actor-bound editor link.
 function absint($v){return abs((int)$v);}
 function get_posts($q){return [61];}
