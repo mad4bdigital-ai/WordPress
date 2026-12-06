@@ -214,6 +214,22 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             key.write_bytes(b'a'*33)
             self.assertFalse(m._trust_key_ready(key))
 
+    def test_trust_key_rejects_parent_directory_replacement(self):
+        with tempfile.TemporaryDirectory() as td:
+            parent=Path(td)/'trusted';parent.mkdir(mode=0o700)
+            key=parent/'pubkey';key.write_bytes(b'a'*32);key.chmod(0o600)
+            real_open=os.open
+            swapped=[False]
+            def replace(path,*args,**kwargs):
+                fd=real_open(path,*args,**kwargs)
+                if Path(path)==parent and not swapped[0]:
+                    swapped[0]=True
+                    parent.rename(Path(td)/'old-trusted')
+                    parent.mkdir(mode=0o700)
+                return fd
+            with patch.object(m.os,'open',side_effect=replace):
+                self.assertFalse(m._trust_key_ready(key))
+
     def test_trust_key_rejects_hardlinked_key(self):
         with tempfile.TemporaryDirectory() as td:
             key=Path(td)/'key';key.write_bytes(b'a'*32);key.chmod(0o600)

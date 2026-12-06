@@ -114,23 +114,33 @@ def _installation_fence(parent):
         os.close(parent_fd)
 
 def _trust_key_ready(path):
-    """Match the exchange verifier: pinned raw 32-byte Ed25519 key, no links."""
+    """Pin key directory and raw 32-byte key; reject namespace changes."""
     path=Path(path)
     try:
-        parent=path.parent.lstat()
-        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022:
-            return False
-        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        parent_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
         try:
-            info=os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022 or info.st_nlink!=1:
+            parent=os.fstat(parent_fd)
+            named_parent=path.parent.lstat()
+            if (parent.st_uid!=0 or parent.st_mode&0o022
+                or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)):
                 return False
-            data=os.read(fd,33)
-            named=path.lstat()
-            if (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino):return False
-            return len(data)==32
+            fd=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent_fd)
+            try:
+                info=os.fstat(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0
+                    or info.st_mode&0o022 or info.st_nlink!=1):
+                    return False
+                data=os.read(fd,33)
+                named=os.stat(path.name,dir_fd=parent_fd,follow_symlinks=False)
+                if (named.st_dev,named.st_ino)!=(info.st_dev,info.st_ino):return False
+                named_parent=path.parent.lstat()
+                if (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino):
+                    return False
+                return len(data)==32
+            finally:
+                os.close(fd)
         finally:
-            os.close(fd)
+            os.close(parent_fd)
     except (OSError,ValueError):
         return False
 
