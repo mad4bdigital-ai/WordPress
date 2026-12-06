@@ -11,6 +11,15 @@ spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BAS
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_capability_gap_detects_missing_entrypoints(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
+            active.write_text('def preserved(): pass\ndef critical(): pass\n')
+            candidate.write_text('def preserved(): pass\n')
+            self.assertEqual(m.worker_capability_gap(active,candidate),['critical'])
+            candidate.write_text(active.read_text())
+            self.assertEqual(m.worker_capability_gap(active,candidate),[])
+
     def test_active_worker_capability_inventory_blocks_unreviewed_replacement(self):
         import ast
         active=m.WORKER_ROOT/'claimed-job-worker.py'
@@ -220,6 +229,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
     def test_worker_install_qualification_reports_missing_bundle_without_writes(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);(root/'dynamic-operation-registry-v1').mkdir()
+            shutil.copy2(BASE/m.check.WORKER,root/'claimed-job-worker.py')
             report=m.qualify_worker_install(BASE,root)
             self.assertTrue(report['source_qualified'])
             self.assertFalse(report['installed_ready'])
@@ -234,6 +244,7 @@ class RegistryBundleInstallerTests(unittest.TestCase):
     def test_activation_qualification_requires_trusted_public_key(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);(root/'dynamic-operation-registry-v1').mkdir()
+            shutil.copy2(BASE/m.check.WORKER,root/'claimed-job-worker.py')
             target=root/'dynamic-operation-registry-v1'/'integrations'
             target.mkdir()
             for name in m.FILES:shutil.copy2(BASE/name,target/name)

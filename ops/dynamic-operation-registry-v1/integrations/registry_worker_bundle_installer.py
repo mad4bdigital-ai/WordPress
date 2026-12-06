@@ -4,6 +4,7 @@
 Never touches the active original worker or enrolled Registry directory.
 """
 import importlib.util
+import ast
 import ctypes
 import errno
 import hashlib
@@ -144,6 +145,13 @@ def _trust_key_ready(path):
     except (OSError,ValueError):
         return False
 
+def worker_capability_gap(active,candidate):
+    """Fail closed if a proposed worker drops any top-level callable entrypoint."""
+    def names(path):
+        tree=ast.parse(Path(path).read_bytes())
+        return {n.name for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
+    return sorted(names(active)-names(candidate))
+
 def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_KEY):
     """Read-only original-worker path qualification; never installs or starts worker."""
     source=Path(source);root=Path(worker_root)
@@ -187,11 +195,18 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
     if target.parent.is_symlink() or not target.parent.is_dir():
         raise InstallDenied('BUNDLE_WORKER_INSTALL_PARENT_MISSING')
     readiness=check.installed_readiness(target,source)
+    active=root/'claimed-job-worker.py'
+    try:
+        missing=worker_capability_gap(active,source/check.WORKER)
+    except (OSError,SyntaxError,ValueError) as exc:
+        raise InstallDenied('BUNDLE_WORKER_CAPABILITY_INVENTORY_UNAVAILABLE') from exc
     trusted=_trust_key_ready(trust_key)
     return {'contract':'mad4b.registry.original-worker-install-qualification.v1',
             'target':expected,'source_qualified':inventory['ready_for_candidate_qualification'],
             'installed_ready':readiness['ready'],'installed_files':readiness['files'],
-            'trust_key_ready':trusted,'activation_ready':readiness['ready'] and trusted,
+            'trust_key_ready':trusted,'worker_capabilities_preserved':not missing,
+            'missing_worker_functions':missing,
+            'activation_ready':readiness['ready'] and trusted and not missing,
             'read_only':True}
 
 def recover_uncertain_publication(source,destination):
