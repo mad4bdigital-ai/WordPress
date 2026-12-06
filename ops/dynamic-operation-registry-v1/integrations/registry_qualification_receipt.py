@@ -118,6 +118,19 @@ def issue(candidate,enrolled,private_key,plan_store):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
         if hashlib.sha256(_read_verified_component(enrolled/name,original,'REGISTRY_QUALIFIER_BASELINE_CHANGED')).hexdigest()!=receipt['enrolled_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
+    # Recheck the complete directory chain after all component reads.
+    # A root or parent exchanged while snapshots were collected must not sign.
+    for directory,original,error,private in (
+        (candidate,root_info,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',True),
+        (enrolled,baseline_info,'REGISTRY_QUALIFIER_BASELINE_CHANGED',True),
+        (candidate.parent,parent,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED',False),
+        (enrolled.parent,baseline_parent,'REGISTRY_QUALIFIER_BASELINE_CHANGED',False),
+    ):
+        current=directory.lstat()
+        if (not stat.S_ISDIR(current.st_mode) or current.st_uid!=0
+            or current.st_mode&(0o077 if private else 0o022)
+            or (current.st_dev,current.st_ino)!=(original.st_dev,original.st_ino)):
+            raise RuntimeError(error)
     # Recheck both parent directories immediately before signing. A parent
     # that became writable or was exchanged after discovery is not trusted.
     for directory,original,error in (

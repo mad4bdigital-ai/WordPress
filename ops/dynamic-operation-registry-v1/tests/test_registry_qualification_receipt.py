@@ -253,6 +253,45 @@ class ReceiptIssuerTests(unittest.TestCase):
                     target.unlink(missing_ok=True)
                     (directory/'old-index.json').rename(target)
 
+    def test_issuer_rejects_directory_swap_after_final_component_read(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        import shutil
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            baseline=root/'baseline';baseline.mkdir(mode=0o700)
+            for name in m.NAMES:
+                (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
+                (baseline/name).write_bytes((candidate/name).read_bytes())
+            class Session:
+                def __init__(self,*args): pass
+                def __enter__(self): return ({},lambda index,plans:{},None)
+                def __exit__(self,*args): return False
+            original=m._read_verified_component
+            for directory,expected in ((candidate,'CANDIDATE_CHANGED'),(baseline,'BASELINE_CHANGED')):
+                moved=root/('old-'+directory.name);changed=[]
+                def swap_on_last_read(path,identity,error):
+                    data=original(path,identity,error)
+                    if path==directory/m.NAMES[-1] and not changed:
+                        directory.rename(moved)
+                        directory.mkdir(mode=0o700)
+                        for name in m.NAMES:
+                            (directory/name).write_bytes((moved/name).read_bytes())
+                        changed.append(True)
+                    return data
+                signer=Mock()
+                try:
+                    with patch.object(m,'_read_verified_component',swap_on_last_read),patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory:
+                        fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                        module_factory.return_value=fake
+                        spec_factory.return_value.loader.exec_module.return_value=None
+                        with self.assertRaisesRegex(RuntimeError,expected):
+                            m.issue(candidate,baseline,signer,root)
+                    self.assertEqual(changed,[True]);signer.sign.assert_not_called()
+                finally:
+                    if directory.exists(): shutil.rmtree(directory)
+                    moved.rename(directory)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
