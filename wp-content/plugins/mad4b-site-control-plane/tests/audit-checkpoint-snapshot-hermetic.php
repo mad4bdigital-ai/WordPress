@@ -9,6 +9,7 @@ function absint($value){return abs((int)$value);}
 function sanitize_key($value){return strtolower(preg_replace('/[^a-zA-Z0-9_-]/','',$value));}
 class WP_Error {public function __construct(...$args){}}
 function is_wp_error($value){return $value instanceof WP_Error;}
+function add_filter($hook,$callback,$priority=10,$accepted_args=1){return true;}
 class MAD4B_SCP_Schema {
  public static function tables(){return ['audit_events'=>'fixture_events','audit_heads'=>'fixture_heads'];}
 }
