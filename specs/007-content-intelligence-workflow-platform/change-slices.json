@@ -11019,7 +11019,8 @@
         "ops/dynamic-operation-registry-v1/tests/test_runtime_component_candidate.py",
         "ops/dynamic-operation-registry-v1/tests/test_runtime_component_parity_audit.py",
         "ops/dynamic-operation-registry-v1/tests/test_runtime_component_rollback.py",
-        "ops/dynamic-operation-registry-v1/tests/test_worker_registry_import_ownership.py"
+        "ops/dynamic-operation-registry-v1/tests/test_worker_registry_import_ownership.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_fenced_worker_behavior.py"
       ]
     }
   ],
