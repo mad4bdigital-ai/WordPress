@@ -215,6 +215,13 @@ if($count!==1)throw new Exception('EPHEMERAL_TEST_KEY_INJECTION_FAILED');
 // rather than the mock test directory. Never change policy bytes.
 $transformed=str_replace("__DIR__",
  "dirname(__DIR__).'/wp-content/mu-plugins'",$transformed);
+// The CI checkout is runner-owned, not root-owned. Mock only the filesystem
+// owner predicate in this ephemeral eval fixture; the production source and
+// its fail-closed root ownership requirement remain unchanged.
+$ownerPredicate='fileowner($path)!==0';
+if(substr_count($transformed,$ownerPredicate)!==1)
+ throw new RuntimeException('SOURCE_OWNER_GUARD_DRIFT');
+$transformed=str_replace($ownerPredicate,'false /* fixture-owned policy */',$transformed);
 eval('?>'.$transformed);
 $cls='MAD4B_Company_Executor_Time_CAS_V1';
 $tests=[];
