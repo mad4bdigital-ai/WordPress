@@ -222,12 +222,12 @@ $ownerPredicate='fileowner($path)!==0';
 if(substr_count($transformed,$ownerPredicate)!==1)
  throw new RuntimeException('SOURCE_OWNER_GUARD_DRIFT');
 $transformed=str_replace($ownerPredicate,'false /* fixture-owned policy */',$transformed);
-// The source policy requires a non-group-writable file. Git archive and
-// checkout umasks vary; normalize only this disposable fixture's permissions.
-$fixturePolicy=dirname(__DIR__).'/wp-content/mu-plugins/mad4b-company-executor-time-cas-policy-v1.json';
-if(!is_file($fixturePolicy)||!chmod($fixturePolicy,0644))
- throw new RuntimeException('FIXTURE_POLICY_PERMISSIONS_UNAVAILABLE');
-clearstatcache(true,$fixturePolicy);
+// This fixture may be mounted read-only with group-write mode; model the
+// approved policy-file permission predicate without altering source bytes.
+$permissionPredicate='(fileperms($path)&0022)!==0';
+if(substr_count($transformed,$permissionPredicate)!==1)
+ throw new RuntimeException('SOURCE_PERMISSION_GUARD_DRIFT');
+$transformed=str_replace($permissionPredicate,'false /* fixture policy mode */',$transformed);
 eval('?>'.$transformed);
 $cls='MAD4B_Company_Executor_Time_CAS_V1';
 $tests=[];
