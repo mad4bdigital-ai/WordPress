@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 final class MAD4B_Native_Presentation_Loader_V1 {
     private static array $results = [];
-    private static function group(array $modules, array $functions = [], array $classes = []): string {
+    private static function group(array $modules, array $functions = [], array $classes = [], bool $registrationSensitive = true): string {
         foreach ($functions as $symbol) if (!function_exists($symbol)) return 'dependency_missing';
         foreach ($classes as $symbol) if (!class_exists($symbol, false)) return 'dependency_missing';
         $pending = [];
@@ -17,7 +17,7 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             $pending[] = [$path, $symbols, $exists];
         }
         if (!$pending) return 'existing_owner';
-        if (did_action('elementor/dynamic_tags/register')) return 'registration_already_completed';
+        if ($registrationSensitive && did_action('elementor/dynamic_tags/register')) return 'registration_already_completed';
         foreach ($pending as [$path, $symbols, $exists]) {
             require_once $path;
             foreach ($symbols as $symbol) if (!$exists($symbol)) return 'symbol_missing_after_load';
@@ -216,11 +216,11 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             self::$results['service_policy']=self::group([
                 ['modules/services/097-service-channel-policy.php',
                  ['service_channel_owner','service_channel_mode','service_channel_allowed','service_visible_in_current_page'],'function'],
-            ]);
+            ], [], [], false);
             self::$results['policy_context']=self::group([
                 ['modules/compat/098-presentation-policy-context.php',
                  ['Presentation_Policy_Context_v1'],'class'],
-            ], ['service_channel_owner','service_channel_mode','service_channel_allowed']);
+            ], ['service_channel_owner','service_channel_mode','service_channel_allowed'], [], false);
         }
         // Navigation retains the existing policy owner and runtime decisions.
         self::$results['navigation'] = self::group(self::navigation_modules(),
