@@ -49,7 +49,7 @@ def dynamic_provider_registry():
 def dynamic_release_metadata():
     if not DYNAMIC_METADATA_HELPER.is_file():
         raise RuntimeError('DYNAMIC_FENCED_METADATA_HELPER_MISSING')
-    result=subprocess.run([sys.executable,'-I',str(DYNAMIC_METADATA_HELPER),
+    result=subprocess.run([sys.executable,'-I','-B',str(DYNAMIC_METADATA_HELPER),
         str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK),'company.code.release'],
         capture_output=True,text=True,timeout=30,check=False)
     if result.returncode:
@@ -70,7 +70,7 @@ def dynamic_operation_digests():
     # imports. Failure must defer dynamic operations, not load unfenced code.
     if not DYNAMIC_DIGEST_HELPER.is_file():
         raise RuntimeError('DYNAMIC_FENCED_DIGEST_HELPER_MISSING')
-    result=subprocess.run([sys.executable,'-I',str(DYNAMIC_DIGEST_HELPER),
+    result=subprocess.run([sys.executable,'-I','-B',str(DYNAMIC_DIGEST_HELPER),
         str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_PLAN_STORE),str(DYNAMIC_SWAP_LOCK)],
         capture_output=True,text=True,timeout=30,check=False)
     if result.returncode:
@@ -169,7 +169,7 @@ def dynamic_release_grant_ready(job,command_sha):
     if not grant_path.is_file():return False
     try:
         if not DYNAMIC_GRANT_HELPER.is_file():return False
-        result=subprocess.run([sys.executable,'-I',str(DYNAMIC_GRANT_HELPER),
+        result=subprocess.run([sys.executable,'-I','-B',str(DYNAMIC_GRANT_HELPER),
             str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK),str(DYNAMIC_PLAN_STORE),
             str(DYNAMIC_RELEASE_PLANS),str(DYNAMIC_RELEASE_GRANTS),job,command_sha],
             capture_output=True,text=True,timeout=30,check=False)
@@ -207,7 +207,7 @@ def dynamic_execute_original_claimed(job,actor):
     j['origin']=j.get('canonical_origin')
     # Do not synthesize missing identity, host or expiry fields: the
     # first-party original 306/312 authority must provide them.
-    result=subprocess.run([sys.executable,'-I',str(DYNAMIC_EXECUTION_HELPER),
+    result=subprocess.run([sys.executable,'-I','-B',str(DYNAMIC_EXECUTION_HELPER),
         str(DYNAMIC_REGISTRY_ROOT),str(DYNAMIC_SWAP_LOCK)],
         input=json.dumps({'job':j,'claim':p}),capture_output=True,text=True,
         timeout=320,check=False)

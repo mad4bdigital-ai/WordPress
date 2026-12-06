@@ -11,6 +11,12 @@ spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BAS
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_original_worker_fenced_helpers_disable_bytecode_writes(self):
+        source=(BASE/m.check.WORKER).read_text()
+        for helper in ('DYNAMIC_METADATA_HELPER','DYNAMIC_DIGEST_HELPER',
+                       'DYNAMIC_GRANT_HELPER','DYNAMIC_EXECUTION_HELPER'):
+            self.assertIn("[sys.executable,'-I','-B',str("+helper+")",source)
+
     def test_qualification_rejects_worker_changed_after_preflight(self):
         with tempfile.TemporaryDirectory() as td:
             source=Path(td)/'source';shutil.copytree(BASE,source)
