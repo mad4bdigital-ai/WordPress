@@ -113,11 +113,11 @@ function service_policy_apply($key,$mode,$expectedBefore){
    wp_cache_delete('alloptions','options');
    wp_cache_delete('notoptions','options');
   }
+  $settings=get_option('service-activation',[]);
+  if(!is_array($settings))return ['applied'=>false,'reason'=>'invalid_storage'];
   $plan=service_policy_plan($validation['owner'],$mode);
   if($plan['before']!==$expectedBefore)return ['applied'=>false,'reason'=>'stale_plan'];
   if(!$plan['changed'])return ['applied'=>true,'changed'=>false,'verified'=>true,'mode'=>$mode];
-  $settings=get_option('service-activation',[]);
-  if(!is_array($settings))return ['applied'=>false,'reason'=>'invalid_storage'];
   $settings[$plan['field']]=$mode;
   if(!update_option('service-activation',$settings))return ['applied'=>false,'reason'=>'write_failed'];
   // Verify against a fresh option read, not a potentially stale in-request cache.
