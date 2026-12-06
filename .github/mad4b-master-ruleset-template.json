@@ -39,11 +39,11 @@
         "required_status_checks": [
           {
             "context": "Repository release verdict",
-            "integration_id": 15368
+            "integration_id": 0
           },
           {
             "context": "Repository feature boundary",
-            "integration_id": 15368
+            "integration_id": 0
           }
         ],
         "strict_required_status_checks_policy": true

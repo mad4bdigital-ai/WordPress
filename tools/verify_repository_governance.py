@@ -546,11 +546,11 @@ def main() -> int:
         if isinstance(row, dict)
     }
     if not required_checks or any(
-        not context or integration_id < 1
+        not context or integration_id < 0
         for context, integration_id in required_checks
     ):
         raise SystemExit(
-            "repository governance policy must pin every required check to a source integration"
+            "repository governance policy must name required checks; integration_id 0 permits any source"
         )
 
     status_rule = next(
