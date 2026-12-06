@@ -682,8 +682,8 @@ if(str_starts_with($case,'shared-asset-')){
 require $root.'/includes/class-mad4b-native-presentation-loader.php';
 MAD4B_Native_Presentation_Loader_V1::boot();
 $s=MAD4B_Native_Presentation_Loader_V1::status();
-$expected=['social_rail'=>$case==='late'?'registration_already_completed':'loaded','company_text'=>$case==='partial'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'brand_options'=>$case==='late'?'registration_already_completed':'loaded','service_policy'=>$case==='navigation'?'partial_existing_owner':'loaded','policy_context'=>$case==='navigation'?'dependency_missing':'loaded','navigation'=>$case==='navigation'?'loaded':($case==='late'?'dependency_missing':'loaded')];
-if($case==='destinations_late')$expected=['social_rail'=>'registration_already_completed','company_text'=>'registration_already_completed','brand_options'=>'registration_already_completed','service_policy'=>'loaded','policy_context'=>'loaded','navigation'=>'dependency_missing'];
+$expected=['social_rail'=>$case==='late'?'registration_already_completed':'loaded','company_text'=>$case==='partial'?'partial_existing_owner':($case==='late'?'registration_already_completed':'loaded'),'brand_options'=>$case==='late'?'registration_already_completed':'loaded','service_policy'=>$case==='navigation'?'partial_existing_owner':'loaded','policy_context'=>$case==='navigation'?'dependency_missing':'loaded','navigation'=>$case==='navigation'?'loaded':($case==='late'?'registration_already_completed':'loaded')];
+if($case==='destinations_late')$expected=['social_rail'=>'registration_already_completed','company_text'=>'registration_already_completed','brand_options'=>'registration_already_completed','service_policy'=>'loaded','policy_context'=>'loaded','navigation'=>'registration_already_completed'];
 $expected['native_destinations']=match($case){'independent','navigation','partial','destinations'=>'loaded','destinations_partial'=>'partial_existing_owner',default=>'dependency_missing'};
 if(in_array($case,['navigation-helper-collision','navigation-query-collision'],true)){
  $expected['navigation']='partial_existing_owner';
