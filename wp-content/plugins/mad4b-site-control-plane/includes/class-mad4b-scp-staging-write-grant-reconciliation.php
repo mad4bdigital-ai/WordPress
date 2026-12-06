@@ -38,6 +38,35 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 		return 'production' === self::current_environment() ? self::PRODUCTION_CONFIRMATION : self::CONFIRMATION;
 	}
 
+	/**
+	 * Discover purpose-specific source-owned providers in every environment.
+	 * This inventory is non-authorizing: never use it to mint grants.
+	 */
+	public static function discover_purpose_specific_ability_providers() {
+		return array(
+                // Only the original Staging-specific facilities remain here.
+                // Their own callbacks enforce separate scratch/CI/source
+                // identity or self-certified-install boundaries. Ordinary
+                // company operations live in the reviewed shared map below.
+				'mad4b/acceptance-target-provision' => 'core',
+				'mad4b/business-activity-wpai-observation-arm' => 'core',
+				'mad4b/control-plane-selected-head-apply' => 'core',
+				'mad4b/deployment-binding-setup-apply' => 'core',
+				'mad4b/fleet-intake-auto' => 'core',
+				'mad4b/fleet-intake-plan' => 'core',
+				'mad4b/fleet-intake-save' => 'core',
+				'mad4b/hub-source-sync-request' => 'core',
+				'mad4b/native-recovery-cleanup' => 'core',
+				'mad4b/native-recovery-start' => 'core',
+				'mad4b/provider-connection-refresh' => 'core',
+				'mad4b/runtime-release-set-apply' => 'core',
+				'mad4b/staging-offline-attestor-enroll-apply' => 'core',
+				'mad4b/wordpress-native-candidate-opt-in-apply' => 'core',
+				'mad4b/wp-native-build-start' => 'core',
+				'mad4b/wp-native-self-approve-install' => 'core',
+		);
+	}
+
 	public static function allowed_ability_providers() {
 		$allowed = array(
 			'mad4b/plugin-package-apply' => 'core',
@@ -106,28 +135,7 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 		// attestations and source-bound Staging probes remain environment-limited
 		// until their own independent production-safe contracts are certified.
 		if ( 'staging' === self::current_environment() ) {
-			$staging_reviewed = array(
-                // Only the original Staging-specific facilities remain here.
-                // Their own callbacks enforce separate scratch/CI/source
-                // identity or self-certified-install boundaries. Ordinary
-                // company operations live in the reviewed shared map below.
-				'mad4b/acceptance-target-provision' => 'core',
-				'mad4b/business-activity-wpai-observation-arm' => 'core',
-				'mad4b/control-plane-selected-head-apply' => 'core',
-				'mad4b/deployment-binding-setup-apply' => 'core',
-				'mad4b/fleet-intake-auto' => 'core',
-				'mad4b/fleet-intake-plan' => 'core',
-				'mad4b/fleet-intake-save' => 'core',
-				'mad4b/hub-source-sync-request' => 'core',
-				'mad4b/native-recovery-cleanup' => 'core',
-				'mad4b/native-recovery-start' => 'core',
-				'mad4b/provider-connection-refresh' => 'core',
-				'mad4b/runtime-release-set-apply' => 'core',
-				'mad4b/staging-offline-attestor-enroll-apply' => 'core',
-				'mad4b/wordpress-native-candidate-opt-in-apply' => 'core',
-				'mad4b/wp-native-build-start' => 'core',
-				'mad4b/wp-native-self-approve-install' => 'core',
-			);
+			$staging_reviewed = self::discover_purpose_specific_ability_providers();
 			// Only a registered, exact central Staging diagnostic may receive a
 			// separately approved core grant. General Hub enqueue remains forbidden.
 			if ( class_exists( 'MAD4B_Hub_Queue_Site_Health_Enqueue' )
