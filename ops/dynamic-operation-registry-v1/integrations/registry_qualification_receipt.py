@@ -56,6 +56,10 @@ def issue(candidate,enrolled,private_key,plan_store):
     staged=json.loads((candidate/'index.json').read_bytes())
     if current!=staged:
         raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
+    # Capture file identities as well as bytes: same-content inode replacement
+    # must not silently become the generation being signed.
+    component_identities={name:(candidate/name).lstat() for name in NAMES}
+    baseline_identities={name:(enrolled/name).lstat() for name in NAMES}
     # The qualifier must not sign a generation that changed after discovery.
     # A publisher independently rechecks the same hashes under its swap fence.
     receipt={'contract':'mad4b.registry.candidate.v2',
@@ -69,7 +73,9 @@ def issue(candidate,enrolled,private_key,plan_store):
         raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
     for name in NAMES:
         info=(candidate/name).lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+        original=component_identities[name]
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
+            or (info.st_dev,info.st_ino)!=(original.st_dev,original.st_ino)):
             raise RuntimeError('REGISTRY_QUALIFIER_COMPONENT_CHANGED')
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=receipt['candidate_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_CANDIDATE_CHANGED')
@@ -79,8 +85,10 @@ def issue(candidate,enrolled,private_key,plan_store):
         raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
     for name in NAMES:
         baseline_file=(enrolled/name).lstat()
+        original=baseline_identities[name]
         if (not stat.S_ISREG(baseline_file.st_mode) or baseline_file.st_uid!=0
-            or baseline_file.st_mode&0o022):
+            or baseline_file.st_mode&0o022
+            or (baseline_file.st_dev,baseline_file.st_ino)!=(original.st_dev,original.st_ino)):
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')
         if hashlib.sha256((enrolled/name).read_bytes()).hexdigest()!=receipt['enrolled_sha256'][name]:
             raise RuntimeError('REGISTRY_QUALIFIER_BASELINE_CHANGED')

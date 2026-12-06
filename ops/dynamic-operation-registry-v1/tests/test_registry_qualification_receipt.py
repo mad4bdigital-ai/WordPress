@@ -126,6 +126,43 @@ class ReceiptIssuerTests(unittest.TestCase):
                         shutil.rmtree(target)
                     moved.rename(target)
 
+    def test_issuer_rejects_same_content_component_inode_swap(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            baseline=root/'baseline';baseline.mkdir(mode=0o700)
+            for name in m.NAMES:
+                (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
+                (baseline/name).write_bytes((candidate/name).read_bytes())
+            class Session:
+                def __init__(self,*args): pass
+                def __enter__(self): return ({},lambda index,plans:{},None)
+                def __exit__(self,*args): return False
+            from pathlib import Path as PathClass
+            original_read=PathClass.read_bytes
+            for directory,expected in ((candidate,'COMPONENT_CHANGED'),(baseline,'BASELINE_CHANGED')):
+                replaced=[];target=directory/'admission.py'
+                def swap_after_read(path):
+                    data=original_read(path)
+                    if path==target and not replaced:
+                        target.rename(directory/'old-admission.py')
+                        target.write_bytes(data)
+                        replaced.append(True)
+                    return data
+                signer=Mock()
+                try:
+                    with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory,patch.object(PathClass,'read_bytes',swap_after_read):
+                        fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                        module_factory.return_value=fake
+                        spec_factory.return_value.loader.exec_module.return_value=None
+                        with self.assertRaisesRegex(RuntimeError,expected):
+                            m.issue(candidate,baseline,signer,root)
+                    self.assertEqual(replaced,[True]);signer.sign.assert_not_called()
+                finally:
+                    target.unlink(missing_ok=True)
+                    (directory/'old-admission.py').rename(target)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
