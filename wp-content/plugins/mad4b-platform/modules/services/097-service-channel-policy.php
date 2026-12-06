@@ -90,20 +90,35 @@ function service_policy_plan($key,$mode){
 }
 /** Authorized option mutation; rejects stale plans and verifies readback. */
 function service_policy_apply($key,$mode,$expectedBefore){
- $plan=service_policy_plan($key,$mode);
- if(!$plan['valid'])return ['applied'=>false,'reason'=>$plan['reason']];
+ $validation=service_policy_validate($key,$mode);
+ if(!$validation['valid'])return ['applied'=>false,'reason'=>$validation['reason']];
  if(!function_exists('current_user_can')||!current_user_can('manage_options'))
   return ['applied'=>false,'reason'=>'forbidden'];
- if(!is_string($expectedBefore)||!in_array($expectedBefore,['standalone_and_tour','tour_only','disabled'],true)
-  ||$plan['before']!==$expectedBefore)return ['applied'=>false,'reason'=>'stale_plan'];
- if(!$plan['changed'])return ['applied'=>true,'changed'=>false,'verified'=>true,'mode'=>$mode];
- $settings=get_option('service-activation',[]);
- if(!is_array($settings))return ['applied'=>false,'reason'=>'invalid_storage'];
- $settings[$plan['field']]=$mode;
- if(!update_option('service-activation',$settings))return ['applied'=>false,'reason'=>'write_failed'];
- $actual=service_channel_mode($plan['owner']);
- return ['applied'=>$actual===$mode,'changed'=>true,'verified'=>$actual===$mode,
-  'mode'=>$actual,'reason'=>$actual===$mode?null:'readback_mismatch'];
+ if(!is_string($expectedBefore)||!in_array($expectedBefore,['standalone_and_tour','tour_only','disabled'],true))
+  return ['applied'=>false,'reason'=>'stale_plan'];
+ // Serialize writers on the same database connection. Never fall back to
+ // an unguarded read/modify/write when locking is unavailable.
+ global $wpdb;
+ if(!is_object($wpdb)||!method_exists($wpdb,'get_var')||!method_exists($wpdb,'prepare'))
+  return ['applied'=>false,'reason'=>'lock_unavailable'];
+ $site=function_exists('get_current_blog_id')?(int)get_current_blog_id():1;
+ $lock='mad4b:service-policy:'.md5((string)($wpdb->prefix??'wp_').':'.$site);
+ if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)',$lock,5))!=='1')
+  return ['applied'=>false,'reason'=>'lock_unavailable'];
+ try{
+  $plan=service_policy_plan($validation['owner'],$mode);
+  if($plan['before']!==$expectedBefore)return ['applied'=>false,'reason'=>'stale_plan'];
+  if(!$plan['changed'])return ['applied'=>true,'changed'=>false,'verified'=>true,'mode'=>$mode];
+  $settings=get_option('service-activation',[]);
+  if(!is_array($settings))return ['applied'=>false,'reason'=>'invalid_storage'];
+  $settings[$plan['field']]=$mode;
+  if(!update_option('service-activation',$settings))return ['applied'=>false,'reason'=>'write_failed'];
+  $actual=service_channel_mode($plan['owner']);
+  return ['applied'=>$actual===$mode,'changed'=>true,'verified'=>$actual===$mode,
+   'mode'=>$actual,'reason'=>$actual===$mode?null:'readback_mismatch'];
+ }finally{
+  $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));
+ }
 }
 function service_channel_allowed($key,$channel){
  if(!in_array($channel,['standalone','tour_component','destination_discovery'],true))return false;
