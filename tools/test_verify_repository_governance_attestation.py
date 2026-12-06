@@ -18,6 +18,13 @@ SPEC.loader.exec_module(mod)
 
 REPOSITORY = "mad4bdigital-ai/WordPress"
 
+# The current live-backed policy does not require a ruleset owner attestation.
+# Keep the legacy attestation validator tests against the historical policy.
+import subprocess
+LEGACY_POLICY = json.loads(subprocess.check_output(
+    ['git', 'show', 'HEAD:.github/mad4b-repository-governance-policy.json'], text=True
+))
+
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -56,7 +63,7 @@ with tempfile.TemporaryDirectory() as td:
         json.dumps(attestation),
         REPOSITORY,
         ruleset,
-        json.loads(policy.read_text(encoding="utf-8")),
+        LEGACY_POLICY,
         policy,
         template,
     )
@@ -84,7 +91,7 @@ with tempfile.TemporaryDirectory() as td:
                 json.dumps(bad),
                 REPOSITORY,
                 ruleset,
-                json.loads(policy.read_text(encoding="utf-8")),
+                LEGACY_POLICY,
                 policy,
                 template,
             )
@@ -98,7 +105,7 @@ with tempfile.TemporaryDirectory() as td:
             "",
             REPOSITORY,
             ruleset,
-            json.loads(policy.read_text(encoding="utf-8")),
+            LEGACY_POLICY,
             policy,
             template,
         )

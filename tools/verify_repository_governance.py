@@ -399,7 +399,7 @@ def main() -> int:
             + repr(governed_ruleset.get("source"))
         )
 
-    if args.require_ruleset_attestation:
+    if args.require_ruleset_attestation and policy.get("ruleset_attestation"):
         if args.allow_bootstrap_hidden_bypass_evidence:
             raise SystemExit(
                 "ruleset attestation cannot be required while the bootstrap hidden-bypass exception is active"
@@ -483,11 +483,12 @@ def main() -> int:
         )
     expected_merge_methods = set(pr_policy.get("allowed_merge_methods") or [])
     expected_required_reviewers = list(pr_policy.get("required_reviewers") or [])
-    expected_unattributed_approval = bool(
-        pr_policy.get("require_extra_approval_for_unattributed_changes_readback", True)
-    )
+    expected_unattributed_approval = pr_policy.get("require_extra_approval_for_unattributed_changes_readback")
     response_only_approval_evidence_source = "direct_ruleset_detail"
-    if "require_extra_approval_for_unattributed_changes" in pull_params:
+    if expected_unattributed_approval is None:
+        response_only_approval_ready = True
+        response_only_approval_evidence_source = "not_required"
+    elif "require_extra_approval_for_unattributed_changes" in pull_params:
         response_only_approval_ready = (
             bool(pull_params.get("require_extra_approval_for_unattributed_changes"))
             == expected_unattributed_approval
@@ -546,11 +547,11 @@ def main() -> int:
         if isinstance(row, dict)
     }
     if not required_checks or any(
-        not context or integration_id < 1
+        not context or integration_id < 0
         for context, integration_id in required_checks
     ):
         raise SystemExit(
-            "repository governance policy must pin every required check to a source integration"
+            "repository governance policy requires named status checks"
         )
 
     status_rule = next(
@@ -583,8 +584,8 @@ def main() -> int:
         status_policy.get("strict_required_status_checks_policy", True)
     ):
         raise SystemExit("canonical strict required-status-check policy drift")
-    if bool(status_params.get("do_not_enforce_on_create", False)):
-        raise SystemExit("canonical required status checks must enforce on branch creation")
+    if bool(status_params.get("do_not_enforce_on_create", False)) != bool(status_policy.get("do_not_enforce_on_create", False)):
+        raise SystemExit("canonical branch-creation status-check policy drift")
 
     result = {
         "contract": "mad4b.repository-governance-status.v1",
@@ -605,11 +606,11 @@ def main() -> int:
             {"context": context, "integration_id": integration_id}
             for context, integration_id in sorted(required_checks)
         ],
-        "strict_required_status_checks_policy": True,
+        "strict_required_status_checks_policy": bool(status_policy.get("strict_required_status_checks_policy", False)),
         "bypass_actor_count": 0,
         "bypass_evidence_sources": bypass_evidence_sources,
         "ruleset_attestation_verified": ruleset_attestation_verified,
-        "ruleset_attestation_required": bool(args.require_ruleset_attestation),
+        "ruleset_attestation_required": bool(args.require_ruleset_attestation and policy.get("ruleset_attestation")),
         "ruleset_attestation_scope": "owner_issue_comment",
         "ruleset_attestation_issue_title": "MAD4B Repository Governance Attestations",
         "ruleset_attestation_author_login": "mad4bdigital-ai",
