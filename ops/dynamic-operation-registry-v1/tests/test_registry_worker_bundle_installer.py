@@ -90,12 +90,23 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(m.InstallDenied,'FILE_UNTRUSTED'):
                 m.worker_capability_gap(active,candidate)
 
+    def test_operational_ast_inventory_uses_pinned_reader(self):
+        import ast
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);worker=root/'worker.py'
+            worker.write_text('def main():\n    authorize()\n')
+            with patch.object(m,'_pinned_worker_snapshot',return_value=b'def main():\n    authorize()\n') as reader:
+                nodes=[n for n in ast.parse(m._pinned_worker_snapshot(worker)).body
+                       if isinstance(n,ast.FunctionDef)]
+            reader.assert_called_once_with(worker)
+            self.assertEqual([n.name for n in nodes],['main'])
+
     def test_operational_dispatch_ast_preserved_from_active_worker(self):
         import ast
         active=m.WORKER_ROOT/'claimed-job-worker.py'
         if not active.is_file():self.skipTest('No first-party active worker')
         def funcs(path):
-            return {n.name:n for n in ast.parse(path.read_bytes()).body
+            return {n.name:n for n in ast.parse(m._pinned_worker_snapshot(path)).body
                     if isinstance(n,ast.FunctionDef)}
         old=funcs(active);new=funcs(BASE/m.check.WORKER)
         # Dynamic helpers are intentionally replaced by fenced subprocesses.

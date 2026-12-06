@@ -165,7 +165,11 @@ def _pinned_worker_snapshot(path):
             with os.fdopen(os.dup(fd),'rb') as stream:
                 data=stream.read()
             named=os.stat(path.name,dir_fd=directory_fd,follow_symlinks=False)
-            if (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino):
+            after=os.fstat(fd)
+            if ((info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+                !=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns,after.st_ctime_ns)
+                or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)
+                or named.st_mode&0o022 or named.st_uid!=0):
                 raise InstallDenied('BUNDLE_WORKER_CAPABILITY_FILE_CHANGED')
         finally:
             os.close(fd)
