@@ -52,6 +52,24 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(m.InstallDenied,'FILE_UNTRUSTED'):
                 m.worker_capability_gap(active,candidate)
 
+    def test_operational_dispatch_ast_preserved_from_active_worker(self):
+        import ast
+        active=m.WORKER_ROOT/'claimed-job-worker.py'
+        if not active.is_file():self.skipTest('No first-party active worker')
+        def funcs(path):
+            return {n.name:n for n in ast.parse(path.read_bytes()).body
+                    if isinstance(n,ast.FunctionDef)}
+        old=funcs(active);new=funcs(BASE/m.check.WORKER)
+        # Dynamic helpers are intentionally replaced by fenced subprocesses.
+        dynamic={'dynamic_execute_original_claimed','dynamic_host_313_components_ready',
+                 'dynamic_operation_digests','dynamic_release_grant_ready'}
+        for name,node in old.items():
+            if name in dynamic:continue
+            with self.subTest(entrypoint=name):
+                self.assertIn(name,new)
+                self.assertEqual(ast.dump(node,include_attributes=False),
+                                 ast.dump(new[name],include_attributes=False))
+
     def test_active_worker_capabilities_and_dispatch_preserved(self):
         active=m.WORKER_ROOT/'claimed-job-worker.py'
         if not active.is_file():self.skipTest('No first-party active worker')
