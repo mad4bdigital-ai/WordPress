@@ -52,20 +52,13 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(m.InstallDenied,'FILE_UNTRUSTED'):
                 m.worker_capability_gap(active,candidate)
 
-    def test_active_worker_capability_inventory_blocks_unreviewed_replacement(self):
-        import ast
+    def test_active_worker_capabilities_and_dispatch_preserved(self):
         active=m.WORKER_ROOT/'claimed-job-worker.py'
         if not active.is_file():self.skipTest('No first-party active worker')
-        def functions(path):
-            return {node.name for node in ast.parse(path.read_bytes()).body
-                    if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef))}
-        active_funcs=functions(active)
-        candidate_funcs=functions(BASE/m.check.WORKER)
-        missing=active_funcs-candidate_funcs
-        if missing:
-            self.assertGreater(len(missing),0)
-            self.assertNotEqual(active_funcs,candidate_funcs)
-            self.assertIn('firstparty_host_source_claimed_execution',missing)
+        candidate=BASE/m.check.WORKER
+        self.assertEqual(m.worker_capability_gap(active,candidate),[])
+        self.assertEqual(m.worker_entrypoint_gap(active,candidate),[])
+        self.assertEqual(m.worker_dispatch_gap(active,candidate),{})
 
     def test_preflight_rejects_worker_without_bytecode_protection(self):
         with tempfile.TemporaryDirectory() as td:
