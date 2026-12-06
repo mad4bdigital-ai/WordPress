@@ -10785,6 +10785,242 @@
         "ops/dynamic-critical-css-20261116/tools/candidate-qualification.js",
         "ops/dynamic-critical-css-20261116/run-qualified-qa.sh"
       ]
+    },
+    {
+      "id": "pr1113-reconciliation-commerce",
+      "semantic_unit": "Commercial compatibility adapters and semantic source mapping",
+      "revert_boundary": "Revert compatibility adapters together; preserve commerce authority and original rate calculation sources",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/modules/compat/company-commercial-ability-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/compat/company-commercial-admin-rest-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/compat/company-commercial-automation-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/compat/company-source-semantic-map-v1.php"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-control-plane",
+      "semantic_unit": "Site Control Plane runtime tracing, host identity and lifecycle regression contracts",
+      "revert_boundary": "Revert the named runtime services with corresponding hermetic tests; preserve original capability, template and approval gates",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-claim-observation.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-runtime-trace.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-host-identity-live.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-admin-setup-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/direct-template-invocations-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/direct-template-source-inventory-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/durable-execution-runtime-faults.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/host-identity-live-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/host-identity-socket-denial-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-capability-browser-provider-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-pointer-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-readback-runtime.php"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-critical-css",
+      "semantic_unit": "Critical CSS planning, viewport, media and renderer qualification diagnostics",
+      "revert_boundary": "Revert diagnostic and test sources together with corresponding candidate tooling; do not change live CSS publication authority",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/dynamic-critical-css-20261116/renderer-identity-review-20261204.md",
+        "ops/dynamic-critical-css-20261116/tests/test-critical-css-fractional-boundaries.py",
+        "ops/dynamic-critical-css-20261116/tests/test-elementor-background-lazy-assembly.py",
+        "ops/dynamic-critical-css-20261116/tests/test-fold-image-diagnostic.js",
+        "ops/dynamic-critical-css-20261116/tests/test-planned-capture-preflight.py",
+        "ops/dynamic-critical-css-20261116/tests/test-planned-manifest-review.py",
+        "ops/dynamic-critical-css-20261116/tests/test-planned-route-measurement.py",
+        "ops/dynamic-critical-css-20261116/tests/test-v2-media-readback.php",
+        "ops/dynamic-critical-css-20261116/tests/test-viewport-plan.js",
+        "ops/dynamic-critical-css-20261116/tools/fold-image-diagnostic.js",
+        "ops/dynamic-critical-css-20261116/tools/viewport-plan.js"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-experience",
+      "semantic_unit": "Experience responsive search and Elementor observer presentation contracts",
+      "revert_boundary": "Revert responsive assets and browser regressions with their matching presentation source; preserve page-level layout and sticky ordering",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "docs/performance/elementor-anchor-observer-coalescing-20261123.md",
+        "tests/performance/test_elementor_anchor_coalesced.py",
+        "tools/performance/build_elementor_anchor_coalesced.py",
+        "wp-content/plugins/mad4b-experience/src/presentation/assets/native-search-popup-responsive.css",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/native-search-popup-responsive.php",
+        "wp-content/plugins/mad4b-experience/src/shared/class-mad4b-experience-module-owner.php",
+        "wp-content/plugins/mad4b-experience/tests/mobile-dock-lifecycle.browser.py",
+        "wp-content/plugins/mad4b-experience/tests/native-search-popup-responsive.browser.py",
+        "wp-content/plugins/mad4b-experience/tests/test-mobile-dock-binding.php",
+        "wp-content/plugins/mad4b-experience/tests/test-native-search-popup-responsive.php",
+        "wp-content/plugins/mad4b-experience/tests/test-uael-native-responsive-policy.php"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-host-runtime",
+      "semantic_unit": "Host identity service and HTML epoch runtime wiring",
+      "revert_boundary": "Revert host service declarations with matching socket and runtime verification tests; preserve service identity and least privilege",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "deploy/systemd/mad4b-host-identity.service",
+        "docs/runbooks/single-source-live-host-identity.md",
+        "ops/host-service-runtime/bin/company-release-html-epoch-reconcile-v1.py",
+        "ops/host-service-runtime/systemd/mad4b-company-release-html-epoch-reconcile.service",
+        "ops/host-service-runtime/systemd/mad4b-company-release-html-epoch-reconcile.timer",
+        "tests/test_host_identity_socket_privilege_split.py",
+        "tools/mad4b_host_identity_socket.py"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-misc-contracts",
+      "semantic_unit": "Independent integration regression fixtures for field, taxonomy and adapter boundaries",
+      "revert_boundary": "Revert the listed hermetic fixtures only with their respective owning source changes; preserve production mutation gates",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/mad4b-governed-task-context-v1/host/native_queue_authority.py",
+        "ops/mad4b-governed-task-context-v1/host/test_native_queue_authority.py",
+        "tests/dfsb-read-adapter-original-hermetic.php",
+        "tests/dfsb-source-transition-readiness-regression.py",
+        "tests/group-plugins/mad4b-experience/owner-contract.php",
+        "tests/test_company_release_html_epoch_reconcile_v1.py",
+        "tests/test_mcfm_platform_field_schema_contract.php",
+        "wp-content/plugins/mad4b-jetengine/tests/tour-taxonomy-filter-definition.php"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-platform-supplier",
+      "semantic_unit": "Platform field mapping, supplier evidence and cost source qualification",
+      "revert_boundary": "Revert shared platform discovery and supplier trust contracts with their matching tests; retain source authority and private evidence constraints",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/cost-source-registry-mapping-contract.php",
+        "tests/supplier-document-trust-registry-runtime.php",
+        "tests/test_mad4b_platform_cct_field_adapter.php",
+        "wp-content/plugins/mad4b-platform/includes/FIELD-MAPPING-DISCOVERY.md",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-cost-source-qualification-v1.php",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-field-mapping-discovery-v1.php",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-jetengine-cct-field-discovery-adapter-v1.php",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-private-supplier-evidence-vault-v1.php",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-supplier-document-trust-registry-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/events/class-mad4b-platform-events-v1.php",
+        "wp-content/plugins/mad4b-platform/tests/taxonomy-faq-lifecycle.test.js"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-qa31-release",
+      "semantic_unit": "QA31 source reconciliation, ETG observation and release parity qualification",
+      "revert_boundary": "Revert QA31 evidence, observers and qualification tools together; do not alter production releases or historical immutable baselines",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/mad4b-qa31-source-parity.yml",
+        "docs/QA31-COMMERCE-STAGING-SOURCE-RECONCILIATION.md",
+        "governance/release-parity/qa31-live-etg-staging-readback.json",
+        "ops/company-readiness-workflow/unified-operation-policy/universal-runtime/etg_staging_release_observer.py",
+        "ops/company-readiness-workflow/unified-operation-policy/universal-runtime/test_etg_staging_release_observer.py",
+        "tests/qa31_release_source_gate_contract.py",
+        "tests/test_company_release_source_candidate_v13.py",
+        "tools/qa31_release_source_gate.py",
+        "tools/release_source_qualification.py",
+        "tools/test_release_source_qualification.py"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-registry-descriptors",
+      "semantic_unit": "Company code release candidate descriptor and source transition evidence",
+      "revert_boundary": "Revert candidate-only provider metadata without altering enrolled registry pins or production authority",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/dynamic-operation-registry-v1/providers/company.code.release/manifest.v13.CANDIDATE.json",
+        "ops/dynamic-operation-registry-v1/providers/company.code.release/source-transition-v12-v13.CANDIDATE.json"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-registry-integration",
+      "semantic_unit": "Registry worker exchange, import isolation and capability fencing integration sources",
+      "revert_boundary": "Revert registry exchange, fencing and import probes together with their matched registry regression tests; retain enrolled authority and production execution barriers",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/dynamic-operation-registry-v1/integrations/audit_runtime_atomic_switch.py",
+        "ops/dynamic-operation-registry-v1/integrations/audit_runtime_component_parity.py",
+        "ops/dynamic-operation-registry-v1/integrations/audit_worker_registry_import_ownership.py",
+        "ops/dynamic-operation-registry-v1/integrations/probe_registry_module_import_race.py",
+        "ops/dynamic-operation-registry-v1/integrations/probe_registry_pinned_directory_import.py",
+        "ops/dynamic-operation-registry-v1/integrations/probe_registry_subprocess_snapshot.py",
+        "ops/dynamic-operation-registry-v1/integrations/qualify_runtime_component_candidate.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_claimed_execution_subprocess.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_digest_subprocess.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_enrolled_exchange.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_fence_policy.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_grant_preclaim_subprocess.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_metadata_subprocess.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_pinned_import.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_qualification_receipt.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_swap_fence.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_worker_bundle_installer.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_worker_bundle_preflight.py",
+        "ops/dynamic-operation-registry-v1/integrations/rehearse_registry_concurrent_readers.py",
+        "ops/dynamic-operation-registry-v1/integrations/rehearse_registry_directory_exchange.py",
+        "ops/dynamic-operation-registry-v1/integrations/rehearse_runtime_component_rollback.py",
+        "ops/dynamic-operation-registry-v1/integrations/upgrade_company_code_release_html_cache_gate.py",
+        "ops/dynamic-operation-registry-v1/integrations/upgrade_company_code_release_provider_v12.py"
+      ]
+    },
+    {
+      "id": "pr1113-reconciliation-registry-tests",
+      "semantic_unit": "Registry subprocess, exchange and receipt contract regression coverage",
+      "revert_boundary": "Revert only the named registry test fixtures with corresponding integration source changes; preserve original immutable execution gates",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "ops/dynamic-operation-registry-v1/tests/test_original_fenced_claim_execution.py",
+        "ops/dynamic-operation-registry-v1/tests/test_original_fenced_digest_discovery.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_concurrent_readers.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_digest_subprocess.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_directory_exchange.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_enrolled_exchange.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_fence_policy.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_grant_preclaim_subprocess.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_metadata_subprocess.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_module_import_race.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_pinned_directory_import.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_pinned_import.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_qualification_receipt.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_receipt_end_to_end.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_signed_exchange_isolated.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_subprocess_snapshot.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_swap_fence.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_worker_bundle_installer.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_worker_bundle_preflight.py",
+        "ops/dynamic-operation-registry-v1/tests/test_runtime_atomic_switch.py",
+        "ops/dynamic-operation-registry-v1/tests/test_runtime_component_candidate.py",
+        "ops/dynamic-operation-registry-v1/tests/test_runtime_component_parity_audit.py",
+        "ops/dynamic-operation-registry-v1/tests/test_runtime_component_rollback.py",
+        "ops/dynamic-operation-registry-v1/tests/test_worker_registry_import_ownership.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
