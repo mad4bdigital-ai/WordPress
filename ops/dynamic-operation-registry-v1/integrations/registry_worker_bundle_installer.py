@@ -181,6 +181,20 @@ def worker_entrypoint_gap(active,candidate):
     """Pinned inventory including classes and functions."""
     return sorted(_pinned_worker_functions(active,True)-_pinned_worker_functions(candidate,True))
 
+def worker_dispatch_gap(active,candidate):
+    """Require preserved direct dispatch edges from original worker entrypoints."""
+    def edges(path):
+        tree=ast.parse(Path(path).read_bytes())
+        result={}
+        for node in tree.body:
+            if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name in ('main','claim_authorized_job'):
+                result[node.name]={call.func.id for call in ast.walk(node)
+                                   if isinstance(call,ast.Call) and isinstance(call.func,ast.Name)}
+        return result
+    original=edges(active);proposed=edges(candidate)
+    return {name:sorted(calls-proposed.get(name,set())) for name,calls in original.items()
+            if calls-proposed.get(name,set())}
+
 def worker_capability_gap(active,candidate):
     """Reject a replacement which drops any top-level callable entrypoint."""
     return sorted(_pinned_worker_functions(active)-_pinned_worker_functions(candidate))
@@ -236,6 +250,7 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
     # This structural gate is necessary but not sufficient: behavioral parity
     # must be separately qualified before any production replacement.
     missing_entrypoints=worker_entrypoint_gap(active,source/check.WORKER)
+    missing_dispatch=worker_dispatch_gap(active,source/check.WORKER)
     trusted=_trust_key_ready(trust_key)
     return {'contract':'mad4b.registry.original-worker-install-qualification.v1',
             'target':expected,'source_qualified':inventory['ready_for_candidate_qualification'],
@@ -243,7 +258,8 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
             'trust_key_ready':trusted,'worker_capabilities_preserved':not missing,
             'missing_worker_functions':missing,
             'missing_worker_entrypoints':missing_entrypoints,
-            'activation_ready':readiness['ready'] and trusted and not missing and not missing_entrypoints,
+            'missing_worker_dispatch_calls':missing_dispatch,
+            'activation_ready':readiness['ready'] and trusted and not missing and not missing_entrypoints and not missing_dispatch,
             'read_only':True}
 
 def recover_uncertain_publication(source,destination):

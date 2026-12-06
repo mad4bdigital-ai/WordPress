@@ -20,6 +20,15 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             candidate.write_text(active.read_text())
             self.assertEqual(m.worker_capability_gap(active,candidate),[])
 
+    def test_dispatch_gap_detects_removed_authorization_route(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
+            active.write_text('def main():\n    authorize()\n    execute()\n')
+            candidate.write_text('def main():\n    execute()\n')
+            self.assertEqual(m.worker_dispatch_gap(active,candidate),{'main':['authorize']})
+            candidate.write_text(active.read_text())
+            self.assertEqual(m.worker_dispatch_gap(active,candidate),{})
+
     def test_entrypoint_gap_includes_removed_classes(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
