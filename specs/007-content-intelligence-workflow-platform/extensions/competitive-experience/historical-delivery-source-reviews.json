@@ -236,6 +236,23 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Exact HEAD Git blob reviewed against PR base f6c385e: documentation/build label only 0.4.142 -> 0.4.144; preserve prior historical reviews and immutable delivery SHA/bytes. CI-only; no runtime or owner authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/runtime-convergence-contract.py",
+      "source_blob_sha": "7a5a747d3ca89e2a6c8d01b3b6cd72a7925336da",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-convergence-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Reviewed current Git fixture assertions for absolute maintenance barrier and automatic checkpoint retry denial; immutable G8 archive verified through original Git history; CI-only exact source review, no production authorization."
     }
   ]
 }
