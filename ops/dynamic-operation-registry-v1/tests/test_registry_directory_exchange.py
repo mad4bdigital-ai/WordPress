@@ -28,6 +28,36 @@ class RegistryDirectoryExchangeTests(unittest.TestCase):
 if __name__=='__main__':unittest.main()
 
 class RegistryExchangeFenceIntegrationTests(unittest.TestCase):
+    def test_shared_worker_fence_blocks_exclusive_publisher_until_worker_exits(self):
+        import threading
+        import time
+        with tempfile.TemporaryDirectory() as td:
+            lock=Path(td)/'registry-swap.lock'
+            worker_entered=threading.Event();release_worker=threading.Event()
+            publisher_attempted=threading.Event();publisher_entered=threading.Event()
+            errors=[]
+            def worker():
+                try:
+                    with m.fence_module.fence(lock,exclusive=False):
+                        worker_entered.set()
+                        if not release_worker.wait(5):raise AssertionError('worker_release_timeout')
+                except BaseException as exc:errors.append(exc)
+            def publisher():
+                try:
+                    publisher_attempted.set()
+                    with m.fence_module.fence(lock,exclusive=True):publisher_entered.set()
+                except BaseException as exc:errors.append(exc)
+            wt=threading.Thread(target=worker);wt.start()
+            self.assertTrue(worker_entered.wait(2))
+            pt=threading.Thread(target=publisher);pt.start()
+            self.assertTrue(publisher_attempted.wait(2))
+            time.sleep(0.15)
+            self.assertFalse(publisher_entered.is_set(),'publisher passed active worker fence')
+            release_worker.set();wt.join(3);pt.join(3)
+            self.assertFalse(wt.is_alive());self.assertFalse(pt.is_alive())
+            self.assertTrue(publisher_entered.is_set())
+            self.assertEqual(errors,[])
+
     def test_rehearsal_uses_exclusive_fence_for_swap_and_rollback(self):
         from contextlib import contextmanager
         observed=[]
