@@ -3,6 +3,7 @@ define('ABSPATH',__DIR__.'/');
 $GLOBALS['settings']=['properties_channel_mode'=>'tour_only'];
 $GLOBALS['authorized']=false;
 $GLOBALS['writes']=0;
+$GLOBALS['throw_on_write']=false;
 $GLOBALS['lock_available']=true;
 $GLOBALS['lock_held']=false;
 class ServicePolicyTestDb {
@@ -21,7 +22,7 @@ class ServicePolicyTestDb {
 $GLOBALS['wpdb']=new ServicePolicyTestDb();
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
 function get_option($key,$default=[]){return $key==='service-activation'?$GLOBALS['settings']:$default;}
-function update_option($key,$value){if($key!=='service-activation')throw new RuntimeException('wrong option');$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
+function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
 require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php';
 function check($condition,$label){if(!$condition)throw new RuntimeException($label);}
 check(service_policy_apply('properties','disabled','tour_only')['reason']==='forbidden','unauthorized write');
@@ -40,5 +41,13 @@ check($result['applied']&&$result['verified']&&$result['changed'],'apply readbac
 check($GLOBALS['writes']===1&&service_channel_mode('properties')==='disabled','persisted value');
 $result=service_policy_apply('properties','disabled','disabled');
 check($result['applied']&&!$result['changed']&&$GLOBALS['writes']===1,'idempotency');
+$GLOBALS['throw_on_write']=true;
+try{
+ service_policy_apply('properties','tour_only','disabled');
+ throw new RuntimeException('expected write exception not raised');
+}catch(RuntimeException $e){if($e->getMessage()!=='simulated write failure')throw $e;}
+check(!$GLOBALS['lock_held'],'lock not released on exception');
+check($GLOBALS['writes']===1,'exception caused mutation');
+$GLOBALS['throw_on_write']=false;
 check(!$GLOBALS['lock_held'],'lock leaked');
 echo "PASS guarded service apply, authorization, stale-plan rejection and readback\n";
