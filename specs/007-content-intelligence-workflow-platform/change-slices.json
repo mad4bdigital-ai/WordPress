@@ -11081,7 +11081,8 @@
         ".github/mad4b-repository-governance-policy.json",
         "tools/test_verify_repository_governance_attestation.py",
         "tools/verify_repository_governance.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py",
+        "tools/verify_repository_ruleset_template.py"
       ]
     }
   ],
