@@ -113,6 +113,14 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
  public static function publication_gate(int $id):array {
   $q=MAD4B_Commerce_Commercial_Qualification_V1::evaluate($id);
   $blockers=[];
+  $subjectId=null;
+  if(!class_exists('MAD4B_Commerce_Commercial_Admin_REST_V1',false))
+   $blockers[]='publication_subject_identity_unavailable';
+  else {
+   $subject=MAD4B_Commerce_Commercial_Admin_REST_V1::commercial_subject_identity($id);
+   if(is_wp_error($subject))$blockers[]='publication_subject_unresolved';
+   else $subjectId=$subject['subject_id'];
+  }
   if(get_post_status($id)!=='draft')$blockers[]='not_a_draft';
   if(!$q['publish_candidate'])$blockers[]='candidate_not_admitted';
   $fingerprint=get_post_meta($id,'_shared_generated_rate_key',true);
@@ -142,6 +150,7 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
     ||($receipt['source_fingerprint']??'')!==$fingerprint)
    $blockers[]='publication_approval_receipt_missing_or_stale';
   return ['contract'=>'mad4b.commerce.publication-gate.v1','rate_id'=>$id,
+   'commercial_subject_id'=>$subjectId,
    'authorized'=>empty($blockers),'blockers'=>array_values(array_unique($blockers))];
  }
  public static function scan():array {
