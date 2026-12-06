@@ -195,4 +195,26 @@ def issue(candidate,enrolled,private_key,plan_store):
                 raise RuntimeError(error)
         canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
         receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
+        # A signer may be slow or invoke external code. Refuse to return a
+        # receipt if any qualified component or directory changed while signing.
+        for directory,original,fd,parent_fd,error in (
+            (candidate,root_info,candidate_fd,candidate_parent_fd,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'),
+            (enrolled,baseline_info,baseline_fd,baseline_parent_fd,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
+        ):
+            pinned=os.fstat(fd)
+            linked=os.stat(directory.name,dir_fd=parent_fd,follow_symlinks=False)
+            named=directory.lstat()
+            if (not stat.S_ISDIR(pinned.st_mode) or pinned.st_uid!=0 or pinned.st_mode&0o077
+                or any((info.st_dev,info.st_ino)!=(original.st_dev,original.st_ino)
+                       for info in (pinned,linked,named))):
+                raise RuntimeError(error)
+        for directory,fd,identities,error in (
+            (candidate,candidate_fd,component_identities,'REGISTRY_QUALIFIER_COMPONENT_CHANGED'),
+            (enrolled,baseline_fd,baseline_identities,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
+        ):
+            for name in NAMES:
+                info=os.stat(name,dir_fd=fd,follow_symlinks=False)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
+                    or _file_identity(info)!=_file_identity(identities[name])):
+                    raise RuntimeError(error)
         return receipt
