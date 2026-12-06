@@ -131,6 +131,11 @@ class MultiEnvironmentCITest(unittest.TestCase):
         self.assertEqual(1, len(fetches))
         self.assertIn("--deepen=" + str(runner.ISOLATED_HISTORY_DEPTH), fetches[0])
 
+    def test_python_docker_image_is_digest_pinned_and_git_capable(self):
+        image = runner.DOCKER_IMAGES["python"]
+        self.assertTrue(image.startswith("mcr.microsoft.com/devcontainers/python@sha256:"))
+        self.assertRegex(image, r"@sha256:[a-f0-9]{64}$")
+
     def test_site_types_are_not_assumed_docker(self):
         for target in ("hostinger", "wordpress_hosted", "wordpress_local"):
             with tempfile.TemporaryDirectory() as tmp:

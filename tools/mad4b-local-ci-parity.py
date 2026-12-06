@@ -30,7 +30,10 @@ TEST_ROOT = "wp-content/plugins/mad4b-site-control-plane/tests/"
 ISOLATED_HISTORY_DEPTH = 3000
 DOCKER_IMAGES = {
     "php": "php:8.3-cli@sha256:aafe21201943a8a6e497ddfb471e2ce68ada76adede38c7d61fede8918b24319",
-    "python": "python:3.11-slim",
+    # The Python contract includes exact Git ancestry checks; slim Python lacks
+    # Git, so use a digest-pinned Microsoft devcontainer image with Python 3.11
+    # and Git preinstalled. Execution remains read-only, network-none and capless.
+    "python": "mcr.microsoft.com/devcontainers/python@sha256:cbd8462c5f978ee054c1ef2f3493033c2efbe56c7b51a7ed32439d76b19b3636",
 }
 # Named gates, not the complete GitHub Actions job graph. Fail closed on coverage.
 # Test selection is exclusively the reviewed gates manifest in the exact SHA.
