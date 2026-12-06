@@ -32,6 +32,14 @@ add_filter('product_navigation_registry',static function($rows){
 if(service_channel_owner('activity-items')!==null)throw new RuntimeException('ambiguous owner accepted');
 if(service_channel_owner('tours-and-activities')!=='tours')throw new RuntimeException('legacy owner overridden');
 echo 'PASS registry service ownership and conflict denial'.PHP_EOL;
+$known=service_policy_read('properties');
+if($known['owner']!=='properties'||$known['mode']!=='tour_only'||$known['channels']['standalone']||!$known['channels']['tour_component'])throw new RuntimeException('read contract drift');
+$unknown=service_policy_read('unregistered');
+if($unknown['recognized']||$unknown['owner']!==null||$unknown['mode']!=='disabled'||$unknown['channels']!==[])throw new RuntimeException('unknown read contract drift');
+$dynamic=service_policy_read('activities');
+if(!$dynamic['recognized']||$dynamic['mode']!=='disabled')throw new RuntimeException('dynamic read contract drift');
+echo 'PASS read-only service policy contract'.PHP_EOL;
+
 
 
 require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-runtime-behavior.php';
